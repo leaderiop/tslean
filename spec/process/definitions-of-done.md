@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
-> | Change History | 1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
+> | Change History | 1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
 
 _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 
@@ -26,34 +26,35 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 2 | `node spec/scripts/check-links.mjs` | Every relative markdown link in `spec/` and `.harness/` resolves (fenced/inline-code exempt; gitignored targets count as broken) |
 | 3 | `node spec/scripts/check-doc-examples.mjs` | Every ```typescript fence in `spec/` compiles (syntax-level until DP-1 — recorded gap below) |
 | 4 | `node spec/scripts/check-ccr.mjs` | Every `CCR-EL-NNN` citation resolves against the Document History register, both directions |
+| 5 | `pnpm vitest run` | Acceptance scenarios pass — use-case layer (S01, S02, S06, S08) executes against the reference fixture apps; deferred scenarios report skipped, never silently |
 
-Toolchain gates (tsc, lint, vitest, BDD suite, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
+Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 
-**CI runs this command and nothing else** — `.github/workflows/check.yml`. A workflow enumerating its own steps would be a second definition of done, and this table would drift from it (qadi CCR-QD-036: the workflow was added with exactly this rule). Adding a gate means editing `package.json`'s `check` script and this table together; `check-dod-table` (DP-1) will enforce that equality mechanically. Gate numbers are appended, never inserted — they are cross-reference anchors (SPD-C5).
+**CI runs this command and nothing else** — `.github/workflows/check.yml`. A workflow enumerating its own steps would be a second definition of done, and this table would drift from it (qadi CCR-QD-036: the workflow was added with exactly this rule). Adding a gate means editing `package.json`'s `check` script and this table together; `check-dod-table` (DoD 10, DP-1) will enforce that equality mechanically. Gate numbers are appended, never inserted — they are cross-reference anchors (SPD-C5).
 
 ### Recorded gaps (dated, per VAL-P7 — a standing gap is recorded, not discovered)
 
-- **DoD 3 is syntax-level.** `check-doc-examples` runs `ts.transpileModule` with diagnostics (catches syntax errors and undeclared-fence mistakes) but not type-level compilation: there are no package types to check against until the toolchain exists. Upgrade trigger: first workspace package with exportable types (DP-1). Precedent for the honesty: qadi recorded `pnpm format:check` failing 207/376 files as a dated standing gap rather than hiding it.
-- **BDD suite is not in the chain.** The cucumber harness (use-case layer) and the step-map runner (toolchain layer) land with the pilot-application fixtures; the `features/` tree is migrated and tagged but not yet executed. Trigger: first `fixtures/worlds/` builder + effect + vitest workspace deps (DP-0 close / DP-1 start).
+- **DoD 3 is syntax-level.** `check-doc-examples` drives the installed `tsc` CLI (TypeScript 7 / tsgo — the JS API surface was removed in 7.0, so the gate parses the classic `file(line,col): error TSxxxx:` output) with `--noResolve`: syntax and local semantics, imports unresolved — there are no package types to check against yet. Upgrade to a full `ts.Program`-equivalent compile at DP-1. The diagnostic parser is fault-proven (a `const = ;` fence fails the gate with correct file:line mapping). Precedent for recording rather than hiding: qadi's dated `format:check` standing gap.
+- **DoD 5 executes the runtime-behavior subset.** S01, S02 (payment) and S06, S08 (transfer) run against the reference fixture apps; the model-oracle scenarios (S03–S05, S07, S09 — `@oracle:proof`) carry `@skip`, the @effect-cucumber designed deferral, and report as skipped in every run. They lose the tag and gain steps when the extractor exists (DP-1). This is divergence **#2** from the artifact 04 §4 mirrors (divergence #1: `@REQ-EL` tags) — both recorded in CCR-EL-002.
+- **No type-level gate yet.** `.test-d.ts`/tstyche tier enters with the first package (planned table).
 
 ## Planned gates (anti-scope rule: added only when the artifact they protect exists)
 
 | DoD n (reserved) | Gate | Protects | Trigger |
 | ---------------- | ---- | -------- | ------- |
-| 5 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
-| 6 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
-| 7 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
-| 8 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
-| 9 | `check-dod-table.mjs` | This table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
-| 10+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
-| — | `features` BDD suite | Use-case scenarios execute | fixtures/worlds + deps (DP-0 close) |
+| 6 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
+| 7 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
+| 8 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 9 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
+| 10 | `check-dod-table.mjs` | The DoD table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
+| 11+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
 
 ## Per-change checklist
 
 - [ ] Behaviour change is reflected in the relevant `spec/behaviors/*.md` — in the same change (qadi AGENTS §11 rule; `.harness/05-implementation/` IMPL-P set).
 - [ ] A new constraint has an invariant in `invariants.md` naming its enforcement mechanism.
 - [ ] A new design choice with a real alternative has an ADR; narrowing recorded in both ADRs' Status and `decisions/index.yaml`.
-- [ ] New identifiers appear in `traceability.md` and the directory `index.yaml`.
+- [ ] New identifiers appear in `spec/traceability.md` and the directory `index.yaml`.
 - [ ] New user-visible behaviour has a Gherkin scenario tagged `@REQ-EL-NNN` with the five anchors (EL-COUNCIL-04-BDD §3).
 - [ ] New/changed fixtures are listed in `fixtures/README.md` (provenance table, both directions).
 - [ ] PR flags set where applicable: specification / contract / proof / generated-model changed (PRD §115).

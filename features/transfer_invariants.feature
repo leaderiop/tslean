@@ -21,7 +21,7 @@ Feature: Financial transfer invariants
         | 250          | 250        | 1      | 249           | 251         |
 
   Rule: money is conserved and balances stay non-negative
-    @BDD-S07 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    @BDD-S07 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high @skip
     Scenario: Total balance is unchanged by transfers with fees excluded
       KPI [KPI-xx]; evidence [GXP-xx]
       Given the extracted transfer model with fees excluded from scope
@@ -44,7 +44,7 @@ Feature: Financial transfer invariants
         | 20      | 50     | InsufficientFunds |
 
   Rule: conservation holds across sequences, not just single transfers
-    @BDD-S09 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    @BDD-S09 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium @skip
     Scenario: Sequences of valid transfers preserve conservation and non-negativity
       KPI [KPI-xx]; evidence [GXP-xx]
       Given the extracted transfer model

@@ -30,7 +30,7 @@ Feature: Idempotent payment processing
         | a slow network retry   |
 
   Rule: the claim covers every execution, not just tested ones
-    @BDD-S03 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    @BDD-S03 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high @skip
     Scenario: Idempotency invariant is discharged over all model executions
       KPI [KPI-xx]; evidence [GXP-xx]
       Given the extracted Lean model of the payment workflow
@@ -39,7 +39,7 @@ Feature: Idempotent payment processing
       And the verification report records PaymentIdempotency as PROVEN
 
   Rule: refactors that break idempotency are caught by verification
-    @BDD-S04 @cmd:check @verdict:UNPROVEN @oracle:proof @EV:gate-log @criticality:high
+    @BDD-S04 @cmd:check @verdict:UNPROVEN @oracle:proof @EV:gate-log @criticality:high @skip
     Scenario: Moving the charge before the lookup makes the invariant unprovable
       PRD §44 pilot demonstration; KPI [KPI-xx]; evidence [GXP-xx]
       Given the payment workflow with "gateway.charge" issued before "db.findPayment"
@@ -48,7 +48,7 @@ Feature: Idempotent payment processing
       And the proof status of PaymentIdempotency changes from PROVEN to UNPROVEN
 
   Rule: harmless refactors keep the theorem provable
-    @BDD-S05 @cmd:check @verdict:PROVEN @oracle:proof @EV:gate-log @criticality:medium
+    @BDD-S05 @cmd:check @verdict:PROVEN @oracle:proof @EV:gate-log @criticality:medium @skip
     Scenario: Renaming a local variable does not break the proof
       PRD §83; KPI [KPI-xx]; evidence [GXP-xx]
       Given a proven payment workflow

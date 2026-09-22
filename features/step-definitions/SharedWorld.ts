@@ -1,0 +1,64 @@
+/**
+ * SharedWorld — one flat readonly WorldState in a single Ref, exposed as a
+ * Context.Service ("features/World"). readState/patch/resetWorld in the v4
+ * Effect.fn idiom (qadi SharedWorld pattern); patch accepts a Partial object
+ * or a Partial-returning function, whichever reads better at the step site.
+ * Fresh state per scenario via WorldLive (SharedWorldLive.ts), which is what
+ * makes vitest isolate:false safe (qadi-measured 8s → 1.1s).
+ *
+ * "Unwired" is distinct from "empty": an absent payment record or account is
+ * a different state than a zero-valued one, and steps assert on the named
+ * difference (SPD-B3).
+ */
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Ref from "effect/Ref"
+import { initialPaymentState, type Charge, type PaymentState } from "../../fixtures/apps/payment-service.ts"
+import type { TransferError } from "../../fixtures/apps/ledger-service.ts"
+
+export interface WorldState {
+  /** Payment domain: gateway charge log + stored receipts. */
+  readonly payment: PaymentState
+  /** Transfer domain: account balances. */
+  readonly accounts: ReadonlyMap<string, number>
+  /** Charge-log length snapshotted at the last seeding Given — "additional charges" baseline. */
+  readonly chargesAtGiven: number
+  /** The payment ID the current scenario operates on. */
+  readonly paymentId?: string
+  /** Outcome of the last workflow run. */
+  readonly receipt?: string
+  /** Outcome of the last attempted transfer, when it failed. */
+  readonly transferError?: TransferError
+}
+
+export const initialWorldState = (): WorldState => ({
+  payment: initialPaymentState,
+  accounts: new Map(),
+  chargesAtGiven: 0,
+})
+
+export interface WorldShape {
+  readonly state: Ref.Ref<WorldState>
+}
+
+export class World extends Context.Service<World, WorldShape>()("features/World") {}
+
+export const readState = Effect.fn("features.readState")(function*() {
+  const w = yield* World
+  return yield* Ref.get(w.state)
+})
+
+export const patch = Effect.fn("features.patch")(function*(
+  input: Partial<WorldState> | ((s: WorldState) => Partial<WorldState>),
+) {
+  const w = yield* World
+  yield* Ref.update(w.state, (s) => ({ ...s, ...(typeof input === "function" ? input(s) : input) }))
+})
+
+/** WorldLive already rebuilds state per Scenario; kept for explicit resets. */
+export const resetWorld = Effect.fn("features.resetWorld")(function*() {
+  const w = yield* World
+  yield* Ref.set(w.state, initialWorldState())
+})
+
+export type { Charge }

@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification — Master Index |
-> | Change History | 1.0 (2026-09-22): Initial specification scaffold (DP-0, EL-COUNCIL-07-SPECS §11); CCR-EL-001 recorded. |
+> | Change History | 1.1 (2026-09-22): CCR-EL-002 recorded (BDD suite enters the merge gate; toolchain baseline pinned).<br>1.0 (2026-09-22): Initial specification scaffold (DP-0, EL-COUNCIL-07-SPECS §11); CCR-EL-001 recorded. |
 
 ---
 
@@ -57,4 +57,5 @@ Not yet authored (DP-1, with the first behaviors). Terms of art are currently de
 
 | CCR | Date | Change |
 | --- | ---- | ------ |
+| CCR-EL-002 | 2026-09-22 | **BDD suite enters the merge gate (DoD 5); toolchain baseline pinned to latest.** The use-case layer executes as real Gherkin via `@effect-cucumber/vitest` on effect 4.0.0-rc.117: S01, S02 (payment) and S06, S08 (transfer) run against reference fixture apps under `fixtures/apps/` (10 passed; fault-injection-proven — a corrupted balance assertion fails 3 scenarios). S03–S05, S07, S09 carry `@skip` — the lib's designed deferral — until the extractor exists (**divergence #2** from the artifact 04 §4 mirrors, alongside the `@REQ-EL` tags of CCR-EL-001). Grammar facts locked by the run: bare integers are `{int}`, quoted tokens `{string}`, unquoted single words `{word}`, unquoted multi-word rows need literal patterns. Baseline pinned exact per the qadi rc-ABI rationale: effect 4.0.0-rc.117, @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (tsgo — gates drive the `tsc` CLI; the JS API surface is gone). DoD revised to 1.1. |
 | CCR-EL-001 | 2026-09-22 | **DP-0 authoring scaffold; three council ratifications applied.** (1) OP-1: artifact 04 BDD-D5 amended — use-case features (F01–F06) execute as real Gherkin via `@effect-cucumber/vitest` with a SharedWorld; toolchain features (F07–F10) keep the deterministic step-map runner; the fixed step-map, exit-code truth, and determinism rules are unchanged (`features/README.md` is the executor record). (2) OP-2: URS namespace stays `GXP-URS-*` — zero migration, artifact 06 §2 citations remain valid; the scheme doc declares it the canonical URS series. (3) OP-3: `PRD.md` §1–§28 hierarchy sketch demoted to an unnumbered outline inside a text fence; body numbering is the only citation target; all 178 numbered headings are now unique. Also: `spec/` tree scaffolded (this document, URS seeded from artifact 06 §2, ID scheme, DoD), four machine gates implemented as `pnpm check` + CI (DoD 1–4), BDD corpus migrated to `features/` with `@REQ-EL-001..010` tags, `fixtures/` layout created. Gates deferred under the anti-scope rule are listed with triggers in the DoD planned-gates table. |

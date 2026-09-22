@@ -4,13 +4,22 @@
   "type": "module",
   "packageManager": "pnpm@10.26.1",
   "scripts": {
-    "check": "node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs"
+    "check": "node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs && pnpm vitest run",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@effect-cucumber/gherkin": "^0.10.1",
+    "@effect-cucumber/vitest": "^0.10.1",
+    "@effect/platform-node": "4.0.0-rc.117",
     "js-yaml": "^4.3.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.1"
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "dependencies": {
+    "@effect/vitest": "4.0.0-rc.117",
+    "effect": "4.0.0-rc.117"
   }
 }
