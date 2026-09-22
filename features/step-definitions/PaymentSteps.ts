@@ -13,9 +13,9 @@ import { World, patch, readState } from "./SharedWorld.ts"
 function describePayment(s: {
   paymentId?: string
   receipt?: string
-  payment: { charges: ReadonlyArray<{ paymentId: string; receipt: string }>; payments: ReadonlyMap<string, { receipt: string }> }
+  payment: { charges: ReadonlyArray<{ paymentId: string; receipt: string }>; payments: ReadonlyArray<{ paymentId: string; receipt: string }> }
 }): string {
-  return `payment state: id=${s.paymentId ?? "—"} receipt=${s.receipt ?? "—"} charges=${JSON.stringify(s.payment.charges)} stored=${JSON.stringify([...s.payment.payments])}`
+  return `payment state: id=${s.paymentId ?? "—"} receipt=${s.receipt ?? "—"} charges=${JSON.stringify(s.payment.charges)} stored=${JSON.stringify(s.payment.payments)}`
 }
 
 const runWorkflow = Effect.fn("features.runWorkflow")(function*() {
@@ -23,7 +23,7 @@ const runWorkflow = Effect.fn("features.runWorkflow")(function*() {
   assert.ok(s.paymentId !== undefined, "no payment ID was given")
   if (s.paymentId === undefined) return
   const outcome = yield* processPayment(s.payment, s.paymentId)
-  yield* patch(() => ({ payment: outcome.state, receipt: outcome.receipt }))
+  yield* patch({ payment: outcome.state, receipt: outcome.receipt })
 })
 
 export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
@@ -33,7 +33,7 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
 
   Given("no stored payment record for {string}", function*(paymentId: string) {
     yield* patch((s) => ({
-      payment: { ...s.payment, payments: new Map([...s.payment.payments].filter(([id]) => id !== paymentId)) },
+      payment: { ...s.payment, payments: s.payment.payments.filter((p) => p.paymentId !== paymentId) },
     }))
   })
 
@@ -79,7 +79,7 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
 
   Then("the stored receipt is the gateway receipt", function*() {
     const s = yield* readState()
-    const record = s.paymentId === undefined ? undefined : s.payment.payments.get(s.paymentId)
+    const record = s.paymentId === undefined ? undefined : s.payment.payments.find((p) => p.paymentId === s.paymentId)
     const lastCharge = s.payment.charges.at(-1)
     assert.ok(record !== undefined && lastCharge !== undefined, describePayment(s))
     assert.equal(record.receipt, lastCharge.receipt, describePayment(s))

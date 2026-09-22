@@ -1,0 +1,101 @@
+/**
+ * ELIR — the Effect Lean intermediate representation, version elir/0.
+ *
+ * Scope is deliberately tiny: the MOD-EL-001 v0 dialect is exactly what the
+ * corpus fixtures use, plus nothing. Every node has ONE Lean rendering
+ * (emitLean.ts). Anything the extractor cannot represent is a located
+ * diagnostic, never a silently-wrong lowering (PRD §48 posture).
+ *
+ * Effect semantics note (MOD-EL-001): gen wrappers with immediate yields
+ * lower as identity — suspension, services, and fibers are v1.
+ */
+
+export type ElirType =
+  | { k: "name"; name: string } // String | Nat | Bool | user interface
+  | { k: "opt"; t: ElirType } // T | undefined
+  | { k: "arr"; t: ElirType } // ReadonlyArray<T>
+
+export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&"
+
+export type ElirExpr =
+  | { k: "str"; v: string }
+  | { k: "num"; v: number }
+  | { k: "none" }
+  | { k: "var"; name: string }
+  | { k: "prop"; obj: ElirExpr; name: string }
+  | { k: "call"; fn: string; args: ElirExpr[] }
+  | { k: "find"; list: ElirExpr; param: string; pred: ElirExpr }
+  | { k: "map"; list: ElirExpr; param: string; body: ElirExpr }
+  | { k: "arr"; items: ElirExpr[] }
+  | { k: "spreadConcat"; head: ElirExpr; tail: ElirExpr[] }
+  | { k: "obj"; fields: Array<{ name: string; value: ElirExpr }> }
+  | { k: "objupd"; base: ElirExpr; fields: Array<{ name: string; value: ElirExpr }> }
+  | { k: "binop"; op: Binop; l: ElirExpr; r: ElirExpr }
+  | { k: "ternary"; cond: ElirExpr; then: ElirExpr; else: ElirExpr }
+  | { k: "len"; list: ElirExpr }
+  | { k: "isSome"; opt: ElirExpr }
+  | { k: "isNone"; opt: ElirExpr }
+  /** Narrowed read of an Option inside an isSome branch (Lean: opt.get!). */
+  | { k: "unwrap"; opt: ElirExpr }
+  /** `v !== undefined ? body : undefined` on an Option (Lean: opt.map). */
+  | { k: "optmap"; opt: ElirExpr; param: string; body: ElirExpr }
+  | { k: "concatStr"; parts: ElirExpr[] }
+
+export type ElirStmt =
+  | { k: "let"; name: string; init: ElirExpr }
+  | { k: "if"; branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }>; elseStmts: ElirStmt[] }
+  | { k: "return"; expr: ElirExpr }
+
+export interface ElirParam {
+  readonly name: string
+  readonly type: ElirType
+}
+
+export interface ElirFn {
+  readonly name: string
+  readonly params: ReadonlyArray<ElirParam>
+  readonly ret: ElirType
+  /** True when the TS body was an Effect.gen block (erased at emit, MOD-EL-001). */
+  readonly effect: boolean
+  readonly body: ReadonlyArray<ElirStmt>
+}
+
+export interface ElirIface {
+  readonly name: string
+  readonly fields: ReadonlyArray<ElirParam>
+}
+
+export interface ElirVal {
+  readonly name: string
+  readonly type: ElirType
+  readonly init: ElirExpr
+}
+
+export interface ElirAlias {
+  readonly name: string
+  readonly target: ElirType
+}
+
+export interface ElirModule {
+  readonly irVersion: "elir/0"
+  readonly source: string
+  readonly ifaces: ReadonlyArray<ElirIface>
+  readonly aliases: ReadonlyArray<ElirAlias>
+  readonly vals: ReadonlyArray<ElirVal>
+  readonly fns: ReadonlyArray<ElirFn>
+}
+
+/** Located extraction diagnostic — the v0 predecessor of artifact 03's EL3xxx catalog. */
+export class ExtractError extends Error {
+  readonly code: string
+  readonly line: number
+  readonly column: number
+
+  constructor(code: string, line: number, column: number, message: string) {
+    super(`${code} ${line}:${column} ${message}`)
+    this.name = "ExtractError"
+    this.code = code
+    this.line = line
+    this.column = column
+  }
+}

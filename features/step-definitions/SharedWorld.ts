@@ -6,6 +6,9 @@
  * Fresh state per scenario via WorldLive (SharedWorldLive.ts), which is what
  * makes vitest isolate:false safe (qadi-measured 8s → 1.1s).
  *
+ * The world holds the corpus apps' own shapes (assoc arrays, `_tag`
+ * outcomes) — one representation everywhere, no dual-representation drift.
+ *
  * "Unwired" is distinct from "empty": an absent payment record or account is
  * a different state than a zero-valued one, and steps assert on the named
  * difference (SPD-B3).
@@ -13,27 +16,26 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
-import { initialPaymentState, type Charge, type PaymentState } from "../../fixtures/apps/payment-service.ts"
-import type { TransferError } from "../../fixtures/apps/ledger-service.ts"
+import { initialPaymentState, type Accounts, type PaymentState } from "../../fixtures/apps/payment-service.ts"
 
 export interface WorldState {
   /** Payment domain: gateway charge log + stored receipts. */
   readonly payment: PaymentState
-  /** Transfer domain: account balances. */
-  readonly accounts: ReadonlyMap<string, number>
+  /** Transfer domain: account balances (assoc array — the ledger app's own shape). */
+  readonly accounts: Accounts
   /** Charge-log length snapshotted at the last seeding Given — "additional charges" baseline. */
   readonly chargesAtGiven: number
   /** The payment ID the current scenario operates on. */
   readonly paymentId?: string
   /** Outcome of the last workflow run. */
   readonly receipt?: string
-  /** Outcome of the last attempted transfer, when it failed. */
-  readonly transferError?: TransferError
+  /** Outcome of the last attempted transfer, when it failed (ledger error tag). */
+  readonly transferError?: string
 }
 
 export const initialWorldState = (): WorldState => ({
   payment: initialPaymentState,
-  accounts: new Map(),
+  accounts: [],
   chargesAtGiven: 0,
 })
 
@@ -60,5 +62,3 @@ export const resetWorld = Effect.fn("features.resetWorld")(function*() {
   const w = yield* World
   yield* Ref.set(w.state, initialWorldState())
 })
-
-export type { Charge }

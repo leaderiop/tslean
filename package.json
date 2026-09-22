@@ -13,6 +13,7 @@
     "@effect/platform-node": "4.0.0-rc.117",
     "js-yaml": "^4.3.2",
     "typescript": "^7.0.2",
+    "typescript-compiler": "npm:typescript@5.9.3",
     "vitest": "^5.0.1"
   },
   "engines": {

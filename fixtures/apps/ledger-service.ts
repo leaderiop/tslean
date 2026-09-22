@@ -1,42 +1,66 @@
 /**
  * Reference implementation — Use Case B: financial transfer invariants (PRD §12).
  *
- * Typed errors as values (never thrown): `InvalidAmount` for non-positive
- * amounts, `InsufficientFunds` when the source balance is short. A failed
- * transfer leaves every balance untouched — the no-state-change-on-failure
- * invariant the BDD scenarios assert.
+ * Extraction-corpus form (MOD-EL-001 v0): Effect.gen, if/else chains,
+ * assoc-array accounts (single representation — the BDD world holds the
+ * same shape), union outcome via Effect.succeed, no Map, no exceptions.
+ * A failed transfer leaves every balance untouched — the no-state-change-
+ * on-failure invariant the BDD scenarios assert.
  *
  * Provenance: fixtures/README.md — owning scenarios BDD-S06, BDD-S08
  * (REQ-EL-002); born planned.
  */
 import { Effect } from "effect"
 
-export type TransferError = {
-  readonly _tag: "InvalidAmount"
-} | {
-  readonly _tag: "InsufficientFunds"
+export interface Account {
+  readonly account: string
+  readonly balance: number
 }
 
+export type Accounts = ReadonlyArray<Account>
+
+export type TransferError = "InvalidAmount" | "InsufficientFunds"
+
 export type TransferOutcome =
-  | { readonly _tag: "Transferred"; readonly accounts: ReadonlyMap<string, number> }
+  | { readonly _tag: "Transferred"; readonly accounts: Accounts }
   | { readonly _tag: "Failed"; readonly error: TransferError }
 
+export const lookupBalance = (accounts: Accounts, account: string): number | undefined => {
+  const hit = accounts.find((a) => a.account === account)
+  if (hit === undefined) {
+    return undefined
+  }
+  return hit.balance
+}
+
+export const creditAccount = (accounts: Accounts, account: string, amount: number): Accounts => {
+  const hit = accounts.find((a) => a.account === account)
+  if (hit === undefined) {
+    return [...accounts, { account, balance: amount }]
+  }
+  return accounts.map((a) => (a.account === account ? { account: a.account, balance: a.balance + amount } : a))
+}
+
 export const transfer = (
-  accounts: ReadonlyMap<string, number>,
+  accounts: Accounts,
   from: string,
   to: string,
   amount: number,
 ): Effect.Effect<TransferOutcome> =>
-  Effect.sync(() => {
-    if (!Number.isInteger(amount) || amount <= 0) {
-      return { _tag: "Failed", error: { _tag: "InvalidAmount" } } as const
+  Effect.gen(function* () {
+    if (amount <= 0) {
+      return { _tag: "Failed", error: "InvalidAmount" }
     }
-    const source = accounts.get(from)
-    if (source === undefined || source < amount) {
-      return { _tag: "Failed", error: { _tag: "InsufficientFunds" } } as const
+    const source = lookupBalance(accounts, from)
+    if (source === undefined) {
+      return { _tag: "Failed", error: "InsufficientFunds" }
     }
-    const next = new Map(accounts)
-    next.set(from, source - amount)
-    next.set(to, (next.get(to) ?? 0) + amount)
-    return { _tag: "Transferred", accounts: next } as const
+    if (source < amount) {
+      return { _tag: "Failed", error: "InsufficientFunds" }
+    }
+    const debited = accounts.map((a) =>
+      a.account === from ? { account: a.account, balance: a.balance - amount } : a,
+    )
+    const credited = creditAccount(debited, to, amount)
+    return { _tag: "Transferred", accounts: credited }
   })

@@ -1,4 +1,7 @@
 kind: subset
 package: effect-lean
 infix: EL
-entries: []
+entries:
+  - id: "MOD-EL-001"
+    file: "001-supported-subset-v0.md"
+    title: "Supported subset v0 (feasibility corpus)"

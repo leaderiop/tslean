@@ -1,0 +1,146 @@
+/**
+ * effect-lean CLI — v0 feasibility commands (PRD §40 shape, subset):
+ *   extract <fixture.ts> [--out <dir>]   TS -> ELIR JSON (stdout when no --out)
+ *   emit    <file.elir.json> [--out f]   ELIR -> Lean 4 (stdout when no --out)
+ *   check   <fixture.ts>                 extract + emit + lean check + report
+ *
+ * Exit codes (artifact 03 classes, v0 subset): 0 pass, 1 extraction/diagnostic
+ * failure, 2 proof-gate failure, 4 environment error.
+ */
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+import { emitModule, moduleNamespace } from "./emitLean.ts"
+import { ExtractError, type ElirModule } from "./elir.ts"
+import { extractModule } from "./extract.ts"
+
+const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
+
+interface Args {
+  readonly positional: string[]
+  readonly named: Record<string, string>
+}
+
+function readArgs(argv: string[]): Args {
+  const positional: string[] = []
+  const named: Record<string, string> = {}
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === "--out") {
+      named.out = argv[i + 1] ?? ""
+      i++
+    } else {
+      positional.push(a)
+    }
+  }
+  return { positional, named }
+}
+
+function writeOrPrint(out: string | undefined, content: string): void {
+  if (out === undefined) {
+    process.stdout.write(content)
+    return
+  }
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  fs.writeFileSync(out, content)
+  console.error(`wrote ${out}`)
+}
+
+function extractOf(fixture: string): { module: ElirModule; ns: string } {
+  const source = fs.readFileSync(fixture, "utf8")
+  const base = path.basename(fixture)
+  try {
+    return { module: extractModule(source, base), ns: moduleNamespace(base) }
+  } catch (e) {
+    if (e instanceof ExtractError) {
+      console.error(`extract: ${e.message}`)
+      process.exit(1)
+    }
+    throw e
+  }
+}
+
+function usage(): string {
+  return "usage: effect-lean <extract|emit|check> <file> [--out <path>]"
+}
+
+function fail(message: string, code: number): never {
+  console.error(message)
+  process.exit(code)
+}
+
+interface InvariantRow {
+  readonly name: string
+  readonly status: "PROVEN" | "UNPROVEN"
+  readonly axioms: string[]
+}
+
+interface CheckReport {
+  readonly reportVersion: "el-check/0"
+  readonly fixture: string
+  readonly generatedNamespace: string
+  readonly irVersion: string
+  readonly invariants: ReadonlyArray<InvariantRow>
+  readonly status: "PROVEN" | "UNPROVEN"
+  readonly gate: "pass" | "block"
+  readonly diagnostics: string[]
+}
+
+const [cmd, ...rest] = process.argv.slice(2)
+const { positional, named } = readArgs(rest)
+
+if (cmd === "extract") {
+  const fixture = positional[0]
+  if (fixture === undefined) fail(usage(), 4)
+  const { module } = extractOf(fixture)
+  writeOrPrint(named.out, JSON.stringify(module, null, 2) + "\n")
+} else if (cmd === "emit") {
+  const elirFile = positional[0]
+  if (elirFile === undefined) fail(usage(), 4)
+  const m = JSON.parse(fs.readFileSync(elirFile, "utf8")) as ElirModule
+  writeOrPrint(named.out, emitModule(m))
+} else if (cmd === "check") {
+  const fixture = positional[0]
+  if (fixture === undefined) fail(usage(), 4)
+  const { module, ns } = extractOf(fixture)
+  const generated = emitModule(module)
+  const proofFile = "proof/Proof/PaymentIdempotency.lean"
+  if (!fs.existsSync(proofFile)) fail(`proof file missing: ${proofFile}`, 4)
+  const proof = fs.readFileSync(proofFile, "utf8")
+  const tmp = path.join(fs.mkdtempSync("el-check-"), "Check.lean")
+  fs.writeFileSync(tmp, `${generated}\n${proof}\n`)
+  let leanOut = ""
+  let exit = 0
+  try {
+    execFileSync(LEAN, [tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  } catch (e) {
+    exit = 2
+    const err = e as { stdout?: string; stderr?: string }
+    leanOut = `${err.stdout ?? ""}${err.stderr ?? ""}`
+  }
+  const proven = exit === 0
+  const invariants: InvariantRow[] = [
+    {
+      name: "no_additional_charge_on_stored",
+      status: proven ? "PROVEN" : "UNPROVEN",
+      axioms: proven ? [...leanOut.matchAll(/'([^']+)'/g)].map((m) => m[1]) : [],
+    },
+  ]
+  const report: CheckReport = {
+    reportVersion: "el-check/0",
+    fixture,
+    generatedNamespace: `EL.${ns}`,
+    irVersion: module.irVersion,
+    invariants,
+    status: proven ? "PROVEN" : "UNPROVEN",
+    gate: proven ? "pass" : "block",
+    diagnostics: proven ? [] : leanOut.split("\n").slice(0, 20),
+  }
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  if (!proven) {
+    console.error(leanOut)
+    process.exit(2)
+  }
+} else {
+  fail(usage(), 4)
+}
