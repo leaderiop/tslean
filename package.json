@@ -11,6 +11,7 @@
     "@effect-cucumber/gherkin": "^0.10.1",
     "@effect-cucumber/vitest": "^0.10.1",
     "@effect/platform-node": "4.0.0-rc.117",
+    "@effect/tsgo": "^0.45.0",
     "js-yaml": "^4.3.2",
     "typescript": "^7.0.2",
     "typescript-compiler": "npm:typescript@5.9.3",
