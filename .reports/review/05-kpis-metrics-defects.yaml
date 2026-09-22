@@ -1,0 +1,137 @@
+inspection: GXP-FI-02
+artifact: .reports/council/05-kpis-metrics.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Ricky W. Butler, John Rushby, Benjamin Werner]
+urs:
+  - "GXP-URS mapping lives in 06-gxp-assurance.md, outside this panel's read scope; PRD anchors verified instead: PRD.md 2858-2954 (§59-§60 KPI framework), 2958-3020 (§61-§63 effectiveness/escape/DORA), 3024-3099 (§64-§65 ROI), 4002-4020 (§94 pilot business KPIs), 4372-4462 (§107-§110 observability/dashboard/churn)"
+defects:
+  - id: D-01
+    location: ".reports/council/05-kpis-metrics.md:147 (KPI-07 row), :183 (KPI-C2), :218 (per_run_timeout_s), :518-520 (§9.1); .reports/data/kpis.json:97"
+    severity: major
+    type: incorrect
+    description: "KPI-07's 1800 s p95 budget is presented under a PRD §50 citation, but PRD.md:2507-2518 contains no numeric budget — it requires thresholds to be established from pilot factors, and the §50 preamble (PRD.md:2479) demands targets be 'measured empirically rather than asserted as final guarantees'. The invented figure is then enforced as a ratified numeric merge gate from P0 (threshold.gate=true, value=1800; the 3600 s hard timeout derives from it). This contradicts the artifact's own governance: §9.1 says provisional targets become binding only through a ratified catalog revision, §1 P0 says only absolute gates are active, and §5.1 KPI-G4 mandates the fail-closed PENDING pattern for unratified thresholds — a pattern correctly applied to KPI-05 but not to KPI-07. gate-check would enforce an unbaselined, provisional number as a hard merge gate from day one."
+    action: "Convert KPI-07's threshold to the fail-closed PENDING string form (mirror KPI-05/KPI-G4) until the first-20-P0-runs baseline is ratified in a catalog revision; keep 1800 s only as a clearly labeled provisional planning figure, or re-anchor the §50 citation to the actual requirement (no uncontrolled CI bottleneck)."
+    owner: Benjamin Werner
+    status: reworked
+    resolution: "KPI-07 threshold converted to fail-closed PENDING in kpis.json and md 4/5.1; the 1800 s figure and the derived 3600 s per-run timeout are deleted; baseline method re-anchored to PRD §50 pilot factors (first 20 P0 runs); §1 P0 posture now states the PENDING wiring explicitly."
+  - id: D-02
+    location: ".reports/council/05-kpis-metrics.md:153 (KPI-13 target), :162 (KPI-22 target); .reports/data/kpis.json:181, :307"
+    severity: major
+    type: omission
+    description: "Two targets are stated as fact without any baseline or requirement source: KPI-13 '>= 1 finding per 100 h by P2 exit' (PRD §61, PRD.md:2958-2987, defines only the finding classes and the evidence-per-effort principle — no numeric rate) and KPI-22 'median >= 4/5 by P3' (PRD §94 row 'Client value perception', PRD.md:4019, requires only an 'explicit stakeholder assessment' — no 4/5). Both violate the artifact's own P-1/§9.1 (baselines before targets; PRD §60 baseline-pending discipline). Every other invented target in the catalog carries a provisional/baseline-first marker (KPI-04, 05, 07, 17, 18); these two do not, so an automated consumer treats them as ratified claims."
+    action: "Mark both targets baseline-pending (provisional until P0/P1 pilot data is ratified in a catalog revision), or cite an actual requirement source for the specific numbers."
+    owner: Ricky W. Butler
+    status: reworked
+    resolution: "KPI-13 and KPI-22 targets/thresholds set to fail-closed PENDING in md §4 and kpis.json; PRD §61/§94 cited as definition sources only."
+  - id: D-03
+    location: ".reports/council/05-kpis-metrics.md:553 (§10 §94 traceability row)"
+    severity: major
+    type: incorrect
+    description: "The traceability claim 'each §94 row maps 1:1' to KPI-01, 02, 03, 05, 06, 07, 08, 11, 12, 13, 14, 22, 23 is false. PRD §94 (PRD.md:4006-4020) has 13 rows; row 4 'Median proof effort' (initial proof authoring effort, distinct from row 5 'Median proof-maintenance effort') maps to no KPI in the catalog — KPI-05 covers maintenance cost only — while KPI-14 (defect escape per release) appears in the list with no §94 counterpart row (row 10 'Critical defects found' corresponds to KPI-13, not KPI-14). One §94 measurement element is uncovered and the 1:1 traceability claim is invalidated."
+    action: "Either add a KPI covering median proof authoring effort (GQM G3) or amend §10 to state the mapping honestly (12 of 13 rows mapped; 'Median proof effort' uncovered) so the gap is a visible audit item."
+    owner: John Rushby
+    status: reworked
+    resolution: "§10 §94 row corrected to the honest mapping: 12 of 13 rows mapped; row 4 'Median proof effort' named as an uncovered audit item for the quarterly catalog revision; KPI-14 removed from the §94 list (traces to §62); KPI-13 bound to 'Critical defects found'."
+  - id: D-04
+    location: ".reports/council/05-kpis-metrics.md:222-228 (merge_gates KPI-C4/C5), :249 (proof-regression job), :281-282 (catalog lookup), :315-316 (enforcement notes)"
+    severity: major
+    type: inconsistent
+    description: "The CI gate wiring for KPI-C4/KPI-C5 is not implementable as specified. Enforcement notes put 'the two status feeds KPI-C4/KPI-C5' into merge-scope GATE_KPIS, but gate-check resolves every id against kpis.json '.kpis[]' (lines 281-282), which contains only KPI-01..24 — including C4/C5 would make every merge run end in 'GATE SYSTEM FAIL: not in catalog'. If they are instead excluded from GATE_KPIS, no specified component evaluates them: no code path implements mode: delta or mode: spc, the catalog expresses neither gate (KPI-02's gate:true refers to the numeric 0.90 phase gate; KPI-21 threshold.gate=false), latest.json is keyed by KPI id (§7.3) while proof-regression emits a 'KPI-C4 status', and the proof-regression job itself is absent from the §7.2 emission contract. Either the merge gate hard-fails permanently or C4/C5 are dead configuration."
+    action: "Give C4/C5 first-class status-feed inputs to gate-check outside the numeric-threshold loop (catalog entries or an explicit feed schema with defined pass/fail semantics), and add the proof-regression emitter to §7.2."
+    owner: Benjamin Werner
+    status: reworked
+    resolution: "kpis.json v2 adds a .gates registry (KPI-C1..C5 with mode threshold|count|spc-signal; KPI-G1..G6 with dp_gate DP-G1..G4 cross-links); gate-check resolves registry ids and evaluates count/spc-signal feeds outside the numeric-threshold loop; proof-regression emitter row added to §7.2 (metrics/proof-regressions.json)."
+  - id: D-05
+    location: ".reports/council/05-kpis-metrics.md:142 (KPI-02), :146 (KPI-06), :160 (KPI-20), :422-434 (§7.2); .reports/data/kpis.json:25, :81, :249, :277"
+    severity: major
+    type: omission
+    description: "Cited data sources have no producer in the emission contract — the exact 'metric requiring data no emitter produces' failure. KPI-02 and KPI-06 cite metrics/proof-coverage.json, but §7.1/§7.2 define no job that writes it (lean-check and axiom-audit emit lean-check.json and axiom-audit.json). KPI-20 cites a 'traceability-matrix job' that does not exist in §7.1/§7.2 (coverage-census covers the traceability links). KPI-18's catalog source routes gen-lean cache stats to metrics/extract.json although §7.2 assigns gen-lean to metrics/gen-lean.json. KPI-22/KPI-23's sources (stakeholder assessment, commercial log) have no §7.2 emission row at all. Two hard gates (KPI-02 >= 0.90, KPI-20 = 1.00) and the unit-economics KPI depend on artifacts nothing produces."
+    action: "Add the missing derivation step and artifact rows to §7.1/§7.2 (a proof-coverage join job or corrected source strings), fix KPI-18's artifact pointer, and add emission rows for the stakeholder-assessment and commercial-log feeds."
+    owner: Ricky W. Butler
+    status: reworked
+    resolution: "Emission rows added to §7.1/§7.2: lean-check proof-coverage join (metrics/proof-coverage.json), traceability-matrix job (integration build, metrics/traceability.json), pilot-survey/commercial-log and CI-PR-timing rows; KPI-18 re-routed to metrics/gen-lean.json."
+  - id: D-06
+    location: ".reports/council/05-kpis-metrics.md:154 (KPI-14 formula); .reports/data/kpis.json:192, :195"
+    severity: major
+    type: incorrect
+    description: "KPI-14's comparator is dimensionally incoherent. The formula already divides the escaped-defect rate by the pre-adoption baseline rate, yielding a dimensionless relative index; the threshold ('<= P0 baseline rate (SPC-monitored)') then compares that index against a rate — double normalization. Literally evaluated, the comparison either auto-fails or auto-passes depending on unit handling, and the intended semantics (index <= 1.0, or escape rate <= baseline rate) cannot be determined from the document. This invalidates the KPI's core comparison claim even though it is WATCH-mode."
+    action: "Choose one canonical form — escape rate with threshold '<= P0 baseline rate', or relative index with threshold '<= 1.0' — and align formula and threshold in both the table and kpis.json."
+    owner: John Rushby
+    status: reworked
+    resolution: "KPI-14 formula is now the raw escape rate (verified components with >= 1 escaped critical defect / verified components in release scope); threshold compares rate against the P0 baseline rate — single normalization in md §4 and kpis.json."
+  - id: D-07
+    location: ".reports/council/05-kpis-metrics.md:154 (KPI-14 row), :335 (§6.1), :434 (spc-rollup), :465 (dashboard tile); .reports/data/kpis.json:193"
+    severity: minor
+    type: inconsistent
+    description: "KPI-14 is declared SPC-monitored via a p-chart in the catalog row, kpis.json source, the spc-rollup emission ('CL/UCL/LCL ... KPI-14') and the dashboard tile 'KPI-14 p-chart (CL 0.12)' — but §6.1 defines the only p-chart as the weekly proof-breakage PR fraction feeding KPI-05/KPI-14 review. No escape-rate chart, inputs, subgroup definition or limits exist anywhere, and per-release escape counts have no binomial proportion denominator, which a p-chart requires. The dashboard presents the proof-breakage chart (CL 0.12) as if it were the KPI-14 escape chart."
+    action: "Either define the escape-rate SPC method (e.g. c/u-chart of escapes per release with its own limits) or drop the p-chart claim for KPI-14, keep proof-breakage monitoring as review input, and fix the dashboard tile and spc-rollup outputs accordingly."
+    owner: Ricky W. Butler
+    status: reworked
+    resolution: "Escape-rate p-chart defined in §6.1 (subgroup = release, denominator = verified components in scope); spc-rollup and the dashboard KPI-14 tile re-attributed to the escape chart; proof-breakage chart demoted to a review input (§6.1/§7.3)."
+  - id: D-08
+    location: ".reports/data/kpis.json:112, :126, :140, :154, :168, :210, :336; .reports/council/05-kpis-metrics.md:47 (§1 P3), :198 (KPI-G6), :236 (quality-gates.yml)"
+    severity: minor
+    type: inconsistent
+    description: "Catalog 'phase' fields (defined in §8 as the phase at which a KPI becomes enforced) contradict the stated enforcement postures: KPI-08..12 and KPI-15 carry phase 'P0' while §5.1 and quality-gates.yml enforce their joint guardrail review [KPI-G6] from P1; KPI-24 carries phase 'P1' while §1 schedules the KPI-24 ROI review at P3 (and its own target says '>= 0 at P3 exit review'). Automated consumers of the catalog would activate reviews a phase early or two phases early. (KPI-07's P0-vs-§1 conflict is logged as D-01.)"
+    action: "Align the phase values with §1 and §5.1 (KPI-08..12/15 -> P1; KPI-24 -> P3, or restate §1 if P1 review is intended)."
+    owner: Benjamin Werner
+    status: reworked
+    resolution: "kpis.json phases aligned (KPI-08..12/15 -> P1; KPI-24 -> P3) and the §1 legend renamed to the canonical phase vocabulary P0 Feasibility / P1 MVP / P2 Production Pilot / P3 V1."
+  - id: D-09
+    location: ".reports/council/05-kpis-metrics.md:374-376 (§6.4 prose), :383 (series)"
+    severity: minor
+    type: incorrect
+    description: "The p-chart example claims 'From w05, 8 consecutive points below CL = R2 shift', but the plotted series contains only 6 consecutive below-CL points from w05 (0.10, 0.09, 0.11, 0.08, 0.10, 0.09); w03 (0.12) sits exactly on the CL and breaks the earlier run, so the maximum run is 6. The stated R2 signal is not derivable from the shown data — in the section that teaches signal recognition, the worked example contradicts its own chart."
+    action: "Extend the series to a genuine 8-point run below CL, or correct the prose to '6 consecutive points' and discuss whether the adapted rule threshold is met."
+    owner: Ricky W. Butler
+    status: reworked
+    resolution: "§6.4 prose corrected to a 6-point below-CL run (w03 sits exactly on the CL and breaks the earlier run); the text now states the adapted R2 rule (8 consecutive) is not yet met."
+  - id: D-10
+    location: ".reports/council/05-kpis-metrics.md:153 (KPI-13); .reports/data/kpis.json:178, :181"
+    severity: minor
+    type: ambiguous
+    description: "KPI-13's formula output unit is findings per 100 h (the formula multiplies by 100), but the catalog threshold value reads '0.01 findings/h by P2 exit' — a different unit. The two are numerically equivalent only after normalization; a comparator applying the threshold to the formula output as-is would be off by 100x (passing at 1 finding per 10,000 h). Given the same catalog drives automation, unit-asymmetric formula/threshold pairs are a latent defect."
+    action: "State the threshold in the formula's own unit ('>= 1 finding per 100 h by P2 exit') or redefine the formula without the x100 scaling."
+    owner: Ricky W. Butler
+    status: reworked
+    resolution: "Resolved by the PENDING conversion: KPI-13's threshold string names the formula's own unit (findings per 100 h), removing the 100x unit asymmetry."
+  - id: D-11
+    location: ".reports/council/05-kpis-metrics.md:157 (KPI-17); .reports/data/kpis.json:236-237"
+    severity: minor
+    type: omission
+    description: "KPI-17's target 'baseline + 5 pp per quarter toward P2 target' references a 'P2 target' that is defined nowhere in the artifact or the catalog — the trajectory's endpoint value is unknown, so progress along the ramp cannot be judged and the target cannot ever be ratified as written."
+    action: "Define the P2 target value (or mark it explicitly TBD pending P0 data, with the ratification point named)."
+    owner: Benjamin Werner
+    status: reworked
+    resolution: "KPI-17's P2 endpoint marked PENDING in md §4 and kpis.json; ratification tied to the KPI-05 baseline at the P2 exit."
+  - id: D-12
+    location: ".reports/council/05-kpis-metrics.md:548 (§10 §60.1-60.6 row); PRD.md:2939-2950 (§60.6)"
+    severity: minor
+    type: omission
+    description: "The §60 traceability row lists KPI-01, 02, 03, 05, 06, 08-12 but omits KPI-07, leaving §60.6's measurement element 'CI duration' (one of the four elements §60.6 says to measure before/after adoption) without a row-level trace, even though KPI-07 exists and is the CI-duration metric (it is traced only under the §50 row). An auditor walking §60.6's element list finds an untraced measurement."
+    action: "Add KPI-07 to the §60.1-60.6 traceability row (or add an explicit §60.6 sub-row mapping CI duration -> KPI-07)."
+    owner: John Rushby
+    status: reworked
+    resolution: "KPI-07 added to the §60.1–60.6 traceability row (the §60.6 CI-duration element)."
+metrics:
+  loc: 561
+  prep_hours: 6
+  meeting_hours: 2
+  defects_major: 6
+  defects_minor: 6
+  defect_density: 21.4
+summary: >
+  The artifact's strongest aspects are its enforcement discipline: the fail-closed gate semantics are
+  consistently specified (missing data, unknown operator and unratified thresholds all yield FAIL/PENDING),
+  the SPC mathematics are correct (u-chart UCL/LCL 2.60/1.40 and p-chart UCL 0.274 verified from the stated
+  formulas), every one of the 24 KPIs has a GQM link, an owner, a cadence and a concrete automated
+  anti-gaming guard, and formula fidelity to PRD §59-§65/§107-§110 is high, including the five-metric DORA
+  set of §63. The weakest aspects are threshold governance and wiring: one provisional, unbaselined figure
+  (KPI-07's 1800 s) is enforced as a hard numeric gate from P0 contrary to the artifact's own §9.1 and PRD
+  §50, two targets (KPI-13, KPI-22) are stated as fact without baseline-pending marks, the §94 '1:1'
+  traceability claim is false (Median proof effort uncovered), the KPI-C4/C5 gate wiring and the
+  proof-coverage.json/traceability-matrix sources are not implementable as written, and KPI-14's comparator
+  is dimensionally incoherent. All majors are localized to catalog fields, contract rows and wiring rather
+  than the enforcement architecture, so rework is mechanical. Verdict: READY_AFTER_MAJORS.

@@ -1,0 +1,464 @@
+inspection: GXP-FI-02 (follow-up)
+date: 2026-09-22
+verifier: Main (moderator) + independent checker
+method: >
+  Every defect's cited location was re-opened in the reworked artifact and the fix
+  confirmed in context (all 38 majors individually with quoted evidence; all 67 minors
+  checked — exceeds the >=1/3 spot-check requirement). Sanity sweeps: mermaid/code fences
+  balanced in all six artifacts (01=6, 02=17, 03=42, 04=26, 05=18, 06=14 fence lines, all
+  even); no stale references remain ("1800 s"/"exit 5"/".diag"/"[KPI-0x]" absent from 01,
+  "GXP-CAPA"/"KPI-C2"/"API-IR" absent from traceability.json, "evidence/<phase>/" absent
+  from 05); all 10 gherkin fences in 04 are byte-identical to .reports/bdd/features/
+  (BDD-D8 mirror holds post-rework).
+results:
+  # ---- 01-development-plan.md (1 major, 10 minors) ----
+  - id: 01-development-plan-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "Gantt re-baselined by compression: p0a/p0b/p0c = 10+6+4 = 20d; p1a-p1e = 14+14+11+7+4 = 50d; p2a-p2d = 8+25+18+6 = 57d. Section 7 claim now reads 'Phases 0-1 at the long end for gate discipline... Phase 0 = 20d (4 wks), Phase 1 = 50d (10 wks, incl. the DP-M16 gate-pack bar), Phase 2 = 57d (within 8-12 wks)' — inside the SS70/SS71/SS72 envelopes with sums stated."
+  - id: 01-development-plan-D-02
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 6.4 now ends with a Deliverables line: 'productized V1 per the approved §73 scope · @effect-lean/schema · @effect-lean/vscode · EffectLean.State/Resource · diagnostics and incremental-verification improvements... · domain library v1 · verification dashboard · release evidence pack for Gate G4'."
+  - id: 01-development-plan-D-03
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 10 gate table opens with a DP-G0 row: acceptance ('plan baselined per §70 phase structure and §75 staffing'), evidence ('baselined plan + recorded sponsor approval; DP-E01–DP-E03 agreed as the Phase 0 entry contract'), approver ('product lead approves; sponsor sign-off recorded in the plan decision log')."
+  - id: 01-development-plan-D-04
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 14 anchor enumeration now includes '§32 (specifications), §36 (Lean backend requirements), §42 (verification policies), §52 (reproducibility), §56 (security requirements)' alongside the original ranges."
+  - id: 01-development-plan-D-05
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Handle split: DP-P10 emits [KPI-res-10] 'client value perception; comprehension attestation' and DP-P11 emits new [KPI-res-15] 'willingness to pay (§93.11)'; emitter table rows are separate and the DP-G3 evidence cell cites both [KPI-res-10] and [KPI-res-15]."
+  - id: 01-development-plan-D-06
+    severity: minor
+    verdict: VERIFIED
+    evidence: "R5 trigger cell cites '[KPI-res-10] stakeholder comprehension check; [KPI-res-16] audit-finding count'; new emitter row 'gates (QA countersign) | audit-finding count | [KPI-res-16]'; section 14 reserved-handle range extended to '[KPI-res-01]…[KPI-res-16]'."
+  - id: 01-development-plan-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "DP-P02 now reads 'Critical invariants identified independently of the tool team where possible (§93.2); domain-expert ownership of the invariant register is this plan's own strengthening'; the Heitmeyer contributor row carries the same hedged phrasing."
+  - id: 01-development-plan-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "DP-E12 re-cited: 'pinned toolchain versions per LB-007; cross-release Effect compatibility per §53; generated-tree stability across Lean releases as this plan's own upgrade-stability requirement' — no LB-006 grounding remains."
+  - id: 01-development-plan-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 5.4 states who/what/when: 'the KPI committee owns the threshold gates for [KPI-res-03], [KPI-res-04], and [KPI-res-05]; they are baseline-pending (status PENDING, fail-closed)... ratified from that data at the DP-P13 retrospective before DP-P14 evidence assembly, and a criterion with no ratified threshold is treated as not met'; the DP-G3 row mirrors 'fail-closed until ratified'."
+  - id: 01-development-plan-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Gantt bars added: 'Gate G2 pack assembly (DP-M16) :p1e, after p1d, 4d' precedes milestone g2, and 'Release review pack (DP-V10) :p3d, after p3c, 5d' precedes milestone g4."
+  - id: 01-development-plan-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 10 intro defines independence operationally: 'a countersigner is not an author of, nor a contributor to, any artifact in the pack they attest, and countersign follows the GXP preparer/reviewer separation — any exception requires a documented waiver.'"
+  # ---- 02-architecture.md (4 majors, 12 minors) ----
+  - id: 02-architecture-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "Record call now emits callee Var 2 ('ledger') and pid arg Var 4, receipt arg Var 0, matching the header's stated binder stack 'receipt=0, cached=1, ledger=2, amount=3, pid=4, gateway=5'; I re-walked all five call sites (hasCharge 0/2, replay 1/3, charge 4/3/2, record 2/4/0) and all index/debugName pairs agree. ARC-IR4.V now rejects 'an in-scope index whose debugName disagrees with the binder at that depth'."
+  - id: 02-architecture-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "Every gated node in the example carries meta with a span (GetService [8,27,8,33]; hasCharge [9,27,9,48]; replay [11,21,11,45]; charge [13,28,13,55]; record [14,12,14,39]); ARC-C2.FM now rejects 'a gated Call/GetService missing the mandatory metadata of §3.5'."
+  - id: 02-architecture-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "New ARC-T9 row: 'IR validation gate + validator-guarded transform passes | Yes (for L3 claims routed through them) | ...a validator guarding an unverified pass is necessarily part of the TCB'; ARC-L3 mermaid and table now read 'Lean kernel + stated TS-subset semantics + validated transforms (ARC-T9)'."
+  - id: 02-architecture-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "New ARC-T10 row: 'Effect runtime (version pinned per ARC-DET5) | Test oracle only — not proof-TCB | Normative differential reference for ARC-L1... upgrade via reviewed bump + full L1 harness re-run'; ARC-L1's trusted cells (mermaid and table) now cite 'Effect runtime as test oracle (ARC-T10)'."
+  - id: 02-architecture-D-05
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Covered by ARC-T9: blast radius 'the silent false-assurance channel', downstream exposure 'every L3 claim routed through a guarded pass', reduction plan 'Validators themselves property-tested'."
+  - id: 02-architecture-D-06
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Convention stated in §3.5 ('1-based line and column, file-relative, columns counted in code points, end-exclusive') and echoed in the example header; I recomputed five spans against the shown source (decl [6,33]; GetService [8,27,8,33]; replay [11,21,11,45]; charge [13,28,13,55]; record [14,12,14,39]) and all match exactly."
+  - id: 02-architecture-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "ARC-IR5 grammar now includes Nominal ('a leaf reference to a declared domain type by symbolId... the effect channel's errors array uses the Nominal form'); the example's result/error types use kind Nominal while params keep the overlay form."
+  - id: 02-architecture-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "No '§4.6' remains anywhere in the artifact; ARC-C3.IO and ARC-C4.DS both now cite '§4.3' for the gated metalanguage."
+  - id: 02-architecture-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "ARC-DET2 now states the derivation: top-level names by a fixed case-rule from symbol ids, gate ids mapped by 'dropping the gate: prefix and the owner segment, then lower-camel-casing (gate:Ledger.hasCharge.total → Gate.hasChargeTotal)', hash suffix only on collision; the symbol-table docstring and shape notes repeat the same rule."
+  - id: 02-architecture-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "M.run now sits inside the block comment 'EffectLean.Core excerpt (trusted; shown for review)' closed before the generated defs; the banner states 'The metalanguage excerpt at top lives in EffectLean.Core (hand-written, trusted — ARC-T2)', so the generated region no longer contains def M.run."
+  - id: 02-architecture-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Proof now discharges the second conjunct from Hg: 'refine ⟨rfl, PaymentGateway.oncePerKey_holds gateway Hg pid, ?_⟩' for 'gateway.charges pid ≤ 1'; the comment attributes rfl to 'syntactic identity of the emitted term... ARC-DET2 is what makes the emitted term identical run-to-run, not this proof step.'"
+  - id: 02-architecture-D-12
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Pipeline splits the gate edges: REPORT2 labeled 'Failure report: open goals with spans · gate: block (exit 1)'; 'GATE -->|evidence valid| CIART' and 'GATE -->|evidence invalid| ACT'; prose adds 'A failure report is attributable negative evidence... never satisfies the proof gate.'"
+  - id: 02-architecture-D-13
+    severity: minor
+    verdict: VERIFIED
+    evidence: "ARC-R1 carve-out deleted: 'ir depends on nothing Lean- or TS-toolchain-proprietary (golden fixtures are plain JSON; tsc's types reach the IR only as extractor-emitted JSON, ARC-C2)'."
+  - id: 02-architecture-D-14
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Both LB-007 occurrences (ARC-T1, ARC-DET4) now carry the locator: 'Pin exact toolchain (LB-007, PRD §36)' / '(LB-007, PRD §36)'."
+  - id: 02-architecture-D-15
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Section 4.3 now cites the owning conventions: 'Each Call/GetService carries a gate id (§3.5 metadata rule; ids resolve against the module's obligations table, §3.6)'."
+  - id: 02-architecture-D-16
+    severity: minor
+    verdict: VERIFIED
+    evidence: "ID note added under §4.1: 'ARC-S1–S3 were consumed by earlier revisions... retired without reissue; ids never reused, scheme monotonic'; the §9 index row reads 'ARC-S4, ARC-S5 (S1–S3 retired — §4.1 note)'."
+  # ---- 03-api-design.md (5 majors, 11 minors) ----
+  - id: 03-api-design-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "§3.4 rewritten as a code-class→exit table: exit 1 = EL1xxx/EL2xxx/EL5xxx/EL7xxx, exit 2 = EL3xxx proof gate, exit 3 = EL6xxx, exit 4 = EL13xx + EL4xxx; new EL7001 'Lean build/elaboration failure' covers phase build; EL1303 gloss fixed to 'version conflict across manifests'; §7.4/§8 repeat 'EL1302... or version conflict (EL1303), exit 4'; EL1101 has the single default severity 'warning'."
+  - id: 03-api-design-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "§7.1 now declares the missing layer: IdemKey abbrev, findPaymentStep/chargeStep constants, PaymentOp.charge carrying IdemKey, and 'chargePaymentRun : LedgerState → PaymentId → IdemKey → Amount → LedgerState' with its match definition; §7.3's property, §7.4's axioms and §7.6's theorems all state over chargePaymentRun/chargeStep with (pid, k, amt) — one type-correct vocabulary."
+  - id: 03-api-design-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "Discovery vs scope split is now normative (API-CFG-04: 'verification scope; workflow discovery is driven by entrypoints'; API-TS-02 likewise; GXP-URS-09 row) and the pilot config was widened to boundaries.verified [\"src/**\"], so src/payment.ts:41-52 is inside the declared boundary."
+  - id: 03-api-design-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "A normative tag-normalization rule is defined in §8: source tags case-sensitive exact in IR/boundaries/report; contract-map keys, @[effect_contract service], and manifest entries carry the normalized lower-hyphen form ('PaymentGateway' → 'payment-gateway'); 'The EL1301 check and the tag→contract join compare normalize(tag)'; API-CFG-09 aligned."
+  - id: 03-api-design-D-05
+    severity: major
+    verdict: VERIFIED
+    evidence: "API-RP-02 adds typescript to tool; API-RP-11 adds project; API-RP-13 adds the §58-style summary counters; the four-value status vocabulary {PROVEN, UNPROVEN, CONDITIONAL, EXCLUDED} is defined with per-value derivation from Obligation.Status (EXCLUDED = 'units outside the verified set... surfaced under evidence.exclusions'), and the example report carries project/status/gate/summary/modules."
+  - id: 03-api-design-D-06
+    severity: minor
+    verdict: VERIFIED
+    evidence: "API-FL-16 documents --by ('records the attributing operator into pinnedBy') and the session uses it ('contract pin payment-gateway --by \"a.dev@acme\"'); API-FL-12 now admits both forms: '[obligation] / --obligation <id>'."
+  - id: 03-api-design-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Failing run now prints 'Proofs 14/15 PASS' with exactly one failing obligation (EL-PAY-001), and the repaired run prints 15/15."
+  - id: 03-api-design-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Session step (2) now reads '2 workflows use unsupported Effect operations (EL1101 ...)' and the report exclusion reason is 'EL1101 unsupported Effect operation' — matching §12's EL1101 meaning; contract conditions stay in EL13xx."
+  - id: 03-api-design-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "ExtractorOptions.effectVersion typed 'effectVersion: \"3\" | \"4\" | \"5\" (string enum, API-CFG-02)' and both quickstart snippets pass the string \"4\"."
+  - id: 03-api-design-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "formatDiagnostic added as API-TS-05 'exported from the /format subpath' with a §5.4 import example; IrDocument (API-TS-T8: path, irVersion, units...) and ExtractStats (API-TS-T9) defined in the §5.2 public-contract table."
+  - id: 03-api-design-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§7.2 opens with 'open Effect.Lean.Model' and binds the clause variables explicitly: 'params (s₀ s : LedgerState) (pid : PaymentId) (amt : Amount) — clause binders (prototype-grade, API-OQ-04)' with a footnote calling it an explicit-binder stopgap."
+  - id: 03-api-design-D-12
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Preconditions threaded uniformly: §7.3 property and §7.6 theorems carry (hpid : pid ≠ \"\") (hpos : amt > 0) (hinv : ...); the proof sketch adds the linkage step 'have h0 := Contract.Database.countZeroOfRecordAbsent s₀ pid habs' before omega."
+  - id: 03-api-design-D-13
+    severity: minor
+    verdict: VERIFIED
+    evidence: "API-VP-04 reworded to 'integer-major scheme — there is no minor dimension; deprecation is announced in the release notes'; additionalProperties: false now appears on every §4.1 object (top level, ProjectConfig, Boundaries, Verification, Policies, InvariantDecl, Output, Toolchain)."
+  - id: 03-api-design-D-14
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§6.2 specifies the collation: 'ids compare by the numeric value of their n:<k> ordinal suffix (emitted zero-padded to a fixed node-count width), never lexicographically; any unordered iteration is a build-time EL4001 error', tied to the LB-003 total-ordinal scheme (API-LB-2)."
+  - id: 03-api-design-D-15
+    severity: minor
+    verdict: VERIFIED
+    evidence: "API-FL-02 states the precedence: 'on init this meaning takes precedence over the API-GF-06 invocation override.'"
+  - id: 03-api-design-D-16
+    severity: minor
+    verdict: VERIFIED
+    evidence: "New '## 15. Acceptance Criteria (URS linkage)' section maps GXP-URS-01/04/06/09/12 to checkable acceptance criteria over this artifact's surfaces (proof chain, exit codes, el-report/1 vocabulary, boundary separation, regression gate)."
+  # ---- 04-bdd-strategy.md (4 majors, 10 minors) ----
+  - id: 04-bdd-strategy-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "Definition blocks exist for all four: BDD-D5 (fixed per-scenario tag→command binding table, §5.1), BDD-D6 (verdict vocabulary + report contract, §3), BDD-D7 (PBT scope/ownership, §5.2), BDD-D8 (byte-for-byte mirror policy, §4); the §2 mermaid cites 'fixed step map (BDD-D5)' and AP8 cites '(BDD-D5)'."
+  - id: 04-bdd-strategy-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "Scoping option applied: §5.1 declares itself 'the runner excerpt and the shared-core step-text mapping for the toolchain features (F07–F10)', use-case features 'bind through the §3 tag→command table (BDD-T5–T7) into the same runner primitives', S01+S03 sharing is a recorded shared entry, the step map gained CI-gate rows, and the header states 'the full table covers all 36 IDs'."
+  - id: 04-bdd-strategy-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "BDD-T2 gains UC-TOOL ('toolchain scenarios, F07–F10'); BDD-D4 anchor (a) is generalized to '@UC-A…@UC-F for the six business features, @UC-TOOL for the four toolchain features'; all 14 toolchain scenarios S23–S36 carry @UC-TOOL in the §4 fences and in the §6 rows."
+  - id: 04-bdd-strategy-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "No .diag artifacts remain: the runner contract states 'no .diag files — combined stdout+stderr... captured to $OUT/<scenario>.log'; verdict()/gate_blocks() read report.json top-level status/gate via jq; diag() greps the scenario log. (All 10 feature-file fences byte-identical to disk, so the automation source of record matches.)"
+  - id: 04-bdd-strategy-D-05
+    severity: minor
+    verdict: VERIFIED
+    evidence: "BDD-D3 checklist now scopes purity and whitelists: 'the model-projection scenarios S03–S05, S07, S09, S12, S16, S19 are whitelisted — they assert on the Lean obligation namespace by design'."
+  - id: 04-bdd-strategy-D-06
+    severity: minor
+    verdict: VERIFIED
+    evidence: "BDD-T7 vocabulary extended to {proof, differential, golden, report, diagnostic, gate} with PRD anchors; S24 re-tagged @oracle:report so tag and §6 row '(report)' agree; all §6 parentheticals are in-vocabulary."
+  - id: 04-bdd-strategy-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "F08 header now cites '§49, §11.7, §13.9, §83, §84'; §6 binds §83/§11.7/§13.9 to S26, §84 to S27, §83 to S35; §50 dropped from the F10 header and its intent recorded in §8: 'CI timing watch (PRD §50 intent; AP5)... §50 is deliberately not a bindable feature-file anchor.'"
+  - id: 04-bdd-strategy-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "S32 re-tagged '@cmd:extract' in both the artifact fence and diagnostics.feature on disk (fences byte-identical to disk)."
+  - id: 04-bdd-strategy-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "BDD-D3 states granularity — 'Examples cover happy, negative, and boundary rows (checked per feature file, not per Scenario Outline)'; boundary rows added and mirrored on disk: S20 gained {\"id\": \"P-9\", \"amount\": 999999999999} (upper limit) and S21 gained {\"id\": \"P-5\", \"amount\": 0} | zero amount."
+  - id: 04-bdd-strategy-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "S22 retained with @phase:future plus the AP4 note: 'may not leave that phase until its corpus is pinned to a fixed, reviewed fixture set. The standing §46 agreement check is owned by property BDD-P5; the §6 row for S22 cross-references it' (§6 row: 'differential; cf. BDD-P5')."
+  - id: 04-bdd-strategy-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "F04 title now 'Feature: Valid order state transitions' with 'an order' end-to-end in rule and steps (fence and disk file identical)."
+  - id: 04-bdd-strategy-D-12
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Runner invokes the module: 'begin BDD-S01 && extract payment_service && check payment_service && proof PaymentService && verdict PROVEN' with proof() addressing 'gen/<Module>.lean'; PaymentIdempotency survives only in scenario text and report/§6 assertions."
+  - id: 04-bdd-strategy-D-13
+    severity: minor
+    verdict: VERIFIED
+    evidence: "BDD-T5 splits the citation: 'check = full pipeline (extract→IR→gen→build→proofs, PRD §40.3; policy gate §41/§82)'; S26's §6 row carries '§49, §11.7, §13.9, §83' and the F08 source column lists §11.7/§13.9."
+  - id: 04-bdd-strategy-D-14
+    severity: minor
+    verdict: VERIFIED
+    evidence: "BDD-D6 records the projection explicitly: 'PRD §81 confidence levels are deliberately not re-expressed at the BDD layer: contracted parts (REQUIRES-CONTRACT) recover their §81 level from the verification report (EV:verification-report), whose per-invariant status CONDITIONAL covers PROVEN UNDER CONTRACTS.'"
+  # ---- 05-kpis-metrics.md (6 majors, 6 minors) ----
+  - id: 05-kpis-metrics-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "KPI-07 target now 'PENDING — no asserted budget; p95 baseline ratified by catalog revision (§50: measured empirically, never asserted)' with gate 'fail-closed PENDING until baseline ratified'; the 1800 s figure and derived 3600 s timeout are gone (sweep: zero '1800' matches); §1 P0 posture states 'baseline-pending gates hold at fail-closed PENDING (e.g. KPI-C2's wall-time p95)'; kpis.json KPI-07 value is the PENDING fail-closed string (verified via jq)."
+  - id: 05-kpis-metrics-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "KPI-13 target 'PENDING — findings per 100 h; baseline from P0/P1 data, ratified at catalog revision (§61 fixes the finding classes, not a rate)'; KPI-22 target 'PENDING — median score; baseline from pilot assessments (§94 requires an explicit stakeholder assessment, no asserted level)'; kpis.json carries the same PENDING strings."
+  - id: 05-kpis-metrics-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "§10 §94 row restated honestly: '12 of 13 §94 rows map to KPIs... Uncovered: row 4 \"Median proof effort\" (initial proof authoring; KPI-05 covers maintenance only) — visible audit item for the next quarterly catalog revision; KPI-14 traces to §62, not §94; KPI-13 bound to \"Critical defects found\".'"
+  - id: 05-kpis-metrics-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "kpis.json v2 has a .gates registry (verified: KPI-C1..C5 merge + KPI-G1..G6 phase, modes threshold|count|spc-signal, dp_gate cross-links to DP-G2/DP-G3); gate-check resolves ids against .gates and evaluates count/spc-signal feeds outside the numeric-threshold loop; the proof-regression emitter row was added to §7.2 (metrics/proof-regressions.json)."
+  - id: 05-kpis-metrics-D-05
+    severity: major
+    verdict: VERIFIED
+    evidence: "Emission rows added: lean-check 'emits metrics/lean-check.json + metrics/proof-coverage.json' (KPI-02 source confirmed in kpis.json); traceability-matrix job (integration build) → metrics/traceability.json (KPI-20 source confirmed); pilot survey + commercial log rows (metrics/stakeholder.json, metrics/commercial.json); CI PR timing (metrics/friction.json, KPI-25); KPI-18 re-routed to metrics/gen-lean.json (confirmed in kpis.json)."
+  - id: 05-kpis-metrics-D-06
+    severity: major
+    verdict: VERIFIED
+    evidence: "KPI-14 formula is now the raw escape rate — 'verified components with ≥ 1 escaped critical defect in the release ÷ verified components in release scope (PRD §62)' — with target 'pilot produces the evidence; NO fixed % reduction claimed': single normalization in md §4 and kpis.json."
+  - id: 05-kpis-metrics-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§6.1 defines the escape chart: 'Defect escape rate (KPI-14) | p-chart (fraction of verified components with ≥ 1 escaped critical defect, per release) | triage board × boundary census'; spc-rollup emits 'KPI-21 (u-chart), KPI-14 (escape p-chart)'; the dashboard tile reads 'KPI-14 escape p-chart ok'; the proof-breakage chart is demoted to a review input ('never as the KPI-14 chart')."
+  - id: 05-kpis-metrics-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "kpis.json phases aligned (verified: KPI-08..12/15 = P1, KPI-24 = P3) and the §1 legend renamed to 'P0 Feasibility / P1 MVP / P2 Production Pilot / P3 V1', matching 01's phase names."
+  - id: 05-kpis-metrics-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§6.4 corrected: 'From w05, 6 consecutive points sit below CL; w03 (0.12) sits exactly on the CL and breaks the earlier run. The adapted R2 rule needs 8 consecutive, so this is not yet a signal: keep plotting.' — matches the plotted series."
+  - id: 05-kpis-metrics-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Resolved by the PENDING conversion: KPI-13's threshold string names the formula's own unit ('findings per 100 h'), removing the 100x unit asymmetry."
+  - id: 05-kpis-metrics-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "KPI-17 target now 'baseline + 5 pp per quarter; P2 endpoint PENDING (ratified with the KPI-05 baseline at the P2 exit)' in md §4 and kpis.json."
+  - id: 05-kpis-metrics-D-12
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§10 §60 row now reads 'KPI-01, 02, 03, 05, 06, 07 (§60.6 CI duration), 08–12' — KPI-07 traces to the §60.6 CI-duration element."
+  # ---- 06-gxp-assurance.md (4 majors, 9 minors) ----
+  - id: 06-gxp-assurance-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "GXP-OP-01 rewritten: 'treated as a GAMP Category 5 system... the whole CSV lifecycle stays at Category 5. Each verified-target deployment... validates its configuration-specific risk analysis, configuration testing, and IQ/OQ/PQ evidence, re-running OQ per deployment, on top of the qualified Cat-5 core' — the Category-4 clause is gone."
+  - id: 06-gxp-assurance-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "§6 rule now scopes the threshold to pre-mitigation scores and adds: 'A residual with RPN ≥ 100 or S ≥ 8 cannot be recorded as plain \"accepted\": it requires either further mitigation or a formal accepted-with-controls record stating (a) a named executive risk owner...'; FM-01 (270), FM-05 (40/S10), FM-09 (140) and FM-10 (54) each carry an Accepted-with-controls record with owner <sponsor>, compensating controls and re-audit placeholder; the PQ row requires 'residual-risk acceptance signed per the §6 acceptance rule'."
+  - id: 06-gxp-assurance-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "Data model refactored to first-class nodes: requirements[].links{fr,ds,bdd,kpi,evidence}, frs[] with urs backlinks, bddScenarios[] with urs/fr backlinks, and rule (2) 'the matrix build fails on asymmetry... normalized into first-class nodes, not bare string arrays'; the invariant record carries the §88 field set (sourceLocations, irNode, formalSpecification, dependencies, assumptions, proofFile, status, lastVerifiedRevision) and the text now cites 'PRD §87's Requirement → ... → Proof-result spine... using PRD §88's data-model fields.'"
+  - id: 06-gxp-assurance-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "URS-02 defines re-implementation mechanically ('a .lean file outside proof/Generated + proof/Proof that declares application logic (executable def/inductive/structure...)... CI counts re-implementations per run'); URS-03 names the concept-mapping table with 'every entry resolving to a declared construct' and the differential corpus/equivalence predicate via GXP-SQ-03; URS-09 now checks report proved/assumed sections 'match the boundary declaration file exactly'."
+  - id: 06-gxp-assurance-D-05
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Anchors corrected: URS-07 cites 'TCB document (§5; register entry §13)'; GXP-FM-05's mitigation cites the not-claims list '(§12)'; the retention note reads 'client-facing evidence is PRD §89; §118 governs client-contract claim language only'; contributor line 19 now says 'failure-taxonomy discipline behind §6 and the not-claims register (§12)'."
+  - id: 06-gxp-assurance-D-06
+    severity: minor
+    verdict: VERIFIED
+    evidence: "GXP-SQ-02 reclassified: 'Trusted for availability/QoI only (build, elaboration quality); untrusted for soundness — elaborator/tactics are producers whose proof terms the kernel re-checks, so they stay off the TCB (PRD §57 minimization)'."
+  - id: 06-gxp-assurance-D-07
+    severity: minor
+    verdict: VERIFIED
+    evidence: "New GXP-FI-00 'URS & design inspection' gate added to §9's scope and table; §1.2 URS row now reads 'Requirements inspected (GXP-FI-00, §9)'; the §1.3 V-model edge is 'DS -.->|Fagan inspection GXP-FI-00 (§9)| IQ'."
+  - id: 06-gxp-assurance-D-08
+    severity: minor
+    verdict: VERIFIED
+    evidence: "GXP-RM-07 now reads 'Content fields per §58; schema el-report/1 specified by artifact 03 §10 and registered here'; URS-06 acceptance cites 'schema el-report/1 (specified by the verification-report artifact 03 §10; content fields per §58)'; GXP-DI-02 aligned."
+  - id: 06-gxp-assurance-D-09
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Basis line now states the actual clusters: 'Committee: .agents/ clusters C3, C5, C11–C13 personas listed below.'"
+  - id: 06-gxp-assurance-D-10
+    severity: minor
+    verdict: VERIFIED
+    evidence: "URS-10 now includes it: 'coexist with unit, integration, property-based, and end-to-end testing, and production observability; no test is removed because a proof exists.'"
+  - id: 06-gxp-assurance-D-11
+    severity: minor
+    verdict: VERIFIED
+    evidence: "GXP-TP-06 re-anchored honestly: 'coverage of declared critical workflows — source-to-proof traceability per declared critical workflow (§91.7 criterion; workflow-level reformulation of §59.1/§59.2, which define invariant/proof coverage only)'."
+  - id: 06-gxp-assurance-D-12
+    severity: minor
+    verdict: VERIFIED
+    evidence: "§11 naming conventions extended: 'CAPA/deviation record IDs GXP-CAPA-<year>-<seq4> (§7), sequenced by QA — year-scoped, monotonic, never reused — and stored per GXP-DR-05.'"
+  - id: 06-gxp-assurance-D-13
+    severity: minor
+    verdict: VERIFIED
+    evidence: "GXP-DI-09 attribute now spelled 'Retrievable'."
+  # ---- 07-cross-consistency (14 majors, 9 minors) ----
+  - id: 07-cross-consistency-D-01
+    severity: major
+    verdict: VERIFIED
+    evidence: "ARC-C5 reissued with 03's verb set {init, extract, check, report, prove, contract} and exit semantics 0/1(extraction-family)/2(proof gate)/3(toolchain)/4(contract/config); the swapped-code contradiction is closed and BDD's runner keys on the same convention. Residual note: ARC-C5.IO's exit-1 parenthetical lists EL1xxx/EL2xxx/EL5xxx but not 03's newer EL7xxx build-failure family — an omission, not a contradiction (03 §3.4 is the declared single CLI contract and maps EL7xxx to exit 1)."
+  - id: 07-cross-consistency-D-02
+    severity: major
+    verdict: VERIFIED
+    evidence: "irVersion integer 1 everywhere: 02 example '\"irVersion\": 1' + banner 'IR schema 1'; 03 §6 schema '\"irVersion\": {\"const\": 1}' with title 'irVersion 1 — normative source: architecture artifact, ARC-IR1–IR7'; manifest and report pins carry irVersion 1."
+  - id: 07-cross-consistency-D-03
+    severity: major
+    verdict: VERIFIED
+    evidence: "03 §6 re-specified onto 02's taxonomy: Node kind enum is the 16 kinds {Pure...External, Assert}; Value carries de Bruijn 'index... innermost binder = 0 (ARC-IR4)' with 'index/debugName agreement... re-validated (ARC-IR4.V)'; External is present with mandatory contract; gate field resolves against the obligations table; spans use the [line,col] convention."
+  - id: 07-cross-consistency-D-04
+    severity: major
+    verdict: VERIFIED
+    evidence: "traceability.json URS-12 ds = [KPI-C4, API-RP] (verified via jq); 'GXP-CAPA', 'KPI-C2' and 'ARC-DET3' no longer appear anywhere in the file (grep: zero matches)."
+  - id: 07-cross-consistency-D-05
+    severity: major
+    verdict: VERIFIED
+    evidence: "URS-03 ds rebound to 'ARC-IR1-IR7, ARC-S4, ARC-S5, API-DD-01' (verified via jq); no 'API-IR' token remains in the matrix."
+  - id: 07-cross-consistency-D-06
+    severity: major
+    verdict: VERIFIED
+    evidence: "03 §10 defines the four-value invariant status vocabulary {PROVEN, UNPROVEN, CONDITIONAL, EXCLUDED} with derivation from Obligation.Status (API-RP-06/12 + derivation table), so GXP-RM-05's controlled variable is produced by the report schema."
+  - id: 07-cross-consistency-D-07
+    severity: major
+    verdict: VERIFIED
+    evidence: "el-report/1 is declared in the producing artifact (API-RP-01 'carries the record name el-report/1'; example '\"schema\": \"el-report/1\"') and correctly attributed in 06 (GXP-RM-07: 'schema el-report/1 specified by artifact 03 §10'); GXP-DI-02 aligned."
+  - id: 07-cross-consistency-D-08
+    severity: major
+    verdict: VERIFIED
+    evidence: "traceability.json now covers all 36 scenarios BDD-S01..S36 (verified via jq; S32 under URS-04; the one extra entry, BDD-P1, is a PBT property node, not a missing scenario)."
+  - id: 07-cross-consistency-D-09
+    severity: major
+    verdict: VERIFIED
+    evidence: "KPI-25 'Developer friction (verification-attributable)' added to 05 §4 (G4·Q4.5, source 'CI PR timing + quarterly dev survey → metrics/friction.json') and to kpis.json (phase P2, watch — verified via jq); traceability.json URS-05 kpi array now includes KPI-25."
+  - id: 07-cross-consistency-D-10
+    severity: major
+    verdict: VERIFIED
+    evidence: "01 renames all provisional handles to [KPI-res-01..16] with the ratification note ('reserved handles... map to ratified IDs at integration'); sweep confirms zero literal [KPI-0x]/[KPI-1x] tokens remain in 01."
+  - id: 07-cross-consistency-D-11
+    severity: major
+    verdict: VERIFIED
+    evidence: "05 §1 legend renamed to the plan's phases (P0 Feasibility / P1 MVP / P2 Production Pilot / P3 V1) and the kpis.json .gates registry carries dp_gate refs (G1-G3,G6→DP-G2; G4,G5→DP-G3 — verified via jq), making the KPI-G↔DP-G binding explicit."
+  - id: 07-cross-consistency-D-12
+    severity: major
+    verdict: VERIFIED
+    evidence: "03 §10 API-RP-12 defines top-level status/gate ('pass' | 'block') and the example carries '\"status\": \"PROVEN\", \"gate\": \"pass\"'; 04's runner reads report.json .status/.gate with no .diag files; BDD-D6 fixes the hyphenated token convention."
+  - id: 07-cross-consistency-D-13
+    severity: major
+    verdict: VERIFIED
+    evidence: "03 §10 adds API-RP-14 modules[] with per-module classification 'FULLY_VERIFIABLE | PARTIALLY_VERIFIABLE | NOT_VERIFIABLE (canonical refinement of PRD §80)' and the example report lists three modules with classifications."
+  - id: 07-cross-consistency-D-14
+    severity: major
+    verdict: VERIFIED
+    evidence: "06 §10 mermaid aligned to the normative scheme — 'FR: functional requirements (API-* requirement-level rows)', 'DS: design elements (ARC-*... + API-*...)', 'BDD: scenario IDs (BDD-S*)'; 05 §10 cross-link reads 'KPI-20 ↔ BDD-S* (Gherkin scenario links)'; traceability.json scheme line and ARC-IR1-IR7 notation unified."
+  - id: 07-cross-consistency-D-15
+    severity: minor
+    verdict: VERIFIED
+    evidence: "06 §10 illustrative row now binds 'KPI-02: proof coverage — critical invariants machine-checked 8/8 (sorryAx-free, ≥ 0.90)' — the correct metric for the proof-coverage reading."
+  - id: 07-cross-consistency-D-16
+    severity: minor
+    verdict: VERIFIED
+    evidence: "traceability.json URS-01 kpi array now includes KPI-19 (verified via jq: KPI-01, KPI-02, KPI-13, KPI-19) while KPI-19 remains on URS-07."
+  - id: 07-cross-consistency-D-17
+    severity: minor
+    verdict: VERIFIED
+    evidence: "02's example toolchain pins '\"effect\": \"3\"' and 03's config enum widened to '\"enum\": [\"3\", \"4\", \"5\"]' (API-TS-T1 string union '3' | '4' | '5'), so the pilot matrix is expressible in the tool's own configuration."
+  - id: 07-cross-consistency-D-18
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Reconciled fail-closed: kpis.json KPI-07 = {phase P0, gate true, value 'PENDING (fail-closed until the P0 baseline is ratified)'} (verified via jq) and 05 §1 P0 posture explicitly declares 'baseline-pending gates hold at fail-closed PENDING (e.g. KPI-C2's wall-time p95)' — no numeric non-absolute gate is enforced from P0."
+  - id: 07-cross-consistency-D-19
+    severity: minor
+    verdict: VERIFIED
+    evidence: "05 §5.2/quality-gates.yml archive path now reads 'evidence/<year>/<GXP-EV-id>/ per GXP-DR-05 (06-gxp §11); gate-pack rendered into the PRD §58 verification report' — matching 06 §11's controlled store."
+  - id: 07-cross-consistency-D-20
+    severity: minor
+    verdict: PARTIAL
+    evidence: "kpis.json half is fixed (KPI-24 phase P3, threshold.gate=false — verified via jq) and the registry owns 11 real gates (C1-C5, G1-G6). But §4 still claims '9 gate-enforced (... plus KPI-06, 24 as review gates)' while no §5.1 gate id, quality-gates.yml entry, or .gates registry entry registers the KPI-24 milestone review (G5 covers only KPI-06; G6 covers KPI-08..12/15/25) — the unregistered ninth gate the defect flagged still exists. Minor; fix by registering a KPI-G id for the KPI-24 P3 review or restating the count as 8."
+  - id: 07-cross-consistency-D-21
+    severity: minor
+    verdict: VERIFIED
+    evidence: "KPI-20's formula now spans the canonical six-link chain in both 05 §4 and kpis.json ('gated invariants with complete URS->FR->DS->BDD->KPI->Evidence chain', verified via jq); the traceability-matrix emitter row and 05 §1 name the Evidence leg for proof/report artifacts."
+  - id: 07-cross-consistency-D-22
+    severity: minor
+    verdict: VERIFIED
+    evidence: "Range notation unified (verified via jq): ARC-IR1-IR7, ARC-L1-L3, ARC-DET1-DET5, ARC-T1-T8 everywhere; the 'KPI-C gates' free text is gone (explicit KPI-C4). Family tokens (API-RP, API-CLI...) remain but match 03's documented ID families, so they are expandable by family prefix."
+  - id: 07-cross-consistency-D-23
+    severity: minor
+    verdict: DEFERRED_OK
+    evidence: "Deferred by change control with rationale recorded in the log: obligation-id grammar unification (EL-<DOMAIN>-NNN vs gate:* vs lemma names) 'is a Phase 0 design decision... resolution lands with the 03 §7.3 obligation registry during the feasibility spike, before any generated proof exists. Logged for the Phase 0 change-control ledger; not blocking document baseline.' The three schemes live in ratified sections of 02/03/04 and no generated proof exists yet, so deferral is sound."
+summary:
+  totals:
+    defects_total: 105
+    VERIFIED: 103
+    PARTIAL: 1
+    NOT_VERIFIED: 0
+    REGRESSION: 0
+    DEFERRED_OK: 1
+  majors:
+    total: 38
+    VERIFIED: 38
+  minors:
+    total: 67
+    VERIFIED: 65
+    PARTIAL: 1
+    DEFERRED_OK: 1
+  residuals:
+    - "07-cross-consistency-D-20 (minor, PARTIAL): the KPI-24 P3 milestone review is claimed as one of nine review gates in 05 §4 but has no registered gate id in §5.1, quality-gates.yml, or kpis.json .gates; non-blocking — register the gate or restate the count at the next catalog revision."
+    - "07-cross-consistency-D-01 (VERIFIED, noted): 02 ARC-C5.IO's exit-1 parenthetical omits 03's EL7xxx family; harmless because 03 §3.4 is the single CLI contract, but echoing EL7xxx in ARC-C5 would make the two tables literally identical."
+  sanity_sweeps:
+    mermaid_fences: "balanced in all six artifacts (fence counts 6/17/42/26/18/14, all even)"
+    stale_references: "no '1800 s', 'exit 5', '.diag', '[KPI-0x]' in 01; no 'GXP-CAPA', 'KPI-C2', 'API-IR' in traceability.json; no 'evidence/<phase>/' in 05; '.diag' hits in 03/04 are benign (run.diagnostics property; the 'no .diag files' rework note)"
+    bdd_mirror: "all 10 gherkin fences in 04 byte-identical to .reports/bdd/features/*.feature (BDD-D8 holds post-rework)"
+  verdict_line: BASELINE_APPROVED

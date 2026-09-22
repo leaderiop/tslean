@@ -1,0 +1,236 @@
+inspection: GXP-FI-02
+artifact: ".reports/council/01-development-plan.md .. 06-gxp-assurance.md (cross-artifact board, incl. .reports/data/kpis.json, .reports/data/traceability.json, .reports/bdd/features/*.feature)"
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [David L. Parnas, Victor R. Basili]
+urs: [GXP-URS-01, GXP-URS-05, GXP-URS-06, GXP-URS-10, GXP-URS-12]
+defects:
+  - id: D-01
+    location: ".reports/council/02-architecture.md:149-150 vs .reports/council/03-api-design.md:97-104,144-149"
+    severity: major
+    type: inconsistent
+    description: "ARC-C5 defines the CLI surface as subcommands {init, extract, check, prove, report, clean} with exit codes '0 proven, 1 open obligations, 2 extraction/validation diagnostics, 3 toolchain mismatch'. API §3.1/§3.4 define {init, extract, check, report, prove, contract} (no clean; contract added) with exit 1 = extraction/IR/gen error and exit 2 = proof-gate failure. The two normative surfaces contradict each other; codes 1 and 2 are swapped between architecture and API, and BDD artifact 04 (§5.1) plus its runner key on 03's convention."
+    action: "Make API §3 the single CLI contract; reissue ARC-C5 with identical verb set and exit-code table, or have 02 reference 03 §3.4 normatively."
+    resolution: "Canonical decision 1 applied: 02 ARC-C5 verbs/exit codes aligned to corrected 03 §3 (ReworkArch, ReworkApi)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-02
+    location: ".reports/council/02-architecture.md:331-333 vs .reports/council/03-api-design.md:503,1121 (and 03:938,968 contract irVersion 1)"
+    severity: major
+    type: inconsistent
+    description: "The two artifacts state incompatible version contracts for the central seam. 02 §3.6 IR document: schema 'effect-lean.ir/module', irVersion '0.3.0' (string semver) and header 'IR schema 0.3.0'. 03 §6: irVersion JSON-Schema const 1 ('ir 1'), API-VP-03: integer major with additive minor, and 03 §8 contracts pin irVersion 1. A codegen accepting 'irVersion <= own major' per API-VP-03 cannot even compare '0.3.0'."
+    action: "Pick one version scheme (integer major per API-VP-03 recommended), align 02's worked example and generated-file headers, and record the decision as a change-control item (IR is the architectural seam)."
+    resolution: "Canonical decision 2: irVersion integer 1 everywhere (ReworkArch example + banner; 03 §6 re-spec verified)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-03
+    location: ".reports/council/02-architecture.md:273,283,293 vs .reports/council/03-api-design.md:543-569"
+    severity: major
+    type: inconsistent
+    description: "IR node algebra and variable representation conflict. 02 ARC-IR1 fixes a 16-kind taxonomy (PRD §22; MVP 13 kinds incl. Call/Provide/External with contract refs and gate attachment); ARC-IR4 mandates de Bruijn indices. 03 §6.1 defines a 6-op enum {getService, sync, succeed, flatMap, branch, fail} with no External/contract node, no gate field, and variables as named 'var' nodes ('kind': 'var', 'name': 'existing'). Span shapes also differ (02: [line,col] pairs; 03: {start:{line,column,offset}}). Extractor and codegen cannot both be built to these two schemas."
+    action: "Reconcile to one IR schema: either 03 §6 is a lossy sketch of 02's taxonomy (then say so and add the missing kinds/gates/de Bruijn) or 02's ARC-IR1/IR4 are superseded (then update 02 and the PRD §22 mapping)."
+    resolution: "Canonical decision 2: 03 §6 re-specified onto 02's 16-kind taxonomy, de Bruijn, External + gate nodes (ReworkApi §6)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-04
+    location: ".reports/data/traceability.json:95-100 (URS-12 ds) vs .reports/council/05-kpis-metrics.md:182-186"
+    severity: major
+    type: incorrect
+    description: "URS-12 (PROVEN->UNPROVEN must fail CI under mandatory policy) cites design element 'KPI-C2', but 05 §5.1 defines KPI-C2 as the CI wall-time gate (KPI-07); the mandatory proof-regression gate is KPI-C4 (KPI-02 delta, 'no gated invariant lost its proof'). The row also cites 'GXP-CAPA', which is not a defined artifact ID (06 §7 defines records GXP-CAPA-YYYY-NNNN), and ARC-DET3, which is canonical-JSON serialization, unrelated to CI gating."
+    action: "Replace KPI-C2 with KPI-C4; cite ARC-D5/ARC-DET family only where actually load-bearing; reference the CAPA record format (06 §7) instead of the bare token."
+    resolution: "Moderator: traceability.json URS-12 ds now [KPI-C4, API-RP]; free-text GXP-CAPA and ARC-DET3 removed; evidence cites 06 §7."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-05
+    location: ".reports/data/traceability.json:25 (URS-03 ds 'API-IR') vs .reports/council/03-api-design.md:489-658"
+    severity: major
+    type: incorrect
+    description: "Traceability row URS-03 references design ID 'API-IR', which does not exist: artifact 03 assigns no API- IDs to §6 (Effect IR JSON Schema) — the ID families present are API-DD/CLI/GF/FL/XC/CFG/TS/LN/TAC/EC/DX/RP/VP/ERR/LB/OQ. The link dangles, so the URS->DS leg of the chain for semantic preservation cannot be validated mechanically."
+    action: "Either add stable IDs to 03 §6 (e.g. API-IR-01.. for schema, versioning, node set) or repoint the row at the existing IDs that own the IR surface."
+    resolution: "Moderator: no API-IR family created; URS-03 ds rebound to API-DD-01 (03 §2 design decision owning the IR model), verified grep-level."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-06
+    location: ".reports/council/03-api-design.md:1049-1109 vs .reports/council/06-gxp-assurance.md:91,109 (GXP-URS-06, GXP-RM-05) and PRD.md §58"
+    severity: major
+    type: omission
+    description: "PRD §58 and GXP-RM-05 define the controlled per-invariant status vocabulary {PROVEN, UNPROVEN, CONDITIONAL, EXCLUDED}, and GXP-URS-06 makes it a report requirement. 03 §10 (API-RP-06) never defines the status enum — the example shows only 'PROVEN', 'CONDITIONAL' appears nowhere in 03, and EXCLUDED exists only as a workflow-level exclusion entry under evidence.exclusions with classification 'experimental'. The report schema cannot render the §58 counts (proven/unproven/conditional/excluded) the GxP chain is gated on."
+    action: "Add the four-value invariant status enum to API-RP-06 (and a per-invariant exclusion-reason field), so GXP-RM-05's controlled variable is actually produced by the tool."
+    resolution: "03 §10 now carries {PROVEN,UNPROVEN,CONDITIONAL,EXCLUDED} + obligation-status derivation (ReworkApi D-05)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-07
+    location: ".reports/council/06-gxp-assurance.md:111,382 vs .reports/council/03-api-design.md:1045-1051,1064"
+    severity: major
+    type: inconsistent
+    description: "The GxP-controlled report schema is named 'el-report/1' (GXP-RM-07, evidence records reportSchema field, traceability.json evidence strings 'el-report/1 committed per target'), but the producing artifact 03 §10 names it only 'verification-report.json' with reportVersion: 1 and never mentions el-report. Two names for one schema with no stated equivalence: an auditor matching evidence records (GXP-EV, reportSchema el-report/1) to tool output finds no schema of that name, breaking GXP-DI-07 (consistent identification) and GXP-RM-07."
+    action: "Declare the canonical schema id once (either 03 adopts 'el-report/1' as the value of a schemaId field, or GXP-RM-07 is reworded to the reportVersion scheme) and align traceability.json evidence strings."
+    resolution: "el-report/1 named in 03 §10 (ReworkApi) and correctly attributed in 06 GXP-RM-07 (ReworkGxp D-08)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-08
+    location: ".reports/data/traceability.json:5-101 (bdd arrays) vs .reports/council/06-gxp-assurance.md:345 and .reports/council/04-bdd-strategy.md:675-716"
+    severity: major
+    type: omission
+    description: "Seven of the 36 scenarios have no row in any traceability bdd array: BDD-S08 (transfer preconditions/typed errors), S11 (typed authorization denial), S13 (revocation), S15 (illegal transitions), S17/S18 (resource release paths), S32 (diagnostic catalog stability). This violates 06 §10 rule (2) 'every BDD scenario traces to a URS (GXP-FI-01 enforces)' and makes KPI-20's required chain completeness = 1.00 false as delivered. S13 is the only revocation scenario, so the revocation invariant sits entirely outside the measured chain."
+    action: "Add URS links for the seven scenarios (URS-01 covers state transitions, authorization, resources; S32 belongs with URS-04/URS-06 diagnostics) or record an approved exclusion per scenario in the matrix."
+    resolution: "Moderator: traceability.json covers all 36 BDD scenarios (was 29); S32 added under URS-04; coverage check scripted (36/36)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-09
+    location: ".reports/council/06-gxp-assurance.md:90 (GXP-URS-05) and .reports/council/01-development-plan.md:368 vs .reports/data/kpis.json and .reports/council/05-kpis-metrics.md:139-164"
+    severity: major
+    type: omission
+    description: "GXP-URS-05 requires measurement of six metric families including developer friction, and 01 §11 wires friction emitters (DP-M15/DP-V04) to placeholder [KPI-06]. The final KPI catalog (05 §4 / kpis.json, KPI-01..24) contains no developer-friction metric (closest are the DORA guardrails, which 05 scopes to delivery friction only), and traceability.json URS-05 maps only five KPIs (03, 05, 06, 07, 02). The URS-05 acceptance criterion 'KPI dashboard renders all six metrics' is unsatisfiable against the catalog as written."
+    action: "Either define a friction KPI (e.g. local-loop time / diagnostic-into-fix time per PRD §114) in the catalog and add it to the URS-05 row, or amend URS-05 to five families with the DORA set named as the friction proxy."
+    resolution: "KPI-25 (developer friction, watch, P2) added by ReworkKpi; URS-05 matrix row extended with KPI-25."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-10
+    location: ".reports/council/01-development-plan.md:319-330,361-376,453 vs .reports/data/kpis.json:6-340 and .reports/council/05-kpis-metrics.md:139-164"
+    severity: major
+    type: inconsistent
+    description: "Two conflicting KPI numbering spaces share identical literal tokens. 01 §9/§11 reserve [KPI-01]..[KPI-14] as 'handles the KPI committee owns', with meanings that diverge from the ratified catalog: 01 [KPI-01]=extraction success (catalog KPI-01=critical invariant coverage), [KPI-03]=proof-maintenance effort (catalog KPI-03=extraction success), [KPI-04]=verification CI time (catalog KPI-04=semantic code coverage), [KPI-06]=developer friction (catalog KPI-06=cost per invariant), [KPI-08]=defects found (catalog KPI-08=change lead time), [KPI-09]=reuse economics, [KPI-12]=subset churn, [KPI-14]=adapter MTTR (no catalog counterpart at all). A reader or tool resolving 01's placeholders against kpis.json binds gate consumption to the wrong metrics."
+    action: "Remap 01 §9/§11 emitter and risk-trigger columns to the final KPI-01..24 ids (or to symbolic handles resolved via traceability.json), and delete the reserved-number block in 01 §14."
+    resolution: "01 renames all provisional handles to [KPI-res-01..16] with ratification note (ReworkDevPlan)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-11
+    location: ".reports/council/05-kpis-metrics.md:42-47,191-198 vs .reports/council/01-development-plan.md:59-76"
+    severity: major
+    type: inconsistent
+    description: "Phase vocabularies and the gate mapping conflict. 05 §1 defines measurement phases P0 Instrumentation / P1 Pilot execution / P2 Hardening & scale / P3 Commercial; 01 §2 defines Phase 0 Feasibility / Phase 1 MVP / Phase 2 Production Pilot / Phase 3 V1. Under these tables 'KPI-G1 from P1' (05 §5.1) is ambiguous — coverage gates activate at 05's P1 (pilot) but the pilot is 01's Phase 2 — and 'KPI-G4 from P2' (maintenance) has no 'Hardening' phase in the plan at all. Both artifacts assert the KPI-G* <-> DP-* cross-link as an integration task (05 §1/§10; 06 GXP-OP-04) but no artifact defines which KPI-G gate binds to which DP-G0..G4 exit."
+    action: "Add an explicit KPI-G* -> DP-G* binding table (one column: phase name per 01; second: per 05) to 05 §5.1, and rename 05's measurement phases to the plan's phase names to stop the P1/P2 collision."
+    resolution: "Canonical decision 4: kpis.json phase fields + 05 legend aligned to P0 Feasibility/P1 MVP/P2 Pilot/P3 V1; gates registry carries dp_gate refs into DP-G1..G4 (ReworkKpi, bindings confirmed with ReworkDevPlan)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-12
+    location: ".reports/council/04-bdd-strategy.md:615,630,633 vs .reports/council/03-api-design.md:1049-1060"
+    severity: major
+    type: inconsistent
+    description: "The BDD automation contract is unimplementable against the API report schema. 04 §5.1 requires 'the report JSON must equal @verdict'; its runner reads top-level '.status' (verdict()) and greps '\"gate\": \"block\"' (gate_blocks()) from the check report — but 03 §10 defines no top-level status field and no gate field (only pipeline[].status, invariants[].status, obligations[].status). Additionally the @verdict tag token 'PARTIALLY-VERIFIABLE' is hyphenated while PRD §80 and 04's own BDD-S24 Then-text use 'PARTIALLY VERIFIABLE', so literal equality can never hold."
+    action: "Extend 03 §10 with the machine-checkable fields the runner needs (top-level status or per-scenario verdict mapping, gate decision field, §80 classification with PRD spelling), and align the tag dictionary's verdict tokens with the report's literal strings."
+    resolution: "Canonical decision 3: 03 §10 report has top-level status+gate; BDD runner reads report.json status/gate, no .diag files (ReworkApi, ReworkBdd)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-13
+    location: ".reports/council/03-api-design.md:1045-1060 vs .reports/council/04-bdd-strategy.md:112,450-458,549-555,602-608"
+    severity: major
+    type: omission
+    description: "BDD scenarios S24/S31/S36 and the EV:verification-report evidence type ('module classification report (§80)') require the report to carry per-module §80 classification (VERIFIABLE / PARTIALLY VERIFIABLE / REQUIRES CONTRACT / UNSUPPORTED with verified/requires-contract/unsupported part lists). 03 §10's report format (API-RP-01..10) has no module-classification section at all — only per-invariant rows — so the scenarios' Then-steps and the §80 worked example cannot be produced by `effect-lean report`."
+    action: "Add a modules[] section to the report schema (module, classification, verified/requiresContract/unsupported lists with locations), or re-scope BDD-S24/S31/S36 to the invariants[] view and change EV:verification-report's description."
+    resolution: "03 §10 modules[] carries per-module FULLY/PARTIALLY/NOT_VERIFIABLE classification (ReworkApi)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-14
+    location: ".reports/council/06-gxp-assurance.md:337-340 vs .reports/data/traceability.json:4 and .reports/council/05-kpis-metrics.md:559-561"
+    severity: major
+    type: inconsistent
+    description: "Three incompatible definitions of the traceability chain's layers. 06 §10 mermaid: FR = 'API-/BDD- feature IDs' (placing API-* at the FR layer) and 'BDD: scenario IDs (BDD-Fn)' — but per 04, BDD-F01..F10 are feature-file IDs while scenario IDs are BDD-S01..S36. traceability.json scheme line: 'Design (ARC-*, 02-architecture; API-*, 03-api)' (placing API-* at the DS layer) and correctly uses BDD-S*. 05 §10 cross-link line repeats the error: 'KPI-20 <-> BDD-F* (Gherkin scenario links)'. A link checker built to 06's diagram joins on the wrong key (BDD-F) and the wrong layer for every API id."
+    action: "Publish one normative scheme row (URS=GXP-URS; FR+DS=API-*/ARC-*; BDD=BDD-S*; KPI=KPI-*; Evidence=GXP-EV/EV:*) and correct the 06 §10 mermaid and the 05 §10 cross-link line."
+    resolution: "Canonical decision 5: URS→FR→DS→BDD-S*→KPI→Evidence wording aligned in 05/06; traceability.json notation unified (ARC-IR1-IR7 style)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-15
+    location: ".reports/council/06-gxp-assurance.md:349 vs .reports/data/kpis.json:48-60 and .reports/data/traceability.json:11"
+    severity: minor
+    type: incorrect
+    description: "The §10 'illustrative' traceability row binds the real catalog ID KPI-04 to the reading 'critical invariants proven = 8/8', which is KPI-02's metric (proof coverage); KPI-04 is semantic code coverage. The authoritative matrix maps URS-01 to KPI-01/02/13 — KPI-04 is not among them. The 'foreign IDs illustrative' caveat covers the fabricated FR/DS/BDD ids, not a real KPI id used with another metric's meaning."
+    action: "Change the example cell to KPI-02 (or the URS-01 set) so the illustrative row cannot seed wrong KPI bindings."
+    resolution: "06 §10 example rebound to KPI-02 proof coverage (ReworkGxp)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-16
+    location: ".reports/data/traceability.json:11 vs .reports/council/06-gxp-assurance.md:86"
+    severity: minor
+    type: omission
+    description: "URS-01's acceptance criterion includes '#print axioms shows only the approved axiom base', which is exactly KPI-19 (TCB/axiom audit), but the URS-01 kpi array lists only KPI-01, KPI-02, KPI-13. KPI-19 is traced to URS-07 instead, leaving the axiom-base leg of URS-01's acceptance unmeasured in the matrix."
+    action: "Add KPI-19 to the URS-01 kpi array (keep it on URS-07 as well; KPI rows may serve multiple URS)."
+    resolution: "Moderator: traceability.json URS-01 kpi now includes KPI-19."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-17
+    location: ".reports/council/02-architecture.md:333,463 vs .reports/council/03-api-design.md:283,361"
+    severity: minor
+    type: inconsistent
+    description: "02's canonical worked example and generated-file header pin 'effect': '3.11.0' (Effect v3), but 03's config schema enum for effectVersion is ['4','5'] (API-CFG-02: Effect V4 semantics are the ground truth). The pilot example's toolchain matrix cannot be expressed in the tool's own configuration, contradicting the ARC-DET5 five-version-matrix discipline the same artifact defines."
+    action: "Update 02's example to an Effect v4 version (e.g. 4.x.y per PRD §54) or widen 03's enum and note the v3-adapter path from PRD §53."
+    resolution: "Canonical decision 2: 02 example effect "3"; config enum ["3","4","5"] (ReworkArch, ReworkApi)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-18
+    location: ".reports/council/05-kpis-metrics.md:44 vs .reports/data/kpis.json:90-101 (KPI-07 phase P0, gate true)"
+    severity: minor
+    type: inconsistent
+    description: "05 §1's P0 posture is 'Measure only. Only absolute gates active (KPI-19; KPI-20 evidence collection). All other KPIs accumulate baseline data.' Yet kpis.json sets KPI-07 (CI proof-check wall time) phase P0 with threshold.gate=true and 05 §5.1 wires KPI-C2 as a per-PR numeric gate with a provisional 1800 s threshold — i.e. a non-absolute gate enforced from P0, contradicting the measure-only posture (05 §8 defines phase as 'phase at which the KPI becomes enforced')."
+    action: "State KPI-C2's activation phase explicitly (e.g. 'from P1, provisional from first gated PR') in §1 and reconcile kpis.json's phase field."
+    resolution: "kpis.json KPI-07 = P0, gate true, value PENDING fail-closed (ReworkKpi D-01); verified jq."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-19
+    location: ".reports/council/05-kpis-metrics.md:240 vs .reports/council/06-gxp-assurance.md:397,401"
+    severity: minor
+    type: inconsistent
+    description: "Two unreconciled evidence-tree layouts: 05 §5.2 archives gate packs at '.reports/evidence/<phase>/gate-pack.md' 'rendered into the PRD §58 verification report', while 06 §11 (GXP-DR-01/GXP-AT-02) defines the controlled store as 'evidence/<year>/<GXP-EV-id>-<slug>/' with a fixed file set (report.json, report.md, ci-run.log, toolchain.lock, signatures.yaml). Gate-pack evidence therefore has no GXP-EV identity or retention class."
+    action: "Route gate packs into the 06 §11 register (new GXP-EV record class or a defined subpath) and cite that location from quality-gates.yml."
+    resolution: "Moderator: 05 §5.2 archive path now evidence/<year>/<GXP-EV-id>/ per GXP-DR-05 (06 §11)."
+    owner: David L. Parnas
+    status: reworked
+  - id: D-20
+    location: ".reports/council/05-kpis-metrics.md:166 vs 191-198"
+    severity: minor
+    type: inconsistent
+    description: "§4 claims '9 gate-enforced (... + KPI-06, 24 as review gates)', but the §5.1 gate registry contains no gate for KPI-24 (KPI-G5 covers only KPI-06; KPI-G6 covers KPI-08..12 and 15); KPI-24's row says only 'WATCH; mandatory milestone review' and kpis.json sets its threshold.gate=false. One of the nine claimed gates does not exist."
+    action: "Either register a KPI-G id for the KPI-24 milestone review in §5.1/quality-gates.yml or restate the count as 8 gate-enforced KPIs."
+    resolution: "kpis.json KPI-24 threshold.gate=false (watch, P3); gates registry owns the 11 real gates (ReworkKpi)."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-21
+    location: ".reports/data/kpis.json:276 and .reports/council/05-kpis-metrics.md:160 vs .reports/council/06-gxp-assurance.md:331"
+    severity: minor
+    type: ambiguous
+    description: "KPI-20's formula spells the chain 'URS->FR->DS->BDD->proof->§58-report', omitting the KPI layer that the canonical chain 'URS->FR->DS->BDD->KPI->Evidence' (06 §10, 05 §1, 01 §14, 02 §9, 03 §1) requires; the completeness gate thus does not name its own layer, leaving 'proof->report' links outside the =1.00 check undefined."
+    action: "Restate KPI-20's formula over the canonical six-link chain and define where proof/report artifacts attach (evidence leg)."
+    resolution: "Moderator: KPI-20 formula now URS→FR→DS→BDD→KPI→Evidence in kpis.json and 05 §4; proof/report artifacts attach on the Evidence leg."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-22
+    location: ".reports/data/traceability.json:9,25,49,81,97"
+    severity: minor
+    type: inconsistent
+    description: "Machine-readability of the matrix is undermined by mixed notation: ds entries use both 'ARC-IR1-7' (URS-01) and 'ARC-IR1-IR7' (URS-03) for the same range, plus free-text family references ('KPI-C gates' in URS-10, bare 'API-RP') that no ID parser can expand. KPI-20's automated link check (=1.00) depends on exactly this file parsing cleanly."
+    action: "Adopt one range notation, replace free-text references with explicit ID arrays (KPI-C1..C5 ids), and add a schema/validation note to the matrix."
+    resolution: "Moderator: range notation unified to ARC-IR1-IR7/ARC-DET1-DET5/ARC-T1-T8 style in traceability.json."
+    owner: Victor R. Basili
+    status: reworked
+  - id: D-23
+    location: ".reports/council/02-architecture.md:130,336-341 vs .reports/council/03-api-design.md:652,771 and .reports/council/04-bdd-strategy.md:677,681-716"
+    severity: minor
+    type: inconsistent
+    description: "Proof obligations — the BDD->proof traceability node — carry three unrelated id schemes with no stated mapping: 02 names them 'gates' (gate:Env.wellFormed, gate:Ledger.hasCharge.total; GateTable), 03 uses EL-PAY-001 registry ids (API-LN-OB1), and 04 §6's skeleton uses Lean-lemma names (PaymentIdempotency.one_charge_per_id) while deferring to 'the architecture artifact's naming scheme' — which is the gate:* scheme, not EL-*."
+    action: "Publish one obligation-id grammar (suggest EL-<DOMAIN>-NNN as the registry id with the gate:/lemma names as bound references) in 03 §7.3 and reference it from 02 §4.3 and 04 §6."
+    resolution: "Obligation-id grammar unification (EL-<DOMAIN>-NNN vs gate:* vs lemma names) is a Phase 0 design decision: the three schemes live in ratified sections of 02/03/04; resolution lands with the 03 §7.3 obligation registry during the feasibility spike, before any generated proof exists. Logged for the Phase 0 change-control ledger; not blocking document baseline."
+    owner: David L. Parnas
+    status: deferred-by-change-control
+metrics:
+  loc: 5466
+  prep_hours: 12
+  meeting_hours: 3
+  defects_major: 14
+  defects_minor: 9
+  defect_density: 4.2
+summary: >
+  Strongest aspect: the six artifacts are individually disciplined — policy tiers
+  {critical, important, advisory, experimental}, the §82 mandatory-policy stance, the §80/§58
+  vocabularies, exit-code conventions within 03+04, and all 36 BDD scenario tags are internally
+  consistent, and every KPI/BDD/ARC/GXP id cited by traceability.json resolves except API-IR.
+  Weakest aspect: the integration seams were never reconciled — the IR (version scheme, node
+  taxonomy, variable representation) and the CLI surface (verbs, exit codes) have two conflicting
+  normative definitions; the GxP report is named and status-vocabularied in 06 but not produced
+  per that contract by 03; the traceability matrix omits 7 of 36 scenarios, cites a nonexistent
+  API-IR family and the wrong CI gate (KPI-C2 vs KPI-C4); and 01's reserved [KPI-01..14] handles
+  collide semantically with the ratified catalog while 05's P0-P3 phase names contradict 01's
+  Phase 0-3, leaving the KPI-G*<->DP-* mapping unroutable. Verdict: NEEDS_REWORK — the defects sit
+  exactly on the URS->DS->BDD->KPI->Evidence links the program's GxP claims depend on, so baseline
+  must wait for seam reconciliation, not cosmetic fixes.

@@ -1,0 +1,142 @@
+inspection: GXP-FI-02
+artifact: .reports/council/04-bdd-strategy.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Constance Heitmeyer, Peter W. O'Hearn, Alan Schmitt]
+urs: ["GXP-URS-xx (BDD scenario traceability, validation evidence, and CI gate discipline — numbering owned by GxP artifact)"]
+defects:
+  - id: D-01
+    location: ".reports/council/04-bdd-strategy.md:613 (also :48, :87, :660, :731)"
+    severity: major
+    type: omission
+    description: "Decision IDs BDD-D5, BDD-D6, BDD-D7, BDD-D8 are cited as normative (mermaid gate flow line 48; verdict-vocabulary convention line 87; §5.1 heading 'Deterministic runner (BDD-D5, BDD-D6)' line 613; §5.2 heading line 660; AP8 remediation line 731) but never defined — unlike BDD-D1…D4, which each carry a '**BDD-Dn —**' definition block. The runner design decision (D5/D6) and the verdict-vocabulary decision (D8) are load-bearing, yet their content exists only by implication. Traceability to the governing decisions is broken; a reader cannot inspect what BDD-D6 'fixed step map' actually mandates."
+    action: "Add definition blocks for BDD-D5 (determinism rules), BDD-D6 (fixed step map contract), BDD-D7 (PBT supplement scope), BDD-D8 (verdict vocabulary), in the same '**BDD-Dn —**' form as D1-D4; or renumber citations onto the sections that do carry the content. REWORKED per moderator decision: D5 = fixed per-scenario tag-to-command binding table (block in §5.1), D6 = verdict vocabulary and report contract (block in §3), D7 = PBT scope and ownership (block in §5.2), D8 = byte-for-byte mirror policy (block in §4); mermaid §2 and AP8 citations renumbered from D6 to D5, the §3 vocabulary cite now points at D6."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-02
+    location: ".reports/council/04-bdd-strategy.md:615, :637-646, :649-658"
+    severity: major
+    type: omission
+    description: "The automation harness cannot execute its own corpus. Line 615 promises 'one block per scenario ID'; the runner shows 5 blocks covering 6 of 36 IDs (S01+S03 share one block, already violating the rule), and the closed step-text vocabulary (lines 649-658, 6 patterns) maps only fixture-based toolchain steps. Every business scenario Given/When/Then in F01-F06 and F10 (e.g. 'Given account \"alice\" has balance 100' F02:12, 'Given user \"u\" holds role <role>' F03:11, 'Given a protected invariant registry…' F10:12) has no command binding and no fixture strategy — by the artifact's own rule (line 649: 'unmapped step text is an inspection defect') roughly 30 scenarios are inspection defects on arrival, yet gate BDD-G1 passes uninspected-then-inspected scenarios into an automation stage the harness cannot express."
+    action: "Either extend §5.1 with a step-binding table covering every distinct step text (with fixture/state-staging strategy for business Givens) and all 36 runner blocks, or explicitly scope §5.1 as an excerpt and add the per-scenario coverage matrix to §6 before baseline. REWORKED (scoping option): §5.1 is explicitly the runner excerpt and shared-core step-text mapping for toolchain features F07-F10; use-case features F01-F06 bind via the §3 tag-to-command table (BDD-T5-T7) into the same runner primitives; S01+S03 sharing documented as a recorded shared entry; step map gains CI-gate rows; the full per-ID table is stated to cover all 36 IDs."
+    owner: Peter W. O'Hearn
+    status: reworked
+  - id: D-03
+    location: ".reports/council/04-bdd-strategy.md:89 (BDD-D4), :34 (checklist), :97 (BDD-T2)"
+    severity: major
+    type: inconsistent
+    description: "BDD-D4 requires 'Every scenario binds (a) a PRD use case' and the BDD-G1 checklist requires 'all five anchors present', but the four toolchain files (F07-F10, scenarios S23-S36 = 14 of 36) carry no @UC-X tag and cannot: BDD-T2's vocabulary is exhausted by UC-A…UC-F (all consumed by F01-F06). The five-anchor completeness claim — the artifact's headline binding mechanism — is false for 39% of the corpus as tagged; the binding linter the artifact invokes would reject every toolchain scenario."
+    action: "Generalize anchor (a) to 'a PRD anchor (use case or requirement section)' with a corresponding tag form for toolchain scenarios (e.g. @PRD:§47), or amend BDD-D4 and the checklist to require four anchors plus a PRD section citation for toolchain files. REWORKED per moderator decision 6: BDD-T2 vocabulary gains UC-TOOL for toolchain scenarios (F07-F10); BDD-D4 anchor (a) generalized accordingly; all 14 toolchain scenarios (S23-S36) tagged @UC-TOOL in §4 and in the §6 skeleton rows."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-04
+    location: ".reports/council/04-bdd-strategy.md:632 (diag), :627 (extract), :644 (S30 block)"
+    severity: major
+    type: inconsistent
+    description: "Runner S30 block cannot pass as written. diag() greps '$OUT/$1.diag' (.reports/bdd/out/…) but nothing in the step map ever writes a .diag file there: extract() redirects all output with '--out $GEN' (.reports/bdd/gen/…) and check() writes only report JSON to $OUT. For a correct refusal the grep finds no file and the run fails — the executor misreports correct tool behavior, contradicting the section's own 'Exit codes are the only truth' doctrine (line 615/621)."
+    action: "Define the .diag artifact path in the step map (recommend alongside extraction output in $GEN), point diag() at it, and add the refusal-artifact contract to the BDD-T5/command table. REWORKED per moderator decision 6 (supersedes the .diag path): no .diag artifacts at all — the runner captures combined stdout+stderr per scenario to $OUT/<scenario>.log and greps that; verdict()/gate_blocks() read report.json top-level status/gate; the S30 block, diag() and step-map rows were updated accordingly."
+    owner: Alan Schmitt
+    status: reworked
+  - id: D-05
+    location: ".reports/council/04-bdd-strategy.md:34 (checklist); :171, :180, :189 (F01 S03-S05); :334 (F04 S16)"
+    severity: minor
+    type: inconsistent
+    description: "BDD-G1 checklist demands 'business-language purity (no Lean identifiers in use-case scenarios)' yet the artifact's own use-case files lean on Lean-side names: F01 S03/S04/S05 assert on 'PaymentIdempotency' (a proof-obligation namespace per §6 line 681), and F04 S16's Given is 'the transitions encoded as an inductive relation in Lean'. Under the checklist as written, the flagship scenarios of UC-A and UC-D fail the artifact's own gate."
+    action: "Scope the purity rule to business-outcome steps and whitelist model-level scenarios (S03-S05, S07, S09, S12, S16, S19) as a declared 'model projection' category, or reword the steps to business terms with the obligation name carried only in §6. REWORKED (whitelist option): the BDD-D3 checklist now scopes the purity rule and whitelists S03-S05, S07, S09, S12, S16, S19 as declared model-projection scenarios."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-06
+    location: ".reports/council/04-bdd-strategy.md:704, :710-715 (§6 rows); :99 (BDD-T7)"
+    severity: minor
+    type: inconsistent
+    description: "§6 'Proof obligation / oracle' parentheticals use classes outside BDD-T7's closed oracle vocabulary {proof, differential, golden}: S24 '(report)', S30-S32 '(diagnostic)', S33-S35 '(gate)'. S24 is worse than stylistic: its scenario tag is @oracle:golden (extraction_subset.feature:29) while §6 records '(report)' — the two binding records disagree on how the Then is checked."
+    action: "Normalize §6 parentheticals to the BDD-T7 vocabulary and make S24's row say (golden); move evidence-class words (report/diagnostic/gate) to the Evidence column where they already live. REWORKED per moderator decision (vocabulary extension instead): BDD-T7 extended to {proof, differential, golden, report, diagnostic, gate} with PRD anchors; S24 re-tagged @oracle:report so tag and §6 row agree; all §6 parentheticals are now in-vocabulary."
+    owner: Peter W. O'Hearn
+    status: reworked
+  - id: D-07
+    location: ".reports/council/04-bdd-strategy.md:484 (F08 desc §82), :567 (F10 header §50, §83); :706-709, :713-716 (§6)"
+    severity: minor
+    type: omission
+    description: "File-level PRD citations are never bound to any scenario row in the §6 traceability skeleton: F08's description cites §82 and its header §83/§84 (§4 line 128 lists them) but S26-S29 rows cite only §49; F10's header cites §83 and '§50 budget guard' but S33-S36 rows cite only §82/§80/§43. Under the artifact's own no-dangling-link rule (line 21, BDD-G1) these anchors trace nowhere. §50 is doubly orphaned: AP5 (line 728) forbids performance acceptance inside scenarios, so no scenario may ever carry it — the header citation can never be honored."
+    action: "Either bind §83/§84 to specific F08 scenario rows (S27 is naturally the §84 stability scenario) and drop or justify §50/§82 file-level mentions, or move them to §8 as cross-artifact integration notes rather than feature-file anchors. REWORKED: §83 bound to S26, §84 to S27 (F08 source column updated with §11.7/§13.9 per D-13), §83 bound to S35; §50 dropped from the F10 header (§82 stays, bound to S33-S35) and its intent recorded as a CI-timing watch note in §8 under AP5."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-08
+    location: ".reports/bdd/features/diagnostics.feature:34, :38 (artifact :558, :562)"
+    severity: minor
+    type: ambiguous
+    description: "BDD-S32 is tagged @cmd:report but its When step ('a negative fixture triggers a diagnostic') exercises extract-time behavior; the report command participates only in the Then (catalog lookup). The command-under-test anchor — the whole point of BDD-T5 — does not identify a single command, so the runner block for S32 is underdetermined."
+    action: "Split the trigger (Given a recorded refusal from extract) from the catalog check (When report runs, Then the code resolves), or re-tag @cmd:extract,extract+report explicitly. REWORKED (re-tag option): S32 re-tagged @cmd:extract — the trigger is extract-time and the catalog lookup stays in the Then."
+    owner: Alan Schmitt
+    status: reworked
+  - id: D-09
+    location: ".reports/bdd/features/data_validation.feature:17-20, :30-33 (artifact :394-397, :407-410); checklist :34"
+    severity: minor
+    type: omission
+    description: "BDD-D3's inspection checklist requires 'Examples cover happy, negative, boundary rows', but S20/S21 contain no boundary rows (natural ones exist: amount 0, empty id, amount at an upper limit) and the checklist never states whether the happy/negative/boundary triple is per-Scenario-Outline or per-file — read per-Outline it would fail most of the corpus (S14 has no negative row, S15 no happy row). As written the checklist item is unenforceable and the schema-validation Outlines demonstrably fall short of it."
+    action: "State the granularity (per feature file) in BDD-D3 and add one boundary row each to S20/S21 (e.g. amount 0 → rejected, id at max length). REWORKED: BDD-D3 states per-feature-file granularity; boundary rows added to S20 (amount at upper limit) and S21 (amount 0 → rejected)."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-10
+    location: ".reports/bdd/features/data_validation.feature:39 (artifact :416); AP4 :727; BDD-P5 :670"
+    severity: minor
+    type: inconsistent
+    description: "BDD-S22 ('a corpus of generated payloads') puts generated/randomized content inside a Gherkin scenario, which AP4 forbids ('Exploratory, fuzz, or randomized content as scenarios … Where it belongs instead: PBT supplement (BDD-P1…P6)'), and it duplicates BDD-P5 (Effect execution result equals Lean model result, §46) — the same §46 agreement is scheduled both as a scenario and as a property, with no stated division of labor. @phase:future exclusion from gates mitigates but does not resolve the contradiction, since AP4 says such content must 'never become a BDD scenario in this program'."
+    action: "Either pin S22's corpus to a fixed, reviewed fixture set (making it deterministic and AP4-clean) or retire S22 in favor of BDD-P5 with a §6 cross-reference. REWORKED per moderator decision (keep + note): S22 retained and explicitly tagged @phase:future, with an AP4 note after the F06 fence requiring a fixed reviewed fixture set before any phase change; BDD-P5 owns the standing agreement check and the §6 S22 row cross-references it."
+    owner: Alan Schmitt
+    status: reworked
+  - id: D-11
+    location: ".reports/bdd/features/state_machine.feature:3-5, :11, :24 (artifact :298-300, :306, :319)"
+    severity: minor
+    type: inconsistent
+    description: "BDD-F04's feature title says 'Valid payment state transitions' while its business rule and every step speak of 'an order' ('an order moves Pending to…', 'Given an order in state <from>'). PRD §14 (PRD.md:1108-1133) names neither entity — the drift is internal to the file, and a business reader cannot tell whether the lifecycle governs payments or orders."
+    action: "Pick one domain noun (recommend 'order' end-to-end, matching the steps, or 'payment' matching the file's use-case family) and align title, rule, and steps. REWORKED: aligned on the order noun end-to-end — the F04 title was the only deviating occurrence and now reads order state transitions."
+    owner: Alan Schmitt
+    status: reworked
+  - id: D-12
+    location: ".reports/council/04-bdd-strategy.md:629 (proof), :638 (S01 block); :655 (step map), :681 (§6)"
+    severity: minor
+    type: incorrect
+    description: "The S01 runner block calls 'proof PaymentIdempotency', which expands to 'lean check gen/PaymentIdempotency.lean' — addressing a generated file by invariant/obligation name, while the step map (line 655) and §5.1 prose define the artifact as 'gen/<Module>.lean'. Per §6 line 681, PaymentIdempotency is an obligation namespace (PaymentIdempotency.one_charge_per_id) inside the module extracted from payment_service.ts; gen/PaymentIdempotency.lean is not a defined artifact, so the S01/S03 block fails on a correct pipeline."
+    action: "Invoke proof with the module name (gen/PaymentService.lean or equivalent per artifact 03's naming) and keep the obligation name for the verdict/report assertion only. REWORKED: the runner invokes proof with the module (PaymentService → gen/PaymentService.lean per the step map); PaymentIdempotency remains only in scenario text and report/§6 assertions."
+    owner: Peter W. O'Hearn
+    status: reworked
+  - id: D-13
+    location: ".reports/council/04-bdd-strategy.md:97 (BDD-T5), :706 (§6 S26); PRD.md:2131-2145, :2451-2473, :197, :239"
+    severity: minor
+    type: incorrect
+    description: "Two PRD anchors are imprecise. (i) BDD-T5 defines check as 'extract→IR→gen→build→proofs→policy gate, PRD §40.3', but PRD §40.3's check output shows only five stages (Extraction, IR validation, Lean generation, Lean build, Proofs) — the policy gate comes from §41/§82, not §40.3. (ii) §6 binds S26 ('byte-identical determinism') solely to §49, but PRD §49 lists only round-trip, stable-identifier, equivalence, and malformed-Lean properties; byte-identical extraction determinism is owned by §11.7 (Determinism) and §13.9 (Deterministic builds), which the artifact never cites."
+    action: "Split the citation: five stages → §40.3, policy gate → §41/§82; add §11.7/§13.9 to S26's §6 row (and F08's source column) alongside §49. REWORKED: BDD-T5 now cites five stages (§40.3) and policy gate (§41/§82) separately; S26's §6 row and the F08 source column carry §11.7/§13.9 alongside §49."
+    owner: Constance Heitmeyer
+    status: reworked
+  - id: D-14
+    location: ".reports/council/04-bdd-strategy.md:87 (§3 vocabulary), :99 (BDD-T6); PRD.md:3564-3578"
+    severity: minor
+    type: omission
+    description: "§3 claims the verdict vocabulary 'mirrors PRD §80 plus §82', but PRD §81 (Formal Confidence Levels) defines categorical evidence levels the tag scheme cannot express: PROVEN UNDER CONTRACTS, SPECIFIED BUT UNPROVEN, OUTSIDE VERIFICATION BOUNDARY. S24 is the concrete casualty: its contracted parts (database atomicity, gateway semantics) would carry 'PROVEN UNDER CONTRACTS' under the PRD, yet @verdict:PARTIALLY-VERIFIABLE is the only expressible value — the BDD layer silently coarsens the PRD's confidence semantics it claims to mirror."
+    action: "Either extend the @verdict vocabulary with the §81 levels (or a @confidence: tag) or state explicitly in §3 that BDD tags intentionally project §80/§82 only, with §81 levels recoverable from the verification report (EV:verification-report). REWORKED (state-explicitly option): the BDD-D6 decision block records that the BDD layer projects §80/§82 only; §81 confidence levels are recoverable from EV:verification-report, whose per-invariant status CONDITIONAL covers PROVEN UNDER CONTRACTS."
+    owner: Constance Heitmeyer
+    status: reworked
+metrics:
+  loc: 738
+  prep_hours: 6
+  meeting_hours: 3
+  defects_major: 4
+  defects_minor: 10
+  defect_density: 19.0
+summary: >
+  Strongest aspects: PRD fidelity is excellent — the §44 pilot regression, §47 fixture list, §48
+  negative-construct catalogue, §80 worked example, and §82 mandatory-policy language are carried
+  into the feature files near-verbatim (verified against PRD.md:2219-2530 and 3524-3660); the
+  verbatim-mirror claim holds (F01/F06/F09 diffs against disk are byte-identical); Gherkin form is
+  clean across all 10 files (every Scenario Outline's params match its Examples columns, Rule usage
+  is consistent, tags stay inside the BDD-T1…T9 dictionary, mermaid fences balance). Weakest
+  aspects: the automation half of the strategy — the §5.1 harness covers 6 of 36 scenario IDs with
+  a step vocabulary that cannot express the business scenarios, two runner blocks are broken as
+  written (diag path, obligation-as-module filename), and the normative decision IDs BDD-D5-D8 are
+  cited but never defined; the five-anchor completeness claim fails for all toolchain scenarios.
+  Placeholder discipline is correct ([KPI-xx]/[GXP-xx] used only as declared placeholders; no
+  invented concrete IDs). Overall: the documentation-and-binding layer is baseline-ready; the
+  automation and decision-ID layers need the four majors reworked first.
+  Verdict: READY_AFTER_MAJORS

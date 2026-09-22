@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BDD Feature Files — Effect Lean Council Report</title>
+<link rel="stylesheet" href="../assets/styles.css">
+<script src="../assets/vendor/mermaid.min.js"></script>
+<script src="../assets/app.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="mark">EL</div><div><div class="t1">Effect Lean</div><div class="t2">Council Planning Report</div></div></div>
+    <div class="navgroup">Program</div><nav class="nav"><a href="../index.html"><span class="chip ">•</span>Overview</a></nav><div class="navgroup">Council artifacts</div><nav class="nav"><a href="../pages/01-development-plan.html"><span class="chip lang-c5">DP</span>Development Plan</a><a href="../pages/02-architecture.html"><span class="chip lang-c5">ARC</span>Architecture</a><a href="../pages/03-api-design.html"><span class="chip lang-c5">API</span>API Design</a><a href="../pages/04-bdd-strategy.html"><span class="chip lang-c5">BDD</span>BDD Strategy</a><a href="../pages/05-kpis-metrics.html"><span class="chip lang-c5">KPI</span>KPIs &amp; Metrics</a><a href="../pages/06-gxp-assurance.html"><span class="chip lang-c5">GXP</span>GxP Assurance</a></nav><div class="navgroup">Governance</div><nav class="nav"><a href="../pages/features.html"><span class="chip lang-c5">GH</span>BDD Feature Files</a><a href="../pages/review.html"><span class="chip lang-c5">FI</span>Fagan Inspection</a><a href="../pages/traceability.html"><span class="chip lang-c5">TR</span>Traceability Matrix</a><a href="../pages/roster.html"><span class="chip lang-c5">C</span>Council Roster (100)</a></nav>
+    <div class="navgroup">Meta</div>
+    <nav class="nav"><a href="#" onclick="window.print();return false"><span class="chip">⎙</span>Print / PDF</a></nav>
+  </aside>
+  <main class="content">
+    <div class="pagehead">
+      <div class="kicker">Living documentation · Gherkin</div>
+      <h1>BDD Feature Files</h1>
+      <div class="meta">10 feature files · mirrored in markdown artifact 04 · 2026-09-22</div>
+    </div>
+    <div class="rule"></div>
+    <div class="md">
+<p>10 executable specifications drive the program. Conventions and binding tags: <a href="04-bdd-strategy.html">BDD Strategy</a>.</p><h2 id="feature-authorization"><span class="featurelist">authorization.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F03 — Use Case C (PRD §13)
+@UC-C @phase:pilot
+Feature: Authorization
+  Business rule: only users holding permission P can successfully execute
+  operation O; every other attempt fails with a typed denial (PRD §13).
+
+  Rule: success implies permission
+    @BDD-S10 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Operation succeeds only for permitted roles
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given user "u" holds role &lt;role&gt;
+      When "u" attempts operation "refund"
+      Then the outcome is &lt;outcome&gt;
+      Examples:
+        | role       | outcome |
+        | admin      | success |
+        | support    | success |
+        | viewer     | denied  |
+        | unassigned | denied  |
+
+  Rule: denial is explicit and typed
+    @BDD-S11 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    Scenario: A denied attempt produces a typed authorization failure
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given user "u" holds role "viewer"
+      When "u" attempts operation "refund"
+      Then the failure type is "AuthorizationDenied"
+      And no side effect of "refund" is recorded
+
+  Rule: the authorization claim holds for all reachable states
+    @BDD-S12 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario: Successful operation implies permission is proven universally
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the extracted model of roles, permissions, and operations
+      When the implication "successful(O(user)) implies permission(user, P)" is checked
+      Then the proof obligation is discharged over the complete reachable state space
+
+  Rule: revocation takes effect for subsequent operations
+    @BDD-S13 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    Scenario: A revoked user is denied on the next attempt
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given user "u" held permission P and it was revoked
+      When "u" attempts the same operation again
+      Then the outcome is denied
+      And the model records no successful execution
+</code></pre>
+<hr>
+<h2 id="feature-ci_proof_gate"><span class="featurelist">ci_proof_gate.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F10 — Toolchain: CI proof gate (PRD §43 step 7; §82; §83)
+@phase:pilot @oracle:proof
+Feature: CI proof gate
+  A proven invariant is a protected CI asset: any change that drops its status
+  from PROVEN to UNPROVEN fails the pipeline under mandatory policy; restoring
+  the proof re-opens the gate (PRD §82).
+
+  Rule: proven status keeps CI green
+    @BDD-S33 @UC-TOOL @cmd:check @verdict:PROVEN @EV:gate-log @criticality:high @oracle:proof
+    Scenario: CI allows a merge while all protected invariants remain PROVEN
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a protected invariant registry recording PaymentIdempotency as PROVEN
+      When CI verifies the current commit
+      Then every protected invariant reports PROVEN
+      And the CI gate allows the merge
+
+  Rule: losing a proof fails the build
+    @BDD-S34 @UC-TOOL @cmd:check @verdict:UNPROVEN @EV:gate-log @criticality:high @oracle:proof
+    Scenario: A commit that turns PaymentIdempotency UNPROVEN is rejected
+      PRD §82 mandatory policy; KPI [KPI-xx]; evidence [GXP-xx]
+      Given a commit whose refactor breaks the idempotency proof
+      When CI verifies the commit
+      Then PaymentIdempotency reports UNPROVEN with the offending commit noted
+      And the CI gate blocks the merge with a mandatory-policy failure
+
+  Rule: recovery re-opens the gate
+    @BDD-S35 @UC-TOOL @cmd:check @verdict:PROVEN @EV:gate-log @criticality:medium @oracle:proof
+    Scenario: Restoring the proof restores the gate
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the branch that previously failed the proof gate
+      When the developer restores the invariant and CI re-verifies
+      Then PaymentIdempotency reports PROVEN
+      And the CI gate allows the merge
+
+  Rule: verification status is visible, not buried
+    @BDD-S36 @UC-TOOL @cmd:report @verdict:PROVEN @EV:verification-report @criticality:medium @oracle:golden
+    Scenario: The status report lists every invariant with its verdict
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a repository with verified and partially verified modules
+      When the developer requests the verification status report
+      Then every invariant is listed with module, verdict, and proof asset path
+      And PARTIALLY VERIFIABLE modules list their contracted and unsupported parts
+</code></pre>
+<hr>
+<h2 id="feature-data_validation"><span class="featurelist">data_validation.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F06 — Use Case F (PRD §16; future phase, not MVP)
+@UC-F @phase:future
+Feature: Data validation from a single schema source
+  Business rule: one Effect Schema definition drives runtime validation,
+  TypeScript types, and the formal Lean type, so all three accept exactly the
+  same values (PRD §16). This is a strategically valuable future direction,
+  not an MVP requirement.
+
+  Rule: valid payloads are accepted everywhere
+    @BDD-S20 @cmd:check @verdict:PROVEN @oracle:differential @EV:differential-log @criticality:medium
+    Scenario Outline: A schema-valid payload is accepted by runtime and model alike
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the Effect Schema "Payment" compiled to runtime checks and a Lean type
+      When payload &lt;payload&gt; is validated at runtime
+      Then the runtime accepts it
+      And the Lean model accepts the corresponding term
+      Examples:
+        | payload                      |
+        | {"id": "P-1", "amount": 10}  |
+        | {"id": "P-2", "amount": 9999} |
+        | {"id": "P-9", "amount": 999999999999} |
+
+  Rule: invalid payloads are rejected consistently
+    @BDD-S21 @cmd:check @verdict:PROVEN @oracle:differential @EV:differential-log @criticality:medium
+    Scenario Outline: A schema-invalid payload is rejected identically everywhere
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the Effect Schema "Payment" compiled to runtime checks and a Lean type
+      When payload &lt;payload&gt; is validated at runtime
+      Then the runtime rejects it with error &lt;error&gt;
+      And the Lean model rejects the corresponding term
+      Examples:
+        | payload                      | error          |
+        | {"id": "P-3"}                | missing amount |
+        | {"id": "P-4", "amount": -1}  | negative amount |
+        | {"id": "P-5", "amount": 0}   | zero amount    |
+
+  Rule: agreement between runtime and model is checked continuously
+    @BDD-S22 @phase:future @cmd:check @verdict:PROVEN @oracle:differential @EV:differential-log @criticality:low
+    Scenario: Runtime validation outcome equals model acceptance for generated payloads
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a corpus of generated payloads for the "Payment" schema
+      When every payload is run through runtime validation and the Lean model
+      Then the two outcomes agree on every payload in the corpus
+</code></pre>
+<hr>
+<h2 id="feature-determinism"><span class="featurelist">determinism.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F08 — Toolchain: determinism and stable naming (PRD §49; §83, §84 stability)
+@phase:pilot @oracle:golden
+Feature: Deterministic extraction and stable naming
+  The same input repository, toolchain version, and configuration must produce
+  byte-identical IR and Lean artifacts, so proofs function as CI regression
+  guards rather than churn sources (PRD §49, §82, §83, §84).
+
+  Rule: repeated extraction is byte-identical
+    @BDD-S26 @UC-TOOL @cmd:extract @verdict:VERIFIABLE @EV:golden-diff @criticality:high @oracle:golden
+    Scenario: Two consecutive extractions of an unchanged repository match exactly
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a pinned repository state and toolchain version
+      When extraction runs twice in a clean workspace
+      Then both IR and Lean artifacts are byte-identical between the runs
+
+  Rule: generated names do not drift
+    @BDD-S27 @UC-TOOL @cmd:extract @verdict:VERIFIABLE @EV:golden-diff @criticality:high @oracle:golden
+    Scenario: Generated identifiers are unchanged after an unrelated edit
+      PRD §49; KPI [KPI-xx]; evidence [GXP-xx]
+      Given a repository with no functional changes
+      When extraction is re-run after an unrelated file is touched
+      Then every generated identifier in the affected modules is unchanged
+
+  Rule: equivalent programs lower to equivalent models
+    @BDD-S28 @UC-TOOL @cmd:extract @verdict:VERIFIABLE @EV:golden-diff @criticality:medium @oracle:golden
+    Scenario Outline: Equivalent TypeScript lowers to equivalent IR
+      PRD §49 metamorphic property; KPI [KPI-xx]; evidence [GXP-xx]
+      Given a TypeScript expression and an equivalent variant &lt;variant&gt;
+      When both variants are extracted
+      Then the two IR results are equivalent
+      Examples:
+        | variant                             |
+        | alpha-renamed local bindings        |
+        | Effect.map written as flatMap+sync  |
+        | gen block with reordered pure lets  |
+
+  Rule: serialization round-trips
+    @BDD-S29 @UC-TOOL @cmd:extract @verdict:VERIFIABLE @EV:golden-diff @criticality:medium @oracle:golden
+    Scenario: IR survives a serialize-parse round trip without meaning change
+      PRD §49; KPI [KPI-xx]; evidence [GXP-xx]
+      Given an arbitrary supported IR module
+      When it is serialized and parsed again
+      Then the parsed module is semantically equal to the original
+</code></pre>
+<hr>
+<h2 id="feature-diagnostics"><span class="featurelist">diagnostics.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F09 — Toolchain: negative tests and diagnostics (PRD §48, §80)
+@phase:pilot @oracle:golden
+Feature: Diagnostics for unsupported and invalid programs
+  Failure behavior is tested as carefully as success: every refusal carries a
+  diagnostic, a precise location, and a clear reason, never a silently
+  incorrect model (PRD §48).
+
+  Rule: every refusal has a location and a reason
+    @BDD-S30 @UC-TOOL @cmd:extract @verdict:UNSUPPORTED @EV:diagnostic-log @criticality:high @oracle:golden
+    Scenario Outline: Refusing &lt;fixture&gt; reports file, position, and reason
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the negative fixture "&lt;fixture&gt;"
+      When extraction runs on it
+      Then the diagnostic cites file "&lt;file&gt;" and line &lt;line&gt;
+      And the reason mentions &lt;reason&gt;
+      And the exit status is non-zero
+      Examples:
+        | fixture              | file            | line | reason                  |
+        | invalid/promise-race | promise-race.ts | 12   | unsupported concurrency |
+        | invalid/dyn-lookup   | dyn-lookup.ts   | 7    | dynamic property access |
+        | invalid/mutation     | mutation.ts     | 19   | unsupported mutation    |
+        | invalid/ext-service  | ext-service.ts  | 4    | service lacks a contract |
+
+  Rule: partial extraction still reports precisely
+    @BDD-S31 @UC-TOOL @cmd:check @verdict:PARTIALLY-VERIFIABLE @EV:diagnostic-log @criticality:medium @oracle:golden
+    Scenario: Mixed modules enumerate supported and unsupported parts with locations
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a module mixing supported logic with one unsupported call
+      When the toolchain processes the module
+      Then the report names the supported parts with their proofs
+      And the unsupported call is listed with file, position, and reason
+
+  Rule: diagnostics are cataloged and stable
+    @BDD-S32 @UC-TOOL @cmd:extract @verdict:UNSUPPORTED @EV:diagnostic-log @criticality:low @oracle:golden
+    Scenario: Every emitted diagnostic code has a stable catalog entry
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the diagnostic catalog
+      When a negative fixture triggers a diagnostic
+      Then the emitted code exists in the catalog with stable text and a remediation hint
+</code></pre>
+<hr>
+<h2 id="feature-extraction_subset"><span class="featurelist">extraction_subset.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F07 — Toolchain: extraction subset (PRD §43 step 3; fixtures §47; classification §80)
+@phase:pilot @oracle:golden
+Feature: Extraction of the supported Effect subset
+  The extractor recognizes the supported surface, Effect.gen, Effect.flatMap,
+  conditionals, typed failures, and service accesses, and lowers it to IR and
+  Lean. Anything outside the subset is reported, never silently modeled
+  (PRD §43, §48, §80).
+
+  Rule: supported constructs extract cleanly
+    @BDD-S23 @UC-TOOL @cmd:extract @verdict:VERIFIABLE @EV:golden-diff @criticality:high @oracle:golden
+    Scenario Outline: A fixture using &lt;construct&gt; lowers to the recorded golden shape
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the golden fixture "&lt;fixture&gt;"
+      When the developer runs extraction on the fixture
+      Then the generated Lean matches the recorded golden structure
+      And the recorded proof outcome for the fixture is unchanged
+      Examples:
+        | construct          | fixture        |
+        | Effect.succeed     | effect-succeed |
+        | Effect.fail        | effect-fail    |
+        | Effect.map         | effect-map     |
+        | Effect.flatMap     | effect-flatmap |
+        | Effect.gen         | effect-gen     |
+        | typed catch        | catch          |
+        | service access     | services       |
+        | layer construction | layers         |
+
+  Rule: module classification is graduated, never binary
+    @BDD-S24 @UC-TOOL @cmd:check @verdict:PARTIALLY-VERIFIABLE @EV:verification-report @criticality:high @oracle:report
+    Scenario: A service module reports verified, contracted, and unsupported parts
+      PRD §80 worked example; KPI [KPI-xx]; evidence [GXP-xx]
+      Given the PaymentService module with database, gateway, and retry scheduler
+      When the verifier classifies the module
+      Then the report classifies PaymentService as PARTIALLY VERIFIABLE
+      And it lists authorization, input validation, and state transitions as verified
+      And it lists database atomicity and gateway semantics as requiring contracts
+      And it lists the concurrent retry scheduler as unsupported
+
+  Rule: unsupported constructs are refused at the boundary
+    @BDD-S25 @UC-TOOL @cmd:extract @verdict:UNSUPPORTED @EV:diagnostic-log @criticality:high @oracle:golden
+    Scenario Outline: A fixture using &lt;construct&gt; produces a refusal, not a model
+      PRD §48; KPI [KPI-xx]; evidence [GXP-xx]
+      Given a fixture that uses &lt;construct&gt;
+      When the developer runs extraction on the fixture
+      Then extraction stops with a diagnostic naming the unsupported construct
+      And no Lean artifact is emitted for that module
+      Examples:
+        | construct                     |
+        | Promise.race                  |
+        | dynamic property lookup       |
+        | unmodeled exception           |
+        | uncontracted external service |
+        | unsupported mutation          |
+        | unsupported library function  |
+</code></pre>
+<hr>
+<h2 id="feature-idempotent_payment"><span class="featurelist">idempotent_payment.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F01 — Use Case A (PRD §11.1; workflow §43; regression §44; resilience §83)
+@UC-A @phase:pilot
+Feature: Idempotent payment processing
+  Business rule: for a given payment ID, the business process must not execute
+  a successful gateway charge more than once, regardless of retries, restarts,
+  or code refactors (PRD §11.1).
+
+  Rule: a fresh payment ID is charged exactly once
+    @BDD-S01 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario: First charge for a fresh payment ID succeeds and records a receipt
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given an Effect payment workflow for payment "P-100"
+      And no stored payment record for "P-100"
+      When the payment workflow completes
+      Then the gateway issued exactly 1 successful charge for "P-100"
+      And the stored receipt is the gateway receipt
+
+  Rule: repeated attempts return the original receipt
+    @BDD-S02 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Repeat runs for a paid payment ID never charge again
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given payment "P-100" already has receipt "R-001" stored
+      When the payment workflow runs again after &lt;event&gt;
+      Then the gateway issued 0 additional charges for "P-100"
+      And the workflow returns receipt "R-001"
+      Examples:
+        | event                  |
+        | a duplicate submission |
+        | a process restart      |
+        | a slow network retry   |
+
+  Rule: the claim covers every execution, not just tested ones
+    @BDD-S03 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario: Idempotency invariant is discharged over all model executions
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the extracted Lean model of the payment workflow
+      When the invariant "successful charges per payment ID &lt;= 1" is checked
+      Then the proof obligation is discharged for every execution path
+      And the verification report records PaymentIdempotency as PROVEN
+
+  Rule: refactors that break idempotency are caught by verification
+    @BDD-S04 @cmd:check @verdict:UNPROVEN @oracle:proof @EV:gate-log @criticality:high
+    Scenario: Moving the charge before the lookup makes the invariant unprovable
+      PRD §44 pilot demonstration; KPI [KPI-xx]; evidence [GXP-xx]
+      Given the payment workflow with "gateway.charge" issued before "db.findPayment"
+      When the verifier checks the idempotency invariant
+      Then the verdict is UNPROVEN with a counterexample showing two successful charges
+      And the proof status of PaymentIdempotency changes from PROVEN to UNPROVEN
+
+  Rule: harmless refactors keep the theorem provable
+    @BDD-S05 @cmd:check @verdict:PROVEN @oracle:proof @EV:gate-log @criticality:medium
+    Scenario: Renaming a local variable does not break the proof
+      PRD §83; KPI [KPI-xx]; evidence [GXP-xx]
+      Given a proven payment workflow
+      When a developer renames a local variable and re-extracts
+      Then the regenerated model verifies without proof edits
+      And PaymentIdempotency remains PROVEN
+</code></pre>
+<hr>
+<h2 id="feature-resource_lifecycle"><span class="featurelist">resource_lifecycle.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F05 — Use Case E (PRD §15)
+@UC-E @phase:pilot
+Feature: Resource lifecycle
+  Business rule: every successfully acquired resource is released, and release
+  happens even when the workload fails or exits early (PRD §15). Concurrent
+  resource semantics are out of scope until sequential semantics are stable.
+
+  Rule: normal use acquires and releases
+    @BDD-S17 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    Scenario: A resource used on the happy path is released exactly once
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a workload that acquires one resource and completes normally
+      When the workload finishes
+      Then the resource was released exactly 1 time
+
+  Rule: failures still release
+    @BDD-S18 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: A failing workload still releases its resource
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given a workload that acquires one resource and then &lt;failure&gt;
+      When the workload terminates with a failure
+      Then the resource was released exactly 1 time
+      And no workload step ran after release
+      Examples:
+        | failure                      |
+        | raises a typed error         |
+        | short-circuits with a defect |
+
+  Rule: the model guarantees acquire implies release
+    @BDD-S19 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    Scenario: Acquire-implies-release is discharged over the model
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the extracted resource-scoped workload model
+      When the property "every successful acquire is followed by release" is checked
+      Then the proof obligation is discharged for all executions in scope
+</code></pre>
+<hr>
+<h2 id="feature-state_machine"><span class="featurelist">state_machine.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F04 — Use Case D (PRD §14)
+@UC-D @phase:pilot
+Feature: Valid order state transitions
+  Business rule: an order moves Pending to Authorized to Captured to Settled
+  and never backwards; every reachable state is a valid state (PRD §14).
+
+  Rule: legal transitions are accepted
+    @BDD-S14 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Allowed transitions move the order forward
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given an order in state &lt;from&gt;
+      When the transition to state &lt;to&gt; is executed
+      Then the order state is &lt;to&gt;
+      Examples:
+        | from       | to         |
+        | Pending    | Authorized |
+        | Authorized | Captured   |
+        | Captured   | Settled    |
+
+  Rule: illegal transitions are impossible
+    @BDD-S15 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Forbidden transitions are rejected by the model
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given an order in state &lt;from&gt;
+      When a transition to state &lt;to&gt; is attempted
+      Then the transition is rejected with error "InvalidTransition"
+      And the order state remains &lt;from&gt;
+      Examples:
+        | from       | to         |
+        | Settled    | Pending    |
+        | Captured   | Authorized |
+        | Authorized | Pending    |
+        | Settled    | Captured   |
+
+  Rule: reachability preserves validity
+    @BDD-S16 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario: Every reachable state of the order lifecycle is valid
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the transitions encoded as an inductive relation in Lean
+      When the property "every reachable state is valid" is checked
+      Then the proof obligation is discharged by induction over the relation
+</code></pre>
+<hr>
+<h2 id="feature-transfer_invariants"><span class="featurelist">transfer_invariants.feature</span></h2><pre class="code"><span class="lang">gherkin</span><code># BDD-F02 — Use Case B (PRD §12)
+@UC-B @phase:pilot
+Feature: Financial transfer invariants
+  Business rule: a successful Transfer(from, to, amount) debits the sender by
+  exactly amount, credits the receiver by exactly amount, and conserves the
+  total balance; failed transfers leave every balance untouched (PRD §12).
+
+  Rule: a successful transfer moves exactly the transferred amount
+    @BDD-S06 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Transfer updates both balances by the amount
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given account "alice" has balance &lt;from-balance&gt;
+      And account "bob" has balance &lt;to-balance&gt;
+      When a transfer of &lt;amount&gt; from "alice" to "bob" succeeds
+      Then the balance of "alice" is &lt;expected-from&gt;
+      And the balance of "bob" is &lt;expected-to&gt;
+      Examples:
+        | from-balance | to-balance | amount | expected-from | expected-to |
+        | 100          | 50         | 30     | 70            | 80          |
+        | 10           | 0          | 10     | 0             | 10          |
+        | 250          | 250        | 1      | 249           | 251         |
+
+  Rule: money is conserved and balances stay non-negative
+    @BDD-S07 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario: Total balance is unchanged by transfers with fees excluded
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the extracted transfer model with fees excluded from scope
+      When the property "total balance before = total balance after" is checked
+      Then the proof obligation is discharged for every successful transfer
+      And no account balance in any reachable state is negative
+
+  Rule: invalid transfers are rejected without state changes
+    @BDD-S08 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:high
+    Scenario Outline: Transfers violating preconditions fail with typed errors
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given account "alice" has balance &lt;balance&gt;
+      When a transfer of &lt;amount&gt; from "alice" is attempted
+      Then the transfer fails with error &lt;error&gt;
+      And the balance of "alice" is still &lt;balance&gt;
+      Examples:
+        | balance | amount | error             |
+        | 100     | 0      | InvalidAmount     |
+        | 100     | -5     | InvalidAmount     |
+        | 20      | 50     | InsufficientFunds |
+
+  Rule: conservation holds across sequences, not just single transfers
+    @BDD-S09 @cmd:check @verdict:PROVEN @oracle:proof @EV:invariant-report @criticality:medium
+    Scenario: Sequences of valid transfers preserve conservation and non-negativity
+      KPI [KPI-xx]; evidence [GXP-xx]
+      Given the extracted transfer model
+      When arbitrary finite sequences of valid transfers are considered
+      Then total balance conservation and non-negativity hold at every step
+</code></pre>
+    </div>
+    <footer class="site">
+      <span>Effect Lean planning package — generated from council artifacts on 2026-09-22</span>
+      <span>PRD.md · .agents/ (100 personas) · BDD · KPI gates · GxP evidence chain</span>
+    </footer>
+  </main>
+</div>
+<button class="topbtn" title="Back to top">↑</button>
+<script>window.KPIS = {"kpis":[]}</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

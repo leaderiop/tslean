@@ -1,0 +1,147 @@
+inspection: GXP-FI-02
+artifact: .reports/council/02-architecture.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Andrew W. Appel, Arthur Charguéraud, Aleksandar Nanevski]
+# The artifact cites no GXP-URS ids anywhere; URS->DS mapping is deferred to the
+# traceability matrix per its own section 9, so no URS anchors can be claimed yet.
+urs: []
+defects:
+  - id: D-01
+    location: ".reports/council/02-architecture.md:426-436 (worked example, Ledger.record call; cf. ARC-IR4 line 283 and example header line 327)"
+    severity: major
+    type: incorrect
+    description: "De Bruijn indices in the record call are wrong. At that point the binder stack is receipt=0, cached=1, ledger=2, amount=3, pid=4, gateway=5, but the callee is Var index 1 (binds 'cached', a boolean — labeled debugName 'ledger') and the pid argument is Var index 3 (binds 'amount'; pid is 4). All five other call/getService sites in the same example index correctly, so the extracted IR is not the source program; this falsifies the document's own claim that the example follows the ARC-IR4 discipline."
+    action: "Recompute indices for the record call (callee -> 2, pid arg -> 4) and state that ARC-IR4.V validation must reject index/debugName disagreements, not merely out-of-scope indices (these indices are in scope, just wrongly bound). REWORKED: callee is now Var 2 and the pid arg Var 4 (verified by walking the binders); the binder stack at the record call is stated in the example header; ARC-IR4.V extended to reject in-scope index/debugName disagreements."
+    owner: Arthur Charguéraud
+    status: reworked
+  - id: D-02
+    location: ".reports/council/02-architecture.md:302 (rule) vs 374-381, 391-398, 426-436 (example)"
+    severity: major
+    type: inconsistent
+    description: "Section 3.5 declares metadata mandatory on every Call/GetService (spans as the join key for diagnostics, navigation, and GxP attribution), yet the worked example's hasCharge, replayResult, and record Call nodes carry no meta object at all; only the GetService and the gateway.charge call do. Under the document's own ARC-C2 validation rule the flagship example module would be rejected, and three of five gated steps lose their attribution spans."
+    action: "Either add meta spans to all gated nodes in the example or weaken the section 3.5 rule and say which node classes may omit metadata; make ARC-C2 validation enforce exactly the stated rule. REWORKED: meta spans added to the hasCharge, replayResult, and record Call nodes; spans now shown on every gated node; ARC-C2.FM rejects gated Call/GetService nodes missing the section 3.5 metadata."
+    owner: Arthur Charguéraud
+    status: reworked
+  - id: D-03
+    location: ".reports/council/02-architecture.md:582-583 (ARC-L3 diagram) and 595 (ARC-L3 table row)"
+    severity: major
+    type: inconsistent
+    description: "ARC-L3's trust column says 'Lean kernel + stated source-language semantics; nothing else', but its established-by column admits 'validator-guarded passes'. A translation validator that guards an unverified pass is necessarily part of the TCB for any L3 claim routed through it (it is the only thing rejecting unsound translations), and no ARC-T row covers validators. As written, the L3 claim ceiling 'property(model(program)) implies property(source semantics(program))' rests on a trusted component the trust column denies exists."
+    action: "Add validators (and their soundness argument) to the L3 trusted column and to the section 5 TCB table, or restrict L3's claim ceiling to fully verified passes. REWORKED: ARC-T9 row added for the IR validation gate and validator-guarded transform passes; ARC-L3 trusted column (mermaid node and table cell) now reads kernel + source semantics + validated transforms (ARC-T9)."
+    owner: Andrew W. Appel
+    status: reworked
+  - id: D-04
+    location: ".reports/council/02-architecture.md:611-620 (ARC-T table); cf. 593 (ARC-L1), 614 (ARC-T2 plan)"
+    severity: major
+    type: omission
+    description: "The TCB table omits the real Effect runtime, although it is the normative reference for the Level-1 claim: ARC-L1 differential tests 'run TS and model' and the claim ceiling is equivalence 'on tested subset' — equivalently, against actual runtime behavior, which ARC-T2's own reduction plan cites as the L1 comparator. Effect's version is pinned in the ARC-DET5 matrix, but no ARC-T row acknowledges that runtime behavior (at the pinned version) is trusted as ground truth; ARC-T4 covers tsc only as source of symbols/types."
+    action: "Add an ARC-T row for the Effect runtime as trusted L1 reference (trusted-at-pinned-version, upgrade via reviewed bump + L1 re-run), mirroring how tsc is handled in ARC-T4. REWORKED: ARC-T10 row added — Effect runtime at the pinned version is trusted as the L1 differential test oracle only, explicitly not proof-TCB; upgrade via reviewed bump + full L1 harness re-run; ARC-L1 trusted cells updated."
+    owner: Andrew W. Appel
+    status: reworked
+  - id: D-05
+    location: ".reports/council/02-architecture.md:113 (ARC-C1.TCB) and 284 (ARC-IR4.V) vs table 611-620"
+    severity: minor
+    type: omission
+    description: "ARC-C1.TCB states that 'the validation pass and golden corpus bound false-assurance risk', and ARC-IR4.V assigns well-scopedness recomputation to IR validation, but the section 5 TCB table has no row for the validation pass: ARC-T8 covers only the corpus and differential harness. A validation bug is precisely a silent false-assurance channel, so its trust posture (semi-trusted evidence infrastructure) should be declared, not implied."
+    action: "Add an ARC-T row (or an ARC-T8 facet) for the IR validation gate with blast radius 'false-assurance channel' and a reduction plan (property-based negative tests over the validator). REWORKED: covered by the new ARC-T9 row — the validation gate is in the TCB with the false-assurance blast radius and a property-based negative-corpus reduction plan."
+    owner: Andrew W. Appel
+    status: reworked
+  - id: D-06
+    location: ".reports/council/02-architecture.md:347, 362, 367, 419 (spans) vs source listing 309-324"
+    severity: minor
+    type: inconsistent
+    description: "Span values in the worked example cannot be reconciled with the shown source under any single convention: the declaration starts at source line 6 but its span says start [9,33]; gateway.charge is at line 13 but its span says line 16; the GetService span [10,27,10,33] carries columns matching 'yield* Ledger' on line 8 while labeled line 10. Decl and charge rows fit only by assuming an unstated 3-line file header, which the GetService row then contradicts. Spans are the GxP attribution join key per section 3.5, so the example undermines its own traceability story."
+    action: "Regenerate the example's spans mechanically from the shown source (or show the real file including any header) and add a one-line statement of the span coordinate convention (0- vs 1-based, file-relative). REWORKED: spans recomputed from the shown source under a convention now stated in section 3.5 — 1-based line and column, file-relative, end-exclusive."
+    owner: Arthur Charguéraud
+    status: reworked
+  - id: D-07
+    location: ".reports/council/02-architecture.md:356-357, 396, 416-417 (example) vs 292 (ARC-IR5)"
+    severity: minor
+    type: inconsistent
+    description: "The example uses a type kind \"Nominal\" (Receipt, PaymentRejected) that does not exist in the ARC-IR5 type grammar (Primitive...State with nominal/symbolId overlays). The params in the same example correctly use the overlay form ({kind: Primitive, base: string, nominal: PaymentId}), so the document demonstrates two different encodings of nominal identity."
+    action: "Pick one encoding: either add Nominal to the ARC-IR5 grammar or rewrite the example's result/error types as overlay-annotated kinds, and state which form the effect channel's errors array uses. REWORKED: Nominal declared in the ARC-IR5 grammar as a symbolId-addressed leaf kind; the effect channel's errors array stated to use the Nominal form; structural kinds keep the nominal/symbolId overlay."
+    owner: Arthur Charguéraud
+    status: reworked
+  - id: D-08
+    location: ".reports/council/02-architecture.md:130, 141"
+    severity: minor
+    type: incorrect
+    description: "Both ARC-C3.IO and ARC-C4.DS cite '§4.6' for the gated metalanguage, but section 4 ends at 4.5 (Defects vs typed errors); no 4.6 exists. The intended target is presumably 4.1 (monadic model) or 4.3 (gated commands). Unresolvable internal references break the document's own traceability discipline."
+    action: "Repoint both citations to the intended subsection (4.1/4.3) or add the missing 4.6. REWORKED: both section 4.6 citations (ARC-C3.IO, ARC-C4.DS) repointed to section 4.3 (gated commands)."
+    owner: Aleksandar Nanevski
+    status: reworked
+  - id: D-09
+    location: ".reports/council/02-architecture.md:497-501, 507-516, 545 vs 131 (ARC-C3.DS) and 658 (ARC-DET2)"
+    severity: minor
+    type: inconsistent
+    description: "ARC-DET2 and ARC-C3.DS require generated Lean names to be content-hash-derived from symbol ids, but the worked example emits semantic camelCase identifiers (svcLedger, opHasCharge, Gate.hasChargeTotal), and line 545 says Gate definitions are 'materialized ... from the IR obligations table' with no derivation rule given for mapping 'gate:Ledger.hasCharge.total' to 'Gate.hasChargeTotal'. The output may still be deterministic, but the stated mechanism is contradicted by the document's only concrete emission and the symbol-to-name rule is unspecified."
+    action: "State the actual identifier derivation (which names are hash-derived vs semantic) in ARC-DET2/ARC-C3.DS, and define the IR gate-id to Lean-name mapping so obligation-to-Gate traceability is mechanical. REWORKED: ARC-DET2 now states top-level names are semantic case-rule derivations of symbol ids and defines the gate-id mapping (drop gate: prefix and owner segment, lower-camel-case the rest); ARC-C3.DS and the example's symbol-table docstring and shape notes aligned; content-hash suffix reserved for collisions."
+    owner: Aleksandar Nanevski
+    status: reworked
+  - id: D-10
+    location: ".reports/council/02-architecture.md:519-524 vs 463-468"
+    severity: minor
+    type: inconsistent
+    description: "The module header declares the metalanguage including M.run as hand-written, trusted EffectLean.Core (ARC-T2) shown in the commented excerpt, and 'Everything below namespace ELGen.Charge is generated'; yet def M.run appears below the namespace as if emitted. As printed, the trusted reference interpreter — the reproducibility backbone — sits in the untrusted generated region, obscuring exactly the trust boundary the section is demonstrating (the import on line 468 shows the intent)."
+    action: "Move M.run into the commented Core excerpt (or annotate it as shown-for-review, not emitted) so the trusted/untrusted split in the flagship example matches ARC-T2/ARC-T6. REWORKED: M.run (with its determinism/divergence note) moved into the trusted EffectLean.Core excerpt marked shown-for-review; the generated region below the namespace no longer contains it."
+    owner: Aleksandar Nanevski
+    status: reworked
+  - id: D-11
+    location: ".reports/council/02-architecture.md:526-540 (comment 526-529; binders 531-533; proof 537-540)"
+    severity: minor
+    type: incorrect
+    description: "The target theorem's commentary overstates what the shown proof establishes. First, 'r1 = r2 ... definitional — determinism by construction (ARC-DET2)' is vacuous: r1 and r2 are syntactically identical let-bound terms, so rfl holds regardless of any determinism property; ARC-DET2 is misattributed. Second, hypothesis Hg (PaymentGateway.Obeys gateway .oncePerKey) — the PRD section 27 contract the example exists to showcase — is never used in the proof term, so the connection between the oncePerKey contract and the 'no double-charge' claim is asserted, not demonstrated."
+    action: "Either use Hg in the proof (e.g., state the second conjunct about gateway charges, where oncePerKey bites) or drop it; reword the comment to attribute rfl to syntactic identity and cite ARC-DET2 only where generation determinism is actually exercised. REWORKED: second conjunct is now gateway.charges pid <= 1 discharged from Hg via oncePerKey_holds (Hc still discharges the ledger conjunct); the comment attributes rfl to syntactic identity of the let-bound terms and cites ARC-DET2 only for run-to-run identity of the emitted term."
+    owner: Aleksandar Nanevski
+    status: reworked
+  - id: D-12
+    location: ".reports/council/02-architecture.md:60-64 (pipeline mermaid)"
+    severity: minor
+    type: ambiguous
+    description: "In the end-to-end pipeline diagram, the failure report (REPORT2, 'obligations open') flows into the same GATE node and out the same 'pass' edge to the CI evidence artifact as the all-discharged report. This conflates verification success with evidence-integrity gating: per ARC-C5, open obligations mean CI exit 1 (failure), yet the diagram shows that report becoming the CI artifact via 'pass'. Prose (line 69) only describes the fail path re-entering the source."
+    action: "Split the gate edges (e.g., GATE -->|evidence valid| CIART vs GATE -->|gate fail| ACT) and label what 'pass' means for a failure report (attributable negative evidence, exit 1). REWORKED: failure report labeled gate: block (exit 1); gate edges split into evidence valid (to CI artifact) and evidence invalid (to developer action); prose states a failure report is attributable negative evidence carrying top-level gate: block and never satisfies the proof gate."
+    owner: Andrew W. Appel
+    status: reworked
+  - id: D-13
+    location: ".reports/council/02-architecture.md:702 (ARC-R1) vs 119-123 (ARC-C2)"
+    severity: minor
+    type: inconsistent
+    description: "ARC-R1 carves out 'ir depends on nothing Lean- or TS-toolchain-proprietary beyond tsc's public API', but ARC-C2.IO takes IR JSON from the extractor (no tsc), and the ARC-D1 seam exists precisely to decouple the IR from TS toolchain churn (section 101). A tsc dependency in the ir package contradicts the component's declared inputs and reintroduces the coupling ARC-D1 removes; no ARC-C2 responsibility needs tsc."
+    action: "Delete the tsc carve-out from ARC-R1 (ir is tsc-independent; golden fixtures are plain JSON), or justify which ARC-C2 responsibility requires tsc. REWORKED: carve-out deleted; ARC-R1 now states ir depends on nothing Lean- or TS-toolchain-proprietary, with tsc types reaching the IR only as extractor-emitted JSON per ARC-C2."
+    owner: Arthur Charguéraud
+    status: reworked
+  - id: D-14
+    location: ".reports/council/02-architecture.md:613, 660"
+    severity: minor
+    type: ambiguous
+    description: "'LB-007' is cited twice as governing toolchain pinning ('Pin exact toolchain (LB-007)', 'LB-007 discipline') with no expansion or pointer to its defining document/section, so the reference is unresolvable from this artifact — a traceability gap under the document's own GxP posture (every claim attributable)."
+    action: "Cite LB-007 with its source locator (e.g., 'LB-007, PRD section 36') on first use. REWORKED: both occurrences now cite LB-007 with its locator — PRD section 36 (Lean Backend Requirements), where LB-007 reads 'Lean toolchain versions must be pinned' (ARC-T1 and ARC-DET4)."
+    owner: Andrew W. Appel
+    status: reworked
+  - id: D-15
+    location: ".reports/council/02-architecture.md:565"
+    severity: minor
+    type: incorrect
+    description: "Section 4.3 says each Call/GetService 'carries a gate id (ARC-IR1 metadata)', but ARC-IR1 is the node-taxonomy/versioning decision and says nothing about gate or metadata fields; gate attachment is introduced by the example (obligations table, gate fields) and section 4.3 itself. The cross-reference points at the wrong decision node."
+    action: "Cite the decision that actually owns the gate field (e.g., ARC-IR2/the obligations table convention, or add it to ARC-IR1's text explicitly). REWORKED: section 4.3 now cites the section 3.5 metadata rule and resolves gate ids against the module obligations table (section 3.6), which is where the gate field is actually introduced."
+    owner: Aleksandar Nanevski
+    status: reworked
+  - id: D-16
+    location: ".reports/council/02-architecture.md:557, 603, 717"
+    severity: minor
+    type: inconsistent
+    description: "Semantic-stance IDs start at ARC-S4 with no ARC-S1-S3 anywhere in the document or its section 9 index, which silently declares the gap ('ARC-S4, ARC-S5 ... 2'). An ID scheme with unexplained leading gaps invites false assumptions that S1-S3 live in another artifact and breaks the index's promise of complete enumeration."
+    action: "Either renumber to ARC-S1/S2 or add a one-line note stating that S1-S3 were consumed by earlier revisions (or are reserved), so the scheme is auditable. REWORKED: an ID note under section 4.1 declares ARC-S1-S3 consumed by earlier revisions and retired without reissue (ids never reused, scheme stays monotonic); the section 9 index row is annotated accordingly — no renumbering, per rework rules."
+    owner: Arthur Charguéraud
+    status: reworked
+metrics:
+  loc: 722
+  prep_hours: 6
+  meeting_hours: 3
+  defects_major: 4
+  defects_minor: 12
+  defect_density: 22.2
+summary: >
+  Strongest aspects: the architectural skeleton is faithful to the PRD — the §101 seam argument, §21 seven IR objectives, §22's 16-kind taxonomy, §24-27 type/effect/contract model, §77-78 layout, and the §105-106 determinism and five-version matrix all check out against the cited PRD ranges, and the concurrency staging (ARC-CONC1-3) reproduces §31's MVP/V1/Future split and its 'only after sequential semantics are reliable' gate verbatim. The TCB section embraces Appel's foundational posture with per-component blast radius and reduction plans, which is more discipline than most v0.1 drafts attempt. Weakest aspects: the document's only worked example — its flagship conformance evidence — fails its own rules (wrong de Bruijn indices in the record call, missing mandatory metadata on three of five gated nodes, irreconcilable source spans, an undeclared Nominal type kind), and the trust accounting leaks in two places (ARC-L3's 'nothing else trusted' vs validator-guarded passes; the Effect runtime reference oracle missing from ARC-T1-T8). Verdict: READY_AFTER_MAJORS — no defect requires architectural redesign; fix the four majors (example conformance and the two trust-accounting gaps) before baseline.

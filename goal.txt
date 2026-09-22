@@ -1,0 +1,28 @@
+GOAL: Make the Effect Lean dream-team roster discoverable from the PRD's Document Control section.
+
+CONTEXT (verified evidence)
+- Repo: lean4 checkout; this run is a DOCS-ONLY change on top of branch effect-lean/planning (head 43962cb), which already contains PRD.md and .agents/.
+- PRD.md structure at those lines: line 13 = "# 0. Document Control"; lines 15-31 = "## 0.1 Purpose" (heading at 15, body 17-31); line 33 = "# 1. Document Hierarchy".
+- The roster exists on this branch: .agents/AGENTS.md plus .agents/001-alonzo-church.md through .agents/100-watts-s-humphrey.md.
+
+CHANGE (single concern)
+- File touched: PRD.md ONLY.
+- Insert a new subsection "## 0.2 Team roster" between the end of 0.1 (line 31) and "# 1. Document Hierarchy" (line 33): a heading, a blank line, and one paragraph (at most 8 added lines total).
+- The paragraph must contain exactly one markdown link to the roster index, formatted as [.agents/AGENTS.md](.agents/AGENTS.md).
+- Insertion only: zero deleted or modified existing lines; do not renumber or reword anything else.
+
+CONSTRAINTS
+- Do NOT modify any file other than PRD.md. Do NOT touch src/, stage0/, tests/, .claude/, .agents/, or any untracked file.
+- Do NOT configure, build, or test Lean, and do NOT run ctest or make: this repo's build is a multi-stage compiler build and is irrelevant to a docs-only insertion. There is no existing test suite covering PRD.md.
+- Match the document's existing markdown style: ATX headings, no trailing punctuation in the heading, prose paragraphs on a single line.
+
+DECLARED VERIFICATION (these commands are the acceptance gates; every one must exit 0)
+1. grep -q '^## 0.2 Team roster' PRD.md
+2. grep -qE '\]\(\.agents/AGENTS\.md\)' PRD.md
+3. test -f .agents/AGENTS.md
+4. test "$(git diff --numstat | wc -l | tr -d ' ')" = "1"
+5. git diff --numstat | awk '$2 != "0" {exit 1}'
+6. git diff --numstat -- PRD.md | awk 'NR==1 && $1 > 10 {exit 1}'
+
+OUT OF SCOPE
+- Any change to the roster content, the Lean compiler, CI, or the other untracked files (VISION.md, AI-VISION.md, goal.txt).

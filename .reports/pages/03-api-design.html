@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect Lean — API Design (Council Artifact 03) — Effect Lean Council Report</title>
+<link rel="stylesheet" href="../assets/styles.css">
+<script src="../assets/vendor/mermaid.min.js"></script>
+<script src="../assets/app.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="mark">EL</div><div><div class="t1">Effect Lean</div><div class="t2">Council Planning Report</div></div></div>
+    <div class="navgroup">Program</div><nav class="nav"><a href="../index.html"><span class="chip ">•</span>Overview</a></nav><div class="navgroup">Council artifacts</div><nav class="nav"><a href="../pages/01-development-plan.html"><span class="chip lang-c5">DP</span>Development Plan</a><a href="../pages/02-architecture.html"><span class="chip lang-c5">ARC</span>Architecture</a><a href="../pages/03-api-design.html"><span class="chip lang-c5">API</span>API Design</a><a href="../pages/04-bdd-strategy.html"><span class="chip lang-c5">BDD</span>BDD Strategy</a><a href="../pages/05-kpis-metrics.html"><span class="chip lang-c5">KPI</span>KPIs &amp; Metrics</a><a href="../pages/06-gxp-assurance.html"><span class="chip lang-c5">GXP</span>GxP Assurance</a></nav><div class="navgroup">Governance</div><nav class="nav"><a href="../pages/features.html"><span class="chip lang-c5">GH</span>BDD Feature Files</a><a href="../pages/review.html"><span class="chip lang-c5">FI</span>Fagan Inspection</a><a href="../pages/traceability.html"><span class="chip lang-c5">TR</span>Traceability Matrix</a><a href="../pages/roster.html"><span class="chip lang-c5">C</span>Council Roster (100)</a></nav>
+    <div class="navgroup">Meta</div>
+    <nav class="nav"><a href="#" onclick="window.print();return false"><span class="chip">⎙</span>Print / PDF</a></nav>
+  </aside>
+  <main class="content">
+    <div class="pagehead">
+      <div class="kicker">Council artifact · API</div>
+      <h1>Effect Lean — API Design (Council Artifact 03)</h1>
+      <div class="meta">13 council contributors · 2 diagrams · 1278 lines · v0.2-baseline · 2026-09-22</div>
+    </div>
+    <div class="rule"></div>
+    <div class="md">
+<nav class="toc"><div class="toc-t">Contents</div><a class="" href="#contributors">Contributors</a><a class="" href="#1-scope-and-api-principles">1. Scope and API Principles</a><a class="" href="#2-surface-map-and-artifact-flow">2. Surface Map and Artifact Flow</a><a class="" href="#3-cli-reference-effect-lean">3. CLI Reference (effect-lean)</a><a class="l3" href="#31-commands">3.1 Commands</a><a class="l3" href="#32-global-flags">3.2 Global flags</a><a class="l3" href="#33-per-command-flags">3.3 Per-command flags</a><a class="l3" href="#34-exit-codes">3.4 Exit codes</a><a class="l3" href="#35-payment-workflow-end-to-end-failing-then-passing">3.5 Payment workflow end-to-end (failing, then passing)</a><a class="l3" href="#36-cli-workflow-sequence">3.6 CLI workflow sequence</a><a class="" href="#4-project-configuration-effect-leanjson">4. Project Configuration (effect-lean.json)</a><a class="l3" href="#41-json-schema">4.1 JSON Schema</a><a class="l3" href="#42-filled-example-payment-pilot">4.2 Filled example (payment pilot)</a><a class="" href="#5-typescript-extractor-api-effect-leanextractor">5. TypeScript Extractor API (@effect-lean/extractor)</a><a class="l3" href="#51-functions">5.1 Functions</a><a class="l3" href="#52-data-types">5.2 Data types</a><a class="l3" href="#53-usage-quickstart">5.3 Usage: quickstart</a><a class="l3" href="#54-usage-rendering-a-diagnostic-for-editors">5.4 Usage: rendering a diagnostic for editors</a><a class="" href="#6-effect-ir-json-schema-version-ir-1">6. Effect IR JSON Schema (version ir 1)</a><a class="l3" href="#61-schema-sketch">6.1 Schema sketch</a><a class="l3" href="#62-example-document-paymentirjson-condensed">6.2 Example document (payment.ir.json, condensed)</a><a class="" href="#7-generated-lean-api-effectlean">7. Generated Lean API (Effect.Lean)</a><a class="l3" href="#71-model-layer-effectleanmodel">7.1 Model layer (Effect.Lean.Model)</a><a class="l3" href="#72-spec-combinators-effectleanspec">7.2 Spec combinators (Effect.Lean.Spec)</a><a class="l3" href="#73-proof-obligation-registry-effectleanobligation">7.3 Proof-obligation registry (Effect.Lean.Obligation)</a><a class="l3" href="#74-external-contract-declarations-effectleancontract">7.4 External contract declarations (Effect.Lean.Contract)</a><a class="l3" href="#75-tactic-layer-effectleantactic">7.5 Tactic layer (Effect.Lean.Tactic)</a><a class="l3" href="#76-proof-artifacts">7.6 Proof artifacts</a><a class="" href="#8-external-contract-file-format">8. External Contract File Format</a><a class="" href="#9-diagnostics-format">9. Diagnostics Format</a><a class="l3" href="#91-fields">9.1 Fields</a><a class="l3" href="#92-example-proof-failure-mapped-back-to-source">9.2 Example (proof failure mapped back to source)</a><a class="" href="#10-verification-report-json-format">10. Verification Report JSON Format</a><a class="" href="#11-api-versioning-and-stability-policy">11. API Versioning and Stability Policy</a><a class="" href="#12-error-taxonomy">12. Error Taxonomy</a><a class="" href="#13-lean-backend-requirement-mapping-lb-001lb-008">13. Lean Backend Requirement Mapping (LB-001..LB-008)</a><a class="" href="#14-council-open-items">14. Council Open Items</a><a class="" href="#15-acceptance-criteria-urs-linkage">15. Acceptance Criteria (URS linkage)</a></nav><h2 id="effect-lean-api-design-council-artifact-03">Effect Lean — API Design (Council Artifact 03)</h2>
+<blockquote><p><strong>Document ID:</strong> EL-COUNCIL-API-03 · <strong>Version:</strong> 0.2-baseline · <strong>Date:</strong> 2026-09-22 · <strong>Status:</strong> Baseline (post GXP-FI-02 inspection; records in .reports/review/)</p></blockquote>
+<h3 id="contributors">Contributors</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">Persona</th><th style="text-align:left">File</th><th style="text-align:left">Design authority in this artifact</th></tr></thead><tbody><tr><td style="text-align:left">Oleg Kiselyov</td><td style="text-align:left">@.agents/016-oleg-kiselyov.md</td><td style="text-align:left">Effect channel as data: freer-style <code>EffectM</code> in the Lean model; services resolved by tag, not call graph (§26–§27).</td></tr><tr><td style="text-align:left">Jannis Limperg</td><td style="text-align:left">@.agents/034-jannis-limperg.md</td><td style="text-align:left"><code>effect_auto</code> as an Aesop-style rule set with best-first search and proof-term reconstruction (§37, §34).</td></tr><tr><td style="text-align:left">Rob Lewis</td><td style="text-align:left">@.agents/035-rob-lewis.md</td><td style="text-align:left">Arithmetic discharge (<code>omega</code>/<code>linarith</code>) and polyrith-style external-solver certificates; kernel stays sole authority.</td></tr><tr><td style="text-align:left">Robbert Krebbers</td><td style="text-align:left">@.agents/043-robbert-krebbers.md</td><td style="text-align:left">Proof organization, invariant/ghost-state modeling, proof-mode ergonomics for large proof trees (§32, §34).</td></tr><tr><td style="text-align:left">Andrea Lattuada</td><td style="text-align:left">@.agents/048-andrea-lattuada.md</td><td style="text-align:left">Verus-style state-machine phases for idempotency; explicit adopt/reject of in-source spec embedding.</td></tr><tr><td style="text-align:left">Vytautas Astrauskas</td><td style="text-align:left">@.agents/051-vytautas-astrauskas.md</td><td style="text-align:left">CLI feedback UX and diagnostics-to-source discipline benchmarked on Prusti (§40).</td></tr><tr><td style="text-align:left">Xavier Denis</td><td style="text-align:left">@.agents/053-xavier-denis.md</td><td style="text-align:left">Functional specifications: contracts as predicates over the model semantics, not annotation sugar (§32, §33).</td></tr><tr><td style="text-align:left">K. Rustan M. Leino</td><td style="text-align:left">@.agents/059-k-rustan-m-leino.md</td><td style="text-align:left"><code>requires</code>/<code>ensures</code> ergonomics, obligation status feedback, verifier-loop UX (§32, §34, §40).</td></tr><tr><td style="text-align:left">Anders Hejlsberg</td><td style="text-align:left">@.agents/074-anders-hejlsberg.md</td><td style="text-align:left">Structural-typing constraint: patterns recognized by shape + symbol identity; TS7 native-port forward compatibility (§6.2, §18.1).</td></tr><tr><td style="text-align:left">Ryan Cavanaugh</td><td style="text-align:left">@.agents/075-ryan-cavanaugh.md</td><td style="text-align:left">Extractor as a disciplined Program/TypeChecker client (§20.1).</td></tr><tr><td style="text-align:left">Michael Arnaldi</td><td style="text-align:left">@.agents/080-michael-arnaldi.md</td><td style="text-align:left">Effect V4 runtime semantics are the ground truth the extractor recognizes (§5, §25, §26).</td></tr><tr><td style="text-align:left">Max Brown</td><td style="text-align:left">@.agents/082-max-brown.md</td><td style="text-align:left">Effect Schema ASTs as the cleanest path from runtime validation to Lean inductive types (§16, §24).</td></tr><tr><td style="text-align:left">Matthew Flatt</td><td style="text-align:left">@.agents/099-matthew-flatt.md</td><td style="text-align:left">Diagnostics engineering, phase separation of toolchain stages, module-tree visibility rules (§38–§40, §35).</td></tr></tbody></table></div>
+<hr>
+<h3 id="1-scope-and-api-principles">1. Scope and API Principles</h3>
+<p>This artifact defines every externally visible surface of the Effect Lean toolchain: CLI, project configuration, TypeScript extractor API, Effect IR JSON, generated Lean API (model, spec combinators, obligation registry, external contracts, tactic layer), external contract format, diagnostics format, verification report, versioning policy, and error taxonomy. All IDs below carry the <code>API-</code> prefix and are stable for cross-artifact traceability (URS→FR→DS→BDD→KPI→Evidence; PRD §87–§89).</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Decision</th><th style="text-align:left">Rationale and grounding</th></tr></thead><tbody><tr><td style="text-align:left">API-DD-01</td><td style="text-align:left">Effects are data, services are tags: the IR and the Lean model both represent <code>yield* service</code> as a tagged <code>GetService</code> node, never as an opaque call.</td><td style="text-align:left">Kiselyov freer encoding embeds directly as one Lean inductive; matches Effect's <code>Context.Tag</code> lookup @.agents/016-oleg-kiselyov.md @.agents/080-michael-arnaldi.md</td></tr><tr><td style="text-align:left">API-DD-02</td><td style="text-align:left">The extractor is a strict client of <code>ts.Program</code>/<code>TypeChecker</code>; recognition is by syntactic shape + symbol identity, never by nominal type names.</td><td style="text-align:left">Structural typing cannot be relied on for nominal recognition; TS7 port must not fork the surface @.agents/074-anders-hejlsberg.md @.agents/075-ryan-cavanaugh.md</td></tr><tr><td style="text-align:left">API-DD-03</td><td style="text-align:left">Specs live beside the code, not inside it: contracts are declared in <code>proof/Spec/*.lean</code> (IR-anchored), not as in-source comments/attributes.</td><td style="text-align:left">Rejecting Verus-style in-source embedding keeps generated files free of business-critical logic (LB-006) and specs stable across refactors @.agents/048-andrea-lattuada.md</td></tr><tr><td style="text-align:left">API-DD-04</td><td style="text-align:left">Spec vocabulary is <code>requires</code>/<code>ensures</code>/<code>invariant</code> with business-facing names; predicates are written over the Lean model, not raw Lean.</td><td style="text-align:left">Dafny-proven ergonomics; Creusot functional-spec style @.agents/059-k-rustan-m-leino.md @.agents/053-xavier-denis.md</td></tr><tr><td style="text-align:left">API-DD-05</td><td style="text-align:left">Obligation discharge is automation-first with always-checkable proof terms; unresolved obligations lower to <code>sorry</code> plus an EL3000-family diagnostic, never to silent acceptance.</td><td style="text-align:left">Aesop model; proof status must be machine-readable (LB-008) @.agents/034-jannis-limperg.md</td></tr><tr><td style="text-align:left">API-DD-06</td><td style="text-align:left">The Lean kernel is the only trust anchor; external contracts and any future solver certificates enter proofs as explicitly labeled, hash-pinned assumptions.</td><td style="text-align:left">Polyrith/SMTCoQ certificate pattern @.agents/035-rob-lewis.md</td></tr><tr><td style="text-align:left">API-DD-07</td><td style="text-align:left">Diagnostics are multi-span, phase-tagged, and hint-bearing; every diagnostic carries a machine-readable span chain back to TypeScript source (§38).</td><td style="text-align:left">Racket-grade error-message engineering; source locations survive expansion @.agents/099-matthew-flatt.md @.agents/051-vytautas-astrauskas.md</td></tr><tr><td style="text-align:left">API-DD-08</td><td style="text-align:left">Model types for domain data are generated from Effect Schema declarations first; hand-written TS types are the fallback path.</td><td style="text-align:left">Schema AST is the single source for validation, TS types, and Lean inductives (§16, §24) @.agents/082-max-brown.md</td></tr><tr><td style="text-align:left">API-DD-09</td><td style="text-align:left">Proof files are partitioned by visibility: <code>Generated/</code> may only import <code>Effect.Lean.*</code> and sibling generated modules; human <code>Spec/</code>, <code>Contracts/</code>, <code>Proof/</code> are never imported by generated code.</td><td style="text-align:left">Racket submodule/namespace discipline; enforces LB-005/LB-006 @.agents/099-matthew-flatt.md @.agents/043-robbert-krebbers.md</td></tr><tr><td style="text-align:left">API-DD-10</td><td style="text-align:left">Stateful business properties are modeled as explicit phase machines over a ghost ledger state.</td><td style="text-align:left">Verus state-machine spec style matches idempotency/authorization obligations @.agents/048-andrea-lattuada.md @.agents/043-robbert-krebbers.md</td></tr></tbody></table></div>
+<hr>
+<h3 id="2-surface-map-and-artifact-flow">2. Surface Map and Artifact Flow</h3>
+<pre class="mermaid">flowchart LR
+    subgraph Inputs["Inputs"]
+        SRC["TS sources (Effect V4 subset)"]
+        SCH["Effect Schema declarations"]
+        CFG["effect-lean.json"]
+        CONTR["proof/Contracts/*.lean + contracts.json (hash-pinned)"]
+    end
+    subgraph Phases["Phase-separated toolchain"]
+        EXT["Extractor (Program/TypeChecker client)"]
+        IRC["IR compiler (ir 1)"]
+        GEN["Lean codegen"]
+        LAKE["lake build (pinned toolchain)"]
+    end
+    subgraph Artifacts["Artifacts"]
+        IRD[".effect-lean/*.ir.json"]
+        GENL["proof/Generated/*.lean"]
+        BLD["build log + proof status (LB-008)"]
+        REP["verification-report.json / .html"]
+        EV["GxP evidence package"]
+    end
+    SRC --&gt; EXT
+    SCH --&gt; EXT
+    CFG --&gt; EXT
+    CFG --&gt; IRC
+    CFG --&gt; GEN
+    CFG --&gt; LAKE
+    EXT --&gt; IRC
+    IRC --&gt; IRD
+    IRD --&gt; GEN
+    GEN --&gt; GENL
+    GENL --&gt; LAKE
+    CONTR --&gt; LAKE
+    LAKE --&gt; BLD
+    BLD --&gt; REP
+    IRD --&gt; REP
+    CFG --&gt; REP
+    CONTR --&gt; REP
+    REP --&gt; EV</pre>
+<p>Phase discipline: extraction, IR validation, Lean generation, Lean build, and proof-status collection run as strictly ordered phases with no circular reads — a diagnostic in phase <em>N</em> never depends on state produced in phase <em>N+1</em> @.agents/099-matthew-flatt.md.</p>
+<hr>
+<h3 id="3-cli-reference-effect-lean">3. CLI Reference (<code>effect-lean</code>)</h3>
+<p>All commands share global flags below. Output is human-oriented by default; <code>--json</code> switches every command to the machine-readable forms of §9–§10 (consumed by CI and the KPI gates).</p>
+<h4 id="31-commands">3.1 Commands</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Command</th><th style="text-align:left">Purpose</th><th style="text-align:left">PRD anchor</th></tr></thead><tbody><tr><td style="text-align:left">API-CLI-01</td><td style="text-align:left"><code>effect-lean init</code></td><td style="text-align:left">Scaffold <code>effect-lean.json</code>, <code>proof/</code> tree (§35 layout), pinned toolchain file.</td><td style="text-align:left">§40.1</td></tr><tr><td style="text-align:left">API-CLI-02</td><td style="text-align:left"><code>effect-lean extract</code></td><td style="text-align:left">Load TS project, discover Effect workflows, emit IR + extraction diagnostics.</td><td style="text-align:left">§40.2</td></tr><tr><td style="text-align:left">API-CLI-03</td><td style="text-align:left"><code>effect-lean check</code></td><td style="text-align:left">Run the full pipeline: extraction → IR validation → Lean generation → Lean build → proofs → policy gate; sets exit code by policy (§42).</td><td style="text-align:left">§40.3</td></tr><tr><td style="text-align:left">API-CLI-04</td><td style="text-align:left"><code>effect-lean report</code></td><td style="text-align:left">Assemble <code>verification-report.json</code> + <code>verification-report.html</code> from the last <code>check</code>.</td><td style="text-align:left">§40.4, §89</td></tr><tr><td style="text-align:left">API-CLI-05</td><td style="text-align:left"><code>effect-lean prove</code></td><td style="text-align:left">Obligation-focused proof loop: scaffold human proof files, watch Lean, map Lean errors to source spans (§38).</td><td style="text-align:left">§34, §38</td></tr><tr><td style="text-align:left">API-CLI-06</td><td style="text-align:left"><code>effect-lean contract</code></td><td style="text-align:left">Manage external contracts: <code>list</code>, <code>hash</code>, <code>pin</code>, <code>verify</code>, <code>diff</code>, <code>show</code>.</td><td style="text-align:left">§55</td></tr></tbody></table></div>
+<h4 id="32-global-flags">3.2 Global flags</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Flag</th><th style="text-align:left">Effect</th></tr></thead><tbody><tr><td style="text-align:left">API-GF-01</td><td style="text-align:left"><code>--config &lt;path&gt;</code></td><td style="text-align:left">Alternate config file (default <code>./effect-lean.json</code>).</td></tr><tr><td style="text-align:left">API-GF-02</td><td style="text-align:left"><code>--json</code></td><td style="text-align:left">Machine-readable output (diagnostics/report schemas, §9–§10).</td></tr><tr><td style="text-align:left">API-GF-03</td><td style="text-align:left"><code>--verbose</code> / <code>-v</code></td><td style="text-align:left">Per-phase timing and stage logs (phase-tagged, Flatt-style).</td></tr><tr><td style="text-align:left">API-GF-04</td><td style="text-align:left"><code>--quiet</code> / <code>-q</code></td><td style="text-align:left">Errors only; suitable for CI logs.</td></tr><tr><td style="text-align:left">API-GF-05</td><td style="text-align:left"><code>--no-color</code></td><td style="text-align:left">Disable ANSI styling.</td></tr><tr><td style="text-align:left">API-GF-06</td><td style="text-align:left"><code>--toolchain &lt;pin&gt;</code></td><td style="text-align:left">Override pinned Lean toolchain for this invocation (mismatch still reported, EL6001). On <code>init</code>, API-FL-02 wins: the flag writes and records the pin instead.</td></tr></tbody></table></div>
+<h4 id="33-per-command-flags">3.3 Per-command flags</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Command</th><th style="text-align:left">Flag</th><th style="text-align:left">Effect</th></tr></thead><tbody><tr><td style="text-align:left">API-FL-01</td><td style="text-align:left"><code>init</code></td><td style="text-align:left"><code>--force</code></td><td style="text-align:left">Overwrite existing config after diff summary.</td></tr><tr><td style="text-align:left">API-FL-02</td><td style="text-align:left"><code>init</code></td><td style="text-align:left"><code>--toolchain &lt;pin&gt;</code></td><td style="text-align:left">Write chosen Lean toolchain pin (LB-007); on <code>init</code> this meaning takes precedence over the API-GF-06 invocation override.</td></tr><tr><td style="text-align:left">API-FL-03</td><td style="text-align:left"><code>extract</code></td><td style="text-align:left"><code>--entrypoint &lt;glob&gt;</code></td><td style="text-align:left">Repeatable; overrides <code>effectLean.entrypoints</code> (discovery roots only — never alters <code>boundaries.verified</code>).</td></tr><tr><td style="text-align:left">API-FL-04</td><td style="text-align:left"><code>extract</code></td><td style="text-align:left"><code>--out &lt;dir&gt;</code></td><td style="text-align:left">IR output directory (default <code>./.effect-lean</code>).</td></tr><tr><td style="text-align:left">API-FL-05</td><td style="text-align:left"><code>extract</code></td><td style="text-align:left"><code>--max-diagnostics &lt;n&gt;</code></td><td style="text-align:left">Cap reported diagnostics (default from config).</td></tr><tr><td style="text-align:left">API-FL-06</td><td style="text-align:left"><code>check</code></td><td style="text-align:left">`--stage &lt;extract\</td><td style="text-align:left">ir\</td><td style="text-align:left">gen\</td><td style="text-align:left">build\</td><td style="text-align:left">prove&gt;`</td><td style="text-align:left">Run one pipeline stage only (debugging).</td></tr><tr><td style="text-align:left">API-FL-07</td><td style="text-align:left"><code>check</code></td><td style="text-align:left"><code>--fail-fast</code></td><td style="text-align:left">Stop at first stage failure.</td></tr><tr><td style="text-align:left">API-FL-08</td><td style="text-align:left"><code>check</code></td><td style="text-align:left"><code>--obligation &lt;id&gt;</code></td><td style="text-align:left">Restrict proof stage to one obligation (fast loop).</td></tr><tr><td style="text-align:left">API-FL-09</td><td style="text-align:left"><code>check</code></td><td style="text-align:left"><code>--timeout &lt;sec&gt;</code></td><td style="text-align:left">Wall-clock budget for the Lean build stage.</td></tr><tr><td style="text-align:left">API-FL-10</td><td style="text-align:left"><code>report</code></td><td style="text-align:left">`--format &lt;html\</td><td style="text-align:left">json\</td><td style="text-align:left">both&gt;`</td><td style="text-align:left">Output selection (default <code>both</code>).</td></tr><tr><td style="text-align:left">API-FL-11</td><td style="text-align:left"><code>report</code></td><td style="text-align:left"><code>--out-dir &lt;dir&gt;</code></td><td style="text-align:left">Report directory (default <code>./.effect-lean/report</code>).</td></tr><tr><td style="text-align:left">API-FL-12</td><td style="text-align:left"><code>prove</code></td><td style="text-align:left"><code>[obligation]</code> / <code>--obligation &lt;id&gt;</code></td><td style="text-align:left">Focus a single obligation id, positional (<code>effect-lean prove EL-PAY-001</code>) or via <code>--obligation</code>.</td></tr><tr><td style="text-align:left">API-FL-13</td><td style="text-align:left"><code>prove</code></td><td style="text-align:left"><code>--scaffold</code></td><td style="text-align:left">Create the human proof skeleton in <code>proof/Proof/</code> if absent (never writes into <code>proof/Generated/</code>, LB-006).</td></tr><tr><td style="text-align:left">API-FL-14</td><td style="text-align:left"><code>prove</code></td><td style="text-align:left"><code>--watch</code></td><td style="text-align:left">Re-run <code>lake</code> on file change; stream mapped errors.</td></tr><tr><td style="text-align:left">API-FL-15</td><td style="text-align:left"><code>contract</code></td><td style="text-align:left"><code>hash &lt;service&gt;</code></td><td style="text-align:left">Recompute and print the content hash of a contract file.</td></tr><tr><td style="text-align:left">API-FL-16</td><td style="text-align:left"><code>contract</code></td><td style="text-align:left"><code>pin &lt;service&gt; --by &lt;operator&gt;</code></td><td style="text-align:left">Write recomputed hash into <code>contracts.json</code>; <code>--by</code> records the attributing operator into <code>pinnedBy</code> (ALCOA+ attributable).</td></tr><tr><td style="text-align:left">API-FL-17</td><td style="text-align:left"><code>contract</code></td><td style="text-align:left"><code>verify</code></td><td style="text-align:left">Check every contract file against its pinned hash; exit 4 on mismatch.</td></tr><tr><td style="text-align:left">API-FL-18</td><td style="text-align:left"><code>contract</code></td><td style="text-align:left"><code>diff &lt;service&gt;</code></td><td style="text-align:left">Semantic diff between current and pinned contract assumptions.</td></tr></tbody></table></div>
+<h4 id="34-exit-codes">3.4 Exit codes</h4>
+<p>Exit codes are a stable CI contract (API-VP-01). Every §12 code family maps to exactly one exit code; when several families fail, the highest code wins. Warnings that do not fail the policy gate never change the exit code.</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Code</th><th style="text-align:left">Meaning</th></tr></thead><tbody><tr><td style="text-align:left">API-XC-01</td><td style="text-align:left"><code>0</code></td><td style="text-align:left">Success; policy gate satisfied, proof gate green (§42).</td></tr><tr><td style="text-align:left">API-XC-02</td><td style="text-align:left"><code>1</code></td><td style="text-align:left">Extraction, IR, generation, spec, or Lean build/elaboration failure (EL1xxx, EL2xxx, EL5xxx, EL7xxx).</td></tr><tr><td style="text-align:left">API-XC-03</td><td style="text-align:left"><code>2</code></td><td style="text-align:left">Proof-gate failure under mandatory policy: obligation unresolved or failed (EL3xxx).</td></tr><tr><td style="text-align:left">API-XC-04</td><td style="text-align:left"><code>3</code></td><td style="text-align:left">Toolchain mismatch (EL6xxx).</td></tr><tr><td style="text-align:left">API-XC-05</td><td style="text-align:left"><code>4</code></td><td style="text-align:left">Contract/config error: missing contract, invalid pin (hash mismatch or version conflict) under EL13xx; non-deterministic generation under EL4xxx.</td></tr></tbody></table></div>
+<h4 id="35-payment-workflow-end-to-end-failing-then-passing">3.5 Payment workflow end-to-end (failing, then passing)</h4>
+<p>Annotated session for the pilot scenario of §43–§44. Step (1)–(4) scaffold and extract; (5) is the failing <code>check</code> after the §44 regression (charge moved before the idempotency lookup); (6)–(7) repair and pass.</p>
+<pre class="code"><span class="lang">bash</span><code># (1) Scaffold the project.
+$ effect-lean init --toolchain leanprover/lean4:v4.24.0
+✓ wrote effect-lean.json
+✓ created proof/Generated  proof/Contracts  proof/Spec  proof/Proof
+✓ pinned toolchain leanprover/lean4:v4.24.0            # LB-007
+
+# (2) Extract the Effect subset to IR.
+$ effect-lean extract
+✓ TypeScript project loaded
+✓ 143 source files analyzed
+✓ 17 Effect workflows discovered
+✓ 15 workflows within supported subset
+⚠ 2 workflows use unsupported Effect operations     (EL1101 src/legacy/reconcile.ts:12:3)
+✓ IR generated → .effect-lean/payment.ir.json, .effect-lean/ledger.ir.json
+
+# (3) Pin the external contracts once, by a named operator (ALCOA+ attributable).
+$ effect-lean contract pin payment-gateway --by "a.dev@acme"
+✓ payment-gateway v2 pinned sha256-3f9c1e…  → proof/Contracts/contracts.json
+$ effect-lean contract verify
+✓ 2/2 contracts match pinned hashes
+
+# (4) Developer "fixes" a flaky test by reordering: charge first, lookup after (§44 regression).
+#     The refactor still type-checks and passes unit tests.
+
+# (5) check — FAILS: the formal invariant catches duplicate charging.
+$ effect-lean check
+Extraction      PASS
+IR validation   PASS
+Lean generation PASS
+Lean build      PASS   (1 declaration uses 'sorry')
+Proofs          14/15 PASS
+Policy gate     FAIL   criticalInvariants=must-pass: EL-PAY-001 UNPROVEN
+error EL3001: proof obligation EL-PAY-001 failed:
+  successfulChargeCount(paymentId) ≤ 1 not established
+  → src/payment.ts:48:14   expression: gateway.charge(amount)
+  related: Generated.Payment.charge_42 · invariant payment-idempotency (REQ-PAY-003, critical)
+  hint: charge runs before the committed-record lookup; a duplicate request can append a
+        second successful charge. Move `db.findPayment` before `gateway.charge`, or thread
+        the idempotency key into the gateway contract.
+$ echo $?
+2
+
+# (6) Focused proof loop on the failing obligation.
+$ effect-lean prove EL-PAY-001 --scaffold
+✓ wrote proof/Proof/PaymentIdempotency.lean (skeleton; Generated/ untouched — LB-006)
+… developer completes the proof (§7.6) …
+
+# (7) check — PASSES; report produced.
+$ effect-lean check
+Extraction      PASS
+IR validation   PASS
+Lean generation PASS
+Lean build      PASS
+Proofs          15/15 PASS
+Policy gate     PASS
+$ echo $?
+0
+$ effect-lean report --format both
+✓ .effect-lean/report/verification-report.json
+✓ .effect-lean/report/verification-report.html</code></pre>
+<h4 id="36-cli-workflow-sequence">3.6 CLI workflow sequence</h4>
+<pre class="mermaid">sequenceDiagram
+    autonumber
+    actor Dev as Developer
+    participant CLI as effect-lean CLI
+    participant TS as ts.Program / TypeChecker
+    participant X as Extractor
+    participant IR as IR compiler
+    participant G as Lean codegen
+    participant L as lake build (pinned toolchain)
+    participant R as Report builder
+
+    Dev-&gt;&gt;CLI: effect-lean init --toolchain &lt;pin&gt;
+    CLI--&gt;&gt;Dev: effect-lean.json + proof/ tree (LB-006 layout)
+    Dev-&gt;&gt;CLI: effect-lean extract
+    CLI-&gt;&gt;TS: createProgram entrypoints + boundaries
+    TS--&gt;&gt;X: AST, symbols, Schema ASTs (shape + symbol identity)
+    X-&gt;&gt;IR: workflows: GetService, Bind, If, Pure (16-kind taxonomy)
+    IR--&gt;&gt;CLI: ir-1 documents + EL1xxx diagnostics
+    CLI--&gt;&gt;Dev: 15/17 workflows in subset, 2 unsupported
+
+    Dev-&gt;&gt;CLI: effect-lean check
+    CLI-&gt;&gt;G: lower IR to proof/Generated/*.lean
+    CLI-&gt;&gt;L: build Generated + Spec + Contracts + Proof
+    L--&gt;&gt;CLI: sorry in EL_PAY_001 skeleton → UNPROVEN
+    CLI--&gt;&gt;Dev: EXIT 2 · EL3001 at src/payment.ts:48:14 (charge before lookup)
+
+    Dev-&gt;&gt;CLI: effect-lean prove EL-PAY-001 --scaffold
+    Note over Dev,L: developer writes the human proof; CLI maps Lean errors back to TS spans
+    Dev-&gt;&gt;CLI: effect-lean check
+    L--&gt;&gt;CLI: 15/15 obligations PROVEN
+    CLI--&gt;&gt;Dev: EXIT 0 · policy gate PASS
+
+    Dev-&gt;&gt;CLI: effect-lean report --format both
+    CLI-&gt;&gt;R: assemble report + evidence fields
+    R--&gt;&gt;Dev: verification-report.json / .html</pre>
+<hr>
+<h3 id="4-project-configuration-effect-leanjson">4. Project Configuration (<code>effect-lean.json</code>)</h3>
+<p>The config file merges §54 (structure), §42 (verification policies), and §55 (verification boundaries). Schema is JSON Schema draft 2020-12; <code>schemaVersion</code> is <code>1</code> while this council draft is in force.</p>
+<h4 id="41-json-schema">4.1 JSON Schema</h4>
+<pre class="code"><span class="lang">json</span><code>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://effect-lean.dev/schemas/project-config-1.x.json",
+  "title": "Effect Lean project configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["effectLean"],
+  "properties": {
+    "effectLean": { "$ref": "#/$defs/ProjectConfig" }
+  },
+  "$defs": {
+    "ProjectConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "effectVersion", "entrypoints", "verification", "output"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "effectVersion": { "enum": ["3", "4", "5"] },
+        "entrypoints": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PathGlob" } },
+        "boundaries": { "$ref": "#/$defs/Boundaries" },
+        "verification": { "$ref": "#/$defs/Verification" },
+        "policies": { "$ref": "#/$defs/Policies" },
+        "invariants": { "type": "array", "items": { "$ref": "#/$defs/InvariantDecl" } },
+        "contracts": { "type": "object", "additionalProperties": { "type": "string" } },
+        "output": { "$ref": "#/$defs/Output" },
+        "toolchain": { "$ref": "#/$defs/Toolchain" }
+      }
+    },
+    "Boundaries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified"],
+      "properties": {
+        "verified": { "type": "array", "items": { "$ref": "#/$defs/PathGlob" } },
+        "contractBoundaries": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["strict", "advisory"] },
+        "failFast": { "type": "boolean", "default": false },
+        "maxDiagnostics": { "type": "integer", "minimum": 1, "default": 100 }
+      }
+    },
+    "Policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "criticalInvariants": { "enum": ["must-pass", "advisory"], "default": "must-pass" },
+        "newUnverifiedCriticalCode": { "enum": ["fail", "warn", "allow"], "default": "fail" },
+        "warnings": { "enum": ["allow", "fail"], "default": "allow" }
+      }
+    },
+    "InvariantDecl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "classification"],
+      "properties": {
+        "id": { "$ref": "#/$defs/InvariantId" },
+        "name": { "type": "string" },
+        "classification": { "$ref": "#/$defs/Classification" },
+        "businessOwner": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "Classification": { "enum": ["critical", "important", "advisory", "experimental"] },
+    "Output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory"],
+      "properties": {
+        "directory": { "type": "string", "default": "./proof/Generated" },
+        "irDirectory": { "type": "string", "default": "./.effect-lean" },
+        "reportDirectory": { "type": "string", "default": "./.effect-lean/report" }
+      }
+    },
+    "Toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lean"],
+      "properties": {
+        "lean": { "type": "string", "examples": ["leanprover/lean4:v4.24.0"] },
+        "effectLean": { "type": "string", "examples": ["0.1.x"] }
+      }
+    },
+    "PathGlob": { "type": "string", "minLength": 1 },
+    "InvariantId": { "type": "string", "pattern": "^REQ-[A-Z0-9]+-[0-9]{3}$" }
+  }
+}</code></pre>
+<h4 id="42-filled-example-payment-pilot">4.2 Filled example (payment pilot)</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Key path</th><th style="text-align:left">Semantics</th></tr></thead><tbody><tr><td style="text-align:left">API-CFG-01</td><td style="text-align:left"><code>effectLean.schemaVersion</code></td><td style="text-align:left">Config schema major version; controls migration warnings.</td></tr><tr><td style="text-align:left">API-CFG-02</td><td style="text-align:left"><code>effectLean.effectVersion</code></td><td style="text-align:left">Effect runtime major the extractor targets (<code>"4"</code> per §54; Arnaldi V4 semantics @.agents/080-michael-arnaldi.md).</td></tr><tr><td style="text-align:left">API-CFG-03</td><td style="text-align:left"><code>effectLean.entrypoints</code></td><td style="text-align:left">Workflow discovery roots (§54).</td></tr><tr><td style="text-align:left">API-CFG-04</td><td style="text-align:left"><code>effectLean.boundaries.verified</code></td><td style="text-align:left">Glob(s) inside which code is modeled and proved (§55 verified boundary — the verification scope; workflow discovery is driven by <code>entrypoints</code>, API-CFG-03).</td></tr><tr><td style="text-align:left">API-CFG-05</td><td style="text-align:left"><code>effectLean.boundaries.contractBoundaries</code></td><td style="text-align:left">Service tags proven only via contracts (§55: Database, PaymentGateway, Clock, Randomness, Network).</td></tr><tr><td style="text-align:left">API-CFG-06</td><td style="text-align:left"><code>effectLean.verification.mode</code></td><td style="text-align:left"><code>strict</code> = unsupported constructs are hard errors; <code>advisory</code> = warn-and-skip.</td></tr><tr><td style="text-align:left">API-CFG-07</td><td style="text-align:left"><code>effectLean.policies.*</code></td><td style="text-align:left">§42 policy block verbatim; drives the <code>check</code> policy gate (API-CLI-03).</td></tr><tr><td style="text-align:left">API-CFG-08</td><td style="text-align:left"><code>effectLean.invariants[]</code></td><td style="text-align:left">Registered invariants with §42 classification; <code>classification</code> is project policy, not inferred.</td></tr><tr><td style="text-align:left">API-CFG-09</td><td style="text-align:left"><code>effectLean.contracts</code></td><td style="text-align:left">Service tag → contract Lean file (§54); keys carry the normalized tag form (§8 rule), and the EL1301 check joins exact-cased IR tags to these keys.</td></tr><tr><td style="text-align:left">API-CFG-10</td><td style="text-align:left"><code>effectLean.output.*</code></td><td style="text-align:left">Write targets; <code>directory</code> is the only location codegen may write (LB-006).</td></tr><tr><td style="text-align:left">API-CFG-11</td><td style="text-align:left"><code>effectLean.toolchain</code></td><td style="text-align:left">Pinned Lean + effect-lean versions (LB-007); mismatch → EL6001, exit 3.</td></tr></tbody></table></div>
+<pre class="code"><span class="lang">json</span><code>{
+  "$schema": "https://effect-lean.dev/schemas/project-config-1.x.json",
+  "effectLean": {
+    "schemaVersion": 1,
+    "effectVersion": "4",
+    "entrypoints": ["src/payment.ts", "src/ledger.ts"],
+    "boundaries": {
+      "verified": ["src/**"],
+      "contractBoundaries": ["Database", "PaymentGateway", "Clock", "Randomness", "Network"]
+    },
+    "verification": { "mode": "strict", "failFast": false, "maxDiagnostics": 100 },
+    "policies": {
+      "criticalInvariants": "must-pass",
+      "newUnverifiedCriticalCode": "fail",
+      "warnings": "allow"
+    },
+    "invariants": [
+      {
+        "id": "REQ-PAY-003",
+        "name": "payment-idempotency",
+        "classification": "critical",
+        "businessOwner": "payments-team",
+        "description": "One payment ID cannot produce multiple successful charges."
+      }
+    ],
+    "contracts": {
+      "database": "./proof/Contracts/Database.lean",
+      "payment-gateway": "./proof/Contracts/PaymentGateway.lean"
+    },
+    "output": {
+      "directory": "./proof/Generated",
+      "irDirectory": "./.effect-lean",
+      "reportDirectory": "./.effect-lean/report"
+    },
+    "toolchain": { "lean": "leanprover/lean4:v4.24.0", "effectLean": "0.1.x" }
+  }
+}</code></pre>
+<hr>
+<h3 id="5-typescript-extractor-api-effect-leanextractor">5. TypeScript Extractor API (<code>@effect-lean/extractor</code>)</h3>
+<p>The package exposes the entry points below plus the <code>/format</code> subpath and their data types. It is a thin, principled client over <code>ts.createProgram</code> — no private checker imports, so the future TS7 (<code>typescript-go</code>) port is a bounded migration @.agents/075-ryan-cavanaugh.md @.agents/074-anders-hejlsberg.md.</p>
+<h4 id="51-functions">5.1 Functions</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Symbol</th><th style="text-align:left">Signature (essence)</th><th style="text-align:left">Notes</th></tr></thead><tbody><tr><td style="text-align:left">API-TS-01</td><td style="text-align:left"><code>createExtractor</code></td><td style="text-align:left"><code>(options: ExtractorOptions) =&gt; Promise&lt;Extractor&gt;</code></td><td style="text-align:left">Opens the TS project once; diagnostics stream via callbacks.</td></tr><tr><td style="text-align:left">API-TS-02</td><td style="text-align:left"><code>Extractor.extractProject</code></td><td style="text-align:left"><code>(req: ExtractProjectRequest) =&gt; Promise&lt;ExtractProjectResult&gt;</code></td><td style="text-align:left">Discovers workflows from <code>entrypoints</code> (request overrides <code>effectLean.entrypoints</code>) and returns IR documents; <code>boundaries.verified</code> is the verification scope (API-CFG-04), not the discovery scope.</td></tr><tr><td style="text-align:left">API-TS-03</td><td style="text-align:left"><code>extractProject</code></td><td style="text-align:left">one-shot convenience combining API-TS-01/02 then <code>dispose()</code>.</td><td style="text-align:left">For scripts and tests.</td></tr><tr><td style="text-align:left">API-TS-04</td><td style="text-align:left"><code>Extractor.dispose</code></td><td style="text-align:left"><code>() =&gt; Promise&lt;void&gt;</code></td><td style="text-align:left">Releases the TS <code>Program</code>.</td></tr><tr><td style="text-align:left">API-TS-05</td><td style="text-align:left"><code>formatDiagnostic</code></td><td style="text-align:left"><code>(d: ExtractDiagnostic, opts?: { color?: boolean }) =&gt; string</code></td><td style="text-align:left">Renders one §9 diagnostic for editors/CI; exported from the <code>/format</code> subpath.</td></tr></tbody></table></div>
+<h4 id="52-data-types">5.2 Data types</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Type</th><th style="text-align:left">Kind</th><th style="text-align:left">Purpose</th></tr></thead><tbody><tr><td style="text-align:left">API-TS-T1</td><td style="text-align:left"><code>ExtractorOptions</code></td><td style="text-align:left">record</td><td style="text-align:left"><code>tsConfig</code>, `effectVersion: "3" \</td><td style="text-align:left">"4" \</td><td style="text-align:left">"5"<code> (string enum, API-CFG-02), </code>maxDiagnostics<code>, </code>onDiagnostic?<code>, </code>onProgress?`.</td></tr><tr><td style="text-align:left">API-TS-T2</td><td style="text-align:left"><code>ExtractProjectRequest</code></td><td style="text-align:left">record</td><td style="text-align:left"><code>entrypoints?</code>, <code>boundaries?</code>, <code>stages?</code> (subset of the CLI stage list).</td></tr><tr><td style="text-align:left">API-TS-T3</td><td style="text-align:left"><code>ExtractProjectResult</code></td><td style="text-align:left">record</td><td style="text-align:left"><code>ir: IrDocument[]</code>, <code>workflows: WorkflowSummary[]</code>, <code>diagnostics: ExtractDiagnostic[]</code>, <code>stats: ExtractStats</code>.</td></tr><tr><td style="text-align:left">API-TS-T4</td><td style="text-align:left"><code>WorkflowSummary</code></td><td style="text-align:left">record</td><td style="text-align:left"><code>id</code>, <code>name</code>, <code>file</code>, <code>services: string[]</code>, <code>supported: boolean</code>, <code>unsupportedReasons: string[]</code>.</td></tr><tr><td style="text-align:left">API-TS-T5</td><td style="text-align:left"><code>ExtractDiagnostic</code></td><td style="text-align:left">record</td><td style="text-align:left">Same shape as the JSON diagnostic of §9.1 (single source of truth).</td></tr><tr><td style="text-align:left">API-TS-T6</td><td style="text-align:left"><code>SourceSpan</code> / <code>Position</code></td><td style="text-align:left">records</td><td style="text-align:left"><code>start</code>/<code>end</code> with <code>line</code>, <code>column</code>, <code>offset</code> (1-based lines, 0-based columns).</td></tr><tr><td style="text-align:left">API-TS-T7</td><td style="text-align:left"><code>ExtractProgress</code></td><td style="text-align:left">record</td><td style="text-align:left">`phase: "load" \</td><td style="text-align:left">"discover" \</td><td style="text-align:left">"lower" \</td><td style="text-align:left">"emit"<code>, </code>message<code>, </code>count?`.</td></tr><tr><td style="text-align:left">API-TS-T8</td><td style="text-align:left"><code>IrDocument</code></td><td style="text-align:left">record</td><td style="text-align:left">One §6 IR document: <code>path</code>, <code>irVersion: 1</code>, <code>units</code>, <code>workflows</code>, <code>obligations</code>.</td></tr><tr><td style="text-align:left">API-TS-T9</td><td style="text-align:left"><code>ExtractStats</code></td><td style="text-align:left">record</td><td style="text-align:left">Run counters: <code>filesAnalyzed</code>, <code>workflowsDiscovered</code>, <code>workflowsSupported</code>, <code>diagnostics</code>.</td></tr></tbody></table></div>
+<h4 id="53-usage-quickstart">5.3 Usage: quickstart</h4>
+<pre class="code"><span class="lang">ts</span><code>import { createExtractor } from "@effect-lean/extractor";
+
+const extractor = await createExtractor({
+  tsConfig: "tsconfig.json",
+  effectVersion: "4",                     // API-CFG-02 alignment (string enum)
+  maxDiagnostics: 100,
+  onProgress: (e) =&gt; process.stdout.write(`${e.phase}: ${e.message}\n`),
+  onDiagnostic: (d) =&gt; process.stderr.write(`${d.code} ${d.severity}: ${d.message}\n`),
+});
+
+const run = await extractor.extractProject({
+  entrypoints: ["src/payment.ts", "src/ledger.ts"],
+  boundaries: { verified: ["src/**"] },                   // §55 — verification scope
+});
+
+for (const wf of run.workflows) {
+  console.log(`${wf.supported ? "✓" : "⚠"} ${wf.name} — ${wf.services.join(", ")}`);
+}
+
+if (run.diagnostics.some((d) =&gt; d.severity === "error")) {
+  process.exitCode = 1;                                  // API-XC-02 parity
+} else {
+  console.log(`ir files: ${run.ir.map((d) =&gt; d.path).join(", ")}`);
+}
+
+await extractor.dispose();</code></pre>
+<h4 id="54-usage-rendering-a-diagnostic-for-editors">5.4 Usage: rendering a diagnostic for editors</h4>
+<pre class="code"><span class="lang">ts</span><code>import { createExtractor, formatDiagnostic } from "@effect-lean/extractor/format";
+
+const extractor = await createExtractor({ tsConfig: "tsconfig.json", effectVersion: "4" });
+const { diagnostics } = await extractor.extractProject({});
+
+for (const d of diagnostics.filter((x) =&gt; x.code.startsWith("EL1"))) {
+  // Flatt-style rendering: primary span, related spans, hints — see §9.
+  console.error(formatDiagnostic(d, { color: true }));
+}
+await extractor.dispose();</code></pre>
+<p>Design constraints inherited from the TS side: all Effect recognition (<code>Effect.gen</code>, <code>Effect.flatMap</code>, <code>yield* db</code>, <code>Context.Tag</code> shapes) resolves symbols through the <code>TypeChecker</code> by declaration identity — two structurally identical tags with different declarations are different services (which is exactly the EL1201 ambiguity case) @.agents/075-ryan-cavanaugh.md @.agents/080-michael-arnaldi.md. Schema declarations are read from the <code>@effect/schema</code> AST so one definition yields TS types, runtime validation, and Lean model types (API-DD-08) @.agents/082-max-brown.md.</p>
+<hr>
+<h3 id="6-effect-ir-json-schema-version-ir-1">6. Effect IR JSON Schema (version <code>ir 1</code>)</h3>
+<p>The IR is a versioned, deterministic JSON document — the contract between extractor and Lean codegen. The node model is normatively specified by the architecture artifact (<code>effect-lean.ir/module</code>: 16 computation kinds over a strict value algebra; ARC-IR1–IR7); this section records the integration points artifact 03 depends on (Kiselyov: a small orthogonal language of operations) @.agents/016-oleg-kiselyov.md @.agents/099-matthew-flatt.md.</p>
+<h4 id="61-schema-sketch">6.1 Schema sketch</h4>
+<pre class="code"><span class="lang">json</span><code>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://effect-lean.dev/schemas/effect-lean.ir-module-1.x.json",
+  "title": "Effect IR module (effect-lean.ir/module, irVersion 1 — normative source: architecture artifact, ARC-IR1–IR7)",
+  "type": "object",
+  "required": ["irVersion", "sourceRevision", "units", "workflows"],
+  "properties": {
+    "irVersion": { "const": 1 },
+    "sourceRevision": { "type": "string" },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "decls"],
+        "properties": {
+          "id": { "type": "string" },
+          "decls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "kind"],
+              "properties": {
+                "id": { "type": "string" },
+                "kind": { "enum": ["workflow", "model", "service"] },
+                "model": { "$ref": "#/$defs/ModelDecl" },
+                "service": { "$ref": "#/$defs/ServiceDecl" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "workflows": { "type": "array", "items": { "$ref": "#/$defs/Workflow" } },
+    "obligations": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "Workflow": {
+      "type": "object",
+      "required": ["id", "name", "services", "body", "failureTypes"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "services": { "type": "array", "items": { "type": "string" } },
+        "body": { "$ref": "#/$defs/Node" },
+        "failureTypes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Node": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["Pure", "Fail", "Bind", "MapNode", "GetService", "Provide", "Call", "If", "Match", "Loop", "Catch", "Ensure", "StateGet", "StateSet", "External", "Assert"] },
+        "tag": { "type": "string", "description": "Exact source service tag — case-sensitive; see the §8 normalization rule for key forms." },
+        "contract": { "type": "string", "description": "ContractRef; mandatory on External — the only door to non-modeled behavior (ARC-IR3). The EL1301 check and the tag→contract join (§8) run over it." },
+        "gate": { "type": "string", "description": "Gate id on gated Call/GetService; resolves against the module-level obligations table. Lowers to Lean as Gate.&lt;lowerCamel&gt; (ARC-DET2), e.g. gate:Ledger.hasCharge.total → Gate.hasChargeTotal." },
+        "value": { "$ref": "#/$defs/Value" },
+        "condition": { "$ref": "#/$defs/Value" },
+        "then": { "$ref": "#/$defs/Node" },
+        "else": { "$ref": "#/$defs/Node" },
+        "continuation": { "$ref": "#/$defs/Node" },
+        "errorType": { "type": "string" },
+        "meta": {
+          "type": "object",
+          "description": "Optional except mandatory on definitions and every Call/GetService. span = [startLine, startCol, endLine, endCol] — 1-based, end-exclusive, file-relative."
+        }
+      }
+    },
+    "Value": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["Var", "Lit", "Lambda", "Record", "Tuple", "Array", "Sym"] },
+        "index": { "type": "integer", "minimum": 0, "description": "De Bruijn index; innermost binder = 0 (ARC-IR4)." },
+        "debugName": { "type": "string", "description": "Metadata only; index/debugName agreement is re-validated (ARC-IR4.V)." },
+        "name": { "type": "string" },
+        "lit": {}
+      }
+    },
+    "ModelDecl": {
+      "type": "object",
+      "required": ["name", "origin"],
+      "properties": {
+        "name": { "type": "string" },
+        "origin": { "enum": ["effect-schema", "ts-interface"] },
+        "constructors": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "ServiceDecl": {
+      "type": "object",
+      "required": ["tag", "operations"],
+      "properties": {
+        "tag": { "type": "string" },
+        "operations": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}</code></pre>
+<h4 id="62-example-document-paymentirjson-condensed">6.2 Example document (<code>payment.ir.json</code>, condensed)</h4>
+<pre class="code"><span class="lang">json</span><code>{
+  "irVersion": 1,
+  "sourceRevision": "git:9f1c04e+dirty",
+  "units": [
+    {
+      "id": "u:src/payment.ts",
+      "decls": [
+        { "id": "svc:Database", "kind": "service", "service": { "tag": "Database", "operations": ["findPayment", "insertPayment"] } },
+        { "id": "svc:PaymentGateway", "kind": "service", "service": { "tag": "PaymentGateway", "operations": ["charge"] } },
+        { "id": "mdl:Receipt", "kind": "model", "model": { "name": "Receipt", "origin": "effect-schema", "constructors": [{ "name": "Receipt", "fields": ["paymentId", "amount"] }] } }
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "wf:payment/chargePayment",
+      "name": "chargePayment",
+      "services": ["Database", "PaymentGateway"],
+      "failureTypes": ["PaymentError"],
+      "body": {
+        "id": "n:1", "kind": "GetService", "tag": "Database",
+        "meta": { "span": [41, 8, 41, 27] },
+        "continuation": {
+          "id": "n:2", "kind": "Bind",
+          "continuation": {
+            "id": "n:3", "kind": "If",
+            "condition": { "kind": "Var", "index": 0, "debugName": "existing" },
+            "then": { "id": "n:4", "kind": "Pure", "value": { "kind": "Sym", "name": "existing.receipt" }, "meta": { "span": [44, 10, 44, 28] } },
+            "else": {
+              "id": "n:5", "kind": "GetService", "tag": "PaymentGateway", "gate": "gate:Payment.charge.total",
+              "meta": { "span": [48, 14, 48, 37] },
+              "continuation": { "id": "n:6", "kind": "Bind", "continuation": { "id": "n:7", "kind": "Pure", "value": { "kind": "Var", "index": 0, "debugName": "receipt" }, "meta": { "span": [51, 10, 51, 17] } } }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "obligations": ["EL-PAY-001"]
+}</code></pre>
+<p>Node <code>meta</code> carries each gated call's source <code>span</code>, so LB-004 holds by construction: obligation → IR node → TypeScript location is a pure field lookup (§38) @.agents/099-matthew-flatt.md. Determinism (LB-002) is enforced by emitting units/nodes in sorted-<code>id</code> order under the LB-003 total-ordinal collation — ids compare by the numeric value of their <code>n:&lt;k&gt;</code> ordinal suffix (emitted zero-padded to a fixed node-count width), never lexicographically; any unordered iteration is a build-time EL4001 error.</p>
+<hr>
+<h3 id="7-generated-lean-api-effectlean">7. Generated Lean API (<code>Effect.Lean</code>)</h3>
+<p>The Lean-side library is namespaced under <code>Effect.Lean</code> and mirrors the repository layout of §35. Import-direction rules (API-DD-09):</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Module group</th><th style="text-align:left">May import</th><th style="text-align:left">Authored by</th></tr></thead><tbody><tr><td style="text-align:left">API-LN-01</td><td style="text-align:left"><code>Effect.Lean.Model</code> / <code>Effect.Lean.Spec</code> / <code>Effect.Lean.Contract</code> / <code>Effect.Lean.Tactic</code> (library, shipped)</td><td style="text-align:left">each other, Lean core, vendored Aesop</td><td style="text-align:left">Toolchain</td></tr><tr><td style="text-align:left">API-LN-02</td><td style="text-align:left"><code>Effect.Lean.Generated.*</code> (<code>proof/Generated/</code>)</td><td style="text-align:left"><code>Effect.Lean.*</code> + sibling <code>Generated.*</code> only</td><td style="text-align:left">Machine (LB-005)</td></tr><tr><td style="text-align:left">API-LN-03</td><td style="text-align:left"><code>Effect.Lean.Spec.*</code> user files (<code>proof/Spec/</code>)</td><td style="text-align:left"><code>Generated.*</code>, <code>Effect.Lean.Spec</code></td><td style="text-align:left">Human (business owners)</td></tr><tr><td style="text-align:left">API-LN-04</td><td style="text-align:left"><code>Effect.Lean.Contract.*</code> user files (<code>proof/Contracts/</code>)</td><td style="text-align:left"><code>Effect.Lean.Contract</code>, <code>Model</code></td><td style="text-align:left">Human, hash-pinned</td></tr><tr><td style="text-align:left">API-LN-05</td><td style="text-align:left"><code>Effect.Lean.Proof.*</code> (<code>proof/Proof/</code>)</td><td style="text-align:left">everything above</td><td style="text-align:left">Human, never overwritten (LB-006)</td></tr></tbody></table></div>
+<p>Generated modules may never import <code>Spec</code>, <code>Contract</code>, or <code>Proof</code> user files — that keeps generated output separately compilable (LB-005) and makes the human/ machine boundary checkable @.agents/099-matthew-flatt.md @.agents/043-robbert-krebbers.md.</p>
+<h4 id="71-model-layer-effectleanmodel">7.1 Model layer (<code>Effect.Lean.Model</code>)</h4>
+<pre class="code"><span class="lang">lean</span><code>namespace Effect.Lean.Model
+
+/-- Money in minor units; conservation arithmetic stays linear (ω / linarith). -/
+def Amount := Nat
+
+abbrev PaymentId := String
+
+/-- Client-supplied idempotency key; charge identity is the (paymentId, key) pair. -/
+abbrev IdemKey := String
+
+structure Receipt where
+  paymentId : PaymentId
+  amount : Amount
+
+structure PaymentError where
+  cause : String
+
+/-- Ghost ledger state (Krebbers-style): what proofs quantify over. -/
+structure LedgerState where
+  successfulCharges : PaymentId → Nat
+  storedReceipt : PaymentId → Option Receipt
+  totalCharged : Nat
+
+def successfulChargeCount (s : LedgerState) (pid : PaymentId) : Nat :=
+  s.successfulCharges pid
+
+/-- `pid` has a committed payment record in the ghost ledger. -/
+def committed (s : LedgerState) (pid : PaymentId) : Prop :=
+  ∃ r, s.storedReceipt pid = some r
+
+/-- The stored receipt of a committed payment (defined only under `committed s pid`). -/
+def receiptOf (s : LedgerState) (pid : PaymentId) : Receipt :=
+  (s.storedReceipt pid).getD ⟨pid, 0⟩
+
+/-- Verus-style phase machine for one payment id (Lattuada). -/
+inductive ChargePhase where
+  | idle | charged | committed
+
+inductive ChargeOutcome where
+  | succeeded (receipt : Receipt)
+  | declined
+  | failed (cause : String)
+
+/- Ghost step semantics: one uninterpreted transition per external service call.
+   Contracts (§7.4) are the only assumptions about them (API-DD-06). -/
+constant findPaymentStep : LedgerState → PaymentId → Option Receipt
+constant chargeStep : LedgerState → PaymentId → IdemKey → Amount → LedgerState
+
+/-- Kiselyov freer encoding: operations are data; services resolve by tag. -/
+inductive PaymentOp (next : Type → Type) where
+  | findPayment  : PaymentId → next (Option Receipt) → PaymentOp next
+  | insertPayment : Receipt → next Unit → PaymentOp next
+  | charge       : PaymentId → IdemKey → Amount → next ChargeOutcome → PaymentOp next
+  | fail         : PaymentError → next Empty → PaymentOp next
+
+inductive PaymentM (α : Type) where
+  | pure : α → PaymentM α
+  | op : PaymentOp (fun _ =&gt; PaymentM α) → PaymentM α
+
+end Effect.Lean.Model</code></pre>
+<p>Domain data types (<code>Receipt</code>, <code>PaymentError</code>, …) are generated from Effect Schema declarations when available (<code>origin: "effect-schema"</code> in the IR), with hand-written TS interfaces as the fallback (API-DD-08) @.agents/082-max-brown.md.</p>
+<h4 id="72-spec-combinators-effectleanspec">7.2 Spec combinators (<code>Effect.Lean.Spec</code>)</h4>
+<p>Leino-style <code>requires</code>/<code>ensures</code> surface (API-DD-04) elaborating to Denis-style predicates over the model @.agents/059-k-rustan-m-leino.md @.agents/053-xavier-denis.md:</p>
+<pre class="code"><span class="lang">lean</span><code>namespace Effect.Lean.Spec
+
+inductive Classification where
+  | critical | important | advisory | experimental
+
+/-- A business invariant: named, classified, predicated over the ghost state. -/
+structure Invariant where
+  id : String                 -- e.g. "REQ-PAY-003"
+  name : String               -- e.g. "payment-idempotency"
+  classification : Classification
+  requires : List (Model.LedgerState → Prop)
+  ensures  : List (Model.LedgerState → Prop)
+
+end Effect.Lean.Spec</code></pre>
+<p>Surface DSL in <code>proof/Spec/PaymentSpec.lean</code> (human-owned):</p>
+<pre class="code"><span class="lang">lean</span><code>import Effect.Lean.Spec
+import Effect.Lean.Generated.Payment
+
+open Effect.Lean.Model
+
+effect_spec "payment-idempotency"
+  req        := "REQ-PAY-003"
+  classification := critical
+  over       := LedgerState
+  params     (s₀ s : LedgerState) (pid : PaymentId) (amt : Amount)  -- clause binders (prototype-grade, API-OQ-04)
+  requires
+    | pid ≠ ""                                    -- §33.1 precondition (paymentId defined)
+    | amt &gt; 0                                     -- §33.1 precondition
+  ensures
+    | successfulChargeCount s pid ≤ 1             -- §33.4 relational / idempotency (s = post-state)
+    | totalCharged s ≤ totalCharged s₀ + amt      -- §33.5 conservation</code></pre>
+<p>"<code>params</code> binds the clause variables: <code>s₀</code> is the pre-state, <code>s</code> the post-state under check — an explicit-binder stopgap until the API-OQ-04 grammar freeze."</p>
+<p>Invariant categories §33.1–§33.6 map onto the same two slots (<code>requires</code> ≈ preconditions/assumptions; <code>ensures</code> ≈ postconditions, invariants, relational, conservation, authorization properties — the category is metadata carried in the registry, not new syntax).</p>
+<h4 id="73-proof-obligation-registry-effectleanobligation">7.3 Proof-obligation registry (<code>Effect.Lean.Obligation</code>)</h4>
+<p>Obligations are explicit, first-class declarations (§34) and their statuses feed LB-008 build output:</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Registry element</th><th style="text-align:left">Meaning</th></tr></thead><tbody><tr><td style="text-align:left">API-LN-OB1</td><td style="text-align:left"><code>effect_obligation</code> command</td><td style="text-align:left">Declares one obligation with spec, classification, program, dependencies, assumptions, proof reference.</td></tr><tr><td style="text-align:left">API-LN-OB2</td><td style="text-align:left"><code>#effect_obligations</code> command</td><td style="text-align:left">Emits the registry as JSON (consumed by <code>check</code>/<code>report</code>; proof status per obligation).</td></tr><tr><td style="text-align:left">API-LN-OB3</td><td style="text-align:left"><code>Obligation.Status</code></td><td style="text-align:left">`open \</td><td style="text-align:left">discharged \</td><td style="text-align:left">assumed \</td><td style="text-align:left">failed \</td><td style="text-align:left">waived \</td><td style="text-align:left">stale`.</td></tr></tbody></table></div>
+<pre class="code"><span class="lang">lean</span><code>import Effect.Lean.Obligation
+import Effect.Lean.Generated.Payment
+import Effect.Lean.Contract.PaymentGateway
+
+Effect.Lean.Obligation.effect_obligation "EL-PAY-001"
+  spec           := "payment-idempotency"
+  classification := critical
+  program        := Generated.Payment.chargePayment
+  property       := ∀ (s₀ : LedgerState) (pid : PaymentId) (k : IdemKey) (amt : Amount),
+                      pid ≠ "" → amt &gt; 0 → successfulChargeCount s₀ pid ≤ 1 →
+                      successfulChargeCount (chargePaymentRun s₀ pid k amt) pid ≤ 1
+  depends        := [Database, PaymentGateway]
+  assumes        := [Contract.Database.commitRead,
+                     Contract.Database.countZeroOfRecordAbsent,
+                     Contract.PaymentGateway.charge_at_most_once]
+  proof          := Proof.Payment.EL_PAY_001_chargePayment_idempotency</code></pre>
+<p>"<code>program</code> is the freer term; <code>property</code> is stated over its ghost denotation <code>chargePaymentRun</code> (§7.6) — the canonical transition sequence <code>effect_reduce</code> normalizes the program to — never over the effect value itself."</p>
+<h4 id="74-external-contract-declarations-effectleancontract">7.4 External contract declarations (<code>Effect.Lean.Contract</code>)</h4>
+<p>Contracts are the only legitimate axioms in the development. Each is tagged with its service (normalized key form, §8) and pinned hash; <code>effect_contract</code> refuses to use an unpinned contract (EL1301) or one whose pin is stale or invalid — hash mismatch (EL1302) or version conflict (EL1303), exit 4 — the Lewis rule that everything entering a proof is either kernel-checked or an explicit, hash-pinned assumption @.agents/035-rob-lewis.md. See §8 for the file format and the tag-normalization rule.</p>
+<pre class="code"><span class="lang">lean</span><code>namespace Effect.Lean.Contract.PaymentGateway
+
+@[effect_contract service := "payment-gateway" hash := "sha256-3f9c1e…"]
+/-- ASSUMED (§55 contract boundary): a charge step adds at most one successful
+    charge per (paymentId, idempotencyKey) pair. -/
+axiom charge_at_most_once :
+    ∀ (s : LedgerState) (pid : PaymentId) (k : IdemKey) (amt : Amount),
+      pid ≠ "" → amt &gt; 0 →
+      successfulChargeCount (chargeStep s pid k amt) pid ≤ successfulChargeCount s pid + 1
+
+@[effect_contract service := "database" hash := "sha256-9ab02d…"]
+/-- ASSUMED: a committed payment record is returned by lookup. -/
+axiom Database.commitRead :
+    ∀ (s : LedgerState) (pid : PaymentId), committed s pid → findPaymentStep s pid = some (receiptOf s pid)
+
+@[effect_contract service := "database" hash := "sha256-9ab02d…"]
+/-- ASSUMED (ledger/DB linkage): no committed record ⇒ no successful charge counted. -/
+axiom Database.countZeroOfRecordAbsent :
+    ∀ (s : LedgerState) (pid : PaymentId), ¬ committed s pid → successfulChargeCount s pid = 0
+
+end Effect.Lean.Contract.PaymentGateway</code></pre>
+<h4 id="75-tactic-layer-effectleantactic">7.5 Tactic layer (<code>Effect.Lean.Tactic</code>)</h4>
+<p>The eight PRD tactics (§37) plus <code>effect_auto</code> and the arithmetic front line. Implementation vehicles follow the vendored Aesop rule-set DSL (spelling tracks the vendored Aesop version; shown as declared via <code>declare_aesop_rule_sets</code>) @.agents/034-jannis-limperg.md:</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Tactic</th><th style="text-align:left">Behavior</th><th style="text-align:left">Vehicle</th></tr></thead><tbody><tr><td style="text-align:left">API-TAC-01</td><td style="text-align:left"><code>effect_simp</code></td><td style="text-align:left">Rewrites with the effect-calculus simp set (freer <code>pure</code>/<code>op</code> laws, handler equations).</td><td style="text-align:left"><code>simp</code> set <code>effectBase</code></td></tr><tr><td style="text-align:left">API-TAC-02</td><td style="text-align:left"><code>effect_reduce</code></td><td style="text-align:left">Normalizes a workflow term to its canonical transition sequence.</td><td style="text-align:left">Custom normalization + <code>simp only</code></td></tr><tr><td style="text-align:left">API-TAC-03</td><td style="text-align:left"><code>effect_cases</code></td><td style="text-align:left">Case-splits on service outcomes and branch conditions.</td><td style="text-align:left">Generated <code>cases</code> scripts</td></tr><tr><td style="text-align:left">API-TAC-04</td><td style="text-align:left"><code>effect_unfold</code></td><td style="text-align:left">Unfolds one generated definition; on failure reports the IR node span.</td><td style="text-align:left"><code>unfold</code> + span map</td></tr><tr><td style="text-align:left">API-TAC-05</td><td style="text-align:left"><code>effect_invariant</code></td><td style="text-align:left">Introduces/applies a registered state invariant.</td><td style="text-align:left">Spec registry lookup</td></tr><tr><td style="text-align:left">API-TAC-06</td><td style="text-align:left"><code>effect_contract</code></td><td style="text-align:left">Applies a hash-pinned contract lemma; errors EL1302 when unpinned.</td><td style="text-align:left">Contract manifest check</td></tr><tr><td style="text-align:left">API-TAC-07</td><td style="text-align:left"><code>effect_state</code></td><td style="text-align:left">Ghost-state manipulation (phase transitions, ledger updates).</td><td style="text-align:left">RA-style lemmas @.agents/043-robbert-krebbers.md</td></tr><tr><td style="text-align:left">API-TAC-08</td><td style="text-align:left"><code>effect_result</code></td><td style="text-align:left">Reasoning over the typed failure channel.</td><td style="text-align:left"><code>split</code> on outcome inductive</td></tr><tr><td style="text-align:left">API-TAC-09</td><td style="text-align:left"><code>effect_auto</code></td><td style="text-align:left">Best-first search over declared effect rules; reconstructs a checkable proof term.</td><td style="text-align:left">Aesop rule set <code>effect</code> @.agents/034-jannis-limperg.md</td></tr><tr><td style="text-align:left">API-TAC-10</td><td style="text-align:left"><code>effect_arith</code></td><td style="text-align:left">Linear arithmetic front line; escalation reserves polyrith-style certificate reconstruction.</td><td style="text-align:left"><code>omega</code>/<code>linarith</code> now; <code>polyrith</code> pattern later @.agents/035-rob-lewis.md</td></tr></tbody></table></div>
+<pre class="code"><span class="lang">lean</span><code>import Aesop
+import Effect.Lean.Model
+
+-- Rule set declaration (spelling tracks vendored Aesop).
+declare_aesop_rule_sets [effect]
+
+attribute [aesop rule_sets [effect] safe forward]
+  Effect.Lean.Model.PaymentM.pure_inj
+attribute [aesop rule_sets [effect] norm]
+  Effect.Lean.Model.chargeStep
+attribute [aesop rule_sets [effect] unsafe]
+  Effect.Lean.Tactic.contract_apply
+
+/-- Discharge pipeline used by generated skeletons:
+    `effect_auto` = effect_reduce → effect_cases* → effect_simp → effect_arith → Aesop search.
+    Anything left over lowers to `sorry` + EL3xxx diagnostic — never silent acceptance. -/</code></pre>
+<h4 id="76-proof-artifacts">7.6 Proof artifacts</h4>
+<p><strong>Generated skeleton</strong> (<code>proof/Generated/Payment.lean</code>, machine-written, deterministic):</p>
+<pre class="code"><span class="lang">lean</span><code>/-! GENERATED by effect-lean 0.1.0 (ir 1, source git:9f1c04e). DO NOT EDIT —
+    this file is overwritten by `effect-lean check` (LB-006). -/
+namespace Effect.Lean.Generated.Payment
+
+open Effect.Lean.Model
+
+/-- Lowered from wf:payment/chargePayment (spans preserved as attributes);
+    `k` is the idempotency key threaded from the request into `gateway.charge`. -/
+def chargePayment : PaymentId → IdemKey → Amount → PaymentM Receipt :=
+  fun pid k amt =&gt;
+    PaymentM.op (.findPayment pid (fun existing =&gt;
+      match existing with
+      | none =&gt;
+        PaymentM.op (.charge pid k amt (fun outcome =&gt;
+          match outcome with
+          | .succeeded r =&gt; PaymentM.op (.insertPayment r (fun _ =&gt; PaymentM.pure r))
+          | .declined    =&gt; PaymentM.op (.fail ⟨"declined"⟩ (fun e =&gt; Empty.elim e))
+          | .failed c    =&gt; PaymentM.op (.fail ⟨c⟩ (fun e =&gt; Empty.elim e))))
+      | some r =&gt; PaymentM.pure r))
+
+/-- Ghost denotation of `chargePayment`: the canonical transition sequence on the
+    ledger state — the `effect_reduce` normal form (lookup step, then at most one
+    charge step). -/
+def chargePaymentRun : LedgerState → PaymentId → IdemKey → Amount → LedgerState :=
+  fun s pid k amt =&gt;
+    match findPaymentStep s pid with
+    | some _ =&gt; s                       -- record present: early return, ledger untouched
+    | none   =&gt; chargeStep s pid k amt  -- record absent: exactly one charge step
+
+@[effect_obligation "EL-PAY-001" spec "payment-idempotency"
+    span { file := "src/payment.ts", line := 48, column := 14 }]
+theorem obligation_EL_PAY_001_idempotency
+    (s₀ : LedgerState) (pid : PaymentId) (k : IdemKey) (amt : Amount)
+    (hpid : pid ≠ "") (hpos : amt &gt; 0) (hinv : successfulChargeCount s₀ pid ≤ 1) :
+    successfulChargeCount (chargePaymentRun s₀ pid k amt) pid ≤ 1 := by
+  effect_auto
+  sorry -- EL-PAY-001 UNPROVEN: fails the critical policy gate (LB-008)
+
+end Effect.Lean.Generated.Payment</code></pre>
+<p><strong>Human proof</strong> (<code>proof/Proof/PaymentIdempotency.lean</code>, owned, never regenerated — the <code>effect_obligation</code> registry binds <code>EL-PAY-001</code> to this theorem once it exists):</p>
+<pre class="code"><span class="lang">lean</span><code>import Effect.Lean.Generated.Payment
+import Effect.Lean.Contract.PaymentGateway
+import Effect.Lean.Tactic
+
+/-! EL-PAY-001 · REQ-PAY-003 · payment-idempotency (HUMAN-OWNED, LB-006). -/
+
+namespace Effect.Lean.Proof.Payment
+
+open Effect.Lean.Model
+open Effect.Lean.Generated.Payment
+
+set_option maxHeartbeats 1000000 in
+theorem EL_PAY_001_chargePayment_idempotency
+    (s₀ : LedgerState) (pid : PaymentId) (k : IdemKey) (amt : Amount)
+    (hpid : pid ≠ "") (hpos : amt &gt; 0) (hinv : successfulChargeCount s₀ pid ≤ 1) :
+    successfulChargeCount (chargePaymentRun s₀ pid k amt) pid ≤ 1 := by
+  -- 1. Normalize the freer encoding into the canonical transition sequence:
+  --    a `findPaymentStep`, then at most one `chargeStep`.
+  effect_reduce
+  -- 2. Split on the committed-record lookup: record present vs. absent.
+  effect_cases
+  · -- Record present: early return of the stored receipt; the ledger is untouched.
+    effect_simp
+    omega
+  · -- Record absent (`habs : ¬ committed s₀ pid`): the hash-pinned Database linkage
+    --   gives zero prior successful charges, and the gateway contract bounds this
+    --   run to at most one new successful charge.
+    have h0 := Contract.Database.countZeroOfRecordAbsent s₀ pid habs
+    have h1 := Contract.PaymentGateway.charge_at_most_once s₀ pid k amt hpid hpos
+    effect_simp [h0, h1]
+    omega
+
+end Effect.Lean.Proof.Payment</code></pre>
+<p>The proof shape is deliberately boring: <code>effect_reduce</code> (Kiselyov normalization), <code>effect_cases</code> (Iris-style case discipline), the pinned contract lemmas as <code>have</code>s, then <code>omega</code> for the linear arithmetic core @.agents/016-oleg-kiselyov.md @.agents/043-robbert-krebbers.md @.agents/035-rob-lewis.md. §44's regression (charge before lookup) breaks step 2's ledger arithmetic, <code>effect_auto</code> cannot discharge the skeleton, and <code>sorry</code> surfaces as EL3001 with the span of <code>gateway.charge</code>.</p>
+<hr>
+<h3 id="8-external-contract-file-format">8. External Contract File Format</h3>
+<p>Contracts are versioned, hash-pinned Lean files plus a manifest. The pin makes "assumed external properties" auditable evidence (§55, §89).</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Element</th><th style="text-align:left">Meaning</th></tr></thead><tbody><tr><td style="text-align:left">API-EC-01</td><td style="text-align:left"><code>contract:</code> / <code>version:</code> header</td><td style="text-align:left">Machine-readable front matter in the Lean module docstring.</td></tr><tr><td style="text-align:left">API-EC-02</td><td style="text-align:left"><code>hash:</code> (sha256)</td><td style="text-align:left">Content hash of the assumptions block; recomputed by <code>effect-lean contract hash</code>, written by <code>pin</code> (API-FL-15/16).</td></tr><tr><td style="text-align:left">API-EC-03</td><td style="text-align:left"><code>assumptions:</code> list</td><td style="text-align:left">Business-language statement of each assumed property (feeds report + evidence).</td></tr><tr><td style="text-align:left">API-EC-04</td><td style="text-align:left"><code>@[effect_contract]</code> attribute</td><td style="text-align:left">Binds the Lean axiom to the service and pinned hash; <code>effect_contract</code> verifies before use.</td></tr><tr><td style="text-align:left">API-EC-05</td><td style="text-align:left"><code>proof/Contracts/contracts.json</code></td><td style="text-align:left">Manifest: service, file, version, hash, pinnedBy, lastVerified (ALCOA+ attributable/contemporaneous).</td></tr></tbody></table></div>
+<p><strong>Tag normalization (normative).</strong> Source tags are case-sensitive: the IR, <code>boundaries.contractBoundaries</code>, and report dependencies carry the exact source strings (<code>Database</code>, <code>PaymentGateway</code>). Contract-map keys (§4), <code>@[effect_contract service := …]</code> attributes, and manifest <code>service</code> entries carry the normalized form: split camel-case/underscore/space boundaries, fold to lower case, join with <code>-</code> (<code>PaymentGateway</code> → <code>payment-gateway</code>). The EL1301 check and the tag→contract join compare <code>normalize(tag)</code> against the key set; two source tags that normalize to the same key are rejected at config load.</p>
+<p><code>proof/Contracts/PaymentGateway.lean</code>:</p>
+<pre class="code"><span class="lang">lean</span><code>/-!
+contract: PaymentGateway
+version: 2
+irVersion: 1
+hash: sha256-3f9c1e   -- recomputed by `effect-lean contract hash` (API-FL-15)
+assumptions:
+  - a successful charge for a given (paymentId, idempotencyKey) occurs at most once
+  - a declined charge mutates no ledger state
+-/
+namespace Effect.Lean.Contract.PaymentGateway
+
+open Effect.Lean.Model
+
+@[effect_contract service := "payment-gateway" hash := "sha256-3f9c1e"]
+axiom charge_at_most_once :
+    ∀ (s : LedgerState) (pid : PaymentId) (k : IdemKey) (amt : Amount),
+      pid ≠ "" → amt &gt; 0 →
+      successfulChargeCount (chargeStep s pid k amt) pid ≤ successfulChargeCount s pid + 1
+
+end Effect.Lean.Contract.PaymentGateway</code></pre>
+<p><code>proof/Contracts/contracts.json</code>:</p>
+<pre class="code"><span class="lang">json</span><code>{
+  "contractManifestVersion": 1,
+  "contracts": [
+    {
+      "service": "payment-gateway",
+      "file": "proof/Contracts/PaymentGateway.lean",
+      "version": 2,
+      "hash": "sha256-3f9c1e",
+      "irVersion": 1,
+      "pinnedBy": "a.dev@acme",
+      "lastVerified": "2026-09-22T09:14:00Z"
+    },
+    {
+      "service": "database",
+      "file": "proof/Contracts/Database.lean",
+      "version": 1,
+      "hash": "sha256-9ab02d",
+      "irVersion": 1,
+      "pinnedBy": "a.dev@acme",
+      "lastVerified": "2026-09-22T09:14:00Z"
+    }
+  ]
+}</code></pre>
+<p>A missing contract (EL1301) or an invalid pin — hash mismatch (EL1302) or version conflict (EL1303) — produces exit code 4 (API-XC-05); the report lists the affected contract under <code>assumptions</code> with its last-verified revision.</p>
+<hr>
+<h3 id="9-diagnostics-format">9. Diagnostics Format</h3>
+<p>One diagnostic shape across CLI, extractor API, and report — Flatt-style: primary span, related spans (source → IR → Lean model), phase tag, hints with severities @.agents/099-matthew-flatt.md.</p>
+<h4 id="91-fields">9.1 Fields</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Field</th><th style="text-align:left">Type</th><th style="text-align:left">Meaning</th></tr></thead><tbody><tr><td style="text-align:left">API-DX-01</td><td style="text-align:left"><code>diagnosticVersion</code></td><td style="text-align:left"><code>1</code></td><td style="text-align:left">Format version; codes are never repurposed (§11).</td></tr><tr><td style="text-align:left">API-DX-02</td><td style="text-align:left"><code>code</code></td><td style="text-align:left"><code>EL[0-9]{4}</code></td><td style="text-align:left">Taxonomy id (§12).</td></tr><tr><td style="text-align:left">API-DX-03</td><td style="text-align:left"><code>severity</code></td><td style="text-align:left">`error \</td><td style="text-align:left">warning \</td><td style="text-align:left">info`</td><td style="text-align:left">Default severity per code family.</td></tr><tr><td style="text-align:left">API-DX-04</td><td style="text-align:left"><code>phase</code></td><td style="text-align:left">`extract \</td><td style="text-align:left">ir \</td><td style="text-align:left">gen \</td><td style="text-align:left">build \</td><td style="text-align:left">prove \</td><td style="text-align:left">policy`</td><td style="text-align:left">Emitting pipeline phase.</td></tr><tr><td style="text-align:left">API-DX-05</td><td style="text-align:left"><code>message</code></td><td style="text-align:left">string</td><td style="text-align:left">One-sentence human summary.</td></tr><tr><td style="text-align:left">API-DX-06</td><td style="text-align:left"><code>span</code></td><td style="text-align:left"><code>SourceSpan</code></td><td style="text-align:left">Primary TypeScript location.</td></tr><tr><td style="text-align:left">API-DX-07</td><td style="text-align:left"><code>related[]</code></td><td style="text-align:left"><code>{ span, message }</code></td><td style="text-align:left">IR node / generated model / invariant locations (§38 chain).</td></tr><tr><td style="text-align:left">API-DX-08</td><td style="text-align:left"><code>hints[]</code></td><td style="text-align:left"><code>{ text, kind }</code></td><td style="text-align:left"><code>explanation</code> or <code>remediation</code>; remediation is actionable text.</td></tr><tr><td style="text-align:left">API-DX-09</td><td style="text-align:left"><code>affectedProperty</code></td><td style="text-align:left">string?</td><td style="text-align:left">Invariant name (e.g. <code>payment-idempotency</code>).</td></tr><tr><td style="text-align:left">API-DX-10</td><td style="text-align:left"><code>category</code></td><td style="text-align:left">string</td><td style="text-align:left"><code>subset</code>, <code>service</code>, <code>contract</code>, <code>model</code>, <code>proof</code>, <code>determinism</code>, <code>spec</code>, <code>toolchain</code>.</td></tr></tbody></table></div>
+<h4 id="92-example-proof-failure-mapped-back-to-source">9.2 Example (proof failure mapped back to source)</h4>
+<pre class="code"><span class="lang">json</span><code>{
+  "diagnosticVersion": 1,
+  "code": "EL3001",
+  "severity": "error",
+  "phase": "policy",
+  "category": "proof",
+  "message": "Proof obligation EL-PAY-001 failed: successfulChargeCount(paymentId) ≤ 1 is not established.",
+  "span": {
+    "file": "src/payment.ts",
+    "start": { "line": 48, "column": 14, "offset": 1602 },
+    "end": { "line": 48, "column": 37, "offset": 1625 }
+  },
+  "related": [
+    { "span": { "file": ".effect-lean/payment.ir.json", "start": { "line": 1, "column": 0, "offset": 0 }, "end": { "line": 1, "column": 0, "offset": 0 } },
+      "message": "IR node n:5 (GetService PaymentGateway, gate gate:Payment.charge.total) of wf:payment/chargePayment" },
+    { "span": { "file": "proof/Generated/Payment.lean", "start": { "line": 38, "column": 0, "offset": 1204 }, "end": { "line": 38, "column": 34, "offset": 1238 } },
+      "message": "Generated model Effect.Lean.Generated.Payment.charge_42" },
+    { "span": { "file": "proof/Spec/PaymentSpec.lean", "start": { "line": 4, "column": 2, "offset": 96 }, "end": { "line": 4, "column": 40, "offset": 134 } },
+      "message": "Related invariant: payment-idempotency (REQ-PAY-003, critical)" }
+  ],
+  "hints": [
+    { "kind": "explanation",
+      "text": "gateway.charge runs before the committed-record lookup, so a duplicate request can append a second successful charge." },
+    { "kind": "remediation",
+      "text": "Move `db.findPayment(paymentId)` before `gateway.charge(amount)`, or thread the idempotency key into the gateway contract." }
+  ],
+  "affectedProperty": "payment-idempotency"
+}</code></pre>
+<p>Editor integration reuses the TS language-service precedent: spans are LSP-convertible ranges, so the extractor's diagnostics can surface in the IDE without a second location model @.agents/080-michael-arnaldi.md @.agents/051-vytautas-astrauskas.md.</p>
+<hr>
+<h3 id="10-verification-report-json-format">10. Verification Report JSON Format</h3>
+<p><code>verification-report.json</code> (v1) is the machine-readable assurance record: pipeline results, per-invariant §88 data model, boundaries, assumptions, and the §89 evidence keys.</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Field</th><th style="text-align:left">Content</th></tr></thead><tbody><tr><td style="text-align:left">API-RP-01</td><td style="text-align:left"><code>reportVersion</code> / <code>schema</code></td><td style="text-align:left"><code>1</code>; carries the record name <code>el-report/1</code> (GXP-RM-07).</td></tr><tr><td style="text-align:left">API-RP-02</td><td style="text-align:left"><code>tool</code></td><td style="text-align:left"><code>{ name, version, leanToolchain, effectVersion, typescript }</code> — tool and TypeScript versions (PRD §58; LB-007/LB-008 context).</td></tr><tr><td style="text-align:left">API-RP-03</td><td style="text-align:left"><code>sourceRevision</code></td><td style="text-align:left">Git revision + dirty flag of the verified sources.</td></tr><tr><td style="text-align:left">API-RP-04</td><td style="text-align:left"><code>configHash</code></td><td style="text-align:left">sha256 of the effective <code>effect-lean.json</code>.</td></tr><tr><td style="text-align:left">API-RP-05</td><td style="text-align:left"><code>pipeline[]</code></td><td style="text-align:left">One row per stage: <code>extract</code>, <code>ir</code>, <code>gen</code>, <code>build</code>, <code>prove</code>, <code>policy</code> — status + counts (the §40.3 table).</td></tr><tr><td style="text-align:left">API-RP-06</td><td style="text-align:left"><code>invariants[]</code></td><td style="text-align:left">§88 fields: id, name, description, businessOwner, sourceLocations, formalSpecification, dependencies, assumptions, proofFile, status, lastVerifiedRevision.</td></tr><tr><td style="text-align:left">API-RP-07</td><td style="text-align:left"><code>obligations[]</code></td><td style="text-align:left">Registry dump: id, spec, classification, status, proofRef.</td></tr><tr><td style="text-align:left">API-RP-08</td><td style="text-align:left"><code>boundaries</code></td><td style="text-align:left">§55: <code>verified</code> globs, <code>contractBoundaries</code> services.</td></tr><tr><td style="text-align:left">API-RP-09</td><td style="text-align:left"><code>assumptions[]</code></td><td style="text-align:left">Hash-pinned contract assumptions with last-verified revision — kept visually separate from proved properties (§55).</td></tr><tr><td style="text-align:left">API-RP-10</td><td style="text-align:left"><code>evidence</code></td><td style="text-align:left">§89 keys: proof build log digest, tool versions, configuration, contract definitions, exclusions/waivers.</td></tr><tr><td style="text-align:left">API-RP-11</td><td style="text-align:left"><code>project</code></td><td style="text-align:left">Identifier of the verified project/target (PRD §58 record).</td></tr><tr><td style="text-align:left">API-RP-12</td><td style="text-align:left"><code>status</code> / <code>gate</code></td><td style="text-align:left">Overall verdict aggregated from the per-invariant statuses (<code>PROVEN</code> \</td><td style="text-align:left"><code>CONDITIONAL</code> \</td><td style="text-align:left"><code>UNPROVEN</code>) and the §42 policy gate (<code>pass</code> \</td><td style="text-align:left"><code>block</code>).</td></tr><tr><td style="text-align:left">API-RP-13</td><td style="text-align:left"><code>summary</code></td><td style="text-align:left">§58-style roll-up counters: verified units; per-status invariant and obligation counts.</td></tr><tr><td style="text-align:left">API-RP-14</td><td style="text-align:left"><code>modules[]</code></td><td style="text-align:left">Per-module classification (canonical refinement of PRD §80): <code>FULLY_VERIFIABLE</code> \</td><td style="text-align:left"><code>PARTIALLY_VERIFIABLE</code> \</td><td style="text-align:left"><code>NOT_VERIFIABLE</code>.</td></tr></tbody></table></div>
+<p>Per-invariant <code>status</code> uses the controlled four-value vocabulary (GXP-RM-05, URS-06), derived from <code>Obligation.Status</code> (API-LN-OB3):</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">Invariant <code>status</code></th><th style="text-align:left">Derivation</th></tr></thead><tbody><tr><td style="text-align:left"><code>PROVEN</code></td><td style="text-align:left">obligation <code>discharged</code>.</td></tr><tr><td style="text-align:left"><code>CONDITIONAL</code></td><td style="text-align:left">obligation <code>assumed</code> or <code>waived</code> (backed by a hash-pinned contract, §7.4).</td></tr><tr><td style="text-align:left"><code>UNPROVEN</code></td><td style="text-align:left">obligation <code>stale</code> (likewise <code>open</code> or <code>failed</code>).</td></tr><tr><td style="text-align:left"><code>EXCLUDED</code></td><td style="text-align:left">The invariant's units are outside the verified set — excluded workflow, no obligation emitted (§12 EL1101; surfaced under <code>evidence.exclusions</code>).</td></tr></tbody></table></div>
+<pre class="code"><span class="lang">json</span><code>{
+  "reportVersion": 1,
+  "schema": "el-report/1",
+  "project": "payments-service",
+  "status": "PROVEN",
+  "gate": "pass",
+  "tool": { "name": "effect-lean", "version": "0.1.0", "leanToolchain": "leanprover/lean4:v4.24.0", "effectVersion": "4", "typescript": "5.9.2" },
+  "sourceRevision": "git:9f1c04e",
+  "configHash": "sha256-77c1aa",
+  "pipeline": [
+    { "stage": "extract", "status": "pass", "workflows": { "discovered": 17, "supported": 15 } },
+    { "stage": "ir", "status": "pass" },
+    { "stage": "gen", "status": "pass", "files": ["Generated/Payment.lean", "Generated/Database.lean", "Generated/Types.lean"] },
+    { "stage": "build", "status": "pass", "toolchain": "leanprover/lean4:v4.24.0" },
+    { "stage": "prove", "status": "pass", "obligations": { "total": 15, "discharged": 14, "assumed": 1, "failed": 0 } },
+    { "stage": "policy", "status": "pass", "policies": { "criticalInvariants": "must-pass", "newUnverifiedCriticalCode": "fail", "warnings": "allow" } }
+  ],
+  "invariants": [
+    {
+      "id": "REQ-PAY-003",
+      "name": "payment-idempotency",
+      "description": "One payment ID cannot produce multiple successful charges.",
+      "businessOwner": "payments-team",
+      "sourceLocations": ["src/payment.ts:41-52"],
+      "formalSpecification": "successfulChargeCount(paymentId) ≤ 1",
+      "dependencies": ["Database", "PaymentGateway"],
+      "assumptions": ["PaymentGateway.charge_at_most_once", "Database.commitRead"],
+      "proofFile": "proof/Proof/PaymentIdempotency.lean",
+      "status": "PROVEN",
+      "lastVerifiedRevision": "git:9f1c04e"
+    }
+  ],
+  "obligations": [
+    { "id": "EL-PAY-001", "spec": "payment-idempotency", "classification": "critical", "status": "discharged", "proofRef": "Proof.Payment.EL_PAY_001_chargePayment_idempotency" }
+  ],
+  "summary": {
+    "verifiedUnits": 15,
+    "invariants": { "total": 1, "proven": 1, "unproven": 0, "conditional": 0, "excluded": 0 },
+    "obligations": { "total": 15, "discharged": 14, "assumed": 1, "failed": 0, "waived": 0, "stale": 0 }
+  },
+  "modules": [
+    { "path": "src/payment.ts", "classification": "FULLY_VERIFIABLE" },
+    { "path": "src/ledger.ts", "classification": "FULLY_VERIFIABLE" },
+    { "path": "src/legacy/reconcile.ts", "classification": "NOT_VERIFIABLE" }
+  ],
+  "boundaries": {
+    "verified": ["src/**"],
+    "contractBoundaries": ["Database", "PaymentGateway", "Clock", "Randomness", "Network"]
+  },
+  "assumptions": [
+    { "service": "payment-gateway", "file": "proof/Contracts/PaymentGateway.lean", "version": 2, "hash": "sha256-3f9c1e", "pinnedBy": "a.dev@acme", "lastVerified": "2026-09-22T09:14:00Z" }
+  ],
+  "evidence": {
+    "proofBuildLogDigest": "sha256-51b0e9",
+    "toolVersions": { "effect-lean": "0.1.0", "lean": "v4.24.0", "ir": 1 },
+    "configuration": "sha256-77c1aa (effect-lean.json)",
+    "contractDefinitions": ["proof/Contracts/PaymentGateway.lean", "proof/Contracts/Database.lean"],
+    "exclusions": [{ "workflow": "wf:legacy/reconcile", "reason": "EL1101 unsupported Effect operation", "classification": "experimental" }]
+  }
+}</code></pre>
+<p>This file is the URS→FR→DS→BDD→KPI→Evidence chain's evidence anchor: KPI gates (e.g. "zero unresolved critical obligations") read <code>invariants[].status</code>, <code>obligations[].status</code>, and the top-level <code>status</code>/<code>gate</code>/<code>summary</code> block; GDD scenarios replay <code>pipeline[]</code>; ALCOA+ properties hold via <code>pinnedBy</code>/<code>lastVerified</code>/hashes.</p>
+<hr>
+<h3 id="11-api-versioning-and-stability-policy">11. API Versioning and Stability Policy</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Surface</th><th style="text-align:left">Scheme</th><th style="text-align:left">Stability commitment</th></tr></thead><tbody><tr><td style="text-align:left">API-VP-01</td><td style="text-align:left"><code>effect-lean</code> CLI</td><td style="text-align:left">SemVer</td><td style="text-align:left">Exit codes and <code>--json</code> outputs are stable within a major version.</td></tr><tr><td style="text-align:left">API-VP-02</td><td style="text-align:left"><code>effect-lean.json</code> (<code>schemaVersion</code>)</td><td style="text-align:left">Integer major</td><td style="text-align:left">Minor additions are backward-compatible; unknown keys are errors under <code>schemaVersion: 1</code>.</td></tr><tr><td style="text-align:left">API-VP-03</td><td style="text-align:left">Effect IR (<code>irVersion</code>)</td><td style="text-align:left">Integer major, additive minor</td><td style="text-align:left">Major bump requires a migration note + 12-month dual-accept window; codegen accepts <code>irVersion ≤ own major</code>.</td></tr><tr><td style="text-align:left">API-VP-04</td><td style="text-align:left">Diagnostics (<code>diagnosticVersion</code>)</td><td style="text-align:left">Integer major</td><td style="text-align:left">Codes ELxxxx are never repurposed; retirement supersedes a code with a new code in a new family (integer-major scheme — there is no minor dimension; deprecation is announced in the release notes).</td></tr><tr><td style="text-align:left">API-VP-05</td><td style="text-align:left"><code>@effect-lean/extractor</code> (npm)</td><td style="text-align:left">SemVer</td><td style="text-align:left">Types of §5.2 are the public contract; internals are not importable (<code>exports</code> map).</td></tr><tr><td style="text-align:left">API-VP-06</td><td style="text-align:left"><code>Effect.Lean</code> library</td><td style="text-align:left">Lean-toolchain-pinned</td><td style="text-align:left"><code>Model</code>/<code>Spec</code>/<code>Contract</code>/<code>Tactic</code> APIs stable per minor; generated <code>Generated.*</code> names are deterministic per LB-003 (symbol + stable ordinal from source order, e.g. <code>charge_42</code>).</td></tr><tr><td style="text-align:left">API-VP-07</td><td style="text-align:left">Contract manifest (<code>contractManifestVersion</code>)</td><td style="text-align:left">Integer major</td><td style="text-align:left">Hash algorithm changes bump major and force re-pin (recorded per ALCOA+).</td></tr><tr><td style="text-align:left">API-VP-08</td><td style="text-align:left">Verification report (<code>reportVersion</code>)</td><td style="text-align:left">Integer major</td><td style="text-align:left">Consumers (CI, KPI gates) must ignore unknown fields (tolerant reader).</td></tr></tbody></table></div>
+<p>Stability ladder for any named element: <code>experimental</code> → <code>stable</code> → <code>deprecated</code> (≥ 2 minor releases with migration hints in diagnostics) → <code>removed</code> (next major only). The extractor surface is additionally forward-compatible with the TS native port by construction (API-DD-02): no private checker APIs, symbol-identity-based matching only @.agents/074-anders-hejlsberg.md @.agents/075-ryan-cavanaugh.md.</p>
+<hr>
+<h3 id="12-error-taxonomy">12. Error Taxonomy</h3>
+<p>Families per §39; sub-codes are the codes actually emitted. Severity defaults may be raised by <code>verification.mode: "strict"</code> (API-CFG-06).</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Code</th><th style="text-align:left">Family</th><th style="text-align:left">Default severity</th><th style="text-align:left">Typical cause / remediation</th></tr></thead><tbody><tr><td style="text-align:left">API-ERR-01</td><td style="text-align:left"><code>EL1001</code></td><td style="text-align:left">Unsupported TS construct</td><td style="text-align:left">error</td><td style="text-align:left">Dynamic <code>import()</code> inside a workflow — hoist to module scope.</td></tr><tr><td style="text-align:left">API-ERR-02</td><td style="text-align:left"><code>EL1002</code></td><td style="text-align:left">Unsupported TS construct</td><td style="text-align:left">error</td><td style="text-align:left">Class inheritance in a modeled type — use Schema structs or plain interfaces.</td></tr><tr><td style="text-align:left">API-ERR-03</td><td style="text-align:left"><code>EL1003</code></td><td style="text-align:left">Unsupported TS construct</td><td style="text-align:left">error</td><td style="text-align:left"><code>any</code>/<code>unknown</code> crossing the verified boundary — tighten the type.</td></tr><tr><td style="text-align:left">API-ERR-04</td><td style="text-align:left"><code>EL1101</code></td><td style="text-align:left">Unsupported Effect operation</td><td style="text-align:left">warning</td><td style="text-align:left">Combinator outside the subset (e.g. <code>Effect.fork</code>) — restructure, or mark the workflow unsupported (excluded; §10 <code>evidence.exclusions</code>).</td></tr><tr><td style="text-align:left">API-ERR-05</td><td style="text-align:left"><code>EL1102</code></td><td style="text-align:left">Unsupported Effect operation</td><td style="text-align:left">error</td><td style="text-align:left">Fiber-based concurrency — outside <code>ir 1</code> semantics.</td></tr><tr><td style="text-align:left">API-ERR-06</td><td style="text-align:left"><code>EL1201</code></td><td style="text-align:left">Ambiguous dependency</td><td style="text-align:left">error</td><td style="text-align:left">Two distinct <code>Context.Tag</code>s with the same display name — rename or alias.</td></tr><tr><td style="text-align:left">API-ERR-07</td><td style="text-align:left"><code>EL1202</code></td><td style="text-align:left">Ambiguous dependency</td><td style="text-align:left">error</td><td style="text-align:left">Service resolved outside <code>Context</code> (e.g. captured global) — inject via the tag.</td></tr><tr><td style="text-align:left">API-ERR-08</td><td style="text-align:left"><code>EL1301</code></td><td style="text-align:left">External behavior lacks contract</td><td style="text-align:left">error (exit 4)</td><td style="text-align:left">Service used but absent from <code>effectLean.contracts</code> — author + pin a contract.</td></tr><tr><td style="text-align:left">API-ERR-09</td><td style="text-align:left"><code>EL1302</code></td><td style="text-align:left">External behavior lacks contract</td><td style="text-align:left">error (exit 4)</td><td style="text-align:left">Contract hash mismatch vs <code>contracts.json</code> — <code>effect-lean contract diff</code>, then re-pin with justification.</td></tr><tr><td style="text-align:left">API-ERR-10</td><td style="text-align:left"><code>EL1303</code></td><td style="text-align:left">External behavior lacks contract</td><td style="text-align:left">error (exit 4)</td><td style="text-align:left">Contract pin invalid: version conflict across manifests — reconcile versions.</td></tr><tr><td style="text-align:left">API-ERR-11</td><td style="text-align:left"><code>EL2001</code></td><td style="text-align:left">Generated model mismatch</td><td style="text-align:left">error</td><td style="text-align:left"><code>Generated/</code> older than IR — rerun <code>effect-lean check</code>.</td></tr><tr><td style="text-align:left">API-ERR-12</td><td style="text-align:left"><code>EL2002</code></td><td style="text-align:left">Generated model mismatch</td><td style="text-align:left">error</td><td style="text-align:left">Stable-name collision (LB-003 ordinal clash) — file a toolchain bug; ordinal scheme must be total.</td></tr><tr><td style="text-align:left">API-ERR-13</td><td style="text-align:left"><code>EL2003</code></td><td style="text-align:left">Generated model mismatch</td><td style="text-align:left">error</td><td style="text-align:left">Span remap failure (LB-004 violated) — IR node lacks a resolvable span.</td></tr><tr><td style="text-align:left">API-ERR-14</td><td style="text-align:left"><code>EL3001</code></td><td style="text-align:left">Proof obligation unresolved</td><td style="text-align:left">error (exit 2)</td><td style="text-align:left">Critical must-pass obligation unresolved/sorry — prove, reclassify, or amend policy (§42).</td></tr><tr><td style="text-align:left">API-ERR-15</td><td style="text-align:left"><code>EL3002</code></td><td style="text-align:left">Proof obligation unresolved</td><td style="text-align:left">error (exit 2)</td><td style="text-align:left">New unverified critical code (<code>newUnverifiedCriticalCode: fail</code>) — add spec + proof.</td></tr><tr><td style="text-align:left">API-ERR-16</td><td style="text-align:left"><code>EL3003</code></td><td style="text-align:left">Proof obligation unresolved</td><td style="text-align:left">error</td><td style="text-align:left">Assumed obligation with no hash-pinned contract backing — pin the contract.</td></tr><tr><td style="text-align:left">API-ERR-17</td><td style="text-align:left"><code>EL3004</code></td><td style="text-align:left">Proof obligation unresolved</td><td style="text-align:left">warning</td><td style="text-align:left">Waiver expired/invalid — renew or drop the waiver.</td></tr><tr><td style="text-align:left">API-ERR-18</td><td style="text-align:left"><code>EL4001</code></td><td style="text-align:left">Non-deterministic generation</td><td style="text-align:left">error</td><td style="text-align:left">Unordered iteration reached emission — toolchain bug; output must be byte-stable (LB-002).</td></tr><tr><td style="text-align:left">API-ERR-19</td><td style="text-align:left"><code>EL4002</code></td><td style="text-align:left">Non-deterministic generation</td><td style="text-align:left">error</td><td style="text-align:left">Unstable name ordinal — toolchain bug (LB-003).</td></tr><tr><td style="text-align:left">API-ERR-20</td><td style="text-align:left"><code>EL5001</code></td><td style="text-align:left">Specification error</td><td style="text-align:left">error</td><td style="text-align:left"><code>effect_spec</code> parse failure — fix DSL syntax in <code>proof/Spec/</code>.</td></tr><tr><td style="text-align:left">API-ERR-21</td><td style="text-align:left"><code>EL5002</code></td><td style="text-align:left">Specification error</td><td style="text-align:left">error</td><td style="text-align:left">Spec references unknown model symbol — align with <code>Generated.*</code> names.</td></tr><tr><td style="text-align:left">API-ERR-22</td><td style="text-align:left"><code>EL5003</code></td><td style="text-align:left">Specification error</td><td style="text-align:left">error</td><td style="text-align:left">Invalid classification (§42 vocabulary only) — use critical/important/advisory/experimental.</td></tr><tr><td style="text-align:left">API-ERR-23</td><td style="text-align:left"><code>EL5004</code></td><td style="text-align:left">Specification error</td><td style="text-align:left">error</td><td style="text-align:left">Duplicate invariant id — ids are unique per project.</td></tr><tr><td style="text-align:left">API-ERR-24</td><td style="text-align:left"><code>EL6001</code></td><td style="text-align:left">Toolchain mismatch</td><td style="text-align:left">error (exit 3)</td><td style="text-align:left">Built Lean ≠ pinned toolchain — align <code>toolchain.lean</code> (LB-007).</td></tr><tr><td style="text-align:left">API-ERR-25</td><td style="text-align:left"><code>EL6002</code></td><td style="text-align:left">Toolchain mismatch</td><td style="text-align:left">error</td><td style="text-align:left">IR/toolchain version skew — upgrade <code>@effect-lean/extractor</code> + codegen together.</td></tr><tr><td style="text-align:left">API-ERR-26</td><td style="text-align:left"><code>EL7001</code></td><td style="text-align:left">Lean build/elaboration failure</td><td style="text-align:left">error</td><td style="text-align:left">A <code>proof/</code> file fails to parse or elaborate under the pinned toolchain (phase <code>build</code>) — fix the flagged span; generated files must build clean (LB-001).</td></tr></tbody></table></div>
+<p>Every diagnostic renders through the §9.1 shape; exit-code mapping is §3.4. BDD scenarios for representative codes (EL3001 failing-then-passing, EL1302 stale pin) live in the BDD committee artifact and reference these IDs.</p>
+<hr>
+<h3 id="13-lean-backend-requirement-mapping-lb-001lb-008">13. Lean Backend Requirement Mapping (LB-001..LB-008)</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Requirement</th><th style="text-align:left">API/design element satisfying it</th></tr></thead><tbody><tr><td style="text-align:left">API-LB-1</td><td style="text-align:left">LB-001: backend emits valid Lean source</td><td style="text-align:left">Codegen targets one pinned parser; <code>check</code> stage <code>gen</code> fails (exit 1) if emitted files do not parse; API-LN-02 modules import only known-good library namespaces.</td></tr><tr><td style="text-align:left">API-LB-2</td><td style="text-align:left">LB-002: deterministic generation</td><td style="text-align:left">IR emission in sorted-id order under the zero-padded ordinal collation (§6.2); EL4001/EL4002 hard errors on nondeterminism (API-ERR-18/19); <code>configHash</code> + <code>sourceRevision</code> recorded in the report (API-RP-03/04).</td></tr><tr><td style="text-align:left">API-LB-3</td><td style="text-align:left">LB-003: stable names</td><td style="text-align:left"><code>Effect.Lean.Generated.&lt;Module&gt;.&lt;Symbol&gt;</code> + stable source-order ordinal (e.g. <code>charge_42</code>, §38); scheme fixed by API-VP-06; collisions are EL2002.</td></tr><tr><td style="text-align:left">API-LB-4</td><td style="text-align:left">LB-004: source mappings survive generation</td><td style="text-align:left">Node <code>meta</code> spans per the canonical meta rules — mandatory on definitions and every Call/GetService (§6.1); <code>@[effect_obligation … span …]</code> attributes in generated Lean; §9 <code>related[]</code> carries the full obligation→node→source chain.</td></tr><tr><td style="text-align:left">API-LB-5</td><td style="text-align:left">LB-005: separately compilable</td><td style="text-align:left">Import-direction table (API-LN-01..05): <code>Generated/</code> depends only on <code>Effect.Lean.*</code> + siblings; lake target <code>effect-lean:generated</code> builds in isolation.</td></tr><tr><td style="text-align:left">API-LB-6</td><td style="text-align:left">LB-006: never overwrite human proof files</td><td style="text-align:left">Codegen writes only <code>effectLean.output.directory</code> (API-CFG-10); human proofs live in <code>proof/Proof/</code> and bind to obligations via the registry (API-LN-OB1); <code>prove --scaffold</code> writes only into <code>proof/Proof/</code> (API-FL-13).</td></tr><tr><td style="text-align:left">API-LB-7</td><td style="text-align:left">LB-007: pinned toolchain versions</td><td style="text-align:left"><code>effectLean.toolchain.lean</code> (API-CFG-11) written by <code>init</code> (API-FL-02); mismatch → EL6001, exit 3.</td></tr><tr><td style="text-align:left">API-LB-8</td><td style="text-align:left">LB-008: build output includes proof status</td><td style="text-align:left"><code>check</code> prints the §40.3 table; <code>#effect_obligations</code> emits statuses (API-LN-OB2); <code>pipeline[]</code> + <code>obligations[]</code> in the report (API-RP-05/07) carry per-obligation status.</td></tr></tbody></table></div>
+<hr>
+<h3 id="14-council-open-items">14. Council Open Items</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Question</th><th style="text-align:left">Owner personas</th></tr></thead><tbody><tr><td style="text-align:left">API-OQ-01</td><td style="text-align:left">Exact Aesop rule-set spelling and default rule priorities for <code>effect_auto</code> (depends on vendored Aesop version).</td><td style="text-align:left">Limperg @.agents/034-jannis-limperg.md</td></tr><tr><td style="text-align:left">API-OQ-02</td><td style="text-align:left">Whether <code>effect_arith</code> ships polyrith-style external-solver certificates in v0.1 or defers to keep the TCB kernel-only.</td><td style="text-align:left">Lewis @.agents/035-rob-lewis.md</td></tr><tr><td style="text-align:left">API-OQ-03</td><td style="text-align:left">Ghost-ledger (<code>LedgerState</code>) vs. pure relational encoding for conservation invariants at scale.</td><td style="text-align:left">Krebbers, Lattuada @.agents/043-robbert-krebbers.md @.agents/048-andrea-lattuada.md</td></tr><tr><td style="text-align:left">API-OQ-04</td><td style="text-align:left"><code>effect_spec</code> DSL grammar freeze (§7.2 surface is prototype-grade by PRD §32 intent).</td><td style="text-align:left">Leino, Denis @.agents/059-k-rustan-m-leino.md @.agents/053-xavier-denis.md</td></tr><tr><td style="text-align:left">API-OQ-05</td><td style="text-align:left">Extractor transport for TS7 (<code>typescript-go</code>): same npm facade over a native host, or a wire protocol.</td><td style="text-align:left">Hejlsberg, Cavanaugh @.agents/074-anders-hejlsberg.md @.agents/075-ryan-cavanaugh.md</td></tr><tr><td style="text-align:left">API-OQ-06</td><td style="text-align:left">Schema-origin coverage: which Effect Schema kinds are model-generating in v0.1 vs EL1003 fallback.</td><td style="text-align:left">Brown, Arnaldi @.agents/082-max-brown.md @.agents/080-michael-arnaldi.md</td></tr><tr><td style="text-align:left">API-OQ-07</td><td style="text-align:left">Diagnostics i18n and hint copy guidelines (hint text is KPI-gated quality surface).</td><td style="text-align:left">Flatt, Astrauskas @.agents/099-matthew-flatt.md @.agents/051-vytautas-astrauskas.md</td></tr></tbody></table></div>
+<hr>
+<h3 id="15-acceptance-criteria-urs-linkage">15. Acceptance Criteria (URS linkage)</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">URS</th><th style="text-align:left">Acceptance criterion on this artifact's surfaces</th></tr></thead><tbody><tr><td style="text-align:left">GXP-URS-01</td><td style="text-align:left">The §7 proof chain is machine-checkable end to end: the model layer (§7.1) declares every symbol the obligation property (§7.3), contract axioms (§7.4), and human proof (§7.6) use; EL-PAY-001 discharges to kernel-checked <code>omega</code> arithmetic over pinned contract lemmas.</td></tr><tr><td style="text-align:left">GXP-URS-04</td><td style="text-align:left">Ordinary-development integration holds: stable CI exit codes (§3.4 — one exit code per §12 family), machine-readable <code>--json</code> surfaces (§9–§10), byte-stable deterministic generation (§6.2 collation, LB-002), and IDE-usable diagnostics (§9).</td></tr><tr><td style="text-align:left">GXP-URS-06</td><td style="text-align:left"><code>el-report/1</code> (§10) states project, revisions, tool/Effect/TypeScript/Lean versions, and per-invariant status over the controlled vocabulary {PROVEN, UNPROVEN, CONDITIONAL, EXCLUDED} with its derivation from <code>Obligation.Status</code>, plus §58-style roll-up counters and per-module classification.</td></tr><tr><td style="text-align:left">GXP-URS-09</td><td style="text-align:left"><code>effectLean.boundaries</code> (§4) declares the verified and contract boundaries; discovery is driven by <code>entrypoints</code> while verification scope is <code>boundaries.verified</code> (§5); the report keeps proved <code>invariants[]</code> separate from hash-pinned <code>assumptions[]</code>.</td></tr><tr><td style="text-align:left">GXP-URS-12</td><td style="text-align:left">A PROVEN invariant that regresses to UNPROVEN fails the policy gate: <code>check</code> exits 2 (API-XC-03), the obligation reads <code>stale</code>/<code>failed</code> → status <code>UNPROVEN</code> in <code>el-report/1</code>, and <code>gate: "block"</code> blocks CI consumption.</td></tr></tbody></table></div>
+    </div>
+    <footer class="site">
+      <span>Effect Lean planning package — generated from council artifacts on 2026-09-22</span>
+      <span>PRD.md · .agents/ (100 personas) · BDD · KPI gates · GxP evidence chain</span>
+    </footer>
+  </main>
+</div>
+<button class="topbtn" title="Back to top">↑</button>
+<script>window.KPIS = {"kpis":[]}</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

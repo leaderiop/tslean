@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Effect Lean expliqué de zéro : sept questions pour comprendre ce qu'est une preuve formelle, ce qu'elle garantit, ce qu'elle coûte.">
+<title>QA — Effect Lean expliqué de zéro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23F6F1E6'/%3E%3Crect x='18' y='18' width='28' height='28' fill='%23B3402A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F6F1E6;
+    --paper-2:#EFE7D4;
+    --card:#FBF7ED;
+    --ink:#211B10;
+    --ink-2:#57503F;
+    --ink-3:#8B7E64;
+    --line:#D8CCB0;
+    --line-soft:#E7DEC8;
+    --verm:#B3402A;
+    --verm-deep:#8C2E1C;
+    --verm-ghost:rgba(179,64,42,.13);
+    --gold:#A07E3B;
+    --serif:'Newsreader',Georgia,'Times New Roman',serif;
+    --disp:'Fraunces',Georgia,'Times New Roman',serif;
+    --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font:400 1.07rem/1.78 var(--serif);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  /* paper grain */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:6;pointer-events:none;mix-blend-mode:multiply;opacity:.55;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0.045'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  ::selection{background:var(--verm);color:#FBF3E4}
+  a{color:var(--verm-deep)}
+  a:hover{color:var(--verm)}
+  :focus-visible{outline:2px solid var(--verm);outline-offset:3px;border-radius:2px}
+
+  .progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--verm);z-index:60}
+
+  .wrap{max-width:1060px;margin-inline:auto;padding-inline:clamp(20px,4.5vw,52px)}
+  .t{max-width:72ch;margin-inline:auto}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;padding-top:clamp(34px,6vh,64px)}
+  .masthead{
+    display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    border-top:2.5px solid var(--ink);border-bottom:1px solid var(--line);
+    padding:.85em .1em;font:600 .66rem var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--ink-2);
+  }
+  .masthead b{color:var(--verm-deep);font-weight:600}
+  .hero-qed{
+    position:absolute;top:clamp(90px,14vh,150px);right:-.04em;z-index:0;user-select:none;
+    font:900 clamp(7rem,17vw,13rem)/1 var(--disp);color:var(--verm-ghost);
+  }
+  h1{
+    position:relative;z-index:1;margin:.62em 0 .35em;
+    font:600 clamp(2.7rem,7vw,5.4rem)/1.03 var(--disp);letter-spacing:-.025em;font-variation-settings:"opsz" 100;
+  }
+  h1 em{font-style:italic;font-weight:460;color:var(--verm-deep);letter-spacing:-.01em}
+  .standfirst{max-width:58ch;font-size:clamp(1.06rem,1.7vw,1.28rem);line-height:1.6;color:var(--ink-2);margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin:1.7em 0 0;padding:0;list-style:none}
+  .chip{
+    font:500 .7rem var(--mono);letter-spacing:.09em;text-transform:uppercase;
+    padding:.5em .95em;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink-2);
+  }
+  .chip b{color:var(--verm-deep);font-weight:600}
+
+  .notes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:2.5em 0 0}
+  .note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25em 1.45em;box-shadow:0 14px 30px -26px rgba(70,52,22,.5)}
+  .note .lab{display:block;font:600 .64rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--verm-deep);margin-bottom:.6em}
+  .note p{margin:0;color:var(--ink-2)}
+
+  .som{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1em 40px;counter-reset:s;
+    max-width:880px;margin:2.7em auto 0;padding:1.5em 1.9em;
+    border:1px solid var(--line);border-radius:18px;background:var(--card);
+  }
+  .som a{
+    display:flex;align-items:baseline;gap:.95em;padding:.5em .15em;
+    text-decoration:none;color:var(--ink);border-bottom:1px dashed var(--line-soft);
+    transition:transform .25s ease,color .25s ease;
+  }
+  .som a:last-of-type{border-bottom:0}
+  .som a::before{counter-increment:s;content:counter(s,decimal-leading-zero);font:600 .72rem var(--mono);color:var(--verm)}
+  .som a:hover{transform:translateX(5px);color:var(--verm-deep)}
+  .som .slt{font:600 .98rem/1.35 var(--disp)}
+
+  /* ---------- rail nav ---------- */
+  .rail{position:fixed;left:16px;top:50%;translate:0 -50%;z-index:40;display:flex;flex-direction:column;gap:9px}
+  .rail a{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink-3)}
+  .rail a span{
+    width:23px;height:23px;display:grid;place-items:center;border-radius:50%;
+    border:1px solid var(--line);background:var(--card);
+    font:600 .64rem var(--mono);transition:all .3s ease;
+  }
+  .rail a i{
+    font:500 .6rem/1 var(--mono);font-style:normal;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--ink-2);white-space:nowrap;opacity:0;translate:-5px 0;transition:all .25s ease;
+  }
+  .rail a:hover i,.rail a:focus-visible i,.rail a.act i{opacity:1;translate:0 0}
+  .rail a.act span{background:var(--verm);border-color:var(--verm);color:#FBF3E4;transform:scale(1.12)}
+  @media(max-width:1330px){.rail{display:none}}
+
+  /* ---------- chapters ---------- */
+  .chap{padding:clamp(58px,9vh,100px) 0 clamp(40px,6vh,64px);border-top:3px double var(--line);scroll-margin-top:28px}
+  .chap-head{display:flex;gap:clamp(18px,3.5vw,44px);align-items:flex-start;max-width:940px;margin:0 auto clamp(30px,4.5vh,48px)}
+  .chap-num{
+    flex:0 0 auto;font:900 clamp(4.4rem,9vw,7.6rem)/.85 var(--disp);letter-spacing:-.03em;
+    color:transparent;-webkit-text-stroke:1.6px var(--verm);user-select:none;
+  }
+  .kicker{margin:0;font:600 .68rem var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--verm-deep)}
+  .kicker::after{content:" ∎";color:var(--verm);letter-spacing:0}
+  h2{margin:.32em 0 0;font:600 clamp(1.85rem,3.7vw,3rem)/1.12 var(--disp);letter-spacing:-.018em;font-variation-settings:"opsz" 90}
+  h3{
+    margin:2.3em 0 .65em;display:flex;align-items:baseline;gap:.55em;
+    font:600 1.3rem/1.3 var(--disp);letter-spacing:-.01em;
+  }
+  h3::before{content:"§";flex:0 0 auto;font:500 .82em var(--mono);color:var(--verm)}
+
+  p{margin:0 0 1.25em}
+  strong{font-weight:640}
+  code{
+    font:500 .82em var(--mono);background:var(--card);border:1px solid var(--line-soft);
+    padding:.13em .4em;border-radius:5px;white-space:nowrap;color:var(--verm-deep);
+  }
+  ul,ol{margin:0 0 1.35em;padding-left:1.5em}
+  li{margin:.4em 0;padding-left:.2em}
+  li::marker{color:var(--verm)}
+  ol.marche{list-style:none;counter-reset:m;padding-left:0;max-width:66ch}
+  ol.marche li{counter-increment:m;position:relative;padding-left:2.6em;margin:.85em 0}
+  ol.marche li::before{
+    content:counter(m);position:absolute;left:0;top:.12em;
+    font:700 1.5rem/1 var(--disp);color:var(--verm);
+  }
+
+  .lead-maths{
+    max-width:72ch;margin:0 auto .9em;
+    font:600 clamp(1.35rem,2.6vw,1.8rem)/1.4 var(--disp);letter-spacing:-.01em;
+  }
+  .lead-maths b{color:var(--verm-deep)}
+
+  /* ---------- tables ---------- */
+  .tblwrap{max-width:960px;margin:1.9em auto}
+  table.tbl{width:100%;border-collapse:collapse;font-size:.99rem}
+  .tbl th{
+    text-align:left;padding:.75em .95em;border-bottom:2.5px solid var(--ink);
+    font:600 .66rem/1.5 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--verm-deep);
+  }
+  .tbl td{padding:.8em .95em;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  .tbl tbody tr{transition:background .25s ease}
+  .tbl tbody tr:hover{background:var(--card)}
+  .tbl td:first-child{font-weight:640}
+
+  /* ---------- cahier text blocks ---------- */
+  .tape{
+    max-width:900px;margin:1.7em auto;padding:1.55em 1.6em 1.55em 1.7em;
+    background-color:var(--card);
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(1.8em - 1px),rgba(150,124,84,.15) calc(1.8em - 1px),rgba(150,124,84,.15) 1.8em);
+    border:1px solid var(--line);border-left:3px solid var(--verm);border-radius:0 12px 12px 0;
+    font:400 .84rem/1.8 var(--mono);color:#3C3421;overflow-x:auto;
+    box-shadow:0 18px 36px -30px rgba(70,52,22,.55);
+  }
+  .tape.formula{font-size:.95rem;text-align:left}
+
+  /* ---------- quotes & asides ---------- */
+  blockquote.cite{
+    max-width:720px;margin:2em auto;padding:.2em 0 .2em 1.5em;border-left:3px solid var(--verm);
+    font:italic 500 clamp(1.25rem,2.4vw,1.5rem)/1.5 var(--disp);letter-spacing:-.005em;
+  }
+  .verdict{
+    max-width:820px;margin:2.6em auto;text-align:center;
+    font:italic 600 clamp(1.45rem,3vw,2.05rem)/1.4 var(--disp);color:var(--verm-deep);letter-spacing:-.01em;
+  }
+  .aside{
+    max-width:900px;margin:2.4em auto;padding:1.35em 1.6em;
+    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:0 14px 14px 0;
+  }
+  .aside .tag{display:block;font:600 .64rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:.7em}
+  .aside p{margin:0;color:var(--ink-2)}
+
+  .def{
+    max-width:880px;margin:2em auto;padding:1.7em 1.9em;border-radius:18px;
+    background:var(--ink);color:var(--paper);
+    font:italic 480 clamp(1.15rem,2.2vw,1.44rem)/1.62 var(--disp);letter-spacing:.002em;
+    box-shadow:0 30px 60px -34px rgba(40,28,10,.6);
+  }
+  .def b{font-weight:640;color:#F0BFA8}
+  .def p{margin:0}
+
+  /* ---------- diagrams ---------- */
+  figure.dgm{
+    max-width:960px;margin:2.1em auto;padding:1.6em 1.4em;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;overflow-x:auto;
+    box-shadow:0 22px 44px -36px rgba(70,52,22,.6);
+  }
+  pre.mermaid{
+    margin:0;display:grid;place-items:center;
+    font:400 .8rem/1.7 var(--mono);color:var(--ink-3);white-space:pre;text-align:left;
+  }
+  pre.mermaid.ready{white-space:normal}
+  pre.mermaid svg{max-width:100%;height:auto}
+  figcaption.dgmcap{
+    margin-top:1em;text-align:center;font:500 .66rem var(--mono);letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-3);
+  }
+
+  /* ---------- interlude ---------- */
+  .inter{
+    border-top:3px double var(--line);border-bottom:3px double var(--line);
+    background:linear-gradient(180deg,var(--paper-2),var(--paper));
+    padding:clamp(48px,7vh,76px) 0;scroll-margin-top:28px;
+  }
+  .inter h2{text-align:center}
+  .inter .t{text-align:center;margin-bottom:.4em}
+
+  /* ---------- duel (avant / après) ---------- */
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:1000px;margin:2.2em auto}
+  .panel{border:1px solid var(--line);border-radius:16px;padding:1.5em 1.6em;background:var(--card)}
+  .panel .ph{font:600 .66rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3);margin:0 0 .9em}
+  .panel .phrase{margin:0;font:italic 500 1.16rem/1.6 var(--disp)}
+  .panel .sous{margin:1em 0 0;font:400 .74rem/1.6 var(--mono);color:var(--ink-3)}
+  .panel.apres{border-top:4px solid var(--verm);background:#FDF9EE}
+  .panel.apres .ph{color:var(--verm-deep)}
+  .panel.apres .sous b{color:var(--verm-deep);font-weight:600}
+  @media(max-width:780px){.duel{grid-template-columns:1fr}}
+
+  /* ---------- glossaire ---------- */
+  .gl{columns:2;column-gap:44px;max-width:1000px;margin:2.1em auto;padding:0;list-style:none}
+  .gl .entry{break-inside:avoid;margin:0 0 1.1em;padding:.2em 0 1em;border-bottom:1px dashed var(--line)}
+  .gl dt{font:600 1.05rem/1.4 var(--disp);letter-spacing:-.005em}
+  .gl dd{margin:.25em 0 0;color:var(--ink-2);font-size:.97rem}
+  @media(max-width:820px){.gl{columns:1}}
+
+  /* ---------- sources ---------- */
+  .src{max-width:76ch;margin:1.6em auto}
+  .src li{margin:.7em 0}
+  .src .names b{color:var(--verm-deep);font-weight:640}
+
+  /* ---------- footer ---------- */
+  footer.fin{border-top:2.5px solid var(--ink);margin-top:clamp(70px,10vh,110px);padding:46px 0 72px;text-align:center}
+  .fin .qed{font:900 2.3rem/1 var(--disp);color:var(--verm)}
+  .fin p{margin:1em 0 0;font:400 .74rem/1.8 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  .fin a{color:var(--verm-deep);text-decoration:none;border-bottom:1px solid currentColor}
+
+  /* ---------- reveal ---------- */
+  .rv{opacity:0;translate:0 20px;transition:opacity .75s ease,translate .75s ease}
+  .rv.on{opacity:1;translate:0 0}
+  @media(prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .rv{opacity:1;translate:0 0;transition:none}
+    .som a,.tbl tbody tr,.rail a span{transition:none}
+  }
+
+  @media(max-width:780px){
+    .notes{grid-template-columns:1fr}
+    .som{grid-template-columns:1fr;padding:1.2em 1.4em}
+    .chap-head{flex-direction:column;gap:10px}
+    .hero-qed{top:70px}
+  }
+
+  @media print{
+    .progress,.rail,.hero-qed{display:none}
+    body::before{display:none}
+    .rv{opacity:1;translate:0 0}
+    .chap{break-inside:avoid-page}
+    .dgm,.tape,.aside,.def,.duel{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+
+<nav class="rail" aria-label="Sommaire de page">
+  <a href="#sec0"><span>0</span><i>C'est quoi, Lean ?</i></a>
+  <a href="#q1"><span>1</span><i>Le problème coûteux</i></a>
+  <a href="#q2"><span>2</span><i>Pourquoi pas les tests ?</i></a>
+  <a href="#q3"><span>3</span><i>La propriété prouvable</i></a>
+  <a href="#q4"><span>4</span><i>Le monde extérieur</i></a>
+  <a href="#q5"><span>5</span><i>Le coût</i></a>
+  <a href="#q6"><span>6</span><i>La valeur</i></a>
+  <a href="#q7"><span>7</span><i>Effect Lean</i></a>
+  <a href="#glossaire"><span>G</span><i>Glossaire</i></a>
+  <a href="#sources"><span>S</span><i>Sources</i></a>
+</nav>
+
+<header class="hero wrap">
+  <div class="masthead">
+    <span><b>Effect Lean</b> · Dossier pédagogique</span>
+    <span>Questions &amp; réponses · Sept étapes</span>
+  </div>
+  <div class="hero-qed" aria-hidden="true">∎</div>
+  <h1>Effect Lean,<br><em>expliqué de zéro</em></h1>
+  <p class="standfirst t">Un parcours en sept questions pour comprendre ce qu'est Lean, ce qu'est une preuve formelle, et ce que l'outil Effect Lean apporte — en partant d'un exemple concret, jamais du jargon.</p>
+  <ul class="chips">
+    <li class="chip"><b>7</b>&nbsp;questions progressives</li>
+    <li class="chip"><b>0</b>&nbsp;prérequis supposé</li>
+    <li class="chip"><b>1</b>&nbsp;exemple fil rouge — un service de paiements</li>
+  </ul>
+  <div class="notes">
+    <div class="note">
+      <span class="lab">Pour qui ?</span>
+      <p>Quelqu'un qui ne sait pas ce qu'est Lean, ni ce qu'est une preuve formelle.</p>
+    </div>
+    <div class="note">
+      <span class="lab">Méthode</span>
+      <p>On répond aux 7 questions dans l'ordre. Chaque réponse part d'un exemple concret (un service de paiements), jamais de jargon.</p>
+    </div>
+  </div>
+  <nav class="som rv" aria-label="Sommaire">
+    <a href="#sec0"><span class="slt">Avant tout : c'est quoi, Lean ?</span></a>
+    <a href="#q1"><span class="slt">Quel problème réel coûte cher au client ?</span></a>
+    <a href="#q2"><span class="slt">Pourquoi tests, types et DB ne suffisent-ils pas ?</span></a>
+    <a href="#q3"><span class="slt">Quelle propriété peut réellement être prouvée ?</span></a>
+    <a href="#q4"><span class="slt">Quelle partie dépend du monde extérieur ?</span></a>
+    <a href="#q5"><span class="slt">Combien coûte la formalisation ?</span></a>
+    <a href="#q6"><span class="slt">Quelle valeur apporte la preuve ?</span></a>
+    <a href="#q7"><span class="slt">Alors seulement : Effect Lean</span></a>
+    <a href="#glossaire"><span class="slt">Petit glossaire</span></a>
+    <a href="#sources"><span class="slt">Sources</span></a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ══════════════════ 0. LEAN ══════════════════ -->
+<section class="chap" id="sec0" aria-labelledby="h-sec0">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">0</div>
+      <div>
+        <p class="kicker">Préambule</p>
+        <h2 id="h-sec0">Avant tout : c'est quoi, Lean&nbsp;?</h2>
+      </div>
+    </header>
+
+    <p class="lead-maths rv">Lean est une <b>calculatrice à démonstrations mathématiques</b>.</p>
+
+    <div class="t rv">
+      <p>Vous connaissez une calculatrice&nbsp;: vous tapez <code>12 × 34</code>, elle répond <code>408</code>, et elle ne se trompe <em>jamais</em> sur une multiplication. Lean fait la même chose, mais avec des raisonnements&nbsp;:</p>
+      <ol class="marche">
+        <li>Vous lui écrivez un énoncé&nbsp;: <em>«&nbsp;le total du registre ne change jamais après un transfert&nbsp;»</em>.</li>
+        <li>Vous lui écrivez la démonstration, pas à pas.</li>
+        <li>Lean vérifie <strong>chaque pas</strong>, avec une patience et une précision inhumaines.</li>
+      </ol>
+      <ul>
+        <li>Si un pas est faux → Lean rejette. Pas de «&nbsp;ça marche à peu près&nbsp;».</li>
+        <li>Si Lean accepte → la propriété est vraie <strong>pour toujours, dans tous les cas</strong>, aussi sûre que <code>12 × 34 = 408</code>.</li>
+      </ul>
+      <p>On appelle ça une <strong>preuve formelle</strong>&nbsp;: une démonstration vérifiée par une machine, pas par un humain fatigable.</p>
+    </div>
+
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : l'énoncé est démontré pas à pas, Lean rejette un pas douteux ou garantit la propriété pour tous les cas">
+      <pre class="mermaid">
+flowchart LR
+    A["Vous écrivez<br/>l'énoncé à garantir"] --> B["Vous (ou un outil)<br/>écrivez la démonstration"]
+    B --> C{"Lean vérifie<br/>chaque pas"}
+    C -- "un pas douteux" --> D["❌ Rejeté.<br/>Vous corrigez."]
+    C -- "tout est exact" --> E["✅ Garantie mathématique,<br/>pour TOUS les cas."]
+      </pre>
+    </figure>
+
+    <div class="t rv">
+      <p>Un logiciel qui <em>utilise</em> Lean s'appelle un <strong>assistant de preuve</strong>. Il existe d'autres assistants (Coq, Isabelle), mais le principe est le même&nbsp;: le mathématicien propose, la machine dispose.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ INTERLUDE : LA CHAÎNE ══════════════════ -->
+<section class="inter" id="chaine" aria-labelledby="h-chaine">
+  <div class="wrap">
+    <h2 id="h-chaine" class="rv">La chaîne des 7 questions</h2>
+    <div class="t rv"><p>Chaque question prépare la suivante. On ne parle d'Effect Lean qu'à la toute fin.</p></div>
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : la chaîne des sept questions, de la première à la dernière">
+      <pre class="mermaid">
+flowchart TD
+    Q1["1. Quel problème réel<br/>coûte cher au client ?"] --> Q2["2. Pourquoi tests / types / DB<br/>ne suffisent-ils pas ?"]
+    Q2 --> Q3["3. Quelle propriété peut<br/>vraiment être prouvée ?"]
+    Q3 --> Q4["4. Quelle partie dépend<br/>du monde extérieur ?"]
+    Q4 --> Q5["5. Combien coûte<br/>la formalisation ?"]
+    Q5 --> Q6["6. Quelle valeur apporte<br/>la preuve ?"]
+    Q6 --> Q7["7. Alors seulement :<br/>Effect Lean"]
+      </pre>
+    </figure>
+  </div>
+</section>
+
+<!-- ══════════════════ 1 ══════════════════ -->
+<section class="chap" id="q1" aria-labelledby="h-q1">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">1</div>
+      <div>
+        <p class="kicker">Question 1 · sur 7</p>
+        <h2 id="h-q1">Quel problème réel coûte cher au client&nbsp;?</h2>
+      </div>
+    </header>
+
+    <h3 class="rv">L'exemple qui coûte</h3>
+    <div class="t rv">
+      <p>Imaginez un service de paiements en ligne. Un client clique «&nbsp;Payer 100&nbsp;€&nbsp;». À cause d'un réseau capricieux, sa demande est envoyée <strong>deux fois</strong>. Si le service est mal protégé&nbsp;:</p>
+      <ul>
+        <li>le client est débité <strong>200&nbsp;€</strong>,</li>
+        <li>le support reçoit un appel furieux,</li>
+        <li>le remboursement, les frais de litige, la perte de confiance suivent.</li>
+      </ul>
+      <p>Ce bug n'a <strong>rien à voir</strong> avec un plantage. Le programme «&nbsp;marche&nbsp;». Tous les contrôles locaux passent. L'argent, lui, est parti deux fois. C'est ça, une <strong>violation d'invariant métier</strong>&nbsp;: une règle que le métier impose (<em>«&nbsp;un paiement ne peut jamais être encaissé deux fois&nbsp;»</em>) que la machine a enfreinte.</p>
+    </div>
+
+    <h3 class="rv">Pourquoi c'est cher</h3>
+    <div class="tblwrap rv">
+      <table class="tbl">
+        <thead>
+          <tr><th scope="col">Type d'incident</th><th scope="col">Coût typique</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Bug d'affichage</td><td>réputation, gênant</td></tr>
+          <tr><td>Crash temporaire</td><td>indisponibilité, pénible</td></tr>
+          <tr><td><strong>Violation d'invariant (argent, permission)</strong></td><td><strong>remboursements, litiges, audit du régulateur, confiance perdue</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="t rv">
+      <p>Ce sont les incidents les plus chers et les plus difficiles à voir venir, parce qu'ils se produisent précisément sur des chemins où <em>tout le reste fonctionnait</em>.</p>
+    </div>
+
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : une requête envoyée deux fois, neutralisée si l'invariant est protégé, double débit sinon">
+      <pre class="mermaid">
+flowchart LR
+    A["Réseau capricieux"] --> B["Requête envoyée 2 fois"]
+    B --> C{"Le service protège-t-il<br/>l'invariant ?"}
+    C -- "non" --> D["💸 Double débit<br/>+ litige + régulateur"]
+    C -- "oui (prouvé)" --> E["Deuxième requête<br/>reconnue et neutralisée"]
+      </pre>
+    </figure>
+
+    <aside class="aside rv">
+      <span class="tag">Ce que disent les spécialistes</span>
+      <p><strong>Boehm</strong> (ingénierie logicielle, cost models)&nbsp;: le coût d'un incident = sa probabilité × son impact. On doit donc concentrer l'effort de vérification sur le petit nombre de propriétés dont l'échec est le plus cher — pas sur tout le code. <strong>Neumann</strong>, qui a documenté 40 ans de pannes informatiques (RISKS), montre que les systèmes échouent le plus souvent <em>malgré</em> de bonnes pratiques&nbsp;: le problème visé est réel et permanent.</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════════════ 2 ══════════════════ -->
+<section class="chap" id="q2" aria-labelledby="h-q2">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">2</div>
+      <div>
+        <p class="kicker">Question 2 · sur 7</p>
+        <h2 id="h-q2">Pourquoi les tests, les types et les contraintes DB ne suffisent-ils pas&nbsp;?</h2>
+      </div>
+    </header>
+
+    <div class="t rv"><p>Chaque outil existant est utile. Aucun ne peut dire <strong>«&nbsp;pour TOUS les cas&nbsp;»</strong>. Regardons-les un par un avec notre exemple.</p></div>
+
+    <h3 class="rv">Les types&nbsp;: vérifient la <em>forme</em>, pas le <em>métier</em></h3>
+    <div class="t rv">
+      <p>Un type dit&nbsp;: <em>«&nbsp;cette variable est bien un montant, ce nombre est bien un identifiant&nbsp;»</em>. C'est un contrôle de <strong>forme</strong>. Il ne peut pas dire&nbsp;: <em>«&nbsp;après cette opération, aucun compte n'est négatif&nbsp;»</em>. C'est une règle <strong>métier</strong>, hors de portée des types.</p>
+    </div>
+
+    <h3 class="rv">Les tests&nbsp;: un échantillon, jamais la totalité</h3>
+    <div class="tape rv"><pre>Test 1 : payer 100 € une fois       → ✅ débité 100 €
+Test 2 : payer 100 € deux fois      → ✅ débité 100 € seulement
+Test 3 : payer pendant une coupure  → ✅ pas de double débit
+... 1000 tests ...</pre></div>
+    <div class="t rv">
+      <p>Mille tests verts ne prouvent pas que le cas n°1001 est bon. Un test <strong>goûte une cuillère de soupe</strong>&nbsp;; il ne garantit pas toute la marmite. Dijkstra (pionnier de l'informatique fondamentale) l'a formulé une fois pour toutes&nbsp;:</p>
+    </div>
+    <blockquote class="cite rv">
+      <p>«&nbsp;Tester montre la <em>présence</em> de bugs, jamais leur <em>absence</em>.&nbsp;»</p>
+    </blockquote>
+
+    <h3 class="rv">Les contraintes en base de données&nbsp;: un périmètre trop petit</h3>
+    <div class="t rv">
+      <p>Une contrainte DB vérifie <strong>une ligne, une transaction</strong>. Mais notre invariant vit dans une danse à trois&nbsp;:</p>
+    </div>
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : le service échange avec la passerelle de paiement et la base de données, le double débit naît entre les trois">
+      <pre class="mermaid">
+flowchart LR
+    S["Service<br/>(votre code)"] <--> G["Passerelle de paiement<br/>(sur Internet)"]
+    S <--> D["Base de données"]
+    D -.->|"résultat vu après coup"| S
+    G -.->|"réponse perdue, retry"| S
+      </pre>
+    </figure>
+    <div class="t rv">
+      <p>Le double débit naît <strong>entre</strong> ces boîtes&nbsp;: réponse perdue, nouvelle tentative, chrono qui déborde. Aucune contrainte DB ne couvre cette chorégraphie complète.</p>
+    </div>
+
+    <h3 class="rv">Le tableau de la lacune</h3>
+    <div class="tblwrap rv">
+      <table class="tbl">
+        <thead>
+          <tr><th scope="col">Outil</th><th scope="col">Ce qu'il garantit</th><th scope="col">Ce qui lui échappe</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Types / <code>Effect&lt;A, E, R&gt;</code></td><td>la forme des valeurs, les canaux d'erreurs</td><td>conservation de l'argent, idempotence</td></tr>
+          <tr><td>Tests (y compris aléatoires)</td><td>des <strong>échantillons</strong> conformes</td><td><strong>tous</strong> les cas possibles</td></tr>
+          <tr><td>Contraintes DB</td><td>invariant local à une transaction</td><td>la danse service + passerelle + retries</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="t rv">
+      <p>Il manque un outil qui dise&nbsp;: <em>«&nbsp;pour <strong>toute</strong> exécution possible, y compris celles à quoi personne n'a pensé, la règle tient.&nbsp;»</em> C'est exactement ce qu'une preuve formelle apporte.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 3 ══════════════════ -->
+<section class="chap" id="q3" aria-labelledby="h-q3">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">3</div>
+      <div>
+        <p class="kicker">Question 3 · sur 7</p>
+        <h2 id="h-q3">Quelle propriété peut réellement être prouvée&nbsp;?</h2>
+      </div>
+    </header>
+
+    <div class="t rv">
+      <p>Pas n'importe quoi. Les propriétés prouvables ont une forme précise&nbsp;: <strong>«&nbsp;dans tous les états atteignables, une règle tient&nbsp;»</strong>. Voici les familles qui marchent (exemples tirés du PRD, §33)&nbsp;:</p>
+    </div>
+    <div class="tape rv"><pre>Précondition      le montant est > 0 avant toute opération
+Postcondition     si succès → le reçu porte bien l'identifiant du paiement
+Invariant d'état  dans tout état atteignable : balance ≥ 0
+Idempotence       même demande + même clé → même résultat observable
+Conservation      un transfert réussi → le total du registre est inchangé
+Autorisation      toute opération sensible réussie → la permission existait</pre></div>
+    <div class="t rv">
+      <p>Ces formes ont été inventées et éprouvées depuis les années 1960&nbsp;: <strong>Hoare</strong> (les triplets «&nbsp;si la condition P est vraie avant, la condition Q est vraie après&nbsp;»), <strong>Floyd</strong> (les invariants de boucle), puis industrialisées par des projets comme <strong>IronFleet</strong> (Microsoft) qui a prouvé des invariants de systèmes distribués réels, et <strong>Dafny</strong> (Microsoft Research) qui a rendu l'écriture de ces propriétés praticable par des ingénieurs ordinaires.</p>
+    </div>
+
+    <h3 class="rv">Ce qu'on NE peut PAS prouver de cette façon (honnêteté obligatoire)</h3>
+    <div class="t rv">
+      <ul>
+        <li>❌ «&nbsp;le réseau ne tombera jamais en panne&nbsp;» — c'est le monde physique&nbsp;;</li>
+        <li>❌ «&nbsp;le service répond en moins de 50&nbsp;ms&nbsp;» — la performance, pas la logique&nbsp;;</li>
+        <li>❌ «&nbsp;la passerelle de paiement se comporte bien&nbsp;» — c'est une boîte noire externe (voir question&nbsp;4).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 4 ══════════════════ -->
+<section class="chap" id="q4" aria-labelledby="h-q4">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">4</div>
+      <div>
+        <p class="kicker">Question 4 · sur 7</p>
+        <h2 id="h-q4">Quelle partie dépend du monde extérieur&nbsp;?</h2>
+      </div>
+    </header>
+
+    <div class="t rv">
+      <p><strong>Tout ce qui franchit une frontière.</strong> Votre preuve porte sur <em>votre</em> code. Mais le code parle à la passerelle de paiement, à la base de données, à l'horloge. On ne peut pas prouver le comportement d'un serveur situé chez Visa.</p>
+    </div>
+
+    <h3 class="rv">La solution&nbsp;: les contrats</h3>
+    <div class="t rv">
+      <p>On fait ce qu'on fait dans la vie&nbsp;: on <strong>écrit le contrat</strong>. Pour la passerelle&nbsp;:</p>
+    </div>
+    <div class="tape rv"><pre>CONTRAT passerelle :
+  « une demande de débit acceptée est comptée exactement une fois »
+  « deux demandes avec la même clé d'idempotence → même résultat »</pre></div>
+    <div class="t rv">
+      <p>La preuve de votre code <strong>s'appuie</strong> sur ce contrat. Et il y a une règle d'or, écrite noir sur blanc dans le PRD (§27)&nbsp;:</p>
+    </div>
+    <p class="verdict rv">«&nbsp;La preuve n'est jamais plus forte que le contrat externe.&nbsp;»</p>
+    <div class="t rv">
+      <p>Si la passerelle viole son contrat, votre preuve ne sauve plus rien — c'est pourquoi chaque rapport de vérification doit <strong>lister les contrats dont il dépend</strong>.</p>
+    </div>
+
+    <h3 class="rv">La chaîne de confiance, en clair</h3>
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : la preuve vérifiée par le kernel Lean dépend de contrats externes, reliés au programme réel par des tests différentiels">
+      <pre class="mermaid">
+flowchart TD
+    subgraph VERIFIE["✅ Vérifié par le kernel Lean (machine)"]
+        P["La preuve : la propriété tient<br/>SUR LE MODÈLE du programme"]
+    end
+    subgraph CONTRAT["🤝 Contrats (monde extérieur)"]
+        G["Passerelle de paiement"]
+        DB["Base de données"]
+    end
+    P -- "dépend de" --> CONTRAT
+    subgraph PONT["🔗 Le pont entre modèle et réalité"]
+        T["Tests différentiels :<br/>on compare le modèle au vrai runtime,<br/>sur des milliers de cas"]
+    end
+    VERIFIE --- PONT --- CONTRAT
+      </pre>
+    </figure>
+    <div class="t rv">
+      <p>Le point clé, toujours&nbsp;: la preuve dit <em>«&nbsp;la propriété tient sur le <strong>modèle</strong> du programme&nbsp;»</em>. Le lien entre le modèle et le programme réel est assuré par (1) des contrats explicites et (2) une batterie de tests différentiels qui vérifient que le modèle se comporte comme le vrai runtime. Ce pont est une <em>exigence produit à part entière</em> (PRD §28-29), pas un détail caché.</p>
+    </div>
+
+    <aside class="aside rv">
+      <span class="tag">Ce que disent les spécialistes</span>
+      <p><strong>Appel</strong> (Princeton, <em>foundational proof-carrying code</em>)&nbsp;: on ne fait confiance qu'à deux choses — le noyau vérificateur de Lean, et la sémantique qu'on a <em>énoncée</em>&nbsp;; l'outil de traduction, lui, n'a pas besoin d'être cru sur parole. <strong>Parnas</strong>&nbsp;: chaque hypothèse doit être écrite, pour que la preuve survive aux changements d'implémentation.</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════════════ 5 ══════════════════ -->
+<section class="chap" id="q5" aria-labelledby="h-q5">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">5</div>
+      <div>
+        <p class="kicker">Question 5 · sur 7</p>
+        <h2 id="h-q5">Combien coûte la formalisation&nbsp;?</h2>
+      </div>
+    </header>
+
+    <div class="t rv"><p>Soyons francs avec des chiffres publiés&nbsp;:</p></div>
+    <div class="tblwrap rv">
+      <table class="tbl">
+        <thead>
+          <tr><th scope="col">Projet</th><th scope="col">Ce qui a été prouvé</th><th scope="col">Coût annoncé</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>seL4</strong> (noyau de système d'exploitation)</td><td>le noyau ENTIER, de bout en bout</td><td>≈ <strong>20 personnes × 20 ans</strong> — le plafond extrême</td></tr>
+          <tr><td><strong>IronFleet</strong> (Microsoft)</td><td>les invariants de systèmes distribués réels</td><td>≈ <strong>3 personnes-années</strong> — le range praticable</td></tr>
+          <tr><td><strong>Coin critique</strong> (ex. division flottante chez Intel, Harrison)</td><td><strong>une seule</strong> propriété vitale</td><td>quelques mois-personnes</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="t rv">
+      <p>La leçon de ces trois points&nbsp;: <strong>le coût dépend du périmètre, et le périmètre est un choix.</strong> Prouver <em>tout</em> est hors de prix. Prouver <em>le coin critique</em> est abordable. C'est exactement la stratégie d'Intel&nbsp;: prouver l'algorithme de division (là où un bug coûte des millions), et laisser le reste aux tests classiques.</p>
+    </div>
+
+    <h3 class="rv">Les trois coûts d'Effect Lean (PRD §60)</h3>
+    <div class="t rv">
+      <ol class="marche">
+        <li><strong>Coût par invariant vérifié</strong>&nbsp;: combien d'heures d'ingénieur pour prouver une règle&nbsp;? La métrique économique centrale du produit.</li>
+        <li><strong>Coût de maintenance des preuves</strong>&nbsp;: à chaque modification du code, la preuve doit être re-vérifiée. C'est le coût récurrent, souvent le plus lourd.</li>
+        <li><strong>Friction de livraison</strong>&nbsp;: la vérification ne doit pas ralentir l'équipe (délais, CI). Mesurée avant/après.</li>
+      </ol>
+    </div>
+
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : les trois composantes du coût de la preuve et ce qui les minimise ou les mesure">
+      <pre class="mermaid">
+flowchart LR
+    A["Coût total de la preuve"] --> B["Coût initial<br/>(écrire spec + preuve)"]
+    A --> C["Coût récurrent<br/>(maintenance à chaque refacto)"]
+    A --> D["Friction équipe<br/>(CI, délais)"]
+    B -.->|"minimisé par"| E["Périmètre limité :<br/>les invariants chers (Q1)"]
+    C -.->|"minimisé par"| F["Automatisation + CI"]
+    D -.->|"mesuré par"| G["KPIs §60.6"]
+      </pre>
+    </figure>
+  </div>
+</section>
+
+<!-- ══════════════════ 6 ══════════════════ -->
+<section class="chap" id="q6" aria-labelledby="h-q6">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">6</div>
+      <div>
+        <p class="kicker">Question 6 · sur 7</p>
+        <h2 id="h-q6">Quelle valeur apporte la preuve&nbsp;?</h2>
+      </div>
+    </header>
+
+    <div class="t rv"><p>Reformulons&nbsp;: <em>pourquoi payer ce prix&nbsp;?</em> Quatre apports concrets.</p></div>
+
+    <h3 class="rv">1. L'élimination d'une classe entière d'incidents</h3>
+    <div class="t rv">
+      <p>Le test dit «&nbsp;ce cas marche&nbsp;». La preuve dit «&nbsp;<strong>aucun</strong> cas ne peut casser la règle&nbsp;». Vous ne cherchez plus des aiguilles dans une botte de foin&nbsp;: vous avez prouvé qu'il n'y a <strong>pas d'aiguille</strong>.</p>
+    </div>
+
+    <h3 class="rv">2. Une garantie vérifiée par une machine, pas par un fournisseur</h3>
+    <div class="t rv"><p>Distinction capitale (PRD §57)&nbsp;:</p></div>
+    <div class="tape rv"><pre>« Effect Lean vous dit : vérifié »   = la parole d'un outil (un humain a pu se tromper)
+« Le kernel Lean a vérifié le théorème » = la machine a vérifié chaque pas</pre></div>
+    <div class="t rv">
+      <p>La seconde ne dépend pas de la bonne foi de qui que ce soit. C'est la différence entre «&nbsp;faites-moi confiance&nbsp;» et «&nbsp;voici le calcul, refaites-le&nbsp;».</p>
+    </div>
+
+    <h3 class="rv">3. Un bouclier contre les régressions</h3>
+    <div class="t rv">
+      <p>La preuve vit dans votre CI. À chaque commit, Lean re-vérifie. Si un développeur modifie le code et casse l'invariant <em>sans le savoir</em>, la CI devient rouge <strong>avant</strong> la production. L'invariant devient <strong>indestructible</strong> par accident.</p>
+    </div>
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : la CI relance Lean à chaque commit, fusion bloquée si la preuve casse, avant la production">
+      <pre class="mermaid">
+flowchart LR
+    A["Commit du dev"] --> B["CI relance<br/>Lean"]
+    B --> C{"Preuve<br/>toujours valide ?"}
+    C -- "oui" --> D["✅ Merge"]
+    C -- "non" --> E["🛑 Bloqué AVANT prod.<br/>L'invariant a protégé le client."]
+      </pre>
+    </figure>
+
+    <h3 class="rv">4. Un dossier d'audit</h3>
+    <div class="t rv"><p>Le rapport de vérification (PRD §58) ressemble à&nbsp;:</p></div>
+    <div class="tape rv"><pre>Invariant :   Idempotence du paiement
+Statut :      PROUVÉ
+Source :      src/payment.ts:31-67
+Preuve :      Proof/PaymentIdempotency.lean
+Hypothèses :  Contrat passerelle v2, Contrat DB v1</pre></div>
+    <div class="t rv">
+      <p>Pour un client régulé (finance, santé, avionique — cf. DO-333 en aéronautique), ce dossier vaut de l'or&nbsp;: c'est de l'évidence traçable, pas une déclaration sur l'honneur.</p>
+    </div>
+
+    <h3 class="rv">La formule honnête</h3>
+    <div class="tape formula rv"><pre>Valeur ≈ P(violation) × coût(violation)   ← les incidents évités (Q1)
+       + valeur d'audit                    ← les régulateurs rassurés
+       + vélocité                          ← refactos sans peur</pre></div>
+    <div class="t rv">
+      <p>Positive <strong>uniquement</strong> sur les quelques invariants à fort enjeu. Sur le reste du code, les tests restent le bon outil.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 7 ══════════════════ -->
+<section class="chap" id="q7" aria-labelledby="h-q7">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">7</div>
+      <div>
+        <p class="kicker">Question 7 · sur 7 · la destination</p>
+        <h2 id="h-q7">Alors seulement&nbsp;: Effect Lean</h2>
+      </div>
+    </header>
+
+    <div class="t rv">
+      <p>Maintenant, tout s'assemble. <strong>Effect Lean n'est pas «&nbsp;prouver que les programmes TypeScript sont corrects&nbsp;».</strong> C'est une machine ciblée qui délivre exactement la valeur de la question&nbsp;6, au coût de la question&nbsp;5, sur les propriétés de la question&nbsp;3.</p>
+    </div>
+
+    <h3 class="rv">Ce qu'est Effect Lean, en une phrase</h3>
+    <div class="def rv">
+      <p>Un outil qui <strong>lit votre code TypeScript/Effect</strong>, en extrait un <strong>modèle mathématique</strong>, le traduit en <strong>Lean</strong>, et permet de <strong>prouver</strong> que vos règles métier critiques tiennent dans <strong>tous les cas</strong> — sans réécrire votre application.</p>
+    </div>
+
+    <h3 class="rv">Le pipeline, étape par étape</h3>
+    <figure class="dgm rv" role="figure" aria-label="Diagramme : du code TypeScript + Effect vers l'extracteur, l'Effect IR, la traduction Lean, les théorèmes, le kernel, le rapport de vérification">
+      <pre class="mermaid">
+flowchart TD
+    A["📝 Votre application<br/>TypeScript + Effect<br/>(elle reste exactement où elle est)"] --> B["🤖 Extracteur<br/>(robot traducteur)"]
+    B --> C["📋 Effect IR<br/>(une représentation intermédiaire : le programme<br/>réécrit dans une forme simple et régulière)"]
+    C --> D["🧮 Traduction vers Lean<br/>(le modèle devient du Lean)"]
+    D --> E["📐 Vos règles métier<br/>écrites comme des théorèmes"]
+    E --> F{"✅ Le kernel Lean<br/>vérifie chaque preuve"}
+    F --> G["📄 Rapport de vérification<br/>(statut, hypothèses, contrats, source)"]
+      </pre>
+    </figure>
+    <div class="t rv">
+      <p>Pourquoi c'est réaliste&nbsp;:</p>
+      <ul>
+        <li><strong>Effect</strong> (la bibliothèque que vous utilisez déjà) structure le code en services, erreurs typées, dépendances explicites — cette structure rend le modèle extractible. On ne part pas du JavaScript arbitraire, on part d'un code déjà discipliné.</li>
+        <li><strong>Le chemin a déjà été frayé</strong>&nbsp;: le projet Aeneas (Inria) fait exactement cette traduction pour Rust (code Rust → IR → Lean). Effect Lean transpose ce blueprint à TypeScript/Effect.</li>
+        <li><strong>Le noyau de confiance est minuscule</strong>&nbsp;: la garantie finale ne repose que sur le kernel de Lean (quelques milliers de lignes auditables), pas sur l'extracteur, pas sur un humain.</li>
+      </ul>
+    </div>
+
+    <h3 class="rv">Ce qu'Effect Lean n'est PAS</h3>
+    <div class="tblwrap rv">
+      <table class="tbl">
+        <thead>
+          <tr><th scope="col">❌ Non-goal</th><th scope="col">Pourquoi</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Prouver que <em>tout</em> votre code est correct</td><td>hors de prix (Q5), sans valeur ajoutée (Q1)</td></tr>
+          <tr><td>Remplacer les tests</td><td>les tests valident le pont modèle↔réalité (Q4)&nbsp;; les deux sont complémentaires</td></tr>
+          <tr><td>Remplacer les types</td><td>les types éliminent des classes d'erreurs <em>avant</em> même la preuve</td></tr>
+          <tr><td>Garantir le comportement des services externes</td><td>impossible&nbsp;; on les encadre par des contrats (Q4)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="rv">La promesse finale, en une image</h3>
+    <div class="duel rv">
+      <div class="panel avant">
+        <p class="ph">Avant</p>
+        <p class="phrase">«&nbsp;On a testé 1000 cas de double-paiement&nbsp;: aucun double débit détecté.&nbsp;»</p>
+        <p class="sous">(un échantillon)</p>
+      </div>
+      <div class="panel apres">
+        <p class="ph">Après — avec Effect Lean ∎</p>
+        <p class="phrase">«&nbsp;Pour TOUTE exécution possible, un identifiant de paiement ne peut JAMAIS produire deux débits réussis. Preuve vérifiée par le kernel Lean.&nbsp;»</p>
+        <p class="sous"><b>(une garantie, re-vérifiée à chaque commit)</b></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ GLOSSAIRE ══════════════════ -->
+<section class="chap" id="glossaire" aria-labelledby="h-gl">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">G</div>
+      <div>
+        <p class="kicker">Annexe</p>
+        <h2 id="h-gl">Petit glossaire</h2>
+      </div>
+    </header>
+    <dl class="gl rv">
+      <div class="entry"><dt>Preuve formelle</dt><dd>démonstration mathématique vérifiée pas à pas par une machine</dd></div>
+      <div class="entry"><dt>Lean</dt><dd>la «&nbsp;calculatrice à démonstrations&nbsp;» qui vérifie ces preuves</dd></div>
+      <div class="entry"><dt>Kernel (de Lean)</dt><dd>le petit cœur de Lean qui fait la vérification finale&nbsp;; c'est lui qu'on croit</dd></div>
+      <div class="entry"><dt>Assistant de preuve</dt><dd>logiciel (Lean, Coq, Isabelle…) dans lequel on écrit et vérifie des preuves</dd></div>
+      <div class="entry"><dt>Invariant</dt><dd>une règle qui doit être vraie dans tous les états (ex.&nbsp;: balance ≥ 0)</dd></div>
+      <div class="entry"><dt>Idempotence</dt><dd>refaire la même opération deux fois = même effet qu'une fois</dd></div>
+      <div class="entry"><dt>Extraction</dt><dd>la traduction automatique du code source vers le modèle mathématique</dd></div>
+      <div class="entry"><dt>IR (Intermediate Representation)</dt><dd>forme intermédiaire simplifiée du programme, entre la source et Lean</dd></div>
+      <div class="entry"><dt>Contrat externe</dt><dd>comportement promis par un service extérieur (passerelle, DB) sur lequel la preuve s'appuie</dd></div>
+      <div class="entry"><dt>TCB (Trusted Computing Base)</dt><dd>la (petite) liste de ce en quoi on doit croire pour que la garantie tienne</dd></div>
+      <div class="entry"><dt>CI</dt><dd>l'intégration continue&nbsp;: les vérifications automatiques lancées à chaque commit</dd></div>
+      <div class="entry"><dt>PBT (Property-Based Testing)</dt><dd>tests qui génèrent des milliers de cas aléatoires pour vérifier une propriété</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ══════════════════ SOURCES ══════════════════ -->
+<section class="chap" id="sources" aria-labelledby="h-src">
+  <div class="wrap">
+    <header class="chap-head rv">
+      <div class="chap-num" aria-hidden="true">S</div>
+      <div>
+        <p class="kicker">Références</p>
+        <h2 id="h-src">Sources</h2>
+      </div>
+    </header>
+    <div class="src t rv">
+      <ul>
+        <li><strong>PRD Effect Lean</strong> (ce dépôt)&nbsp;: §4.1 (le problème), §27-29 (contrats et frontière de confiance), §33 (catégories de propriétés), §57-58 (TCB et rapport), §60-61 (KPIs et valeur).</li>
+        <li class="names"><strong>Roster <code>.agents/</code></strong>&nbsp;: <b>Boehm</b> (097, économie des coûts), <b>Neumann</b> (094, taxonomie des pannes), <b>Hoare</b> (054) / <b>Floyd</b> (055) / <b>Dijkstra</b> (056, fondements des preuves de programmes), <b>Lamport</b> (058, invariants d'états), <b>Leino</b> (059, Dafny), <b>Hawblitzel</b> (049, IronFleet), <b>Charguéraud</b> (044, sémantique de JavaScript), <b>Parnas</b> (098, hypothèses documentées), <b>Klein</b> (040, seL4), <b>Leroy</b> (036, CompCert), <b>Harrison</b> (026, vérification chez Intel), <b>Son Ho</b> (046, blueprint Aeneas), <b>Arnaldi</b> (080, le modèle Effect), <b>Appel</b> (037, chaîne de confiance), <b>Cofer</b> (093, DO-333), <b>Hughes</b> (085, taxonomie des propriétés testables).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="fin">
+  <div class="qed" aria-hidden="true">∎</div>
+  <p>QA.md → QA.html · Effect Lean, expliqué de zéro · <a href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Revenir en haut</a></p>
+</footer>
+
+<script type="module">
+  // ---------- mermaid ----------
+  try {
+    const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      securityLevel: 'loose',
+      fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
+      themeVariables: {
+        background: 'transparent',
+        fontSize: '13.5px',
+        primaryColor: '#FBF6EA',
+        primaryTextColor: '#241D12',
+        primaryBorderColor: '#B9A781',
+        secondaryColor: '#F1E7CE',
+        secondaryTextColor: '#241D12',
+        secondaryBorderColor: '#B9A781',
+        tertiaryColor: '#F6F0DF',
+        tertiaryTextColor: '#241D12',
+        tertiaryBorderColor: '#C9B892',
+        lineColor: '#93835F',
+        textColor: '#241D12',
+        edgeLabelBackground: '#F6F1E6',
+        clusterBkg: '#F1E8D2',
+        clusterBorder: '#CDBB93',
+        titleColor: '#8C2E1C'
+      },
+      flowchart: { curve: 'basis', padding: 14, nodeSpacing: 48, rankSpacing: 56, htmlLabels: true }
+    });
+    await mermaid.run({ querySelector: 'pre.mermaid' });
+  } catch (e) {
+    console.error('mermaid rendering failed, showing raw sources', e);
+  } finally {
+    document.querySelectorAll('pre.mermaid').forEach(el => el.classList.add('ready'));
+  }
+
+  // ---------- reveal on scroll (deterministic rect check, ≤90 nodes) ----------
+  const pending = [...document.querySelectorAll('.rv')];
+  const reveal = () => {
+    const bottom = document.documentElement.clientHeight * 0.97;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const r = pending[i].getBoundingClientRect();
+      if (r.bottom > 0 && r.top < bottom) {
+        pending[i].classList.add('on');
+        pending.splice(i, 1);
+      }
+    }
+    if (!pending.length) {
+      removeEventListener('scroll', onScroll);
+      removeEventListener('resize', onScroll);
+    }
+  };
+  const onScroll = () => reveal();
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll, { passive: true });
+  reveal();
+
+  // ---------- reading progress + rail scrollspy (scroll-based) ----------
+  const bar = document.querySelector('.progress');
+  const links = [...document.querySelectorAll('.rail a')];
+  const targets = links
+    .map(a => ({ a, el: document.getElementById(a.getAttribute('href').slice(1)) }))
+    .filter(t => t.el);
+  const paint = () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+    const probe = h.scrollTop + h.clientHeight * 0.35;
+    let act = targets[0];
+    for (const t of targets) if (t.el.offsetTop <= probe) act = t;
+    links.forEach(a => a.classList.toggle('act', !!act && a === act.a));
+  };
+  document.addEventListener('scroll', paint, { passive: true });
+  addEventListener('resize', paint, { passive: true });
+  paint();
+</script>
+</body>
+</html>

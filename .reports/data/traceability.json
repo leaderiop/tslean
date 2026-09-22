@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-09-22",
+  "scheme": "URS (GXP-URS-*, 06-gxp) -> Design (ARC-*, 02-architecture; API-*, 03-api) -> BDD (BDD-S*, 04-bdd + bdd/features) -> KPI (KPI-*, 05-kpis + data/kpis.json) -> Evidence (EV:* per BDD tag vocabulary; records per 06-gxp section 11)",
+  "rows": [
+    {
+      "urs": "GXP-URS-01",
+      "requirement": "Machine-checked proofs for declared business invariants (conservation, non-negative balances, authorization, idempotency, state transitions, resources).",
+      "ds": ["ARC-C4", "ARC-IR1-IR7", "ARC-L1-L3", "API-LN", "API-TAC", "API-LB-1"],
+      "bdd": ["BDD-S01", "BDD-S02", "BDD-S03", "BDD-S06", "BDD-S07", "BDD-S08", "BDD-S09", "BDD-S10", "BDD-S11", "BDD-S12", "BDD-S13", "BDD-S14", "BDD-S15", "BDD-S16", "BDD-S17", "BDD-S18", "BDD-S19", "BDD-S36"],
+      "kpi": ["KPI-01", "KPI-02", "KPI-13", "KPI-19"],
+      "evidence": "EV:invariant-report; el-report/1 committed per target (el-report schema, API-RP)"
+    },
+    {
+      "urs": "GXP-URS-02",
+      "requirement": "Verify the existing TypeScript/Effect application in place; no rewrite of production code in Lean.",
+      "ds": ["ARC-C1", "ARC-D2", "API-TS", "API-FL"],
+      "bdd": ["BDD-S20", "BDD-S21", "BDD-S22", "BDD-S24"],
+      "kpi": ["KPI-03", "KPI-04"],
+      "evidence": "EV:differential-log; extraction manifest (source revision GXP-RM-01)"
+    },
+    {
+      "urs": "GXP-URS-03",
+      "requirement": "Generated Lean model preserves Effect-domain concepts (deferred effects, resources) at the chosen abstraction level.",
+      "ds": ["ARC-IR1-IR7", "ARC-S4", "ARC-S5", "API-DD-01"],
+      "bdd": ["BDD-S20", "BDD-S22", "BDD-S23"],
+      "kpi": ["KPI-04", "KPI-21"],
+      "evidence": "EV:golden-diff; Fagan-inspected semantic-model review (06-gxp sec 9)"
+    },
+    {
+      "urs": "GXP-URS-04",
+      "requirement": "Verification integrates with ordinary development: Git, PRs, CI, incremental changes, reproducible generation, IDE navigation.",
+      "ds": ["ARC-C5", "ARC-DET1-DET5", "API-CLI", "API-DX", "API-CFG"],
+      "bdd": ["BDD-S23", "BDD-S26", "BDD-S27", "BDD-S30", "BDD-S31", "BDD-S32", "BDD-S33", "BDD-S35"],
+      "kpi": ["KPI-07", "KPI-08", "KPI-09", "KPI-10", "KPI-11", "KPI-12"],
+      "evidence": "EV:gate-log; PR verification comment (PRD §113)"
+    },
+    {
+      "urs": "GXP-URS-05",
+      "requirement": "Measure proof effort, proof maintenance, extraction success, verification time, proof coverage, developer friction.",
+      "ds": ["API-RP", "ARC-C5"],
+      "bdd": ["BDD-S36"],
+      "kpi": ["KPI-03", "KPI-05", "KPI-06", "KPI-07", "KPI-02", "KPI-25"],
+      "evidence": "CI metric artifacts (11 emission points, 05-kpis sec 7); KPI dashboard"
+    },
+    {
+      "urs": "GXP-URS-06",
+      "requirement": "Verification report per target: project, revisions, tool versions, per-invariant status (PROVEN/UNPROVEN/CONDITIONAL/EXCLUDED), source locations, assumptions, external systems.",
+      "ds": ["API-RP", "API-RP-03", "API-RP-05", "API-RP-07", "GXP-RM-07"],
+      "bdd": ["BDD-S24", "BDD-S31", "BDD-S36"],
+      "kpi": ["KPI-20"],
+      "evidence": "el-report/1 schema-validated, git-committed (EV:verification-report)"
+    },
+    {
+      "urs": "GXP-URS-07",
+      "requirement": "Explicit documented trust model separating 'Lean kernel checks theorem' from 'Effect Lean reports verified'.",
+      "ds": ["ARC-T1-T8", "ARC-L1-L3", "API-EC"],
+      "bdd": ["BDD-S24", "BDD-S25"],
+      "kpi": ["KPI-19", "KPI-14"],
+      "evidence": "TCB table (02-architecture sec 5); axiom audit log (#print axioms)"
+    },
+    {
+      "urs": "GXP-URS-08",
+      "requirement": "Proofs reproducible from repository plus pinned toolchain.",
+      "ds": ["ARC-DET1-DET5", "API-CFG-11", "API-LB-2", "API-VP"],
+      "bdd": ["BDD-S26", "BDD-S27", "BDD-S28", "BDD-S29"],
+      "kpi": ["KPI-18"],
+      "evidence": "EV:golden-diff; clean-clone re-check log (exit 0)"
+    },
+    {
+      "urs": "GXP-URS-09",
+      "requirement": "Project declares verified boundary and contract boundaries; reports separate proved implementation properties from assumed external properties.",
+      "ds": ["API-EC", "API-CFG", "GXP-RM-08", "ARC-T7"],
+      "bdd": ["BDD-S24", "BDD-S31", "BDD-S36"],
+      "kpi": ["KPI-19", "KPI-20"],
+      "evidence": "Boundary declaration file (GXP-RM-08); el-report/1 proved/assumed sections"
+    },
+    {
+      "urs": "GXP-URS-10",
+      "requirement": "Formal verification coexists with unit, integration, property-based, and end-to-end testing; no test removed because a proof exists.",
+      "ds": ["ARC-D5", "API-CLI", "API-VP"],
+      "bdd": ["BDD-S20", "BDD-S21", "BDD-S22", "BDD-P1"],
+      "kpi": ["KPI-14", "KPI-08"],
+      "evidence": "CI job logs (proof + test jobs); change-control records (06-gxp sec 8); quality-gates.yml (05-kpis sec 5)"
+    },
+    {
+      "urs": "GXP-URS-11",
+      "requirement": "Specification changes visible and distinct from implementation changes in review; critical spec changes require explicit approval.",
+      "ds": ["API-RP", "API-VP", "GXP-AT-04"],
+      "bdd": ["BDD-S34", "BDD-S35"],
+      "kpi": ["KPI-15", "KPI-16"],
+      "evidence": "PR metadata 'Specification changed' flag; e-signature approval record (Part 11)"
+    },
+    {
+      "urs": "GXP-URS-12",
+      "requirement": "A previously PROVEN invariant that becomes UNPROVEN fails CI under mandatory policy and opens a CAPA record.",
+      "ds": ["KPI-C4", "API-RP"],
+      "bdd": ["BDD-S04", "BDD-S05", "BDD-S33", "BDD-S34", "BDD-S35"],
+      "kpi": ["KPI-15", "KPI-21", "KPI-07"],
+      "evidence": "EV:gate-log; auto-opened deviation/CAPA record (06-gxp sec 7)"
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+inspection: GXP-FI-02
+artifact: .reports/council/06-gxp-assurance.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Cliff B. Jones, Michael J. C. Gordon, Chris Hawblitzel]
+urs: [GXP-URS-01, GXP-URS-02, GXP-URS-03, GXP-URS-05, GXP-URS-06, GXP-URS-07, GXP-URS-09]
+defects:
+  - id: D-01
+    location: ".reports/council/06-gxp-assurance.md:37 (§1.1 GXP-OP-01)"
+    severity: major
+    type: incorrect
+    description: "GAMP category clause is wrong: 'Each configured deployment ... is validated as a Category 4 use (configured product) of the qualified Cat-5 core.' GAMP Category 4 denotes configured (not custom-coded) software products; a deployment of a bespoke Cat-5 system is itself validated under Cat-5 expectations. Treating pilot deployments as 'Category 4 use' would under-scope validation of deployment-specific custom configuration and would not survive an auditor's category check. The Cat-5 assignment of the toolchain itself is justified correctly."
+    action: "Delete the Category-4 clause; state that each deployment validates its configuration-specific risk analysis, configuration testing, and IQ/OQ/PQ evidence on top of the qualified Cat-5 core, keeping the whole lifecycle at Cat-5."
+    owner: Michael J. C. Gordon
+    status: reworked
+  - id: D-02
+    location: ".reports/council/06-gxp-assurance.md:184,188,192,196,197 (§6 FMEA threshold vs residuals)"
+    severity: major
+    type: inconsistent
+    description: "The action threshold ('RPN >= 100 or S >= 8 regardless of RPN') is defined with no risk-acceptance mechanism, yet four residual rows violate it as written: GXP-FM-01 residual 10/3/3=270, GXP-FM-05 residual S=10 (40), GXP-FM-09 residual 10/2/7=140 explicitly marked 'accepted', GXP-FM-10 residual S=9 (54). FM-09's parenthetical 'accepted: detection is inherently hard' is an acceptance without acceptance criteria, authority, or rationale per ICH Q9; the rule does not even state whether it applies to residual scores. By the document's own rule, these rows demand action, so the FMEA gate logic is self-invalidating."
+    action: "State explicitly that the threshold applies to pre-mitigation RPN, or add a residual-threshold rule plus a formal risk-acceptance record (criteria, justification, named accepter, review trigger) covering FM-01/05/09/10; cross-reference it from the PQ gate's 'residual-risk acceptance signed'."
+    owner: Chris Hawblitzel
+    status: reworked
+  - id: D-03
+    location: ".reports/council/06-gxp-assurance.md:345-391 (§10 data model)"
+    severity: major
+    type: omission
+    description: "The traceability data model cannot enforce its own rules (1)-(2). FR, DS, BDD, KPI IDs appear only as bare string arrays inside each URS object: there are no FR nodes with their own links, so 'every FR has >=1 BDD scenario' is unrepresentable; a BDD scenario carries no URS backlink, so 'every BDD scenario traces to a URS' cannot be checked where IDs are shared across URS rows. The model also omits the PRD's own traceability chain and data model (PRD.md:3718-3774 §87-88: sourceLocations, IR node, formalSpecification, proofFile, lastVerifiedRevision) and cites neither section, so the invariant-level chain required for §58 reports is not representable in the 'single source' matrix."
+    action: "Model FR/DS/BDD/KPI as first-class nodes with explicit forward/back links (or add a per-invariant record per PRD §88 fields merged into the URS record); add the invariant-level fields (sourceLocations, formalSpecification, dependencies, assumptions, proofFile, lastVerifiedRevision); cite/reconcile with PRD §87-88."
+    owner: Cliff B. Jones
+    status: reworked
+  - id: D-04
+    location: ".reports/council/06-gxp-assurance.md:87,88,94 (§2 GXP-URS-02/03/09 acceptance criteria)"
+    severity: major
+    type: ambiguous
+    description: "Three URS acceptance criteria fail the document's own SCR rule (GXP-OP-03: 'acceptance criteria are checkable without interpretation') and the URS gate rule 'no unverifiable statement' (line 49). URS-02: 'zero .lean re-implementations of application logic exist outside proof/Generated + hand-authored proofs/specs' — 're-implementation of application logic' has no mechanical definition, and hand-authored specs/proofs inherently restate application logic. URS-03: 'semantic-model review ... confirms' is a human-judgment outcome and 'differential tests show no semantic drop' lacks any defined oracle or measure. URS-09: 'report sections proved vs assumed are non-empty-checked against it' is garbled and does not state what is compared to what."
+    action: "Rewrite each criterion as a mechanically checkable predicate: URS-02 — CI check that no file outside proof/Generated|Spec|Proof|Contracts matches a declared generated-model signature; URS-03 — name the differential corpus and the equivalence predicate it asserts; URS-09 — state that report proved/assumed section membership is checked against the boundary declaration file's entries."
+    owner: Cliff B. Jones
+    status: reworked
+  - id: D-05
+    location: ".reports/council/06-gxp-assurance.md:92,192,457"
+    severity: minor
+    type: incorrect
+    description: "Internal cross-references point at the wrong sections of this same document. URS-07 (line 92): 'TCB document (§6)' — §6 is FMEA; the TCB/trust material is §5 (kernel-trust argument, GXP-SQ table) and the register entry is §13. GXP-FM-05 (line 192): 'Not-claims list (§13)' — the not-claims list is §12; §13 is the assumption register. Line 457 labels §118 'client-facing evidence' — §118 governs client-contract claim language; client-facing evidence is PRD §89. (The contributors table, line 19, similarly calls §12 a 'failure taxonomy'; §6 is the failure taxonomy.)"
+    action: "Correct the three anchors (92: §5/§13; 192: §12; 457: §89 for evidence, keep §118 only for contract language); fix the line-19 characterization."
+    owner: Michael J. C. Gordon
+    status: reworked
+  - id: D-06
+    location: ".reports/council/06-gxp-assurance.md:165 vs 172 (§5)"
+    severity: minor
+    type: inconsistent
+    description: "The kernel-trust argument declares 'Everything upstream (extractor, tactic automation, spec authoring) is untrusted optimization of what gets checked' (line 165), yet GXP-SQ-02 in the same section classifies the Lean elaborator — the tactic engine that produces the proof terms — as 'Supplier | Trusted infrastructure below the checker' (line 172). Under the section's own PCC framing the elaborator is an untrusted producer whose output the kernel re-checks; carrying it in the trusted column contradicts the minimization objective of PRD §57 and muddies the TCB list URS-07 requires."
+    action: "Reclassify elaborator/tactic layer as untrusted-producer (kernel-checked), keeping compiler/toolchain infrastructure trust scoped to what the kernel cannot re-check (e.g. native_decide evaluation, already banned in critical proofs); align GXP-SQ-02 wording with PRD §57."
+    owner: Michael J. C. Gordon
+    status: reworked
+  - id: D-07
+    location: ".reports/council/06-gxp-assurance.md:49,75 vs 288-297 (§1.2, §1.3, §9)"
+    severity: minor
+    type: inconsistent
+    description: "The CSV table's URS-stage gate rule claims 'Requirements inspected (GXP-FI-01/02)', but §9 defines FI-01 as feature-file inspection and FI-02 as specification inspection; neither gate's scope covers the URS statements of §2, and §9's scope list (line 288) omits requirements documents entirely — so the URS stage has no assigned inspection gate. Likewise the §1.3 V-model edge 'DS -.-> Fagan inspections GXP-FI (§9) -> IQ' asserts Fagan inspection of design, which §9 does not scope (the DS row of §1.2 correctly says 'reviewed')."
+    action: "Either add a GXP-FI gate for URS (and design, if intended) to §9's scope and table, or reword the §1.2 URS gate rule and §1.3 edge to the review mechanisms §9 actually defines."
+    owner: Michael J. C. Gordon
+    status: reworked
+  - id: D-08
+    location: ".reports/council/06-gxp-assurance.md:111,127,382 (GXP-RM-07, GXP-DI-02, §10 evidence record)"
+    severity: minor
+    type: incorrect
+    description: "Report schema ID 'el-report/1' is attributed to PRD §58 (GXP-RM-07 'Definition source: §58'), but PRD.md:2742-2808 (§58) shows only a plain-text report example — no schema name, no version identifier, no JSON Schema. The versioned-schema claim is a sound new policy, but its cited source does not contain it; URS-06's 'schema-validated' acceptance inherits the same dangling anchor."
+    action: "Mark el-report/1 as a new assurance artifact deliverable (owned here or by the API artifact) with the schema itself specified or referenced, and cite §58 only for report content fields."
+    owner: Chris Hawblitzel
+    status: reworked
+  - id: D-09
+    location: ".reports/council/06-gxp-assurance.md:5 (Basis)"
+    severity: minor
+    type: incorrect
+    description: "Provenance claim 'Committee: .agents/ cluster C11–C13 personas listed below' does not match the persona files: 021-benjamin-werner is C3 (proof-assistant builders) and 037-andrew-w-appel / 040-gerwin-klein are C5 (verified compilers); only Fagan (C11), Rushby/Heitmeyer/Butler/Cofer/Neumann (C12) and Parnas (C13) fall in C11–C13. The contributors table is otherwise accurate, but the committee-range statement is factually wrong and weakens traceability to the roster."
+    action: "State the actual cluster set (e.g. 'C3, C5, C11–C13') or drop the range and rely on the per-persona table."
+    owner: Chris Hawblitzel
+    status: reworked
+  - id: D-10
+    location: ".reports/council/06-gxp-assurance.md:95 (GXP-URS-10) vs PRD.md:1244-1252"
+    severity: minor
+    type: omission
+    description: "URS-10 claims derivation from PRD §17 P6 but drops 'production observability' from P6's coexistence list (unit, integration, property-based, end-to-end, production observability). For an assurance document whose NB-05 rests on 'P6: tests stay mandatory', the incomplete restatement of the anchored principle is a fidelity gap."
+    action: "Add production observability to URS-10 (or state explicitly why it is out of the requirement's scope)."
+    owner: Cliff B. Jones
+    status: reworked
+  - id: D-11
+    location: ".reports/council/06-gxp-assurance.md:439 (GXP-TP-06) vs PRD.md:2812-2857"
+    severity: minor
+    type: incorrect
+    description: "GXP-TP-06's KPI signal 'coverage of declared critical workflows (§59)' cites PRD §59, which defines invariant coverage, proof coverage, and code coverage of formal semantics — no 'critical workflow' coverage concept exists there. The §95 criterion itself speaks of 'realistic critical workflows', so the mapping needs an anchor that can carry it."
+    action: "Anchor the signal to §59.1/§59.2 explicitly reformulated as workflow-level coverage, or define workflow coverage as a new KPI-artifact metric and cite that instead."
+    owner: Chris Hawblitzel
+    status: reworked
+  - id: D-12
+    location: ".reports/council/06-gxp-assurance.md:229,397,405 (§7 CAPA record, §11 register)"
+    severity: minor
+    type: omission
+    description: "The CAPA record format introduces ID scheme GXP-CAPA-<year>-<nnnn> (line 229) and GXP-DR-05 commits these records to evidence/capa/, but §11's naming-conventions paragraph defines only GXP-EV evidence IDs and document names. A record class referenced from closure records, deviations, and tripwire CAPAs has no defined ID format, sequence authority, or lookup convention."
+    action: "Extend §11 naming conventions with the GXP-CAPA ID format and its sequence/registry owner."
+    owner: Michael J. C. Gordon
+    status: reworked
+  - id: D-13
+    location: ".reports/council/06-gxp-assurance.md:134 (GXP-DI-09)"
+    severity: minor
+    type: incorrect
+    description: "Typo in the ALCOA+ attribute table: 'Retrieveable' should be 'Retrievable'. In a document held to its own inspection standard (§9) and used as auditable policy text, the attribute name should be correct."
+    action: "Fix spelling."
+    owner: Cliff B. Jones
+    status: reworked
+metrics:
+  loc: 458
+  prep_hours: 15.0
+  meeting_hours: 2.0
+  defects_major: 4
+  defects_minor: 9
+  defect_density: 28.4
+summary: >
+  The document's strongest aspect is its honesty architecture: the not-claims list
+  (GXP-NB-01..08) is consistently honored elsewhere in the text (kernel-vs-report
+  distinction, property(model) != property(runtime)), PRD anchors G1-G5, §17 P3-P6,
+  §42, §55-58, §82-83, §90 R1-R8, §95 and §111-117 were all spot-checked against
+  PRD.md and quote faithfully, and the §95 tripwire table covers all six failure
+  criteria with plausible FMEA/KPI mappings. Its weakest aspects are governance
+  mechanics: the FMEA action threshold is contradicted by four residual scores with
+  an 'accepted' marker and no acceptance mechanism, the master traceability data
+  model cannot execute its own forward/backward completeness rules nor represent the
+  PRD §87-88 invariant chain, the GAMP-4-use clause misstates category semantics,
+  and three of twelve URS acceptance criteria fail the document's own
+  checkable-without-interpretation rule. Secondary findings are a handful of wrong
+  internal anchors, an elaborator trust-classification contradiction, and the
+  C11-C13 committee-range error. Overall verdict: READY_AFTER_MAJORS — the four
+  major defects are localized rework (one clause, one rule addition, one data-model
+  refactor, three criterion rewrites) and none undermines the assurance case's
+  core honesty claims.

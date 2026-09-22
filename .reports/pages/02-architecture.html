@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect Lean — Architecture Design — Effect Lean Council Report</title>
+<link rel="stylesheet" href="../assets/styles.css">
+<script src="../assets/vendor/mermaid.min.js"></script>
+<script src="../assets/app.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="mark">EL</div><div><div class="t1">Effect Lean</div><div class="t2">Council Planning Report</div></div></div>
+    <div class="navgroup">Program</div><nav class="nav"><a href="../index.html"><span class="chip ">•</span>Overview</a></nav><div class="navgroup">Council artifacts</div><nav class="nav"><a href="../pages/01-development-plan.html"><span class="chip lang-c5">DP</span>Development Plan</a><a href="../pages/02-architecture.html"><span class="chip lang-c5">ARC</span>Architecture</a><a href="../pages/03-api-design.html"><span class="chip lang-c5">API</span>API Design</a><a href="../pages/04-bdd-strategy.html"><span class="chip lang-c5">BDD</span>BDD Strategy</a><a href="../pages/05-kpis-metrics.html"><span class="chip lang-c5">KPI</span>KPIs &amp; Metrics</a><a href="../pages/06-gxp-assurance.html"><span class="chip lang-c5">GXP</span>GxP Assurance</a></nav><div class="navgroup">Governance</div><nav class="nav"><a href="../pages/features.html"><span class="chip lang-c5">GH</span>BDD Feature Files</a><a href="../pages/review.html"><span class="chip lang-c5">FI</span>Fagan Inspection</a><a href="../pages/traceability.html"><span class="chip lang-c5">TR</span>Traceability Matrix</a><a href="../pages/roster.html"><span class="chip lang-c5">C</span>Council Roster (100)</a></nav>
+    <div class="navgroup">Meta</div>
+    <nav class="nav"><a href="#" onclick="window.print();return false"><span class="chip">⎙</span>Print / PDF</a></nav>
+  </aside>
+  <main class="content">
+    <div class="pagehead">
+      <div class="kicker">Council artifact · ARC</div>
+      <h1>Effect Lean — Architecture Design</h1>
+      <div class="meta">14 council contributors · 5 diagrams · 731 lines · v0.2-baseline · 2026-09-22</div>
+    </div>
+    <div class="rule"></div>
+    <div class="md">
+<nav class="toc"><div class="toc-t">Contents</div><a class="" href="#contributors">Contributors</a><a class="" href="#1-architecture-overview">1. Architecture Overview</a><a class="l3" href="#11-summary">1.1 Summary</a><a class="l3" href="#12-end-to-end-pipeline">1.2 End-to-end pipeline</a><a class="" href="#2-component-specifications">2. Component Specifications</a><a class="l3" href="#21-extractor-effect-leanextractor">2.1 extractor — @effect-lean/extractor</a><a class="l3" href="#22-ir-effect-leanir">2.2 ir — @effect-lean/ir</a><a class="l3" href="#23-compiler-effect-leancompiler">2.3 compiler — @effect-lean/compiler</a><a class="l3" href="#24-lean-effectlean-library">2.4 lean — EffectLean library</a><a class="l3" href="#25-cli-effect-leancli">2.5 cli — @effect-lean/cli</a><a class="l3" href="#26-vscode-effect-leanvscode-future">2.6 vscode — @effect-lean/vscode (future)</a><a class="" href="#3-effect-ir-design">3. Effect IR Design</a><a class="l3" href="#31-design-objectives-and-node-taxonomy">3.1 Design objectives and node taxonomy</a><a class="l3" href="#32-variable-representation-de-bruijn-indices">3.2 Variable representation: de Bruijn indices</a><a class="l3" href="#33-type-effect-and-row-representation">3.3 Type, effect, and row representation</a><a class="l3" href="#34-services-channel">3.4 Services channel</a><a class="l3" href="#35-metadata-and-source-spans">3.5 Metadata and source spans</a><a class="l3" href="#36-worked-example-idempotent-payment">3.6 Worked example: idempotent payment</a><a class="l3" href="#37-generated-lean-4-the-computational-metalanguage">3.7 Generated Lean 4: the computational metalanguage</a><a class="" href="#4-semantic-lowering-strategy">4. Semantic Lowering Strategy</a><a class="l3" href="#41-monadic-model">4.1 Monadic model</a><a class="l3" href="#42-cbpv-justification">4.2 CBPV justification</a><a class="l3" href="#43-gated-commands">4.3 Gated commands</a><a class="l3" href="#44-correspondence-ladder">4.4 Correspondence ladder</a><a class="l3" href="#45-defects-vs-typed-errors">4.5 Defects vs typed errors</a><a class="" href="#5-trusted-computing-base">5. Trusted Computing Base</a><a class="" href="#6-concurrency-stance">6. Concurrency Stance</a><a class="" href="#7-determinism-reproducibility-architecture">7. Determinism &amp; Reproducibility Architecture</a><a class="" href="#8-repository-package-layout">8. Repository &amp; Package Layout</a><a class="" href="#9-arc-id-index">9. ARC ID Index</a></nav><h2 id="effect-lean-architecture-design">Effect Lean — Architecture Design</h2>
+<blockquote><p><strong>Document ID:</strong> ARC-02 · <strong>Version:</strong> 0.2-baseline · <strong>Date:</strong> 2026-09-22 · <strong>Status:</strong> Baseline (post GXP-FI-02 inspection; records in .reports/review/)</p></blockquote>
+<h3 id="contributors">Contributors</h3>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">Persona</th><th style="text-align:left">File</th><th style="text-align:left">Architectural rationale contributed</th></tr></thead><tbody><tr><td style="text-align:left">Alonzo Church</td><td style="text-align:left">@.agents/001-alonzo-church.md</td><td style="text-align:left">IR nodes are typed λ-terms; beta-eta conversion discipline and definitional-equality alignment with the Lean kernel governs substitution design.</td></tr><tr><td style="text-align:left">Eugenio Moggi</td><td style="text-align:left">@.agents/006-eugenio-moggi.md</td><td style="text-align:left">Computational metalanguage: values vs computations, <code>let</code>-binding, <code>Effect&lt;R,E,A&gt;</code> as monad plus context channel — the semantic core of §4.</td></tr><tr><td style="text-align:left">Matija Pretnar</td><td style="text-align:left">@.agents/010-matija-pretnar.md</td><td style="text-align:left">Operations/handlers as the semantic substrate; equational laws for catch/finally that the <code>lean</code> package must carry.</td></tr><tr><td style="text-align:left">Daniel Hillerström</td><td style="text-align:left">@.agents/014-daniel-hillerstrom.md</td><td style="text-align:left">Requirements rows lower to a concrete environment record; abstract effect signatures keep service internals opaque for modular proofs.</td></tr><tr><td style="text-align:left">Leonardo de Moura</td><td style="text-align:left">@.agents/027-leonardo-de-moura.md</td><td style="text-align:left">Elaborator/DSL machinery hosts <code>effect_simp</code>/<code>effect_reduce</code>; Z3-heritage arithmetic discharge informs tactic design.</td></tr><tr><td style="text-align:left">Sebastian Ullrich</td><td style="text-align:left">@.agents/028-sebastian-ullrich.md</td><td style="text-align:left">Deterministic compiler pipeline, pinned toolchains, LSP basis for the future <code>vscode</code> package; RC runtime bounds generated-code cost.</td></tr><tr><td style="text-align:left">Mario Carneiro</td><td style="text-align:left">@.agents/031-mario-carneiro.md</td><td style="text-align:left">Tactic soundness discipline: metaprograms may only lose completeness, never kernel soundness; evaluate-then-reflect pattern for <code>effect_reduce</code>.</td></tr><tr><td style="text-align:left">Xavier Leroy</td><td style="text-align:left">@.agents/036-xavier-leroy.md</td><td style="text-align:left">Per-pass correspondence (proved or validated) and compositional simulations; coinductive big-step semantics for divergence.</td></tr><tr><td style="text-align:left">Andrew W. Appel</td><td style="text-align:left">@.agents/037-andrew-w-appel.md</td><td style="text-align:left">Foundational trust posture: trust only the kernel plus a stated IR semantics; extractor and compiler stay untrusted.</td></tr><tr><td style="text-align:left">Gerwin Klein</td><td style="text-align:left">@.agents/040-gerwin-klein.md</td><td style="text-align:left">seL4-style three-level refinement ladder as the template for correspondence Levels 1→2→3 and proof engineering at scale.</td></tr><tr><td style="text-align:left">Ralf Jung</td><td style="text-align:left">@.agents/042-ralf-jung.md</td><td style="text-align:left">Miri-style differential oracle for Level 1; model-derivation-by-testing for pinning TS/Effect semantics.</td></tr><tr><td style="text-align:left">Son Ho</td><td style="text-align:left">@.agents/046-son-ho.md</td><td style="text-align:left">Aeneas/Charon pipeline is the direct blueprint: clean IR → functional translation with state monads; Charon IR definitions model the Effect IR.</td></tr><tr><td style="text-align:left">Jonathan Laurent</td><td style="text-align:left">@.agents/047-jonathan-laurent.md</td><td style="text-align:left">Operational realities of IR stability, op/trait resolution, and backend churn; Charon issue history as the extractor risk register.</td></tr><tr><td style="text-align:left">Aaron Turon</td><td style="text-align:left">@.agents/066-aaron-turon.md</td><td style="text-align:left">Structured-concurrency semantics path for V1+; precise vocabulary (spawn/join/interruption/supervision) for the future fiber model.</td></tr></tbody></table></div>
+<hr>
+<h3 id="1-architecture-overview">1. Architecture Overview</h3>
+<h4 id="11-summary">1.1 Summary</h4>
+<p>Effect Lean is a four-stage toolchain — <strong>extract → lower → prove → report</strong> — with an explicit intermediate representation as the architectural seam. The PRD mandates this seam (§101): a direct TypeScript→Lean path would couple TS AST churn, Effect API evolution, semantic decisions, and Lean code generation into one fragile pipeline. The separation follows the Aeneas precedent (§6.3): <code>Rust → Charon → LLBC → Aeneas → Lean → proofs</code> maps to <code>TypeScript → tsc → Effect IR → Effect Lean → Lean → proofs</code> (@.agents/046-son-ho.md). Aeneas deliberately restricts itself to a supported subset; Effect Lean inherits that discipline (§6.3: "strong formal guarantees over a deliberately specified subset"), enforced by fail-closed extraction diagnostics rather than best-effort translation.</p>
+<p>Two architectural invariants, held from day one:</p>
+<ul>
+<li><strong>Invariant A (fail-closed extraction).</strong> Anything the extractor cannot represent with confidence becomes a diagnostic with a source span, never an approximate IR node (@.agents/037-andrew-w-appel.md: untrusted extractor; @.agents/047-jonathan-laurent.md: Charon's limitation documentation is a feature, not an embarrassment).
+</li>
+<li><strong>Invariant B (kernel-checked everything).</strong> All semantic claims terminate in Lean kernel type-checking. Tactics and generators may fail to find proofs; they cannot fabricate them (@.agents/031-mario-carneiro.md, @.agents/027-leonardo-de-moura.md).
+</ul>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Decision</th><th style="text-align:left">Rationale</th><th style="text-align:left">PRD</th></tr></thead><tbody><tr><td style="text-align:left">ARC-D1</td><td style="text-align:left">Explicit Effect IR as the only seam between TS frontend and Lean backend</td><td style="text-align:left">Decouples TS/Effect churn from semantic decisions; enables future backends</td><td style="text-align:left">§101</td></tr><tr><td style="text-align:left">ARC-D2</td><td style="text-align:left">TypeScript Compiler API is the sole source of AST, symbols, and types</td><td style="text-align:left">Reusing tsc avoids re-implementing parsing/type analysis; effort concentrates on recognition, IR, lowering</td><td style="text-align:left">§102</td></tr><tr><td style="text-align:left">ARC-D3</td><td style="text-align:left">Effect API recognition by symbol identity (resolve → declare-site → classify), never text matching</td><td style="text-align:left"><code>import { Effect } from "effect"</code> vs a local <code>const Effect</code> must not be confused</td><td style="text-align:left">§103</td></tr><tr><td style="text-align:left">ARC-D4</td><td style="text-align:left">Two conceptual layers — Execution Model (map/flatMap/service lookup) vs Business Model (Payment, Receipt, Ledger) — with the proof experience exposing the Business Model</td><td style="text-align:left">Proof reviewers reason in domain terms</td><td style="text-align:left">§85</td></tr><tr><td style="text-align:left">ARC-D5</td><td style="text-align:left">Deterministic-by-construction generation (ordering, identifiers, serialization, formatting)</td><td style="text-align:left">Git review, CI caching, debugging, reproducibility</td><td style="text-align:left">§105</td></tr></tbody></table></div>
+<h4 id="12-end-to-end-pipeline">1.2 End-to-end pipeline</h4>
+<pre class="mermaid">flowchart TB
+    TS["TypeScript project (Effect subset)"] --&gt; TSC["TypeScript Compiler API: AST + TypeChecker + symbols"]
+    TSC --&gt; EXT["extractor: Effect recognizer (symbol-identity based)"]
+    EXT --&gt; IR["Effect IR: versioned, serialized JSON"]
+    IR --&gt; VAL{"IR validation"}
+    VAL --&gt;|"invalid"| DIAG["Diagnostics with source spans (fail-closed)"]
+    VAL --&gt;|"valid"| LOW["compiler: IR to Lean lowering"]
+    IR -.-&gt;|"golden tests"| GOLD["fixtures: golden IR corpus"]
+    LOW --&gt; MODEL["Generated Lean model: gated metalanguage terms"]
+    MODEL --&gt; SPEC["Specifications + external contracts (BDD-derived obligations)"]
+    SPEC --&gt; LEAN["Lean elaboration + kernel checking"]
+    LEAN --&gt;|"all obligations discharged"| REPORT["Verification report (CLI + CI artifact)"]
+    LEAN --&gt;|"obligations open"| REPORT2["Failure report: open goals with spans · gate: block (exit 1)"]
+    REPORT --&gt; GATE["KPI quality gates (GxP evidence check)"]
+    REPORT2 --&gt; GATE
+    GATE --&gt;|"evidence valid"| CIART["CI evidence artifact (ALCOA+ attributable)"]
+    GATE --&gt;|"evidence invalid"| ACT["Developer action: fix source or strengthen spec"]
+    ACT --&gt; TS
+    DIAG --&gt; ACT</pre>
+<p>The CI loop closes back to the source: a failed gate or a diagnostic re-enters at the TypeScript project, with the same commit producing byte-identical IR and Lean output (ARC-DET1–DET4). Every report carries the toolchain version matrix (ARC-DET5), the obligation list, and the external-contract dependencies it relied on (§27) so that GxP evidence review can attribute each claim. A failure report is attributable negative evidence in its own right: it carries top-level <code>gate: "block"</code> and CLI exit 1, and never satisfies the proof gate.</p>
+<hr>
+<h3 id="2-component-specifications">2. Component Specifications</h3>
+<p>Package and dataflow boundaries (dependency arrows point from consumer to provider):</p>
+<pre class="mermaid">flowchart LR
+    subgraph TSside["TypeScript side: packages/"]
+      EXTP["@effect-lean/extractor"]
+      IRP["@effect-lean/ir: schema, validation, golden tests"]
+      COMPP["@effect-lean/compiler: IR to Lean"]
+      CLIP["@effect-lean/cli"]
+      VSCP["@effect-lean/vscode (future)"]
+    end
+    subgraph LeanSide["Lean side: lean/"]
+      CORE["EffectLean.Core: Result, Context, M, Cmd, run"]
+      TACT["EffectLean.Tactics: effect_simp, effect_reduce"]
+      GEN["ELGen.* generated modules"]
+      PRF["Spec lemmas + contract instances"]
+    end
+    EXTP --&gt;|"writes IR JSON"| IRP
+    IRP --&gt; COMPP
+    COMPP --&gt;|"emits .lean"| GEN
+    CORE --&gt; GEN
+    CORE --&gt; TACT
+    GEN --&gt; PRF
+    TACT --&gt; PRF
+    CLIP --&gt; EXTP
+    CLIP --&gt; COMPP
+    CLIP --&gt;|"lake build / lean check"| LeanSide
+    VSCP -.-&gt;|"LSP, later"| CLIP</pre>
+<h4 id="21-extractor-effect-leanextractor">2.1 <code>extractor</code> — <code>@effect-lean/extractor</code></h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C1</td><td style="text-align:left">Responsibility</td><td style="text-align:left">Load TS project; obtain <code>Program</code>; resolve symbols/types; identify Effect APIs structurally (ARC-D3); construct Effect IR; emit source maps and diagnostics (§20.1).</td></tr><tr><td style="text-align:left">ARC-C1.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: <code>tsconfig</code>, source files. Out: IR JSON (schema per <code>@effect-lean/ir</code>), diagnostics stream, span table.</td></tr><tr><td style="text-align:left">ARC-C1.DS</td><td style="text-align:left">Key data structures</td><td style="text-align:left"><code>RecognizerContext</code> (symbol → API classification cache); <code>IRBuilder</code> (AST walk stack with binder scope for de Bruijn assignment); <code>DiagnosticSink</code> (span-attributed).</td></tr><tr><td style="text-align:left">ARC-C1.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Unsupported syntax/construct → diagnostic + skipped declaration, module still emitted with coverage manifest (fail-closed, Invariant A); tsc semantic errors → hard abort before IR emission; unresolvable symbol used as Effect API → diagnostic (prevents ARC-D3 confusion class).</td></tr><tr><td style="text-align:left">ARC-C1.TCB</td><td style="text-align:left">Trust posture</td><td style="text-align:left">Untrusted (@.agents/037-andrew-w-appel.md). Defects may cause <em>missed</em> verification or false <em>failures</em>; the validation pass and golden corpus bound false-assurance risk (ARC-T5).</td></tr></tbody></table></div>
+<h4 id="22-ir-effect-leanir">2.2 <code>ir</code> — <code>@effect-lean/ir</code></h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C2</td><td style="text-align:left">Responsibility</td><td style="text-align:left">Canonical IR schema; validation; serialization/deserialization; IR versioning; golden-test support (§20.2, §21).</td></tr><tr><td style="text-align:left">ARC-C2.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: IR JSON from extractor. Out: validated, canonicalized IR; schema version constants consumed by compiler; golden-diff reports for CI.</td></tr><tr><td style="text-align:left">ARC-C2.DS</td><td style="text-align:left">Key data structures</td><td style="text-align:left"><code>IRSchema</code> (JSON Schema, versioned); <code>Node</code> algebra (§4.1); canonical-JSON writer (sorted keys, stable floats); <code>GoldenCorpus</code> index over <code>fixtures/</code>.</td></tr><tr><td style="text-align:left">ARC-C2.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Schema violation → reject with node path — including a gated <code>Call</code>/<code>GetService</code> missing the mandatory metadata of §3.5; version skew (IR schema vs compiler expectation) → explicit diagnostic (§106 discipline); non-canonical serialization → canonicalizer rewrites, never merges.</td></tr><tr><td style="text-align:left">ARC-C2.P</td><td style="text-align:left">Design constraint</td><td style="text-align:left">IR is Lean-independent and expressive enough for future proof backends (§21); validity is checked without any Lean toolchain present.</td></tr></tbody></table></div>
+<h4 id="23-compiler-effect-leancompiler">2.3 <code>compiler</code> — <code>@effect-lean/compiler</code></h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C3</td><td style="text-align:left">Responsibility</td><td style="text-align:left">IR → Lean; type translation; effect translation; generated declarations, specifications, proof obligations; source mapping (§20.3).</td></tr><tr><td style="text-align:left">ARC-C3.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: validated IR + spec annotations. Out: <code>ELGen.*</code> Lean modules (terms in the gated metalanguage, §4.3), gate/obligation declarations, Lean-side span comments for navigation.</td></tr><tr><td style="text-align:left">ARC-C3.DS</td><td style="text-align:left">Key data structures</td><td style="text-align:left"><code>OpTable</code> (symbol → response type + contract references); <code>GateTable</code> (obligation ids ↔ Lean definitions); <code>NameSupply</code> (deterministic identifiers per the ARC-DET2 case-rules).</td></tr><tr><td style="text-align:left">ARC-C3.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Unknown operation → emit <code>External</code> node bound to an explicit contract or reject (never guess semantics, §27); identifier collision → hash-derived suffix, deterministic; emission nondeterminism → guarded by golden round-trip test.</td></tr><tr><td style="text-align:left">ARC-C3.TCB</td><td style="text-align:left">Trust posture</td><td style="text-align:left">Untrusted emission, kernel-checked result (@.agents/037-andrew-w-appel.md); worst case is a weaker spec or a build failure, surfaced as CI failure (ARC-T6).</td></tr></tbody></table></div>
+<h4 id="24-lean-effectlean-library">2.4 <code>lean</code> — <code>EffectLean</code> library</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C4</td><td style="text-align:left">Responsibility</td><td style="text-align:left">Semantic runtime model: <code>Result</code>, <code>Effect</code>/<code>M</code>, <code>Context</code>/<code>Env</code>, <code>State</code>, resources, lemmas, tactics, specification helpers (§20.4, §25).</td></tr><tr><td style="text-align:left">ARC-C4.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: generated modules + spec instances. Out: kernel-checked theorems; tactic proofs; axiom audit (<code>#print axioms</code> gate over all shipped theorems).</td></tr><tr><td style="text-align:left">ARC-C4.DS</td><td style="text-align:left">Key data structures</td><td style="text-align:left"><code>Result E A</code> (§25); <code>Env</code> services record (§26); <code>M</code>/<code>Cmd</code> gated metalanguage (§4.3); contract typeclasses (§27).</td></tr><tr><td style="text-align:left">ARC-C4.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Kernel rejection = build failure (correct behavior, Invariant B); tactic timeout → obligation stays open, reported with goal pretty-printed (never <code>sorry</code> in shipped artifacts; <code>sorry</code> is a CI error via axiom audit); unsound-looking lemma → code-review + regression lemma test.</td></tr><tr><td style="text-align:left">ARC-C4.TCB</td><td style="text-align:left">Trust posture</td><td style="text-align:left">Split: <code>Core</code> (metalanguage + reference interpreter) is <strong>trusted</strong> (ARC-T2); tactics are trusted-for-completeness only (ARC-T3). Hand-written Core is minimized and covered by Level-2 semantics tests (@.agents/031-mario-carneiro.md).</td></tr></tbody></table></div>
+<h4 id="25-cli-effect-leancli">2.5 <code>cli</code> — <code>@effect-lean/cli</code></h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C5</td><td style="text-align:left">Responsibility</td><td style="text-align:left">Subcommands <code>init</code>, <code>extract</code>, <code>check</code>, <code>report</code>, <code>prove</code>, <code>contract</code> (§20.5); orchestrates extractor → compiler → Lean toolchain; enforces version matrix (ARC-DET5).</td></tr><tr><td style="text-align:left">ARC-C5.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: project dir + flags. Out: IR artifacts, Lean project, verification report (JSON + human), CI-consumable exit codes: <code>0</code> pass incl. proof gate green, <code>1</code> extraction/spec/diagnostic failures (EL1xxx, EL2xxx, EL5xxx), <code>2</code> proof-gate failure (mandatory policy), <code>3</code> toolchain mismatch (EL6xxx), <code>4</code> contract/config errors (EL13xx, EL4xxx).</td></tr><tr><td style="text-align:left">ARC-C5.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Version mismatch → exit 3 with the five-version matrix printed (§106); Lean crash → report marks evidence "incomplete", never silently passes; partial runs write nothing into the evidence store (atomic artifact publication).</td></tr><tr><td style="text-align:left">ARC-C5.GXP</td><td style="text-align:left">GxP role</td><td style="text-align:left">Report is the primary ALCOA+ evidence record: attributable (versions, spans, symbol ids), contemporaneous (CI run id), original (hash of IR + Lean inputs).</td></tr></tbody></table></div>
+<h4 id="26-vscode-effect-leanvscode-future">2.6 <code>vscode</code> — <code>@effect-lean/vscode</code> (future)</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Aspect</th><th style="text-align:left">Specification</th></tr></thead><tbody><tr><td style="text-align:left">ARC-C6</td><td style="text-align:left">Responsibility</td><td style="text-align:left">Diagnostics surfacing, proof status, source→Lean navigation, specification editing, proof-goal inspection (§20.6).</td></tr><tr><td style="text-align:left">ARC-C6.IO</td><td style="text-align:left">Inputs / outputs</td><td style="text-align:left">In: span table + open-obligation report + Lean LSP. Out: editor decorations, click-through navigation (TS span ↔ generated Lean definition, via ARC-C3 source maps).</td></tr><tr><td style="text-align:left">ARC-C6.FM</td><td style="text-align:left">Failure modes</td><td style="text-align:left">Degraded to read-only when CLI report stale; never blocks CI. Built on Lean's LSP foundation (@.agents/028-sebastian-ullrich.md).</td></tr><tr><td style="text-align:left">ARC-C6.P</td><td style="text-align:left">Phasing</td><td style="text-align:left">Out of MVP; the architecture only guarantees that the <em>data</em> it needs (spans, gate ids, obligation status) is first-class in every earlier artifact.</td></tr></tbody></table></div>
+<hr>
+<h3 id="3-effect-ir-design">3. Effect IR Design</h3>
+<h4 id="31-design-objectives-and-node-taxonomy">3.1 Design objectives and node taxonomy</h4>
+<p>The IR satisfies the seven objectives of §21 (deterministic, versioned, serializable, Lean-independent, backend-open, easier to reason about than TS AST, golden-test-stable). It represents <em>verification-relevant semantics</em>, not the TS AST (§21). Nodes fall into the 16-kind taxonomy of §22; the diagram shows the computation algebra with MVP status:</p>
+<pre class="mermaid">classDiagram
+    class Node {
+        &lt;&lt;interface&gt;&gt;
+        +kind : NodeKind
+        +meta : Meta
+    }
+    class Meta {
+        +span : Span?
+        +symbolId : SymbolId?
+        +tsType : TypeRepr?
+        +effectOp : String?
+        +semanticCategory : Category
+    }
+    class Computation {
+        &lt;&lt;abstract&gt;&gt;
+    }
+    Node &lt;|-- Computation
+    class Pure {
+        +value : Value
+    }
+    class Fail {
+        +error : Value
+    }
+    class Bind {
+        +lhs : Computation
+        +rhs : Lambda
+    }
+    class MapNode {
+        +source : Computation
+        +f : Lambda
+    }
+    class GetService {
+        +service : ServiceTag
+        +gate : GateRef?
+    }
+    class Provide {
+        +svc : ServiceTag
+        +impl : Lambda
+        +body : Computation
+    }
+    class Call {
+        +callee : Value
+        +op : OpRef
+        +args : List~Value~
+        +errors : List~TypeRepr~
+        +gate : GateRef?
+    }
+    class If {
+        +cond : Value
+        +then : Computation
+        +else : Computation
+    }
+    class Match {
+        +scrutinee : Value
+        +cases : List~Case~
+    }
+    class Loop {
+        +cond : Value
+        +body : Computation
+    }
+    class Catch {
+        +body : Computation
+        +handler : Lambda
+    }
+    class Ensure {
+        +body : Computation
+        +finalizer : Computation
+    }
+    class StateGet {
+        +ref : StateRef
+    }
+    class StateSet {
+        +ref : StateRef
+        +value : Value
+    }
+    class External {
+        +contract : ContractRef
+    }
+    class Assert {
+        +prop : PropRef
+    }
+    Computation &lt;|-- Pure
+    Computation &lt;|-- Fail
+    Computation &lt;|-- Bind
+    Computation &lt;|-- MapNode
+    Computation &lt;|-- GetService
+    Computation &lt;|-- Provide
+    Computation &lt;|-- Call
+    Computation &lt;|-- If
+    Computation &lt;|-- Match
+    Computation &lt;|-- Loop
+    Computation &lt;|-- Catch
+    Computation &lt;|-- Ensure
+    Computation &lt;|-- StateGet
+    Computation &lt;|-- StateSet
+    Computation &lt;|-- External
+    Computation &lt;|-- Assert</pre>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Decision</th><th style="text-align:left">Rationale</th><th style="text-align:left">PRD / persona</th></tr></thead><tbody><tr><td style="text-align:left">ARC-IR1</td><td style="text-align:left">Node taxonomy fixed to the 16 §22 kinds; new kinds require an IR schema minor version</td><td style="text-align:left">Golden-test stability; Charon's issue history shows taxonomy churn is the top extractor risk</td><td style="text-align:left">§21–22, @.agents/047-jonathan-laurent.md</td></tr><tr><td style="text-align:left">ARC-IR2</td><td style="text-align:left">MVP semantics covers <code>Pure, Fail, Bind, Map, Call, If, Match, GetService, Provide, StateGet, StateSet, External, Assert</code>; <code>Loop, Catch, Ensure</code> accepted in schema, lowered but proof support trails</td><td style="text-align:left">Keeps sequential deterministic core reliable first (§31 sequencing principle)</td><td style="text-align:left">§22, §31</td></tr><tr><td style="text-align:left">ARC-IR3</td><td style="text-align:left"><code>External</code> is the only door to non-modeled behavior and must reference a contract</td><td style="text-align:left">The proof is only as strong as the external contract; reports must show contract dependencies</td><td style="text-align:left">§27</td></tr></tbody></table></div>
+<p>Value expressions (operands) are a strict sub-algebra: <code>Var(de Bruijn index)</code>, <code>Lit</code>, <code>Lambda</code>, record/tuple/array constructors, and <code>Sym</code> (symbol reference). Values never contain computations — the Moggi separation (@.agents/006-eugenio-moggi.md) is enforced syntactically in the IR.</p>
+<h4 id="32-variable-representation-de-bruijn-indices">3.2 Variable representation: de Bruijn indices</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Decision</th><th style="text-align:left">Rationale</th></tr></thead><tbody><tr><td style="text-align:left">ARC-IR4</td><td style="text-align:left">Variables are de Bruijn indices; innermost binder = 0; parameters are binders pushed in declaration order (last param = 0 at body entry); <code>debugName</code> strings ride along as metadata only</td><td style="text-align:left">Capture-avoiding substitution by construction — Church-style conversion discipline (@.agents/001-alonzo-church.md); names in metadata feed diagnostics without affecting semantics; matches how Lean's own kernel-safe term machinery is built and reviewed</td></tr><tr><td style="text-align:left">ARC-IR4.V</td><td style="text-align:left">IR validation recomputes index well-scopedness <em>and</em> index/<code>debugName</code> agreement on load: an in-scope index whose <code>debugName</code> disagrees with the binder at that depth is a validation failure, not merely an out-of-scope index</td><td style="text-align:left">A dropped binder is a schema violation; a miscounted index silently binds the wrong variable — the exact capture class de Bruijn assignment exists to exclude</td></tr></tbody></table></div>
+<p>Definitional equality on the Lean side (beta-eta, checked by the kernel) is the conversion the extracted terms must respect; the IR keeps terms small and explicit (<code>let</code>-shaped <code>Bind</code>) precisely so that unfolding and conversion behave predictably (@.agents/001-alonzo-church.md, @.agents/006-eugenio-moggi.md).</p>
+<h4 id="33-type-effect-and-row-representation">3.3 Type, effect, and row representation</h4>
+<div class="tblwrap"><table class="tbl"><thead><tr><th style="text-align:left">ID</th><th style="text-align:left">Decision</th><th style="text-align:left">Rationale</th><th style="text-align:left">PRD / persona</th></tr></thead><tbody><tr><td style="text-align:left">ARC-IR5</td><td style="text-align:left">Type grammar: <code>Primitive, Literal, Record, Tuple, Array, Union, Option, Either/Result, Function, Service, Effect, State, Nominal</code> (§24). <code>Nominal</code> is a leaf reference to a declared domain type by <code>symbolId</code>, used where structure is irrelevant (result/error positions); the effect channel's <code>errors</code> array uses the <code>Nominal</code> form. Refinement/indexed/branded are <em>future</em> categories — the extractor must not prematurely reproduce the full TS type system</td><td style="text-align:left">§24 explicitly warns against type-system completeness; structural kinds carry a nominal overlay (<code>nominal</code>/symbolId) so domain names survive into Lean diagnostics, while <code>Nominal</code> avoids re-inlining structure at use sites</td><td style="text-align:left">§24</td></tr><tr><td style="text-align:left">ARC-IR6</td><td style="text-align:left">The effect channel of a definition is `{ requires : Row, errors : [Type], defects : excluded \</td><td style="text-align:left">modeled }<code>, where </code>Row` is a duplicate-free ordered list of service tags</td><td style="text-align:left">Requirements-as-rows (Hillerström) with an ordered canonical form for determinism; typed errors vs defects preserved per §30</td><td style="text-align:left">§24, §30, @.agents/014-daniel-hillerstrom.md</td></tr><tr><td style="text-align:left">ARC-IR7</td><td style="text-align:left"><code>Provide</code> lowers to environment-record extension; abstraction of service internals is preserved so proofs compose across layers without exposing representations</td><td style="text-align:left">Abstract effect signatures keep Lean proofs modular (@.agents/014-daniel-hillerstrom.md, ECOOP 2019 line)</td><td style="text-align:left">§26</td></tr></tbody></table></div>
+<h4 id="34-services-channel">3.4 Services channel</h4>
+<p>The services channel is the formal counterpart of Effect's requirements/context system (§26): a definition of type <code>Effect Env Error ResultType</code> reads dependencies from an <code>Env</code> structure, never from globals. In the generated metalanguage, <code>GetService</code> compiles to a gated context read and <code>Provide</code> to record extension; external systems appear as typeclass-constrained operations (§27), so "program logic" stays separated from "behavior assumed of dependencies" (§26). Handler semantics for <code>Catch</code>/<code>Ensure</code> (and later interruption) follow the algebraic handler equations: the <code>lean</code> package carries the equational lemmas as first-class proof material (@.agents/010-matija-pretnar.md).</p>
+<h4 id="35-metadata-and-source-spans">3.5 Metadata and source spans</h4>
+<p>Every IR node optionally retains: source file, source span, symbol identity, original TypeScript type, Effect operation, semantic category (§104). Metadata is mandatory in two places: definitions (spans are the join key for diagnostics, navigation, and GxP attribution) and every <code>Call</code>/<code>GetService</code> (operation identity drives gate attachment). Spans are <code>[startLine, startCol, endLine, endCol]</code> tuples against the original file — 1-based line and column, file-relative, columns counted in code points, end-exclusive — stable under extraction determinism rules (ARC-DET1).</p>
+<h4 id="36-worked-example-idempotent-payment">3.6 Worked example: idempotent payment</h4>
+<p>Source (supported subset — sequential, typed errors only, no defects):</p>
+<pre class="code"><span class="lang">ts</span><code>// src/domain/charge.ts
+import { Effect } from "effect"
+import { Ledger } from "../services/ledger.js"
+import type { PaymentGateway, PaymentId, Amount, Receipt } from "../domain/types.js"
+
+export const chargeIdempotent = (gateway: PaymentGateway, pid: PaymentId, amount: Amount) =&gt;
+  Effect.gen(function* () {
+    const ledger = yield* Ledger
+    const cached = yield* ledger.hasCharge(pid)
+    if (cached) {
+      return yield* ledger.replayResult(pid)
+    }
+    const receipt = yield* gateway.charge(pid, amount)
+    yield* ledger.record(pid, receipt)
+    return receipt
+  })</code></pre>
+<p>Extracted Effect IR (schema <code>effect-lean.ir/module</code>, v1). De Bruijn discipline per ARC-IR4: at body entry <code>gateway</code>=2, <code>pid</code>=1, <code>amount</code>=0; each <code>Lambda</code> binder pushes. Binder stack at the <code>Ledger.record</code> call, innermost first: <code>receipt</code>=0, <code>cached</code>=1, <code>ledger</code>=2, <code>amount</code>=3, <code>pid</code>=4, <code>gateway</code>=5. Spans shown on every gated node, in the §3.5 convention (1-based, end-exclusive); <code>gate</code> fields reference the obligation table:</p>
+<pre class="code"><span class="lang">json</span><code>{
+  "schema": "effect-lean.ir/module",
+  "irVersion": 1,
+  "toolchain": { "effectLean": "0.1.0", "typescript": "5.6.2", "effect": "3" },
+  "module": "src/domain/charge.ts",
+  "obligations": [
+    { "id": "gate:Env.wellFormed", "kind": "context-membership", "attach": "GetService" },
+    { "id": "gate:Ledger.hasCharge.total", "kind": "totality", "attach": "sym:services.ts:Ledger.hasCharge" },
+    { "id": "gate:Ledger.replay.consistent", "kind": "contract-precondition", "contract": "sym:services.ts:Ledger.replayMatchesRecord" },
+    { "id": "gate:PaymentGateway.charge.oncePerKey", "kind": "contract-precondition", "contract": "sym:services.ts:PaymentGateway.oncePerKey" },
+    { "id": "gate:Ledger.record.atMostOnce", "kind": "contract-precondition", "contract": "sym:services.ts:Ledger.atMostOncePerKey" }
+  ],
+  "decls": [
+    {
+      "id": "sym:src/domain/charge.ts:chargeIdempotent",
+      "kind": "def",
+      "name": "chargeIdempotent",
+      "span": { "file": "src/domain/charge.ts", "start": [6, 33], "end": [16, 5] },
+      "params": [
+        { "name": "gateway", "type": { "kind": "Service", "tag": "PaymentGateway", "args": [] } },
+        { "name": "pid", "type": { "kind": "Primitive", "base": "string", "nominal": "PaymentId" } },
+        { "name": "amount", "type": { "kind": "Primitive", "base": "bigint", "nominal": "Amount" } }
+      ],
+      "effectType": {
+        "kind": "Effect",
+        "requires": ["Ledger"],
+        "result": { "kind": "Nominal", "name": "Receipt", "symbolId": "sym:domain/types.ts:Receipt" },
+        "errors": [{ "kind": "Nominal", "name": "PaymentRejected", "symbolId": "sym:domain/errors.ts:PaymentRejected" }],
+        "defects": "excluded"
+      },
+      "body": {
+        "kind": "Bind",
+        "meta": { "span": [8, 5, 15, 19], "effectOp": "Effect.gen/yield*" },
+        "lhs": {
+          "kind": "GetService",
+          "service": { "tag": "Ledger", "symbolId": "sym:services.ts:Ledger" },
+          "gate": "gate:Env.wellFormed",
+          "meta": { "span": [8, 27, 8, 33], "symbolId": "sym:services.ts:Ledger" }
+        },
+        "rhs": {
+          "kind": "Lambda",
+          "binder": { "debugName": "ledger" },
+          "body": {
+            "kind": "Bind",
+            "lhs": {
+              "kind": "Call",
+              "callee": { "kind": "Var", "index": 0, "debugName": "ledger" },
+              "op": { "symbolId": "sym:services.ts:Ledger.hasCharge", "name": "hasCharge" },
+              "args": [{ "kind": "Var", "index": 2, "debugName": "pid" }],
+              "resultType": { "kind": "Primitive", "base": "boolean" },
+              "errors": [],
+              "gate": "gate:Ledger.hasCharge.total",
+              "meta": { "span": [9, 27, 9, 48], "effectOp": "Effect.flatMap" }
+            },
+            "rhs": {
+              "kind": "Lambda",
+              "binder": { "debugName": "cached" },
+              "body": {
+                "kind": "If",
+                "cond": { "kind": "Var", "index": 0, "debugName": "cached" },
+                "then": {
+                  "kind": "Bind",
+                  "lhs": {
+                    "kind": "Call",
+                    "callee": { "kind": "Var", "index": 1, "debugName": "ledger" },
+                    "op": { "symbolId": "sym:services.ts:Ledger.replayResult", "name": "replayResult" },
+                    "args": [{ "kind": "Var", "index": 3, "debugName": "pid" }],
+                    "resultType": { "kind": "Nominal", "name": "Receipt" },
+                    "errors": [],
+                    "gate": "gate:Ledger.replay.consistent",
+                    "meta": { "span": [11, 21, 11, 45], "effectOp": "Effect.flatMap" }
+                  },
+                  "rhs": {
+                    "kind": "Lambda",
+                    "binder": { "debugName": "cachedReceipt" },
+                    "body": { "kind": "Pure", "value": { "kind": "Var", "index": 0, "debugName": "cachedReceipt" } }
+                  }
+                },
+                "else": {
+                  "kind": "Bind",
+                  "lhs": {
+                    "kind": "Call",
+                    "callee": { "kind": "Var", "index": 4, "debugName": "gateway" },
+                    "op": { "symbolId": "sym:services.ts:PaymentGateway.charge", "name": "charge" },
+                    "args": [
+                      { "kind": "Var", "index": 3, "debugName": "pid" },
+                      { "kind": "Var", "index": 2, "debugName": "amount" }
+                    ],
+                    "resultType": { "kind": "Nominal", "name": "Receipt" },
+                    "errors": [{ "kind": "Nominal", "name": "PaymentRejected" }],
+                    "gate": "gate:PaymentGateway.charge.oncePerKey",
+                    "meta": { "span": [13, 28, 13, 55], "effectOp": "Effect.flatMap" }
+                  },
+                  "rhs": {
+                    "kind": "Lambda",
+                    "binder": { "debugName": "receipt" },
+                    "body": {
+                      "kind": "Bind",
+                      "lhs": {
+                        "kind": "Call",
+                        "callee": { "kind": "Var", "index": 2, "debugName": "ledger" },
+                        "op": { "symbolId": "sym:services.ts:Ledger.record", "name": "record" },
+                        "args": [
+                          { "kind": "Var", "index": 4, "debugName": "pid" },
+                          { "kind": "Var", "index": 0, "debugName": "receipt" }
+                        ],
+                        "resultType": { "kind": "Primitive", "base": "void" },
+                        "errors": [],
+                        "gate": "gate:Ledger.record.atMostOnce",
+                        "meta": { "span": [14, 12, 14, 39], "effectOp": "Effect.flatMap" }
+                      },
+                      "rhs": {
+                        "kind": "Lambda",
+                        "binder": { "debugName": "ack" },
+                        "body": { "kind": "Pure", "value": { "kind": "Var", "index": 1, "debugName": "receipt" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}</code></pre>
+<h4 id="37-generated-lean-4-the-computational-metalanguage">3.7 Generated Lean 4: the computational metalanguage</h4>
+<p>The <code>compiler</code> emits terms in a <em>fixed, hand-written</em> metalanguage from <code>EffectLean.Core</code> (trusted, ARC-T2): a free-problem tree whose commands are Dijkstra-gated — every step carries a <code>Gate</code> (precondition) that the proof layer must discharge before the step counts as semantically taken. This is the Aeneas move (@.agents/046-son-ho.md): effects become pure data (values vs computations, @.agents/006-eugenio-moggi.md) interpreted by a total reference model. The excerpt below shows the (imported, trusted) metalanguage for review, then the generated module:</p>
+<pre class="code"><span class="lang">lean</span><code>/-!
+# Generated model — `src/domain/charge.ts` :: `chargeIdempotent`
+Generator: effect-lean 0.1.0 · IR schema 1 · effect 3 · Lean toolchain pinned (EL-TOOLCHAIN).
+Everything below `namespace ELGen.Charge` is generated and kernel-checked.
+The metalanguage excerpt at top lives in `EffectLean.Core` (hand-written, trusted — ARC-T2).
+-/
+prelude
+import EffectLean.Core          -- Result, SvcId, Symbol, Val, Gate, Cmd, M, M.run
+import ELGen.Domain.Types       -- PaymentId, Amount, Receipt, ChargeError, Env, OpResp, ServiceOf, contracts
+
+namespace ELGen.Charge
+open EffectLean
+
+/- ───────── EffectLean.Core excerpt (trusted; shown for review) ────────
+/-- Response type of each recognized operation: generated open table. -/
+-- (instance in ELGen.Domain.Types)
+-- def OpResp : Symbol → Type
+--   | ⟨"sym:services.ts:Ledger.hasCharge"⟩      =&gt; Bool
+--   | ⟨"sym:services.ts:Ledger.replayResult"⟩   =&gt; Receipt
+--   | ⟨"sym:services.ts:Ledger.record"⟩         =&gt; Unit
+--   | ⟨"sym:services.ts:PaymentGateway.charge"⟩ =&gt; Receipt
+
+/-- Command of the free problem tree; result types are precise. -/
+inductive Cmd (R : Type) : Type → Type 1 where
+  | getService : (svc : SvcId) → Cmd R (ServiceOf svc)
+  | call : (svc : SvcId) → (op : Symbol) → (args : Array Val) → Cmd R (OpResp op)
+
+/-- Computational metalanguage (Moggi): values vs computations; every step
+is Dijkstra-gated by a precondition the proof layer must discharge. -/
+inductive M (R E : Type) : Type → Type 1 where
+  | pure : α → M R E α
+  | bind : M R E α → (α → M R E β) → M R E β
+  | step : (c : Cmd R α) → (gate : Gate) → M R E α
+
+/-- Reference interpretation: total, deterministic (ARC-DET2); divergence is
+out of the modeled subset and rejected at extraction (ARC-S4). -/
+def M.run (env : Env) : M Env E α → Result E α
+  | .pure a =&gt; .success a
+  | .bind m k =&gt; (M.run env m).bind fun a =&gt; M.run env (k a)
+  | .step c _ =&gt; Cmd.exec env c
+────────────────────────────────────────────────────────────────────── -/
+
+/-- Symbol table entries: semantic names derived from symbol ids by the ARC-DET2 case-rule. -/
+def svcLedger      : SvcId  := ⟨"sym:services.ts:Ledger"⟩
+def opHasCharge    : Symbol := ⟨"sym:services.ts:Ledger.hasCharge"⟩
+def opReplayResult : Symbol := ⟨"sym:services.ts:Ledger.replayResult"⟩
+def opRecord       : Symbol := ⟨"sym:services.ts:Ledger.record"⟩
+def opCharge       : Symbol := ⟨"sym:services.ts:PaymentGateway.charge"⟩
+
+/-- Generated term. Mirrors the IR Bind/If tree one-to-one; de Bruijn
+indices are resolved into named binders at emission time. -/
+def chargeIdempotent (gateway : PaymentGateway) (pid : PaymentId) (amount : Amount) :
+    M Env ChargeError Receipt :=
+  .bind (M.step (Cmd.getService svcLedger) Gate.envWellFormed) fun ledger =&gt;
+    .bind (M.step (Cmd.call svcLedger opHasCharge #[val pid]) Gate.hasChargeTotal) fun cached =&gt;
+      if cached then
+        .bind (M.step (Cmd.call svcLedger opReplayResult #[val pid])
+                Gate.replayConsistent) (M.pure ·)
+      else
+        .bind (M.step (Cmd.call (svcOf gateway) opCharge #[val pid, val amount])
+                Gate.chargeOncePerKey) fun receipt =&gt;
+          .bind (M.step (Cmd.call svcLedger opRecord #[val pid, val receipt])
+                  Gate.recordAtMostOnce) fun _ =&gt;
+            M.pure receipt
+
+/-- Target theorem (BDD-derived obligation: idempotent replay must not
+double-charge). First conjunct: the two `let`-bound terms are syntactically
+identical, so `rfl` closes it — that is syntactic identity of the emitted
+term, not a runtime determinism property; ARC-DET2 is what makes the
+*emitted term* identical run-to-run, not this proof step. Second conjunct:
+at most one gateway charge per key, discharged from the `oncePerKey`
+contract hypothesis `Hg` (§27). Third: at most one ledger record,
+discharged from the Ledger contract. Kernel-checked; tactic failure leaves
+the goal open. -/
+theorem chargeIdempotent_no_double_charge
+    (env : Env) (Hwf : Env.WellFormed env)
+    (gateway : PaymentGateway) (Hg : PaymentGateway.Obeys gateway .oncePerKey)
+    (pid : PaymentId) (amount : Amount) :
+    let r₁ := M.run env (chargeIdempotent gateway pid amount)
+    let r₂ := M.run env (chargeIdempotent gateway pid amount)
+    r₁ = r₂ ∧ gateway.charges pid ≤ 1 ∧ chargesOf env.ledger pid ≤ 1 := by
+  refine ⟨rfl, PaymentGateway.oncePerKey_holds gateway Hg pid, ?_⟩
+  exact Gate.recordAtMostOnce_holds env Hwf pid
+    (M.run env (chargeIdempotent gateway pid amount))
+    (ledger_contract.charge_at_most_once env.ledger Hc pid)
+
+---
+Shape notes for reviewers: `Gate` is `Env → Prop` materialized as named definitions (`Gate.envWellFormed` etc.) generated into the module from the IR `obligations` table (gate id → Lean name per the ARC-DET2 rule: owner segment dropped, remaining path lower-camel-cased — `gate:Ledger.hasCharge.total` → `Gate.hasChargeTotal`); `val`/`svcOf` are coercions from domain encodings to `Val`/`SvcId`; `Hc` (Ledger contract instance) is a section hypothesis in the shipped module — the excerpt elides the `variable` block for brevity. Every shipped theorem passes the `#print axioms` audit (ARC-C4.FM), so `sorry` or a stray axiom fails CI.
+
+## 4. Semantic Lowering Strategy
+
+### 4.1 Monadic model
+
+The lowering target is Moggi's computational metalanguage: `Effect&lt;R,E,A&gt;` is a computation producing `A`, failing with `E`, reading dependencies from `R` (@.agents/006-eugenio-moggi.md). The PRD's formal model — `run : R → Result E A` (§25) — is exactly the Kleisli arrow of this view plus a context channel. `Bind` is `let`-for-computations; `Pure` is unit; `GetService` is the reader operation; `Call` is the operation signature of the handler algebra (@.agents/010-matija-pretnar.md). The model is a *formal model*: it is not a claim that the production Effect runtime is literally this function (§25), and every document that states the model must carry that caveat.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| ARC-S4 | Divergence is outside the modeled subset: non-terminating constructs are rejected at extraction (fail-closed); the L2 semantics nevertheless includes a coinductive big-step layer so that future partiality support is additive | The total reference interpreter `M.run` (ARC-T2) is the reproducibility backbone (ARC-DET); admitting divergence into it now would compromise determinism gates. Leroy/de Sousa coinductive semantics is the designated extension point (@.agents/036-xavier-leroy.md) |
+
+*ID note: ARC-S1–S3 were consumed by earlier revisions of this document and are retired without reissue; semantic-stance ids are never reused, keeping the scheme monotonic and auditable.*
+
+### 4.2 CBPV justification
+
+The IR enforces the value/computation separation syntactically (§3.1): values are inert, computations are the only things that fail, read context, or call services. This is call-by-push-value discipline, and it is what makes the Aeneas-style *functional translation* mechanical: each computation node maps to one metalanguage constructor, and each service call to a gated command (@.agents/046-son-ho.md). Practical payoff: translation is total over the node taxonomy, per-node correspondence lemmas are small (Leroy's per-pass pattern, @.agents/036-xavier-leroy.md), and `Bind` chains keep definitional unfolding shallow enough for the kernel and for `effect_reduce`'s evaluate-then-reflect core (@.agents/031-mario-carneiro.md).
+
+### 4.3 Gated commands
+
+Each `Call`/`GetService` carries a gate id (§3.5 metadata rule; ids resolve against the module's `obligations` table, §3.6) compiled to a `Gate` definition. Gates are Dijkstra-style preconditions: the interpreter *assumes* them, the obligation set *demands* them, and a proof is incomplete while any attached gate is undischarged. This gives a clean separation: extraction decides *where* assumptions enter; specifications decide *what* they say; proofs decide *whether* they hold. External contracts (§27) attach to gates as typeclass hypotheses (`PaymentGateway.Obeys gateway .oncePerKey`), and the report lists every contract a proof depends on.
+
+### 4.4 Correspondence ladder
+
+The three levels of §29, structured as a refinement ladder in the seL4 style (abstract spec → refined spec → implementation, @.agents/040-gerwin-klein.md). Each level states what is *trusted* to make the claim:
+</code></pre>
+<p>flowchart TB subgraph L1["ARC-L1: Engineering correspondence — ship gate"] D1["Differential testing: extracted model vs TS execution on the supported subset; Miri-style interpreter oracle; fixed-point tests over the golden corpus"] T1["Trusted: test oracle + corpus representativeness; tsc behavior (pinned); Effect runtime behavior at the pinned version (ARC-T10, test oracle only)"] end subgraph L2["ARC-L2: Semantic specification — V1 gate"] D2["Operational semantics of the Effect IR written in Lean: small-step plus coinductive big-step for divergence; every construct interpreted and documented"] T2["Trusted: EffectLean.Core metalanguage matches the paper semantics; stated machine/IO assumptions"] end subgraph L3["ARC-L3: Extraction soundness — research track"] D3["Per-pass simulation lemmas: TS-subset semantics refines IR semantics refines generated model; validated-transform pattern for passes too costly to verify"] T3["Trusted: Lean kernel + source semantics + validated transforms (ARC-T9)"] end L1 --&gt; L2 --&gt; L3 L1 -.-&gt;|"claim allowed"| C1["Strong guarantees on supported subset, validated by testing"] L2 -.-&gt;|"claim allowed"| C2["Guarantees relative to documented IR semantics"] L3 -.-&gt;|"claim allowed"| C3["End-to-end: source semantics to kernel-checked proofs"]</p>
+<pre class="code"><span class="lang">text</span><code>
+| ID | Level | Established by | What is trusted for the claim | Claim ceiling |
+|---|---|---|---|---|
+| ARC-L1 | Engineering correspondence (§29 L1) | Differential tests (Jung's Miri pattern, @.agents/042-ralf-jung.md): run TS and model on generated inputs + golden corpus, compare observable outcomes | Oracle harness, corpus representativeness, pinned tsc, Effect runtime as test oracle (ARC-T10) | "Model behaves equivalently on tested subset" |
+| ARC-L2 | Semantic specification (§29 L2) | Formal small-step + coinductive big-step semantics of the IR in Lean (divergence per Leroy/de Sousa, @.agents/036-xavier-leroy.md); construct-by-construct interpretation table | `EffectLean.Core` faithful to the paper semantics (review + L1 tests) | "Proofs are about the documented IR semantics" |
+| ARC-L3 | Extraction soundness (§29 L3) | Compositional forward simulations per lowering pass (CompCert methodology, @.agents/036-xavier-leroy.md); fully-verified passes where cheap, validator-guarded passes where not | Lean kernel + stated TS-subset semantics + validated transforms (ARC-T9) | "property(model(program)) ⟹ property(source semantics(program))" |
+
+The product must not claim a level it has not established (§29); marketing surfaces are generated from this table, not the reverse. The central §28 warning is architectural law: `property(model(program))` is proven *only relative to* the correspondence level in force, and every verification report states which level each theorem carries.
+
+### 4.5 Defects vs typed errors
+
+| ID | Decision | Rationale |
+|---|---|---|
+| ARC-S5 | MVP `Result E A` models `Success`/`TypedFailure` only; `Die`/`Interrupt`/defect-bearing programs are rejected at extraction with a diagnostic; later versions introduce a `Cause`-indexed result (§30) | Preserving the typed-error/defect distinction requires runtime semantics Effect Lean does not model yet; pretending otherwise would overclaim (§28). `Catch`/`Ensure` handler equations are designed now (@.agents/010-matija-pretnar.md) so the `Cause` extension is additive, not a rewrite |
+
+---
+
+## 5. Trusted Computing Base
+
+Appel's foundational posture governs: trust the Lean kernel plus a stated semantics; everything downstream of parsing is untrusted until evidence says otherwise (@.agents/037-andrew-w-appel.md). Blast radius = what breaks if the component is wrong *and the wrongness survives all gates*.
+
+| ID | Component | Trusted? | Why trusted | Blast radius | Reduction plan |
+|---|---|---|---|---|---|
+| ARC-T1 | Lean kernel + pinned toolchain | Yes | Final judge of all proofs; kernel soundness is the root of trust (@.agents/027-leonardo-de-moura.md) | Total — every claim | Pin exact toolchain (LB-007, PRD §36, @.agents/028-sebastian-ullrich.md); upgrade only via reviewed bump + full `proof-tests/` re-run; track upstream kernel fixes |
+| ARC-T2 | `EffectLean.Core`: metalanguage `M`/`Cmd`, reference `M.run`, `Result`, `Env` | Yes | Hand-written semantic model; if it mis-models Effect semantics, proofs are about the wrong thing (§28) | All theorems at once | Keep LOC minimal and reviewed; L2 paper semantics as its spec; L1 differential tests against real runtime behavior; no tactic code in Core |
+| ARC-T3 | `effect_simp` / `effect_reduce` tactics | For completeness only | Tactics produce kernel-checked terms — unsoundness is impossible, but brittleness silently moves proofs elsewhere (@.agents/031-mario-carneiro.md: evaluate-then-reflect; @.agents/027-leonardo-de-moura.md: elab machinery) | Proof maintenance cost, no soundness | Proof-term regression suite over `proof-tests/`; never `native_decide`-style escapes without axiom audit; arithmetic discharge may delegate to SMT bridges only via reflective, kernel-checked certificates |
+| ARC-T4 | TypeScript Compiler API (tsc) | Yes (upstream) | Source of symbols/types feeding recognition (ARC-D2) | Extraction correctness for the whole subset | Pin TS version (§106); subset conformance tests in L1 harness; monitor tsc releases via pinned matrix |
+| ARC-T5 | `extractor` | No | Recognizes and normalizes; bugs would be *silently missed obligations* — the false-assurance channel | Verification coverage | Fail-closed diagnostics (Invariant A); coverage manifest per module; golden corpus in CI; L1 differential tests compare behavior, catching semantic mistranslation |
+| ARC-T6 | `compiler` (IR→Lean emitter) | No | Emits terms kernel-checked; wrong emission = build failure or weak spec, visible in CI | Spec strength, never soundness | Golden emission tests; spec-coverage gate (every obligation appears in emitted module); deterministic output (ARC-DET*) makes diffs reviewable |
+| ARC-T7 | External service contracts | Yes (as assumptions) | Proofs are only as strong as contracts like `oncePerKey` (§27) | Any theorem over an externalized operation | Contract review checklist; runtime conformance tests recorded as evidence; reports must display contract dependencies (§27) |
+| ARC-T8 | Golden corpus + differential oracle harness | Semi (evidence infra) | L1 claims are exactly as good as the corpus | Level-1 claim validity | Corpus grown from real Effect codebases; adversarial input generation; corpus changes reviewed like code |
+| ARC-T9 | IR validation gate + validator-guarded transform passes | Yes (for L3 claims routed through them) | The only component rejecting malformed IR and unsound transform output — a validator guarding an unverified pass is necessarily part of the TCB for any L3 claim that pass enables; if the validator itself is wrong it is the silent false-assurance channel | All downstream: every L3 claim routed through a guarded pass; coverage claims on modules it admits | Validators themselves property-tested (negative corpus: mutated but well-scoped IR and unsound pass output must be rejected) + golden corpus (ARC-T8); validator escapes surface as L1 differential failures (ARC-T10) |
+| ARC-T10 | Effect runtime (version pinned per ARC-DET5) | Test oracle only — not proof-TCB | Normative differential reference for ARC-L1: "equivalent on the tested subset" is measured against actual runtime behavior at the pinned version; no theorem depends on it — the proof-side semantics is the ARC-T2 model (§25 caveat) | Validity of L1 claims only; a runtime/model mismatch is a test finding, never a soundness event | Pin Effect version in the matrix (§106); upgrade via reviewed bump + full L1 harness re-run (mirrors ARC-T4's tsc handling); model-derivation-by-testing feeds mismatches back to ARC-T2 (@.agents/042-ralf-jung.md) |
+
+TCB growth is a controlled event: any PR that adds a trusted line to `EffectLean.Core` or a new axiom requires council sign-off, and the KPI gate tracks total trusted LOC as a regress-only metric (@.agents/031-mario-carneiro.md).
+
+---
+
+## 6. Concurrency Stance
+
+A sequential `run : R → Result E A` model proves nothing about concurrent Effect programs, and Effect's fibers are runtime entities distinct from the lazy effect description (§31). The architecture therefore treats concurrency as a *semantics migration*, not a feature flag.
+
+| ID | Stance | Content |
+|---|---|---|
+| ARC-CONC1 | MVP: restricted/no concurrency | Fibers, `Effect.all` with effectful members, `race`, `fork`, interruption: rejected at extraction with span-attributed diagnostics; determinism assumption is explicit in every proof's preamble |
+| ARC-CONC2 | V1: selected structured-concurrency patterns | `Effect.all` over statically-known collections and `forEach`-style iteration, mapped to a commutative-semiring style composition in the model — pattern-wise proofs (per Turon's structured-concurrency vocabulary: spawn scope, join, no escape), not a general fiber semantics (@.agents/066-aaron-turon.md) |
+| ARC-CONC3 | Future: formal fiber model | Spawn/join/interruption/race/parallel composition/supervision/scheduling assumptions (§31); proof obligations inherited from CaReSL/Iris-line logic: linearizability of runtime queues/channels and interference management (@.agents/066-aaron-turon.md); introduced only after sequential semantics are reliable (§31) |
+</code></pre>
+<p>stateDiagram-v2 [*] --&gt; Sequential : MVP gate Sequential : Deterministic subset only; fibers rejected at extraction; run : R → Result E A Sequential --&gt; Structured : V1 gate — sequential proof automation reliable (KPI pass) Structured : Structured concurrency patterns — static spawn scopes, join before scope exit Structured --&gt; Fibers : Research gate — L2 IR semantics published and differential-tested Fibers : Full fiber semantics — spawn, join, interruption, race, supervision, scheduling Fibers --&gt; [*]</p>
+<pre class="code"><span class="lang">text</span><code>
+The gate between `Sequential` and `Structured` is evidence-based: it opens only when sequential-level proof automation and differential testing hold their KPI gates over two consecutive milestones, because a concurrency semantics built on an unreliable sequential semantics inherits every defect silently (@.agents/042-ralf-jung.md: soundness projects are staged; §31: "only after sequential semantics are reliable").
+
+---
+
+## 7. Determinism &amp; Reproducibility Architecture
+
+Same input ⇒ same logical IR and same generated model (§105). Determinism is enforced at four pinned points and consumed by review, caching, debugging, and reproducibility (§105):
+
+| ID | Rule | Mechanism |
+|---|---|---|
+| ARC-DET1 | Stable declaration ordering | Declarations sorted by (file, span) canonical order; recognition visits in source order; module list sorted by path — no filesystem iteration order leakage |
+| ARC-DET2 | Stable generated identifiers | Top-level generated names are semantic, derived by a fixed case-rule from the symbol id (`sym:services.ts:Ledger.hasCharge` → `opHasCharge`); gate definitions map from IR gate ids by dropping the `gate:` prefix and the owner segment, then lower-camel-casing the rest (`gate:Ledger.hasCharge.total` → `Gate.hasChargeTotal`); a content-hash suffix is appended only on collision (no counters, no pointer identity); the `NameSupply` in ARC-C3 is a pure function of IR content |
+| ARC-DET3 | Stable serialization | Canonical JSON: sorted keys, no insignificant whitespace, fixed numeric formatting, UTF-8; golden tests byte-compare committed fixtures |
+| ARC-DET4 | Stable formatting | Generated Lean passed through one pinned formatter version; Lean toolchain and formatter pinned together (LB-007, PRD §36, @.agents/028-sebastian-ullrich.md) |
+| ARC-DET5 | Proof artifact versioning | Every artifact binds the five-version matrix: Effect Lean version, IR version, Lean version, Effect version, TypeScript version (§106); any mismatch is an explicit diagnostic (CLI exit 3), and reports embed the matrix so evidence is attributable years later (ALCOA+) |
+
+Reproducibility proof obligation for CI: rebuilding a committed evidence artifact from its pinned inputs must yield byte-identical IR, byte-identical generated Lean, and identical proof outcomes; the KPI gate fails on any drift. This is what makes differential-testing (ARC-L1) and golden tests trustworthy as regression evidence rather than anecdotes.
+
+---
+
+## 8. Repository &amp; Package Layout
+
+Mapping of §77 tree to components, with boundary rules:
+</code></pre>
+<p>effect-lean/ ├── packages/ │   ├── extractor/     # ARC-C1  @effect-lean/extractor │   ├── ir/            # ARC-C2  @effect-lean/ir (schema + golden tests) │   ├── compiler/      # ARC-C3  @effect-lean/compiler │   ├── cli/           # ARC-C5  @effect-lean/cli │   └── vscode/        # ARC-C6  @effect-lean/vscode (future) ├── lean/ │   ├── EffectLean/ │   │   ├── Core.lean        # ARC-T2  Result, Context/Env, M, Cmd, M.run (trusted) │   │   ├── Result.lean      # §25 Result E A │   │   ├── Effect.lean      # §25 formal model + caveats │   │   ├── Context.lean     # §26 Env services record │   │   ├── State.lean       # StateGet/StateSet model │   │   ├── Resource.lean    # resources (scope/exit model) │   │   ├── Fiber.lean       # ARC-CONC3 (future) │   │   ├── Concurrency.lean # ARC-CONC2 (V1) │   │   ├── Spec.lean        # ARC-C4 specification helpers │   │   └── Tactics.lean     # ARC-T3 effect_simp, effect_reduce │   └── lakefile.lean ├── fixtures/          # ARC-T8 golden IR corpus ├── examples/          # idempotent-payment and friends ├── docs/              # living documentation (BDD output lands here) ├── benchmarks/        # extraction + proof automation timings ├── proof-tests/       # kernel-checked regression proofs └── README.md</p>
+<pre class="code"><span class="lang">text</span><code>
+| ID | Boundary rule | Enforcement |
+|---|---|---|
+| ARC-R1 | Package dependency direction: `extractor → ir ← compiler`, `cli → {extractor, compiler}`, `vscode → cli`; `ir` depends on nothing Lean- or TS-toolchain-proprietary (golden fixtures are plain JSON; tsc's types reach the IR only as extractor-emitted JSON, ARC-C2) | Package-lint in CI: an import violating the direction fails the build |
+| ARC-R2 | Lean side is self-contained: `EffectLean.*` never imports anything from `packages/`; generated modules import only `EffectLean` + their domain module | lakefile module check; kernel is the final referee anyway |
+| ARC-R3 | Naming per §78 (`@effect-lean/*`), revisit-before-publish clause noted; a future `@effect-lean/schema` may extract the IR schema for third-party consumers | Kept as a single rename point in the monorepo config |
+
+---
+
+## 9. ARC ID Index
+
+For integration into the traceability matrix (URS→FR→DS→BDD→KPI→Evidence): this document is the DS layer; every ARC id below is a design-decision node to be cross-linked.
+
+| Range | Section | Count |
+|---|---|---|
+| ARC-D1–D5 | Overview decisions | 5 |
+| ARC-C1–C6 (+.IO/.DS/.FM/.P/.TCB/.GXP facets) | Component specifications | 6 components |
+| ARC-IR1–IR7 | Effect IR design | 7 |
+| ARC-S4, ARC-S5 (S1–S3 retired — §4.1 note) | Semantic stances (divergence, defects) | 2 |
+| ARC-L1–L3 | Correspondence levels | 3 |
+| ARC-T1–T10 | TCB | 10 |
+| ARC-CONC1–CONC3 | Concurrency | 3 |
+| ARC-DET1–DET5 | Determinism &amp; versioning | 5 |
+| ARC-R1–R3 | Repo boundaries | 3 |
+</code></pre>
+    </div>
+    <footer class="site">
+      <span>Effect Lean planning package — generated from council artifacts on 2026-09-22</span>
+      <span>PRD.md · .agents/ (100 personas) · BDD · KPI gates · GxP evidence chain</span>
+    </footer>
+  </main>
+</div>
+<button class="topbtn" title="Back to top">↑</button>
+<script>window.KPIS = {"kpis":[]}</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

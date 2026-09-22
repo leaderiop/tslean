@@ -1,0 +1,121 @@
+inspection: GXP-FI-02
+artifact: .reports/council/01-development-plan.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Darren Cofer, Watts S. Humphrey, Gerwin Klein]
+# GXP-URS-xx identifiers are not resolvable from this panel's permitted read scope
+# (assigned artifact, cited PRD ranges, panel persona files). The artifact itself
+# states (line 455) that URS->FR cross-linking is completed by the integration pass.
+urs: []
+defects:
+  - id: D-01
+    location: ".reports/council/01-development-plan.md:262-294 (claim at :260; phase durations at :82, :127, :175)"
+    severity: major
+    type: inconsistent
+    description: "Gantt working-day sums contradict the artifact's own claim (line 260: 'using the SS70-SS72 duration ranges (Phase 0 at the long end)'). With 'excludes weekends': Phase 0 = 14+7+4 = 25 working days (~5 weeks) vs SS70 range 2-4 weeks (long end = 20 working days); Phase 1 = 21+21+14+10 = 66 working days (~13.2 weeks) vs SS71 range 6-10 weeks; Phase 2 = 10+25+20+8 = 63 working days (~12.6 weeks) vs SS72 range 8-12 weeks. All three phases exceed even the long end of the PRD ranges the section cites, so the schedule baseline claim is invalidated."
+    action: "Re-baseline the gantt bars to fit inside the SS70-SS72 envelopes (compress groups or extend the stated phase durations with an explicit, approved deviation from SS70-SS72 recorded as a plan decision with rationale). REWORKED: gantt re-baselined inside the SS70-SS72 envelopes by compression only (WBS chains are sequential, so no artificial overlaps): Phase 0 = 10+6+4 = 20 working days (4 wks, long end); Phase 1 = 14+14+11+7+4 = 50 working days (10 wks, long end; includes the new DP-M16 gate-pack bar); Phase 2 = 8+25+18+6 = 57 working days (within the 8-12 wk band); Phase 3 has no SS envelope (SS73 scope-dependent). The section-7 claim now names Phases 0-1 at the long end and states the sums."
+    owner: Gerwin Klein
+    status: reworked
+  - id: D-02
+    location: ".reports/council/01-development-plan.md:219-254 (section 6; contrast :121, :169, :215)"
+    severity: minor
+    type: omission
+    description: "Phase 3 is the only phase without a deliverables list: Phases 0-2 each end with a bolded 'Deliverables (SS70/SS71/SS72)' line, but section 6 ends at the exit criteria with no equivalent. DP-V01-V10 outputs and the V1 release contents are therefore not enumerated as deliverables for gate G4."
+    action: "Add a 'Deliverables' line to section 6 enumerating the V1 outputs (per SS73 features shipped plus release evidence pack), mirroring the other phases. REWORKED: section 6 now ends with a Deliverables line enumerating the V1 outputs (productized V1 per approved SS73 scope, @effect-lean/schema, @effect-lean/vscode, EffectLean.State/Resource, diagnostics and incremental-verification deltas, domain library v1, verification dashboard) plus the Gate G4 release evidence pack."
+    owner: Darren Cofer
+    status: reworked
+  - id: D-03
+    location: ".reports/council/01-development-plan.md:61, :76, :452 (absent from section 10 table at :338-343)"
+    severity: minor
+    type: omission
+    description: "Gate DP-G0 ('planning baseline') is declared in the flowchart, in the gate ID list, and in the section 14 ID-block register, but has no entry criteria, exit criteria, evidence pack, or approver anywhere; the section 10 gate table starts at DP-G1. In a GxP plan a declared gate without defined acceptance evidence is not auditable."
+    action: "Either define DP-G0 minimally (what artifacts constitute the planning baseline, who approves, where recorded) or remove it from the gate ID scheme and refer to the baseline as a document, not a gate. REWORKED: DP-G0 defined rather than demoted - new section 10 table row gives acceptance criteria (plan baselined per SS70 phase structure and SS75 staffing: scope, phase-gate model, measurement discipline), evidence (baselined plan + sponsor approval record; DP-E01-E03 agreed as the Phase 0 entry contract), and approver (product lead + sponsor, recorded in the plan decision log)."
+    owner: Darren Cofer
+    status: reworked
+  - id: D-04
+    location: ".reports/council/01-development-plan.md:454 (vs citations at :12, :14, :15, :16, :17, :104, :145)"
+    severity: minor
+    type: inconsistent
+    description: "The traceability note enumerates 'PRD section anchors used' as SS7-SS10, SS17-SS18, SS57-SS60, SS70-SS79, SS90-SS97, but the artifact also cites SS32 (lines 15, 145), SS36 (lines 16-17), SS42 (lines 12, 14, 15), SS52 (line 104), and SS56 (line 14). The 'as cited by personas' qualifier covers only the SS57-SS60 range and does not include SS52's use in WBS item DP-F09. The completeness claim of the note is false as written."
+    action: "Extend the anchor enumeration (e.g. add SS32, SS36, SS42, SS52, SS56) or restate the list as non-exhaustive. REWORKED: section 14 anchor enumeration extended with SS32, SS36, SS42, SS52, SS56, each glossed with its actual PRD heading."
+    owner: Gerwin Klein
+    status: reworked
+  - id: D-05
+    location: ".reports/council/01-development-plan.md:197-198, :327, :330, :342, :372"
+    severity: minor
+    type: ambiguous
+    description: "Reserved handle [KPI-10] is overloaded with three distinct constructs: stakeholder comprehension attestation (DP-P10, R5 trigger, G3 gate evidence), client value perception, and willingness to pay (DP-P11, R8 trigger, SS93.11). Gate G3 consumes [KPI-10] for two independent decision inputs (assurance comprehension vs commercial demand); a single conflated handle makes the G3 evidence traceability ambiguous even though the KPI committee owns the definition."
+    action: "Split into two reserved handles (e.g. comprehension attestation vs willingness-to-pay) or state explicitly that KPI-10 is a composite of two separately-reported sub-metrics with distinct formulas. REWORKED: split per the first option - [KPI-res-10] = client value perception / comprehension attestation (DP-P10, R5, G3); new [KPI-res-15] = willingness to pay (DP-P11, R8, G3). Emitter table row split accordingly and the G3 evidence cell now cites both handles. All provisional handles renamed [KPI-res-xx] with the ratified-IDs note per moderator decision 8."
+    owner: Watts S. Humphrey
+    status: reworked
+  - id: D-06
+    location: ".reports/council/01-development-plan.md:327 (rule at :319, register at :359-376, :453)"
+    severity: minor
+    type: inconsistent
+    description: "R5's trigger cell cites '[KPI-10] stakeholder comprehension check; audit-finding count'. 'Audit-finding count' is neither a reserved [KPI-xx] handle (KPI-01..KPI-14 per line 453) nor an emitter row in the section 11 metric table, violating the plan's own rule that every risk trigger metric is a [KPI-xx] placeholder (line 319)."
+    action: "Register audit-finding count as a new KPI handle with an emitter DP item, or drop it from the trigger cell. REWORKED: registered as [KPI-res-16] with emitter row gates (QA countersign); R5 trigger cell now cites [KPI-res-10] and [KPI-res-16], satisfying the placeholder rule; reserved-handle range in section 14 extended to 01-16."
+    owner: Watts S. Humphrey
+    status: reworked
+  - id: D-07
+    location: ".reports/council/01-development-plan.md:189 (PRD SS93.2 at PRD.md:3987)"
+    severity: minor
+    type: incorrect
+    description: "DP-P02 requires the 'Critical invariant register owned by domain experts, not the tool team (SS93.2)', but PRD SS93.2 says 'Critical invariants identified independently of the tool team where possible'. The WBS item drops the 'where possible' hedge and upgrades 'identified independently' to 'owned by' — an overreach cited to the PRD as authority. (Contributor table line 15 repeats the stronger phrasing.)"
+    action: "Either soften DP-P02 to 'invariant identification led independently of the tool team where possible (SS93.2)' with register ownership as this plan's own (stronger, justified) decision, or cite an additional anchor that actually mandates business ownership. REWORKED: DP-P02 reworded to the SS93.2 criterion (identified independently of the tool team where possible) with domain-expert register ownership stated as this plan's own strengthening; the Heitmeyer contributor-table row aligned the same way."
+    owner: Gerwin Klein
+    status: reworked
+  - id: D-08
+    location: ".reports/council/01-development-plan.md:250 (PRD SS36 at PRD.md:1991-1997)"
+    severity: minor
+    type: incorrect
+    description: "DP-E12 grounds the 'Lean toolchain upgrade policy ... generated-tree stability across Lean releases' in LB-006, but PRD LB-006 is 'Generated code must not overwrite human proof files' — a regeneration-isolation requirement, not cross-release stability. The nearest anchors for the intended claim are LB-007 (pinned toolchain versions) and SS53 (version compatibility)."
+    action: "Re-cite LB-007 (and SS53 if Effect-side compatibility is meant), or record the upgrade-stability policy as a new plan-level requirement rather than grounding it in LB-006. REWORKED: DP-E12 re-cited to LB-007 (pinned toolchain versions) and SS53 (version compatibility); cross-release generated-tree stability restated as this plan's own upgrade-policy requirement, no longer grounded in LB-006."
+    owner: Gerwin Klein
+    status: reworked
+  - id: D-09
+    location: ".reports/council/01-development-plan.md:213 (also :342; PRD SS94 rows at PRD.md:4012-4013)"
+    severity: minor
+    type: ambiguous
+    description: "G3 exit requires 'maintenance effort and CI impact within agreed engineering thresholds'. The CI-time threshold mirrors SS94's literal wording ('agreed engineering threshold'), but SS94 defines no threshold for proof-maintenance effort (its target is 'establish actual cost' — a question, not a bound), and the plan names no owner, process, or date for agreeing either threshold before DP-G3 is held. As written the gate verdict cannot be objectively evaluated."
+    action: "State who agrees the thresholds, against what data, and by which gate (e.g. 'KPI committee proposes thresholds at DP-G2 retrospective; product lead ratifies before DP-P04 starts'), or make the maintenance criterion qualitative-but-observable per SS95 ('maintenance cost exceeds value evidence'). REWORKED: section 5.4 now states who/what/when - the KPI committee owns the threshold gates for [KPI-res-03]/[KPI-res-04]/[KPI-res-05]; they are baseline-pending (PENDING, fail-closed) until Phase 1-2 baseline data exists and are ratified from that data at the DP-P13 retrospective before DP-P14 assembly; a criterion with no ratified threshold counts as not met (SS94 sets no maintenance bound). The DP-G3 row in section 10 mirrors the fail-closed ratification."
+    owner: Watts S. Humphrey
+    status: reworked
+  - id: D-10
+    location: ".reports/council/01-development-plan.md:275-280, :289-293 (WBS items DP-M16 at :155, DP-V10 at :242)"
+    severity: minor
+    type: inconsistent
+    description: "The gantt schedules gate-pack assembly bars for Phases 0 and 2 (DP-F12 in p0c, DP-P14 in p2d) but not for Phases 1 and 3: DP-M16 (Gate G2 evidence pack) and DP-V10 (Gate G4 release review pack) have no bars, although milestones g2/g4 exist. The gantt's own coverage pattern for identical work-package types is inconsistent."
+    action: "Add bars for DP-M16 (after p1d) and DP-V10 (after p3c), preceding their milestones. REWORKED: bars added - Gate G2 pack assembly (DP-M16, task p1e after p1d, 4d) precedes milestone g2; Release review pack (DP-V10, task p3d after p3c, 5d) precedes milestone g4."
+    owner: Watts S. Humphrey
+    status: reworked
+  - id: D-11
+    location: ".reports/council/01-development-plan.md:167, :340-343 (staffing at :307)"
+    severity: minor
+    type: ambiguous
+    description: "The plan repeatedly relies on 'independent reviewer (QA ...)' / 'QA countersign (Cofer independence)' at G2-G4, but never defines what 'independent' means operationally: QA is a 0.5-1.0 FTE member of the same team (line 307), and the plan does not state exclusion of authorship (countersigner did not produce the attested artifact) or reporting-line independence. As written the independence claim is asserted, not verifiable."
+    action: "Add a short independence definition to section 10 (countersigner is not an author of any attested artifact and is organizationally outside the engineering line, or a documented waiver applies). REWORKED: section 10 intro defines independence operationally - a countersigner is not an author of, nor a contributor to, any artifact in the pack they attest; countersign follows the GXP preparer/reviewer separation; any exception requires a documented waiver."
+    owner: Darren Cofer
+    status: reworked
+metrics:
+  loc: 455
+  prep_hours: 18
+  meeting_hours: 3
+  defects_major: 1
+  defects_minor: 10
+  defect_density: 24.2
+summary: >
+  Strongest aspects: PRD fidelity is unusually good — every checked anchor
+  (SS7 G1-G6, SS9.1-9.5, SS17 P1-P6, SS18.1, SS52, SS56-SS58, SS70-SS79, SS90-SS97)
+  matches the PRD text, the SS91/SS92/SS93 criterion enumerations are complete and
+  correctly split, the KPI placeholder discipline (KPI-01..KPI-14 with declared
+  emitters and anti-gaming pairs) is a genuine measurement-design strength, and WBS
+  dependency chains plus ID uniqueness/format are clean across all five ID blocks.
+  Weakest aspects: the milestone gantt contradicts both the cited SS70-SS72 duration
+  ranges and the section's own prose in all three bounded phases (the single major),
+  and the periphery is under-edited — Phase 3 lacks a deliverables list, DP-G0 is a
+  gate in name only, the section 14 anchor enumeration omits five cited sections,
+  [KPI-10] conflates three metrics while R5 also carries an unregistered metric, and
+  two citations (SS93.2, LB-006) overreach the PRD text. Verdict: READY_AFTER_MAJORS —
+  re-baseline the schedule against SS70-SS72 (or record an approved deviation) and
+  apply the ten minor reworks before baselining.

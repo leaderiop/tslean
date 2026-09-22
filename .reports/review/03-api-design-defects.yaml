@@ -1,0 +1,158 @@
+inspection: GXP-FI-02
+artifact: .reports/council/03-api-design.md
+revision: v0.1-draft
+date: 2026-09-22
+moderator: Main (moderator)
+attendees: [Karl Crary, Aaron Turon, Peter Müller]
+urs: [GXP-URS-01, GXP-URS-04, GXP-URS-06, GXP-URS-09, GXP-URS-12]
+defects:
+  - id: D-01
+    location: ".reports/council/03-api-design.md:142-149 (§3.4) vs :1136-1164 (§12), :792, :985"
+    severity: major
+    type: inconsistent
+    description: "Exit-code table and error taxonomy contradict each other. API-XC-02 (line 145) declares exit 1 = all EL1xxx/EL2xxx, yet EL1302/EL1303 (lines 1146-1147) are EL1xxx codes mapped to exit 4. EL1301 (absent contract, line 1145) has no exit class at all; EL4xxx (EL4001/EL4002) is absent from §3.4 entirely; and Lean build-stage failures (phase 'build' exists in API-DX-04, API-LB-1, API-FL-09) have no EL family and no exit code. §3.4's gloss 'missing pin (EL1302/EL1303)' mislabels EL1303 (version conflict per §12); §7.4 (line 792) and §8 (line 985) repeat the conflation. EL1101 default severity 'error/warn' (line 1141) is not a member of the API-DX-03 severity enum. Since exit codes are a declared-stable CI contract (API-VP-01) consumed by the URS-04/URS-12 gates, the mapping as written is not implementable."
+    action: "Rewrite §3.4 as an explicit code-class→exit table (carve out EL13xx→4, assign EL4xxx and build/parse failures, fix the EL1303 gloss), give EL1101 a single default severity, and add an EL7xxx (or EL2xxx) family for Lean build/elaboration failures."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-02
+    location: ".reports/council/03-api-design.md:706-715 (§7.1), :781-783 (§7.3), :799-807 (§7.4), :859-899, :909 (§7.6)"
+    severity: major
+    type: omission
+    description: "The Lean proof chain quantifies over a transition semantics that Effect.Lean.Model never declares. §7.3's obligation property applies successfulChargeCount (LedgerState → …) to chargePayment s pid amt, but chargePayment returns PaymentM Receipt — ill-typed as written. §7.6 instead uses chargePaymentRun (lines 875, 899), which is defined nowhere. Contract axioms and the human proof use chargeStep, findPaymentStep, committed, receiptOf, IdemKey and idemKey (lines 785-786, 800-807, 909, 950-952) — none declared in the model layer. Moreover PaymentOp.charge (line 709) carries no idempotency key, so charge_at_most_once — whose statement is over (paymentId, idempotencyKey) pairs — cannot be instantiated about the modeled program at all. The artifact's central claim (a boring, kernel-checkable proof of EL-PAY-001) is not substantiated by its own API."
+    action: "Add the step semantics to §7.1 (e.g. chargePaymentRun : LedgerState → PaymentId → Amount → LedgerState plus a charge op carrying IdemKey), declare chargeStep/findPaymentStep/committed/receiptOf, and make §7.3's property, §7.4's axioms and §7.6's theorems use one consistent, type-correct vocabulary."
+    owner: Karl Crary
+    status: reworked
+  - id: D-03
+    location: ".reports/council/03-api-design.md:380 (§4.2), :423 (§5.2), :454 (§5.3), :634 (§6.2), :1082 (§10)"
+    severity: major
+    type: inconsistent
+    description: "The verified-boundary semantics contradict the flagship example. The pilot config sets boundaries.verified = [\"src/domain/payment/**\"] (line 380), yet the pilot workflow, its IR spans and the report's PROVEN invariant all live in src/payment.ts:41-52 (lines 378, 634, 1082) — outside the declared boundary. Worse, API-TS-02 (line 423) says extractProject 'discovers workflows under boundaries.verified' while the CLI/API examples and PRD §54 drive discovery from entrypoints (src/payment.ts, src/ledger.ts) — two different discovery scopes for the same operation. Under its own rules the walkthrough's check could neither discover nor prove chargePayment, and the report certifies a property outside the GXP-RM-08/URS-09 boundary declaration."
+    action: "Define discovery (entrypoints) vs verification scope (boundaries.verified) explicitly in §5.2/§3.3, and align the pilot: either widen the glob (e.g. src/payment.ts or src/**) or move the example under src/domain/payment/."
+    owner: Peter Müller
+    status: reworked
+  - id: D-04
+    location: ".reports/council/03-api-design.md:398-401 (§4.2), :620-630 (§6.2), :797-804 (§7.4), :964-979 (§8), :1096 (§10)"
+    severity: major
+    type: inconsistent
+    description: "Service-tag identity is case-sensitive by the artifact's own rule (EL1201 rationale, line 485: two tags differing only in identity are different services), yet the same service appears as 'Database'/'PaymentGateway' (IR tags, boundaries, report) and 'database'/'paymentGateway' (config contracts map, @[effect_contract service := …], manifest, report assumptions[]). No normalization rule is defined, so the EL1301 check ('service used but absent from effectLean.contracts') and the tag→contract join behind hash-pinned assumptions are unimplementable as specified: the flagship session's contract pinning and 2/2 verify would not match the IR's tags."
+    action: "Pick one canonical tag spelling (recommend the IR tag, capitalized) across config contracts keys, contract attributes, the manifest and the report — or define an explicit normalization rule in §4/§8."
+    owner: Peter Müller
+    status: reworked
+  - id: D-05
+    location: ".reports/council/03-api-design.md:1049-1060, :1063-1108 (§10) vs PRD.md:2742-2808 (§58)"
+    severity: major
+    type: omission
+    description: "The verification report schema does not satisfy the record it must implement (GXP-RM-07, schema el-report/1 → PRD §58, GXP-URS-06). Missing vs §58: the TypeScript version (PRD lists Tool/Effect/TypeScript/Lean; API-RP-02 has only name/version/leanToolchain/effectVersion); the project/target identifier; and the per-status roll-up counters (verified units; critical invariants; Proven/Unproven/Conditional/Excluded). The artifact also never defines the invariant-status vocabulary — the example uses 'PROVEN' while §7.3's Obligation.Status (discharged/assumed/waived/stale) contains neither CONDITIONAL nor EXCLUDED and no mapping between the two vocabularies is given, so URS-06's four-status reporting cannot be produced from the registry."
+    action: "Extend API-RP-02 with a TypeScript version and add a project field; add a status summary block mirroring §58; define the invariant status enum (PROVEN/UNPROVEN/CONDITIONAL/EXCLUDED) and its derivation from Obligation.Status."
+    owner: Peter Müller
+    status: reworked
+  - id: D-06
+    location: ".reports/council/03-api-design.md:172, :199, :247 vs :121-133 (§3.3)"
+    severity: minor
+    type: inconsistent
+    description: "The canonical session and sequence diagram use CLI interfaces absent from the reference: 'contract pin paymentGateway --by \"a.dev@acme\"' (line 172) — the --by flag is documented nowhere, though API-FL-16 claims ALCOA+ operator attribution; and 'effect-lean prove EL-PAY-001 --scaffold' (lines 199, 247) passes the obligation positionally while §3.3 defines only 'prove --obligation <id>' (API-FL-12)."
+    action: "Document --by (and its provenance into pinnedBy) in §3.3, and either add the positional form to API-FL-12 or change the session/diagram to --obligation EL-PAY-001."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-07
+    location: ".reports/council/03-api-design.md:186 vs :187, :209"
+    severity: minor
+    type: inconsistent
+    description: "In the failing run the session prints 'Proofs 13/15 PASS' while the policy gate lists exactly one failing obligation (EL-PAY-001), which arithmetically should read 14/15; after repairing only EL-PAY-001 the same pipeline prints 15/15. The 13/15 figure was carried over from PRD §40.3's standalone example without reconciling it with this artifact's own narrative."
+    action: "Change the failing run to 14/15 (or narrate a second failing obligation and its repair)."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-08
+    location: ".reports/council/03-api-design.md:168 vs :1141 (§12), :1106 (§10)"
+    severity: minor
+    type: inconsistent
+    description: "Session step (2) annotates '2 workflows require unsupported contracts' with EL1101, but per §12 EL1101 means 'Unsupported Effect operation'; contract-related conditions are the EL13xx family. The report example (line 1106) describes the same excluded workflow as 'EL1101 unsupported Effect operation' — two different diagnoses for the same two workflows, one of which contradicts the taxonomy."
+    action: "Align the session wording and code (either EL1101 with 'unsupported operation' phrasing, or an EL13xx code for missing contracts) across §3.5 and §10."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-09
+    location: ".reports/council/03-api-design.md:283 (§4.1) vs :446, :475 (§5.3-5.4)"
+    severity: minor
+    type: inconsistent
+    description: "effectVersion is a string enum [\"4\",\"5\"] in the config JSON Schema (and '4' in the report, line 1065), but the TS quickstart passes effectVersion: 4 as a number (lines 446, 475). API-TS-T1 gives no type, so the two stated surfaces disagree."
+    action: "Type ExtractorOptions.effectVersion as the string literal union '4' | '5' and fix the examples."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-10
+    location: ".reports/council/03-api-design.md:416 (§5), :433 (API-TS-T3), :473 (§5.4)"
+    severity: minor
+    type: omission
+    description: "The declared public surface is incomplete: the package 'exposes exactly three entry points', yet §5.4 imports formatDiagnostic from '@effect-lean/extractor/format' — a fourth public symbol absent from §5.1 and unaccounted for by the exports story in API-VP-05. ExtractProjectResult references IrDocument and ExtractStats (API-TS-T3), but neither appears in the §5.2 type table that API-VP-05 designates as the public contract."
+    action: "Add formatDiagnostic (and the /format subpath) to §5.1, and define IrDocument (at least path + irVersion) and ExtractStats in §5.2."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-11
+    location: ".reports/council/03-api-design.md:747, :753-758 (§7.2)"
+    severity: minor
+    type: incorrect
+    description: "The surface-DSL snippet does not elaborate as written: 'open Effect.Lean Model' (line 747) is not the artifact's own convention (§7.4/§7.6/§8 use 'open Effect.Lean.Model'); at file top level 'Model' alone does not resolve. The requires/ensures clauses use pid, amt and s₀ with no binder construct in the command, so the terms are unbound; the '·' placeholder convention is likewise undefined."
+    action: "Fix the open to 'open Effect.Lean.Model' and show (even prototype-grade, cf. API-OQ-04) how the DSL binds the state and quantifies pid/amt — e.g. explicit ∀ or a params clause."
+    owner: Karl Crary
+    status: reworked
+  - id: D-12
+    location: ".reports/council/03-api-design.md:754 (§7.2) vs :782-783 (§7.3), :897-899, :909-911 (§7.6)"
+    severity: minor
+    type: incorrect
+    description: "Spec↔proof drift: the spec's requires includes 'pid ≠ \"\"' (line 754), but neither the §7.3 obligation property nor the §7.6 human-proof theorem carries that hypothesis. The human proof is also arithmetically insufficient as sketched: in the record-absent branch, charge_at_most_once yields count ≤ count-before + 1, and 'effect_simp [h1]; omega' can conclude ≤ 1 only with the missing premise that an absent committed record implies zero prior successful charges."
+    action: "Thread hpos-style preconditions uniformly into obligation and theorem, and add the ledger/DB linkage lemma (record absent → successfulChargeCount s₀ pid = 0) to the proof sketch."
+    owner: Karl Crary
+    status: reworked
+  - id: D-13
+    location: ".reports/council/03-api-design.md:1120-1122 (§11) vs :279-351 (§4.1)"
+    severity: minor
+    type: inconsistent
+    description: "Stability claims are not backed by the artifact's own definitions. API-VP-04 says code retirement 'bumps minor', but the diagnostics scheme column is 'Integer major' with no minor dimension defined (unlike API-VP-03, which explicitly has an additive minor). API-VP-02 promises 'unknown keys are errors under schemaVersion: 1', yet the §4.1 schema enforces additionalProperties: false only on ProjectConfig, Policies and InvariantDecl — the top level, Verification, Boundaries, Output and Toolchain silently accept unknown keys."
+    action: "Give diagnostics an explicit major.minor scheme or reword VP-04, and add additionalProperties: false to the remaining §4.1 objects (or scope the VP-02 claim)."
+    owner: Peter Müller
+    status: reworked
+  - id: D-14
+    location: ".reports/council/03-api-design.md:656 (§6.2)"
+    severity: minor
+    type: ambiguous
+    description: "Determinism is 'enforced by emitting units/nodes in sorted-id order' with unpadded ids (n:1…n:7 in the example); no collation or zero-padding rule is stated. Lexicographic sorting mis-orders n:10 before n:2, so for any real workflow the specified rule either nondeterministically depends on collation or contradicts source order — precisely the EL4001/EL4002 territory §12 declares a hard error."
+    action: "Specify the collation (e.g. zero-padded fixed-width ordinals or numeric comparison of the ordinal suffix) in §6.1 and tie it to the LB-003 total-ordinal scheme."
+    owner: Karl Crary
+    status: reworked
+  - id: D-15
+    location: ".reports/council/03-api-design.md:115 (API-GF-06) vs :122 (API-FL-02)"
+    severity: minor
+    type: ambiguous
+    description: "--toolchain is defined twice with different semantics: as a global flag (all commands) meaning 'override the pinned toolchain for this invocation', and as an init-only flag that writes the pin. §3.2 opens with 'All commands share global flags below', so for 'init --toolchain X' (as used in the session, line 157) both definitions apply and the precedence is undefined."
+    action: "State that on init the API-FL-02 meaning wins (write + record), or rename one of the flags."
+    owner: Aaron Turon
+    status: reworked
+  - id: D-16
+    location: ".reports/council/03-api-design.md:27 (§1) vs whole document"
+    severity: minor
+    type: omission
+    description: "The artifact claims its IDs are 'stable for cross-artifact traceability (URS→FR→DS→BDD→KPI→Evidence; PRD §87–§89)' but contains no acceptance-criteria section and no URS/FR linkage table — unlike the LB mapping it does provide (§13). Checklist item 5 (verify against the artifact's own stated acceptance criteria) is therefore unfalsifiable: there is nothing to check the committee's 'criteria met' claim against."
+    action: "Add a short acceptance-criteria section (or a URS→API-surface mapping table analogous to §13) so the DS-level verification hook exists."
+    owner: Peter Müller
+    status: reworked
+metrics:
+  loc: 1193
+  prep_hours: 12
+  meeting_hours: 3
+  defects_major: 5
+  defects_minor: 11
+  defect_density: 13.4
+summary: >
+  The artifact's strongest aspect is PRD fidelity: every anchor we spot-checked resolves and
+  matches — the eight tactics of §37, the EL-PAY-001 obligation of §34, the §42 policy block
+  and classification vocabulary, the §55 boundary services, the §88 invariant field list
+  (complete, in order), the §39 diagnostic families, and the §40.2-40.4 CLI transcripts are
+  all faithfully mirrored, and both JSON Schemas are syntactically valid draft 2020-12 with
+  balanced fences and well-formed mermaid. Its weakest aspect is that the flagship end-to-end
+  example contradicts the artifact's own normative definitions in four places (verified-boundary
+  glob vs example paths, service-tag casing vs contract-map keys, the 13/15 obligation counter,
+  undocumented --by and positional prove interfaces), and the generated-Lean proof chain rests
+  on a step semantics (chargePaymentRun/chargeStep/IdemKey) that the model layer never declares,
+  leaving the central "boring, checkable proof" claim unsubstantiated; the report schema also
+  falls short of the PRD §58 record that GXP-RM-07 controls. All majors are localized,
+  well-understood reworks rather than structural flaws, so the design direction is sound.
+  Verdict: READY_AFTER_MAJORS.
