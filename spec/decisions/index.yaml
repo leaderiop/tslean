@@ -1,0 +1,4 @@
+kind: decisions
+package: effect-lean
+infix: EL
+entries: []

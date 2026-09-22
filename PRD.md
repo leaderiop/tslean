@@ -32,399 +32,208 @@ The core product proposition is:
 
 ---
 
-# 1. Document Hierarchy
-
-The PRD is organized into the following hierarchy.
-
-## 1. Product Definition
-
-### 1.1 Vision
-
-### 1.2 Product proposition
-
-### 1.3 Target users
-
-### 1.4 Product boundaries
-
-## 2. Problem and Opportunity
-
-### 2.1 Current engineering problem
-
-### 2.2 Verification gap
-
-### 2.3 Why Effect is a viable verification target
-
-### 2.4 Why a dedicated toolchain is necessary
-
-### 2.5 Business opportunity
-
-## 3. Evidence and Technical Rationale
-
-### 3.1 Effect evidence
-
-### 3.2 TypeScript compiler evidence
-
-### 3.3 Aeneas precedent
-
-### 3.4 Lean capability
-
-### 3.5 Formal-methods evidence
-
-### 3.6 Software-assurance evidence
-
-### 3.7 Evidence limitations
-
-## 4. Product Goals
-
-### 4.1 Primary goals
-
-### 4.2 Secondary goals
-
-### 4.3 Non-goals
-
-## 5. Users and Personas
-
-### 5.1 Application developer
-
-### 5.2 Senior engineer / architect
-
-### 5.3 Formal verification engineer
-
-### 5.4 Engineering manager
-
-### 5.5 Client technical stakeholder
-
-### 5.6 Client risk/compliance stakeholder
-
-## 6. User Problems and Use Cases
-
-### 6.1 Financial invariants
-
-### 6.2 Authorization
-
-### 6.3 Idempotency
-
-### 6.4 Resource lifecycle
-
-### 6.5 Workflow correctness
-
-### 6.6 State-machine correctness
-
-### 6.7 Data validation
-
-### 6.8 Regression verification
-
-## 7. Product Principles
-
-### 7.1 Risk-based verification
-
-### 7.2 Explicit supported subset
-
-### 7.3 Generated code separation
-
-### 7.4 Proof transparency
-
-### 7.5 Reproducibility
-
-### 7.6 Testing and formal verification complementarity
-
-### 7.7 Trust-boundary transparency
-
-## 8. Product Scope
-
-### 8.1 MVP
-
-### 8.2 Pilot
-
-### 8.3 V1
-
-### 8.4 Future scope
-
-## 9. System Architecture
-
-### 9.1 High-level architecture
-
-### 9.2 TypeScript frontend
-
-### 9.3 Effect recognizer
-
-### 9.4 Effect IR
-
-### 9.5 Semantic lowering
-
-### 9.6 Lean backend
-
-### 9.7 Proof layer
-
-### 9.8 External-system contracts
-
-## 10. Semantic Model
-
-### 10.1 Effect model
-
-### 10.2 Success
-
-### 10.3 Typed failures
-
-### 10.4 Requirements / services
-
-### 10.5 Sequential execution
-
-### 10.6 State
-
-### 10.7 Resources
-
-### 10.8 Defects
-
-### 10.9 Concurrency
-
-### 10.10 Correspondence guarantees
-
-## 11. Extraction Requirements
-
-### 11.1 Project discovery
-
-### 11.2 AST analysis
-
-### 11.3 Type analysis
-
-### 11.4 Effect API recognition
-
-### 11.5 Unsupported constructs
-
-### 11.6 Source mapping
-
-### 11.7 Determinism
-
-## 12. Effect IR Specification
-
-### 12.1 IR objectives
-
-### 12.2 Core nodes
-
-### 12.3 Type representation
-
-### 12.4 Effect representation
-
-### 12.5 Service representation
-
-### 12.6 Errors
-
-### 12.7 Control flow
-
-### 12.8 State and resources
-
-### 12.9 Metadata
-
-### 12.10 IR validation
-
-## 13. Lean Backend
-
-### 13.1 Generated project
-
-### 13.2 Runtime semantics
-
-### 13.3 Type translation
-
-### 13.4 Effect translation
-
-### 13.5 Service abstraction
-
-### 13.6 External contracts
-
-### 13.7 Proof generation
-
-### 13.8 Proof tactics
-
-### 13.9 Deterministic builds
-
-## 14. Specification and Proof Experience
-
-### 14.1 Specifications
-
-### 14.2 Invariants
-
-### 14.3 Preconditions
-
-### 14.4 Postconditions
-
-### 14.5 Safety properties
-
-### 14.6 Temporal/state-transition properties
-
-### 14.7 Refinement
-
-### 14.8 Proof organization
-
-### 14.9 Human-authored proof
-
-### 14.10 Generated proof obligations
-
-## 15. Developer Experience
-
-### 15.1 CLI
-
-### 15.2 IDE/VS Code
-
-### 15.3 Errors and diagnostics
-
-### 15.4 Proof navigation
-
-### 15.5 Source mapping
-
-### 15.6 CI/CD
-
-## 16. Configuration
-
-### 16.1 Configuration file
-
-### 16.2 Verification targets
-
-### 16.3 Supported subset declarations
-
-### 16.4 External contracts
-
-### 16.5 Proof settings
-
-## 17. Example Workflows
-
-### 17.1 Idempotent payment
-
-### 17.2 Bank transfer
-
-### 17.3 Authorization
-
-### 17.4 Resource acquisition/release
-
-### 17.5 State machine
-
-### 17.6 Regression
-
-## 18. Quality and Verification Strategy
-
-### 18.1 Compiler testing
-
-### 18.2 IR golden tests
-
-### 18.3 Semantic tests
-
-### 18.4 Differential tests
-
-### 18.5 Property-based testing
-
-### 18.6 Proof tests
-
-### 18.7 Integration testing
-
-### 18.8 Soundness testing
-
-## 19. Performance and Scalability
-
-### 19.1 Extraction
-
-### 19.2 IR
-
-### 19.3 Lean generation
-
-### 19.4 Proof checking
-
-### 19.5 Caching
-
-### 19.6 Incremental verification
-
-## 20. Security and Trust
-
-### 20.1 Trusted computing base
-
-### 20.2 External systems
-
-### 20.3 Malicious or malformed input
-
-### 20.4 Reproducibility
-
-### 20.5 Supply-chain concerns
-
-### 20.6 Evidence artifacts
-
-## 21. Metrics and KPIs
-
-### 21.1 Product adoption
-
-### 21.2 Formal coverage
-
-### 21.3 Proof effectiveness
-
-### 21.4 Developer productivity
-
-### 21.5 Delivery impact
-
-### 21.6 Business value
-
-## 22. Commercial / Client Value
-
-### 22.1 Engineering value
-
-### 22.2 Risk value
-
-### 22.3 Assurance value
-
-### 22.4 Differentiation
-
-### 22.5 Service offering
-
-## 23. Delivery Roadmap
-
-### 23.1 Feasibility phase
-
-### 23.2 MVP
-
-### 23.3 Pilot
-
-### 23.4 V1
-
-### 23.5 Future releases
-
-## 24. Resource Requirements
-
-### 24.1 Team
-
-### 24.2 Skills
-
-### 24.3 Infrastructure
-
-### 24.4 Budget categories
-
-## 25. Risk Register
-
-### 25.1 Technical risks
-
-### 25.2 Product risks
-
-### 25.3 Adoption risks
-
-### 25.4 Commercial risks
-
-## 26. Acceptance Criteria
-
-### 26.1 Feasibility
-
-### 26.2 MVP
-
-### 26.3 Production pilot
-
-## 27. Open Questions
-
-### 27.1 Semantic questions
-
-### 27.2 API questions
-
-### 27.3 Scope questions
-
-## 28. Evidence Register
-
-### 28.1 Primary sources
-
-### 28.2 Interpretation rules
+# Contents
+
+> **Citation rule (CCR-EL-001, 2026-09-22):** the numbered sections of this document body (starting at `# 2. Product Definition`) are the **only** citation target — "PRD §n" always means body numbering. The original §1–§28 hierarchy sketch reused body numbers with different meanings (e.g. sketch §11 = Extraction Requirements vs body §11 = Use Cases); per council artifact 07 open point OP-3 the sketch is demoted to this unnumbered outline so every numbered heading in the file is unique.
+
+```text
+1. Document Hierarchy
+  1. Product Definition
+    1.1 Vision
+    1.2 Product proposition
+    1.3 Target users
+    1.4 Product boundaries
+  2. Problem and Opportunity
+    2.1 Current engineering problem
+    2.2 Verification gap
+    2.3 Why Effect is a viable verification target
+    2.4 Why a dedicated toolchain is necessary
+    2.5 Business opportunity
+  3. Evidence and Technical Rationale
+    3.1 Effect evidence
+    3.2 TypeScript compiler evidence
+    3.3 Aeneas precedent
+    3.4 Lean capability
+    3.5 Formal-methods evidence
+    3.6 Software-assurance evidence
+    3.7 Evidence limitations
+  4. Product Goals
+    4.1 Primary goals
+    4.2 Secondary goals
+    4.3 Non-goals
+  5. Users and Personas
+    5.1 Application developer
+    5.2 Senior engineer / architect
+    5.3 Formal verification engineer
+    5.4 Engineering manager
+    5.5 Client technical stakeholder
+    5.6 Client risk/compliance stakeholder
+  6. User Problems and Use Cases
+    6.1 Financial invariants
+    6.2 Authorization
+    6.3 Idempotency
+    6.4 Resource lifecycle
+    6.5 Workflow correctness
+    6.6 State-machine correctness
+    6.7 Data validation
+    6.8 Regression verification
+  7. Product Principles
+    7.1 Risk-based verification
+    7.2 Explicit supported subset
+    7.3 Generated code separation
+    7.4 Proof transparency
+    7.5 Reproducibility
+    7.6 Testing and formal verification complementarity
+    7.7 Trust-boundary transparency
+  8. Product Scope
+    8.1 MVP
+    8.2 Pilot
+    8.3 V1
+    8.4 Future scope
+  9. System Architecture
+    9.1 High-level architecture
+    9.2 TypeScript frontend
+    9.3 Effect recognizer
+    9.4 Effect IR
+    9.5 Semantic lowering
+    9.6 Lean backend
+    9.7 Proof layer
+    9.8 External-system contracts
+  10. Semantic Model
+    10.1 Effect model
+    10.2 Success
+    10.3 Typed failures
+    10.4 Requirements / services
+    10.5 Sequential execution
+    10.6 State
+    10.7 Resources
+    10.8 Defects
+    10.9 Concurrency
+    10.10 Correspondence guarantees
+  11. Extraction Requirements
+    11.1 Project discovery
+    11.2 AST analysis
+    11.3 Type analysis
+    11.4 Effect API recognition
+    11.5 Unsupported constructs
+    11.6 Source mapping
+    11.7 Determinism
+  12. Effect IR Specification
+    12.1 IR objectives
+    12.2 Core nodes
+    12.3 Type representation
+    12.4 Effect representation
+    12.5 Service representation
+    12.6 Errors
+    12.7 Control flow
+    12.8 State and resources
+    12.9 Metadata
+    12.10 IR validation
+  13. Lean Backend
+    13.1 Generated project
+    13.2 Runtime semantics
+    13.3 Type translation
+    13.4 Effect translation
+    13.5 Service abstraction
+    13.6 External contracts
+    13.7 Proof generation
+    13.8 Proof tactics
+    13.9 Deterministic builds
+  14. Specification and Proof Experience
+    14.1 Specifications
+    14.2 Invariants
+    14.3 Preconditions
+    14.4 Postconditions
+    14.5 Safety properties
+    14.6 Temporal/state-transition properties
+    14.7 Refinement
+    14.8 Proof organization
+    14.9 Human-authored proof
+    14.10 Generated proof obligations
+  15. Developer Experience
+    15.1 CLI
+    15.2 IDE/VS Code
+    15.3 Errors and diagnostics
+    15.4 Proof navigation
+    15.5 Source mapping
+    15.6 CI/CD
+  16. Configuration
+    16.1 Configuration file
+    16.2 Verification targets
+    16.3 Supported subset declarations
+    16.4 External contracts
+    16.5 Proof settings
+  17. Example Workflows
+    17.1 Idempotent payment
+    17.2 Bank transfer
+    17.3 Authorization
+    17.4 Resource acquisition/release
+    17.5 State machine
+    17.6 Regression
+  18. Quality and Verification Strategy
+    18.1 Compiler testing
+    18.2 IR golden tests
+    18.3 Semantic tests
+    18.4 Differential tests
+    18.5 Property-based testing
+    18.6 Proof tests
+    18.7 Integration testing
+    18.8 Soundness testing
+  19. Performance and Scalability
+    19.1 Extraction
+    19.2 IR
+    19.3 Lean generation
+    19.4 Proof checking
+    19.5 Caching
+    19.6 Incremental verification
+  20. Security and Trust
+    20.1 Trusted computing base
+    20.2 External systems
+    20.3 Malicious or malformed input
+    20.4 Reproducibility
+    20.5 Supply-chain concerns
+    20.6 Evidence artifacts
+  21. Metrics and KPIs
+    21.1 Product adoption
+    21.2 Formal coverage
+    21.3 Proof effectiveness
+    21.4 Developer productivity
+    21.5 Delivery impact
+    21.6 Business value
+  22. Commercial / Client Value
+    22.1 Engineering value
+    22.2 Risk value
+    22.3 Assurance value
+    22.4 Differentiation
+    22.5 Service offering
+  23. Delivery Roadmap
+    23.1 Feasibility phase
+    23.2 MVP
+    23.3 Pilot
+    23.4 V1
+    23.5 Future releases
+  24. Resource Requirements
+    24.1 Team
+    24.2 Skills
+    24.3 Infrastructure
+    24.4 Budget categories
+  25. Risk Register
+    25.1 Technical risks
+    25.2 Product risks
+    25.3 Adoption risks
+    25.4 Commercial risks
+  26. Acceptance Criteria
+    26.1 Feasibility
+    26.2 MVP
+    26.3 Production pilot
+  27. Open Questions
+    27.1 Semantic questions
+    27.2 API questions
+    27.3 Scope questions
+  28. Evidence Register
+    28.1 Primary sources
+    28.2 Interpretation rules
+```
 
 ---
 

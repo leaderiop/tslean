@@ -27,7 +27,7 @@ Traceability is the spine that makes stage handoffs **mechanical**: a reviewer, 
 
 | Prefix | Meaning | Defined in | Notes |
 |---|---|---|---|
-| `URS-EL-NNN` / `NFR-EL-NNN` | User / non-functional requirement | `spec/urs.md` | Seed = artifact 06 §2 `GXP-URS-01..12`, renumbered once via CCR-EL-001 cross-map (open point OP-2) |
+| `GXP-URS-NN` / `NFR-EL-NNN` | User / non-functional requirement | `spec/urs.md` | Seed = artifact 06 §2 `GXP-URS-01..12`, namespace retained (OP-2 ratified, CCR-EL-001) |
 | `BEH-EL-NNN` | Functional behavior requirement | `spec/behaviors/NN-*.md` headings | Blocks of 8 per file (TRACE-P2) |
 | `INV-EL-NNN` | Runtime invariant | `spec/invariants.md` | Each names its enforcement mechanism |
 | `ADR-EL-NNN` | Architecture decision | `spec/decisions/NNN-*.md` | Status in file **and** `index.yaml` |
@@ -171,7 +171,7 @@ Matrix build: `spec/traceability.md` is the human hub; the master-matrix JSON (b
 | Feature tags | `features/**/*.feature` | 04-behavior-testing | `@REQ-EL-NNN` + five anchors |
 | Task pointers | `spec/components/<slug>/tasks.md` | 05-implementation | `**Spec:** <file> Section N` |
 | Evidence rows | `evidence/<year>/GXP-EV-*/` | 05-implementation (CI) | report.json/md, ci-run.log, toolchain.lock, signatures.yaml — hash-linked (GXP-AT-04) |
-| Resolution record | `spec/README.md` CCR-EL register | integration | CCR-EL-001 GXP↔EL cross-map; `[KPI-xx]`/`[GXP-xx]` resolutions |
+| Resolution record | `spec/README.md` CCR-EL register | integration | CCR-EL-001 ratifications (URS namespace retained); `[KPI-xx]`/`[GXP-xx]` resolutions |
 
 **Master traceability-matrix data model** — reproduced from artifact 06 §10 (shape is the schema; values are the worked idempotency example):
 

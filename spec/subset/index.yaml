@@ -1,0 +1,4 @@
+kind: subset
+package: effect-lean
+infix: EL
+entries: []

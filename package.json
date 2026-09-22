@@ -1,0 +1,16 @@
+{
+  "name": "effect-lean",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.26.1",
+  "scripts": {
+    "check": "node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs"
+  },
+  "devDependencies": {
+    "js-yaml": "^4.3.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

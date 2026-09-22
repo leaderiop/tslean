@@ -119,7 +119,7 @@ Rule: invalid transfers are rejected without state changes
 
 ### TEST-P6: Execute use-case scenarios on Effect-cucumber with a fresh SharedWorld per scenario
 
-**Grounding.** Artifact 07 SPD-B1/B2/B3 adopt qadi's exact stack for the six business features (F01–F06): `@effect-cucumber/gherkin` + `@effect-cucumber/vitest` on vitest, Effect-native generator step bodies. (This is the bounded BDD-D5 amendment of OP-1/CCR-EL-002: determinism, exit codes, and the fixed step map for F07–F10 are unchanged.)
+**Grounding.** Artifact 07 SPD-B1/B2/B3 adopt qadi's exact stack for the six business features (F01–F06): `@effect-cucumber/gherkin` + `@effect-cucumber/vitest` on vitest, Effect-native generator step bodies. (This is the bounded BDD-D5 amendment, ratified as OP-1 in CCR-EL-001: determinism, exit codes, and the fixed step map for F07–F10 are unchanged.)
 
 **Mechanism** (all names kept from `../qadi/features/step-definitions/`):
 - **SharedWorld.ts**: one flat readonly `WorldState` record in a single `Ref`, exposed as `Context.Service<World>` (`"features/World"`); helpers `readState / patch / resetWorld`. **"Unwired" is distinct from "empty"**: qadi's `WorldState.relationships` defaults to a wired-but-empty store while `undefined` means the port is unwired — "the two produce different denials". A missing service in a pilot app is a *named, different outcome*, never silently an empty one.

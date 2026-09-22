@@ -264,7 +264,7 @@ Ordering discipline (SPD-C1): millisecond-cheap doc gates run before slow suites
 
 ## 6. Stage exit criteria
 
-- [ ] `spec/README.md` carries the Document History register with `| CCR | Date | Change |` shape; CCR-EL-001 (GXP-URS renumber cross-map) and CCR-EL-002 (BDD-D5 amendment proposal) filed per artifact 07 §11 DP-0.
+- [ ] `spec/README.md` carries the Document History register with `| CCR | Date | Change |` shape; CCR-EL-001 filed (DP-0 ratifications: OP-1 BDD-D5 amendment, OP-2 URS namespace retained as `GXP-URS-*`, OP-3 PRD reconciliation) per artifact 07 §11 DP-0.
 - [ ] `check-ccr` is in `pnpm check` and green with explicit `KNOWN_SKIPS`/`KNOWN_GAPS` budgets; it fails on an undeclared gap **and** on a stale budget entry.
 - [ ] Every `spec/` document's Document Control block carries a Change History whose entries all cite registered CCR ids; Revision and Effective Date match the latest entry.
 - [ ] `spec/decisions/index.yaml` mirrors every ADR file's `Status:`; narrowing chains recorded in both directions; any superseded ADR links forward and its original says so.

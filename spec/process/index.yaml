@@ -1,0 +1,10 @@
+kind: process
+package: effect-lean
+infix: EL
+entries:
+  - id: "EL-PROC-01"
+    file: "requirement-id-scheme.md"
+    title: "Requirement Identifier Scheme"
+  - id: "EL-PROC-02"
+    file: "definitions-of-done.md"
+    title: "Definitions of Done"
