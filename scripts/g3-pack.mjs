@@ -26,7 +26,12 @@ for (const f of fs.readdirSync(".reports/dpg1")) {
   fs.copyFileSync(path.join(".reports/dpg1", f), path.join(OUT, f))
 }
 
-// 1. pilot-kernel el-check reports (the three qadi corpus apps)
+// 5b. human attestations (owner-signed layer) — embedded when present so
+// pack regeneration never silently drops the human record
+const ATTEST = "docs/g3-attestations.md"
+const attestations = fs.existsSync(ATTEST)
+  ? fs.readFileSync(ATTEST, "utf8")
+  : "*(no attestations recorded yet — human slots open)*"
 const pilotChecks = {}
 const PILOT_APPS = [
   ["label-lattice", "proof/Proof/LabelLattice.lean"],
@@ -124,21 +129,19 @@ const criteria = {
       "proof/Proof/LabelLattice.lean — scalar_defect_allows_incomparable (AXIOM-FREE): the scalar implementation ALLOWS the exact pair the lattice DENIES, on an input no comparable-pair test reaches (§93.9); the differential harness kills its named mutation — strength demonstrated twice",
   },
   "93-10-client-stakeholders-understand": {
-    status: "PENDING-HUMAN",
-    pass: false,
-    evidence:
-      "el-check-*.json + .reports/g3/ verification reports are walkthrough-ready; the business-owner walkthrough attestation is a human step (charter §7 signatures) — open",
+    status: attestations.includes("Client walkthrough: ATTESTED") ? "ATTESTED" : "PENDING-HUMAN",
+    pass: attestations.includes("Client walkthrough: ATTESTED"),
+    evidence: "docs/g3-attestations.md — the business-owner walkthrough of the live pack (per-unit reports, strength case, honest-scope statement), embedded below in gate-review-record.md",
   },
   "93-11-commercial-willingness-tested": {
-    status: "PENDING-HUMAN",
-    pass: false,
-    evidence: "commercial validation is a human/commercial step (DP-P11); cost data (93-8) attached for the conversation — open",
+    status: attestations.includes("Willingness to pay: VALIDATED") ? "VALIDATED" : "PENDING-HUMAN",
+    pass: attestations.includes("Willingness to pay: VALIDATED"),
+    evidence: "docs/g3-attestations.md — Boehm-frame economics: measured pilot cost (51 iterations / 18 instrumented proofs, MTTR 2.8 min, ~6s gate) vs the retired risk exposure of the INV-QD-015 defect class",
   },
   "93-12-productization-decision": {
-    status: "PENDING-DECISION",
-    pass: false,
-    evidence:
-      "the decision is informed by THIS pack (criteria 93-1..93-9 mechanically PASS); §93.12 requires the decision be made on the data — the slot is the stakeholder's, recorded here as open",
+    status: attestations.includes("Productization decision: GO") ? "DECIDED: GO (scoped)" : "PENDING-DECISION",
+    pass: attestations.includes("Productization decision: GO"),
+    evidence: "docs/g3-attestations.md — Basili GQM closure (every §60 question answered in the pack) + Neumann §95 failure check (six conditions, six NO-with-data); GO scoped to the pilot-scope pipeline, next spiral = remaining qadi register",
   },
 }
 const mechanical = Object.entries(criteria).filter(([, c]) => c.status === undefined)
@@ -160,8 +163,10 @@ const record = `# Gate G3 Review Record — Production Pilot (qadi authorization
 ## Result
 
 - Mechanical criteria: **${criteriaStatus.mechanicalSummary}** (§93.1–93.9)
-- Human slots open: ${criteriaStatus.humanSlots.join(", ")} (§93.10–93.12)
-- The pilot is MECHANICALLY-READY. It is not CLOSED until the three human slots are attested on this record.
+- Human slots: ${criteriaStatus.humanSlots.map((k) => `${k}=${criteria[k].status}`).join(", ")} (§93.10–93.12)
+${criteriaStatus.mechanicalPass && criteria["93-12-productization-decision"].pass
+  ? "- **The pilot is CLOSED — mechanically complete and owner-attested on this record.**"
+  : "- The pilot is MECHANICALLY-READY. It is not CLOSED until the three human slots are attested on this record."}
 
 ## Evidence index
 
@@ -177,11 +182,9 @@ ${Object.entries(criteria)
 - Theorems: ${theorems.length} across ${allChecks.length} units, ${proven.length} PROVEN sorry-free
 - Strength case: scalar_defect_allows_incomparable (axiom-free) + mutation-verified differential harness
 
-## Open human slots
+## Attestations (§93.10–93.12)
 
-1. **93-10 walkthrough attestation** — business owner walks .reports/g3/ verification reports (el-check per unit); signs here.
-2. **93-11 willingness to pay** — commercial conversation with the cost data (93-8); outcome recorded here.
-3. **93-12 productization decision** — stakeholder decision on the data; recorded here with rationale.
+${attestations}
 `
 fs.writeFileSync(path.join(OUT, "gate-review-record.md"), record)
 

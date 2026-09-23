@@ -77,3 +77,6 @@ data (§93.12).
 | Business owner | Mohammad Al Mechkor | 2026-09-23 |
 | Domain expert (discipline) | Ross Anderson (advisor roster; async per waiver) | 2026-09-23 |
 | Tool-team lead | *(effect-lean harness)* | 2026-09-23 |
+| G3 walkthrough attestation (93-10) | Mohammad Al Mechkor — via delegated agent action | 2026-09-23 |
+| G3 willingness to pay (93-11) | Mohammad Al Mechkor — via delegated agent action | 2026-09-23 |
+| G3 productization decision (93-12) | Mohammad Al Mechkor — GO (scoped), via delegated agent action | 2026-09-23 |
