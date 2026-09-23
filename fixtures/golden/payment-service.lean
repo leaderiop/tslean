@@ -4,20 +4,24 @@ namespace EL.PaymentService
 structure Charge where
   paymentId : String
   receipt : String
+  deriving Inhabited
 
 structure PaymentRecord where
   paymentId : String
   receipt : String
+  deriving Inhabited
 
 structure PaymentState where
   charges : List Charge
   payments : List PaymentRecord
+  deriving Inhabited
 
 structure PaymentOutcome where
   _tag : String
   state : PaymentState
   receipt : String
   chargesIssued : Nat
+  deriving Inhabited
 
 def initialPaymentState : PaymentState :=
   { charges := [], payments := [] }

@@ -4,11 +4,13 @@ namespace EL.LedgerService
 structure Account where
   account : String
   balance : Nat
+  deriving Inhabited
 
 structure TransferOutcome where
   _tag : String
   accounts : List Account
   error : String
+  deriving Inhabited
 
 abbrev Accounts := List Account
 

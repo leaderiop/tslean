@@ -4,10 +4,12 @@ namespace EL.AuthorizationService
 structure Grant where
   user : String
   permission : String
+  deriving Inhabited
 
 structure Execution where
   user : String
   permission : String
+  deriving Inhabited
 
 abbrev Grants := List Grant
 

@@ -1,0 +1,452 @@
+{
+  "irVersion": "elir/0",
+  "source": "combining-algorithms.ts",
+  "ifaces": [
+    {
+      "name": "Rule",
+      "fields": [
+        {
+          "name": "applies",
+          "type": {
+            "k": "name",
+            "name": "Bool"
+          }
+        },
+        {
+          "name": "effect",
+          "type": {
+            "k": "name",
+            "name": "RuleEffect"
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "name": "RuleEffect",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    },
+    {
+      "name": "Verdict",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    },
+    {
+      "name": "Rules",
+      "target": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "Rule"
+        }
+      }
+    }
+  ],
+  "vals": [],
+  "fns": [
+    {
+      "name": "firstApplicable",
+      "params": [
+        {
+          "name": "rules",
+          "type": {
+            "k": "name",
+            "name": "Rules"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "hit",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "rules"
+            },
+            "param": "r",
+            "pred": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "r"
+              },
+              "name": "applies"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "hit"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Deny"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "prop",
+            "obj": {
+              "k": "unwrap",
+              "opt": {
+                "k": "var",
+                "name": "hit"
+              }
+            },
+            "name": "effect"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "prop",
+            "obj": {
+              "k": "unwrap",
+              "opt": {
+                "k": "var",
+                "name": "hit"
+              }
+            },
+            "name": "effect"
+          }
+        }
+      ]
+    },
+    {
+      "name": "denyOverrides",
+      "params": [
+        {
+          "name": "rules",
+          "type": {
+            "k": "name",
+            "name": "Rules"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "denied",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "rules"
+            },
+            "param": "r",
+            "pred": {
+              "k": "binop",
+              "op": "&&",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "r"
+                },
+                "name": "applies"
+              },
+              "r": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "r"
+                  },
+                  "name": "effect"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Deny"
+                }
+              }
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isSome",
+                "opt": {
+                  "k": "var",
+                  "name": "denied"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Deny"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "permitted",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "rules"
+            },
+            "param": "r",
+            "pred": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "r"
+              },
+              "name": "applies"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isSome",
+                "opt": {
+                  "k": "var",
+                  "name": "permitted"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Permit"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "let",
+          "name": "permitted",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "rules"
+            },
+            "param": "r",
+            "pred": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "r"
+              },
+              "name": "applies"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isSome",
+                "opt": {
+                  "k": "var",
+                  "name": "permitted"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Permit"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        }
+      ]
+    },
+    {
+      "name": "soloDecision",
+      "params": [
+        {
+          "name": "role",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "role"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "admin"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Permit"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        }
+      ]
+    },
+    {
+      "name": "batchDecide",
+      "params": [
+        {
+          "name": "roles",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "Verdict"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "roles"
+            },
+            "param": "role",
+            "body": {
+              "k": "call",
+              "fn": "soloDecision",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "role"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

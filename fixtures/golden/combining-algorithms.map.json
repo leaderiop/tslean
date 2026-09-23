@@ -1,0 +1,54 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "combining-algorithms.ts",
+  "spans": {
+    "RuleEffect": {
+      "startLine": 25,
+      "startCol": 7,
+      "endLine": 26,
+      "endCol": 5
+    },
+    "Verdict": {
+      "startLine": 26,
+      "startCol": 7,
+      "endLine": 28,
+      "endCol": 4
+    },
+    "Rule": {
+      "startLine": 28,
+      "startCol": 7,
+      "endLine": 33,
+      "endCol": 4
+    },
+    "Rules": {
+      "startLine": 33,
+      "startCol": 7,
+      "endLine": 35,
+      "endCol": 4
+    },
+    "firstApplicable": {
+      "startLine": 39,
+      "startCol": 9,
+      "endLine": 48,
+      "endCol": 2
+    },
+    "denyOverrides": {
+      "startLine": 51,
+      "startCol": 11,
+      "endLine": 64,
+      "endCol": 4
+    },
+    "soloDecision": {
+      "startLine": 67,
+      "startCol": 13,
+      "endLine": 75,
+      "endCol": 6
+    },
+    "batchDecide": {
+      "startLine": 78,
+      "startCol": 15,
+      "endLine": 80,
+      "endCol": 13
+    }
+  }
+}

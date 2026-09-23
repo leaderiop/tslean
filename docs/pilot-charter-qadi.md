@@ -35,9 +35,9 @@ independence requirement, satisfied by provenance.
 | --- | --- | --- | --- | --- |
 | INV-QD-015 | **Incomparable labels deny in both directions** — the label order is a partial order; a scalar comparison is the defect it exists to prevent | **critical** | Domain expert (R. Anderson discipline) | PROVEN — concrete (CCR-EL-029) + symbolic general forms (CCR-EL-031) |
 | INV-QD-007 | Defaults fail closed — an unwired resolver denies | critical | | PROVEN — unwired + anonymous defaults deny every subject, symbolically (CCR-EL-032) |
-| INV-QD-016 | A batch decision is the decision made alone — batch composition is per-element | high | | candidate — needs list-of-decisions lowering |
+| INV-QD-016 | A batch decision is the decision made alone — batch composition is per-element | high | | PROVEN — pointwise map + first-subject mutation distinguished on a witness (CCR-EL-033) |
 | INV-QD-006 | Failure is not denial — evaluation failure and policy denial are distinct channels | high | | PROVEN — outage fails typed; fault cannot present as denial (CCR-EL-032) |
-| INV-QD-017 | A rule list stops at the first rule that cannot be overridden | high | | candidate — needs the rule-list lowering |
+| INV-QD-017 | A rule list stops at the first rule that cannot be overridden | high | | PROVEN — both algorithms blind beyond the deciding element, symbolic tails (CCR-EL-033) |
 
 Register note: INV-QD-015 enters DP-P04 immediately; the others follow in
 scope order. Each carries qadi's own Source/Implication/Enforcement record.

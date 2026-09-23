@@ -4,6 +4,7 @@ namespace EL.LabelLattice
 structure SecLabel where
   level : Nat
   compartments : List String
+  deriving Inhabited
 
 abbrev LabelOrdering := String
 

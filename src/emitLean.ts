@@ -152,6 +152,7 @@ export function emitModule(m: ElirModule): string {
   for (const iface of m.ifaces) {
     out.push(`structure ${iface.name} where`)
     for (const f of iface.fields) out.push(`  ${f.name} : ${emitType(f.type, aliases)}`)
+    out.push("  deriving Inhabited")
     out.push("")
   }
   for (const alias of m.aliases) {
