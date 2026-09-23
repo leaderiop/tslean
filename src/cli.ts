@@ -118,37 +118,46 @@ if (cmd === "extract") {
   const proofFile = named.proof ?? "proof/Proof/PaymentIdempotency.lean"
   if (!fs.existsSync(proofFile)) fail(`proof file missing: ${proofFile}`, 4)
   const proof = fs.readFileSync(proofFile, "utf8")
-  const tmp = path.join(fs.mkdtempSync("el-check-"), "Check.lean")
-  fs.writeFileSync(tmp, `${generated}\n${proof}\n`)
+  const theoremNames = [...proof.matchAll(/^\s*theorem (\w+)/gm)].map((m) => m[1])
+  const axiomProbe = theoremNames.map((n) => `#print axioms ${n}`).join("\n")
+  const tmpDir = fs.mkdtempSync("el-check-")
+  const tmp = path.join(tmpDir, "Check.lean")
+  fs.writeFileSync(tmp, `${generated}\n${proof}\n${axiomProbe}\n`)
   let leanOut = ""
   let exit = 0
   try {
-    execFileSync(LEAN, [tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+    leanOut = execFileSync(LEAN, [tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   } catch (e) {
     exit = 2
     const err = e as { stdout?: string; stderr?: string }
     leanOut = `${err.stdout ?? ""}${err.stderr ?? ""}`
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
   }
   const proven = exit === 0
-  const theoremNames = [...proof.matchAll(/theorem (\w+)/g)].map((m) => m[1])
-  const invariants: InvariantRow[] = theoremNames.map((name) => ({
-    name,
-    status: proven ? ("PROVEN" as const) : ("UNPROVEN" as const),
-    axioms: proven ? axiomsFor(leanOut, name) : [],
-  }))
+  const invariants: InvariantRow[] = theoremNames.map((name) => {
+    const axioms = proven ? axiomsFor(leanOut, name) : []
+    return {
+      name,
+      status: proven && !axioms.includes("sorryAx") ? ("PROVEN" as const) : ("UNPROVEN" as const),
+      axioms,
+    }
+  })
+  const sorryFree = invariants.every((i) => !i.axioms.includes("sorryAx"))
   const report: CheckReport = {
     reportVersion: "el-check/0",
     fixture,
     generatedNamespace: `EL.${ns}`,
     irVersion: module.irVersion,
     invariants,
-    status: proven ? "PROVEN" : "UNPROVEN",
-    gate: proven ? "pass" : "block",
-    diagnostics: proven ? [] : leanOut.split("\n").slice(0, 20),
+    status: proven && sorryFree ? "PROVEN" : "UNPROVEN",
+    gate: proven && sorryFree ? "pass" : "block",
+    diagnostics: proven && sorryFree ? [] : leanOut.split("\n").slice(0, 20),
   }
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-  if (!proven) {
+  if (!proven || !sorryFree) {
     console.error(leanOut)
+    if (proven && !sorryFree) console.error("gate: sorryAx detected — unsolved proof goals are not proofs")
     process.exit(2)
   }
 } else {
