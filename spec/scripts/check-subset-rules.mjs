@@ -10,7 +10,10 @@ const fail = (m) => { console.error(`check-subset-rules: ${m}`); failures++; };
 const doc = fs.readFileSync(DOC, "utf8");
 const src = fs.readFileSync(SRC, "utf8");
 
+const adapterSrc = fs.readFileSync("src/effect-adapter.ts", "utf8");
 const raised = new Set([...src.matchAll(/"(E0\d\d)"/g)].map((m) => m[1]));
+// the adapter raises its gate code from inside a message template, not a bare string
+for (const m of adapterSrc.matchAll(/\b(E0\d\d)\b/g)) raised.add(m[1]);
 if (raised.size === 0) fail("no diagnostics found in src/extract.ts");
 
 const docCodes = [...doc.matchAll(/E0\d\d/g)].map((m) => m[0]);
@@ -22,6 +25,10 @@ const ruleIds = [...doc.matchAll(/SUB-R-\d{3}/g)].map((m) => m[0]);
 const dup = ruleIds.filter((id, i) => ruleIds.indexOf(id) !== i);
 if (dup.length > 0) fail(`duplicate rule IDs: ${[...new Set(dup)].join(", ")}`);
 if (ruleIds.length === 0) fail("no SUB-R-xxx rules found in the document");
+
+// DP-M02 adapter isolation: recognition comparisons must route through the
+// adapter — no Effect-name literals in comparison position in extract.ts.
+if (/(===|!==)\s*["']Effect\./.test(src)) fail("src/extract.ts compares against hardcoded Effect names — route through src/effect-adapter.ts (DP-M02)");
 
 if (failures > 0) process.exit(2);
 console.log(`check-subset-rules: ${ruleIds.length} rules, ${raised.size} diagnostics, bidirectional OK`);

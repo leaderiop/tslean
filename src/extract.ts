@@ -17,6 +17,7 @@ import type {
   ElirType,
 } from "./elir.ts"
 import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
+import { adapterFor, installedEffectVersion } from "./effect-adapter.ts"
 
 const PRIMITIVES: Record<string, string> = {
   StringKeyword: "String",
@@ -49,6 +50,8 @@ const BINOP_TOKENS: Record<string, Binop> = {
 
 interface Ctx {
   readonly file: ParsedFile
+  /** Effect API recognition (DP-M02) — no Effect name may be hardcoded elsewhere. */
+  readonly adapter: import("./effect-adapter.ts").EffectAdapter
 }
 
 function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
@@ -86,7 +89,7 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
         ? kids(typeNameNode).map((p) => p.text ?? "").join(".")
         : typeNameNode.text ?? ""
       const args = kids(node).slice(1)
-      if (name === "Effect.Effect" && (args.length === 1 || args.length === 2)) {
+      if (name === ctx.adapter.api.effectType && (args.length === 1 || args.length === 2)) {
         if (args.length === 1) return typeOf(args[0], ctx) // effect wrapper erased (MOD-EL-001)
         return { k: "result", ok: typeOf(args[0], ctx), err: typeOf(args[1], ctx) } // E channel kept as a value (CCR-EL-008)
       }
@@ -371,7 +374,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
           callee === undefined || callee.kind !== "PropertyAccessExpression"
             ? ""
             : kids(callee).map((p) => p.text ?? "").join(".")
-        if (call === undefined || calleeName !== "Effect.fail") {
+        if (call === undefined || calleeName !== ctx.adapter.api.fail) {
           fail(ctx, ret, "E035", 'only `return yield* Effect.fail(expr)` is supported in the v0 dialect')
         }
         const arg = kids(call!).slice(1)[0]
@@ -407,8 +410,8 @@ function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
   if (body.kind === "CallExpression") {
     const children = kids(body)
     const callee = children[0]
-    const calleeName = callee?.kind === "PropertyAccessExpression" ? (lastChild(callee)?.text ?? "") : callee?.kind === "Identifier" ? callee.text ?? "" : ""
-    if (calleeName === "gen") {
+    const calleeName = callee === undefined ? "" : qualifiedText(callee, ctx)
+    if (calleeName === ctx.adapter.api.gen) {
       const innerFn = children[1]
       if (innerFn !== undefined && innerFn.kind === "FunctionExpression") {
         const kidsList = kids(innerFn)
@@ -424,8 +427,9 @@ function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
 }
 
 export function extractModule(fixturePath: string): ElirModule {
+  const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
-  const ctx: Ctx = { file }
+  const ctx: Ctx = { file, adapter }
   const ifaces: ElirIface[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

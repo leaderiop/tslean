@@ -66,6 +66,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-120 | E042 | parameters without explicit type annotations |
 | SUB-R-121 | E043 | top-level values that are not object literals or arrow functions |
 | SUB-R-122 | E044 | any top-level statement kind outside the dialect (classes, enums, exports of other forms) |
+| SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
 

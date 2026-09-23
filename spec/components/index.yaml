@@ -1,4 +1,7 @@
 kind: components
 package: effect-lean
 infix: EL
-entries: []
+entries:
+  - id: "EL-COMP-001"
+    file: "001-effect-adapter-matrix.md"
+    title: "Effect API adapter matrix (DP-M02 version gate)"
