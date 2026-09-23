@@ -20,19 +20,21 @@ const stamp = () => new Date().toISOString()
 const sha256 = (p) => createHash("sha256").update(fs.readFileSync(p)).digest("hex")
 
 const LEGS = [
-  ["payment", "fixtures/apps/payment-service.ts", "proof/Proof/PaymentIdempotency.lean"],
-  ["ledger-transfer", "fixtures/apps/ledger-service.ts", "proof/Proof/TransferSafety.lean"],
-  ["authorization", "fixtures/apps/authorization-service.ts", "proof/Proof/AuthorizationSafety.lean"],
-  ["ledger-accounting", "fixtures/apps/ledger-service.ts", "proof/Proof/LedgerAccounting.lean"],
+  ["payment", "fixtures/apps/payment-service.ts", "proof/Proof/PaymentIdempotency.lean", []],
+  ["ledger-transfer", "fixtures/apps/ledger-service.ts", "proof/Proof/TransferSafety.lean", []],
+  ["authorization", "fixtures/apps/authorization-service.ts", "proof/Proof/AuthorizationSafety.lean", []],
+  ["ledger-accounting", "fixtures/apps/ledger-service.ts", "proof/Proof/LedgerAccounting.lean", ["lean/EffectLean/Core.lean"]],
 ]
 
 const summary = { generatedAt: stamp(), legs: {}, determinism: {}, goldens: {} }
+const PRELUDES = { "ledger-accounting": ["lean/EffectLean/Core.lean"] }
 
 // §91.4–6, §91.6 — proof legs: full el-check/0 reports, verbatim
 for (const [name, fixture, proof] of LEGS) {
+  const preludeArgs = (PRELUDES[name] ?? []).flatMap((f) => ["--prelude", f])
   const run = spawnSync(
     "node",
-    ["--experimental-strip-types", "src/cli.ts", "check", fixture, "--proof", proof],
+    ["--experimental-strip-types", "src/cli.ts", "check", fixture, "--proof", proof, ...preludeArgs],
     { encoding: "utf8" },
   )
   const report = JSON.parse(run.stdout)

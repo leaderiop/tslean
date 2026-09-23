@@ -1,4 +1,4 @@
-# gate-run.txt — pnpm check — 2026-09-23T18:15:40.825Z
+# gate-run.txt — pnpm check — 2026-09-23T18:24:42.867Z
 exit: 0
 
 
@@ -9,7 +9,7 @@ check-subset-rules: 43 rules, 24 diagnostics, bidirectional OK
 check-registries: 5 registries OK
 check-links: 83 active links OK
 check-doc-examples: 0 typescript fences OK
-check-ccr: 22 registered, 22 cited, coverage OK
+check-ccr: 25 registered, 25 cited, coverage OK
 {
   "reportVersion": "el-check/0",
   "fixture": "fixtures/apps/payment-service.ts",
@@ -275,6 +275,6 @@ verification-reports: 3 reports generated and validated — OK
 
  Test Files  3 passed (3)
       Tests  17 passed | 5 skipped (22)
-   Start at  20:15:40
-   Duration  623ms (tests 48%, import 46%, transform 6%)
+   Start at  20:24:42
+   Duration  506ms (tests 57%, import 36%, transform 6%)
 

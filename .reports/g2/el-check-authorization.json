@@ -1,0 +1,36 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/authorization-service.ts",
+  "generatedNamespace": "EL.AuthorizationService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/AuthorizationSafety.lean",
+  "invariants": [
+    {
+      "name": "authorize_success_implies_holds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:27"
+    },
+    {
+      "name": "authorize_revoked_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:42"
+    },
+    {
+      "name": "authorize_denial_is_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:57"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

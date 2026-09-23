@@ -7,99 +7,110 @@
   "invariants": [
     {
       "name": "total_append_single",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:36"
     },
     {
       "name": "count_append_single",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:44"
     },
     {
       "name": "countName_eq_countPred",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:57"
     },
     {
       "name": "count_of_find_none",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:63"
     },
     {
       "name": "count_map_credit",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:69"
     },
     {
       "name": "credit_total",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:82"
     },
     {
       "name": "debit_total",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:109"
     },
     {
       "name": "credit_count_present",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:143"
     },
     {
       "name": "credit_count_absent",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:153"
     },
     {
       "name": "count_map_debit",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:166"
     },
     {
       "name": "find_none_of_count_zero",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:176"
     },
     {
       "name": "transfer_conserves_general",
-      "status": "UNPROVEN",
-      "axioms": [],
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
       "proofSpan": "proof/Proof/LedgerAccounting.lean:194"
     }
   ],
-  "status": "UNPROVEN",
-  "gate": "block",
-  "diagnostics": [
-    "el-check-XXBpIz/Check.lean:71:22: error: unknown namespace `EffectLean`",
-    "el-check-XXBpIz/Check.lean:76:17: error(lean.invalidField): Invalid field notation: Field projection operates on types of the form `C ...` where C is a constant. The expression",
-    "  a",
-    "has type `Account` which does not have the necessary form.",
-    "el-check-XXBpIz/Check.lean:81:24: error(lean.invalidField): Invalid field notation: Field projection operates on types of the form `C ...` where C is a constant. The expression",
-    "  a",
-    "has type `Account` which does not have the necessary form.",
-    "el-check-XXBpIz/Check.lean:86:24: error: invalid {...} notation, expected type is not of the form (C ...)",
-    "  Account",
-    "el-check-XXBpIz/Check.lean:88:8: error: unsolved goals",
-    "case nil",
-    "Account : Type u_1",
-    "n : String",
-    "v : Nat",
-    "⊢ sorry () = v",
-    "el-check-XXBpIz/Check.lean:88:17: warning: declaration uses `sorry`",
-    "el-check-XXBpIz/Check.lean:88:17: warning: declaration uses `sorry`",
-    "el-check-XXBpIz/Check.lean:94:21: error: invalid {...} notation, expected type is not of the form (C ...)",
-    "  Account",
-    "el-check-XXBpIz/Check.lean:96:8: error: unsolved goals"
-  ]
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
 }

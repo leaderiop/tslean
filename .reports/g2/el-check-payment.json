@@ -1,0 +1,28 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/payment-service.ts",
+  "generatedNamespace": "EL.PaymentService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PaymentIdempotency.lean",
+  "invariants": [
+    {
+      "name": "no_additional_charge_on_stored_key",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:13"
+    },
+    {
+      "name": "no_additional_charge_on_stored",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:21"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

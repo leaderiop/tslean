@@ -1,0 +1,56 @@
+{
+  "packVersion": "g2-pack/0",
+  "generatedAt": "2026-09-23T18:24:35.780Z",
+  "criteria": {
+    "92-1-extraction-success": {
+      "threshold": 0.9,
+      "actual": 1,
+      "pass": true,
+      "evidence": ".reports/data/extraction-dashboard.json — 15/15 positive corpus files (MOD-EL-002 R-1)",
+      "limitation": "corpus is rule-authored; broader real-world sample hardening continues (DP-M03 iterative)"
+    },
+    "92-2-proof-completion": {
+      "threshold": 0.9,
+      "actual": 1,
+      "pass": true,
+      "evidence": ".reports/g2/el-check-*.json — 23/23 theorems PROVEN, sorry-free"
+    },
+    "92-3-deterministic-output": {
+      "pass": true,
+      "evidence": ".reports/dpg1/pack-summary.json determinism — byte-identical re-extraction and re-emission ×3 fixtures"
+    },
+    "92-4-source-level-diagnostics": {
+      "pass": true,
+      "evidence": "typed E-codes with source positions (src/extract.ts, MOD-EL-002 R-2); proofSpan remapping for proof failures (el-check/0)"
+    },
+    "92-5-ci-integration": {
+      "pass": true,
+      "evidence": ".github/workflows/check.yml — elan pin, Go, parser clone at TSC_COMMIT, bridge build, full gate"
+    },
+    "92-6-version-pinned-lean": {
+      "pass": true,
+      "evidence": "lean-toolchain: leanprover/lean4:4.34.0"
+    },
+    "92-7-external-contract-support": {
+      "pass": true,
+      "evidence": "Contracts/payment-gateway.json (contract/0 v1.0, reviewed); DoD 16"
+    },
+    "92-8-verification-report-generation": {
+      "pass": true,
+      "evidence": "el-report/0 samples (.reports/samples/) + DoD 15 validator"
+    },
+    "92-9-golden-test-suite": {
+      "pass": true,
+      "evidence": "fixtures/golden/ — ELIR + Lean goldens, byte-checked per merge"
+    },
+    "92-10-negative-test-suite": {
+      "pass": true,
+      "evidence": ".reports/data/extraction-dashboard.json — 19/19 exact-code rejections (DoD 11)"
+    },
+    "92-11-documented-limitations": {
+      "pass": true,
+      "evidence": ".reports/dpg1/assumption-register.md + docs/unsupported-features.md"
+    }
+  },
+  "allPass": true
+}
