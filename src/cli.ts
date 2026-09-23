@@ -47,10 +47,9 @@ function writeOrPrint(out: string | undefined, content: string): void {
 }
 
 function extractOf(fixture: string): { module: ElirModule; ns: string } {
-  const source = fs.readFileSync(fixture, "utf8")
   const base = path.basename(fixture)
   try {
-    return { module: extractModule(source, base), ns: moduleNamespace(base) }
+    return { module: extractModule(fixture), ns: moduleNamespace(base) }
   } catch (e) {
     if (e instanceof ExtractError) {
       console.error(`extract: ${e.message}`)

@@ -1,14 +1,11 @@
 /**
- * Extractor v0 — TypeScript AST → ELIR (elir/0).
+ * Extractor v0 — TypeScript (via the official TS 7 Go parser) → ELIR (elir/0).
  *
- * Parses with the pinned typescript-compiler package (TS 5.9.3): tsgo 7.0
- * ships no parse API yet (only unstable scanner/visitor internals), so the
- * extractor pins its own parser — recorded standing gap, DoD.
- *
- * Supported: the MOD-EL-001 v0 dialect and nothing else. Every unsupported
- * construct raises a located ExtractError.
+ * Parsing happens in tools/tsgoparse (Go bridge over
+ * microsoft/TypeScript tsc/internal/parser); this module lowers the JSON AST
+ * to ELIR. Supported: the MOD-EL-001 v0 dialect and nothing else — every
+ * unsupported construct raises a located ExtractError.
  */
-import * as ts from "typescript-compiler"
 import { ExtractError } from "./elir.ts"
 import type {
   Binop,
@@ -18,180 +15,245 @@ import type {
   ElirModule,
   ElirStmt,
   ElirType,
-  ElirVal,
 } from "./elir.ts"
+import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
 
 const PRIMITIVES: Record<string, string> = {
-  string: "String",
-  number: "Nat",
-  boolean: "Bool",
+  StringKeyword: "String",
+  NumberKeyword: "Nat",
+  BooleanKeyword: "Bool",
+}
+
+const TYPE_KINDS = [
+  "UnionType",
+  "ArrayType",
+  "TypeReference",
+  "LiteralType",
+  "StringKeyword",
+  "NumberKeyword",
+  "BooleanKeyword",
+  "UndefinedKeyword",
+]
+
+const BINOP_TOKENS: Record<string, Binop> = {
+  EqualsEqualsEqualsToken: "===",
+  ExclamationEqualsEqualsToken: "!==",
+  LessThanEqualsToken: "<=",
+  GreaterThanEqualsToken: ">=",
+  LessThanToken: "<",
+  GreaterThanToken: ">",
+  PlusToken: "+",
+  MinusToken: "-",
+  AmpersandAmpersandToken: "&&",
 }
 
 interface Ctx {
-  readonly sf: ts.SourceFile
+  readonly file: ParsedFile
 }
 
-function fail(node: ts.Node, code: string, message: string): never {
-  const { line, character } = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart())
-  throw new ExtractError(code, line + 1, character + 1, message)
+function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
+  const { line, column } = lineColOf(ctx.file, node.pos)
+  throw new ExtractError(code, line, column, message)
 }
 
-function typeOf(node: ts.TypeNode | undefined, sf: ts.SourceFile): ElirType {
-  if (node === undefined) fail(sf, "E010", "missing type annotation (v0 requires explicit types)")
-  if (ts.isUnionTypeNode(node)) {
-    const allString = node.types.every((t) => ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal))
-    if (allString) return { k: "name", name: "String" }
-    const parts = node.types.map((t) => typeOf(t, sf))
-    const defined = parts.filter((p) => !(p.k === "name" && p.name === "Undefined"))
-    if (parts.length === 2 && defined.length === 1) return { k: "opt", t: defined[0] }
-    fail(node, "E011", `only "T | undefined" unions and string-literal unions are supported (got ${parts.length} members)`)
-  }
-  if (ts.isArrayTypeNode(node)) return { k: "arr", t: typeOf(node.elementType, sf) }
-  if (ts.isTypeReferenceNode(node)) {
-    const name = node.typeName.getText(sf)
-    if (name === "Effect.Effect" && node.typeArguments !== undefined && node.typeArguments.length === 1) {
-      return typeOf(node.typeArguments[0], sf) // effect wrapper erased (MOD-EL-001)
+const kids = (node: JNode): ReadonlyArray<JNode> => node.children ?? []
+
+const firstOfKind = (node: JNode, kind: string): JNode | undefined =>
+  kids(node).find((c) => c.kind === kind)
+
+const lastChild = (node: JNode): JNode | undefined => {
+  const list = kids(node)
+  return list[list.length - 1]
+}
+
+function typeOf(node: JNode, ctx: Ctx): ElirType {
+  switch (node.kind) {
+    case "UnionType": {
+      const members = kids(node)
+      const allString = members.every((m) => m.kind === "LiteralType" && firstOfKind(m, "StringLiteral") !== undefined)
+      if (allString) return { k: "name", name: "String" }
+      const parts = members.map((m) => typeOf(m, ctx))
+      const defined = parts.filter((p) => !(p.k === "name" && p.name === "Undefined"))
+      if (parts.length === 2 && defined.length === 1) return { k: "opt", t: defined[0] }
+      fail(ctx, node, "E011", `only "T | undefined" unions and string-literal unions are supported (got ${parts.length} members)`)
     }
-    if ((name === "ReadonlyArray" || name === "Array") && node.typeArguments !== undefined && node.typeArguments.length === 1) {
-      return { k: "arr", t: typeOf(node.typeArguments[0], sf) }
-    }
-    if (node.typeArguments === undefined) return { k: "name", name }
-    fail(node, "E012", `generic type "${name}" is not in the v0 dialect`)
-  }
-  if (node.kind >= ts.SyntaxKind.FirstKeyword && node.kind <= ts.SyntaxKind.LastKeyword) {
-    const name = node.getText(sf)
-    if (PRIMITIVES[name] !== undefined) return { k: "name", name: PRIMITIVES[name] }
-    if (name === "undefined") return { k: "name", name: "Undefined" }
-  }
-  if (ts.isLiteralTypeNode(node)) {
-    if (ts.isStringLiteral(node.literal)) return { k: "name", name: "String" }
-    fail(node, "E013", "non-string literal types are not in the v0 dialect")
-  }
-  fail(node, "E014", `type "${node.getText(sf)}" is not in the v0 dialect`)
-}
-
-const BINOPS: Record<string, Binop> = {
-  "===": "===",
-  "!==": "!==",
-  "<=": "<=",
-  ">=": ">=",
-  "<": "<",
-  ">": ">",
-  "+": "+",
-  "-": "-",
-  "&&": "&&",
-}
-
-function expr(node: ts.Expression, ctx: Ctx): ElirExpr {
-  const { sf } = ctx
-  if (ts.isStringLiteral(node)) return { k: "str", v: node.text }
-  if (ts.isNumericLiteral(node)) return { k: "num", v: Number(node.text) }
-  if (ts.isIdentifier(node)) {
-    if (node.getText(sf) === "undefined") return { k: "none" }
-    return { k: "var", name: node.getText(sf) }
-  }
-  if (ts.isPropertyAccessExpression(node)) {
-    if (node.name.getText(sf) === "length") return { k: "len", list: expr(node.expression, ctx) }
-    return { k: "prop", obj: expr(node.expression, ctx), name: node.name.getText(sf) }
-  }
-  if (ts.isCallExpression(node)) {
-    const callee = node.expression
-    if (ts.isPropertyAccessExpression(callee)) {
-      const method = callee.name.getText(sf)
-      const list = expr(callee.expression, ctx)
-      const arrow = node.arguments[0]
-      if (method === "find" && arrow !== undefined && ts.isArrowFunction(arrow) && arrow.parameters.length === 1) {
-        return { k: "find", list, param: arrow.parameters[0].name.getText(sf), pred: expr(arrow.body, ctx) }
+    case "ArrayType":
+      return { k: "arr", t: typeOf(kids(node)[0], ctx) }
+    case "TypeReference": {
+      const typeNameNode = kids(node)[0]
+      if (typeNameNode === undefined) fail(ctx, node, "E012", "type reference without a name")
+      const name = typeNameNode.kind === "QualifiedName"
+        ? kids(typeNameNode).map((p) => p.text ?? "").join(".")
+        : typeNameNode.text ?? ""
+      const args = kids(node).slice(1)
+      if (name === "Effect.Effect" && args.length === 1) {
+        return typeOf(args[0], ctx) // effect wrapper erased (MOD-EL-001)
       }
-      if (method === "map" && arrow !== undefined && ts.isArrowFunction(arrow) && arrow.parameters.length === 1) {
-        return { k: "map", list, param: arrow.parameters[0].name.getText(sf), body: expr(arrow.body, ctx) }
+      if ((name === "ReadonlyArray" || name === "Array") && args.length === 1) {
+        return { k: "arr", t: typeOf(args[0], ctx) }
       }
-      fail(node, "E020", `method ".${method}()" is not in the v0 dialect (only .find/.map with a single-parameter arrow)`)
+      if (args.length === 0) return { k: "name", name }
+      fail(ctx, node, "E012", `generic type "${name}" is not in the v0 dialect`)
     }
-    if (ts.isIdentifier(callee)) {
-      return { k: "call", fn: callee.getText(sf), args: node.arguments.map((a) => expr(a, ctx)) }
+    case "StringKeyword":
+      return { k: "name", name: "String" }
+    case "NumberKeyword":
+      return { k: "name", name: "Nat" }
+    case "BooleanKeyword":
+      return { k: "name", name: "Bool" }
+    case "UndefinedKeyword":
+      return { k: "name", name: "Undefined" }
+    case "LiteralType": {
+      const inner = kids(node)[0]
+      if (inner !== undefined && inner.kind === "StringLiteral") return { k: "name", name: "String" }
+      fail(ctx, node, "E013", "non-string literal types are not in the v0 dialect")
     }
-    fail(node, "E021", "call targets must be local function names in the v0 dialect")
+    default:
+      fail(ctx, node, "E014", `type "${node.text ?? node.kind}" is not in the v0 dialect`)
   }
-  if (ts.isArrayLiteralExpression(node)) {
-    const first = node.elements[0]
-    if (first !== undefined && ts.isSpreadElement(first)) {
+}
+
+function expr(node: JNode, ctx: Ctx): ElirExpr {
+  const slice = () => JSON.stringify(ctx.file.source.slice(node.pos, node.end).slice(0, 60))
+  switch (node.kind) {
+    case "StringLiteral":
+      return { k: "str", v: node.text ?? "" }
+    case "NumericLiteral":
+      return { k: "num", v: Number(node.text ?? "") }
+    case "Identifier":
+      if (node.text === "undefined") return { k: "none" }
+      return { k: "var", name: node.text ?? "" }
+    case "PropertyAccessExpression": {
+      const children = kids(node)
+      const nameNode = children[children.length - 1]
+      if (nameNode === undefined) fail(ctx, node, "E019", "property access without a name")
+      if (nameNode.text === "length") return { k: "len", list: expr(children[0], ctx) }
+      return { k: "prop", obj: expr(children[0], ctx), name: nameNode.text ?? "" }
+    }
+    case "CallExpression": {
+      const children = kids(node)
+      const callee = children[0]
+      if (callee === undefined) fail(ctx, node, "E021", "call without a callee")
+      if (callee.kind === "PropertyAccessExpression") {
+        const nameParts = kids(callee)
+        const methodNode = nameParts[nameParts.length - 1]
+        const list = expr(nameParts[0], ctx)
+        const arrow = children[1]
+        const methodName = methodNode?.text ?? ""
+        if (
+          (methodName === "find" || methodName === "map") &&
+          arrow !== undefined &&
+          arrow.kind === "ArrowFunction" &&
+          kids(arrow).filter((p) => p.kind === "Parameter").length === 1
+        ) {
+          const param = kids(arrow).find((p) => p.kind === "Parameter")
+          const paramName = param === undefined ? "" : (firstOfKind(param, "Identifier")?.text ?? "")
+          const bodyExpr = lastChild(arrow)
+          if (param === undefined || bodyExpr === undefined || paramName === "") {
+            fail(ctx, arrow, "E020", "malformed arrow callback")
+          }
+          if (methodName === "find") return { k: "find", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          return { k: "map", list, param: paramName, body: expr(bodyExpr, ctx) }
+        }
+        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map with a single-parameter arrow)`)
+      }
+      if (callee.kind === "Identifier") {
+        return { k: "call", fn: callee.text ?? "", args: children.slice(1).map((a) => expr(a, ctx)) }
+      }
+      fail(ctx, node, "E021", "call targets must be local function names in the v0 dialect")
+    }
+    case "ArrayLiteralExpression": {
+      const children = kids(node)
+      const first = children[0]
+      if (first !== undefined && first.kind === "SpreadElement") {
+        return {
+          k: "spreadConcat",
+          head: expr(kids(first)[0], ctx),
+          tail: children.slice(1).map((e) => (e.kind === "SpreadElement" ? fail(ctx, e, "E022", "multiple spreads in one literal") : expr(e, ctx))),
+        }
+      }
+      return { k: "arr", items: children.map((e) => expr(e, ctx)) }
+    }
+    case "ObjectLiteralExpression": {
+      const children = kids(node)
+      const first = children[0]
+      if (first !== undefined && first.kind === "SpreadAssignment") {
+        return {
+          k: "objupd",
+          base: expr(kids(first)[0], ctx),
+          fields: children.slice(1).map((p) => {
+            if (p.kind !== "PropertyAssignment") fail(ctx, p, "E023", "spread must be the first element of the literal")
+            return { name: kids(p)[0].text ?? "", value: expr(lastChild(p), ctx) }
+          }),
+        }
+      }
       return {
-        k: "spreadConcat",
-        head: expr(first.expression, ctx),
-        tail: node.elements.slice(1).map((e) => (ts.isSpreadElement(e) ? fail(e, "E022", "multiple spreads in one literal") : expr(e, ctx))),
-      }
-    }
-    return { k: "arr", items: node.elements.map((e) => expr(e, ctx)) }
-  }
-  if (ts.isObjectLiteralExpression(node)) {
-    const first = node.properties[0]
-    if (first !== undefined && ts.isSpreadAssignment(first)) {
-      return {
-        k: "objupd",
-        base: expr(first.expression, ctx),
-        fields: node.properties.slice(1).map((p) => {
-          if (!ts.isPropertyAssignment(p)) fail(p, "E023", "spread must be the first element of the literal")
-          return { name: p.name.getText(ctx.sf), value: expr(p.initializer, ctx) }
+        k: "obj",
+        fields: children.map((p) => {
+          if (p.kind === "ShorthandPropertyAssignment") {
+            const name = p.text ?? kids(p)[0]?.text ?? ""
+            return { name, value: { k: "var", name } }
+          }
+          if (p.kind !== "PropertyAssignment") fail(ctx, p, "E023", "object literals support name: value and shorthand only")
+          const parts = kids(p)
+          return { name: parts[0]?.text ?? "", value: expr(lastChild(p), ctx) }
         }),
       }
     }
-    return {
-      k: "obj",
-      fields: node.properties.map((p) => {
-        if (ts.isShorthandPropertyAssignment(p)) {
-          const name = p.name.getText(ctx.sf)
-          return { name, value: { k: "var", name } }
-        }
-        if (!ts.isPropertyAssignment(p)) fail(p, "E023", "object literals support name: value and shorthand only")
-        return { name: p.name.getText(ctx.sf), value: expr(p.initializer, ctx) }
-      }),
+    case "SpreadElement":
+      return expr(kids(node)[0], ctx)
+    case "BinaryExpression": {
+      const children = kids(node)
+      const opToken = children.find((c) => BINOP_TOKENS[c.kind] !== undefined)
+      if (opToken === undefined) fail(ctx, node, "E024", `BinaryExpression without a supported operator token: "${ctx.file.source.slice(node.pos, node.end).slice(0, 60)}"`)
+      return { k: "binop", op: BINOP_TOKENS[opToken.kind], l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
     }
-  }
-  if (ts.isSpreadElement(node)) return expr(node.expression, ctx)
-  if (ts.isBinaryExpression(node)) {
-    const op = node.operatorToken.getText(sf)
-    const binop = BINOPS[op]
-    if (binop === undefined) fail(node, "E024", `operator "${op}" is not in the v0 dialect`)
-    return { k: "binop", op: binop, l: expr(node.left, ctx), r: expr(node.right, ctx) }
-  }
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
-    const inner = expr(node.operand, ctx)
-    if (inner.k === "isSome") return { k: "isNone", opt: inner.opt }
-    if (inner.k === "isNone") return { k: "isSome", opt: inner.opt }
-    fail(node, "E025", 'unary "!" is supported only on undefined-narrowing conditions')
-  }
-  if (ts.isConditionalExpression(node)) {
-    return { k: "ternary", cond: expr(node.condition, ctx), then: expr(node.whenTrue, ctx), else: expr(node.whenFalse, ctx) }
-  }
-  if (ts.isTemplateExpression(node)) {
-    const parts: ElirExpr[] = [{ k: "str", v: node.head.text }]
-    for (const span of node.templateSpans) {
-      // Interpolants are wrapped in toString so the Lean emission is
-      // type-honest regardless of the interpolant's type (v0 corpus
-      // interpolates Nat only).
-      parts.push({ k: "call", fn: "toString", args: [expr(span.expression, ctx)] })
-      parts.push({ k: "str", v: span.literal.text })
+    case "PrefixUnaryExpression": {
+      const inner = expr(lastChild(node), ctx)
+      if (inner.k === "isSome") return { k: "isNone", opt: inner.opt }
+      if (inner.k === "isNone") return { k: "isSome", opt: inner.opt }
+      fail(ctx, node, "E025", 'unary "!" is supported only on undefined-narrowing conditions')
     }
-    return { k: "concatStr", parts: parts.filter((p) => !(p.k === "str" && p.v === "")) }
+    case "ConditionalExpression": {
+      const meaningful = kids(node).filter((c) => !c.kind.endsWith("Token"))
+      return { k: "ternary", cond: expr(meaningful[0], ctx), then: expr(meaningful[1], ctx), else: expr(meaningful[2], ctx) }
+    }
+    case "TemplateExpression": {
+      const children = kids(node)
+      const head = children[0]
+      const parts: ElirExpr[] = [{ k: "str", v: head?.text ?? "" }]
+      for (const span of children.slice(1)) {
+        const spanKids = kids(span)
+        // Interpolants are wrapped in toString so the Lean emission is
+        // type-honest regardless of the interpolant's type (v0 corpus
+        // interpolates Nat only).
+        parts.push({ k: "call", fn: "toString", args: [expr(spanKids[0], ctx)] })
+        parts.push({ k: "str", v: lastChild(span)?.text ?? "" })
+      }
+      return { k: "concatStr", parts: parts.filter((p) => !(p.k === "str" && p.v === "")) }
+    }
+    case "ParenthesizedExpression":
+      return expr(kids(node)[0], ctx)
+    default:
+      fail(ctx, node, "E026", `expression kind "${node.kind}" is not in the v0 dialect: "${ctx.file.source.slice(node.pos, node.end).slice(0, 60)}"`)
   }
-  if (ts.isParenthesizedExpression(node)) return expr(node.expression, ctx)
-  fail(node, "E026", `expression kind "${ts.SyntaxKind[node.kind]}" is not in the v0 dialect: "${node.getText(sf).slice(0, 60)}"`)
 }
 
 /** Narrowing conditions: `v !== undefined` -> isSome, `v === undefined` -> isNone.
  * Inside the matching branch, reads of `v` become unwraps; mutation between
  * check and read is impossible in the v0 dialect (no reassignment). */
-function condOf(node: ts.Expression, ctx: Ctx): { condExpr: ElirExpr; narrowed?: string } {
-  const { sf } = ctx
-  if (ts.isBinaryExpression(node) && (node.operatorToken.getText(sf) === "!==" || node.operatorToken.getText(sf) === "===")) {
-    const op = node.operatorToken.getText(sf)
-    const undefSide = node.left.getText(sf) === "undefined" ? node.left : node.right.getText(sf) === "undefined" ? node.right : undefined
-    const varSide = undefSide === node.left ? node.right : undefSide === node.right ? node.left : undefined
-    if (undefSide !== undefined && varSide !== undefined && ts.isIdentifier(varSide)) {
-      const v: ElirExpr = { k: "var", name: varSide.getText(sf) }
-      return { condExpr: op === "!==" ? { k: "isSome", opt: v } : { k: "isNone", opt: v }, narrowed: varSide.getText(sf) }
-    }
+function condOf(node: JNode, ctx: Ctx): { condExpr: ElirExpr; narrowed?: string } {
+  if (node.kind !== "BinaryExpression") return { condExpr: expr(node, ctx) }
+  const children = kids(node)
+  const token = children[1]
+  const op = token === undefined ? "" : (BINOP_TOKENS[token.kind] ?? "")
+  if (op !== "===" && op !== "!==") return { condExpr: expr(node, ctx) }
+  // In expression position TS-go parses undefined as an Identifier, not a keyword.
+  const undefSide = children.find((c) => c.kind === "Identifier" && c.text === "undefined")
+  const varSide = undefSide === undefined ? undefined : children.find((c) => c !== undefSide)
+  if (undefSide !== undefined && varSide !== undefined && varSide.kind === "Identifier") {
+    const v: ElirExpr = { k: "var", name: varSide.text ?? "" }
+  return { condExpr: op === "!==" ? { k: "isSome", opt: v } : { k: "isNone", opt: v }, narrowed: varSide.text ?? "" }
   }
   return { condExpr: expr(node, ctx) }
 }
@@ -236,152 +298,198 @@ function substituteUnwrap(e: ElirExpr, name: string): ElirExpr {
   }
 }
 
-function stmts(nodes: ReadonlyArray<ts.Statement>, narrowed: string | undefined, ctx: Ctx): ElirStmt[] {
+function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: Ctx): ElirStmt[] {
   const out: ElirStmt[] = []
   for (const node of nodes) {
-    if (ts.isVariableStatement(node)) {
-      const decl = node.declarationList.declarations[0]
-      if (decl === undefined || !ts.isIdentifier(decl.name) || decl.initializer === undefined) {
-        fail(node, "E030", "declarations must be `const name = initializer`")
+    if (node.kind === "VariableStatement") {
+      const list = firstOfKind(node, "VariableDeclarationList")
+      const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+      if (decl === undefined) fail(ctx, node, "E030", "declarations must be `const name = initializer`")
+      const declKids = kids(decl)
+      const nameNode = declKids[0]
+      const init = lastChild(decl)
+      if (nameNode === undefined || init === undefined || nameNode.kind !== "Identifier") {
+        fail(ctx, decl, "E030", "declarations must be `const name = initializer`")
       }
-      out.push({ k: "let", name: decl.name.getText(ctx.sf), init: expr(decl.initializer, ctx) })
+      out.push({ k: "let", name: nameNode.text ?? "", init: expr(init, ctx) })
       continue
     }
-    if (ts.isIfStatement(node)) {
-      const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = []
+    if (node.kind === "IfStatement") {
+      const ifKids = kids(node)
+      const condNode = ifKids[0]
+      const thenNode = ifKids[1]
+      if (condNode === undefined || thenNode === undefined || thenNode.kind !== "Block") {
+        fail(ctx, node, "E031", "if branches must be blocks")
+      }
+      const c = condOf(condNode, ctx)
+      const branchNarrowed = c.narrowed !== undefined && opOf(condNode, ctx) === "!==" ? c.narrowed : undefined
+      const thenStmts = stmts(kids(thenNode), branchNarrowed ?? narrowed, ctx)
+      const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
+      const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
-      let current: ts.IfStatement | undefined = node
-      for (;;) {
-        if (current === undefined) break
-        if (!ts.isBlock(current.thenStatement)) fail(current.thenStatement, "E031", "if branches must be blocks")
-        const c = condOf(current.expression, ctx)
-        const branchNarrowed = c.narrowed !== undefined && current.expression.getText(ctx.sf).includes("!==") ? c.narrowed : undefined
-        branches.push({ cond: c.condExpr, stmts: stmts(current.thenStatement.statements, branchNarrowed ?? narrowed, ctx) })
-        const elseNode = current.elseStatement
-        if (elseNode === undefined) break
-        if (ts.isIfStatement(elseNode)) {
-          current = elseNode
-          continue
-        }
-        if (!ts.isBlock(elseNode)) fail(elseNode, "E031", "else branches must be blocks")
-        elseStmts = stmts(elseNode.statements, narrowed, ctx)
-        break
+      let trailing: JNode[] = []
+      if (elseNode === undefined) {
+        trailing = nodes.slice(nodes.indexOf(node) + 1)
+      } else if (elseNode.kind === "IfStatement") {
+        elseStmts = stmts([elseNode], narrowed, ctx)
+      } else if (elseNode.kind === "Block") {
+        elseStmts = stmts(kids(elseNode), narrowed, ctx)
       }
       out.push({ k: "if", branches, elseStmts })
-      const isNoneGuard =
-        branches.length === 1 &&
-        elseStmts.length === 0 &&
-        branches[0].cond.k === "isNone" &&
-        branches[0].cond.opt.k === "var" &&
-        branches[0].stmts.length > 0 &&
-        branches[0].stmts[branches[0].stmts.length - 1].k === "return"
-      if (isNoneGuard) {
-        // `if (v === undefined) return undefined` — everything after reads v
-        // as Some-narrowed (the emitter renders the whole idiom as a match).
-        narrowed = branches[0].cond.opt.name
+      // Early-return guard on an Option: `if (v === undefined) { return … }`
+      // narrows v to Some for the whole continuation (the emitter renders the
+      // return-none shape as a total match; other early returns as ite).
+      const pushed = out[out.length - 1]
+      if (
+        pushed.k === "if" &&
+        pushed.elseStmts.length === 0 &&
+        pushed.branches.length === 1 &&
+        pushed.branches[0].cond.k === "isNone" &&
+        pushed.branches[0].cond.opt.k === "var" &&
+        pushed.branches[0].stmts.length > 0 &&
+        pushed.branches[0].stmts[pushed.branches[0].stmts.length - 1].k === "return"
+      ) {
+        narrowed = (pushed.branches[0].cond.opt as { k: "var"; name: string }).name
       }
+      if (trailing.length > 0) {
+        out.push(...stmts(trailing, narrowed, ctx))
+      }
+      continue
     }
-    if (ts.isReturnStatement(node)) {
-      if (node.expression === undefined) fail(node, "E032", "bare return is not in the v0 dialect")
-      const e = expr(node.expression, ctx)
+    if (node.kind === "ReturnStatement") {
+      const e = expr(kids(node)[0], ctx)
       out.push({ k: "return", expr: narrowed === undefined ? e : substituteUnwrap(e, narrowed) })
       continue
     }
+    fail(ctx, node, "E033", `statement kind "${node.kind}" is not in the v0 dialect`)
   }
   return out
 }
 
-function bodyOf(fn: ts.ArrowFunction, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
-  if (ts.isBlock(fn.body)) {
-    return { stmts: stmts(fn.body.statements, undefined, ctx), effect: false }
+function opOf(node: JNode, ctx: Ctx): string {
+  const token = kids(node)[1]
+  if (token === undefined) return ""
+  if (BINOP_TOKENS[token.kind] !== undefined) return BINOP_TOKENS[token.kind]
+  fail(ctx, token, "E024", `operator "${token.kind}" is not in the v0 dialect`)
+}
+
+function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
+  if (body.kind === "Block") {
+    return { stmts: stmts(kids(body), undefined, ctx), effect: false }
   }
-  if (ts.isParenthesizedExpression(fn.body) && ts.isObjectLiteralExpression(fn.body.expression)) {
-    return { stmts: [{ k: "return", expr: expr(fn.body.expression, ctx) }], effect: false }
+  if (body.kind === "ParenthesizedExpression") {
+    const inner = kids(body)[0]
+    if (inner !== undefined && inner.kind === "ObjectLiteralExpression") {
+      return { stmts: [{ k: "return", expr: expr(inner, ctx) }], effect: false }
+    }
   }
-  if (ts.isCallExpression(fn.body)) {
-    const callee = fn.body.expression
-    const calleeName = ts.isPropertyAccessExpression(callee) ? callee.name.getText(ctx.sf) : ts.isIdentifier(callee) ? callee.getText(ctx.sf) : ""
-    if (calleeName === "gen" && fn.body.arguments.length === 1) {
-      const inner = fn.body.arguments[0]
-      const innerFn = ts.isFunctionExpression(inner) || ts.isArrowFunction(inner) ? inner : undefined
-      if (innerFn !== undefined && ts.isBlock(innerFn.body)) {
-        return { stmts: stmts(innerFn.body.statements, undefined, ctx), effect: true }
+  if (body.kind === "CallExpression") {
+    const children = kids(body)
+    const callee = children[0]
+    const calleeName = callee?.kind === "PropertyAccessExpression" ? (lastChild(callee)?.text ?? "") : callee?.kind === "Identifier" ? callee.text ?? "" : ""
+    if (calleeName === "gen") {
+      const innerFn = children[1]
+      if (innerFn !== undefined && innerFn.kind === "FunctionExpression") {
+        const kidsList = kids(innerFn)
+        const block = lastChild(innerFn)
+        if (block !== undefined && block.kind === "Block") {
+          const out = { stmts: stmts(kids(block), undefined, ctx), effect: true }
+          return out
+        }
       }
     }
   }
-  fail(fn.body, "E034", "function bodies must be blocks, parenthesized object literals, or Effect.gen blocks")
+  fail(ctx, body, "E034", `function body kind "${body.kind}" is not supported (blocks, parenthesized object literals, or Effect.gen blocks)`)
 }
 
-export function extractModule(sourceText: string, sourceName: string): ElirModule {
-  const sf = ts.createSourceFile(sourceName, sourceText, ts.ScriptTarget.ES2022, true)
-  const ctx: Ctx = { sf }
+export function extractModule(fixturePath: string): ElirModule {
+  const file = parseViaTsgo(fixturePath)
+  const ctx: Ctx = { file }
   const ifaces: ElirIface[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
   const fns: ElirFn[] = []
-  for (const statement of sf.statements) {
-    if (ts.isInterfaceDeclaration(statement)) {
+  for (const statement of kids(file.root)) {
+    if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
+    if (statement.kind === "InterfaceDeclaration") {
+      const nameNode = firstOfKind(statement, "Identifier")
+      if (nameNode === undefined) fail(ctx, statement, "E040", "interface without a name")
       ifaces.push({
-        name: statement.name.getText(sf),
-        fields: statement.members.map((m) => {
-          if (!ts.isPropertySignature(m) || !ts.isIdentifier(m.name) || m.type === undefined) {
-            fail(m, "E040", "interface members must be typed properties")
-          }
-          return { name: m.name.getText(sf), type: typeOf(m.type, sf) }
-        }),
+        name: nameNode.text ?? "",
+        fields: kids(statement)
+          .filter((m) => m.kind === "PropertySignature")
+          .map((m) => {
+            const name = firstOfKind(m, "Identifier")?.text ?? ""
+            const typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
+            if (name === "" || typeNode === undefined) fail(ctx, m, "E040", "interface members must be typed properties")
+            return { name, type: typeOf(typeNode, ctx) }
+          }),
       })
       continue
     }
-    if (ts.isTypeAliasDeclaration(statement)) {
-      const t = statement.type
-      const arrElem = ts.isArrayTypeNode(t)
-        ? t.elementType
-        : ts.isTypeReferenceNode(t) && (t.typeName.getText(sf) === "ReadonlyArray" || t.typeName.getText(sf) === "Array") && t.typeArguments !== undefined && t.typeArguments.length === 1
-          ? t.typeArguments[0]
-          : undefined
-      if (arrElem !== undefined) {
-        aliases.push({ name: statement.name.getText(sf), target: { k: "arr", t: typeOf(arrElem, sf) } })
-        continue
+    if (statement.kind === "TypeAliasDeclaration") {
+      const nameNode = firstOfKind(statement, "Identifier")
+      const typeNode = lastChild(statement)
+      if (nameNode === undefined || typeNode === undefined) fail(ctx, statement, "E041", "malformed type alias")
+      // Aliases register as opaque named references: string-literal unions
+      // widen to String at use sites; array aliases become Lists; object-
+      // literal unions (variant outcomes) lower as records in DP-1
+      // (MOD-EL-001).
+      if (typeNode.kind === "ArrayType") {
+        aliases.push({ name: nameNode.text ?? "", target: { k: "arr", t: typeOf(kids(typeNode)[0], ctx) } })
+      } else if (typeNode.kind === "UnionType") {
+        aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+      } else {
+        ifaces.push({ name: nameNode.text ?? "", fields: [] })
       }
-      if (ts.isUnionTypeNode(t) && t.types.every((m) => ts.isLiteralTypeNode(m) && ts.isStringLiteral(m.literal))) {
-        aliases.push({ name: statement.name.getText(sf), target: { k: "name", name: "String" } })
-        continue
-      }
-      // Object-literal unions (variant outcomes) register as opaque named
-      // references — their Lean lowering is DP-1 (MOD-EL-001).
-      ifaces.push({ name: statement.name.getText(sf), fields: [] })
       continue
     }
-    if (ts.isVariableStatement(statement)) {
-      const decl = statement.declarationList.declarations[0]
-      if (decl === undefined || !ts.isIdentifier(decl.name) || decl.initializer === undefined) continue
-      const init = decl.initializer
-      if (ts.isArrowFunction(init)) {
-        const params = init.parameters.map((p) => {
-          if (p.type === undefined) fail(p, "E042", "parameters require explicit types in the v0 dialect")
-          return { name: p.name.getText(sf), type: typeOf(p.type, sf) }
-        })
-        const body = bodyOf(init, ctx)
-        fns.push({
-          name: decl.name.getText(sf),
-          params,
-          ret: typeOf(init.type, sf),
-          effect: body.effect,
-          body: body.stmts,
-        })
+    if (statement.kind === "VariableStatement") {
+      const list = firstOfKind(statement, "VariableDeclarationList")
+      const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+      if (decl === undefined) continue
+      const declKids = kids(decl)
+      const nameNode = declKids[0]
+      const init = lastChild(decl)
+      if (nameNode === undefined || init === undefined) continue
+      const name = nameNode.text ?? ""
+      if (init.kind === "ArrowFunction") {
+        // TS-go arrow shape: [Parameter..., returnType, =>, body]
+        const arrowKids = kids(init)
+        const gtIndex = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+        if (gtIndex < 0) fail(ctx, init, "E034", "arrow function without =>")
+        const params = arrowKids.slice(0, gtIndex)
+          .filter((p) => p.kind === "Parameter")
+          .map((p) => {
+            const pName = firstOfKind(p, "Identifier")?.text ?? ""
+            const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+            if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
+            return { name: pName, type: typeOf(typeNode, ctx) }
+          })
+        const retNode = gtIndex >= 1 ? arrowKids[gtIndex - 1] : undefined
+        if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
+        const bodyNode = arrowKids[gtIndex + 1]
+        const body = bodyOf(bodyNode, ctx)
+        fns.push({ name, params, ret: typeOf(retNode, ctx), effect: body.effect, body: body.stmts })
         continue
       }
-      if (ts.isObjectLiteralExpression(init)) {
-        const typeName = decl.type !== undefined && ts.isTypeReferenceNode(decl.type) ? decl.type.typeName.getText(sf) : "Unit"
-        vals.push({ name: decl.name.getText(sf), type: { k: "name", name: typeName }, init: expr(init, ctx) })
+      if (init.kind === "ObjectLiteralExpression") {
+        const typeName = declKids.length >= 2 && declKids[1].kind === "TypeReference" ? qualifiedText(declKids[1], ctx) : "Unit"
+        vals.push({ name, type: { k: "name", name: typeName }, init: expr(init, ctx) })
         continue
       }
-      fail(init, "E043", "top-level values must be object literals or arrow functions")
+      fail(ctx, init, "E043", "top-level values must be object literals or arrow functions")
       continue
     }
-    if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) continue
-    if (statement.kind === ts.SyntaxKind.EndOfFileToken) continue
-    fail(statement, "E044", `top-level kind "${ts.SyntaxKind[statement.kind]}" is not in the v0 dialect`)
+    fail(ctx, statement, "E044", `top-level kind "${statement.kind}" is not in the v0 dialect`)
   }
-  return { irVersion: "elir/0", source: sourceName, ifaces, aliases, vals, fns }
+  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns }
+}
+
+function qualifiedText(node: JNode, ctx: Ctx): string {
+  const text = (node.text ?? "").trim()
+  if (text !== "") return text
+  return kids(node)
+    .map((c) => qualifiedText(c, ctx))
+    .join(".")
 }

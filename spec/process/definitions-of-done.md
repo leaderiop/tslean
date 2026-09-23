@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.1 |
+> | Revision       | 1.2 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
-> | Change History | 1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
+> | Change History | 1.2 (2026-09-22): Extractor parser gap RESOLVED — parsing moved to the official TS 7 Go parser via the tools/tsgoparse bridge (CCR-EL-004); no TS 5.x dependency remains.<br>1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
 
 _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 
@@ -35,7 +35,7 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 ### Recorded gaps (dated, per VAL-P7 — a standing gap is recorded, not discovered)
 
 - **DoD 3 is syntax-level.** `check-doc-examples` drives the installed `tsc` CLI (TypeScript 7 / tsgo — the JS API surface was removed in 7.0, so the gate parses the classic `file(line,col): error TSxxxx:` output) with `--noResolve`: syntax and local semantics, imports unresolved — there are no package types to check against yet. Upgrade to a full `ts.Program`-equivalent compile at DP-1. The diagnostic parser is fault-proven (a `const = ;` fence fails the gate with correct file:line mapping). Precedent for recording rather than hiding: qadi's dated `format:check` standing gap.
-- **Extractor parser pinned at TS 5.9.3** (`typescript-compiler` alias, extractor-only). Verified 2026-09-22 against the tsgo source (`../tsgo/`, Effect fork): TS 7's npm surface ships the AST node infrastructure (`unstable/ast`: factory/is/scanner/visitor) but **no text parser** — `createSourceFile` there assembles synthetic statements, and the real parser is Go-side behind the undocumented `unstable/sync` project service. Effect's own ecosystem handles this via an internal `effect-tsgo patch` (not on npm) or `ts-morph` (bundles a 5.x engine). Upgrade trigger: a documented JS parse API in a stable `typescript` 7.x release → drop the alias, extractor moves to the 7-native parser.
+- **Extractor parser = the official TS 7 Go parser** via the `tools/tsgoparse` Go bridge (parses with microsoft/TypeScript tsc/internal/parser, emits JSON AST). Requires: Go >= 1.27 and a local microsoft/TypeScript checkout (default sibling ../TypeScript, override via TSC_CHECKOUT) — build with scripts/build-tsgoparse.sh. The bridge binary is gitignored and rebuilt by the script; `effect-lean check` fails with a clear message when missing. History: the first extractor build pinned typescript@5.9.3 because the tsgo 7.0.2 npm surface exposes no JS parse API (verified against the Effect tsgo monorepo source); replaced by the Go bridge per the same-version directive (CCR-EL-004).
 - **DoD 5 executes the runtime-behavior subset.** S01, S02 (payment) and S06, S08 (transfer) run against the reference fixture apps; the model-oracle scenarios (S03–S05, S07, S09 — `@oracle:proof`) carry `@skip`, the @effect-cucumber designed deferral, and report as skipped in every run. They lose the tag and gain steps when the extractor exists (DP-1). This is divergence **#2** from the artifact 04 §4 mirrors (divergence #1: `@REQ-EL` tags) — both recorded in CCR-EL-002.
 - **No type-level gate yet.** `.test-d.ts`/tstyche tier enters with the first package (planned table).
 

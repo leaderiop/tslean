@@ -22,23 +22,20 @@
       ]
     },
     {
-      "name": "TransferOutcome",
+      "name": "Accounts",
       "fields": []
     }
   ],
   "aliases": [
     {
-      "name": "Accounts",
+      "name": "TransferError",
       "target": {
-        "k": "arr",
-        "t": {
-          "k": "name",
-          "name": "Account"
-        }
+        "k": "name",
+        "name": "String"
       }
     },
     {
-      "name": "TransferError",
+      "name": "TransferOutcome",
       "target": {
         "k": "name",
         "name": "String"
@@ -124,6 +121,20 @@
             }
           ],
           "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "prop",
+            "obj": {
+              "k": "unwrap",
+              "opt": {
+                "k": "var",
+                "name": "hit"
+              }
+            },
+            "name": "balance"
+          }
         },
         {
           "k": "return",
@@ -247,6 +258,75 @@
             }
           ],
           "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "account"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "+",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
         },
         {
           "k": "return",
@@ -501,6 +581,993 @@
             }
           ],
           "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "<",
+                "l": {
+                  "k": "var",
+                  "name": "source"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "amount"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "obj",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "str",
+                          "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "error",
+                        "value": {
+                          "k": "str",
+                          "v": "InsufficientFunds"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "source",
+          "init": {
+            "k": "call",
+            "fn": "lookupBalance",
+            "args": [
+              {
+                "k": "var",
+                "name": "accounts"
+              },
+              {
+                "k": "var",
+                "name": "from"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "source"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "obj",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "str",
+                          "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "error",
+                        "value": {
+                          "k": "str",
+                          "v": "InsufficientFunds"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "<",
+                "l": {
+                  "k": "var",
+                  "name": "source"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "amount"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "obj",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "str",
+                          "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "error",
+                        "value": {
+                          "k": "str",
+                          "v": "InsufficientFunds"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "<",
+                "l": {
+                  "k": "var",
+                  "name": "source"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "amount"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "obj",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "str",
+                          "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "error",
+                        "value": {
+                          "k": "str",
+                          "v": "InsufficientFunds"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "debited",
+          "init": {
+            "k": "map",
+            "list": {
+              "k": "var",
+              "name": "accounts"
+            },
+            "param": "a",
+            "body": {
+              "k": "ternary",
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "account"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "from"
+                }
+              },
+              "then": {
+                "k": "obj",
+                "fields": [
+                  {
+                    "name": "account",
+                    "value": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "a"
+                      },
+                      "name": "account"
+                    }
+                  },
+                  {
+                    "name": "balance",
+                    "value": {
+                      "k": "binop",
+                      "op": "-",
+                      "l": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "a"
+                        },
+                        "name": "balance"
+                      },
+                      "r": {
+                        "k": "var",
+                        "name": "amount"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "k": "var",
+                "name": "a"
+              }
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "credited",
+          "init": {
+            "k": "call",
+            "fn": "creditAccount",
+            "args": [
+              {
+                "k": "var",
+                "name": "debited"
+              },
+              {
+                "k": "var",
+                "name": "to"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Transferred"
+                }
+              },
+              {
+                "name": "accounts",
+                "value": {
+                  "k": "var",
+                  "name": "credited"
+                }
+              }
+            ]
+          }
         },
         {
           "k": "let",

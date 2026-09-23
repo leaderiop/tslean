@@ -41,4 +41,4 @@ Types: named interfaces → `structure`; `ReadonlyArray<T>` → `List T`; `T | u
 
 - Narrowed reads compile to `Option.get!` behind an emitted guard — reachability is structural, not proved (the idempotency theorem never exercises the default).
 - Ledger **model** extraction is complete; its Lean emission currently fails on variant-record fields (`_tag`/`error` against the opaque `TransferOutcome`) — variant-record lowering is the first DP-1 item. Only the payment pipeline is gate-checked end-to-end today.
-- The extractor parser is TS 5.9.3 (pinned `typescript-compiler` alias) because tsgo 7.0 exposes no parse API — upgrade trigger recorded in the DoD.
+- Parsing runs on the official TS 7 Go parser (microsoft/TypeScript tsc/internal/parser) via the tools/tsgoparse Go bridge — no TS 5.x dependency (CCR-EL-004).
