@@ -1,0 +1,1717 @@
+{
+  "irVersion": "elir/0",
+  "source": "predicate-agreement.ts",
+  "ifaces": [
+    {
+      "name": "Compare",
+      "fields": [
+        {
+          "name": "op",
+          "type": {
+            "k": "name",
+            "name": "CompareOp"
+          }
+        },
+        {
+          "name": "bound",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RowFilter",
+      "fields": [
+        {
+          "name": "op",
+          "type": {
+            "k": "name",
+            "name": "CompareOp"
+          }
+        },
+        {
+          "name": "value",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "name": "CompareOp",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    }
+  ],
+  "vals": [],
+  "fns": [
+    {
+      "name": "compileLeaf",
+      "params": [
+        {
+          "name": "c",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "RowFilter"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "op",
+                "value": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                }
+              },
+              {
+                "name": "value",
+                "value": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "bound"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "evalMatcher",
+      "params": [
+        {
+          "name": "c",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Eq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "===",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Neq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "!==",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Neq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "!==",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "c"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "c"
+                      },
+                      "name": "bound"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "c"
+              },
+              "name": "bound"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "runFilter",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Eq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "===",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Neq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "!==",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Neq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "!==",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "p"
+                  },
+                  "name": "op"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": ">=",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "var",
+                        "name": "p"
+                      },
+                      "name": "value"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "field"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "<",
+            "l": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "p"
+              },
+              "name": "value"
+            },
+            "r": {
+              "k": "var",
+              "name": "field"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "runAll2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "b",
+          "init": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": false
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "var",
+            "name": "b"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "var",
+            "name": "b"
+          }
+        }
+      ]
+    },
+    {
+      "name": "evalAll2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "b",
+          "init": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": false
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "var",
+            "name": "b"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "var",
+            "name": "b"
+          }
+        }
+      ]
+    },
+    {
+      "name": "runAny2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": true
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": true
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "evalAny2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": true
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": true
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "q"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "runNegate",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "RowFilter"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "runFilter",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": true
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "evalNegate",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "field",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "a",
+          "init": {
+            "k": "call",
+            "fn": "evalMatcher",
+            "args": [
+              {
+                "k": "var",
+                "name": "p"
+              },
+              {
+                "k": "var",
+                "name": "field"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": true
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        }
+      ]
+    }
+  ]
+}
