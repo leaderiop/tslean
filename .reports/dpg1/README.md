@@ -23,14 +23,14 @@ no hand-copied numbers (ALCOA+: contemporaneous, original, accurate).
 | 11 | Build process reproducible | PASS | `lean-toolchain` pin `leanprover/lean4:4.34.0`; TS `7.0.2+effect-tsgo.0.45.0`; effect `4.0.0-rc.117`; go 1.27.1; node v22.22.0 — `pack-summary.json` toolchain + golden hashes |
 | 12 | Cost of formalizing measurable | PARTIAL | KPI baseline instrumented (artifact 05, `.reports/data/kpis.json`); per-proof effort ledger is qualitative in the CCRs — PSP-style per-invariant effort logging starts Phase-1. Recorded gap |
 | 13 | ≥1 use case with business-risk justification | PASS | Three: double-charge prevention (REQ-EL-001), transfer conservation (REQ-EL-002), authorization (REQ-EL-003) — `features/*.feature` headers, `fixtures/README.md` provenance table |
-| 14 | Client stakeholder recognizes assurance value | **GATE-REVIEW ITEM** | Requires stakeholder signature at the go/no-go meeting — this pack is the material (the `el-check/0` invariant reports are the tangible-assurance artifact); the recognition is a recorded human decision and cannot be automated |
+| 14 | Client stakeholder recognizes assurance value | **ATTESTED** | Mohammad Al Mechkor, client stakeholder / product risk owner, 2026-09-23 — see `gate-review-record.md` (independence waiver W-1 recorded; slot 2 open for an independent reviewer) |
 
 ## Verdict
 
-**RECOMMEND GO.** Technical criteria 1–8 pass (6 exceeded), engineering 9–11
+**GO — ATTESTED AND RECORDED.** Technical criteria 1–8 pass (6 exceeded), engineering 9–11
 pass (10 with three independent survival events), business 13 passes; 12 is a
-partial with a Phase-1 instrumented handoff; 14 is the gate meeting's own
-decision and is queued for sign-off, not presumed.
+partial with a Phase-1 instrumented handoff; 14 is attested in the gate-review record (waiver W-1 recorded,
+independent slot open).
 
 Per artifact 01 §3.4: a No-Go must record which §95 stop condition fired —
 none fired. The four §70 conditions all hold: representative programs extract
