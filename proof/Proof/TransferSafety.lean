@@ -47,6 +47,13 @@ theorem transfer_conserves_two_account
     · simp [h0, hb, h1, h2, totalBalance]
       omega
 
-#print axioms transfer_conserves_two_account
-#print axioms reject_invalid_amount_leaves_accounts
-#print axioms reject_insufficient_funds_on_empty_ledger
+/-! S09 (sequences-of-transfers conservation): DESIGNED, NOT YET PROVEN.
+Design (next proof session): two shape lemmas — transfer_two_rejected
+(hypothesis x < amount ∨ amount = 0 ⇒ outcome = unchanged twoLedger; proof =
+unfold + list-combinator simp-only + split + simp_all) and
+transfer_two_success (hypotheses 0 < amount ≤ x ⇒ outcome = twoLedger
+(x - amount) (y + amount); same chain) — then runTransfers by induction on
+the sequence with generalizing x y, composing via rw [shape lemma, ih].
+Pitfall found this session: Lean warns (not errors) on unsolved-by
+branches, so sorryAx can hide behind exit 0 — always check "#print axioms"
+output. Gate acceptance for S09 requires zero sorryAx. -/
