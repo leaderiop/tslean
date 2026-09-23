@@ -26,3 +26,7 @@ theorem no_additional_charge_on_stored
   no_additional_charge_on_stored_key state id r h
 
 #print axioms no_additional_charge_on_stored
+
+/-! Contract boundary (DP-M09): Contracts/payment-gateway.json v1.0 — the
+gateway is outside the verified model; the proofs assume its recorded
+gatewayAssumption (at most one charge per unique key). -/

@@ -13,6 +13,7 @@ import path from "node:path"
 import { emitModule, moduleNamespace } from "./emitLean.ts"
 import { ExtractError, type ElirModule } from "./elir.ts"
 import { extractModule, extractSpans } from "./extract.ts"
+import { buildReport, validateReport } from "./report.ts"
 
 const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
 
@@ -77,7 +78,23 @@ function axiomsFor(leanOut: string, theorem: string): string[] {
 }
 
 function usage(): string {
-  return "usage: effect-lean <extract|emit|check> <file> [--out <path>]"
+  return [
+    "usage: effect-lean <command> <args>",
+    "",
+    "commands:",
+    "  extract <fixture.ts> [--out <path>]        TS (TS 7 Go parser) -> ELIR (elir/0)",
+    "  emit <elir.json> [--out <path>]            ELIR -> core-Lean module",
+    "  map <fixture.ts> [--out <path>]            source-span map (el-map/0, DP-M06)",
+    "  check <fixture.ts> --proof <proof.lean> [--prelude <lean>] [--out <path>]",
+    "                                             prove + audit (el-check/0, DoD 6-9)",
+    "  report <fixture.ts> --proof <proof.lean> [--out <dir>] [--validate]",
+    "                                             verification report (el-report/0, P4, DoD 15)",
+    "",
+    "examples:",
+    "  effect-lean extract fixtures/apps/payment-service.ts",
+    "  effect-lean check fixtures/apps/ledger-service.ts --proof proof/Proof/TransferSafety.lean",
+    "  effect-lean report fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean --validate",
+  ].join("\n")
 }
 
 function fail(message: string, code: number): never {
@@ -123,6 +140,14 @@ if (cmd === "extract") {
   const fixture = positional[0]
   if (fixture === undefined) fail(usage(), 4)
   writeOrPrint(named.out, JSON.stringify(extractSpans(fixture), null, 2) + String.fromCharCode(10))
+} else if (cmd === "report") {
+  const fixture = positional[0]
+  const proofFile = named.proof
+  if (fixture === undefined || proofFile === undefined) fail(usage(), 4)
+  const report = buildReport(fixture, proofFile)
+  const ok = validateReport(report, fixture)
+  writeOrPrint(named.out, JSON.stringify(report, null, 2) + "\n")
+  if (!ok) process.exit(2)
 } else if (cmd === "check") {
   const fixture = positional[0]
   if (fixture === undefined) fail(usage(), 4)
