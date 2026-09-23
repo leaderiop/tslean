@@ -1,0 +1,81 @@
+# MOD-EL-002 — Supported TypeScript Subset v1 (normative checkable rules)
+
+> **Document Control**
+>
+> | Property       | Value |
+> | -------------- | ----- |
+> | Document ID    | EL-SUBSET-002 |
+> | Revision       | 1.0 |
+> | Effective Date | 2026-09-23 |
+> | Status         | Planning — non-normative (MOD series) |
+> | Author         | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-23): DP-M01 — normative checkable-rules form; supersedes the v0 corpus record (EL-SUBSET-001) as the subset's normative surface; rule↔diagnostic bidirectional consistency is gate-enforced (DoD 10, CCR-EL-013). |
+
+**Normativity** (per [../process/requirement-id-scheme.md](../process/requirement-id-scheme.md) §MOD): this record asserts no verified behaviour by itself; it becomes normative surface by the `BEH`/`INV`/`REQ` identifiers that already cite it (REQ-EL-001..003 scenarios extract under these rules). "Checkable" means: the rejection rules below are keyed 1:1 to diagnostics the extractor actually raises, and DoD 10 fails the merge if the two drift apart in either direction.
+
+Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that file is a rule; every rule below with an `E0xx` must exist there, and every `E0xx` there must appear here.
+
+## R-1 Accepted forms (each lowers; § lowering is `src/emitLean.ts`, MOD-EL-001 v0 + CCR-EL-008)
+
+| Rule | Form | Lowering (Lean 4 core only) |
+| --- | --- | --- |
+| SUB-R-001 | `const` bindings, `if` / `else if` / `else` (block branches), early `return` | `let` / `ite` chains |
+| SUB-R-002 | `Effect.gen(function* () { … })` with immediate returns | wrapper erased — identity (suspension is v1) |
+| SUB-R-003 | `return yield* Effect.fail(expr)` inside a gen body | `Except.error expr` — the E channel (CCR-EL-008) |
+| SUB-R-004 | `Effect.Effect<A>` return annotation | wrapper erased — plain `A` |
+| SUB-R-005 | `Effect.Effect<A, E>` return annotation (E a string-literal-union alias) | `Except E A` |
+| SUB-R-006 | success `return` in an `Effect.Effect<A, E>` function | `Except.ok`-wrapped value |
+| SUB-R-007 | `arr.find((x) => pred)` (single-parameter arrow) | `List.find?` + guard-`match` |
+| SUB-R-008 | `arr.map((a) => expr)` (single-parameter arrow) | `List.map` |
+| SUB-R-009 | local arrow-function calls `f(x, …)` | direct application |
+| SUB-R-010 | `[...xs, a, b]` (spread first, rest plain) | `xs ++ [a, b]` |
+| SUB-R-011 | object literals: `name: value` and `{ shorthand }` | record constructors |
+| SUB-R-012 | object spread update `{ ...base, field: value }` (spread first) | `{ base with field := value }` |
+| SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
+| SUB-R-014 | unary `!` on undefined-narrowing conditions | isSome/isNone negation |
+| SUB-R-015 | ternary `c ? a : b` | `ite` |
+| SUB-R-016 | `x.length`, template strings with interpolants | `.length` / `++` with `toString` |
+| SUB-R-017 | `if (v === undefined) { return … }` narrowing; subsequent reads of `v` | total guard-`match` (or `ite`), Some-narrowed continuation, never `Option.get!` without a guard |
+| SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated |
+
+## R-2 Rejected forms (each = a typed source-level diagnostic; fail-closed, never a silent model)
+
+Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bodies · `E04x` module level.
+
+| Rule | Diagnostic | Rejects |
+| --- | --- | --- |
+| SUB-R-101 | E011 | unions other than `T \| undefined` and string-literal unions |
+| SUB-R-102 | E012 | unresolvable or unsupported generic type references |
+| SUB-R-103 | E013 | non-string literal types |
+| SUB-R-104 | E014 | unrecognised type nodes |
+| SUB-R-105 | E019 | property access without a name |
+| SUB-R-106 | E020 | any method call except `.find`/`.map` with a single-parameter arrow; malformed arrow callbacks |
+| SUB-R-107 | E021 | calls to anything but local function names |
+| SUB-R-108 | E022 | more than one spread in one array literal; non-initial spreads |
+| SUB-R-109 | E023 | object literals with unsupported member forms |
+| SUB-R-110 | E024 | operators outside R-013 (assignment, arithmetic shortcuts, bitwise, `\|\|`, …) |
+| SUB-R-111 | E025 | unary `!` outside undefined-narrowing conditions |
+| SUB-R-112 | E026 | any expression kind not in R-1 (Promise, await, class instantiation, regex, …) |
+| SUB-R-113 | E030 | declarations other than `const name = initializer` |
+| SUB-R-114 | E031 | non-block `if` branches |
+| SUB-R-115 | E033 | statement kinds outside R-1 (`for`, `while`, `throw`, expression statements) |
+| SUB-R-116 | E034 | function bodies other than blocks / parenthesized object literals / `Effect.gen` |
+| SUB-R-117 | E035 | yield forms other than `return yield* Effect.fail(expr)` |
+| SUB-R-118 | E040 | interface without a name or with untyped members |
+| SUB-R-119 | E041 | malformed type aliases |
+| SUB-R-120 | E042 | parameters without explicit type annotations |
+| SUB-R-121 | E043 | top-level values that are not object literals or arrow functions |
+| SUB-R-122 | E044 | any top-level statement kind outside the dialect (classes, enums, exports of other forms) |
+
+## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
+
+`Promise`/async beyond the erased gen · `Map`/`Set` · closures capturing mutable state · user generics · suspension/fibers/services/`Layer` · side effects (I/O) · non-Nat arithmetic (`Int`, `Float`) · classes with state · loops (expressible via recursion only when a corpus invariant demands them). A deferred construct is REJECTED by the R-2 catch-alls (E026/E033/E044) until it earns its own rule — the diagnostic is the contract in the meantime.
+
+## R-4 Checkability obligation
+
+`spec/scripts/check-subset-rules.mjs` (DoD 10) verifies, bidirectionally:
+1. every `E0xx` raised in `src/extract.ts` appears in the R-2 table;
+2. every `E0xx` named in this document is raised in `src/extract.ts`;
+3. rule IDs are unique.
+
+A subset change without a matching rule row and diagnostic is a merge failure — Heitmeyer discipline: the rules and the mechanism cannot drift.

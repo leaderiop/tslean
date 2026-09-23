@@ -5,3 +5,6 @@ entries:
   - id: "MOD-EL-001"
     file: "001-supported-subset-v0.md"
     title: "Supported subset v0 (feasibility corpus)"
+  - id: "MOD-EL-002"
+    file: "002-supported-subset-v1.md"
+    title: "Supported TypeScript subset v1 (normative checkable rules)"

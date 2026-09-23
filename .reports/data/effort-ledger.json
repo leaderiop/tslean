@@ -1,0 +1,29 @@
+{
+  "ledgerVersion": "effort-ledger/0",
+  "created": "2026-09-23",
+  "purpose": "Per-proof formalization-effort ledger (PRD §60.5, artifact 05 GQM; DP-F10 handoff accepted at DP-G1 — CCR-EL-012 criterion-12 partial). Effort unit while uninstrumented: Lean compile-fix iterations (one iteration = one `lean` invocation that rejected a proof, plus the repair). Sessions are transcript-verifiable; minutes are NOT yet recorded per proof — the timed instrument starts with the first DP-M05+ proof.",
+  "proofs": [
+    { "theorem": "no_additional_charge_on_stored_key", "requirement": "REQ-EL-001", "ccr": "CCR-EL-003", "date": "2026-09-22", "iterations": null, "note": "pre-instrumentation (Phase-0 first proof); iteration count not captured" },
+    { "theorem": "reject_invalid_amount_leaves_accounts", "requirement": "REQ-EL-002", "ccr": "CCR-EL-005", "date": "2026-09-22", "iterations": null, "note": "pre-instrumentation" },
+    { "theorem": "reject_insufficient_funds_on_empty_ledger", "requirement": "REQ-EL-002", "ccr": "CCR-EL-005", "date": "2026-09-22", "iterations": null, "note": "pre-instrumentation" },
+    { "theorem": "transfer_conserves_two_account", "requirement": "REQ-EL-002", "ccr": "CCR-EL-006", "date": "2026-09-22", "iterations": 4, "note": "4 tactic iterations; key insight: simp-set needed the totalBalance definition plus structured by_cases" },
+    { "theorem": "transfer_two_rejected", "requirement": "REQ-EL-002", "ccr": "CCR-EL-007", "date": "2026-09-22", "iterations": 3, "note": "includes one reverted sorryAx draft (unconditional statement false for rejected branches)" },
+    { "theorem": "transfer_two_success", "requirement": "REQ-EL-002", "ccr": "CCR-EL-007", "date": "2026-09-22", "iterations": 3, "note": "same session as transfer_two_rejected" },
+    { "theorem": "runTransfers_conserves_total", "requirement": "REQ-EL-002", "ccr": "CCR-EL-007", "date": "2026-09-22", "iterations": 1, "note": "composed first-try once the shape lemmas existed" },
+    { "theorem": "authorize_success_implies_holds", "requirement": "REQ-EL-003", "ccr": "CCR-EL-008", "date": "2026-09-22", "iterations": 4, "note": "unfold-target semantics (hypothesis-side occurrences) cost 2 iterations; arrow-form restructure fixed it" },
+    { "theorem": "authorize_revoked_denies", "requirement": "REQ-EL-003", "ccr": "CCR-EL-008", "date": "2026-09-22", "iterations": 4, "note": "same session/restructure as above" },
+    { "theorem": "authorize_denial_is_typed", "requirement": "REQ-EL-003", "ccr": "CCR-EL-008", "date": "2026-09-22", "iterations": 2, "note": "symmetry fix only" },
+    { "theorem": "total_append_single", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 1, "note": "" },
+    { "theorem": "count_append_single", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 1, "note": "" },
+    { "theorem": "count_of_find_none", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 2, "note": "" },
+    { "theorem": "count_map_credit", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 2, "note": "" },
+    { "theorem": "credit_total", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 5, "note": "statement itself was false twice (pre-count vs post-count; append branch) — statement repair, not tactic search" },
+    { "theorem": "debit_total", "requirement": "REQ-EL-002", "ccr": "CCR-EL-009", "date": "2026-09-22", "iterations": 4, "note": "subtractive form DISPROVEN by omega counterexample (Nat truncation) — additive restatement" },
+    { "theorem": "credit_count_present", "requirement": "REQ-EL-002", "ccr": "CCR-EL-010", "date": "2026-09-22", "iterations": 1, "note": "" },
+    { "theorem": "credit_count_absent", "requirement": "REQ-EL-002", "ccr": "CCR-EL-010", "date": "2026-09-22", "iterations": 2, "note": "" },
+    { "theorem": "count_map_debit", "requirement": "REQ-EL-002", "ccr": "CCR-EL-010", "date": "2026-09-22", "iterations": 2, "note": "had to be universal in the queried name" },
+    { "theorem": "find_none_of_count_zero", "requirement": "REQ-EL-002", "ccr": "CCR-EL-010", "date": "2026-09-22", "iterations": 2, "note": "" },
+    { "theorem": "transfer_conserves_general", "requirement": "REQ-EL-002", "ccr": "CCR-EL-010", "date": "2026-09-22", "iterations": 8, "note": "composition: guard extraction determinism (if_pos/if_neg), non-core by_contra, count identity with uniqueness — no new mathematics, all assembly" }
+  ],
+  "schema_note": "iterations is the count of rejected `lean` runs for that theorem's proof, from session transcripts; null = pre-instrumentation. Minute-level timing begins with the first Phase-1 proof (DP-M05+), recorded per DP-F08's refactor-journal pattern."
+}

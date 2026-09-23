@@ -5,11 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-SUBSET-001 |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Planning — non-normative (MOD series) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-22): Initial record — subset frozen to exactly the feasibility corpus dialect (CCR-EL-003). |
+> | Change History | 1.1 (2026-09-23): superseded as the normative surface by EL-SUBSET-002 (subset v1, checkable rules); stale honesty notes corrected — variant-record lowering landed (CCR-EL-005), the ledger pipeline is gate-checked end-to-end, and Effect.fail/typed E-channel is SUPPORTED since CCR-EL-008.<br>1.0 (2026-09-22): Initial record — subset frozen to exactly the feasibility corpus dialect (CCR-EL-003). |
 
 **This record asserts no verified behaviour.** It becomes normative only by acquiring `BEH`/`INV`/`REQ` identifiers in the ordinary way (see [../process/requirement-id-scheme.md](../process/requirement-id-scheme.md) §2).
 
