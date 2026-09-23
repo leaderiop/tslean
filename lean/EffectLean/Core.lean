@@ -85,7 +85,24 @@ theorem countPred_map (l : List α) (p : α → Bool) (f : α → β) (q : β �
     · rw [← h a]
       simp [hp, ih]
 
+/-- `find?` returning `none` means the predicate matches nothing — stated
+directly on the predicate (no counting detour). -/
+theorem forall_false_of_findEq_none (l : List α) (p : α → Bool)
+    (h : l.find? p = none) :
+    ∀ a, a ∈ l → p a = false :=
+  fun a ha => by simpa using List.find?_eq_none.mp h a ha
+
+/-- A predicate false on every element makes `find?` return `none` — the
+converse of `forall_false_of_findEq_none`. -/
+theorem findEq_none_of_forall_false (l : List α) (p : α → Bool)
+    (h : ∀ a, a ∈ l → p a = false) :
+    l.find? p = none :=
+  List.find?_eq_none.mpr (fun a ha => by simpa using h a ha)
+
+
 #print axioms countPred_append_single
+#print axioms forall_false_of_findEq_none
+#print axioms findEq_none_of_forall_false
 #print axioms countPred_eq_zero_of_findEq_none
 #print axioms findEq_some_of_countPred_pos
 #print axioms countPred_map
