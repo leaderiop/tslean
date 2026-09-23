@@ -56,6 +56,20 @@ theorem findEq_some_of_countPred_pos (l : List α) (p : α → Bool)
       obtain ⟨x, hx⟩ := ih h
       exact ⟨x, by simp [hp, hx]⟩
 
+/-- A zero count means the predicate matches nothing — the converse of
+`countPred_eq_zero_of_findEq_none`. -/
+theorem find_eq_none_of_countPred_zero (l : List α) (p : α → Bool)
+    (h : countPred l p = 0) :
+    l.find? p = none := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [countPred] at h
+    by_cases hp : p a
+    · simp [hp] at h
+    · simp [countPred, hp] at h
+      simp [countPred, hp, ih h]
+
 /-- `find?` and `map` commute with respect to counts when the map preserves
 the predicate — stated for name-shaped records via the mapped predicate. -/
 theorem countPred_map (l : List α) (p : α → Bool) (f : α → β) (q : β → Bool)
@@ -75,5 +89,6 @@ theorem countPred_map (l : List α) (p : α → Bool) (f : α → β) (q : β �
 #print axioms countPred_eq_zero_of_findEq_none
 #print axioms findEq_some_of_countPred_pos
 #print axioms countPred_map
+#print axioms find_eq_none_of_countPred_zero
 
 end EffectLean

@@ -15,7 +15,7 @@
      [["@«effect-lean»:extraDep", "00000000000006bb"]]],
     ["imports",
      [["EffectLean.Core transitive imports (legacy)", "00000000000006bb"],
-      ["EffectLean.Core:importAllArts", "50d510835c8ef048"]]]]],
+      ["EffectLean.Core:importAllArts", "9885c7ee432d3a66"]]]]],
   ["libs",
    [["import dynlibs", "00000000000006bb"],
     ["package external libraries", "00000000000006bb"],
@@ -30,4 +30,4 @@
   ["Module.name: EffectLean", "f4eb76bb1c9dc4ea"],
   ["Package.id?: (some effect-lean)", "1c865f7e1746f00a"],
   ["Module.leanArgs: #[]", "00000000000006bb"]],
- "depHash": "30340d92bec94709"}
+ "depHash": "d124543c0828788b"}
