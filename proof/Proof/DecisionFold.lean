@@ -67,3 +67,24 @@ theorem level_leaf_denies_absent (b : Nat) (p ro : List String) :
 theorem level_leaf_boundary_grants (b : Nat) (p ro : List String) :
     evalNode (some (PNode.mk "levelGte" "" b none none)) p ro (some b) = true := by
   simp [evalNode]
+
+/-- An absent first child never grants under AllOf, whatever the second
+child holds — the fail-closed composition the corpus doc-comment promises,
+for ALL second children and subjects. -/
+theorem evalNode_allOf_absent_left_denies (r : Option PNode) (k : String) (p ro : List String)
+    (lv : Option Nat) :
+    evalNode (some (PNode.mk "allOf" k 0 none r)) p ro lv = false := by
+  simp [evalNode]
+
+/-- An absent second child never grants under AllOf. -/
+theorem evalNode_allOf_absent_right_denies (l : Option PNode) (k : String) (p ro : List String)
+    (lv : Option Nat) :
+    evalNode (some (PNode.mk "allOf" k 0 l none)) p ro lv = false := by
+  simp [evalNode]
+
+/-- AnyOf with an absent left child defers exactly to the right child —
+the absent port cannot contribute a grant. -/
+theorem evalNode_anyOf_absent_left_defers (r : Option PNode) (k : String) (p ro : List String)
+    (lv : Option Nat) :
+    evalNode (some (PNode.mk "anyOf" k 0 none r)) p ro lv = evalNode r p ro lv := by
+  simp [evalNode]
