@@ -1,0 +1,33 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["4f61b78bdd209e9a.olean"],
+  "m": false,
+  "i": "34cea08672a99155.ilean",
+  "c": "4d1a424f1ae2a875.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean /Users/mohammadalmechkor/.elan/toolchains/leanprover--lean4---v4.34.0/bin/lean /Users/mohammadalmechkor/Projects/Perso/effect-lean/lean/EffectLean.lean -o /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean/EffectLean.olean -i /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean/EffectLean.ilean -c /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/ir/EffectLean.c --setup /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/ir/EffectLean.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«effect-lean»/EffectLean:extraDep",
+     [["@«effect-lean»:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["EffectLean.Core transitive imports (legacy)", "00000000000006bb"],
+      ["EffectLean.Core:importAllArts", "50d510835c8ef048"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.34.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+   "a1c6c7aa3e9abfe7"],
+  ["/Users/mohammadalmechkor/Projects/Perso/effect-lean/lean/EffectLean.lean",
+   "e6e052db53c351d4"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: EffectLean", "f4eb76bb1c9dc4ea"],
+  ["Package.id?: (some effect-lean)", "1c865f7e1746f00a"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "30340d92bec94709"}

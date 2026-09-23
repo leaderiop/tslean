@@ -1,0 +1,5 @@
+name = "effect-lean"
+
+[[lean_lib]]
+name = "EffectLean"
+srcDir = "lean"

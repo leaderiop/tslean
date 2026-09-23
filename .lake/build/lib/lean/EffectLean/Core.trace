@@ -1,0 +1,43 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["c101a00df901b6fc.olean"],
+  "m": false,
+  "i": "96655ff81dca2c38.ilean",
+  "c": "94298d154f61c4c0.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean /Users/mohammadalmechkor/.elan/toolchains/leanprover--lean4---v4.34.0/bin/lean /Users/mohammadalmechkor/Projects/Perso/effect-lean/lean/EffectLean/Core.lean -o /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean/EffectLean/Core.olean -i /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean/EffectLean/Core.ilean -c /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/ir/EffectLean/Core.c --setup /Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/ir/EffectLean/Core.setup.json --json",
+   "level": "trace"},
+  {"message":
+   "lean/EffectLean/Core.lean:74:0: 'EffectLean.countPred_append_single' depends on axioms: [propext, Quot.sound]",
+   "level": "info"},
+  {"message":
+   "lean/EffectLean/Core.lean:75:0: 'EffectLean.countPred_eq_zero_of_findEq_none' depends on axioms: [propext, Quot.sound]",
+   "level": "info"},
+  {"message":
+   "lean/EffectLean/Core.lean:76:0: 'EffectLean.findEq_some_of_countPred_pos' depends on axioms: [propext]",
+   "level": "info"},
+  {"message":
+   "lean/EffectLean/Core.lean:77:0: 'EffectLean.countPred_map' depends on axioms: [propext]",
+   "level": "info"}],
+ "inputs":
+ [["deps",
+   [["«effect-lean»/EffectLean:extraDep",
+     [["@«effect-lean»:extraDep", "00000000000006bb"]]],
+    ["imports", "00000000000006bb"]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.34.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+   "a1c6c7aa3e9abfe7"],
+  ["/Users/mohammadalmechkor/Projects/Perso/effect-lean/lean/EffectLean/Core.lean",
+   "6a33a54264343e76"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: EffectLean.Core", "8af9dd95786d5649"],
+  ["Package.id?: (some effect-lean)", "1c865f7e1746f00a"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "47d15fabfc8649d4"}
