@@ -22,20 +22,45 @@
       ]
     },
     {
-      "name": "Accounts",
-      "fields": []
+      "name": "TransferOutcome",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "accounts",
+          "type": {
+            "k": "name",
+            "name": "Accounts"
+          }
+        },
+        {
+          "name": "error",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
     }
   ],
   "aliases": [
     {
-      "name": "TransferError",
+      "name": "Accounts",
       "target": {
-        "k": "name",
-        "name": "String"
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "Account"
+        }
       }
     },
     {
-      "name": "TransferOutcome",
+      "name": "TransferError",
       "target": {
         "k": "name",
         "name": "String"
@@ -467,6 +492,13 @@
                         }
                       },
                       {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
+                        }
+                      },
+                      {
                         "name": "error",
                         "value": {
                           "k": "str",
@@ -524,6 +556,13 @@
                         }
                       },
                       {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
+                        }
+                      },
+                      {
                         "name": "error",
                         "value": {
                           "k": "str",
@@ -546,8 +585,11 @@
                 "k": "binop",
                 "op": "<",
                 "l": {
-                  "k": "var",
-                  "name": "source"
+                  "k": "unwrap",
+                  "opt": {
+                    "k": "var",
+                    "name": "source"
+                  }
                 },
                 "r": {
                   "k": "var",
@@ -565,6 +607,13 @@
                         "value": {
                           "k": "str",
                           "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
                         }
                       },
                       {
@@ -692,6 +741,13 @@
                   "k": "var",
                   "name": "credited"
                 }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
+                }
               }
             ]
           }
@@ -805,6 +861,13 @@
                 "value": {
                   "k": "var",
                   "name": "credited"
+                }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
                 }
               }
             ]
@@ -818,8 +881,11 @@
                 "k": "binop",
                 "op": "<",
                 "l": {
-                  "k": "var",
-                  "name": "source"
+                  "k": "unwrap",
+                  "opt": {
+                    "k": "var",
+                    "name": "source"
+                  }
                 },
                 "r": {
                   "k": "var",
@@ -837,6 +903,13 @@
                         "value": {
                           "k": "str",
                           "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
                         }
                       },
                       {
@@ -964,6 +1037,13 @@
                   "k": "var",
                   "name": "credited"
                 }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
+                }
               }
             ]
           }
@@ -1077,6 +1157,13 @@
                 "value": {
                   "k": "var",
                   "name": "credited"
+                }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
                 }
               }
             ]
@@ -1125,6 +1212,13 @@
                         }
                       },
                       {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
+                        }
+                      },
+                      {
                         "name": "error",
                         "value": {
                           "k": "str",
@@ -1147,8 +1241,11 @@
                 "k": "binop",
                 "op": "<",
                 "l": {
-                  "k": "var",
-                  "name": "source"
+                  "k": "unwrap",
+                  "opt": {
+                    "k": "var",
+                    "name": "source"
+                  }
                 },
                 "r": {
                   "k": "var",
@@ -1166,6 +1263,13 @@
                         "value": {
                           "k": "str",
                           "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
                         }
                       },
                       {
@@ -1293,6 +1397,13 @@
                   "k": "var",
                   "name": "credited"
                 }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
+                }
               }
             ]
           }
@@ -1406,6 +1517,13 @@
                 "value": {
                   "k": "var",
                   "name": "credited"
+                }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
                 }
               }
             ]
@@ -1419,8 +1537,11 @@
                 "k": "binop",
                 "op": "<",
                 "l": {
-                  "k": "var",
-                  "name": "source"
+                  "k": "unwrap",
+                  "opt": {
+                    "k": "var",
+                    "name": "source"
+                  }
                 },
                 "r": {
                   "k": "var",
@@ -1438,6 +1559,13 @@
                         "value": {
                           "k": "str",
                           "v": "Failed"
+                        }
+                      },
+                      {
+                        "name": "accounts",
+                        "value": {
+                          "k": "var",
+                          "name": "accounts"
                         }
                       },
                       {
@@ -1565,6 +1693,13 @@
                   "k": "var",
                   "name": "credited"
                 }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
+                }
               }
             ]
           }
@@ -1678,6 +1813,13 @@
                 "value": {
                   "k": "var",
                   "name": "credited"
+                }
+              },
+              {
+                "name": "error",
+                "value": {
+                  "k": "str",
+                  "v": ""
                 }
               }
             ]

@@ -18,7 +18,7 @@ const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
 
 interface Args {
   readonly positional: string[]
-  readonly named: Record<string, string>
+  readonly named: Record<string, string | undefined>
 }
 
 function readArgs(argv: string[]): Args {
@@ -28,6 +28,9 @@ function readArgs(argv: string[]): Args {
     const a = argv[i]
     if (a === "--out") {
       named.out = argv[i + 1] ?? ""
+      i++
+    } else if (a === "--proof") {
+      named.proof = argv[i + 1] ?? ""
       i++
     } else {
       positional.push(a)
@@ -57,6 +60,15 @@ function extractOf(fixture: string): { module: ElirModule; ns: string } {
     }
     throw e
   }
+}
+
+const AXIOM_LINE = /'([^']+)' depends on axioms: \[([^\]]*)\]/g
+
+function axiomsFor(leanOut: string, theorem: string): string[] {
+  for (const m of leanOut.matchAll(AXIOM_LINE)) {
+    if (m[1] === theorem) return m[2] === "" ? [] : m[2].split(", ").map((s) => s.trim())
+  }
+  return []
 }
 
 function usage(): string {
@@ -103,7 +115,7 @@ if (cmd === "extract") {
   if (fixture === undefined) fail(usage(), 4)
   const { module, ns } = extractOf(fixture)
   const generated = emitModule(module)
-  const proofFile = "proof/Proof/PaymentIdempotency.lean"
+  const proofFile = named.proof ?? "proof/Proof/PaymentIdempotency.lean"
   if (!fs.existsSync(proofFile)) fail(`proof file missing: ${proofFile}`, 4)
   const proof = fs.readFileSync(proofFile, "utf8")
   const tmp = path.join(fs.mkdtempSync("el-check-"), "Check.lean")
@@ -118,13 +130,12 @@ if (cmd === "extract") {
     leanOut = `${err.stdout ?? ""}${err.stderr ?? ""}`
   }
   const proven = exit === 0
-  const invariants: InvariantRow[] = [
-    {
-      name: "no_additional_charge_on_stored",
-      status: proven ? "PROVEN" : "UNPROVEN",
-      axioms: proven ? [...leanOut.matchAll(/'([^']+)'/g)].map((m) => m[1]) : [],
-    },
-  ]
+  const theoremNames = [...proof.matchAll(/theorem (\w+)/g)].map((m) => m[1])
+  const invariants: InvariantRow[] = theoremNames.map((name) => ({
+    name,
+    status: proven ? ("PROVEN" as const) : ("UNPROVEN" as const),
+    axioms: proven ? axiomsFor(leanOut, name) : [],
+  }))
   const report: CheckReport = {
     reportVersion: "el-check/0",
     fixture,

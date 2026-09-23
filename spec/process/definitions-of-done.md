@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.2 |
+> | Revision       | 1.3 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
-> | Change History | 1.2 (2026-09-22): Extractor parser gap RESOLVED — parsing moved to the official TS 7 Go parser via the tools/tsgoparse bridge (CCR-EL-004); no TS 5.x dependency remains.<br>1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
+> | Change History | 1.3 (2026-09-22): Proof gates enter the merge chain — DoD 6 (payment idempotency, zero axioms) and DoD 7 (transfer safety: rejection preserves accounts, typed InsufficientFunds on empty ledger); planned-gate reservations renumbered 8+; corpus outcome widened to a full record (Failed carries the UNCHANGED accounts structurally) (CCR-EL-005).<br>1.2 (2026-09-22): Extractor parser gap RESOLVED — parsing moved to the official TS 7 Go parser via the tools/tsgoparse bridge (CCR-EL-004); no TS 5.x dependency remains.<br>1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). | Extractor parser gap RESOLVED — parsing moved to the official TS 7 Go parser via the tools/tsgoparse bridge (CCR-EL-004); no TS 5.x dependency remains.<br>1.1 (2026-09-22): BDD suite enters the merge gate as DoD 5 (10 scenarios green, 5 deferred via @skip — divergence #2 recorded in CCR-EL-002); planned-gate reservations renumbered 6–11; toolchain baseline pinned to latest per directive: effect 4.0.0-rc.117 (exact pin — qadi rc-ABI rationale), @effect/vitest + @effect/platform-node 4.0.0-rc.117, vitest 5.0.1, TypeScript 7.0.2 (CCR-EL-002).<br>1.0 (2026-09-22): Initial release — DP-0 gate set implemented (DoD 1–4), planned gates recorded with their DP-phase triggers per the anti-scope rule (EL-COUNCIL-07-SPECS §11). |
 
 _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 
@@ -27,6 +27,8 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 3 | `node spec/scripts/check-doc-examples.mjs` | Every ```typescript fence in `spec/` compiles (syntax-level until DP-1 — recorded gap below) |
 | 4 | `node spec/scripts/check-ccr.mjs` | Every `CCR-EL-NNN` citation resolves against the Document History register, both directions |
 | 5 | `pnpm vitest run` | Acceptance scenarios pass — use-case layer (S01, S02, S06, S08) executes against the reference fixture apps; deferred scenarios report skipped, never silently |
+| 6 | `cli check payment-service --proof PaymentIdempotency.lean` | Proof gate: `no_additional_charge_on_stored` stays PROVEN — any regression (corpus, extractor, emitter, or proof) fails the chain with exit 2 |
+| 7 | `cli check ledger-service --proof TransferSafety.lean` | Proof gate: rejection safety — failed transfers carry the UNCHANGED accounts and the typed error, for all states |
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 
@@ -43,12 +45,12 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 
 | DoD n (reserved) | Gate | Protects | Trigger |
 | ---------------- | ---- | -------- | ------- |
-| 6 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
-| 7 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
-| 8 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
-| 9 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
-| 10 | `check-dod-table.mjs` | The DoD table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
-| 11+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
+| 8 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
+| 9 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
+| 10 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 11 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
+| 12 | `check-dod-table.mjs` | The DoD table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
+| 13+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
 
 ## Per-change checklist
 

@@ -298,6 +298,10 @@ function substituteUnwrap(e: ElirExpr, name: string): ElirExpr {
   }
 }
 
+function narrowedExpr(e: ElirExpr, narrowed: string | undefined): ElirExpr {
+  return narrowed === undefined ? e : substituteUnwrap(e, narrowed)
+}
+
 function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: Ctx): ElirStmt[] {
   const out: ElirStmt[] = []
   for (const node of nodes) {
@@ -321,7 +325,8 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       if (condNode === undefined || thenNode === undefined || thenNode.kind !== "Block") {
         fail(ctx, node, "E031", "if branches must be blocks")
       }
-      const c = condOf(condNode, ctx)
+      const cRaw = condOf(condNode, ctx)
+      const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const branchNarrowed = c.narrowed !== undefined && opOf(condNode, ctx) === "!==" ? c.narrowed : undefined
       const thenStmts = stmts(kids(thenNode), branchNarrowed ?? narrowed, ctx)
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
@@ -357,8 +362,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       continue
     }
     if (node.kind === "ReturnStatement") {
-      const e = expr(kids(node)[0], ctx)
-      out.push({ k: "return", expr: narrowed === undefined ? e : substituteUnwrap(e, narrowed) })
+      out.push({ k: "return", expr: narrowedExpr(expr(kids(node)[0], ctx), narrowed) })
       continue
     }
     fail(ctx, node, "E033", `statement kind "${node.kind}" is not in the v0 dialect`)
@@ -431,6 +435,12 @@ export function extractModule(fixturePath: string): ElirModule {
       const nameNode = firstOfKind(statement, "Identifier")
       const typeNode = lastChild(statement)
       if (nameNode === undefined || typeNode === undefined) fail(ctx, statement, "E041", "malformed type alias")
+      if (typeNode.kind === "TypeReference" && (typeNode.text === "ReadonlyArray" || (firstOfKind(typeNode, "Identifier")?.text ?? "") === "ReadonlyArray")) {
+        const elemNode = lastChild(typeNode)
+        if (elemNode === undefined) fail(ctx, typeNode, "E041", "ReadonlyArray without an element type")
+        aliases.push({ name: nameNode.text ?? "", target: { k: "arr", t: typeOf(elemNode, ctx) } })
+        continue
+      }
       // Aliases register as opaque named references: string-literal unions
       // widen to String at use sites; array aliases become Lists; object-
       // literal unions (variant outcomes) lower as records in DP-1

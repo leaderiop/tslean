@@ -3,9 +3,9 @@
  *
  * Extraction-corpus form (MOD-EL-001 v0): Effect.gen, if/else chains,
  * assoc-array accounts (single representation — the BDD world holds the
- * same shape), union outcome via Effect.succeed, no Map, no exceptions.
- * A failed transfer leaves every balance untouched — the no-state-change-
- * on-failure invariant the BDD scenarios assert.
+ * same shape), record outcomes via Effect.succeed, no Map, no exceptions.
+ * A failed transfer carries the UNCHANGED accounts explicitly — the
+ * no-state-change-on-failure invariant, represented structurally.
  *
  * Provenance: fixtures/README.md — owning scenarios BDD-S06, BDD-S08
  * (REQ-EL-002); born planned.
@@ -21,9 +21,13 @@ export type Accounts = ReadonlyArray<Account>
 
 export type TransferError = "InvalidAmount" | "InsufficientFunds"
 
-export type TransferOutcome =
-  | { readonly _tag: "Transferred"; readonly accounts: Accounts }
-  | { readonly _tag: "Failed"; readonly error: TransferError }
+export interface TransferOutcome {
+  readonly _tag: "Transferred" | "Failed"
+  /** The resulting state: unchanged on failure, updated on success. */
+  readonly accounts: Accounts
+  /** Set exactly when _tag is "Failed"; empty string on success. */
+  readonly error: string
+}
 
 export const lookupBalance = (accounts: Accounts, account: string): number | undefined => {
   const hit = accounts.find((a) => a.account === account)
@@ -49,18 +53,19 @@ export const transfer = (
 ): Effect.Effect<TransferOutcome> =>
   Effect.gen(function* () {
     if (amount <= 0) {
-      return { _tag: "Failed", error: "InvalidAmount" }
+      return { _tag: "Failed", accounts, error: "InvalidAmount" }
     }
     const source = lookupBalance(accounts, from)
     if (source === undefined) {
-      return { _tag: "Failed", error: "InsufficientFunds" }
+      return { _tag: "Failed", accounts, error: "InsufficientFunds" }
     }
     if (source < amount) {
-      return { _tag: "Failed", error: "InsufficientFunds" }
+      return { _tag: "Failed", accounts, error: "InsufficientFunds" }
     }
     const debited = accounts.map((a) =>
       a.account === from ? { account: a.account, balance: a.balance - amount } : a,
     )
     const credited = creditAccount(debited, to, amount)
-    return { _tag: "Transferred", accounts: credited }
+    return { _tag: "Transferred", accounts: credited, error: "" }
   })
+
