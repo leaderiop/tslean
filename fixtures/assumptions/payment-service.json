@@ -1,0 +1,16 @@
+{
+  "version": "assumptions/0",
+  "fixture": "fixtures/apps/payment-service.ts",
+  "entries": [
+    {
+      "id": "PAY-A1",
+      "statement": "Gateway charge records are append-only within a workflow run",
+      "source": "corpus docstring (fixtures/apps/payment-service.ts)"
+    },
+    {
+      "id": "PAY-A2",
+      "statement": "Receipts are keyed uniquely by the stored request key in the world model",
+      "source": "corpus model (initialPaymentState)"
+    }
+  ]
+}

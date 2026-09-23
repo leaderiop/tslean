@@ -1,0 +1,21 @@
+{
+  "version": "assumptions/0",
+  "fixture": "fixtures/apps/ledger-service.ts",
+  "entries": [
+    {
+      "id": "LED-A1",
+      "statement": "Account names are unique per ledger (at most one entry per name)",
+      "source": "transfer_conserves_general huniq hypotheses; DP-G1 assumption register A1"
+    },
+    {
+      "id": "LED-A2",
+      "statement": "Every from-entry holds at least the transferred amount (corpus guard, per-entry sufficiency)",
+      "source": "transfer_conserves_general hsuff hypothesis; register A2"
+    },
+    {
+      "id": "LED-A3",
+      "statement": "A rejected transfer is a structural no-op: outcome accounts identical to input",
+      "source": "reject lemmas + transfer_two_rejected"
+    }
+  ]
+}

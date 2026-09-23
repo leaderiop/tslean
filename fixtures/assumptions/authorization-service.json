@@ -1,0 +1,16 @@
+{
+  "version": "assumptions/0",
+  "fixture": "fixtures/apps/authorization-service.ts",
+  "entries": [
+    {
+      "id": "AUTH-A1",
+      "statement": "Grants are explicit (user, permission) pairs; role translation happens at the scenario boundary, not in the model",
+      "source": "corpus docstring"
+    },
+    {
+      "id": "AUTH-A2",
+      "statement": "The only failure mode is the typed AuthorizationDenied error",
+      "source": "authorize_denial_is_typed (proved)"
+    }
+  ]
+}

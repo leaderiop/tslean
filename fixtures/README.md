@@ -4,8 +4,8 @@
 >
 > | Property       | Value |
 > | -------------- | ----- |
-> | Revision       | 1.4 |
-> | Change History | 1.4 (2026-09-23): CCR-EL-016 — extraction-measurement corpus born (34 rule-tagged files: 15 positive covering R-1, 19 negative pinning exact E-codes); feeds the DoD 11 dashboard [KPI-res-01].<br>1.3 (2026-09-22): CCR-EL-008 — Use Case C corpus born (authorization-service app + ELIR/Lean goldens + AuthorizationSafety proofs); E-channel (Effect.fail → Except.error) lifted into the dialect; SharedWorld extended with the authorization domain; registry gap closed (ledger Lean golden registered).<br>1.2 (2026-09-22): Corpus apps rewritten in the extraction dialect (Effect.gen, MOD-EL-001); payment ELIR + Lean goldens registered; ledger ELIR golden registered (Lean emission deferred, DP-1) (CCR-EL-003).<br>1.1 (2026-09-22): First fixtures registered — reference apps and the shared world for the executed BDD subset (CCR-EL-002).<br>1.0 (2026-09-22): Layout created; zero fixtures (DP-0). |
+> | Revision       | 1.5 |
+> | Change History | 1.5 (2026-09-23): CCR-EL-020 — assumption side-files born (fixtures/assumptions/*.json, assumptions/0) for the P4 verification reports.<br>1.4 (2026-09-23): CCR-EL-016 — extraction-measurement corpus born (34 rule-tagged files: 15 positive covering R-1, 19 negative pinning exact E-codes); feeds the DoD 11 dashboard [KPI-res-01].<br>1.3 (2026-09-22): CCR-EL-008 — Use Case C corpus born (authorization-service app + ELIR/Lean goldens + AuthorizationSafety proofs); E-channel (Effect.fail → Except.error) lifted into the dialect; SharedWorld extended with the authorization domain; registry gap closed (ledger Lean golden registered).<br>1.2 (2026-09-22): Corpus apps rewritten in the extraction dialect (Effect.gen, MOD-EL-001); payment ELIR + Lean goldens registered; ledger ELIR golden registered (Lean emission deferred, DP-1) (CCR-EL-003).<br>1.1 (2026-09-22): First fixtures registered — reference apps and the shared world for the executed BDD subset (CCR-EL-002).<br>1.0 (2026-09-22): Layout created; zero fixtures (DP-0). |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 
@@ -38,4 +38,5 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 | `golden/authorization-service.lean` | golden | REQ-EL-003 | emitted Lean; input to `effect-lean check` (DoD 8) | planned |
 | `corpus/positive/` (15 files) | corpus | MOD-EL-002 R-1 rules; KPI-res-01 | one minimal program per accepted rule; must extract 100% | planned |
 | `corpus/negative/` (19 files) | corpus | MOD-EL-002 R-2 rules; §92 negative suite | one violation per file with `// expect-reject: E0xx`; exact-code match enforced | planned |
+| `assumptions/*.json` (3 files) | assumptions | §17 P4 verification reports (DP-M08) | per-corpus declared assumptions (assumptions/0); embedded in el-report/0 | planned |
 The `apps/` entries are the seed of the Phase-0 extraction corpus: their Effect-program form is what `effect-lean extract` will consume; today they carry the reference semantics the BDD scenarios assert.

@@ -1,0 +1,78 @@
+{
+  "reportVersion": "el-report/0",
+  "generatedAt": "2026-09-23T18:02:38.370Z",
+  "verifiedProperty": {
+    "summary": "AuthorizationSafety — proof obligations for REQ-EL-003 (BDD-S10..S13)",
+    "proofDoc": "# AuthorizationSafety — proof obligations for REQ-EL-003 (BDD-S10..S13)\n\nHand-authored proofs over the GENERATED model in\n`fixtures/golden/authorization-service.lean`.\nChecked unit = concatenation (Generated ++ this file) — see `effect-lean check`:\n\n    effect-lean check fixtures/apps/authorization-service.ts \\\n      --proof proof/Proof/AuthorizationSafety.lean\n\nS10/S12 shape: `authorize` succeeds ONLY for a (user, permission) pair present\nin the grants — for ALL grants lists, users, and permissions (the reachable\nstate space), not tested rows. The deny path is the extracted E channel:\n`Except.error \"AuthorizationDenied\"` — the ONLY error the model can produce\n(S11, typed denial). Purity of the dialect (no writes, no throws) carries the\nS11 \"no side effect is recorded\" clause structurally."
+  },
+  "model": {
+    "namespace": "EL.AuthorizationService",
+    "irVersion": "elir/0",
+    "elirSha256": "4a01ababacc7b1e2ab14c24dae3684c78ab2b56e3990f1c9e64640843bc20f97",
+    "leanSha256": "edc3a20184335073b9b9eb51480e03976a5326ccd6c6faa47e1a152635d63537"
+  },
+  "toolchain": {
+    "node": "v22.22.0",
+    "typescript": "Version 7.0.2+effect-tsgo.0.45.0",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "go": "go version go1.27.1 darwin/arm64",
+    "effect": "4.0.0-rc.117"
+  },
+  "revision": {
+    "commit": "f8ce63e",
+    "dirty": true
+  },
+  "invariants": [
+    {
+      "name": "authorize_success_implies_holds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:27"
+    },
+    {
+      "name": "authorize_revoked_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:42"
+    },
+    {
+      "name": "authorize_denial_is_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:57"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "AUTH-A1",
+      "statement": "Grants are explicit (user, permission) pairs; role translation happens at the scenario boundary, not in the model",
+      "source": "corpus docstring"
+    },
+    {
+      "id": "AUTH-A2",
+      "statement": "The only failure mode is the typed AuthorizationDenied error",
+      "source": "authorize_denial_is_typed (proved)"
+    }
+  ],
+  "externalContracts": [],
+  "excludedBehavior": {
+    "reference": "MOD-EL-002 R-3 (deferred constructs) + R-2 (typed rejections E011–E050)",
+    "deferred": [
+      "Promise/async beyond the erased gen",
+      "Map/Set",
+      "loops",
+      "closures capturing mutable state",
+      "suspension/fibers/services/Layer",
+      "side effects (I/O)",
+      "non-Nat arithmetic",
+      "classes with state",
+      "undefined-narrowing on property subjects (E045)"
+    ]
+  }
+}

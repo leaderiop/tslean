@@ -1,0 +1,117 @@
+{
+  "reportVersion": "el-report/0",
+  "generatedAt": "2026-09-23T18:02:37.771Z",
+  "verifiedProperty": {
+    "summary": "TransferSafety — proof obligations for REQ-EL-002 (BDD-S08-class)",
+    "proofDoc": "# TransferSafety — proof obligations for REQ-EL-002 (BDD-S08-class)\n\nHand-authored proofs over the GENERATED model in `proof/EL/Generated/LedgerService.lean`.\nChecked unit = concatenation (Generated ++ this file) — see `effect-lean check`.\nS08 shape: a rejected transfer (InvalidAmount on non-positive amounts) leaves every\nbalance untouched and reports the typed error — for ALL states, not just tested rows."
+  },
+  "model": {
+    "namespace": "EL.LedgerService",
+    "irVersion": "elir/0",
+    "elirSha256": "eac24b78179dc10db3ffd584409efb0bd4d19f73db64f602334c1bf18d7b5c17",
+    "leanSha256": "ec20012b6757b004acd1c8aaf79d47ff361a07382069ea2c12fcf71ff5bcaf3f"
+  },
+  "toolchain": {
+    "node": "v22.22.0",
+    "typescript": "Version 7.0.2+effect-tsgo.0.45.0",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "go": "go version go1.27.1 darwin/arm64",
+    "effect": "4.0.0-rc.117"
+  },
+  "revision": {
+    "commit": "f8ce63e",
+    "dirty": true
+  },
+  "invariants": [
+    {
+      "name": "reject_invalid_amount_leaves_accounts",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:12"
+    },
+    {
+      "name": "reject_insufficient_funds_on_empty_ledger",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:19"
+    },
+    {
+      "name": "transfer_conserves_two_account",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:36"
+    },
+    {
+      "name": "transfer_two_rejected",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:56"
+    },
+    {
+      "name": "transfer_two_success",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:67"
+    },
+    {
+      "name": "runTransfers_conserves_total",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:86"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "LED-A1",
+      "statement": "Account names are unique per ledger (at most one entry per name)",
+      "source": "transfer_conserves_general huniq hypotheses; DP-G1 assumption register A1"
+    },
+    {
+      "id": "LED-A2",
+      "statement": "Every from-entry holds at least the transferred amount (corpus guard, per-entry sufficiency)",
+      "source": "transfer_conserves_general hsuff hypothesis; register A2"
+    },
+    {
+      "id": "LED-A3",
+      "statement": "A rejected transfer is a structural no-op: outcome accounts identical to input",
+      "source": "reject lemmas + transfer_two_rejected"
+    }
+  ],
+  "externalContracts": [],
+  "excludedBehavior": {
+    "reference": "MOD-EL-002 R-3 (deferred constructs) + R-2 (typed rejections E011–E050)",
+    "deferred": [
+      "Promise/async beyond the erased gen",
+      "Map/Set",
+      "loops",
+      "closures capturing mutable state",
+      "suspension/fibers/services/Layer",
+      "side effects (I/O)",
+      "non-Nat arithmetic",
+      "classes with state",
+      "undefined-narrowing on property subjects (E045)"
+    ]
+  }
+}
