@@ -24,9 +24,9 @@ else
   (c.bound ≠ field)
 else
   if (c.op = "Gte") then
-  (c.bound >= field)
+  (field >= c.bound)
 else
-  (c.bound < field)
+  (field < c.bound)
 
 def runFilter (p : RowFilter) (field : Nat) : Bool :=
   if (p.op = "Eq") then
@@ -36,9 +36,9 @@ else
   (p.value ≠ field)
 else
   if (p.op = "Gte") then
-  (p.value >= field)
+  (field >= p.value)
 else
-  (p.value < field)
+  (field < p.value)
 
 def runAll2 (p : RowFilter) (q : RowFilter) (field : Nat) : Bool :=
   (let a := runFilter p field;

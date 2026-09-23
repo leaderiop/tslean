@@ -242,16 +242,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "c"
                       },
                       "name": "bound"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -266,16 +266,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -285,16 +285,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -325,16 +325,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "c"
                       },
                       "name": "bound"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -349,16 +349,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -368,16 +368,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -453,16 +453,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "c"
                       },
                       "name": "bound"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -477,16 +477,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -496,16 +496,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -536,16 +536,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "c"
                       },
                       "name": "bound"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -560,16 +560,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -579,16 +579,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "c"
               },
               "name": "bound"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         }
@@ -735,16 +735,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "p"
                       },
                       "name": "value"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -759,16 +759,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -778,16 +778,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -818,16 +818,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "p"
                       },
                       "name": "value"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -842,16 +842,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -861,16 +861,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -946,16 +946,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "p"
                       },
                       "name": "value"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -970,16 +970,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -989,16 +989,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -1029,16 +1029,16 @@
                     "k": "binop",
                     "op": ">=",
                     "l": {
+                      "k": "var",
+                      "name": "field"
+                    },
+                    "r": {
                       "k": "prop",
                       "obj": {
                         "k": "var",
                         "name": "p"
                       },
                       "name": "value"
-                    },
-                    "r": {
-                      "k": "var",
-                      "name": "field"
                     }
                   }
                 }
@@ -1053,16 +1053,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         },
@@ -1072,16 +1072,16 @@
             "k": "binop",
             "op": "<",
             "l": {
+              "k": "var",
+              "name": "field"
+            },
+            "r": {
               "k": "prop",
               "obj": {
                 "k": "var",
                 "name": "p"
               },
               "name": "value"
-            },
-            "r": {
-              "k": "var",
-              "name": "field"
             }
           }
         }

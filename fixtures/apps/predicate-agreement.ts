@@ -49,9 +49,9 @@ export const evalMatcher = (c: Compare, field: number): boolean => {
     return c.bound !== field
   }
   if (c.op === "Gte") {
-    return c.bound >= field
+    return field >= c.bound
   }
-  return c.bound < field
+  return field < c.bound
 }
 
 /** Interpreter 2 — the row filter: predicate against the row value. */
@@ -63,9 +63,9 @@ export const runFilter = (p: RowFilter, field: number): boolean => {
     return p.value !== field
   }
   if (p.op === "Gte") {
-    return p.value >= field
+    return field >= p.value
   }
-  return p.value < field
+  return field < p.value
 }
 
 /** Conjunction, short-circuiting as the evaluator does (INV-QD-005 shape). */

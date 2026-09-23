@@ -114,6 +114,13 @@
    "detail": "Bidirectional CCR checker failed the merge on the library tranche: CCR-EL-030 promised in the commit message but never registered. Backfilled with CCR-EL-031; checker coverage 31/31.",
    "evidence": "CCR-EL-031 / commit ef2c546",
    "breakageMinutes": 2
+  },
+  {
+   "date": "2026-09-23",
+   "type": "breakage-and-repair",
+   "detail": "Differential-caught: the freshly written predicate-agreement corpus app had Gte/Lt polarities inverted (bound-vs-field as the left operand) in BOTH interpreters — the real-qadi evaluatePredicate harness flagged the first Gte witness before any proof ran. Corpus fixed to qadi's semantics (field >= bound / field < bound); goldens regenerated; all agreement theorems re-verified axiom-free.",
+   "evidence": "CCR-EL-039 / tests/differential/predicate-agreement.differential.test.ts",
+   "breakageMinutes": 6
   }
  ]
 }
