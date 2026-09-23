@@ -24,11 +24,15 @@ import { describe, expect, it } from "vitest"
 import {
   compareLabels as corpusCompareLabels,
   labelDominates as corpusLabelDominates,
+  joinLabel as corpusJoinLabel,
+  meetLabel as corpusMeetLabel,
   type SecLabel,
 } from "../../fixtures/apps/label-lattice.ts"
 import {
   compareLabels as qadiCompareLabels,
   labelDominates as qadiLabelDominates,
+  join as qadiJoin,
+  meet as qadiMeet,
   type SecurityLabel,
 } from "../../../qadi/packages/core/src/SecurityLabel"
 
@@ -107,6 +111,32 @@ describe("DP-P05 differential: qadi SecurityLabel vs extraction-corpus model", (
       if (qadi !== corpus) {
         expect.fail(
           `DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${qadi} corpus=${corpus}`,
+        )
+      }
+    }
+  })
+
+  it("join agrees with real qadi join THROUGH the order (dedup difference absorbed)", () => {
+    for (const [a, b] of pairs) {
+      const q = qadiJoin(a, b)
+      const c = corpusJoinLabel(a as SecLabel, b as SecLabel)
+      // same level, and the compartment lists are set-equal — which the
+      // covers-based compareLabels sees as "Equal"
+      if (q.level !== c.level || corpusCompareLabels(q as SecLabel, c as SecLabel) !== "Equal") {
+        expect.fail(
+          `JOIN DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`,
+        )
+      }
+    }
+  })
+
+  it("meet agrees with real qadi meet THROUGH the order", () => {
+    for (const [a, b] of pairs) {
+      const q = qadiMeet(a, b)
+      const c = corpusMeetLabel(a as SecLabel, b as SecLabel)
+      if (q.level !== c.level || corpusCompareLabels(q as SecLabel, c as SecLabel) !== "Equal") {
+        expect.fail(
+          `MEET DIVERGENCE at ${JSON.stringify(a)} vs ${JSON.stringify(b)}: qadi=${JSON.stringify(q)} corpus=${JSON.stringify(c)}`,
         )
       }
     }
