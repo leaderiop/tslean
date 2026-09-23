@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
-    include: ["features/**/*.steps.test.ts"],
+    include: ["features/**/*.steps.test.ts", "tests/**/*.test.ts"],
     // Scenario isolation comes from WorldLive (fresh Ref per Scenario), not
     // from vitest module isolation — qadi measured this shape at 8s → 1.1s.
     fileParallelism: false,
