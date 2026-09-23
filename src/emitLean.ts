@@ -148,6 +148,42 @@ function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, 
   }
 }
 
+function exprContainsCall(e: ElirExpr, name: string): boolean {
+  switch (e.k) {
+    case "var": case "str": case "num": case "bool": case "none": return false
+    case "prop": return exprContainsCall(e.obj, name)
+    case "call":
+      return e.fn === name || e.args.some((a) => exprContainsCall(a, name))
+    case "find": case "filter":
+      return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
+    case "map":
+      return exprContainsCall(e.list, name) || exprContainsCall(e.body, name)
+    case "arr": case "items": return e.items.some((i) => exprContainsCall(i, name))
+    case "spreadConcat":
+      return exprContainsCall(e.head, name) ||
+        (e.spread2 !== undefined && exprContainsCall(e.spread2, name)) ||
+        e.tail.some((i) => exprContainsCall(i, name))
+    case "obj": return e.fields.some((f) => exprContainsCall(f.value, name))
+    case "objupd":
+      return exprContainsCall(e.base, name) || e.fields.some((f) => exprContainsCall(f.value, name))
+    case "binop":
+      return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
+    case "unwrap": return exprContainsCall(e.opt, name)
+    default: return false
+  }
+}
+
+function stmtContainsCall(s: ElirStmt, name: string): boolean {
+  switch (s.k) {
+    case "let": return exprContainsCall(s.init, name)
+    case "return": return exprContainsCall(s.expr, name)
+    case "if":
+      return s.branches.some((b) => exprContainsCall(b.cond, name) || b.stmts.some((x) => stmtContainsCall(x, name))) ||
+        s.elseStmts.some((x) => stmtContainsCall(x, name))
+    default: return false
+  }
+}
+
 export function emitModule(m: ElirModule): string {
   const aliases: Record<string, ElirType> = {}
   for (const a of m.aliases) aliases[a.name] = a.target
@@ -174,8 +210,11 @@ export function emitModule(m: ElirModule): string {
   for (const fn of m.fns) {
     if (fn.effect) out.push(`-- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)`)
     const res = fn.ret.k === "result"
+    const recursive = fn.body.some((s) => stmtContainsCall(s, fn.name))
+    const term = recursive && fn.params.length > 0 ? [`termination_by ${leanId(fn.params[0].name)}`, `decreasing_by all_goals decreasing_tactic`] : []
     out.push(`def ${leanId(fn.name)} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`)
     out.push(`  ${emitStmts(fn.body, {}, 0, res)}`)
+    for (const line of term) out.push(line)
     out.push("")
   }
   out.push(`end ${ns}`)

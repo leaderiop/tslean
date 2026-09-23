@@ -334,11 +334,11 @@ function substituteUnwrap(e: ElirExpr, name: string): ElirExpr {
   }
 }
 
-function narrowedExpr(e: ElirExpr, narrowed: string | undefined): ElirExpr {
-  return narrowed === undefined ? e : substituteUnwrap(e, narrowed)
+function narrowedExpr(e: ElirExpr, narrowed: ReadonlyArray<string>): ElirExpr {
+  return narrowed.reduce((acc, name) => substituteUnwrap(acc, name), e)
 }
 
-function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: Ctx): ElirStmt[] {
+function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = [], ctx: Ctx): ElirStmt[] {
   const out: ElirStmt[] = []
   for (const node of nodes) {
     if (node.kind === "VariableStatement") {
@@ -368,7 +368,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
       const branchNarrowed = c.narrowed !== undefined && (opOf(condNode, ctx) === "!==" || negatedNarrow) ? c.narrowed : undefined
-      const thenStmts = stmts(kids(thenNode), branchNarrowed ?? narrowed, ctx)
+      const thenStmts = stmts(kids(thenNode), branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx)
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -385,7 +385,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       // narrows v to Some for the whole continuation (the emitter renders the
       // return-none shape as a total match; other early returns as ite).
       const pushed = out[out.length - 1]
-      if (
+      const isNoneGuard =
         pushed.k === "if" &&
         pushed.elseStmts.length === 0 &&
         pushed.branches.length === 1 &&
@@ -393,8 +393,12 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
         pushed.branches[0].cond.opt.k === "var" &&
         pushed.branches[0].stmts.length > 0 &&
         pushed.branches[0].stmts[pushed.branches[0].stmts.length - 1].k === "return"
-      ) {
-        narrowed = (pushed.branches[0].cond.opt as { k: "var"; name: string }).name
+      if (isNoneGuard) {
+        const v = (pushed.branches[0].cond.opt as { k: "var"; name: string }).name
+        if (trailing.length > 0) {
+          out.push(...stmts(trailing, [...narrowed, v], ctx))
+          return out
+        }
       }
       if (trailing.length > 0) {
         out.push(...stmts(trailing, narrowed, ctx))
