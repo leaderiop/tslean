@@ -247,6 +247,17 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
  * Inside the matching branch, reads of `v` become unwraps; mutation between
  * check and read is impossible in the v0 dialect (no reassignment). */
 function condOf(node: JNode, ctx: Ctx): { condExpr: ElirExpr; narrowed?: string } {
+  if (node.kind === "PrefixUnaryExpression") {
+    // !(v === undefined) — negated narrowing: isSome, then-branch positive.
+    let inner = lastChild(node)
+    while (inner !== undefined && inner.kind === "ParenthesizedExpression") inner = lastChild(inner)
+    if (inner !== undefined && inner.kind === "BinaryExpression") {
+      const r = condOf(inner, ctx)
+      if (r.condExpr.k === "isSome") return { condExpr: { k: "isNone", opt: r.condExpr.opt }, narrowed: r.narrowed }
+      if (r.condExpr.k === "isNone") return { condExpr: { k: "isSome", opt: r.condExpr.opt }, narrowed: r.narrowed }
+    }
+    return { condExpr: expr(node, ctx) }
+  }
   if (node.kind !== "BinaryExpression") return { condExpr: expr(node, ctx) }
   const children = kids(node)
   const token = children[1]
@@ -255,6 +266,9 @@ function condOf(node: JNode, ctx: Ctx): { condExpr: ElirExpr; narrowed?: string 
   // In expression position TS-go parses undefined as an Identifier, not a keyword.
   const undefSide = children.find((c) => c.kind === "Identifier" && c.text === "undefined")
   const varSide = undefSide === undefined ? undefined : children.find((c) => c !== undefSide)
+  if (undefSide !== undefined && varSide !== undefined && varSide.kind !== "Identifier") {
+    fail(ctx, node, "E045", "undefined-narrowing requires a bare-identifier subject (property subjects are deferred)")
+  }
   if (undefSide !== undefined && varSide !== undefined && varSide.kind === "Identifier") {
     const v: ElirExpr = { k: "var", name: varSide.text ?? "" }
   return { condExpr: op === "!==" ? { k: "isSome", opt: v } : { k: "isNone", opt: v }, narrowed: varSide.text ?? "" }
@@ -311,6 +325,9 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
   for (const node of nodes) {
     if (node.kind === "VariableStatement") {
       const list = firstOfKind(node, "VariableDeclarationList")
+      if (list !== undefined && ctx.file.source.slice(list.pos, list.end).startsWith("let")) {
+        fail(ctx, node, "E030", "declarations must be const (let is not in the v0 dialect)")
+      }
       const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
       if (decl === undefined) fail(ctx, node, "E030", "declarations must be `const name = initializer`")
       const declKids = kids(decl)
@@ -331,7 +348,8 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       }
       const cRaw = condOf(condNode, ctx)
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
-      const branchNarrowed = c.narrowed !== undefined && opOf(condNode, ctx) === "!==" ? c.narrowed : undefined
+      const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
+      const branchNarrowed = c.narrowed !== undefined && (opOf(condNode, ctx) === "!==" || negatedNarrow) ? c.narrowed : undefined
       const thenStmts = stmts(kids(thenNode), branchNarrowed ?? narrowed, ctx)
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
@@ -423,7 +441,9 @@ function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
       }
     }
   }
-  fail(ctx, body, "E034", `function body kind "${body.kind}" is not supported (blocks, parenthesized object literals, or Effect.gen blocks)`)
+  // Expression-bodied arrows: the body IS the returned expression — expr()
+  // validates it against the dialect (E02x codes for anything unsupported).
+  return { stmts: [{ k: "return", expr: expr(body, ctx) }], effect: false }
 }
 
 export function extractModule(fixturePath: string): ElirModule {
@@ -445,7 +465,8 @@ export function extractModule(fixturePath: string): ElirModule {
           .filter((m) => m.kind === "PropertySignature")
           .map((m) => {
             const name = firstOfKind(m, "Identifier")?.text ?? ""
-            const typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
+            let typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
+            if (typeNode === undefined && kids(m).length > 1) typeNode = lastChild(m)
             if (name === "" || typeNode === undefined) fail(ctx, m, "E040", "interface members must be typed properties")
             return { name, type: typeOf(typeNode, ctx) }
           }),
@@ -469,16 +490,31 @@ export function extractModule(fixturePath: string): ElirModule {
       if (typeNode.kind === "ArrayType") {
         aliases.push({ name: nameNode.text ?? "", target: { k: "arr", t: typeOf(kids(typeNode)[0], ctx) } })
       } else if (typeNode.kind === "UnionType") {
-        aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+        const members = kids(typeNode)
+        const allString = members.every((m) => m.kind === "LiteralType" && firstOfKind(m, "StringLiteral") !== undefined)
+        const undefCount = members.filter((m) => m.kind === "UndefinedKeyword").length
+        if (allString) {
+          aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+        } else if (members.length === 2 && undefCount === 1) {
+          const other = members.find((m) => m.kind !== "UndefinedKeyword")
+          aliases.push({ name: nameNode.text ?? "", target: { k: "opt", t: typeOf(other!, ctx) } })
+        } else {
+          fail(ctx, typeNode, "E011", "type aliases support string-literal unions and T | undefined only")
+        }
       } else if (typeNode.kind === "LiteralType" && firstOfKind(typeNode, "StringLiteral") !== undefined) {
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
-      } else {
+      } else if (typeNode.kind === "TypeLiteral") {
         ifaces.push({ name: nameNode.text ?? "", fields: [] })
+      } else {
+        fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)")
       }
       continue
     }
     if (statement.kind === "VariableStatement") {
       const list = firstOfKind(statement, "VariableDeclarationList")
+      if (list !== undefined && ctx.file.source.slice(list.pos, list.end).startsWith("let")) {
+        fail(ctx, statement, "E030", "top-level declarations must be const (let is not in the v0 dialect)")
+      }
       const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
       if (decl === undefined) continue
       const declKids = kids(decl)

@@ -36,6 +36,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-015 | ternary `c ? a : b` | `ite` |
 | SUB-R-016 | `x.length`, template strings with interpolants | `.length` / `++` with `toString` |
 | SUB-R-017 | `if (v === undefined) { return … }` narrowing; subsequent reads of `v` | total guard-`match` (or `ite`), Some-narrowed continuation, never `Option.get!` without a guard |
+| SUB-R-019 | expression-bodied arrows \`=> expr\` | the body IS the returned expression — validated against R-1/R-2 like any expression |
 | SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated |
 
 ## R-2 Rejected forms (each = a typed source-level diagnostic; fail-closed, never a silent model)
@@ -66,6 +67,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-120 | E042 | parameters without explicit type annotations |
 | SUB-R-121 | E043 | top-level values that are not object literals or arrow functions |
 | SUB-R-122 | E044 | any top-level statement kind outside the dialect (classes, enums, exports of other forms) |
+| SUB-R-124 | E045 | undefined-narrowing on a non-identifier subject (property subjects — deferred, R-3; would fail late in Lean otherwise) |
 | SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
