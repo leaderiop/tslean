@@ -67,7 +67,7 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "objupd":
       return `{ ${atomic(emitExpr(e.base, sv))} with ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "binop": {
-      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? "∧" : e.op
+      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? "∧" : e.op === "||" ? "∨" : e.op
       return `(${emitExpr(e.l, sv)} ${op} ${emitExpr(e.r, sv)})`
     }
     case "ternary":

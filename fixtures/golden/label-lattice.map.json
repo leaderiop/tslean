@@ -1,0 +1,36 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "label-lattice.ts",
+  "spans": {
+    "SecLabel": {
+      "startLine": 18,
+      "startCol": 7,
+      "endLine": 23,
+      "endCol": 4
+    },
+    "covers": {
+      "startLine": 24,
+      "startCol": 7,
+      "endLine": 29,
+      "endCol": 4
+    },
+    "LabelOrdering": {
+      "startLine": 29,
+      "startCol": 7,
+      "endLine": 31,
+      "endCol": 4
+    },
+    "compareLabels": {
+      "startLine": 32,
+      "startCol": 7,
+      "endLine": 47,
+      "endCol": 4
+    },
+    "labelDominates": {
+      "startLine": 48,
+      "startCol": 9,
+      "endLine": 50,
+      "endCol": 7
+    }
+  }
+}

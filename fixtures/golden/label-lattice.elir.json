@@ -1,0 +1,539 @@
+{
+  "irVersion": "elir/0",
+  "source": "label-lattice.ts",
+  "ifaces": [
+    {
+      "name": "SecLabel",
+      "fields": [
+        {
+          "name": "level",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        },
+        {
+          "name": "compartments",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "name": "LabelOrdering",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    }
+  ],
+  "vals": [],
+  "fns": [
+    {
+      "name": "covers",
+      "params": [
+        {
+          "name": "outer",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "inner",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "missing",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "inner"
+            },
+            "param": "c",
+            "pred": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "find",
+                "list": {
+                  "k": "var",
+                  "name": "outer"
+                },
+                "param": "o",
+                "pred": {
+                  "k": "binop",
+                  "op": "===",
+                  "l": {
+                    "k": "var",
+                    "name": "o"
+                  },
+                  "r": {
+                    "k": "var",
+                    "name": "c"
+                  }
+                }
+              },
+              "r": {
+                "k": "none"
+              }
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "===",
+            "l": {
+              "k": "var",
+              "name": "missing"
+            },
+            "r": {
+              "k": "none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "compareLabels",
+      "params": [
+        {
+          "name": "a",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "LabelOrdering"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "aOverB",
+          "init": {
+            "k": "binop",
+            "op": "&&",
+            "l": {
+              "k": "binop",
+              "op": ">=",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "name": "level"
+              },
+              "r": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "b"
+                },
+                "name": "level"
+              }
+            },
+            "r": {
+              "k": "call",
+              "fn": "covers",
+              "args": [
+                {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "compartments"
+                },
+                {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "b"
+                  },
+                  "name": "compartments"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "bOverA",
+          "init": {
+            "k": "binop",
+            "op": "&&",
+            "l": {
+              "k": "binop",
+              "op": ">=",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "b"
+                },
+                "name": "level"
+              },
+              "r": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "name": "level"
+              }
+            },
+            "r": {
+              "k": "call",
+              "fn": "covers",
+              "args": [
+                {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "b"
+                  },
+                  "name": "compartments"
+                },
+                {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "compartments"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "&&",
+                "l": {
+                  "k": "var",
+                  "name": "aOverB"
+                },
+                "r": {
+                  "k": "var",
+                  "name": "bOverA"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Equal"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "aOverB"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Dominates"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "bOverA"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "DominatedBy"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "bOverA"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "DominatedBy"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "aOverB"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Dominates"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "bOverA"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "DominatedBy"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "var",
+                "name": "bOverA"
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "DominatedBy"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Incomparable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "labelDominates",
+      "params": [
+        {
+          "name": "a",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "||",
+            "l": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "call",
+                "fn": "compareLabels",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  {
+                    "k": "var",
+                    "name": "b"
+                  }
+                ]
+              },
+              "r": {
+                "k": "str",
+                "v": "Equal"
+              }
+            },
+            "r": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "call",
+                "fn": "compareLabels",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  {
+                    "k": "var",
+                    "name": "b"
+                  }
+                ]
+              },
+              "r": {
+                "k": "str",
+                "v": "Dominates"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

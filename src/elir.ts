@@ -16,7 +16,7 @@ export type ElirType =
   | { k: "arr"; t: ElirType } // ReadonlyArray<T>
   // Effect.Effect<A, E> — the E channel kept as a value (Lean: Except E A).
   | { k: "result"; ok: ElirType; err: ElirType }
-export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&"
+export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&" | "||"
 
 export type ElirExpr =
   | { k: "str"; v: string }

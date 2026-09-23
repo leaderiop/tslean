@@ -46,6 +46,7 @@ const BINOP_TOKENS: Record<string, Binop> = {
   PlusToken: "+",
   MinusToken: "-",
   AmpersandAmpersandToken: "&&",
+  BarBarToken: "||",
 }
 
 interface Ctx {

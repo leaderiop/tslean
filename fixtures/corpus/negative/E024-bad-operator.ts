@@ -1,2 +1,2 @@
 // expect-reject: E024
-export const or = (a: boolean, b: boolean): boolean => a || b
+export const mul = (a: number, b: number): number => a * b
