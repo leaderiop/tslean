@@ -80,9 +80,9 @@ theorem count_map_credit (l : List Account) (to_ : String) (amount : Nat) :
 /-! ### Lemma C1 — credit accounting, unconditional -/
 
 theorem credit_total (l : List Account) (to_ : String) (amount : Nat) :
-    totalBalance (creditAccount l to_ amount)
-      = totalBalance l + amount * countName (creditAccount l to_ amount) to_ := by
-  simp only [creditAccount]
+    totalBalance (applyCredit l to_ amount)
+      = totalBalance l + amount * countName (applyCredit l to_ amount) to_ := by
+  simp only [applyCredit]
   split
   · -- `to_` absent: one entry appended, holding exactly `amount`
     rename_i h
@@ -142,8 +142,8 @@ theorem debit_total (l : List Account) (from_ : String) (amount : Nat)
 /-- If `to` is present, crediting does not change its entry count. -/
 theorem credit_count_present (l : List Account) (to_ : String) (amount : Nat)
     (h : ¬((l.find? (fun a => decide (a.account = to_))).isNone = true)) :
-    countName (creditAccount l to_ amount) to_ = countName l to_ := by
-  simp only [creditAccount]
+    countName (applyCredit l to_ amount) to_ = countName l to_ := by
+  simp only [applyCredit]
   split
   · rename_i hn
     simp [hn] at h
@@ -152,8 +152,8 @@ theorem credit_count_present (l : List Account) (to_ : String) (amount : Nat)
 /-- If `to` is absent, crediting appends exactly one entry — the count becomes 1. -/
 theorem credit_count_absent (l : List Account) (to_ : String) (amount : Nat)
     (h : (l.find? (fun a => decide (a.account = to_))).isNone = true) :
-    countName (creditAccount l to_ amount) to_ = 1 := by
-  simp only [creditAccount]
+    countName (applyCredit l to_ amount) to_ = 1 := by
+  simp only [applyCredit]
   split
   · rename_i hn
     have hnone : l.find? (fun a => decide (a.account = to_)) = none := by simpa using hn
@@ -237,7 +237,7 @@ theorem transfer_conserves_general
   have hd : countName (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to
       = countName accounts to :=
     count_map_debit accounts from_ amount to
-  have hcount : countName (creditAccount (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to amount) to
+  have hcount : countName (applyCredit (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to amount) to
       = countName accounts from_ := by
     by_cases hp : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))) = none
     · have hisn : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))).isNone = true := by

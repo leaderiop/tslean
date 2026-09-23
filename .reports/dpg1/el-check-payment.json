@@ -1,0 +1,25 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/payment-service.ts",
+  "generatedNamespace": "EL.PaymentService",
+  "irVersion": "elir/0",
+  "invariants": [
+    {
+      "name": "no_additional_charge_on_stored_key",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "no_additional_charge_on_stored",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ]
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

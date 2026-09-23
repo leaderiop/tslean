@@ -1,0 +1,63 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/ledger-service.ts",
+  "generatedNamespace": "EL.LedgerService",
+  "irVersion": "elir/0",
+  "invariants": [
+    {
+      "name": "reject_invalid_amount_leaves_accounts",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "reject_insufficient_funds_on_empty_ledger",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "transfer_conserves_two_account",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "transfer_two_rejected",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "transfer_two_success",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "name": "runTransfers_conserves_total",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

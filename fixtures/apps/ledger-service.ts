@@ -37,7 +37,7 @@ export const lookupBalance = (accounts: Accounts, account: string): number | und
   return hit.balance
 }
 
-export const creditAccount = (accounts: Accounts, account: string, amount: number): Accounts => {
+export const applyCredit = (accounts: Accounts, account: string, amount: number): Accounts => {
   const hit = accounts.find((a) => a.account === account)
   if (hit === undefined) {
     return [...accounts, { account, balance: amount }]
@@ -65,7 +65,7 @@ export const transfer = (
     const debited = accounts.map((a) =>
       a.account === from ? { account: a.account, balance: a.balance - amount } : a,
     )
-    const credited = creditAccount(debited, to, amount)
+    const credited = applyCredit(debited, to, amount)
     return { _tag: "Transferred", accounts: credited, error: "" }
   })
 

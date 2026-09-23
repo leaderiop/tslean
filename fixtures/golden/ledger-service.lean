@@ -21,7 +21,7 @@ def lookupBalance (accounts : List Account) (account : String) : Option Nat :=
 | some hit' =>
   hit'.balance))
 
-def creditAccount (accounts : List Account) (account : String) (amount : Nat) : List Account :=
+def applyCredit (accounts : List Account) (account : String) (amount : Nat) : List Account :=
   (let hit := (accounts).find? (fun a => (a.account = account));
   if hit.isNone then
   (accounts ++ [{ account := account, balance := amount }])
@@ -41,7 +41,7 @@ else
   { _tag := "Failed", accounts := accounts, error := "InsufficientFunds" }
 else
   (let debited := (accounts).map (fun a => (if (a.account = from_) then { account := a.account, balance := (a.balance - amount) } else a));
-  (let credited := creditAccount debited to amount;
+  (let credited := applyCredit debited to amount;
   { _tag := "Transferred", accounts := credited, error := "" })))
 
 end EL.LedgerService

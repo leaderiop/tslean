@@ -178,7 +178,7 @@
       ]
     },
     {
-      "name": "creditAccount",
+      "name": "applyCredit",
       "params": [
         {
           "name": "accounts",
@@ -706,7 +706,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -827,7 +827,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1002,7 +1002,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1123,7 +1123,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1362,7 +1362,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1483,7 +1483,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1658,7 +1658,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",
@@ -1779,7 +1779,7 @@
           "name": "credited",
           "init": {
             "k": "call",
-            "fn": "creditAccount",
+            "fn": "applyCredit",
             "args": [
               {
                 "k": "var",

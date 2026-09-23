@@ -1,0 +1,42 @@
+# bdd-run.txt — 2026-09-23T16:25:33.965Z
+$ npx vitest run --reporter=basic
+
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: Failed to load custom Reporter from basic
+    at loadCustomReporterModule (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18401:9)
+    at file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18417:23
+    ... 3 lines matching cause stack trace ...
+    at createVitest (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cli-api.DcLieX4F.js:29:3)
+    at prepareVitest (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cli-api.DcLieX4F.js:421:14)
+    at startVitest (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cli-api.DcLieX4F.js:340:14)
+    at start (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cac.fSuRXrAx.js:2370:15)
+    at CAC.run (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cac.fSuRXrAx.js:2346:2) {
+  [cause]: Error: Failed to load url basic (resolved id: basic). Does the file exist?
+      at reviveInvokeError (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:540:14)
+      at Object.invoke (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:556:33)
+      at ServerModuleRunner.getModuleInformation (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:1210:7)
+      at ServerModuleRunner.import (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:1131:23)
+      at loadCustomReporterModule (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18399:26)
+      at file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18417:23
+      at async Promise.all (index 0)
+      at Vitest._attachProjectServers (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:20625:20)
+      at Vitest._start (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:20468:3)
+      at createVitest (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cli-api.DcLieX4F.js:29:3) {
+    code: 'ERR_LOAD_URL',
+    runnerError: Error: RunnerError
+        at reviveInvokeError (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:541:64)
+        at Object.invoke (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:556:33)
+        at ServerModuleRunner.getModuleInformation (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:1210:7)
+        at ServerModuleRunner.import (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vite@8.3.0_@types+node@26.6.2/node_modules/vite/dist/node/module-runner.js:1131:23)
+        at loadCustomReporterModule (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18399:26)
+        at file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:18417:23
+        at async Promise.all (index 0)
+        at Vitest._attachProjectServers (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:20625:20)
+        at Vitest._start (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/index.DzobfTyw.js:20468:3)
+        at createVitest (file:///Users/mohammadalmechkor/Projects/Perso/effect-lean/node_modules/.pnpm/vitest@5.0.1_@types+node@26.6.2_vite@8.3.0_@types+node@26.6.2_/node_modules/vitest/dist/chunks/cli-api.DcLieX4F.js:29:3)
+  }
+}
+
+
+

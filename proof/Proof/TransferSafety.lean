@@ -37,7 +37,7 @@ theorem transfer_conserves_two_account
     (ba bb amount : Nat) (h1 : 0 < amount) (h2 : amount ≤ ba) :
     totalBalance (transfer [{ account := "a", balance := ba }, { account := "b", balance := bb }] "a" "b" amount).accounts
       = ba + bb := by
-  unfold transfer lookupBalance creditAccount totalBalance
+  unfold transfer lookupBalance applyCredit totalBalance
   simp only [List.find?_cons, List.find?_nil, List.map_cons, List.map_nil,
     List.cons_append, List.nil_append]
   by_cases h0 : amount = 0
@@ -67,7 +67,7 @@ the twoLedger with the balances shifted. -/
 theorem transfer_two_success (x y amount : Nat) (h1 : 0 < amount) (h2 : amount ≤ x) :
     (transfer (twoLedger x y) "a" "b" amount).accounts
       = twoLedger (x - amount) (y + amount) := by
-  unfold transfer twoLedger lookupBalance creditAccount
+  unfold transfer twoLedger lookupBalance applyCredit
   simp only [List.find?_cons, List.find?_nil, List.map_cons, List.map_nil,
     List.cons_append, List.nil_append]
   have hpos : ¬(amount ≤ 0) := by omega

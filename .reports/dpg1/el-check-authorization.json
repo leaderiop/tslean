@@ -1,0 +1,32 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/authorization-service.ts",
+  "generatedNamespace": "EL.AuthorizationService",
+  "irVersion": "elir/0",
+  "invariants": [
+    {
+      "name": "authorize_success_implies_holds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "authorize_revoked_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ]
+    },
+    {
+      "name": "authorize_denial_is_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ]
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
