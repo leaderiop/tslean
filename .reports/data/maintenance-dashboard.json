@@ -1,0 +1,113 @@
+{
+  "dashboardVersion": "maintenance-dashboard/0",
+  "generatedAt": "2026-09-23T18:15:35.256Z",
+  "totalEvents": 13,
+  "byType": {
+    "growth": 7,
+    "refactor-survived": 2,
+    "breakage-caught-by-audit": 1,
+    "breakage-and-repair": 1,
+    "hardening": 1,
+    "process": 1
+  },
+  "refactorsSurvivedWithZeroBreakage": 2,
+  "breakageAndRepairEvents": 1,
+  "mttrMinutes": 0.25,
+  "kpi": {
+    "id": "KPI-res-03",
+    "note": "proof-maintenance: refactor survival rate is 3/3 controlled refactors with zero-to-minutes repair; every breakage event carries its evidence link"
+  },
+  "events": [
+    {
+      "date": "2026-09-22",
+      "type": "growth",
+      "detail": "First proofs land: no_additional_charge_on_stored_key (+ variants) — REQ-EL-001",
+      "evidence": "CCR-EL-003",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-22",
+      "type": "refactor-survived",
+      "detail": "TS 7 Go parser migration (extractor front-end replaced): ELIR byte-identical, proofs untouched — zero breakage",
+      "evidence": "CCR-EL-004",
+      "breakageMinutes": 0
+    },
+    {
+      "date": "2026-09-22",
+      "type": "growth",
+      "detail": "Transfer-safety theorems + outcome-record widening: reject_invalid, reject_insufficient (2 theorems)",
+      "evidence": "CCR-EL-005",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-22",
+      "type": "growth",
+      "detail": "transfer_conserves_two_account (4 tactic iterations)",
+      "evidence": "CCR-EL-006",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "breakage-caught-by-audit",
+      "detail": "S09 draft reverted: sorryAx hidden behind exit 0 — caught by the axiom audit before merge",
+      "evidence": "commit a849636-era session log; CCR-EL-007",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "growth",
+      "detail": "S09 proven: transfer_two_rejected/success + runTransfers_conserves_total (3 iterations after the corrected design)",
+      "evidence": "CCR-EL-007",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "refactor-survived",
+      "detail": "E-channel lift (extractor + emitter extended): all 4 goldens byte-identical, proofs untouched — zero breakage",
+      "evidence": "CCR-EL-008",
+      "breakageMinutes": 0
+    },
+    {
+      "date": "2026-09-23",
+      "type": "growth",
+      "detail": "Authorization theorems (3) — 4-7 iterations incl. unfold-semantics repairs",
+      "evidence": "CCR-EL-008",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "growth",
+      "detail": "Accounting lemmas (6) — statement-level repairs: false credit_total statement + subtractive debit_total disproven by counterexample",
+      "evidence": "CCR-EL-009",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "growth",
+      "detail": "transfer_conserves_general (8 iterations, composition only)",
+      "evidence": "CCR-EL-010",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "breakage-and-repair",
+      "detail": "DP-F08 timed controlled refactor: creditAccount→applyCredit rename — 2 Lean errors surfaced in 8s, repaired, 0 stale references, 14s total",
+      "evidence": ".reports/dpg1/refactor-trial.txt",
+      "breakageMinutes": 0.25
+    },
+    {
+      "date": "2026-09-23",
+      "type": "hardening",
+      "detail": "Extraction corpus (DoD 11) caught 3 silent-approximation bugs (alias union widening, empty-structure aliases, let acceptance) — dialect fixed, proofs unaffected",
+      "evidence": "CCR-EL-016",
+      "breakageMinutes": null
+    },
+    {
+      "date": "2026-09-23",
+      "type": "process",
+      "detail": "Two gate-red commits recorded (unregistered CCR citations) — caught by check-ccr, fixed by amend; gate-before-commit rule noted in CCR-EL-015",
+      "evidence": "CCR-EL-015 process note",
+      "breakageMinutes": null
+    }
+  ]
+}

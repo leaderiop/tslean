@@ -1,15 +1,15 @@
-# gate-run.txt — pnpm check — 2026-09-23T17:56:13.687Z
+# gate-run.txt — pnpm check — 2026-09-23T18:15:40.825Z
 exit: 0
 
 
 > effect-lean@ check /Users/mohammadalmechkor/Projects/Perso/effect-lean
-> node spec/scripts/check-subset-rules.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs && node --experimental-strip-types src/cli.ts check fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/TransferSafety.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/authorization-service.ts --proof proof/Proof/AuthorizationSafety.lean && $HOME/.elan/bin/lean lean/EffectLean/Core.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/LedgerAccounting.lean --prelude lean/EffectLean/Core.lean && node spec/scripts/check-ir-doc.mjs && node --experimental-strip-types spec/scripts/extraction-dashboard.ts && pnpm vitest run
+> node spec/scripts/check-subset-rules.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs && node --experimental-strip-types src/cli.ts check fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/TransferSafety.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/authorization-service.ts --proof proof/Proof/AuthorizationSafety.lean && $HOME/.elan/bin/lean lean/EffectLean/Core.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/LedgerAccounting.lean --prelude lean/EffectLean/Core.lean && node spec/scripts/check-source-maps.mjs && node spec/scripts/check-ir-doc.mjs && node --experimental-strip-types spec/scripts/extraction-dashboard.ts && node spec/scripts/check-contracts.mjs && node --experimental-strip-types spec/scripts/verification-report.ts --validate && pnpm vitest run
 
 check-subset-rules: 43 rules, 24 diagnostics, bidirectional OK
 check-registries: 5 registries OK
 check-links: 83 active links OK
 check-doc-examples: 0 typescript fences OK
-check-ccr: 18 registered, 18 cited, coverage OK
+check-ccr: 22 registered, 22 cited, coverage OK
 {
   "reportVersion": "el-check/0",
   "fixture": "fixtures/apps/payment-service.ts",
@@ -264,14 +264,17 @@ check-ccr: 18 registered, 18 cited, coverage OK
   "gate": "pass",
   "diagnostics": []
 }
+check-source-maps: 3 maps byte-identical, all proofSpans resolve
 check-ir-doc: 27 node kinds, bidirectional OK
 extraction-dashboard: positive 15/15, negative 19/19 — 0 misfires
+check-contracts: 1 contracts, citations resolve
+verification-reports: 3 reports generated and validated — OK
 
  RUN  v5.0.1 /Users/mohammadalmechkor/Projects/Perso/effect-lean
 
 
  Test Files  3 passed (3)
       Tests  17 passed | 5 skipped (22)
-   Start at  19:56:12
-   Duration  903ms (tests 48%, import 39%, transform 13%)
+   Start at  20:15:40
+   Duration  623ms (tests 48%, import 46%, transform 6%)
 

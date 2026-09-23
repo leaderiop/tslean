@@ -92,6 +92,13 @@ summary.toolchain = {
 
 fs.writeFileSync(path.join(OUT, "pack-summary.json"), JSON.stringify(summary, null, 2) + "\n")
 
+// Maintenance dashboard refresh (DP-M13, KPI-res-03)
+try {
+  execSync("node spec/scripts/maintenance-dashboard.mjs", { stdio: "inherit" })
+} catch (e) {
+  console.error("maintenance dashboard failed:", e.message)
+}
+
 // Contemporaneous trial record (DP-F08 / §91.10) — captured live, moved into the bundle
 if (fs.existsSync(".reports/dpg1-refactor-trial.log")) {
   fs.copyFileSync(".reports/dpg1-refactor-trial.log", path.join(OUT, "refactor-trial.txt"))

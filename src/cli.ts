@@ -199,7 +199,33 @@ if (cmd === "extract") {
   }
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
   if (!proven || !sorryFree) {
-    console.error(leanOut)
+    // DP-M15: remap concatenated-file diagnostics back to their source
+    // (generated model / prelude / proof file) with the offending line + hint.
+    const genLines = generated.split("\n").length
+    const preLines = preludeSrc.split("\n").length
+    const proofLines = proof.split("\n")
+    const remapped = leanOut.split("\n").map((l) => {
+      const m = /^(?:el-check-[^/]+\/)?Check\.lean:(\d+):(\d+): error(?:\([^)]*\))?: (.*)$/.exec(l)
+      if (m === null) return l
+      const errLine = Number(m[1])
+      let where: string
+      let hint = ""
+      if (errLine <= genLines) {
+        where = "generated model"
+      } else if (errLine <= genLines + preLines) {
+        where = "prelude"
+      } else {
+        const proofLine = errLine - genLines - preLines
+        where = `${proofFile}:${proofLine}`
+        const src = proofLines[proofLine - 1]?.trim() ?? ""
+        if (src !== "") hint = ` | at: ${src}`
+      }
+      if (/unknown identifier/i.test(l)) hint += " | hint: a definition may have been renamed — check the source (effect-lean map)"
+      if (/unsolved goals/.test(l)) hint += " | hint: the proof does not close — if the goal is false, fix the statement, not the tactic"
+      if (/depends on axioms: \[sorryAx\]/.test(l)) hint += " | hint: unsolved goals become sorry — the gate rejects them"
+      return `${m[1]}:${m[2]}: error: ${m[3]}  [${where}${hint}]`
+    })
+    console.error(remapped.join("\n"))
     if (proven && !sorryFree) console.error("gate: sorryAx detected — unsolved proof goals are not proofs")
     process.exit(2)
   }
