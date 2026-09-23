@@ -1,0 +1,42 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "decisions-fail-closed.ts",
+  "spans": {
+    "Decision": {
+      "startLine": 19,
+      "startCol": 5,
+      "endLine": 20,
+      "endCol": 3
+    },
+    "EvalError": {
+      "startLine": 20,
+      "startCol": 5,
+      "endLine": 22,
+      "endCol": 2
+    },
+    "evaluate": {
+      "startLine": 27,
+      "startCol": 7,
+      "endLine": 34,
+      "endCol": 4
+    },
+    "resolverNever": {
+      "startLine": 35,
+      "startCol": 9,
+      "endLine": 37,
+      "endCol": 6
+    },
+    "resolverAnonymous": {
+      "startLine": 38,
+      "startCol": 11,
+      "endLine": 41,
+      "endCol": 4
+    },
+    "resolveAttribute": {
+      "startLine": 45,
+      "startCol": 13,
+      "endLine": 55,
+      "endCol": 11
+    }
+  }
+}

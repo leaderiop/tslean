@@ -33,10 +33,10 @@ independence requirement, satisfied by provenance.
 
 | ID | Invariant | Criticality | Owner | Status |
 | --- | --- | --- | --- | --- |
-| INV-QD-015 | **Incomparable labels deny in both directions** — the label order is a partial order; a scalar comparison is the defect it exists to prevent | **critical** | Domain expert (R. Anderson discipline) | pilot kernel — extraction + proof first (DP-P04) |
-| INV-QD-007 | Defaults fail closed — an unwired resolver denies | critical | | candidate — needs the resolver-optional form |
+| INV-QD-015 | **Incomparable labels deny in both directions** — the label order is a partial order; a scalar comparison is the defect it exists to prevent | **critical** | Domain expert (R. Anderson discipline) | PROVEN — concrete (CCR-EL-029) + symbolic general forms (CCR-EL-031) |
+| INV-QD-007 | Defaults fail closed — an unwired resolver denies | critical | | PROVEN — unwired + anonymous defaults deny every subject, symbolically (CCR-EL-032) |
 | INV-QD-016 | A batch decision is the decision made alone — batch composition is per-element | high | | candidate — needs list-of-decisions lowering |
-| INV-QD-006 | Failure is not denial — evaluation failure and policy denial are distinct channels | high | | candidate — exercises the E channel (CCR-EL-008) |
+| INV-QD-006 | Failure is not denial — evaluation failure and policy denial are distinct channels | high | | PROVEN — outage fails typed; fault cannot present as denial (CCR-EL-032) |
 | INV-QD-017 | A rule list stops at the first rule that cannot be overridden | high | | candidate — needs the rule-list lowering |
 
 Register note: INV-QD-015 enters DP-P04 immediately; the others follow in
