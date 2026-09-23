@@ -190,6 +190,10 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             .map((e) => expr(e, ctx)),
         }
       }
+      const misplaced = children.find((e) => e.kind === "SpreadElement")
+      if (misplaced !== undefined) {
+        fail(ctx, misplaced, "E022", "spread after a plain element (spreads must lead the literal)")
+      }
       return { k: "arr", items: children.map((e) => expr(e, ctx)) }
     }
     case "ObjectLiteralExpression": {

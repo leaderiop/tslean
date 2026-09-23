@@ -120,3 +120,30 @@ export const evalNegate = (p: Compare, field: number): boolean => {
   }
   return false
 }
+
+/**
+ * INV-QD-021 — the explanation: ONE fragment per policy node, in evaluation
+ * order. Total by construction: no error channel, no services, no Option
+ * fields on the node shape — a fragment is a literal plus the Nat bound, so
+ * "undefined" cannot leak into a sentence a reviewer reads as prose.
+ */
+export const explainCompare = (c: Compare): ReadonlyArray<string> => [
+  `Compare ${c.op} ${c.bound}`
+]
+
+export const explainAll2 = (p: Compare, q: Compare): ReadonlyArray<string> => {
+  const self = ["AllOf"]
+  const withLeft = [...self, ...explainCompare(p)]
+  return [...withLeft, ...explainCompare(q)]
+}
+
+export const explainAny2 = (p: Compare, q: Compare): ReadonlyArray<string> => {
+  const self = ["AnyOf"]
+  const withLeft = [...self, ...explainCompare(p)]
+  return [...withLeft, ...explainCompare(q)]
+}
+
+export const explainNegate = (p: Compare): ReadonlyArray<string> => {
+  const self = ["Negate"]
+  return [...self, ...explainCompare(p)]
+}

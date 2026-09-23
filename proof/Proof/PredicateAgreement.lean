@@ -62,3 +62,37 @@ theorem negate_agrees (p : Compare) (field : Nat) :
 #print axioms all2_agrees
 #print axioms any2_agrees
 #print axioms negate_agrees
+
+section Explanation
+
+/-- INV-QD-021, the node-count correspondence: the All2 explanation has
+exactly one fragment per policy node — the composite + its two leaves. A
+silently dropped child would break this count while the prose still
+rendered fluently. -/
+theorem all2_explains_every_node (p q : Compare) :
+    List.length (explainAll2 p q) = 3 := by
+  simp [explainAll2, explainCompare]
+
+/-- Same correspondence for Any2. -/
+theorem any2_explains_every_node (p q : Compare) :
+    List.length (explainAny2 p q) = 3 := by
+  simp [explainAny2, explainCompare]
+
+/-- Same correspondence for Negate: the Negate node plus its inner. -/
+theorem negate_explains_every_node (p : Compare) :
+    List.length (explainNegate p) = 2 := by
+  simp [explainNegate, explainCompare]
+
+/-- INV-QD-021, totality: the explanations are non-empty — no error channel,
+no services, no `undefined` in the fragment stream (the fragments are
+literals plus Nat rendering, and the node shape carries no Options). -/
+theorem explanations_nonempty (p q : Compare) :
+    explainAll2 p q ≠ [] ∧ explainAny2 p q ≠ [] ∧ explainNegate p ≠ [] := by
+  simp [explainAll2, explainAny2, explainNegate, explainCompare]
+
+end Explanation
+
+#print axioms all2_explains_every_node
+#print axioms any2_explains_every_node
+#print axioms negate_explains_every_node
+#print axioms explanations_nonempty

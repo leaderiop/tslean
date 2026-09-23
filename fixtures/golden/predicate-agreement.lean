@@ -84,4 +84,21 @@ def evalNegate (p : Compare) (field : Nat) : Bool :=
 else
   false)
 
+def explainCompare (c : Compare) : List String :=
+  [("Compare ") ++ (toString c.op) ++ (" ") ++ (toString c.bound)]
+
+def explainAll2 (p : Compare) (q : Compare) : List String :=
+  (let self := ["AllOf"];
+  (let withLeft := (self ++ explainCompare p);
+  (withLeft ++ explainCompare q)))
+
+def explainAny2 (p : Compare) (q : Compare) : List String :=
+  (let self := ["AnyOf"];
+  (let withLeft := (self ++ explainCompare p);
+  (withLeft ++ explainCompare q)))
+
+def explainNegate (p : Compare) : List String :=
+  (let self := ["Negate"];
+  (self ++ explainCompare p))
+
 end EL.PredicateAgreement

@@ -1712,6 +1712,303 @@
           }
         }
       ]
+    },
+    {
+      "name": "explainCompare",
+      "params": [
+        {
+          "name": "c",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "concatStr",
+                "parts": [
+                  {
+                    "k": "str",
+                    "v": "Compare "
+                  },
+                  {
+                    "k": "call",
+                    "fn": "toString",
+                    "args": [
+                      {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "c"
+                        },
+                        "name": "op"
+                      }
+                    ]
+                  },
+                  {
+                    "k": "str",
+                    "v": " "
+                  },
+                  {
+                    "k": "call",
+                    "fn": "toString",
+                    "args": [
+                      {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "c"
+                        },
+                        "name": "bound"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "explainAll2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "self",
+          "init": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "str",
+                "v": "AllOf"
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "withLeft",
+          "init": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "self"
+            },
+            "spread2": {
+              "k": "call",
+              "fn": "explainCompare",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "p"
+                }
+              ]
+            },
+            "tail": []
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "withLeft"
+            },
+            "spread2": {
+              "k": "call",
+              "fn": "explainCompare",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "q"
+                }
+              ]
+            },
+            "tail": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "explainAny2",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        },
+        {
+          "name": "q",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "self",
+          "init": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "str",
+                "v": "AnyOf"
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "withLeft",
+          "init": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "self"
+            },
+            "spread2": {
+              "k": "call",
+              "fn": "explainCompare",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "p"
+                }
+              ]
+            },
+            "tail": []
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "withLeft"
+            },
+            "spread2": {
+              "k": "call",
+              "fn": "explainCompare",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "q"
+                }
+              ]
+            },
+            "tail": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "explainNegate",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Compare"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "self",
+          "init": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "str",
+                "v": "Negate"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "self"
+            },
+            "spread2": {
+              "k": "call",
+              "fn": "explainCompare",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "p"
+                }
+              ]
+            },
+            "tail": []
+          }
+        }
+      ]
     }
   ]
 }
