@@ -5,3 +5,6 @@ entries:
   - id: "EL-COMP-001"
     file: "001-effect-adapter-matrix.md"
     title: "Effect API adapter matrix (DP-M02 version gate)"
+  - id: "EL-COMP-002"
+    file: "002-effect-ir-v1.md"
+    title: "Effect IR v1 format specification (elir/0)"

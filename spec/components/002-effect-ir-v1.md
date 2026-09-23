@@ -1,0 +1,109 @@
+# EL-COMP-002 — Effect IR v1 format specification (`elir/0`)
+
+> **Document Control**
+>
+> | Property       | Value |
+> | -------------- | ----- |
+> | Document ID    | EL-COMP-002 |
+> | Revision       | 1.0 |
+> | Effective Date | 2026-09-23 |
+> | Status         | Planning — non-normative (component record; normative surface via REQ citations) |
+> | Author         | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-23): DP-M04 — the `elir/0` format written down: node inventory, determinism contract, versioning policy, golden corpus (CCR-EL-017). |
+
+The Effect IR (ELIR) is the serialized intermediate representation between the
+extractor (`src/extract.ts`) and the Lean emitter (`src/emitLean.ts`). This
+document is the format specification for `elir/0`; the type unions in
+`src/elir.ts` are the mechanism, and DoD 12 verifies the two cannot drift
+(bidirectional node-kind coverage, same discipline as MOD-EL-002 R-4).
+
+## 1. Serialization contract
+
+- Encoding: JSON, one module object per file; `irVersion: "elir/0"`.
+- **Determinism**: the module is a pure function of the source file — no
+  timestamps, no environment echoes, no map iteration-order dependence. Field
+  order follows the declaration order in `src/elir.ts`; re-extraction of an
+  unchanged source MUST be byte-identical (verified per commit by the
+  evidence pack and DoD 11's corpus run).
+- Downstream: `effect-lean emit` renders a module to core-Lean; the emission
+  is likewise a pure function of the ELIR (every node kind has exactly one
+  rendering, MOD-EL-001).
+
+## 2. Module shape (`ElirModule`)
+
+| Field | Type | Content |
+| --- | --- | --- |
+| `irVersion` | `"elir/0"` | format tag |
+| `source` | basename of the fixture | provenance for the emitted namespace (`PaymentService`…) |
+| `ifaces` | `ElirIface[]` | named records → Lean `structure` |
+| `aliases` | `ElirAlias[]` | type aliases → `abbrev` (arrays, string unions, option unions) |
+| `vals` | `ElirVal[]` | top-level object-literal constants |
+| `fns` | `ElirFn[]` | arrow functions: params (typed), return type, body statements, `effect` flag (gen wrapper, erased at emit) |
+
+## 3. Node inventory
+
+### 3.1 Types (`ElirType`)
+
+| Kind | Shape | TS form | Lean rendering |
+| --- | --- | --- | --- |
+| `name` | `{ name }` | `string`/`number`/`boolean`, interfaces, string-literal unions | `String` / `Nat` / `Bool` / structure name |
+| `opt` | `{ t }` | `T \| undefined` | `Option T` |
+| `arr` | `{ t }` | `ReadonlyArray<T>`, `T[]` | `List T` |
+| `result` | `{ ok, err }` | `Effect.Effect<A, E>` | `Except E A` (CCR-EL-008) |
+
+### 3.2 Expressions (`ElirExpr`)
+
+| Kind | TS source | Lean rendering |
+| --- | --- | --- |
+| `str` / `num` | literals | `"…"` / digits |
+| `none` | `undefined` | `none` |
+| `var` | identifier | name (keyword-suffixed if Lean-reserved) |
+| `prop` | `x.f` | `x.f` (records) / `.length` → `len` |
+| `call` | local `f(args)`, `toString(x)` | application |
+| `find` | `xs.find(p => pred)` | `List.find?` |
+| `map` | `xs.map(a => body)` | `List.map` |
+| `arr` | `[a, b]` | list literal |
+| `spreadConcat` | `[...xs, a]` | `xs ++ [a]` |
+| `obj` | `{ f: v, shorthand }` | record literal |
+| `objupd` | `{ ...base, f: v }` | `{ base with f := v }` |
+| `binop` | `===` `!==` `<` `<=` `>` `>=` `+` `-` `&&` | `=` `≠` `<` `<=` `>` `>=` `+` `-` `∧` |
+| `ternary` | `c ? a : b` | `ite` |
+| `len` | `xs.length` | `.length` |
+| `isSome` / `isNone` | narrowing conditions | `.isSome` / `.isNone` |
+| `unwrap` | narrowed read | guard-bound name, else `.get!` |
+| `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
+| `concatStr` | template literals | `++` over `toString` |
+| `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |
+
+### 3.3 Statements (`ElirStmt`)
+
+| Kind | TS source | Lean rendering |
+| --- | --- | --- |
+| `let` | `const name = init` | `let name := …; rest` |
+| `if` | `if`/`else if`/`else`, undefined-narrowing guards | `ite` chains / total guard-`match` (SUB-R-017) |
+| `return` | `return expr`, incl. the `fail` form | branch result (`Except.ok`-wrapped in result functions) |
+
+## 4. Versioning policy
+
+1. `elir/0` is frozen for Phase 0/1 except for ADDITIONS that keep existing
+   goldens byte-identical (the E-channel `result`/`fail` addition, CCR-EL-008,
+   is the precedent).
+2. Any change that alters existing serialization (field, shape, ordering) is
+   `elir/1` — requires: a CCR, regenerating and re-registering every golden,
+   and an emitter migration. `irVersion` gates it: an emitter refuses a
+   module whose version it does not implement.
+3. The golden corpus is the drift detector: re-extraction byte-identity is
+   checked per commit (evidence pack) — a silent format change cannot land.
+
+## 5. Golden corpus inventory
+
+| Golden | Covers |
+| --- | --- |
+| `fixtures/golden/payment-service.elir.json` (+ `.lean`) | vals, gen-erased fns, assoc-array idiom, receipt workflow (REQ-EL-001) |
+| `fixtures/golden/ledger-service.elir.json` (+ `.lean`) | records, find/map/guard idioms, outcome records (REQ-EL-002) |
+| `fixtures/golden/authorization-service.elir.json` (+ `.lean`) | the E channel: `result` type + `fail` (REQ-EL-003) |
+
+Deliberately NOT golden-ed: the 15 rule-samples under `fixtures/corpus/positive/`
+— they are dashboard-covered (DoD 11), not pipeline-shape references; golden
+them would double maintenance for zero drift detection (the app goldens carry
+the determinism guarantee).
