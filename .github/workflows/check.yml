@@ -5,15 +5,61 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  # Pinned microsoft/TypeScript commit carrying the TS 7 Go parser (tsc/ module).
+  # The tsgoparse bridge builds against this exact tree — bumping it is a
+  # controlled change (CCR + ELIR golden re-verification).
+  TSC_COMMIT: 5f6db9c9148635b4cbf72f1193b821b9c6b42dcc
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
       - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan/toolchains
+          key: lean-${{ hashFiles('lean-toolchain') }}
+
+      - name: Restore TypeScript parser clone
+        uses: actions/cache@v4
+        with:
+          path: ~/TypeScript
+          key: tsc-clone-${{ env.TSC_COMMIT }}
+
+      - name: Clone microsoft/TypeScript at pinned commit
+        run: |
+          if [ ! -d "$HOME/TypeScript/.git" ]; then
+            git clone --filter=blob:none --no-checkout \
+              https://github.com/microsoft/TypeScript.git "$HOME/TypeScript"
+          fi
+          cd "$HOME/TypeScript"
+          git fetch --filter=blob:none origin "$TSC_COMMIT"
+          git checkout --force "$TSC_COMMIT"
+
       - run: pnpm install --frozen-lockfile
+
+      - name: Build tsgoparse bridge against the pinned clone
+        run: TSC_CHECKOUT="$HOME/TypeScript" sh scripts/build-tsgoparse.sh
+
+      # DoD 1-10: registries, links, doc-examples, subset rules, CCR chain,
+      # four Lean proof legs, BDD suite. Lean resolves via ./lean-toolchain.
       - run: pnpm check
