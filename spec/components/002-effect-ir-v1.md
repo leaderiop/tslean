@@ -55,7 +55,7 @@ document is the format specification for `elir/0`; the type unions in
 
 | Kind | TS source | Lean rendering |
 | --- | --- | --- |
-| `str` / `num` | literals | `"…"` / digits |
+| `str` / `num` / `bool` | literals | `"…"` / digits / `true` `false` |
 | `none` | `undefined` | `none` |
 | `var` | identifier | name (keyword-suffixed if Lean-reserved) |
 | `prop` | `x.f` | `x.f` (records) / `.length` → `len` |

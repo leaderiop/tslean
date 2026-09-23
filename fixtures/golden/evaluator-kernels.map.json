@@ -1,0 +1,66 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "evaluator-kernels.ts",
+  "spans": {
+    "Verdict": {
+      "startLine": 25,
+      "startCol": 9,
+      "endLine": 28,
+      "endCol": 2
+    },
+    "HistoryAnswer": {
+      "startLine": 32,
+      "startCol": 11,
+      "endLine": 34,
+      "endCol": 8
+    },
+    "historyUnknown": {
+      "startLine": 35,
+      "startCol": 11,
+      "endLine": 37,
+      "endCol": 8
+    },
+    "hasActedPolicy": {
+      "startLine": 38,
+      "startCol": 11,
+      "endLine": 45,
+      "endCol": 8
+    },
+    "hasNotActedPolicy": {
+      "startLine": 46,
+      "startCol": 11,
+      "endLine": 54,
+      "endCol": 4
+    },
+    "notHasActedNaive": {
+      "startLine": 57,
+      "startCol": 11,
+      "endLine": 66,
+      "endCol": 4
+    },
+    "allOf": {
+      "startLine": 69,
+      "startCol": 13,
+      "endLine": 77,
+      "endCol": 10
+    },
+    "anyOf": {
+      "startLine": 77,
+      "startCol": 13,
+      "endLine": 86,
+      "endCol": 6
+    },
+    "ErrorCode": {
+      "startLine": 89,
+      "startCol": 15,
+      "endLine": 94,
+      "endCol": 12
+    },
+    "ERROR_CODES": {
+      "startLine": 94,
+      "startCol": 15,
+      "endLine": 100,
+      "endCol": 13
+    }
+  }
+}

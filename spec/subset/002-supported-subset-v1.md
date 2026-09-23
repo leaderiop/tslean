@@ -38,6 +38,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-017 | `if (v === undefined) { return … }` narrowing; subsequent reads of `v` | total guard-`match` (or `ite`), Some-narrowed continuation, never `Option.get!` without a guard |
 | SUB-R-019 | expression-bodied arrows \`=> expr\` | the body IS the returned expression — validated against R-1/R-2 like any expression |
 | SUB-R-020 | `arr.filter((x) => pred)` (single-parameter arrow) | `List.filter` (CCR-EL-037 — demanded by INV-QD-023's meet/intersection) |
+| SUB-R-021 | top-level `const x = <literal-or-array>` (string/number/boolean literals, array of records) | `def x : String / Nat / Bool / List T := …` (CCR-EL-038 — INV-QD-014's unwired-default value and INV-QD-010's code table) |
 | SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated |
 
 ## R-2 Rejected forms (each = a typed source-level diagnostic; fail-closed, never a silent model)

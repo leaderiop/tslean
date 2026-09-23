@@ -125,6 +125,10 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return { k: "str", v: node.text ?? "" }
     case "NumericLiteral":
       return { k: "num", v: Number(node.text ?? "") }
+    case "TrueKeyword":
+      return { k: "bool", v: true }
+    case "FalseKeyword":
+      return { k: "bool", v: false }
     case "Identifier":
       if (node.text === "undefined") return { k: "none" }
       return { k: "var", name: node.text ?? "" }
@@ -555,6 +559,18 @@ export function extractModule(fixturePath: string): ElirModule {
       if (init.kind === "ObjectLiteralExpression") {
         const typeName = declKids.length >= 2 && declKids[1].kind === "TypeReference" ? qualifiedText(declKids[1], ctx) : "Unit"
         vals.push({ name, type: { k: "name", name: typeName }, init: expr(init, ctx) })
+        continue
+      }
+      if (init.kind === "StringLiteral" || init.kind === "NumericLiteral" || init.kind === "TrueKeyword" || init.kind === "FalseKeyword") {
+        const lit = expr(init, ctx)
+        const tn = lit.k === "str" ? "String" : lit.k === "num" ? "Nat" : "Bool"
+        vals.push({ name, type: { k: "name", name: tn }, init: lit })
+        continue
+      }
+      if (init.kind === "ArrayLiteralExpression") {
+        const typeNode = declKids.length >= 2 && declKids[1].kind === "TypeReference" ? declKids[1] : undefined
+        const ty = typeNode === undefined ? { k: "name", name: "Unit" } : typeOf(typeNode, ctx)
+        vals.push({ name, type: ty, init: expr(init, ctx) })
         continue
       }
       fail(ctx, init, "E043", "top-level values must be object literals or arrow functions")

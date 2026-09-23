@@ -1,2 +1,2 @@
 // expect-reject: E043
-export const n = 42
+export const computed = 1 + 2

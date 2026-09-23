@@ -45,6 +45,8 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return JSON.stringify(e.v)
     case "num":
       return String(e.v)
+    case "bool":
+      return String(e.v)
     case "none":
       return "none"
     case "var":

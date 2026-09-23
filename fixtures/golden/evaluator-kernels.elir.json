@@ -1,0 +1,515 @@
+{
+  "irVersion": "elir/0",
+  "source": "evaluator-kernels.ts",
+  "ifaces": [
+    {
+      "name": "ErrorCode",
+      "fields": [
+        {
+          "name": "tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "code",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "name": "Verdict",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    },
+    {
+      "name": "HistoryAnswer",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    }
+  ],
+  "vals": [
+    {
+      "name": "historyUnknown",
+      "type": {
+        "k": "name",
+        "name": "String"
+      },
+      "init": {
+        "k": "str",
+        "v": "Unknown"
+      }
+    },
+    {
+      "name": "ERROR_CODES",
+      "type": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "ErrorCode"
+        }
+      },
+      "init": {
+        "k": "arr",
+        "items": [
+          {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "tag",
+                "value": {
+                  "k": "str",
+                  "v": "AuthorizationDenied"
+                }
+              },
+              {
+                "name": "code",
+                "value": {
+                  "k": "num",
+                  "v": 1001
+                }
+              }
+            ]
+          },
+          {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "tag",
+                "value": {
+                  "k": "str",
+                  "v": "AttributeStoreOutage"
+                }
+              },
+              {
+                "name": "code",
+                "value": {
+                  "k": "num",
+                  "v": 1002
+                }
+              }
+            ]
+          },
+          {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "tag",
+                "value": {
+                  "k": "str",
+                  "v": "HistoryUnknown"
+                }
+              },
+              {
+                "name": "code",
+                "value": {
+                  "k": "num",
+                  "v": 1003
+                }
+              }
+            ]
+          },
+          {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "tag",
+                "value": {
+                  "k": "str",
+                  "v": "ObligationUndischarged"
+                }
+              },
+              {
+                "name": "code",
+                "value": {
+                  "k": "num",
+                  "v": 1004
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fns": [
+    {
+      "name": "hasActedPolicy",
+      "params": [
+        {
+          "name": "answer",
+          "type": {
+            "k": "name",
+            "name": "HistoryAnswer"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "answer"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Acted"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Permit"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        }
+      ]
+    },
+    {
+      "name": "hasNotActedPolicy",
+      "params": [
+        {
+          "name": "answer",
+          "type": {
+            "k": "name",
+            "name": "HistoryAnswer"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "answer"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "NotActed"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Permit"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Deny"
+          }
+        }
+      ]
+    },
+    {
+      "name": "notHasActedNaive",
+      "params": [
+        {
+          "name": "answer",
+          "type": {
+            "k": "name",
+            "name": "HistoryAnswer"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Verdict"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "acted",
+          "init": {
+            "k": "call",
+            "fn": "hasActedPolicy",
+            "args": [
+              {
+                "k": "var",
+                "name": "answer"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "acted"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "Permit"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "str",
+                    "v": "Deny"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Permit"
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "str",
+            "v": "Permit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "allOf",
+      "params": [
+        {
+          "name": "applies",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "Bool"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "first",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "applies"
+            },
+            "param": "a",
+            "pred": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "a"
+              },
+              "r": {
+                "k": "bool",
+                "v": false
+              }
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "first"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": true
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "anyOf",
+      "params": [
+        {
+          "name": "applies",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "Bool"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "first",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "var",
+              "name": "applies"
+            },
+            "param": "a",
+            "pred": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "a"
+              },
+              "r": {
+                "k": "bool",
+                "v": true
+              }
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "first"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": false
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": true
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -21,6 +21,8 @@ export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&" |
 export type ElirExpr =
   | { k: "str"; v: string }
   | { k: "num"; v: number }
+  | { k: "bool"; v: boolean }
+  | { k: "bool"; v: boolean }
   | { k: "none" }
   | { k: "var"; name: string }
   | { k: "prop"; obj: ElirExpr; name: string }
