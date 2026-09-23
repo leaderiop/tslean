@@ -1,0 +1,79 @@
+/-!
+# EffectLean.Core — shared list-measure lemmas (DP-M05 v0, EL-COMP-003)
+
+Polymorphic counting/counting-adjacent facts over `List` with **Bool**
+predicates — the form the generated models use (`List.find? (fun a => decide …)`).
+Corpus proof files build on these instead of re-proving them (the
+`--prelude` check mechanism concatenates this module ahead of the proof).
+
+Mathlib-style conventions: snake_case, docstrings, `sorry`-free (the
+`#print axioms` audit at the bottom is the evidence, gate-enforced).
+-/
+
+namespace EffectLean
+
+/-- Number of entries of `l` satisfying the Bool predicate `p`. -/
+def countPred (l : List α) (p : α → Bool) : Nat :=
+  match l with
+  | [] => 0
+  | a :: rest => (if p a then 1 else 0) + countPred rest p
+
+/-- Appending one entry grows the count by exactly the entry's own membership. -/
+theorem countPred_append_single (l : List α) (a : α) (p : α → Bool) :
+    countPred (l ++ [a]) p = countPred l p + (if p a then 1 else 0) := by
+  induction l with
+  | nil => simp [countPred]
+  | cons x xs ih =>
+    simp only [List.cons_append, countPred, ih]
+    by_cases hp : p x
+    · simp [hp]
+      omega
+    · simp [hp]
+
+/-- `find?` returning `none` means the predicate matches nothing. -/
+theorem countPred_eq_zero_of_findEq_none (l : List α) (p : α → Bool)
+    (h : l.find? p = none) :
+    countPred l p = 0 := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    rw [List.find?_cons] at h
+    by_cases hp : p a
+    · simp [hp] at h
+    · have h2 : as.find? p = none := by simpa [hp] using h
+      simp [countPred, hp, ih h2]
+
+/-- A positive count means `find?` finds an entry. -/
+theorem findEq_some_of_countPred_pos (l : List α) (p : α → Bool)
+    (h : 0 < countPred l p) :
+    ∃ x, l.find? p = some x := by
+  induction l with
+  | nil => simp [countPred] at h
+  | cons a as ih =>
+    by_cases hp : p a
+    · exact ⟨a, by simp [hp]⟩
+    · simp [countPred, hp] at h
+      obtain ⟨x, hx⟩ := ih h
+      exact ⟨x, by simp [hp, hx]⟩
+
+/-- `find?` and `map` commute with respect to counts when the map preserves
+the predicate — stated for name-shaped records via the mapped predicate. -/
+theorem countPred_map (l : List α) (p : α → Bool) (f : α → β) (q : β → Bool)
+    (h : ∀ a, p a = q (f a)) :
+    countPred (l.map f) q = countPred l p := by
+  induction l with
+  | nil => simp [countPred]
+  | cons a as ih =>
+    simp only [List.map_cons, countPred]
+    by_cases hp : p a
+    · rw [← h a]
+      simp [hp, ih]
+    · rw [← h a]
+      simp [hp, ih]
+
+#print axioms countPred_append_single
+#print axioms countPred_eq_zero_of_findEq_none
+#print axioms findEq_some_of_countPred_pos
+#print axioms countPred_map
+
+end EffectLean

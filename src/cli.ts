@@ -19,11 +19,13 @@ const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
 interface Args {
   readonly positional: string[]
   readonly named: Record<string, string | undefined>
+  readonly preludes: string[]
 }
 
 function readArgs(argv: string[]): Args {
   const positional: string[] = []
   const named: Record<string, string> = {}
+  const preludes: string[] = []
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === "--out") {
@@ -32,11 +34,14 @@ function readArgs(argv: string[]): Args {
     } else if (a === "--proof") {
       named.proof = argv[i + 1] ?? ""
       i++
+    } else if (a === "--prelude") {
+      preludes.push(argv[i + 1] ?? "")
+      i++
     } else {
       positional.push(a)
     }
   }
-  return { positional, named }
+  return { positional, named, preludes }
 }
 
 function writeOrPrint(out: string | undefined, content: string): void {
@@ -98,7 +103,7 @@ interface CheckReport {
 }
 
 const [cmd, ...rest] = process.argv.slice(2)
-const { positional, named } = readArgs(rest)
+const { positional, named, preludes } = readArgs(rest)
 
 if (cmd === "extract") {
   const fixture = positional[0]
@@ -122,7 +127,8 @@ if (cmd === "extract") {
   const axiomProbe = theoremNames.map((n) => `#print axioms ${n}`).join("\n")
   const tmpDir = fs.mkdtempSync("el-check-")
   const tmp = path.join(tmpDir, "Check.lean")
-  fs.writeFileSync(tmp, `${generated}\n${proof}\n${axiomProbe}\n`)
+  const preludeSrc = preludes.map((f) => fs.readFileSync(f, "utf8")).join("\n")
+  fs.writeFileSync(tmp, `${generated}\n${preludeSrc}\n${proof}\n${axiomProbe}\n`)
   let leanOut = ""
   let exit = 0
   try {

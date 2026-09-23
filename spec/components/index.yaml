@@ -8,3 +8,6 @@ entries:
   - id: "EL-COMP-002"
     file: "002-effect-ir-v1.md"
     title: "Effect IR v1 format specification (elir/0)"
+  - id: "EL-COMP-003"
+    file: "003-lean-core-library.md"
+    title: "EffectLean core library (DP-M05 v0)"

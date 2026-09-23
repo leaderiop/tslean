@@ -19,7 +19,7 @@ CCR-EL-006; banked here as CCR-EL-009):
 Checked unit = concatenation (Generated ++ this file) — see `effect-lean check`.
 -/
 
-open EL.LedgerService
+open EL.LedgerService EffectLean
 
 /-- Spec-side measure: total balance over the ledger. -/
 def totalBalance : List Account → Nat
@@ -53,18 +53,18 @@ theorem count_append_single (l : List Account) (n : String) (v : Nat) :
     · simp only [hp, ite_false, Nat.zero_add]
       omega
 
+/-- DP-M05 bridge: the corpus countName is the shared Bool-predicate count. -/
+theorem countName_eq_countPred (l : List Account) (n : String) :
+    countName l n = EffectLean.countPred l (fun a => decide (a.account = n)) := by
+  induction l with
+  | nil => rfl
+  | cons a as ih => simp [countName, EffectLean.countPred, ih]
+
 theorem count_of_find_none (l : List Account) (n : String)
     (h : (l.find? (fun a => decide (a.account = n))) = none) :
     countName l n = 0 := by
-  induction l with
-  | nil => rfl
-  | cons a as ih =>
-    rw [List.find?_cons] at h
-    by_cases hp : a.account = n
-    · simp [hp] at h
-    · have h2 : (as.find? (fun a => decide (a.account = n))) = none := by
-        simpa [hp] using h
-      simp [countName, hp, ih h2]
+  rw [countName_eq_countPred]
+  exact EffectLean.countPred_eq_zero_of_findEq_none l (fun a => decide (a.account = n)) h
 
 theorem count_map_credit (l : List Account) (to_ : String) (amount : Nat) :
     countName (l.map (fun a => if a.account = to_ then { account := a.account, balance := a.balance + amount } else a)) to_
