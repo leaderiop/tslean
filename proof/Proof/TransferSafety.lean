@@ -23,5 +23,30 @@ theorem reject_insufficient_funds_on_empty_ledger
   unfold transfer lookupBalance
   split <;> simp_all [h] <;> omega
 
+/-- Spec-side measure: total balance over the ledger. -/
+def totalBalance : List Account → Nat
+  | [] => 0
+  | a :: rest => a.balance + totalBalance rest
+
+/-! S07-class conservation: for the two-account ledger shape (the BDD F02
+Examples-table shape), a successful transfer moves exactly `amount` from the
+source: the total is ba + bb before and after, for ALL ba, bb, amount with
+0 < amount ≤ ba. Universal over balances — not tested rows. -/
+
+theorem transfer_conserves_two_account
+    (ba bb amount : Nat) (h1 : 0 < amount) (h2 : amount ≤ ba) :
+    totalBalance (transfer [{ account := "a", balance := ba }, { account := "b", balance := bb }] "a" "b" amount).accounts
+      = ba + bb := by
+  unfold transfer lookupBalance creditAccount totalBalance
+  simp only [List.find?_cons, List.find?_nil, List.map_cons, List.map_nil,
+    List.cons_append, List.nil_append]
+  by_cases h0 : amount = 0
+  · exact absurd h0 (by omega)
+  · by_cases hb : ba < amount
+    · exact absurd hb (by omega)
+    · simp [h0, hb, h1, h2, totalBalance]
+      omega
+
+#print axioms transfer_conserves_two_account
 #print axioms reject_invalid_amount_leaves_accounts
 #print axioms reject_insufficient_funds_on_empty_ledger
