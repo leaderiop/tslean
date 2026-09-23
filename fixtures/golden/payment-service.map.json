@@ -1,0 +1,60 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "payment-service.ts",
+  "spans": {
+    "Charge": {
+      "startLine": 18,
+      "startCol": 12,
+      "endLine": 23,
+      "endCol": 9
+    },
+    "PaymentRecord": {
+      "startLine": 23,
+      "startCol": 12,
+      "endLine": 28,
+      "endCol": 9
+    },
+    "PaymentState": {
+      "startLine": 28,
+      "startCol": 12,
+      "endLine": 33,
+      "endCol": 9
+    },
+    "PaymentOutcome": {
+      "startLine": 33,
+      "startCol": 12,
+      "endLine": 42,
+      "endCol": 11
+    },
+    "initialPaymentState": {
+      "startLine": 42,
+      "startCol": 14,
+      "endLine": 44,
+      "endCol": 11
+    },
+    "findReceipt": {
+      "startLine": 44,
+      "startCol": 14,
+      "endLine": 52,
+      "endCol": 11
+    },
+    "makeReceipt": {
+      "startLine": 52,
+      "startCol": 14,
+      "endLine": 57,
+      "endCol": 7
+    },
+    "processPayment": {
+      "startLine": 61,
+      "startCol": 14,
+      "endLine": 75,
+      "endCol": 11
+    },
+    "withStoredReceipt": {
+      "startLine": 76,
+      "startCol": 14,
+      "endLine": 80,
+      "endCol": 12
+    }
+  }
+}

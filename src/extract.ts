@@ -562,3 +562,29 @@ function qualifiedText(node: JNode, ctx: Ctx): string {
     .map((c) => qualifiedText(c, ctx))
     .join(".")
 }
+
+/** Source-span map for a fixture (DP-M06): every top-level definition's
+ * name → its span in the source, for proof↔source traceability. */
+export function extractSpans(fixturePath: string): unknown {
+  const file = parseViaTsgo(fixturePath)
+  const spans: Record<string, { startLine: number; startCol: number; endLine: number; endCol: number }> = {}
+  const spanOf = (node: JNode) => {
+    const s = lineColOf(file, node.pos)
+    const e = lineColOf(file, Math.max(node.pos, node.end - 1))
+    return { startLine: s.line, startCol: s.column, endLine: e.line, endCol: e.column }
+  }
+  for (const statement of kids(file.root)) {
+    if (statement.kind === "InterfaceDeclaration" || statement.kind === "TypeAliasDeclaration") {
+      const nameNode = firstOfKind(statement, "Identifier")
+      if (nameNode !== undefined && nameNode.text) spans[nameNode.text] = spanOf(statement)
+    } else if (statement.kind === "VariableStatement") {
+      const list = firstOfKind(statement, "VariableDeclarationList")
+      const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+      const nameNode = decl === undefined ? undefined : kids(decl)[0]
+      if (nameNode !== undefined && nameNode.kind === "Identifier" && nameNode.text) {
+        spans[nameNode.text] = spanOf(statement)
+      }
+    }
+  }
+  return { mapVersion: "el-map/0", fixture: fixturePath.split("/").at(-1) ?? fixturePath, spans }
+}

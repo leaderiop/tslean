@@ -11,3 +11,6 @@ entries:
   - id: "EL-COMP-003"
     file: "003-lean-core-library.md"
     title: "EffectLean core library (DP-M05 v0)"
+  - id: "EL-COMP-004"
+    file: "004-source-maps.md"
+    title: "Source maps: proof ↔ source traceability (DP-M06)"

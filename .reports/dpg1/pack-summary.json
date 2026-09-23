@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-23T16:25:31.434Z",
+  "generatedAt": "2026-09-23T17:56:03.327Z",
   "legs": {
     "payment": {
       "gate": "pass",
@@ -23,9 +23,9 @@
       "report": ".reports/dpg1/el-check-authorization.json"
     },
     "ledger-accounting": {
-      "gate": "pass",
-      "theorems": 11,
-      "allProven": true,
+      "gate": "block",
+      "theorems": 12,
+      "allProven": false,
       "sorryFree": true,
       "report": ".reports/dpg1/el-check-ledger-accounting.json"
     }

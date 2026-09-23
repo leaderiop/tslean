@@ -1,0 +1,48 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "ledger-service.ts",
+  "spans": {
+    "Account": {
+      "startLine": 15,
+      "startCol": 10,
+      "endLine": 20,
+      "endCol": 7
+    },
+    "Accounts": {
+      "startLine": 20,
+      "startCol": 10,
+      "endLine": 22,
+      "endCol": 7
+    },
+    "TransferError": {
+      "startLine": 22,
+      "startCol": 10,
+      "endLine": 24,
+      "endCol": 7
+    },
+    "TransferOutcome": {
+      "startLine": 24,
+      "startCol": 10,
+      "endLine": 32,
+      "endCol": 7
+    },
+    "lookupBalance": {
+      "startLine": 32,
+      "startCol": 10,
+      "endLine": 40,
+      "endCol": 7
+    },
+    "applyCredit": {
+      "startLine": 40,
+      "startCol": 10,
+      "endLine": 48,
+      "endCol": 7
+    },
+    "transfer": {
+      "startLine": 48,
+      "startCol": 10,
+      "endLine": 72,
+      "endCol": 7
+    }
+  }
+}

@@ -12,7 +12,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { emitModule, moduleNamespace } from "./emitLean.ts"
 import { ExtractError, type ElirModule } from "./elir.ts"
-import { extractModule } from "./extract.ts"
+import { extractModule, extractSpans } from "./extract.ts"
 
 const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
 
@@ -89,6 +89,8 @@ interface InvariantRow {
   readonly name: string
   readonly status: "PROVEN" | "UNPROVEN"
   readonly axioms: string[]
+  /** Source span of the theorem statement in the proof file (DP-M06). */
+  readonly proofSpan: string
 }
 
 interface CheckReport {
@@ -96,6 +98,8 @@ interface CheckReport {
   readonly fixture: string
   readonly generatedNamespace: string
   readonly irVersion: string
+  /** The proof file the invariants were checked against (DP-M06 traceability). */
+  readonly proofPath: string
   readonly invariants: ReadonlyArray<InvariantRow>
   readonly status: "PROVEN" | "UNPROVEN"
   readonly gate: "pass" | "block"
@@ -115,6 +119,10 @@ if (cmd === "extract") {
   if (elirFile === undefined) fail(usage(), 4)
   const m = JSON.parse(fs.readFileSync(elirFile, "utf8")) as ElirModule
   writeOrPrint(named.out, emitModule(m))
+} else if (cmd === "map") {
+  const fixture = positional[0]
+  if (fixture === undefined) fail(usage(), 4)
+  writeOrPrint(named.out, JSON.stringify(extractSpans(fixture), null, 2) + String.fromCharCode(10))
 } else if (cmd === "check") {
   const fixture = positional[0]
   if (fixture === undefined) fail(usage(), 4)
@@ -141,12 +149,15 @@ if (cmd === "extract") {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
   const proven = exit === 0
+  const proofLines = proof.split("\n")
   const invariants: InvariantRow[] = theoremNames.map((name) => {
     const axioms = proven ? axiomsFor(leanOut, name) : []
+    const line = proofLines.findIndex((l) => new RegExp(`\\s*theorem ${name}\\b`).test(l)) + 1
     return {
       name,
       status: proven && !axioms.includes("sorryAx") ? ("PROVEN" as const) : ("UNPROVEN" as const),
       axioms,
+      proofSpan: `${proofFile}:${line}`,
     }
   })
   const sorryFree = invariants.every((i) => !i.axioms.includes("sorryAx"))
@@ -155,6 +166,7 @@ if (cmd === "extract") {
     fixture,
     generatedNamespace: `EL.${ns}`,
     irVersion: module.irVersion,
+    proofPath: proofFile,
     invariants,
     status: proven && sorryFree ? "PROVEN" : "UNPROVEN",
     gate: proven && sorryFree ? "pass" : "block",

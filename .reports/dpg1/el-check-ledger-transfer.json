@@ -3,6 +3,7 @@
   "fixture": "fixtures/apps/ledger-service.ts",
   "generatedNamespace": "EL.LedgerService",
   "irVersion": "elir/0",
+  "proofPath": "proof/Proof/TransferSafety.lean",
   "invariants": [
     {
       "name": "reject_invalid_amount_leaves_accounts",
@@ -10,7 +11,8 @@
       "axioms": [
         "propext",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:12"
     },
     {
       "name": "reject_insufficient_funds_on_empty_ledger",
@@ -19,7 +21,8 @@
         "propext",
         "Classical.choice",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:19"
     },
     {
       "name": "transfer_conserves_two_account",
@@ -28,7 +31,8 @@
         "propext",
         "Classical.choice",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:36"
     },
     {
       "name": "transfer_two_rejected",
@@ -36,7 +40,8 @@
       "axioms": [
         "propext",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:56"
     },
     {
       "name": "transfer_two_success",
@@ -45,7 +50,8 @@
         "propext",
         "Classical.choice",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:67"
     },
     {
       "name": "runTransfers_conserves_total",
@@ -54,7 +60,8 @@
         "propext",
         "Classical.choice",
         "Quot.sound"
-      ]
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:86"
     }
   ],
   "status": "PROVEN",
