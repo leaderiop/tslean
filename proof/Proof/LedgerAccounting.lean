@@ -159,7 +159,8 @@ theorem credit_count_absent (l : List Account) (to_ : String) (amount : Nat)
     have hnone : l.find? (fun a => decide (a.account = to_)) = none := by simpa using hn
     rw [count_append_single, count_of_find_none _ _ hnone]
   · rename_i hn
-    exact absurd h hn
+    rw [hn] at h
+    simp at h
 
 /-- The debit map preserves every name count (for ANY queried name — both
 branches of the debit conditional keep the entry's name). -/
@@ -207,18 +208,35 @@ theorem transfer_conserves_general
   have h2 : ¬((lookupBalance accounts from_).isNone = true) := by
     intro his
     unfold transfer at hsucc
-    simp only [] at hsucc
     rw [if_neg h1] at hsucc
-    rw [if_pos his] at hsucc
-    simp at hsucc
+    simp only [] at hsucc
+    cases hf : lookupBalance accounts from_ with
+    | none =>
+      rw [hf] at hsucc
+      simp at hsucc
+    | some b =>
+      have hisn : (lookupBalance accounts from_).isNone = false := by
+        rw [hf]
+        rfl
+      rw [hisn] at his
+      simp at his
   have h3 : ¬((lookupBalance accounts from_).get! < amount) := by
     intro hlt
     unfold transfer at hsucc
-    simp only [] at hsucc
     rw [if_neg h1] at hsucc
-    rw [if_neg h2] at hsucc
-    rw [if_pos hlt] at hsucc
-    simp at hsucc
+    simp only [] at hsucc
+    cases hf : lookupBalance accounts from_ with
+    | none =>
+      rw [hf] at hsucc
+      simp at hsucc
+    | some b =>
+      rw [hf] at hsucc
+      by_cases hcmp : b < amount
+      · simp [hcmp] at hsucc
+      · have hget : (lookupBalance accounts from_).get! = b := by
+          rw [hf]
+          rfl
+        omega
   -- The source exists, so the from-count is exactly 1:
   have hposf : 0 < countName accounts from_ := by
     rcases Nat.eq_zero_or_pos (countName accounts from_) with h0 | h0
@@ -232,39 +250,52 @@ theorem transfer_conserves_general
   -- Reduce the generated guards; only the success branch survives:
   unfold transfer
   simp only []
-  rw [if_neg h1, if_neg h2, if_neg h3]
-  -- The count identity: credited to-count = from-count, by uniqueness:
-  have hd : countName (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to
-      = countName accounts to :=
-    count_map_debit accounts from_ amount to
-  have hcount : countName (applyCredit (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to amount) to
-      = countName accounts from_ := by
-    by_cases hp : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))) = none
-    · have hisn : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))).isNone = true := by
-        simpa using hp
-      rw [credit_count_absent _ _ _ hisn]
-      have hzero : countName accounts to = 0 := by
-        have h0 := count_of_find_none _ _ hp
-        rw [← hd]
-        exact h0
-      omega
-    · have hnotnone : ¬(((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))).isNone = true) := by
-        intro hcon
-        apply hp
-        simpa using hcon
-      rw [credit_count_present _ _ _ hnotnone, hd]
-      have hpost : 0 < countName accounts to := by
-        rcases Nat.eq_zero_or_pos (countName accounts to) with h0 | h0
-        · exfalso
-          have hnone := find_none_of_count_zero accounts to h0
-          have hd0 : countName (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to = 0 := by
-            rw [hd]
-            exact h0
-          have hnone2 := find_none_of_count_zero _ _ hd0
-          exact hp hnone2
-        · exact h0
-      omega
-  -- Accounting closes the conservation:
-  rw [credit_total, hcount, debit_total accounts from_ amount hsuff]
+  rw [if_neg h1]
+  cases hf : lookupBalance accounts from_ with
+  | none =>
+    unfold transfer at hsucc
+    rw [if_neg h1] at hsucc
+    rw [hf] at hsucc
+  | some b =>
+    rw [hf]
+    simp only []
+    have hget : (lookupBalance accounts from_).get! = b := by
+      rw [hf]
+      rfl
+    rw [hget] at h3
+    rw [if_neg h3]
+    -- The count identity: credited to-count = from-count, by uniqueness:
+    have hd : countName (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to
+        = countName accounts to :=
+      count_map_debit accounts from_ amount to
+    have hcount : countName (applyCredit (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to amount) to
+        = countName accounts from_ := by
+      by_cases hp : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))) = none
+      · have hisn : ((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))).isNone = true := by
+          simpa using hp
+        rw [credit_count_absent _ _ _ hisn]
+        have hzero : countName accounts to = 0 := by
+          have h0 := count_of_find_none _ _ hp
+          rw [← hd]
+          exact h0
+        omega
+      · have hnotnone : ¬(((accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)).find? (fun a => decide (a.account = to))).isNone = true) := by
+          intro hcon
+          apply hp
+          simpa using hcon
+        rw [credit_count_present _ _ _ hnotnone, hd]
+        have hpost : 0 < countName accounts to := by
+          rcases Nat.eq_zero_or_pos (countName accounts to) with h0 | h0
+          · exfalso
+            have hnone := find_none_of_count_zero accounts to h0
+            have hd0 : countName (accounts.map (fun a => if a.account = from_ then { account := a.account, balance := a.balance - amount } else a)) to = 0 := by
+              rw [hd]
+              exact h0
+            have hnone2 := find_none_of_count_zero _ _ hd0
+            exact hp hnone2
+          · exact h0
+        omega
+    -- Accounting closes the conservation:
+    rw [credit_total, hcount, debit_total accounts from_ amount hsuff]
 
 #print axioms transfer_conserves_general

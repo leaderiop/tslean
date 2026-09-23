@@ -25,10 +25,10 @@ def lookupBalance (accounts : List Account) (account : String) : Option Nat :=
 
 def applyCredit (accounts : List Account) (account : String) (amount : Nat) : List Account :=
   (let hit := (accounts).find? (fun a => (a.account = account));
-  if hit.isNone then
-  (accounts ++ [{ account := account, balance := amount }])
-else
-  (accounts).map (fun a => (if (a.account = account) then { account := a.account, balance := (a.balance + amount) } else a)))
+  (match hit with
+| none => (accounts ++ [{ account := account, balance := amount }])
+| some hit' =>
+  (accounts).map (fun a => (if (a.account = account) then { account := a.account, balance := (a.balance + amount) } else a))))
 
 -- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)
 def transfer (accounts : List Account) (from_ : String) (to : String) (amount : Nat) : TransferOutcome :=
@@ -36,14 +36,14 @@ def transfer (accounts : List Account) (from_ : String) (to : String) (amount : 
   { _tag := "Failed", accounts := accounts, error := "InvalidAmount" }
 else
   (let source := lookupBalance accounts from_;
-  if source.isNone then
-  { _tag := "Failed", accounts := accounts, error := "InsufficientFunds" }
-else
-  if (source.get! < amount) then
+  (match source with
+| none => { _tag := "Failed", accounts := accounts, error := "InsufficientFunds" }
+| some source' =>
+  if (source' < amount) then
   { _tag := "Failed", accounts := accounts, error := "InsufficientFunds" }
 else
   (let debited := (accounts).map (fun a => (if (a.account = from_) then { account := a.account, balance := (a.balance - amount) } else a));
   (let credited := applyCredit debited to amount;
-  { _tag := "Transferred", accounts := credited, error := "" })))
+  { _tag := "Transferred", accounts := credited, error := "" }))))
 
 end EL.LedgerService

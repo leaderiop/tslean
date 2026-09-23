@@ -124,20 +124,6 @@
             },
             "name": "effect"
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "prop",
-            "obj": {
-              "k": "unwrap",
-              "opt": {
-                "k": "var",
-                "name": "hit"
-              }
-            },
-            "name": "effect"
-          }
         }
       ]
     },

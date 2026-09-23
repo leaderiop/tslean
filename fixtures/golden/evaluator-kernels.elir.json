@@ -417,13 +417,6 @@
             "k": "bool",
             "v": false
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "bool",
-            "v": false
-          }
         }
       ]
     },
@@ -494,13 +487,6 @@
             }
           ],
           "elseStmts": []
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "bool",
-            "v": true
-          }
         },
         {
           "k": "return",

@@ -196,28 +196,6 @@
               }
             ]
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "obj",
-            "fields": [
-              {
-                "name": "user",
-                "value": {
-                  "k": "var",
-                  "name": "user"
-                }
-              },
-              {
-                "name": "permission",
-                "value": {
-                  "k": "var",
-                  "name": "permission"
-                }
-              }
-            ]
-          }
         }
       ]
     }

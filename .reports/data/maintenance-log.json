@@ -128,6 +128,13 @@
    "detail": "ELIR/1 recursion spike: self-recursive corpus functions verified end-to-end through extract/emit — the extractor passes self-calls, and the emitter now annotates self-recursive defs with termination_by <first-param> + decreasing_by all_goals decreasing_tactic. Remaining gap (recorded, not shipped): the guard-narrowing emission (isNone/get! ite) blocks structural-termination inference for tree walks through Option.get! projections — the narrowing->match emission is the named ELIR/1 item; until then the tree-walk corpus stays deferred.",
    "evidence": "spike /tmp (transcript) + emitter hardening in src/emitLean.ts",
    "breakageMinutes": 0
+  },
+  {
+   "date": "2026-09-23",
+   "type": "hardening",
+   "detail": "ELIR/1 recursion refinement: the match-emission (guard-generalized) emits structurally-visible narrowing, but the recursive TREE walk (Option Condition parameter) still fails Lean's below-inference — 'Option Condition does not have a .brecOn recursor' (nested-recursion through Option is not auto-inferred). The recursive corpus section is withdrawn until the below-inference (or the explicit-termination emission) lands; the fixed-shape agreement theorems remain delivered.",
+   "evidence": "spike /tmp (transcript) + CCR-EL-039/040 records",
+   "breakageMinutes": 0
   }
  ]
 }
