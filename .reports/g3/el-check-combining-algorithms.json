@@ -1,0 +1,66 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/combining-algorithms.ts",
+  "generatedNamespace": "EL.CombiningAlgorithms",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/CombiningAlgorithms.lean",
+  "invariants": [
+    {
+      "name": "first_applicable_stops_at_first",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:25"
+    },
+    {
+      "name": "deny_overrides_stops_at_first_deny",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:32"
+    },
+    {
+      "name": "no_applying_rule_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:38"
+    },
+    {
+      "name": "algorithms_distinguish_permit_then_deny",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:48"
+    },
+    {
+      "name": "batch_cons_per_element",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:55"
+    },
+    {
+      "name": "batch_mutation_distinguished",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:65"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

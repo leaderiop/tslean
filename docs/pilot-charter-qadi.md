@@ -58,6 +58,11 @@ scope order. Each carries qadi's own Source/Implication/Enforcement record.
 
 ## 6. Exit alignment (DP-G3, §93)
 
+> **Pack assembled 2026-09-23 (CCR-EL-035):** 9/9 mechanical criteria PASS
+> (.reports/g3/criteria-93.json); DP-P06 maintenance measured (3 timed
+> repairs); DP-P09 strength case doubly evidenced; 93-10/11/12 await the
+> human attestations on .reports/g3/gate-review-record.md.
+
 The pilot closes when: ≥80% of the critical invariants above are covered
 (DP-P04) · proofs complete ≥90% on selected scope · maintenance minutes
 measured over ≥3 real changes (DP-P06) · ≥1 strength-over-testing case

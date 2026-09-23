@@ -1,0 +1,530 @@
+# gate-run.txt — pnpm check — 2026-09-23T20:09:33.502Z
+exit: 0
+
+
+> effect-lean@ check /Users/mohammadalmechkor/Projects/Perso/effect-lean
+> node spec/scripts/check-subset-rules.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-doc-examples.mjs && node spec/scripts/check-ccr.mjs && node --experimental-strip-types src/cli.ts check fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/TransferSafety.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/authorization-service.ts --proof proof/Proof/AuthorizationSafety.lean && $HOME/.elan/bin/lake build EffectLean && node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts --proof proof/Proof/LedgerAccounting.lean --prelude lean/EffectLean/Core.lean && node spec/scripts/check-source-maps.mjs && node spec/scripts/check-ir-doc.mjs && node --experimental-strip-types spec/scripts/extraction-dashboard.ts && node --experimental-strip-types src/cli.ts check fixtures/apps/label-lattice.ts --proof proof/Proof/LabelLattice.lean --prelude lean/EffectLean/Core.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/decisions-fail-closed.ts --proof proof/Proof/DecisionsFailClosed.lean --prelude lean/EffectLean/Core.lean && node --experimental-strip-types src/cli.ts check fixtures/apps/combining-algorithms.ts --proof proof/Proof/CombiningAlgorithms.lean --prelude lean/EffectLean/Core.lean && node spec/scripts/check-contracts.mjs && node --experimental-strip-types spec/scripts/verification-report.ts --validate && pnpm vitest run
+
+check-subset-rules: 43 rules, 24 diagnostics, bidirectional OK
+check-registries: 5 registries OK
+check-links: 83 active links OK
+check-doc-examples: 0 typescript fences OK
+check-ccr: 34 registered, 34 cited, coverage OK
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/payment-service.ts",
+  "generatedNamespace": "EL.PaymentService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PaymentIdempotency.lean",
+  "invariants": [
+    {
+      "name": "no_additional_charge_on_stored_key",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:13"
+    },
+    {
+      "name": "no_additional_charge_on_stored",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:21"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/ledger-service.ts",
+  "generatedNamespace": "EL.LedgerService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/TransferSafety.lean",
+  "invariants": [
+    {
+      "name": "reject_invalid_amount_leaves_accounts",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:12"
+    },
+    {
+      "name": "reject_insufficient_funds_on_empty_ledger",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:19"
+    },
+    {
+      "name": "transfer_conserves_two_account",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:36"
+    },
+    {
+      "name": "transfer_two_rejected",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:56"
+    },
+    {
+      "name": "transfer_two_success",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:67"
+    },
+    {
+      "name": "runTransfers_conserves_total",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/TransferSafety.lean:86"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/authorization-service.ts",
+  "generatedNamespace": "EL.AuthorizationService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/AuthorizationSafety.lean",
+  "invariants": [
+    {
+      "name": "authorize_success_implies_holds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:27"
+    },
+    {
+      "name": "authorize_revoked_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:42"
+    },
+    {
+      "name": "authorize_denial_is_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/AuthorizationSafety.lean:57"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+⚠ [2/4] Replayed EffectLean.Core
+warning: lean/EffectLean/Core.lean:70:12: This simp argument is unused:
+  countPred
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hp] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: lean/EffectLean/Core.lean:71:12: This simp argument is unused:
+  countPred
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hp, ih h]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+info: lean/EffectLean/Core.lean:103:0: 'EffectLean.countPred_append_single' depends on axioms: [propext, Quot.sound]
+info: lean/EffectLean/Core.lean:104:0: 'EffectLean.forall_false_of_findEq_none' depends on axioms: [propext, Quot.sound]
+info: lean/EffectLean/Core.lean:105:0: 'EffectLean.findEq_none_of_forall_false' depends on axioms: [propext, Quot.sound]
+info: lean/EffectLean/Core.lean:106:0: 'EffectLean.countPred_eq_zero_of_findEq_none' depends on axioms: [propext, Quot.sound]
+info: lean/EffectLean/Core.lean:107:0: 'EffectLean.findEq_some_of_countPred_pos' depends on axioms: [propext]
+info: lean/EffectLean/Core.lean:108:0: 'EffectLean.countPred_map' depends on axioms: [propext]
+info: lean/EffectLean/Core.lean:109:0: 'EffectLean.find_eq_none_of_countPred_zero' depends on axioms: [propext]
+Build completed successfully (4 jobs).
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/ledger-service.ts",
+  "generatedNamespace": "EL.LedgerService",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/LedgerAccounting.lean",
+  "invariants": [
+    {
+      "name": "total_append_single",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:36"
+    },
+    {
+      "name": "count_append_single",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:44"
+    },
+    {
+      "name": "countName_eq_countPred",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:57"
+    },
+    {
+      "name": "count_of_find_none",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:63"
+    },
+    {
+      "name": "count_map_credit",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:69"
+    },
+    {
+      "name": "credit_total",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:82"
+    },
+    {
+      "name": "debit_total",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:109"
+    },
+    {
+      "name": "credit_count_present",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:143"
+    },
+    {
+      "name": "credit_count_absent",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:153"
+    },
+    {
+      "name": "count_map_debit",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:166"
+    },
+    {
+      "name": "find_none_of_count_zero",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:176"
+    },
+    {
+      "name": "transfer_conserves_general",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LedgerAccounting.lean:194"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+check-source-maps: 3 maps byte-identical, all proofSpans resolve
+check-ir-doc: 27 node kinds, bidirectional OK
+extraction-dashboard: positive 15/15, negative 19/19 — 0 misfires
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/label-lattice.ts",
+  "generatedNamespace": "EL.LabelLattice",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/LabelLattice.lean",
+  "invariants": [
+    {
+      "name": "qadi_example_denies_both",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:29"
+    },
+    {
+      "name": "scalar_defect_allows_incomparable",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:39"
+    },
+    {
+      "name": "label_dominates_reflexive_concrete",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:46"
+    },
+    {
+      "name": "find_self_some",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:54"
+    },
+    {
+      "name": "find_self_of_covers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:70"
+    },
+    {
+      "name": "covers_refl",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:85"
+    },
+    {
+      "name": "covers_trans",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:95"
+    },
+    {
+      "name": "covers_single_true",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:109"
+    },
+    {
+      "name": "incomparable_denies_both_ways",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:121"
+    },
+    {
+      "name": "label_dominates_reflexive",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:154"
+    },
+    {
+      "name": "equal_labels_dominates_both",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:160"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/decisions-fail-closed.ts",
+  "generatedNamespace": "EL.DecisionsFailClosed",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/DecisionsFailClosed.lean",
+  "invariants": [
+    {
+      "name": "evaluate_denies_unless_admin",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:25"
+    },
+    {
+      "name": "unwired_resolver_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:31"
+    },
+    {
+      "name": "anonymous_default_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:37"
+    },
+    {
+      "name": "outage_fails_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:43"
+    },
+    {
+      "name": "healthy_path_resolves",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:48"
+    },
+    {
+      "name": "fault_is_not_denial",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:56"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/combining-algorithms.ts",
+  "generatedNamespace": "EL.CombiningAlgorithms",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/CombiningAlgorithms.lean",
+  "invariants": [
+    {
+      "name": "first_applicable_stops_at_first",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:25"
+    },
+    {
+      "name": "deny_overrides_stops_at_first_deny",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:32"
+    },
+    {
+      "name": "no_applying_rule_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:38"
+    },
+    {
+      "name": "algorithms_distinguish_permit_then_deny",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:48"
+    },
+    {
+      "name": "batch_cons_per_element",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:55"
+    },
+    {
+      "name": "batch_mutation_distinguished",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/CombiningAlgorithms.lean:65"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
+check-contracts: 1 contracts, citations resolve
+verification-reports: 3 reports generated and validated — OK
+
+ RUN  v5.0.1 /Users/mohammadalmechkor/Projects/Perso/effect-lean
+
+
+ Test Files  4 passed (4)
+      Tests  20 passed | 5 skipped (25)
+   Start at  22:09:32
+   Duration  834ms (import 48%, tests 44%, transform 8%)
+

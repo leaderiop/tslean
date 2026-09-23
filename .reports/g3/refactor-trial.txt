@@ -1,0 +1,8 @@
+TRIAL START: 16:24:04
+--- STEP 1: renamed + goldens regenerated; now run proofs (expect breakage):
+TransferSafety errors: 2
+--- BREAKAGE DETECTED AT +8s
+TransferSafety errors after repair: 0
+LedgerAccounting errors after repair: 0
+--- TRIAL END: 14s total (0 min)
+stale references: 0

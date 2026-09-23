@@ -1,0 +1,101 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/label-lattice.ts",
+  "generatedNamespace": "EL.LabelLattice",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/LabelLattice.lean",
+  "invariants": [
+    {
+      "name": "qadi_example_denies_both",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:29"
+    },
+    {
+      "name": "scalar_defect_allows_incomparable",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:39"
+    },
+    {
+      "name": "label_dominates_reflexive_concrete",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:46"
+    },
+    {
+      "name": "find_self_some",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:54"
+    },
+    {
+      "name": "find_self_of_covers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:70"
+    },
+    {
+      "name": "covers_refl",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:85"
+    },
+    {
+      "name": "covers_trans",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:95"
+    },
+    {
+      "name": "covers_single_true",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/LabelLattice.lean:109"
+    },
+    {
+      "name": "incomparable_denies_both_ways",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:121"
+    },
+    {
+      "name": "label_dominates_reflexive",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:154"
+    },
+    {
+      "name": "equal_labels_dominates_both",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/LabelLattice.lean:160"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-09-23T20:09:24.298Z",
+  "legs": {
+    "payment": {
+      "gate": "pass",
+      "theorems": 2,
+      "allProven": true,
+      "sorryFree": true,
+      "report": ".reports/dpg1/el-check-payment.json"
+    },
+    "ledger-transfer": {
+      "gate": "pass",
+      "theorems": 6,
+      "allProven": true,
+      "sorryFree": true,
+      "report": ".reports/dpg1/el-check-ledger-transfer.json"
+    },
+    "authorization": {
+      "gate": "pass",
+      "theorems": 3,
+      "allProven": true,
+      "sorryFree": true,
+      "report": ".reports/dpg1/el-check-authorization.json"
+    },
+    "ledger-accounting": {
+      "gate": "pass",
+      "theorems": 12,
+      "allProven": true,
+      "sorryFree": true,
+      "report": ".reports/dpg1/el-check-ledger-accounting.json"
+    }
+  },
+  "determinism": {
+    "payment-service": {
+      "elirByteIdentical": true,
+      "leanByteIdentical": true
+    },
+    "ledger-service": {
+      "elirByteIdentical": true,
+      "leanByteIdentical": true
+    },
+    "authorization-service": {
+      "elirByteIdentical": true,
+      "leanByteIdentical": true
+    }
+  },
+  "goldens": {
+    "fixtures/golden/payment-service.elir.json": "05be93fbeb3626d6304b30672c80d3ed01c45f45d835413c7b9f489a7bfaae2d",
+    "fixtures/golden/payment-service.lean": "f42f0d97cd60360111cf77163847db8a7d0853a49fc911df2e6338d483c8b403",
+    "fixtures/golden/ledger-service.elir.json": "eac24b78179dc10db3ffd584409efb0bd4d19f73db64f602334c1bf18d7b5c17",
+    "fixtures/golden/ledger-service.lean": "0d7149740054295fa45381b08d225f06af4e062d6f575867f366db354ade0c4b",
+    "fixtures/golden/authorization-service.elir.json": "4a01ababacc7b1e2ab14c24dae3684c78ab2b56e3990f1c9e64640843bc20f97",
+    "fixtures/golden/authorization-service.lean": "fa9e5eb9e76848e9ae77f7ec1257e011e41ae4c49e8c6bd4b52fb675a8e74ce0"
+  },
+  "toolchain": {
+    "node": "v22.22.0",
+    "typescript": "Version 7.0.2+effect-tsgo.0.45.0",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "go": "go version go1.27.1 darwin/arm64",
+    "effect": "4.0.0-rc.117",
+    "leanToolchainPin": "leanprover/lean4:4.34.0"
+  }
+}

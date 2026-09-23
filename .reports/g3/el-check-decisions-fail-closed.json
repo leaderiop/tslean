@@ -1,0 +1,64 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/decisions-fail-closed.ts",
+  "generatedNamespace": "EL.DecisionsFailClosed",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/DecisionsFailClosed.lean",
+  "invariants": [
+    {
+      "name": "evaluate_denies_unless_admin",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:25"
+    },
+    {
+      "name": "unwired_resolver_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:31"
+    },
+    {
+      "name": "anonymous_default_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:37"
+    },
+    {
+      "name": "outage_fails_typed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:43"
+    },
+    {
+      "name": "healthy_path_resolves",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:48"
+    },
+    {
+      "name": "fault_is_not_denial",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/DecisionsFailClosed.lean:56"
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
