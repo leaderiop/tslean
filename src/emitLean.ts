@@ -58,10 +58,15 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.list, sv)}).find? (fun ${e.param} => ${emitExpr(e.pred, sv)})`
     case "map":
       return `(${emitExpr(e.list, sv)}).map (fun ${e.param} => ${emitExpr(e.body, sv)})`
+    case "filter":
+      return `(${emitExpr(e.list, sv)}).filter (fun ${e.param} => ${emitExpr(e.pred, sv)})`
     case "arr":
       return `[${e.items.map((i) => emitExpr(i, sv)).join(", ")}]`
-    case "spreadConcat":
-      return `(${emitExpr(e.head, sv)} ++ [${e.tail.map((t) => emitExpr(t, sv)).join(", ")}])`
+    case "spreadConcat": {
+      const rest = e.tail.length === 0 ? "" : ` ++ [${e.tail.map((t) => emitExpr(t, sv)).join(", ")}]`
+      const mid = e.spread2 === undefined ? "" : ` ++ ${emitExpr(e.spread2, sv)}`
+      return `(${emitExpr(e.head, sv)}${mid}${rest})`
+    }
     case "obj":
       return `{ ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "objupd":

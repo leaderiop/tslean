@@ -26,6 +26,15 @@ else
 else
   "Incomparable"))
 
+def joinLabel (a : SecLabel) (b : SecLabel) : SecLabel :=
+  (let level := (if (a.level >= b.level) then a.level else b.level);
+  (let extra := (b.compartments).filter (fun c => ((a.compartments).find? (fun o => (o = c)) = none));
+  { level := level, compartments := (a.compartments ++ extra) }))
+
+def meetLabel (a : SecLabel) (b : SecLabel) : SecLabel :=
+  (let level := (if (a.level >= b.level) then b.level else a.level);
+  { level := level, compartments := (a.compartments).filter (fun c => ((b.compartments).find? (fun o => (o = c)) ≠ none)) })
+
 def labelDominates (a : SecLabel) (b : SecLabel) : Bool :=
   ((compareLabels a b = "Equal") ∨ (compareLabels a b = "Dominates"))
 

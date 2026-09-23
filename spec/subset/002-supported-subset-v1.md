@@ -28,7 +28,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-007 | `arr.find((x) => pred)` (single-parameter arrow) | `List.find?` + guard-`match` |
 | SUB-R-008 | `arr.map((a) => expr)` (single-parameter arrow) | `List.map` |
 | SUB-R-009 | local arrow-function calls `f(x, …)` | direct application |
-| SUB-R-010 | `[...xs, a, b]` (spread first, rest plain) | `xs ++ [a, b]` |
+| SUB-R-010 | `[...xs, ...ys, a, b]` (spread(s) first, rest plain; max 2 spreads — CCR-EL-037) | `xs ++ ys ++ [a, b]` |
 | SUB-R-011 | object literals: `name: value` and `{ shorthand }` | record constructors |
 | SUB-R-012 | object spread update `{ ...base, field: value }` (spread first) | `{ base with field := value }` |
 | SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
@@ -37,6 +37,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-016 | `x.length`, template strings with interpolants | `.length` / `++` with `toString` |
 | SUB-R-017 | `if (v === undefined) { return … }` narrowing; subsequent reads of `v` | total guard-`match` (or `ite`), Some-narrowed continuation, never `Option.get!` without a guard |
 | SUB-R-019 | expression-bodied arrows \`=> expr\` | the body IS the returned expression — validated against R-1/R-2 like any expression |
+| SUB-R-020 | `arr.filter((x) => pred)` (single-parameter arrow) | `List.filter` (CCR-EL-037 — demanded by INV-QD-023's meet/intersection) |
 | SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated |
 
 ## R-2 Rejected forms (each = a typed source-level diagnostic; fail-closed, never a silent model)
@@ -50,7 +51,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-103 | E013 | non-string literal types |
 | SUB-R-104 | E014 | unrecognised type nodes |
 | SUB-R-105 | E019 | property access without a name |
-| SUB-R-106 | E020 | any method call except `.find`/`.map` with a single-parameter arrow; malformed arrow callbacks |
+| SUB-R-106 | E020 | any method call except `.find`/`.map`/`.filter` with a single-parameter arrow; malformed arrow callbacks |
 | SUB-R-107 | E021 | calls to anything but local function names |
 | SUB-R-108 | E022 | more than one spread in one array literal; non-initial spreads |
 | SUB-R-109 | E023 | object literals with unsupported member forms |

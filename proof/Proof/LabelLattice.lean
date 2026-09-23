@@ -179,3 +179,233 @@ end Symbolic
 #print axioms incomparable_denies_both_ways
 #print axioms label_dominates_reflexive
 #print axioms equal_labels_dominates_both
+
+section Lattice
+
+/- INV-QD-019/023 helpers — all built on the Core find?/none web. -/
+
+/-- A name absent from the list finds nothing. -/
+theorem find_eq_none_of_not_mem (a : List String) (c : String) (h : c ∉ a) :
+    a.find? (fun o => decide (o = c)) = none :=
+  EffectLean.findEq_none_of_forall_false a _ (fun x hx => by
+    by_cases hxc : x = c
+    · subst hxc; exact absurd hx h
+    · simpa [hxc] using rfl)
+
+/-- Membership from a non-none equality lookup. -/
+theorem mem_of_find_ne_none {a : List String} {c : String}
+    (h : (a.find? (fun o => decide (o = c))) ≠ none) : c ∈ a := by
+  cases hf : a.find? (fun o => decide (o = c)) with
+  | none => exact absurd hf h
+  | some z =>
+    have hz : z = c := by simpa using List.find?_some hf
+    have : z ∈ a := List.mem_of_find?_eq_some hf
+    rw [hz] at this
+    exact this
+
+/-- A list covers its own filter: the filter only removes elements. -/
+theorem covers_filter_self (a : List String) (p : String → Bool) :
+    covers a (a.filter p) = true := by
+  have h : (a.filter p).find? (fun c => decide (a.find? (fun o => decide (o = c)) = none)) = none := by
+    apply EffectLean.findEq_none_of_forall_false
+    intro c hc
+    have hc' : c ∈ a := (List.mem_filter.mp hc).1
+    simp [find_self_some a c hc']
+  unfold covers
+  rw [h]
+  rfl
+
+/-- A list covers the left summand of an append. -/
+theorem covers_append_left (a b : List String) : covers (a ++ b) a = true := by
+  have h : a.find? (fun c => decide ((a ++ b).find? (fun o => decide (o = c)) = none)) = none := by
+    apply EffectLean.findEq_none_of_forall_false
+    intro c hc
+    have hmem : c ∈ a ++ b := List.mem_append.mpr (Or.inl hc)
+    simp [find_self_some (a ++ b) c hmem]
+  unfold covers
+  rw [h]
+  rfl
+
+/-- Dominance composes from its two covers/level halves. -/
+theorem label_dominates_of (a b : SecLabel) (hlev : a.level >= b.level)
+    (hcov : covers a.compartments b.compartments = true) :
+    labelDominates a b = true := by
+  unfold labelDominates compareLabels
+  simp [hlev, hcov]
+
+/-- INV-QD-019 inversion: dominance yields its covers and level halves. -/
+theorem covers_of_labelDominates (a b : SecLabel) (h : labelDominates a b = true) :
+    covers a.compartments b.compartments = true ∧ a.level >= b.level := by
+  by_cases hab : covers a.compartments b.compartments = true
+  · refine ⟨hab, ?_⟩
+    by_cases hlev : a.level >= b.level
+    · exact hlev
+    · by_cases hbA : b.level >= a.level ∧ covers b.compartments a.compartments = true
+      · simp [labelDominates, compareLabels, hlev, hab, hbA] at h
+      · simp [labelDominates, compareLabels, hlev, hab, hbA] at h
+  · by_cases hbA : b.level >= a.level ∧ covers b.compartments a.compartments = true
+    · simp [labelDominates, compareLabels, hab, hbA] at h
+    · simp [labelDominates, compareLabels, hab, hbA] at h
+
+/-- A union list covers its right summand (the filter keeps exactly the
+elements of `b` that `a` lacks). -/
+theorem covers_union_right (a b : List String) :
+    covers (a ++ (b.filter (fun c => a.find? (fun o => decide (o = c)) = none))) b = true := by
+  have h : b.find?
+      (fun c => decide ((a ++ (b.filter (fun c => a.find? (fun o => decide (o = c)) = none))).find? (fun o => decide (o = c)) = none)) = none := by
+    apply EffectLean.findEq_none_of_forall_false
+    intro c hc
+    by_cases hca : c ∈ a
+    · have hmem : c ∈ a ++ (b.filter (fun c => a.find? (fun o => decide (o = c)) = none)) :=
+        List.mem_append.mpr (Or.inl hca)
+      rw [find_self_some _ c hmem]
+      rfl
+    · have h1 : a.find? (fun o => decide (o = c)) = none :=
+        find_eq_none_of_not_mem a c (fun hx => hca hx)
+      have hmem : c ∈ a ++ (b.filter (fun c => a.find? (fun o => decide (o = c)) = none)) :=
+        List.mem_append.mpr (Or.inr (List.mem_filter.mpr ⟨hc, decide_eq_true h1⟩))
+      rw [find_self_some _ c hmem]
+      rfl
+  unfold covers
+  rw [h]
+  rfl
+
+/-- A list covers its own membership-filter (every kept element is a member). -/
+theorem covers_filter_of (a b : List String) :
+    covers b (a.filter (fun c => (b.find? (fun o => decide (o = c))) ≠ none)) = true := by
+  have h : (a.filter (fun c => (b.find? (fun o => decide (o = c))) ≠ none)).find?
+      (fun c => decide (b.find? (fun o => decide (o = c)) = none)) = none := by
+    apply EffectLean.findEq_none_of_forall_false
+    intro c hc
+    by_cases hcb : c ∈ b
+    · rw [find_self_some b c hcb]
+      rfl
+    · exfalso
+      have hp := (List.mem_filter.mp hc).2
+      rw [find_eq_none_of_not_mem b c hcb] at hp
+      exact absurd hp (by decide)
+  unfold covers
+  rw [h]
+  rfl
+
+/-- INV-QD-023, the bound laws: the join dominates both operands; both
+operands dominate the meet — symbolic labels. -/
+theorem join_upper_bound (a b : SecLabel) :
+    labelDominates (joinLabel a b) a = true ∧ labelDominates (joinLabel a b) b = true := by
+  by_cases h : a.level >= b.level
+  · have h1 : (joinLabel a b).level = a.level := by simp [joinLabel, h]
+    have hcovA : covers (joinLabel a b).compartments a.compartments = true := by
+      simp only [joinLabel]; exact covers_append_left _ _
+    have hcovB : covers (joinLabel a b).compartments b.compartments = true := by
+      simp only [joinLabel]; exact covers_union_right _ _
+    exact ⟨label_dominates_of _ _ (by omega) hcovA, label_dominates_of _ _ (by omega) hcovB⟩
+  · have h1 : (joinLabel a b).level = b.level := by simp [joinLabel, h]
+    have hcovA : covers (joinLabel a b).compartments a.compartments = true := by
+      simp only [joinLabel]; exact covers_append_left _ _
+    have hcovB : covers (joinLabel a b).compartments b.compartments = true := by
+      simp only [joinLabel]; exact covers_union_right _ _
+    exact ⟨label_dominates_of _ _ (by omega) hcovA, label_dominates_of _ _ (by omega) hcovB⟩
+
+theorem meet_lower_bound (a b : SecLabel) :
+    labelDominates a (meetLabel a b) = true ∧ labelDominates b (meetLabel a b) = true := by
+  have hcovA : covers a.compartments (meetLabel a b).compartments = true := by
+    simp only [meetLabel]; exact covers_filter_self _ _
+  have hcovB : covers b.compartments (meetLabel a b).compartments = true := by
+    simp only [meetLabel]; exact covers_filter_of _ _
+  refine ⟨label_dominates_of _ _ ?levA hcovA, label_dominates_of _ _ ?levB hcovB⟩
+  case levA =>
+    by_cases h : a.level >= b.level
+    · have h1 : (meetLabel a b).level = b.level := by simp [meetLabel, h]
+      omega
+    · have h1 : (meetLabel a b).level = a.level := by simp [meetLabel, h]
+      omega
+  case levB =>
+    by_cases h : a.level >= b.level
+    · have h1 : (meetLabel a b).level = b.level := by simp [meetLabel, h]
+      omega
+    · have h1 : (meetLabel a b).level = a.level := by simp [meetLabel, h]
+      omega
+/-- INV-QD-023, absorption — the laws that distinguish a lattice from any two
+functions that happen to return bounds, stated in the order the invariant
+cares about: re-joining the meet changes nothing that any dominance test can
+observe (mutual dominance with `a`). -/
+theorem join_meet_absorption (a b : SecLabel) :
+    labelDominates (joinLabel a (meetLabel a b)) a = true
+      ∧ labelDominates a (joinLabel a (meetLabel a b)) = true := by
+  have hcomp : (joinLabel a (meetLabel a b)).compartments = a.compartments := by
+    simp only [joinLabel, meetLabel]
+    rw [List.filter_eq_nil_iff.mpr ?_, List.append_nil]
+    intro c hc
+    have hc' : c ∈ a.compartments := (List.mem_filter.mp hc).1
+    simp [find_self_some a.compartments c hc']
+  by_cases h : a.level >= b.level
+  · have hm : (meetLabel a b).level = b.level := by simp [meetLabel, h]
+    have hj : (joinLabel a (meetLabel a b)).level = a.level := by simp [joinLabel, hm, h]
+    exact ⟨label_dominates_of _ _ (by omega) (by rw [hcomp]; exact covers_refl a.compartments),
+           label_dominates_of _ _ (by omega) (by rw [hcomp]; exact covers_refl a.compartments)⟩
+  · have hm : (meetLabel a b).level = a.level := by simp [meetLabel, h]
+    have hj : (joinLabel a (meetLabel a b)).level = a.level := by simp [joinLabel, hm, h]
+    exact ⟨label_dominates_of _ _ (by omega) (by rw [hcomp]; exact covers_refl a.compartments),
+           label_dominates_of _ _ (by omega) (by rw [hcomp]; exact covers_refl a.compartments)⟩
+
+/-- INV-QD-019, transitivity: dominance composes — the Bell–LaPadula flow
+property (read source, write sink, sink dominates source) is a consequence. -/
+theorem label_dominates_transitive (a b c : SecLabel)
+    (hab : labelDominates a b = true) (hbc : labelDominates b c = true) :
+    labelDominates a c = true := by
+  obtain ⟨habc, hlevab⟩ := covers_of_labelDominates a b hab
+  obtain ⟨hbcc, hlevbc⟩ := covers_of_labelDominates b c hbc
+  exact label_dominates_of a c (Nat.le_trans hlevbc hlevab)
+    (covers_trans a.compartments b.compartments c.compartments habc hbcc)
+
+/-- INV-QD-019, antisymmetry as the implication (qadi's own enforcement form):
+mutual dominance forces equal levels — and mutual covers, stated directly. -/
+theorem mutual_dominance_forces_equal_level (a b : SecLabel)
+    (hab : labelDominates a b = true) (hba : labelDominates b a = true) :
+    a.level = b.level := by
+  obtain ⟨_, hlevab⟩ := covers_of_labelDominates a b hab
+  obtain ⟨_, hlevba⟩ := covers_of_labelDominates b a hba
+  omega
+
+theorem mutual_dominance_forces_mutual_covers (a b : SecLabel)
+    (hab : labelDominates a b = true) (hba : labelDominates b a = true) :
+    covers a.compartments b.compartments = true ∧ covers b.compartments a.compartments = true :=
+  ⟨(covers_of_labelDominates a b hab).1, (covers_of_labelDominates b a hba).1⟩
+
+/-- The under-classification hazard (INV-QD-023's security reason): the
+"higher level, carry ITS compartments" join is DOMINATED by the correct one. -/
+def mistakenJoin (a b : SecLabel) : SecLabel :=
+  { level := if a.level >= b.level then a.level else b.level, compartments := b.compartments }
+
+theorem under_classifies_hazard (a b : SecLabel) :
+    labelDominates (joinLabel a b) (mistakenJoin a b) = true := by
+  apply label_dominates_of
+  · unfold mistakenJoin joinLabel
+    by_cases h : a.level >= b.level
+    · simp [h]
+    · simp [h, Nat.le_refl]
+  · simp only [joinLabel]
+    exact covers_union_right _ _
+
+/-- And the domination is strict on a witness: (2,[A]) joined with (1,[B]) is
+(2,[A,B]); the mistaken join is (2,[B]), which dominates it back NOT — a
+reader cleared for [B] alone would read [A,B] material under the mistake. -/
+def witnessA : SecLabel := { level := 2, compartments := ["A"] }
+def witnessB : SecLabel := { level := 1, compartments := ["B"] }
+
+theorem mistaken_is_strict_witness :
+    labelDominates (joinLabel witnessA witnessB) (mistakenJoin witnessA witnessB) = true
+      ∧ labelDominates (mistakenJoin witnessA witnessB) (joinLabel witnessA witnessB) = false := by
+  constructor
+  · exact under_classifies_hazard witnessA witnessB
+  · unfold mistakenJoin joinLabel witnessA witnessB
+    decide
+
+end Lattice
+
+#print axioms find_eq_none_of_not_mem
+#print axioms mem_of_find_ne_none
+#print axioms covers_filter_self
+#print axioms covers_append_left
+#print axioms label_dominates_of
+#print axioms covers_of_labelDominates

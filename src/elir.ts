@@ -27,8 +27,9 @@ export type ElirExpr =
   | { k: "call"; fn: string; args: ElirExpr[] }
   | { k: "find"; list: ElirExpr; param: string; pred: ElirExpr }
   | { k: "map"; list: ElirExpr; param: string; body: ElirExpr }
+  | { k: "filter"; list: ElirExpr; param: string; pred: ElirExpr }
   | { k: "arr"; items: ElirExpr[] }
-  | { k: "spreadConcat"; head: ElirExpr; tail: ElirExpr[] }
+  | { k: "spreadConcat"; head: ElirExpr; tail: ElirExpr[]; spread2?: ElirExpr }
   | { k: "obj"; fields: Array<{ name: string; value: ElirExpr }> }
   | { k: "objupd"; base: ElirExpr; fields: Array<{ name: string; value: ElirExpr }> }
   | { k: "binop"; op: Binop; l: ElirExpr; r: ElirExpr }

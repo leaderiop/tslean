@@ -44,6 +44,31 @@ export const compareLabels = (a: SecLabel, b: SecLabel): LabelOrdering => {
   return "Incomparable"
 }
 
+/**
+ * INV-QD-023 — the least upper bound: the label of something derived from
+ * both. Maximum level, union of compartments. The corpus form does not
+ * deduplicate (no Set in the dialect); the lattice laws are covers-based and
+ * insensitive to duplicates, and the differential harness compares through
+ * the order (compareLabels is covers-based), where the two representations
+ * agree by construction. The natural mistake — higher level, carry ITS
+ * compartments — under-classifies; under_classifies_hazard pins it.
+ */
+export const joinLabel = (a: SecLabel, b: SecLabel): SecLabel => {
+  const level = a.level >= b.level ? a.level : b.level
+  const extra = b.compartments.filter((c) => a.compartments.find((o) => o === c) === undefined)
+  return { level, compartments: [...a.compartments, ...extra] }
+}
+
+/**
+ * INV-QD-023 — the greatest lower bound: minimum level, intersection of
+ * compartments. Over-restriction fails visibly as a refusal (the dual hazard
+ * is under-classification, join's side).
+ */
+export const meetLabel = (a: SecLabel, b: SecLabel): SecLabel => {
+  const level = a.level >= b.level ? b.level : a.level
+  return { level, compartments: a.compartments.filter((c) => b.compartments.find((o) => o === c) !== undefined) }
+}
+
 /** `a` dominates `b` — at least as high, at least as broad. */
 export const labelDominates = (a: SecLabel, b: SecLabel): boolean =>
   compareLabels(a, b) === "Equal" || compareLabels(a, b) === "Dominates"

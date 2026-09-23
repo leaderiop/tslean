@@ -459,6 +459,286 @@
       ]
     },
     {
+      "name": "joinLabel",
+      "params": [
+        {
+          "name": "a",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "SecLabel"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "level",
+          "init": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": ">=",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "name": "level"
+              },
+              "r": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "b"
+                },
+                "name": "level"
+              }
+            },
+            "then": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "a"
+              },
+              "name": "level"
+            },
+            "else": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "b"
+              },
+              "name": "level"
+            }
+          }
+        },
+        {
+          "k": "let",
+          "name": "extra",
+          "init": {
+            "k": "filter",
+            "list": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "b"
+              },
+              "name": "compartments"
+            },
+            "param": "c",
+            "pred": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "find",
+                "list": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "a"
+                  },
+                  "name": "compartments"
+                },
+                "param": "o",
+                "pred": {
+                  "k": "binop",
+                  "op": "===",
+                  "l": {
+                    "k": "var",
+                    "name": "o"
+                  },
+                  "r": {
+                    "k": "var",
+                    "name": "c"
+                  }
+                }
+              },
+              "r": {
+                "k": "none"
+              }
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "k": "var",
+                  "name": "level"
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "k": "spreadConcat",
+                  "head": {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "a"
+                    },
+                    "name": "compartments"
+                  },
+                  "spread2": {
+                    "k": "var",
+                    "name": "extra"
+                  },
+                  "tail": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "meetLabel",
+      "params": [
+        {
+          "name": "a",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "k": "name",
+            "name": "SecLabel"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "SecLabel"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "level",
+          "init": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": ">=",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "a"
+                },
+                "name": "level"
+              },
+              "r": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "b"
+                },
+                "name": "level"
+              }
+            },
+            "then": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "b"
+              },
+              "name": "level"
+            },
+            "else": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "a"
+              },
+              "name": "level"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "k": "var",
+                  "name": "level"
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "k": "filter",
+                  "list": {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "a"
+                    },
+                    "name": "compartments"
+                  },
+                  "param": "c",
+                  "pred": {
+                    "k": "binop",
+                    "op": "!==",
+                    "l": {
+                      "k": "find",
+                      "list": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "b"
+                        },
+                        "name": "compartments"
+                      },
+                      "param": "o",
+                      "pred": {
+                        "k": "binop",
+                        "op": "===",
+                        "l": {
+                          "k": "var",
+                          "name": "o"
+                        },
+                        "r": {
+                          "k": "var",
+                          "name": "c"
+                        }
+                      }
+                    },
+                    "r": {
+                      "k": "none"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "labelDominates",
       "params": [
         {

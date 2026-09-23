@@ -146,7 +146,7 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         const arrow = children[1]
         const methodName = methodNode?.text ?? ""
         if (
-          (methodName === "find" || methodName === "map") &&
+          (methodName === "find" || methodName === "map" || methodName === "filter") &&
           arrow !== undefined &&
           arrow.kind === "ArrowFunction" &&
           kids(arrow).filter((p) => p.kind === "Parameter").length === 1
@@ -158,9 +158,10 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             fail(ctx, arrow, "E020", "malformed arrow callback")
           }
           if (methodName === "find") return { k: "find", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          if (methodName === "filter") return { k: "filter", list, param: paramName, pred: expr(bodyExpr, ctx) }
           return { k: "map", list, param: paramName, body: expr(bodyExpr, ctx) }
         }
-        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map with a single-parameter arrow)`)
+        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter with a single-parameter arrow)`)
       }
       if (callee.kind === "Identifier") {
         return { k: "call", fn: callee.text ?? "", args: children.slice(1).map((a) => expr(a, ctx)) }
@@ -171,10 +172,18 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       const children = kids(node)
       const first = children[0]
       if (first !== undefined && first.kind === "SpreadElement") {
+        const spreads = children.filter((e) => e.kind === "SpreadElement")
+        if (spreads.length > 2) fail(ctx, children[2], "E022", "multiple spreads in one literal (max 2)")
+        const spread2Node = spreads[1]
+        const spread2 = spread2Node === undefined ? undefined : expr(kids(spread2Node)[0], ctx)
         return {
           k: "spreadConcat",
           head: expr(kids(first)[0], ctx),
-          tail: children.slice(1).map((e) => (e.kind === "SpreadElement" ? fail(ctx, e, "E022", "multiple spreads in one literal") : expr(e, ctx))),
+          spread2,
+          tail: children
+            .slice(1)
+            .filter((e) => e.kind !== "SpreadElement")
+            .map((e) => expr(e, ctx)),
         }
       }
       return { k: "arr", items: children.map((e) => expr(e, ctx)) }

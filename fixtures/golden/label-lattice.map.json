@@ -26,11 +26,23 @@
       "endLine": 47,
       "endCol": 4
     },
+    "joinLabel": {
+      "startLine": 56,
+      "startCol": 13,
+      "endLine": 63,
+      "endCol": 6
+    },
+    "meetLabel": {
+      "startLine": 67,
+      "startCol": 15,
+      "endLine": 72,
+      "endCol": 12
+    },
     "labelDominates": {
-      "startLine": 48,
-      "startCol": 9,
-      "endLine": 50,
-      "endCol": 7
+      "startLine": 73,
+      "startCol": 17,
+      "endLine": 75,
+      "endCol": 15
     }
   }
 }

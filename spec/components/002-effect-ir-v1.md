@@ -62,6 +62,7 @@ document is the format specification for `elir/0`; the type unions in
 | `call` | local `f(args)`, `toString(x)` | application |
 | `find` | `xs.find(p => pred)` | `List.find?` |
 | `map` | `xs.map(a => body)` | `List.map` |
+| `filter` | `xs.filter(p => pred)` | `List.filter` |
 | `arr` | `[a, b]` | list literal |
 | `spreadConcat` | `[...xs, a]` | `xs ++ [a]` |
 | `obj` | `{ f: v, shorthand }` | record literal |
