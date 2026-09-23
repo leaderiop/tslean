@@ -4,8 +4,8 @@
 >
 > | Property       | Value |
 > | -------------- | ----- |
-> | Revision       | 1.2 |
-> | Change History | 1.2 (2026-09-22): Corpus apps rewritten in the extraction dialect (Effect.gen, MOD-EL-001); payment ELIR + Lean goldens registered; ledger ELIR golden registered (Lean emission deferred, DP-1) (CCR-EL-003).<br>1.1 (2026-09-22): First fixtures registered — reference apps and the shared world for the executed BDD subset (CCR-EL-002).<br>1.0 (2026-09-22): Layout created; zero fixtures (DP-0). |
+> | Revision       | 1.3 |
+> | Change History | 1.3 (2026-09-22): CCR-EL-008 — Use Case C corpus born (authorization-service app + ELIR/Lean goldens + AuthorizationSafety proofs); E-channel (Effect.fail → Except.error) lifted into the dialect; SharedWorld extended with the authorization domain; registry gap closed (ledger Lean golden registered).<br>1.2 (2026-09-22): Corpus apps rewritten in the extraction dialect (Effect.gen, MOD-EL-001); payment ELIR + Lean goldens registered; ledger ELIR golden registered (Lean emission deferred, DP-1) (CCR-EL-003).<br>1.1 (2026-09-22): First fixtures registered — reference apps and the shared world for the executed BDD subset (CCR-EL-002).<br>1.0 (2026-09-22): Layout created; zero fixtures (DP-0). |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 
@@ -28,8 +28,12 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 | --- | --- | --- | --- | --- |
 | `apps/payment-service.ts` | app | BDD-S01, BDD-S02 (REQ-EL-001) | no clock; receipts sequential `R-NNN`; pure state transition | planned |
 | `apps/ledger-service.ts` | app | BDD-S06, BDD-S08 (REQ-EL-002) | pure transitions; typed errors as values, never thrown | planned |
-| `../features/step-definitions/SharedWorld.ts` (+ `SharedWorldLive.ts`) | world | REQ-EL-001, REQ-EL-002 | fresh `Ref` per scenario via `WorldLive`; no `Date.now` | planned |
+| `../features/step-definitions/SharedWorld.ts` (+ `SharedWorldLive.ts`) | world | REQ-EL-001, REQ-EL-002, REQ-EL-003 | fresh `Ref` per scenario via `WorldLive`; no `Date.now` | planned |
 | `golden/payment-service.elir.json` | golden | BDD-S23-class (REQ-EL-001) | ELIR elir/0; byte-identical re-extraction verified | planned |
 | `golden/payment-service.lean` | golden | REQ-EL-001 | emitted Lean; input to `effect-lean check` | planned |
 | `golden/ledger-service.elir.json` | golden | BDD-S06/S08-class (REQ-EL-002) | ELIR elir/0; deterministic | planned |
+| `golden/ledger-service.lean` | golden | REQ-EL-002 | emitted Lean; input to `effect-lean check` (DoD 7); registered late — gap closed at CCR-EL-008 | planned |
+| `apps/authorization-service.ts` | app | BDD-S10, BDD-S11, BDD-S12, BDD-S13 (REQ-EL-003) | pure transitions; E channel exercised via `Effect.fail` — typed, never thrown | planned |
+| `golden/authorization-service.elir.json` | golden | BDD-S10..S13-class (REQ-EL-003) | ELIR elir/0; byte-identical re-extraction verified | planned |
+| `golden/authorization-service.lean` | golden | REQ-EL-003 | emitted Lean; input to `effect-lean check` (DoD 8) | planned |
 The `apps/` entries are the seed of the Phase-0 extraction corpus: their Effect-program form is what `effect-lean extract` will consume; today they carry the reference semantics the BDD scenarios assert.

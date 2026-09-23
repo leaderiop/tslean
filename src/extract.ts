@@ -86,8 +86,9 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
         ? kids(typeNameNode).map((p) => p.text ?? "").join(".")
         : typeNameNode.text ?? ""
       const args = kids(node).slice(1)
-      if (name === "Effect.Effect" && args.length === 1) {
-        return typeOf(args[0], ctx) // effect wrapper erased (MOD-EL-001)
+      if (name === "Effect.Effect" && (args.length === 1 || args.length === 2)) {
+        if (args.length === 1) return typeOf(args[0], ctx) // effect wrapper erased (MOD-EL-001)
+        return { k: "result", ok: typeOf(args[0], ctx), err: typeOf(args[1], ctx) } // E channel kept as a value (CCR-EL-008)
       }
       if ((name === "ReadonlyArray" || name === "Array") && args.length === 1) {
         return { k: "arr", t: typeOf(args[0], ctx) }
@@ -362,7 +363,23 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: string | undefined, ctx: C
       continue
     }
     if (node.kind === "ReturnStatement") {
-      out.push({ k: "return", expr: narrowedExpr(expr(kids(node)[0], ctx), narrowed) })
+      const ret = kids(node)[0]
+      if (ret !== undefined && ret.kind === "YieldExpression") {
+        const call = kids(ret).find((c) => c.kind === "CallExpression")
+        const callee = call === undefined ? undefined : kids(call)[0]
+        const calleeName =
+          callee === undefined || callee.kind !== "PropertyAccessExpression"
+            ? ""
+            : kids(callee).map((p) => p.text ?? "").join(".")
+        if (call === undefined || calleeName !== "Effect.fail") {
+          fail(ctx, ret, "E035", 'only `return yield* Effect.fail(expr)` is supported in the v0 dialect')
+        }
+        const arg = kids(call!).slice(1)[0]
+        if (arg === undefined) fail(ctx, call!, "E035", "Effect.fail without an error value")
+        out.push({ k: "return", expr: { k: "fail", err: expr(arg, ctx) } })
+        continue
+      }
+      out.push({ k: "return", expr: narrowedExpr(expr(ret, ctx), narrowed) })
       continue
     }
     fail(ctx, node, "E033", `statement kind "${node.kind}" is not in the v0 dialect`)
@@ -448,6 +465,8 @@ export function extractModule(fixturePath: string): ElirModule {
       if (typeNode.kind === "ArrayType") {
         aliases.push({ name: nameNode.text ?? "", target: { k: "arr", t: typeOf(kids(typeNode)[0], ctx) } })
       } else if (typeNode.kind === "UnionType") {
+        aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+      } else if (typeNode.kind === "LiteralType" && firstOfKind(typeNode, "StringLiteral") !== undefined) {
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
       } else {
         ifaces.push({ name: nameNode.text ?? "", fields: [] })

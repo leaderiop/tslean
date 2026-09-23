@@ -34,6 +34,8 @@ export function emitType(t: ElirType, aliases: Record<string, ElirType> = {}): s
       return `Option ${atomic(emitType(t.t, aliases))}`
     case "arr":
       return `List ${atomic(emitType(t.t, aliases))}`
+    case "result":
+      return `Except ${atomic(emitType(t.err, aliases))} ${atomic(emitType(t.ok, aliases))}`
   }
 }
 
@@ -84,11 +86,15 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `Option.map (fun ${e.param} => ${emitExpr(e.body, sv)}) ${atomic(emitExpr(e.opt, sv))}`
     case "concatStr":
       return e.parts.map((p) => atomic(emitExpr(p, sv))).join(" ++ ")
+    case "fail":
+      return `Except.error ${atomic(emitExpr(e.err, sv))}`
   }
 }
 
-/** The `if (v === undefined) return none` guard idiom: then-branch is exactly
- * one bare-none return, no else. Everything after is Some-narrowed. */
+/** The `if (v === undefined) return <short-circuit>` guard idiom: then-branch
+ * is exactly one return (bare none, or the E-channel fail), no else.
+ * Everything after is Some-narrowed. The match renders total by construction,
+ * no Option.get!. */
 function isNoneGuard(stmt: ElirStmt): string | undefined {
   if (
     stmt.k === "if" &&
@@ -98,35 +104,37 @@ function isNoneGuard(stmt: ElirStmt): string | undefined {
     stmt.branches[0].cond.opt.k === "var" &&
     stmt.branches[0].stmts.length === 1 &&
     stmt.branches[0].stmts[0].k === "return" &&
-    stmt.branches[0].stmts[0].expr.k === "none"
+    (stmt.branches[0].stmts[0].expr.k === "none" || stmt.branches[0].stmts[0].expr.k === "fail")
   ) {
     return stmt.branches[0].cond.opt.name
   }
   return undefined
 }
 
-function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number): string {
+function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, res: boolean): string {
   const s = stmts[index]
   if (s === undefined) return `()` // unreachable in the v0 dialect: every path returns
   if (s.k === "if") {
     const guardVar = isNoneGuard(s)
     if (guardVar !== undefined) {
       const bound = `${guardVar}'`
-      const rest = emitStmts(stmts, { ...sv, [guardVar]: bound }, index + 1)
-      return `(match ${emitExpr({ k: "var", name: guardVar }, sv)} with\n| none => none\n| some ${bound} =>\n  ${rest})`
+      const guardTerm = emitStmts(s.branches[0].stmts, sv, 0, res)
+      const rest = emitStmts(stmts, { ...sv, [guardVar]: bound }, index + 1, res)
+      return `(match ${emitExpr({ k: "var", name: guardVar }, sv)} with\n| none => ${guardTerm}\n| some ${bound} =>\n  ${rest})`
     }
   }
   switch (s.k) {
     case "return":
+      if (res && s.expr.k !== "fail") return `Except.ok ${atomic(emitExpr(s.expr, sv))}`
       return emitExpr(s.expr, sv)
     case "let":
-      return `(let ${s.name} := ${emitExpr(s.init, sv)};\n  ${emitStmts(stmts, sv, index + 1)})`
+      return `(let ${s.name} := ${emitExpr(s.init, sv)};\n  ${emitStmts(stmts, sv, index + 1, res)})`
     case "if": {
-      const elseTerm = s.elseStmts.length > 0 ? emitStmts(s.elseStmts, sv, 0) : emitStmts(stmts, sv, index + 1)
+      const elseTerm = s.elseStmts.length > 0 ? emitStmts(s.elseStmts, sv, 0, res) : emitStmts(stmts, sv, index + 1, res)
       let term = elseTerm
       for (let i = s.branches.length - 1; i >= 0; i--) {
         const b = s.branches[i]
-        term = `if ${emitExpr(b.cond, sv)} then\n  ${emitStmts(b.stmts, sv, 0)}\nelse\n  ${term}`
+        term = `if ${emitExpr(b.cond, sv)} then\n  ${emitStmts(b.stmts, sv, 0, res)}\nelse\n  ${term}`
       }
       return term
     }
@@ -157,8 +165,9 @@ export function emitModule(m: ElirModule): string {
   }
   for (const fn of m.fns) {
     if (fn.effect) out.push(`-- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)`)
+    const res = fn.ret.k === "result"
     out.push(`def ${leanId(fn.name)} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`)
-    out.push(`  ${emitStmts(fn.body, {}, 0)}`)
+    out.push(`  ${emitStmts(fn.body, {}, 0, res)}`)
     out.push("")
   }
   out.push(`end ${ns}`)

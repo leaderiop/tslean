@@ -14,7 +14,8 @@ export type ElirType =
   | { k: "name"; name: string } // String | Nat | Bool | user interface
   | { k: "opt"; t: ElirType } // T | undefined
   | { k: "arr"; t: ElirType } // ReadonlyArray<T>
-
+  // Effect.Effect<A, E> — the E channel kept as a value (Lean: Except E A).
+  | { k: "result"; ok: ElirType; err: ElirType }
 export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&"
 
 export type ElirExpr =
@@ -40,6 +41,8 @@ export type ElirExpr =
   /** `v !== undefined ? body : undefined` on an Option (Lean: opt.map). */
   | { k: "optmap"; opt: ElirExpr; param: string; body: ElirExpr }
   | { k: "concatStr"; parts: ElirExpr[] }
+  /** `return yield* Effect.fail(e)` inside a gen body (Lean: Except.error e). */
+  | { k: "fail"; err: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

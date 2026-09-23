@@ -17,6 +17,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import { initialPaymentState, type Accounts, type PaymentState } from "../../fixtures/apps/payment-service.ts"
+import { type Grants } from "../../fixtures/apps/authorization-service.ts"
 
 export interface WorldState {
   /** Payment domain: gateway charge log + stored receipts. */
@@ -31,12 +32,24 @@ export interface WorldState {
   readonly receipt?: string
   /** Outcome of the last attempted transfer, when it failed (ledger error tag). */
   readonly transferError?: string
+  /** Authorization domain: explicit (user, permission) grant pairs (the auth app's own shape). */
+  readonly grants: Grants
+  /** Outcome of the last attempted authorization: success | denied. */
+  readonly authOutcome?: string
+  /** The typed error from the last denied authorization. */
+  readonly authError?: string
+  /** Operations authorized for execution — the side-effect record. */
+  readonly executed: ReadonlyArray<string>
+  /** Proof-gate report captured by the S12 model-oracle steps. */
+  readonly authReport?: { implication: string; gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
 }
 
 export const initialWorldState = (): WorldState => ({
   payment: initialPaymentState,
   accounts: [],
   chargesAtGiven: 0,
+  grants: [],
+  executed: [],
 })
 
 export interface WorldShape {
