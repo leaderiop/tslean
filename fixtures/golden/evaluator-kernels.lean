@@ -37,16 +37,16 @@ else
 
 def allOf (applies : List Bool) : Bool :=
   (let first := (applies).find? (fun a => (a = false));
-  (match first with
-| none => true
-| some first' =>
-  false))
+  if first.isNone then
+  true
+else
+  false)
 
 def anyOf (applies : List Bool) : Bool :=
   (let first := (applies).find? (fun a => (a = true));
-  (match first with
-| none => false
-| some first' =>
-  true))
+  if first.isNone then
+  false
+else
+  true)
 
 end EL.EvaluatorKernels

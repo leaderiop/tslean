@@ -110,7 +110,8 @@ function isNoneGuard(stmt: ElirStmt): string | undefined {
     stmt.branches[0].cond.k === "isNone" &&
     stmt.branches[0].cond.opt.k === "var" &&
     stmt.branches[0].stmts.length === 1 &&
-    stmt.branches[0].stmts[0].k === "return"
+    stmt.branches[0].stmts[0].k === "return" &&
+    (stmt.branches[0].stmts[0].expr.k === "none" || stmt.branches[0].stmts[0].expr.k === "fail")
   ) {
     return stmt.branches[0].cond.opt.name
   }

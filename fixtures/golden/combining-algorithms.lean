@@ -14,10 +14,10 @@ abbrev Rules := List Rule
 
 def firstApplicable (rules : List Rule) : String :=
   (let hit := (rules).find? (fun r => r.applies);
-  (match hit with
-| none => "Deny"
-| some hit' =>
-  hit'.effect))
+  if hit.isNone then
+  "Deny"
+else
+  (hit.get!).effect)
 
 def denyOverrides (rules : List Rule) : String :=
   (let denied := (rules).find? (fun r => (r.applies ∧ (r.effect = "Deny")));
