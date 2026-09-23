@@ -1,0 +1,18 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "decision-fold.ts",
+  "spans": {
+    "PNode": {
+      "startLine": 18,
+      "startCol": 5,
+      "endLine": 26,
+      "endCol": 2
+    },
+    "evalNode": {
+      "startLine": 26,
+      "startCol": 5,
+      "endLine": 58,
+      "endCol": 3
+    }
+  }
+}

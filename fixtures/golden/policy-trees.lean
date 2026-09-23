@@ -26,7 +26,7 @@ else
 termination_by t _ => sizeOf t
 decreasing_by all_goals (
   simp_wf
-  have h : t'.left._sizeOf_1 ≤ t'._sizeOf_1 := by
+  have h_left : t'.left._sizeOf_1 ≤ t'._sizeOf_1 := by
     cases t' with
     | mk op bound left =>
       cases left with
@@ -35,7 +35,8 @@ decreasing_by all_goals (
         simp only [PChain._sizeOf_1, Option._sizeOf_1]
         have hveq : sizeOf v = PChain.rec (fun op bound left left_ih => 1 + sizeOf op + sizeOf bound + left_ih) 1 (fun val val_ih => 1 + val_ih) v := rfl
         omega
-  have h1 : sizeOf t'.left = t'.left._sizeOf_1 := rfl
+
+  have hlink_left : sizeOf t'.left = t'.left._sizeOf_1 := rfl
   have h2 : sizeOf t' = t'._sizeOf_1 := rfl
   omega)
 

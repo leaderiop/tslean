@@ -354,7 +354,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
       if (nameNode === undefined || init === undefined || nameNode.kind !== "Identifier") {
         fail(ctx, decl, "E030", "declarations must be `const name = initializer`")
       }
-      out.push({ k: "let", name: nameNode.text ?? "", init: expr(init, ctx) })
+      out.push({ k: "let", name: nameNode.text ?? "", init: narrowedExpr(expr(init, ctx), narrowed) })
       continue
     }
     if (node.kind === "IfStatement") {

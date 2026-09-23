@@ -183,66 +183,6 @@ function stmtContainsCall(s: ElirStmt, name: string): boolean {
     default: return false
   }
 }
-
-/** First argument of the first self-call in e, rendered in sv — the
- * recursive-field path (e.g. `c'.left`) used by the decreasing template. */
-function exprRecArg(e: ElirExpr, name: string, sv: SomeVars): string | undefined {
-  switch (e.k) {
-    case "var": case "str": case "num": case "bool": case "none": return undefined
-    case "call": {
-      if (e.fn === name && e.args[0] !== undefined) return emitExpr(e.args[0], sv)
-      for (const a of e.args) {
-        const r = exprRecArg(a, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    }
-    case "prop": return exprRecArg(e.obj, name, sv)
-    case "find": case "filter":
-      return exprRecArg(e.list, name, sv) ?? exprRecArg(e.pred, name, sv)
-    case "map":
-      return exprRecArg(e.list, name, sv) ?? exprRecArg(e.body, name, sv)
-    case "arr": case "items": {
-      for (const i of e.items) {
-        const r = exprRecArg(i, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    }
-    case "spreadConcat": {
-      const h = exprRecArg(e.head, name, sv)
-      if (h !== undefined) return h
-      if (e.spread2 !== undefined) {
-        const s2 = exprRecArg(e.spread2, name, sv)
-        if (s2 !== undefined) return s2
-      }
-      for (const i of e.tail) {
-        const r = exprRecArg(i, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    }
-    case "obj": {
-      for (const f of e.fields) {
-        const r = exprRecArg(f.value, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    }
-    case "objupd": {
-      const b = exprRecArg(e.base, name, sv)
-      if (b !== undefined) return b
-      for (const f of e.fields) {
-        const r = exprRecArg(f.value, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    }
-    case "binop": return exprRecArg(e.l, name, sv) ?? exprRecArg(e.r, name, sv)
-    case "unwrap": return exprRecArg(e.opt, name, sv)
-    default: return undefined
-  }
-}
 /** The recursive-path guard: `if (v === undefined) return <X>` — any single
  * return, no else. Wider than isNoneGuard's none/fail short-circuit: the
  * signature-match hoist is semantics-preserving for any X, and the recursion
@@ -275,10 +215,10 @@ function emitRecursiveDef(fn: ElirFn, m: ElirModule, aliases: Record<string, Eli
   const gv = fn.body[0] !== undefined ? undefinedGuard(fn.body[0]) : undefined
   const scanSv: SomeVars = gv !== undefined ? { [gv]: `${gv}'` } : {}
   const scanBody = gv !== undefined ? fn.body.slice(1) : fn.body
-  const recArg = stmtRecArgSv(scanBody, name, scanSv)
+  const recArgs = [...new Set(stmtRecArgsSv(scanBody, name, scanSv))]
   const t0 = p0 !== undefined && p0.type.k === "opt" ? p0.type.t : undefined
   const iface = t0 !== undefined && t0.k === "name" ? m.ifaces.find((i) => i.name === t0.name) : undefined
-  if (p0 === undefined || gv === undefined || recArg === undefined || iface === undefined) {
+  if (p0 === undefined || gv === undefined || recArgs.length === 0 || iface === undefined) {
     // not the hoistable shape: keep the annotated plain form
     return [
       `def ${name} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`,
@@ -294,24 +234,35 @@ function emitRecursiveDef(fn: ElirFn, m: ElirModule, aliases: Record<string, Eli
   const arrow = fn.params.map((p) => emitType(p.type, aliases)).join(" → ")
   const termBinders = [leanId(p0.name), ...restBinders.map(() => "_")]
   const fields = iface.fields.map((f) => f.name)
-  const recField = recArg.split(".").at(-1) ?? ""
-  const ihBinders = fields.filter((f) => f === recField).map((f) => `${f}_ih`)
+  const recFields = [
+    ...new Set(recArgs.map((a) => a.split(".").at(-1) ?? "").filter((f) => fields.includes(f))),
+  ]
+  const ihBinders = fields.filter((f) => recFields.includes(f)).map((f) => `${f}_ih`)
   const motive = fields
-    .map((f) => (f === recField ? `${f}_ih` : `sizeOf ${f}`))
+    .map((f) => (recFields.includes(f) ? `${f}_ih` : `sizeOf ${f}`))
     .join(" + ")
-  const decreasing = [
-    `decreasing_by all_goals (`,
-    `  simp_wf`,
-    `  have h : ${recArg}._sizeOf_1 ≤ ${bound}._sizeOf_1 := by`,
-    `    cases ${bound} with`,
-    `    | mk ${fields.join(" ")} =>`,
+  const haveBlock = (recField: string) => [
     `      cases ${recField} with`,
     `      | none => simp only [${iface.name}._sizeOf_1, Option._sizeOf_1]; omega`,
     `      | some v =>`,
     `        simp only [${iface.name}._sizeOf_1, Option._sizeOf_1]`,
     `        have hveq : sizeOf v = ${iface.name}.rec (fun ${fields.join(" ")} ${ihBinders.join(" ")} => 1 + ${motive}) 1 (fun val val_ih => 1 + val_ih) v := rfl`,
     `        omega`,
-    `  have h1 : sizeOf ${recArg} = ${recArg}._sizeOf_1 := rfl`,
+  ]
+  const decreasing = [
+    `decreasing_by all_goals (`,
+    `  simp_wf`,
+    ...recArgs.map((a) => {
+      const rf = a.split(".").at(-1) ?? ""
+      return [
+        `  have h_${rf} : ${a}._sizeOf_1 ≤ ${bound}._sizeOf_1 := by`,
+        `    cases ${bound} with`,
+        `    | mk ${fields.join(" ")} =>`,
+        ...haveBlock(rf),
+        ``,
+      ]
+    }).flat(),
+    ...recArgs.map((a) => `  have hlink_${a.split(".").at(-1)} : sizeOf ${a} = ${a}._sizeOf_1 := rfl`),
     `  have h2 : sizeOf ${bound} = ${bound}._sizeOf_1 := rfl`,
     `  omega)`,
   ]
@@ -325,34 +276,72 @@ function emitRecursiveDef(fn: ElirFn, m: ElirModule, aliases: Record<string, Eli
   ]
 }
 
-function stmtRecArg(s: ElirStmt, name: string, sv: SomeVars): string | undefined {
+function stmtRecArgs(s: ElirStmt, name: string, sv: SomeVars, out: string[]): void {
   switch (s.k) {
-    case "let": return exprRecArg(s.init, name, sv)
-    case "return": return exprRecArg(s.expr, name, sv)
+    case "let":
+      exprRecArgs(s.init, name, sv, out)
+      break
+    case "return":
+      exprRecArgs(s.expr, name, sv, out)
+      break
     case "if":
       for (const b of s.branches) {
-        const c = exprRecArg(b.cond, name, sv)
-        if (c !== undefined) return c
-        for (const x of b.stmts) {
-          const r = stmtRecArg(x, name, sv)
-          if (r !== undefined) return r
-        }
+        exprRecArgs(b.cond, name, sv, out)
+        for (const x of b.stmts) stmtRecArgs(x, name, sv, out)
       }
-      for (const x of s.elseStmts) {
-        const r = stmtRecArg(x, name, sv)
-        if (r !== undefined) return r
-      }
-      return undefined
-    default: return undefined
+      for (const x of s.elseStmts) stmtRecArgs(x, name, sv, out)
+      break
+    default: break
   }
 }
 
-function stmtRecArgSv(stmts: ReadonlyArray<ElirStmt>, name: string, sv: SomeVars): string | undefined {
-  for (const s of stmts) {
-    const r = stmtRecArg(s, name, sv)
-    if (r !== undefined) return r
+function exprRecArgs(e: ElirExpr, name: string, sv: SomeVars, out: string[]): void {
+  switch (e.k) {
+    case "call":
+      if (e.fn === name && e.args[0] !== undefined) out.push(emitExpr(e.args[0], sv))
+      for (const a of e.args) exprRecArgs(a, name, sv, out)
+      break
+    case "prop":
+      exprRecArgs(e.obj, name, sv, out)
+      break
+    case "find": case "filter":
+      exprRecArgs(e.list, name, sv, out)
+      exprRecArgs(e.pred, name, sv, out)
+      break
+    case "map":
+      exprRecArgs(e.list, name, sv, out)
+      exprRecArgs(e.body, name, sv, out)
+      break
+    case "arr": case "items":
+      for (const i of e.items) exprRecArgs(i, name, sv, out)
+      break
+    case "spreadConcat":
+      exprRecArgs(e.head, name, sv, out)
+      if (e.spread2 !== undefined) exprRecArgs(e.spread2, name, sv, out)
+      for (const i of e.tail) exprRecArgs(i, name, sv, out)
+      break
+    case "obj":
+      for (const f of e.fields) exprRecArgs(f.value, name, sv, out)
+      break
+    case "objupd":
+      exprRecArgs(e.base, name, sv, out)
+      for (const f of e.fields) exprRecArgs(f.value, name, sv, out)
+      break
+    case "binop":
+      exprRecArgs(e.l, name, sv, out)
+      exprRecArgs(e.r, name, sv, out)
+      break
+    case "unwrap":
+      exprRecArgs(e.opt, name, sv, out)
+      break
+    default: break
   }
-  return undefined
+}
+
+function stmtRecArgsSv(stmts: ReadonlyArray<ElirStmt>, name: string, sv: SomeVars): string[] {
+  const out: string[] = []
+  for (const s of stmts) stmtRecArgs(s, name, sv, out)
+  return out
 }
 
 export function emitModule(m: ElirModule): string {
