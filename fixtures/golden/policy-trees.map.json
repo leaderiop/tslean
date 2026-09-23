@@ -1,0 +1,18 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "policy-trees.ts",
+  "spans": {
+    "PChain": {
+      "startLine": 17,
+      "startCol": 5,
+      "endLine": 23,
+      "endCol": 2
+    },
+    "evalChain": {
+      "startLine": 23,
+      "startCol": 5,
+      "endLine": 41,
+      "endCol": 3
+    }
+  }
+}

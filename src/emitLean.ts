@@ -12,7 +12,7 @@
  * `match v with | none => none | some v' => REST'`, where REST' reads v'
  * for every narrowed read of v — total by construction, no Option.get!.
  */
-import type { ElirExpr, ElirModule, ElirStmt, ElirType } from "./elir.ts"
+import type { ElirExpr, ElirFn, ElirModule, ElirStmt, ElirType } from "./elir.ts"
 
 type SomeVars = Record<string, string>
 
@@ -184,6 +184,177 @@ function stmtContainsCall(s: ElirStmt, name: string): boolean {
   }
 }
 
+/** First argument of the first self-call in e, rendered in sv — the
+ * recursive-field path (e.g. `c'.left`) used by the decreasing template. */
+function exprRecArg(e: ElirExpr, name: string, sv: SomeVars): string | undefined {
+  switch (e.k) {
+    case "var": case "str": case "num": case "bool": case "none": return undefined
+    case "call": {
+      if (e.fn === name && e.args[0] !== undefined) return emitExpr(e.args[0], sv)
+      for (const a of e.args) {
+        const r = exprRecArg(a, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    }
+    case "prop": return exprRecArg(e.obj, name, sv)
+    case "find": case "filter":
+      return exprRecArg(e.list, name, sv) ?? exprRecArg(e.pred, name, sv)
+    case "map":
+      return exprRecArg(e.list, name, sv) ?? exprRecArg(e.body, name, sv)
+    case "arr": case "items": {
+      for (const i of e.items) {
+        const r = exprRecArg(i, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    }
+    case "spreadConcat": {
+      const h = exprRecArg(e.head, name, sv)
+      if (h !== undefined) return h
+      if (e.spread2 !== undefined) {
+        const s2 = exprRecArg(e.spread2, name, sv)
+        if (s2 !== undefined) return s2
+      }
+      for (const i of e.tail) {
+        const r = exprRecArg(i, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    }
+    case "obj": {
+      for (const f of e.fields) {
+        const r = exprRecArg(f.value, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    }
+    case "objupd": {
+      const b = exprRecArg(e.base, name, sv)
+      if (b !== undefined) return b
+      for (const f of e.fields) {
+        const r = exprRecArg(f.value, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    }
+    case "binop": return exprRecArg(e.l, name, sv) ?? exprRecArg(e.r, name, sv)
+    case "unwrap": return exprRecArg(e.opt, name, sv)
+    default: return undefined
+  }
+}
+/** The recursive-path guard: `if (v === undefined) return <X>` — any single
+ * return, no else. Wider than isNoneGuard's none/fail short-circuit: the
+ * signature-match hoist is semantics-preserving for any X, and the recursion
+ * needs the match form for the per-branch refined termination goal. */
+function undefinedGuard(stmt: ElirStmt): string | undefined {
+  if (
+    stmt.k === "if" &&
+    stmt.elseStmts.length === 0 &&
+    stmt.branches.length === 1 &&
+    stmt.branches[0].cond.k === "isNone" &&
+    stmt.branches[0].cond.opt.k === "var" &&
+    stmt.branches[0].stmts.length === 1 &&
+    stmt.branches[0].stmts[0].k === "return"
+  ) {
+    return stmt.branches[0].cond.opt.name
+  }
+  return undefined
+}
+
+/** Self-recursive fn emitting the signature-match form: the leading
+ * undefined-guard hoists into `| none => ret | some c' => rest` so the
+ * termination goal is per-branch refined (the body-match form leaves the
+ * scrutinee symbolic and Lean cannot link the measure). The decreasing
+ * template discharges `recArg._sizeOf_1 ≤ c'._sizeOf_1` by double case-split
+ * — Lean 4.34 generates no below for Option-nested structures — links the
+ * `sizeOf`/`_sizeOf_1` spellings with rfl, and closes with omega. */
+function emitRecursiveDef(fn: ElirFn, m: ElirModule, aliases: Record<string, ElirType>, res: boolean): string[] {
+  const name = leanId(fn.name)
+  const p0 = fn.params[0]
+  const gv = fn.body[0] !== undefined ? undefinedGuard(fn.body[0]) : undefined
+  const scanSv: SomeVars = gv !== undefined ? { [gv]: `${gv}'` } : {}
+  const scanBody = gv !== undefined ? fn.body.slice(1) : fn.body
+  const recArg = stmtRecArgSv(scanBody, name, scanSv)
+  const t0 = p0 !== undefined && p0.type.k === "opt" ? p0.type.t : undefined
+  const iface = t0 !== undefined && t0.k === "name" ? m.ifaces.find((i) => i.name === t0.name) : undefined
+  if (p0 === undefined || gv === undefined || recArg === undefined || iface === undefined) {
+    // not the hoistable shape: keep the annotated plain form
+    return [
+      `def ${name} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`,
+      `  ${emitStmts(fn.body, {}, 0, res)}`,
+      `termination_by ${p0 !== undefined ? leanId(p0.name) : "_"}`,
+      `decreasing_by all_goals decreasing_tactic`,
+    ]
+  }
+  const bound = `${gv}'`
+  const restBinders = fn.params.slice(1).map((p) => leanId(p.name))
+  const guardTerm = emitStmts(fn.body[0].branches[0].stmts, {}, 0, res)
+  const restBody = emitStmts(fn.body, { [gv]: bound }, 1, res)
+  const arrow = fn.params.map((p) => emitType(p.type, aliases)).join(" → ")
+  const termBinders = [leanId(p0.name), ...restBinders.map(() => "_")]
+  const fields = iface.fields.map((f) => f.name)
+  const recField = recArg.split(".").at(-1) ?? ""
+  const ihBinders = fields.filter((f) => f === recField).map((f) => `${f}_ih`)
+  const motive = fields
+    .map((f) => (f === recField ? `${f}_ih` : `sizeOf ${f}`))
+    .join(" + ")
+  const decreasing = [
+    `decreasing_by all_goals (`,
+    `  simp_wf`,
+    `  have h : ${recArg}._sizeOf_1 ≤ ${bound}._sizeOf_1 := by`,
+    `    cases ${bound} with`,
+    `    | mk ${fields.join(" ")} =>`,
+    `      cases ${recField} with`,
+    `      | none => simp only [${iface.name}._sizeOf_1, Option._sizeOf_1]; omega`,
+    `      | some v =>`,
+    `        simp only [${iface.name}._sizeOf_1, Option._sizeOf_1]`,
+    `        have hveq : sizeOf v = ${iface.name}.rec (fun ${fields.join(" ")} ${ihBinders.join(" ")} => 1 + ${motive}) 1 (fun val val_ih => 1 + val_ih) v := rfl`,
+    `        omega`,
+    `  have h1 : sizeOf ${recArg} = ${recArg}._sizeOf_1 := rfl`,
+    `  have h2 : sizeOf ${bound} = ${bound}._sizeOf_1 := rfl`,
+    `  omega)`,
+  ]
+  return [
+    `def ${name} : ${arrow} → ${emitType(fn.ret, aliases)}`,
+    `  | none, ${restBinders.join(", ")} => ${guardTerm}`,
+    `  | some ${bound}, ${restBinders.join(", ")} =>`,
+    `    ${restBody}`,
+    `termination_by ${termBinders.join(" ")} => sizeOf ${leanId(p0.name)}`,
+    ...decreasing,
+  ]
+}
+
+function stmtRecArg(s: ElirStmt, name: string, sv: SomeVars): string | undefined {
+  switch (s.k) {
+    case "let": return exprRecArg(s.init, name, sv)
+    case "return": return exprRecArg(s.expr, name, sv)
+    case "if":
+      for (const b of s.branches) {
+        const c = exprRecArg(b.cond, name, sv)
+        if (c !== undefined) return c
+        for (const x of b.stmts) {
+          const r = stmtRecArg(x, name, sv)
+          if (r !== undefined) return r
+        }
+      }
+      for (const x of s.elseStmts) {
+        const r = stmtRecArg(x, name, sv)
+        if (r !== undefined) return r
+      }
+      return undefined
+    default: return undefined
+  }
+}
+
+function stmtRecArgSv(stmts: ReadonlyArray<ElirStmt>, name: string, sv: SomeVars): string | undefined {
+  for (const s of stmts) {
+    const r = stmtRecArg(s, name, sv)
+    if (r !== undefined) return r
+  }
+  return undefined
+}
+
 export function emitModule(m: ElirModule): string {
   const aliases: Record<string, ElirType> = {}
   for (const a of m.aliases) aliases[a.name] = a.target
@@ -211,10 +382,14 @@ export function emitModule(m: ElirModule): string {
     if (fn.effect) out.push(`-- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)`)
     const res = fn.ret.k === "result"
     const recursive = fn.body.some((s) => stmtContainsCall(s, fn.name))
-    const term = recursive && fn.params.length > 0 ? [`termination_by ${leanId(fn.params[0].name)}`, `decreasing_by all_goals decreasing_tactic`] : []
+    if (recursive && fn.params.length > 0) {
+      const decl = emitRecursiveDef(fn, m, aliases, res)
+      for (const line of decl) out.push(line)
+      out.push("")
+      continue
+    }
     out.push(`def ${leanId(fn.name)} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`)
     out.push(`  ${emitStmts(fn.body, {}, 0, res)}`)
-    for (const line of term) out.push(line)
     out.push("")
   }
   out.push(`end ${ns}`)
