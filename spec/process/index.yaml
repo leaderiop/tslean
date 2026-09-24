@@ -8,3 +8,6 @@ entries:
   - id: "EL-PROC-02"
     file: "definitions-of-done.md"
     title: "Definitions of Done"
+  - id: "EL-PROC-03"
+    file: "003-contract-guide.md"
+    title: "Authoring Port Contracts and Specs"

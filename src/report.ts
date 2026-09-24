@@ -38,7 +38,12 @@ export interface ElReport {
 /** The external contracts a corpus model's reports must cite (DP-M09).
  *  Keyed by fixture stem; a fixture absent from the map cites none. */
 export const CONTRACT_INDEX: Readonly<Record<string, readonly ContractRef[]>> = {
-  "payment-service": [{ name: "payment-gateway", version: "1.0", path: "Contracts/payment-gateway.json" }],
+  "payment-service": [{ name: "payment-gateway", version: "1.1", path: "Contracts/payment-gateway.json" }],
+  "payment-port": [{ name: "payment-gateway", version: "1.1", path: "Contracts/payment-gateway.json" }],
+  "service-port": [
+    { name: "database-port", version: "1.0", path: "Contracts/database-port.json" },
+    { name: "audit-port", version: "1.0", path: "Contracts/audit-port.json" },
+  ],
 }
 
 export const EXCLUDED = {

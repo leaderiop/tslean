@@ -13,7 +13,7 @@ import path from "node:path"
 import { emitModule, moduleNamespace } from "./emitLean.ts"
 import { ExtractError, type ElirModule } from "./elir.ts"
 import { extractModule, extractSpans } from "./extract.ts"
-import { buildReport, validateReport } from "./report.ts"
+import { buildReport, CONTRACT_INDEX, validateReport } from "./report.ts"
 
 const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
 
@@ -89,6 +89,7 @@ function usage(): string {
     "                                             prove + audit (el-check/0, DoD 6-9)",
     "  report <fixture.ts> --proof <proof.lean> [--out <dir>] [--validate]",
     "                                             verification report (el-report/0, P4, DoD 15)",
+    "  contract <fixture.ts>                      ports <-> indexed contract artifacts (el-contract/0, DP-M09)",
     "",
     "examples:",
     "  effect-lean extract fixtures/apps/payment-service.ts",
@@ -251,6 +252,108 @@ if (cmd === "extract") {
     for (const d of specGateDiagnostics) console.error(d)
     process.exit(2)
   }
+} else if (cmd === "contract") {
+  // DP-M09 / PRD §59 — the verified/unverified boundary at CLI level: every
+  // extracted port must be covered by an indexed, reviewed contract artifact;
+  // artifact ops must match the port's ops; witnesses must resolve.
+  const fixture = positional[0]
+  if (fixture === undefined) fail(usage(), 4)
+  const { module } = extractOf(fixture)
+  const stem = module.source.replace(/\.ts$/, "")
+  const refs = CONTRACT_INDEX[stem] ?? []
+  const diagnostics: string[] = []
+  const rows: Array<{
+    name: string
+    version: string
+    artifact: string
+    tag: string
+    iface: string
+    ops: Array<{ op: string; arity: number; contracted: boolean }>
+    witnesses: Array<{ clause: string; theorem: string | null; proof: string | null; present: boolean }>
+    reviewed: { by?: string; role?: string; date?: string }
+    /** False when the fixture abstracts this boundary without the port dialect. */
+    linked: boolean
+  }> = []
+  const covered = new Set<string>()
+  for (const ref of refs) {
+    if (!fs.existsSync(ref.path)) {
+      diagnostics.push(`contract artifact missing on disk: ${ref.path}`)
+      continue
+    }
+    const artifact = JSON.parse(fs.readFileSync(ref.path, "utf8")) as {
+      contractVersion?: string
+      reviewed?: { by?: string; role?: string; date?: string }
+      port?: { tag?: string; iface?: string }
+      operations?: Array<{ op?: string }>
+      witnesses?: Array<{ clause?: string; theorem?: string; proof?: string }>
+    }
+    if (artifact.contractVersion !== "contract/0") {
+      diagnostics.push(`${ref.path}: unknown contractVersion ${artifact.contractVersion ?? "<none>"} (expected contract/0)`)
+      continue
+    }
+    if (!artifact.reviewed?.date) diagnostics.push(`${ref.path}: contract is not reviewed (GxP attribution required)`)
+    const svc = module.services.find((s) => s.iface === artifact.port?.iface)
+    if (svc === undefined) {
+      // Not a violation: a fixture may abstract the same boundary without the
+      // port dialect (legacy consumers, e.g. payment-service). Nothing to
+      // cross-check — surface the row as unlinked and move on.
+      rows.push({
+        name: ref.name,
+        version: ref.version,
+        artifact: ref.path,
+        tag: artifact.port?.tag ?? "",
+        iface: artifact.port?.iface ?? "",
+        ops: [],
+        witnesses: [],
+        reviewed: artifact.reviewed ?? {},
+        linked: false,
+      })
+      continue
+    }
+    covered.add(svc.iface)
+    const iface = module.ifaces.find((i) => i.name === svc.iface)
+    const moduleOps = new Map<string, number>()
+    for (const f of iface?.fields ?? []) {
+      if (f.type.k === "fn") moduleOps.set(f.name, f.type.params.length)
+    }
+    const artifactOps = new Set((artifact.operations ?? []).map((o) => o.op).filter((o): o is string => o !== undefined))
+    const ops = [...moduleOps.entries()].map(([op, arity]) => ({ op, arity, contracted: artifactOps.has(op) }))
+    for (const o of ops) {
+      if (!o.contracted) diagnostics.push(`${ref.path}: port op "${o.op}" has no artifact entry — uncontracted operation (PRD §59)`)
+    }
+    for (const ao of artifactOps) {
+      if (!moduleOps.has(ao)) diagnostics.push(`${ref.path}: artifact op "${ao}" does not exist on the extracted port — artifact drifted`)
+    }
+    const witnesses = (artifact.witnesses ?? []).map((w) => {
+      const present =
+        w.theorem !== undefined &&
+        w.proof !== undefined &&
+        fs.existsSync(w.proof) &&
+        new RegExp(`\\btheorem ${w.theorem}\\b`).test(fs.readFileSync(w.proof, "utf8"))
+      if (!present) diagnostics.push(`${ref.path}: witness theorem "${w.theorem}" not found in ${w.proof ?? "<no proof>"}`)
+      return { clause: w.clause ?? "", theorem: w.theorem ?? null, proof: w.proof ?? null, present }
+    })
+    rows.push({
+      name: ref.name,
+      version: ref.version,
+      artifact: ref.path,
+      tag: svc.tag,
+      iface: svc.iface,
+      ops,
+      witnesses,
+      reviewed: artifact.reviewed ?? {},
+      linked: true,
+    })
+  }
+  for (const s of module.services) {
+    if (!covered.has(s.iface)) {
+      diagnostics.push(`uncontracted port: ${s.tag} (${s.iface}) is not covered by any indexed contract artifact (PRD §59)`)
+    }
+  }
+  const gate = diagnostics.length === 0 ? "pass" : "block"
+  const report = { reportVersion: "el-contract/0", fixture, ports: rows, gate, diagnostics }
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  if (gate === "block") process.exit(2)
 } else {
   fail(usage(), 4)
 }

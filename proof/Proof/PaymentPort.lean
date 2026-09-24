@@ -3,6 +3,9 @@ open EL.PaymentPort
 /-!
 # PaymentPort — proof obligations for the gateway port (CCR-EL-043/044)
 
+Contract boundary: Contracts/payment-gateway.json v1.1 (the gateway;
+the counted-once clause in ghost-log form, witnessed by stubGateway_spec).
+
 Hand-authored over the GENERATED model in fixtures/golden/
 payment-port.lean — Checked unit = Generated ++ this file. The gateway is
 PRD §27's own contract example ("a successful charge is counted exactly

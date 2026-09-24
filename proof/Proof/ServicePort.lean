@@ -1,5 +1,9 @@
 open EL.ServicePort
 
+-- Contract boundary: Contracts/database-port.json v1.0 — the Database
+-- port; its clause is consumed by INV-SVC-001 and witnessed by
+-- stubDatabase_spec (CCR-EL-045).
+
 /-- The Database port contract (SVC-D4): findUser's ok-payload answers the
 requested id. Hand-authored — the program proof consumes ONLY this, never a
 concrete handler. -/

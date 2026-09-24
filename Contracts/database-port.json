@@ -1,0 +1,42 @@
+{
+  "contractVersion": "contract/0",
+  "name": "database-port",
+  "version": "1.0",
+  "reviewed": {
+    "by": "Mohammad Al Mechkor",
+    "role": "client stakeholder / product risk owner",
+    "date": "2026-09-24"
+  },
+  "port": {
+    "tag": "Database",
+    "iface": "DatabaseService"
+  },
+  "boundary": "The user store is OUTSIDE the verified model: the model assumes findUser answers the requested id. Real persistence, caching, and authorization of the store are delegated.",
+  "operations": [
+    {
+      "op": "findUser",
+      "input": {
+        "id": "string"
+      },
+      "output": "User",
+      "gatewayAssumption": "the ok-payload's id equals the requested id (the answers are for the question asked)"
+    }
+  ],
+  "verifiedSide": {
+    "property": "activate_returns_requested_user",
+    "meaning": "a successful activation returns the requested, active user — the first conjunct consumes only this contract",
+    "proof": "proof/Proof/ServicePort.lean"
+  },
+  "witnesses": [
+    {
+      "clause": "findUser's ok-payload answers the requested id",
+      "spec": "Database.Spec",
+      "theorem": "stubDatabase_spec",
+      "proof": "proof/Proof/ServicePort.lean"
+    }
+  ],
+  "consumers": [
+    "fixtures/apps/service-port.ts",
+    "proof/Proof/ServicePort.lean"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "contractVersion": "contract/0",
+  "name": "audit-port",
+  "version": "1.0",
+  "reviewed": {
+    "by": "Mohammad Al Mechkor",
+    "role": "client stakeholder / product risk owner",
+    "date": "2026-09-24"
+  },
+  "port": {
+    "tag": "Audit",
+    "iface": "AuditService"
+  },
+  "boundary": "The audit sink is OUTSIDE the verified model: the model assumes record is total and answers with a boolean acceptance verdict. Delivery guarantees of the real sink are delegated.",
+  "operations": [
+    {
+      "op": "record",
+      "input": {
+        "event": "string"
+      },
+      "output": "boolean",
+      "gatewayAssumption": "record is total and its ok-payload is the acceptance verdict"
+    }
+  ],
+  "verifiedSide": {
+    "property": "activate_returns_requested_user",
+    "meaning": "activation flow sequencing through record is total; no theorem consumes an Audit.Spec (a spec without a consumer or witness is ceremony — CCR-EL-045)",
+    "proof": "proof/Proof/ServicePort.lean"
+  },
+  "witnesses": [],
+  "consumers": [
+    "fixtures/apps/service-port.ts"
+  ]
+}
