@@ -30,6 +30,21 @@ number alone doesn't surface, recorded here rather than left implicit.
 inside a `for(;;)`/`while` loop) — a separate, unbuilt capability (mutable
 locals + loop-to-recursion conversion), pursued next in this same session.
 
+**CCR-EL-064 (`exceedsJsonDepth`, curated recursive reformulation)**: the
+real, security-relevant depth guard (DecodeDepthGuard.ts) still refuses at
+its own real-file declaration (E030 unchanged, its literal form still walks
+an explicit mutable stack) — this round instead builds a CURATED recursive
+reformulation (fixtures/apps/json-depth-guard.ts), structurally recursing
+on `Json` itself, differentially verified against the real, unmodified,
+exported `exceedsJsonDepth` over an 18-case grid, the same honest-substitute
+pattern already established for `predicate-tree.ts`'s `evalTreeDirect`. No
+change to the real-qadi census count (156/554 unchanged) — this measures
+front-end extraction of the literal source, which the curated fixture never
+claims to be. `getByPath` (Matcher.ts, genuinely exported) remains the one
+still-open item — needs recursion over a plain `List<string>` parameter
+(head/tail decomposition), a different, still-unbuilt shape from either
+this round's Json-self-recursion or CCR-EL-055/059's interface-field one.
+
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.

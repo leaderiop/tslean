@@ -157,7 +157,7 @@ function typeUsesJson(t: ElirType): boolean {
 }
 
 function exprHasJsonTag(e: ElirExpr): boolean {
-  if (e.k === "jsonTagIs" || e.k === "jsonUnwrap" || e.k === "jsonListContains") return true
+  if (e.k === "jsonTagIs" || e.k === "jsonUnwrap" || e.k === "jsonListContains" || e.k === "jsonObjValues" || e.k === "jsonObjSomeAttach") return true
   switch (e.k) {
     case "prop": return exprHasJsonTag(e.obj)
     case "call": return e.args.some(exprHasJsonTag)
@@ -343,6 +343,10 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     // handled explicitly rather than relying on `splitOn`'s own behavior.
     case "strContains":
       return `(${atomic(emitExpr(e.needle, sv))} = "" || (${atomic(emitExpr(e.str, sv))}.splitOn ${atomic(emitExpr(e.needle, sv))}).length > 1)`
+    case "jsonObjValues":
+      return `(${atomic(emitExpr(e.fields, sv))}.map (fun (p : String × Json) => p.2))`
+    case "jsonObjSomeAttach":
+      return `(${emitExpr(e.fields, sv)}).attach.any (fun p => ${emitExpr(e.pred, { ...sv, [e.param]: "p.1.2" })})`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -853,6 +857,123 @@ function rewriteEverySomeAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string, 
   return { body, rewroteAny }
 }
 
+/** CCR-EL-064: whether `fn` is self-recursive over the `Json` domain itself
+ * (its first param is `Json`, upgraded from `Unknown` by SUB-R-160) —
+ * a different recursion shape from `detectListRecursion`'s (a user
+ * interface's own field): `Json`'s `arr`/`obj` variants are never a
+ * registered `ElirIface`, so that detector never fires for them. */
+function detectJsonSelfRecursion(fn: ElirFn): boolean {
+  const p0 = fn.params[0]
+  return p0 !== undefined && p0.type.k === "name" && p0.type.name === "Json"
+}
+
+/** Direct-recursive `.some()` over a guard-narrowed `arr`'s own `jsonUnwrap`
+ * payload — real qadi's `exceedsJsonDepth` curated-reformulation idiom
+ * (CCR-EL-064). */
+function isDirectRecJsonArr(e: ElirExpr, fnName: string): e is Extract<ElirExpr, { k: "some" }> & { list: Extract<ElirExpr, { k: "jsonUnwrap" }> } {
+  if (e.k !== "some" || e.list.k !== "jsonUnwrap" || e.list.tag !== "arr") return false
+  const pred = e.pred
+  return pred.k === "call" && pred.fn === fnName && pred.args[0]?.k === "var" && pred.args[0].name === e.param
+}
+
+/** Direct-recursive `.some()` over `Object.values(x)` on a guard-narrowed
+ * `obj` — same idiom, the `obj` branch (CCR-EL-064). */
+function isDirectRecJsonObj(e: ElirExpr, fnName: string): e is Extract<ElirExpr, { k: "some" }> & { list: Extract<ElirExpr, { k: "jsonObjValues" }> } {
+  if (e.k !== "some" || e.list.k !== "jsonObjValues") return false
+  const pred = e.pred
+  return pred.k === "call" && pred.fn === fnName && pred.args[0]?.k === "var" && pred.args[0].name === e.param
+}
+
+/** Rebuilds `stmts`, rewriting EVERY direct-recursive `.some()` site over
+ * a narrowed `arr`/`obj` Json variant into its `someAttach`/
+ * `jsonObjSomeAttach` equivalent (CCR-EL-064) — the same "why `.attach`"
+ * rationale as `rewriteEverySomeAttach` (CCR-EL-059), applied to the `Json`
+ * domain's own two fan-out variants instead of a user interface's field. */
+function rewriteJsonRecAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string): { body: ElirStmt[]; rewroteAny: boolean } {
+  let rewroteAny = false
+  function rwExpr(e: ElirExpr): ElirExpr {
+    if (isDirectRecJsonArr(e, fnName)) {
+      rewroteAny = true
+      return { k: "someAttach", list: e.list, param: e.param, pred: e.pred }
+    }
+    if (isDirectRecJsonObj(e, fnName)) {
+      rewroteAny = true
+      return { k: "jsonObjSomeAttach", fields: e.list.fields, param: e.param, pred: e.pred }
+    }
+    switch (e.k) {
+      case "map": return { ...e, list: rwExpr(e.list), body: rwExpr(e.body) }
+      case "every": return { ...e, list: rwExpr(e.list), pred: rwExpr(e.pred) }
+      case "some": return { ...e, list: rwExpr(e.list), pred: rwExpr(e.pred) }
+      case "flatten": return { ...e, list: rwExpr(e.list) }
+      case "prop": return { ...e, obj: rwExpr(e.obj) }
+      case "call": return { ...e, args: e.args.map(rwExpr) }
+      case "arr": return { ...e, items: e.items.map(rwExpr) }
+      default: return e
+    }
+  }
+  function rwStmt(s: ElirStmt): ElirStmt {
+    switch (s.k) {
+      case "let": return { ...s, init: rwExpr(s.init) }
+      case "return": return { ...s, expr: rwExpr(s.expr) }
+      case "if":
+        return {
+          ...s,
+          branches: s.branches.map((b) => ({ ...b, cond: rwExpr(b.cond), stmts: b.stmts.map(rwStmt) })),
+          elseStmts: s.elseStmts.map(rwStmt),
+        }
+      default: return s
+    }
+  }
+  const body = stmts.map(rwStmt)
+  return { body, rewroteAny }
+}
+
+/** Self-recursive fn directly over the `Json` domain (CCR-EL-064) — the
+ * `exceedsJsonDepth` curated-reformulation shape: fan-out via `.some()`
+ * over a guard-narrowed `arr`'s elements or an `obj`'s field values,
+ * `depth`-style extra params threaded through unchanged.
+ *
+ * One shared `decreasing_by` covers both fan-out sites uniformly (a
+ * function may use either or both): `.attach`'s own membership proof
+ * (`p.2`, matching `someAttach`'s established discipline) gives `sizeOf
+ * p.val < sizeOf <the jsonUnwrap match's result>` directly, but NOT yet a
+ * relation back to the original scrutinee `value` — the unwrap is a
+ * SEPARATE match from the tag-check guard's own match (two independent
+ * match expressions over the same `value`, not one unified structural
+ * match the way a hand-written `match value with | .arr xs => …` would
+ * give the elaborator directly) — verified by hand against the real
+ * compiler: `cases value` (case-splitting the ORIGINAL scrutinee, not the
+ * unwrap result) makes both matches reduce definitionally per-constructor,
+ * closing every mismatched-tag case as an absurd guard hypothesis and
+ * every matching case as a plain size fact `omega` can chain. The
+ * product-snd-is-smaller step the `obj` site alone needs (`p.val : String ×
+ * Json`, but the `arr` site's `p.val : Json` has no `.snd` at all) is
+ * wrapped in `try` so it silently no-ops on the shape it doesn't type
+ * against, rather than needing two hand-separated tactic branches. */
+function emitJsonRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, res: boolean): string[] {
+  const name = leanId(fn.name)
+  const p0 = fn.params[0]
+  const p0n = leanId(p0.name)
+  const restParams = fn.params.slice(1).map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")
+  const { body: rewrittenBody, rewroteAny } = rewriteJsonRecAttach(fn.body, fn.name)
+  if (!rewroteAny) {
+    throw new Error(
+      `emit: ${fn.name} self-recurses over Json but no direct ".some((p) => ${fn.name}(p, ...))" call site was found over a guard-narrowed "arr"/"obj" variant — the Json-recursion template needs one of these exact shapes`,
+    )
+  }
+  return [
+    `def ${name} (${p0n} : ${emitType(p0.type, aliases)})${restParams.length > 0 ? ` ${restParams}` : ""} : ${emitType(fn.ret, aliases)} :=`,
+    `  ${emitStmts(rewrittenBody, {}, 0, res)}`,
+    `termination_by ${p0n}`,
+    `decreasing_by`,
+    `  all_goals (`,
+    `    simp_wf`,
+    `    have hmem := List.sizeOf_lt_of_mem p.2`,
+    `    try (have hsnd : sizeOf p.val.snd ≤ sizeOf p.val := by cases p.val <;> simp)`,
+    `    cases ${p0n} <;> simp_all <;> omega)`,
+  ]
+}
+
 function emitListRecursiveDef(
   fn: ElirFn,
   aliases: Record<string, ElirType>,
@@ -1113,7 +1234,9 @@ export function emitModule(m: ElirModule): string {
       const decl =
         listRec !== undefined
           ? emitListRecursiveDef(fn, aliases, res, listRec.iface, listRec.recField)
-          : emitRecursiveDef(fn, m, aliases, res)
+          : detectJsonSelfRecursion(fn)
+            ? emitJsonRecursiveDef(fn, aliases, res)
+            : emitRecursiveDef(fn, m, aliases, res)
       for (const line of decl) out.push(line)
       out.push("")
       continue

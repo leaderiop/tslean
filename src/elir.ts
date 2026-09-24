@@ -172,6 +172,21 @@ export type ElirExpr =
    * Lean has no built-in substring-contains; lowers to `needle = "" ||
    * (str.splitOn needle).length > 1`. */
   | { k: "strContains"; str: ElirExpr; needle: ElirExpr }
+  /** SUB-R-165: `Object.values(x)` on a guard-narrowed `obj`-tag identifier
+   * — qadi's own `exceedsJsonDepth` curated reformulation idiom
+   * (DecodeDepthGuard.ts). `fields` is already the `jsonUnwrap`'d `List
+   * (String × Json)` payload; this drops the keys, keeping only the
+   * values — depth-checking never needs them. */
+  | { k: "jsonObjValues"; fields: ElirExpr }
+  /** CCR-EL-064: emitter-internal rewrite of a direct-recursive `.some()`
+   * over `Object.values(x)` on an `obj`-narrowed `x` (no `everyAttach`
+   * sibling — real qadi's `exceedsJsonDepth` idiom only ever uses `.some()`
+   * here) — see `someAttach`'s own doc comment for why `.attach` is needed
+   * at all; `.2` on top of `.1` since the attached element is a `(String ×
+   * Json)` pair (the map that dropped the keys is bypassed entirely — the
+   * membership proof is taken against `fields` directly, before any key is
+   * dropped, so it stays available to the termination proof). */
+  | { k: "jsonObjSomeAttach"; fields: ElirExpr; param: string; pred: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

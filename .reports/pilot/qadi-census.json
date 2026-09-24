@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T17:52:32.053Z",
+  "generatedAt": "2026-09-24T18:12:45.103Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -963,8 +963,8 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 19,
-      "refused": 30,
+      "extracted": 20,
+      "refused": 29,
       "reexports": 0,
       "refusals": [
         {
@@ -1081,11 +1081,6 @@
           "name": "VariableStatement",
           "code": "E030",
           "snippet": "export const getByPath = (input: unknown, path: string): unknown => { if (path === \"\") return input; let current: unknown = input; let start"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export interface MatcherContext { /** The subject's attributes. Its identity is `subjectId`, kept separate. */ readonly subject:"
         },
         {
           "name": "MatcherContext",
@@ -2184,10 +2179,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 155,
-    "refusedTotal": 360,
+    "extractedTotal": 156,
+    "refusedTotal": 359,
     "reexportsTotal": 39,
-    "extractionRate": 0.2798,
+    "extractionRate": 0.2816,
     "codeRanking": [
       {
         "code": "E043",
@@ -2203,7 +2198,7 @@
       },
       {
         "code": "E020",
-        "count": 25
+        "count": 24
       },
       {
         "code": "E011",

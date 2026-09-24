@@ -87,6 +87,8 @@ document is the format specification for `elir/0`; the type unions in
 | `jsonUnwrap` | a read of a `jsonTagCheck`-guarded identifier inside its single-tag `if`-then branch (SUB-R-162, CCR-EL-063) | a total 6-arm match extracting that variant's own payload (`List Json`, `String`, …), with a never-reached-at-runtime default arm kept for totality |
 | `jsonListContains` | `arr.includes(x)` on an identifier guard-narrowed to `arr` (SUB-R-163, CCR-EL-063) | `List.contains` (needs `deriving BEq` on `Json`) |
 | `strContains` | `str.includes(x)` on an identifier guard-narrowed to `str` (SUB-R-163, CCR-EL-063) | `needle = "" \|\| (str.splitOn needle).length > 1` — `splitOn` alone disagrees with JS's `"x".includes("")` on the empty-needle case |
+| `jsonObjValues` | `Object.values(x)` on an identifier guard-narrowed to `obj` (SUB-R-165, CCR-EL-064) | the `obj`'s own `List (String × Json)` payload with the keys dropped (`.map (fun p => p.2)`) |
+| `jsonObjSomeAttach` | emitter-internal rewrite of a direct-recursive `.some()` over `jsonObjValues` (CCR-EL-064), never produced from source directly | `fields.attach.any (fun p => …)` — the `.2`-values map is bypassed so the membership proof survives from `fields` itself into the termination proof, mirroring `someAttach`'s own rationale (CCR-EL-059) one level deeper (`p.1.2`, not `p.1`) |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
 | `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |

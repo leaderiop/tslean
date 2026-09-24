@@ -64,7 +64,8 @@ const LEGS = [
   { name: "INV-PILOT-010", fixture: "fixtures/apps/policy-relationship-signature.ts", proof: "proof/Proof/PolicyRelationshipSignature.lean", target: "qadi/packages/core/src/Policy.ts (hasRelationship/hasSignature, completing the hasX family)" },
   { name: "INV-PILOT-011", fixture: "fixtures/apps/visible-fields.ts", proof: "proof/Proof/VisibleFields.lean", target: "qadi/packages/core/src/Decision.ts (unionFields)" },
   { name: "INV-PILOT-012", fixture: "fixtures/apps/policy-relationship-signature.ts", proof: "proof/Proof/PolicyRelationshipSignature.lean", target: "qadi/packages/core/src/Policy.ts (hasCustom, completing the hasX family 10/10)" },
-  { name: "INV-PILOT-013", fixture: "fixtures/apps/json-predicates.ts", proof: "proof/Proof/JsonPredicates.lean", target: "qadi/packages/core/src/DecodeDepthGuard.ts + Matcher.ts (isPlainObject/isObject, first JSON-value domain)" },
+  { name: "INV-PILOT-013", fixture: "fixtures/apps/json-predicates.ts", proof: "proof/Proof/JsonPredicates.lean", target: "qadi/packages/core/src/DecodeDepthGuard.ts + Matcher.ts (isPlainObject/isObject/lengthOf/containsValue, the JSON-value domain)" },
+  { name: "INV-PILOT-014", fixture: "fixtures/apps/json-depth-guard.ts", proof: "proof/Proof/JsonDepthGuard.lean", target: "qadi/packages/core/src/DecodeDepthGuard.ts (exceedsJsonDepth, the recursive-decode depth guard — a curated recursive reformulation, differentially verified)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0

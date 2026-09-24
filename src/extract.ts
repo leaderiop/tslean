@@ -371,6 +371,22 @@ function jsonTagCheck(node: JNode, ctx: Ctx): { v: JNode; tags: Set<JsonTag> } |
 function collectJsonNarrowings(node: JNode, ctx: Ctx): Array<{ name: string; tag: JsonTag }> {
   const found: Array<{ name: string; tag: JsonTag }> = []
   function walk(n: JNode): void {
+    // Try the WHOLE (sub)node combined first — an `isPlainObject`-style
+    // same-subject `&&` chain (`typeof v === "object" && v !== null &&
+    // !Array.isArray(v)`) only collapses to a single tag ("obj") once ALL
+    // its conjuncts combine; no individual conjunct alone is single-tag
+    // (each is multi-tag: "object" alone is {null,arr,obj}, `!== null`
+    // alone is 5 tags, `!Array.isArray` alone is 5 tags). Only fall back to
+    // splitting the chain apart (below) when the combined check itself
+    // doesn't resolve — jsonTagCheck's own `&&` case already returns
+    // `undefined` there because the two sides check DIFFERENT subjects
+    // (`same()` fails), which is exactly `containsValue`'s own idiom
+    // (`typeof value === "string" && typeof needle === "string"`).
+    const whole = jsonTagCheck(n, ctx)
+    if (whole !== undefined && whole.tags.size === 1 && whole.v.kind === "Identifier") {
+      found.push({ name: whole.v.text ?? "", tag: [...whole.tags][0] })
+      return
+    }
     if (n.kind === "BinaryExpression") {
       const c = kids(n)
       const opTok = c.find((x) => BINOP_TOKENS[x.kind] !== undefined)
@@ -379,10 +395,6 @@ function collectJsonNarrowings(node: JNode, ctx: Ctx): Array<{ name: string; tag
         walk(c[c.length - 1])
         return
       }
-    }
-    const r = jsonTagCheck(n, ctx)
-    if (r !== undefined && r.tags.size === 1 && r.v.kind === "Identifier") {
-      found.push({ name: r.v.text ?? "", tag: [...r.tags][0] })
     }
   }
   walk(node)
@@ -404,6 +416,48 @@ function detectJsonNarrowedParams(bodyNode: JNode, paramNames: ReadonlySet<strin
   function walk(n: JNode): void {
     const r = jsonTagCheck(n, ctx)
     if (r !== undefined && r.v.kind === "Identifier" && paramNames.has(r.v.text ?? "")) found.add(r.v.text ?? "")
+    for (const c of kids(n)) walk(c)
+  }
+  walk(bodyNode)
+  return found
+}
+
+/** SUB-R-160 addendum (CCR-EL-064): a param `detectJsonNarrowedParams`
+ * itself doesn't narrow, but that the body passes VERBATIM (a bare
+ * identifier argument, not a derived expression) — by exact position — to
+ * an ALREADY-extracted same-module function whose own parameter at that
+ * position is already `Json`-typed. Real qadi's own `exceedsJsonDepth`
+ * (a thin, non-narrowing wrapper calling `exceedsJsonDepthRec(root, …)`)
+ * idiom: `root` itself is never inspected, but the callee's signature soundly
+ * REQUIRES `Json`, so leaving `root` at `Unknown` would be a genuine Lean
+ * type mismatch, not merely a missed extraction. Deliberately narrower than
+ * the "propagate through helper calls" heuristic CCR-EL-062 tried and
+ * reverted: that one INFERRED narrowing from what a callee's body DOES
+ * (risky — a callee might use its param in a way that doesn't actually
+ * imply the caller's own argument is JSON-shaped, exactly what broke
+ * `fieldsKey`); this one only ever matches an EXACT verbatim identifier
+ * passthrough into a parameter position ALREADY independently proven
+ * `Json` by the callee's own direct narrowing — never a guess. */
+function detectJsonPassthroughParams(bodyNode: JNode, paramNames: ReadonlySet<string>, fns: ReadonlyArray<ElirFn>, ctx: Ctx): Set<string> {
+  const found = new Set<string>()
+  const isJson = (t: ElirType): boolean => (t.k === "opt" ? t.t : t).k === "name" && (t.k === "opt" ? t.t : t).name === "Json"
+  function walk(n: JNode): void {
+    if (n.kind === "CallExpression") {
+      const c = kids(n)
+      const callee = c[0]
+      if (callee?.kind === "Identifier") {
+        const callee_ = fns.find((f) => f.name === callee.text)
+        if (callee_ !== undefined) {
+          const args = c.slice(1)
+          args.forEach((a, i) => {
+            const param = callee_.params[i]
+            if (a.kind === "Identifier" && paramNames.has(a.text ?? "") && param !== undefined && isJson(param.type)) {
+              found.add(a.text ?? "")
+            }
+          })
+        }
+      }
+    }
     for (const c of kids(n)) walk(c)
   }
   walk(bodyNode)
@@ -719,6 +773,18 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             return { k: methodName === "max" ? "mathMax" : "mathMin", l: expr(args[0], ctx), r: expr(args[1], ctx) }
           }
           fail(ctx, node, "E053", `"Math.${methodName}" is not in the v0 dialect (only Math.max/Math.min with two arguments)`)
+        }
+        // SUB-R-165: `Object.values(x)` — only recognized on a guard-narrowed
+        // "obj" identifier (qadi's own `exceedsJsonDepth` idiom,
+        // DecodeDepthGuard.ts's curated reformulation), dropping the keys —
+        // depth-checking (the only real qadi caller) never needs them, so no
+        // key-preserving lowering is attempted; an un-narrowed receiver
+        // still refuses (E020) rather than guessing.
+        if (receiverNode?.kind === "Identifier" && receiverNode.text === "Object" && methodName === "values" && args.length === 1) {
+          const argName = args[0]?.kind === "Identifier" ? args[0].text : undefined
+          if (argName !== undefined && ctx.jsonNarrowed[argName] === "obj") {
+            return { k: "jsonObjValues", fields: expr(args[0], ctx) }
+          }
         }
         // SUB-R-136: `.has(x)` on a const tracked as `new Set(...)` (SUB-R-135).
         if (
@@ -1776,7 +1842,9 @@ function extractStatement(
           rawParams.filter((p) => (p.type.k === "opt" ? p.type.t : p.type).k === "name" && (p.type.k === "opt" ? p.type.t : p.type).name === "Unknown").map((p) => p.name),
         )
         const jsonNarrowed = unknownParamNames.size > 0 && bodyNode !== undefined ? detectJsonNarrowedParams(bodyNode, unknownParamNames, ctx) : new Set<string>()
-        const params = rawParams.map((p) => (jsonNarrowed.has(p.name) ? { name: p.name, type: jsonRetype(p.type) } : p))
+        const stillUnknown = new Set([...unknownParamNames].filter((n) => !jsonNarrowed.has(n)))
+        const jsonPassthrough = stillUnknown.size > 0 && bodyNode !== undefined ? detectJsonPassthroughParams(bodyNode, stillUnknown, fns, ctx) : new Set<string>()
+        const params = rawParams.map((p) => (jsonNarrowed.has(p.name) || jsonPassthrough.has(p.name) ? { name: p.name, type: jsonRetype(p.type) } : p))
         // SUB-R-129: track this function's Option-typed-by-a-named-interface
         // params before lowering the body, so `x?.field` inside it can
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.
