@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T21:27:08.914Z",
+  "generatedAt": "2026-09-24T21:42:30.857Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -141,16 +141,11 @@
     {
       "source": "Decision.ts",
       "declared": 17,
-      "extracted": 8,
-      "refused": 9,
+      "extracted": 9,
+      "refused": 8,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "Trace",
-          "code": "E014",
-          "snippet": "export interface Trace { readonly policyTag: Policy[\"_tag\"]; /** Present only for `Labeled` nodes. */ readonly label?: string | undefined; r"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -455,8 +450,8 @@
     {
       "source": "Evaluate.ts",
       "declared": 46,
-      "extracted": 11,
-      "refused": 35,
+      "extracted": 13,
+      "refused": 33,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -509,16 +504,6 @@
           "name": "WalkServices",
           "code": "E011",
           "snippet": "type WalkServices = | AttributeResolver | RelationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; const NO_OBLIGATIONS:"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E042",
-          "snippet": "const allow = ( policyTag: Policy[\"_tag\"], fields: VisibleFields, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, obligations:"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E042",
-          "snippet": "const deny = ( policyTag: Policy[\"_tag\"], reason: string, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, ): Trace => ({ polic"
         },
         {
           "name": "VariableStatement",
@@ -1707,7 +1692,7 @@
         },
         {
           "name": "TraceDifference",
-          "code": "E011",
+          "code": "E014",
           "snippet": "export type TraceDifference = | VerdictChanged | ReasonChanged | PolicyTagChanged | LabelChanged | ChildCountChanged | FieldsChanged | Oblig"
         },
         {
@@ -1740,11 +1725,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 196,
-    "refusedTotal": 263,
+    "extractedTotal": 199,
+    "refusedTotal": 260,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3538,
+    "extractionRate": 0.3592,
     "codeRanking": [
       {
         "code": "E043",
@@ -1760,19 +1745,19 @@
       },
       {
         "code": "E042",
-        "count": 18
+        "count": 16
       },
       {
         "code": "E026",
         "count": 15
       },
       {
-        "code": "E011",
+        "code": "E044",
         "count": 13
       },
       {
-        "code": "E044",
-        "count": 13
+        "code": "E011",
+        "count": 12
       },
       {
         "code": "E014",

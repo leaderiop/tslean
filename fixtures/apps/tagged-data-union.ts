@@ -2,9 +2,10 @@ import * as Data from "effect/Data"
 import * as Schema from "effect/Schema"
 
 /**
- * §93 pilot (CCR-EL-073) — class-form TAGGED DATA (as opposed to CCR-EL-057's
- * class-form SERVICE) and the NAMED-member sibling of SUB-R-179's inline
- * `TypeLiteral` union front door.
+ * §93 pilot (CCR-EL-073/074) — class-form TAGGED DATA (as opposed to
+ * CCR-EL-057's class-form SERVICE), the NAMED-member sibling of SUB-R-179's
+ * inline `TypeLiteral` union front door, and `X["_tag"]` indexed-access
+ * widening (SUB-R-182).
  *
  * Real qadi's own idiom, byte-faithful down to the field name that
  * surfaced a real emitter bug this fixture exists to pin: `Errors.ts`
@@ -86,3 +87,25 @@ export type Decision = Allow | Deny
  * `unionTagIs`), as opposed to `errorCode`'s switch — both front doors onto
  * the SAME shape-agnostic machinery. */
 export const isAllow = (self: Decision): boolean => self._tag === "Allow"
+
+/** CCR-EL-074 (SUB-R-182, E014): qadi's own `Trace.policyTag:
+ * Policy["_tag"]` idiom (Decision.ts) — `X["_tag"]` widens to `String`
+ * UNCONDITIONALLY, without resolving `X` at all: true by construction for
+ * ANY TypeScript discriminated union, regardless of which one. This is
+ * what real qadi actually needs it for: `Policy` there is imported from a
+ * SEPARATE file, so this per-file dialect could never resolve it the way
+ * it resolves a same-module union's own variant tags — the `_tag`-only
+ * widening sidesteps that entirely. Landing this also fixed a real, latent
+ * bug: `Allow`/`Deny` (above) already "extracted" successfully even before
+ * this round, despite their real qadi counterparts embedding a `trace:
+ * Trace` field whose own `Trace` interface refused (E014) — the census
+ * never compiles Lean, so it couldn't see that the emitted `Allow`/`Deny`
+ * would have referenced an undefined `Trace` type. */
+export interface Trace {
+  readonly policyTag: Decision["_tag"]
+  readonly label: string
+}
+
+export const traceLabel = (self: Trace): string => self.label
+
+export const tracePolicyTag = (self: Trace): string => self.policyTag

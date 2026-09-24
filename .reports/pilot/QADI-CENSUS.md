@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **196/554 = 35.4%** |
+| Declarations | 100% extract | **199/554 = 35.9%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **263** |
+| Refused (has a diagnostic code) | — | **260** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -357,6 +357,24 @@ accessor shape.
    E014 gap) and unions of Effect service-Tag identifiers (a
    Requirements-tracking type union, not real data — correctly still
    refuses).
+   **Extended (CCR-EL-074) — `X["_tag"]` indexed-access widening,
+   E014 unchanged at 10 (composition shifted) but a real latent bug
+   fixed:** qadi's own `Trace.policyTag: Policy["_tag"]` idiom
+   (Decision.ts). Widens to `String` UNCONDITIONALLY, without
+   resolving `X` at all — sound by construction for ANY TypeScript
+   discriminated union, which is what makes it load-bearing: `Policy`
+   there is imported from a SEPARATE file, so this per-file dialect
+   could never otherwise resolve it. Fixes `Trace` itself (Decision.ts)
+   and 2 `Evaluate.ts` functions (`allow`/`deny`, E042 18→16). Also
+   fixed a real, LATENT bug the census could never see on its own:
+   `Allow`/`Deny` already "extracted" successfully under CCR-EL-073
+   despite their real `trace: Trace` field naming an interface that
+   itself refused — the emitted Lean would have referenced an
+   undefined `Trace` type. `TraceDiff.ts`'s 7 interfaces (and
+   `TraceDifference`, the union over them) still refuse — their own
+   `Trace["policyTag"]` indexes a DIFFERENT, non-`_tag` property, whose
+   actual type genuinely depends on `Trace`'s own shape (cross-module,
+   unresolvable) rather than being sound to widen unconditionally.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.

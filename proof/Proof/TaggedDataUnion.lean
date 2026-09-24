@@ -1,7 +1,7 @@
 /-!
-# TaggedDataUnion — INV-PILOT-023 (CCR-EL-073, SUB-R-181)
+# TaggedDataUnion — INV-PILOT-023 (CCR-EL-073/074, SUB-R-181/182)
 
-Two new front doors, both real qadi idioms this fixture is byte-faithful
+Three new front doors, all real qadi idioms this fixture is byte-faithful
 to (down to a field name, `attribute`, that surfaced a real emitter bug —
 see below):
 
@@ -38,6 +38,19 @@ field name, so nothing had exercised it. Verified against the real `lean`
 binary: `attribute : String` inside `structure … where` fails to parse;
 `attribute_` (what this dialect now emits) compiles. Referenced as
 `.attribute_` below.
+
+- **`X["_tag"]` indexed-access widening** (CCR-EL-074, SUB-R-182, E014):
+  qadi's own `Trace.policyTag: Policy["_tag"]` idiom (Decision.ts). Widens
+  to `String` UNCONDITIONALLY, without resolving `X` at all — sound by
+  construction for ANY TypeScript discriminated union, which is what makes
+  it load-bearing: real qadi's `Policy` there is imported from a SEPARATE
+  file, so this per-file dialect could never otherwise resolve it. Landing
+  this also fixed a real, LATENT bug: `Allow`/`Deny` above already
+  "extracted" successfully even before this round despite their real qadi
+  counterparts embedding a `trace: Trace` field whose own `Trace`
+  interface refused (E014) — the census never compiles Lean, so it
+  couldn't see that the emitted `Allow`/`Deny` would have referenced an
+  undefined `Trace` type.
 -/
 
 open EL.TaggedDataUnion
@@ -62,3 +75,11 @@ theorem isAllow_allow (subjectId : String) (durationMillis : Nat) :
 
 theorem isAllow_deny (subjectId reason : String) :
     isAllow (Decision.Deny subjectId reason) = false := rfl
+
+theorem traceLabel_reads_own_field (t : Trace) : traceLabel t = t.label := rfl
+
+theorem tracePolicyTag_reads_own_field (t : Trace) :
+    tracePolicyTag t = t.policyTag := rfl
+
+theorem tracePolicyTag_concrete :
+    tracePolicyTag (Trace.mk "Allow" "root") = "Allow" := rfl

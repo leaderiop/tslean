@@ -40,6 +40,7 @@ const TYPE_KINDS = [
   "BooleanKeyword",
   "UndefinedKeyword",
   "UnknownKeyword",
+  "IndexedAccessType",
 ]
 
 const BINOP_TOKENS: Record<string, Binop> = {
@@ -1201,6 +1202,26 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       const inner = kids(node)[0]
       if (inner !== undefined && inner.kind === "StringLiteral") return { k: "name", name: "String" }
       fail(ctx, node, "E013", "non-string literal types are not in the v0 dialect")
+    }
+    // CCR-EL-074 (E014): `X["_tag"]` — qadi's own `Trace.policyTag:
+    // Policy["_tag"]` idiom (Decision.ts). Widens to `String` UNCONDITIONALLY,
+    // without resolving `X` at all: for ANY TypeScript discriminated union,
+    // `X["_tag"]` is BY CONSTRUCTION a union of that union's own tag string
+    // literals — always string-literal-shaped, regardless of which union `X`
+    // actually is. This is load-bearing precisely because `X` is routinely a
+    // CROSS-MODULE type this per-file dialect never resolves (`Policy` here
+    // is imported from a separate file) — the same "never validate a
+    // referenced name's existence" posture `typeOf`'s own `TypeReference`
+    // case already takes, extended to the one indexed-access shape that's
+    // sound to widen WITHOUT that resolution. Any OTHER indexed property
+    // (`Trace["policyTag"]`, TraceDiff.ts's own idiom) still refuses — its
+    // actual type genuinely depends on `X`'s own shape, which a cross-module
+    // reference means this dialect can't see.
+    case "IndexedAccessType": {
+      const idxNode = kids(node)[1]
+      const idxLit = idxNode?.kind === "LiteralType" ? firstOfKind(idxNode, "StringLiteral") : undefined
+      if (idxLit?.text === "_tag") return { k: "name", name: "String" }
+      fail(ctx, node, "E014", `indexed access type "X[${JSON.stringify(idxLit?.text ?? "?")}]" is only supported as X["_tag"] (sound without resolving X — always string-literal-shaped for any discriminated union); any other property name needs X's own shape, which a cross-module reference means this dialect can't see`)
     }
     default:
       fail(ctx, node, "E014", `type "${node.text ?? node.kind}" is not in the v0 dialect`)
