@@ -7,10 +7,11 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **156/554 = 28.2%** |
+| Declarations | 100% extract | **167/554 = 30.1%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **359** |
+| Refused (has a diagnostic code) | — | **336** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
+| Schema-const wiring (module wiring, no verdict — CCR-EL-066) | — | **12** |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
 (DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
@@ -287,6 +288,20 @@ accessor shape.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.
+   **Partially DONE (CCR-EL-066) — the string-shaped erasure slice landed,
+   E012 65→54:** `typeof X.Type` on a string-shaped Effect Schema
+   (`Schema.Literals`/`Schema.String`-rooted, SUB-R-172) and `string &
+   Brand.Brand<Tag>` (SUB-R-173) both widen to `String` — 11 declarations
+   (`SubjectId`, `ResourceId`, `FieldStrategy`, `HistoryScope`, `Combining`,
+   `RuleEffect`, `RoleName`, `ActionName`, `EventName`, `RelationName`,
+   `LabelName`). Genuinely NOT generics work (no monomorphization) — pure
+   erasure, which is why it was tractable in one increment. The remaining
+   54 splinter into: `Schema.Struct`/`Schema.Union`-backed `typeof X.Type`
+   (`Obligation`, `Signature`, `ValueRef`, `SinkRecordWire` — needs real
+   object/sum-type modeling, not a widening) and REAL parametric generics
+   (`Permission<TResource,TAction>`, `PermissionGroup`, `InferResource`/
+   `InferAction`/`InferKey`, Qadi.ts's `enforce`/`filter`/`guard`
+   — true monomorphization, still V1-tier).
 5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
    bought only when a specific pilot invariant needs a specific construct —
    E031 was this category's largest item; SUB-R-134 (bare-return `if`)

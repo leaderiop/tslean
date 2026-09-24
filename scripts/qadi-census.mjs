@@ -27,6 +27,7 @@ let declaredTotal = 0
 let extractedTotal = 0
 let refusedTotal = 0
 let reexportsTotal = 0
+let wiringTotal = 0
 
 for (const f of files) {
   const path = `${SRC}/${f}`
@@ -49,10 +50,12 @@ for (const f of files) {
   const extracted = census.summary.extracted
   const refused = census.summary.refused
   const reexports = census.summary.reexports
+  const wiring = census.summary.wiring
   declaredTotal += census.summary.declared
   extractedTotal += extracted
   refusedTotal += refused
   reexportsTotal += reexports
+  wiringTotal += wiring
   for (const d of census.declarations) {
     if (d.verdict === "refused" && d.code !== undefined) {
       codeTally.set(d.code, (codeTally.get(d.code) ?? 0) + 1)
@@ -64,6 +67,7 @@ for (const f of files) {
     extracted,
     refused,
     reexports,
+    wiring,
     refusals: census.declarations
       .filter((d) => d.verdict === "refused")
       .map((d) => ({ name: d.name, code: d.code, snippet: d.snippet })),
@@ -82,6 +86,7 @@ const out = {
     extractedTotal,
     refusedTotal,
     reexportsTotal,
+    wiringTotal,
     extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
     codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
   },
@@ -90,7 +95,7 @@ fs.mkdirSync(OUT, { recursive: true })
 fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
 
 console.log(`qadi-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (${((extractedTotal / Math.max(declaredTotal, 1)) * 100).toFixed(1)}%)`)
-console.log(`  refused: ${refusedTotal}, re-export barrels (excluded from refusal accounting): ${reexportsTotal}`)
+console.log(`  refused: ${refusedTotal}, re-export barrels (excluded from refusal accounting): ${reexportsTotal}, schema-wiring (produces no ELIR content, excluded from refusal accounting): ${wiringTotal}`)
 console.log("refusal-code ranking:")
 for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
 const parseFailed = modules.filter((m) => m.parseError !== undefined)

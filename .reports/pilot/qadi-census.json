@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T18:46:09.695Z",
+  "generatedAt": "2026-09-24T19:08:39.936Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -9,6 +9,7 @@
       "extracted": 2,
       "refused": 5,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -43,6 +44,7 @@
       "extracted": 0,
       "refused": 5,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "AuthSubject",
@@ -77,6 +79,7 @@
       "extracted": 0,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Authorized",
@@ -91,6 +94,7 @@
       "extracted": 1,
       "refused": 2,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -110,6 +114,7 @@
       "extracted": 2,
       "refused": 4,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -139,6 +144,7 @@
       "extracted": 5,
       "refused": 12,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Trace",
@@ -208,6 +214,7 @@
       "extracted": 4,
       "refused": 7,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "DecisionCacheKey",
@@ -252,6 +259,7 @@
       "extracted": 6,
       "refused": 4,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -281,6 +289,7 @@
       "extracted": 1,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Decided",
@@ -320,6 +329,7 @@
       "extracted": 1,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "DecisionSinkShape",
@@ -334,6 +344,7 @@
       "extracted": 1,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -348,6 +359,7 @@
       "extracted": 0,
       "refused": 2,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -367,6 +379,7 @@
       "extracted": 2,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "StoredDecisionRecord",
@@ -406,6 +419,7 @@
       "extracted": 1,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -420,6 +434,7 @@
       "extracted": 0,
       "refused": 22,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "MissingResource",
@@ -539,6 +554,7 @@
       "extracted": 11,
       "refused": 35,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -723,6 +739,7 @@
       "extracted": 1,
       "refused": 3,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "EvaluationId",
@@ -747,6 +764,7 @@
       "extracted": 0,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -761,6 +779,7 @@
       "extracted": 12,
       "refused": 11,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Explanation",
@@ -825,6 +844,7 @@
       "extracted": 10,
       "refused": 7,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -869,6 +889,7 @@
       "extracted": 1,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -883,6 +904,7 @@
       "extracted": 3,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "HydrationDropReason",
@@ -919,19 +941,15 @@
     {
       "source": "Identity.ts",
       "declared": 7,
-      "extracted": 0,
-      "refused": 7,
+      "extracted": 2,
+      "refused": 3,
       "reexports": 0,
+      "wiring": 2,
       "refusals": [
         {
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const SUBJECT_ID_TAG = \"SubjectId\" as const; export type SubjectId = string & Brand.Brand<typeof SUBJECT_ID_TAG>; export const makeSu"
-        },
-        {
-          "name": "SubjectId",
-          "code": "E012",
-          "snippet": "export type SubjectId = string & Brand.Brand<typeof SUBJECT_ID_TAG>; export const makeSubjectId = Brand.nominal<SubjectId>(); export const S"
         },
         {
           "name": "VariableStatement",
@@ -941,22 +959,7 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const SubjectIdSchema = Schema.String.pipe( Schema.fromBrand(SUBJECT_ID_TAG, makeSubjectId), ); export type ResourceId = string & Bra"
-        },
-        {
-          "name": "ResourceId",
-          "code": "E012",
-          "snippet": "export type ResourceId = string & Brand.Brand<\"ResourceId\">; export const makeResourceId = Brand.nominal<ResourceId>(); export const Resourc"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
           "snippet": "export const makeResourceId = Brand.nominal<ResourceId>(); export const ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\""
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\", makeResourceId), );"
         }
       ]
     },
@@ -966,6 +969,7 @@
       "extracted": 20,
       "refused": 29,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1120,6 +1124,7 @@
       "extracted": 1,
       "refused": 5,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1154,6 +1159,7 @@
       "extracted": 1,
       "refused": 13,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "PermissionKey",
@@ -1225,105 +1231,11 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 28,
-      "refused": 60,
+      "extracted": 37,
+      "refused": 41,
       "reexports": 0,
+      "wiring": 10,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const FieldStrategy = Schema.Literals([\"Intersection\", \"Union\", \"First\"]); export type FieldStrategy = typeof FieldStrategy.Type; /**"
-        },
-        {
-          "name": "FieldStrategy",
-          "code": "E012",
-          "snippet": "export type FieldStrategy = typeof FieldStrategy.Type; /** * Which past events a history policy asks about. * * - `Resource` — this subject,"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const HistoryScope = Schema.Literals([\"Resource\", \"Any\"]); export type HistoryScope = typeof HistoryScope.Type; // ------------------"
-        },
-        {
-          "name": "HistoryScope",
-          "code": "E012",
-          "snippet": "export type HistoryScope = typeof HistoryScope.Type; // --------------------------------------------------------------------------- // Rule "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Combining = Schema.Literals([ \"FirstApplicable\", \"DenyOverrides\", \"PermitOverrides\", ]); export type Combining = typeof Combini"
-        },
-        {
-          "name": "Combining",
-          "code": "E012",
-          "snippet": "export type Combining = typeof Combining.Type; /** What it means for a rule to apply. */ export const RuleEffect = Schema.Literals([\"Permit\""
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const RuleEffect = Schema.Literals([\"Permit\", \"Deny\"]); export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule tabl"
-        },
-        {
-          "name": "RuleEffect",
-          "code": "E012",
-          "snippet": "export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule table. * * The `condition` is evaluated for **applicability**, not "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const RoleName = segmentBrand(\"RoleName\"); export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"Actio"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const RoleName = segmentBrand(\"RoleName\"); export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"Actio"
-        },
-        {
-          "name": "RoleName",
-          "code": "E012",
-          "snippet": "export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionNam"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand"
-        },
-        {
-          "name": "ActionName",
-          "code": "E012",
-          "snippet": "export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventNam"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventName.Type; export const RelationName = segmentBrand("
-        },
-        {
-          "name": "EventName",
-          "code": "E012",
-          "snippet": "export type EventName = typeof EventName.Type; export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof R"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof RelationName.Type; export const LabelName = segm"
-        },
-        {
-          "name": "RelationName",
-          "code": "E012",
-          "snippet": "export type RelationName = typeof RelationName.Type; export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof Labe"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor f"
-        },
-        {
-          "name": "LabelName",
-          "code": "E012",
-          "snippet": "export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor for `RoleName` — exported, unlike its * four siblings"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -1537,6 +1449,7 @@
       "extracted": 6,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1576,6 +1489,7 @@
       "extracted": 6,
       "refused": 21,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Predicate",
@@ -1690,6 +1604,7 @@
       "extracted": 3,
       "refused": 12,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "EnforceOptions",
@@ -1759,6 +1674,7 @@
       "extracted": 5,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1798,6 +1714,7 @@
       "extracted": 0,
       "refused": 1,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "Resource",
@@ -1812,6 +1729,7 @@
       "extracted": 0,
       "refused": 3,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1836,6 +1754,7 @@
       "extracted": 3,
       "refused": 6,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1875,6 +1794,7 @@
       "extracted": 7,
       "refused": 2,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1894,6 +1814,7 @@
       "extracted": 0,
       "refused": 4,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1923,6 +1844,7 @@
       "extracted": 4,
       "refused": 2,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1942,6 +1864,7 @@
       "extracted": 1,
       "refused": 4,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1971,6 +1894,7 @@
       "extracted": 0,
       "refused": 19,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -2075,6 +1999,7 @@
       "extracted": 4,
       "refused": 5,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "SubjectSetServices",
@@ -2109,6 +2034,7 @@
       "extracted": 3,
       "refused": 11,
       "reexports": 0,
+      "wiring": 0,
       "refusals": [
         {
           "name": "VerdictChanged",
@@ -2173,24 +2099,26 @@
       "extracted": 0,
       "refused": 0,
       "reexports": 39,
+      "wiring": 0,
       "refusals": []
     }
   ],
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 156,
-    "refusedTotal": 359,
+    "extractedTotal": 167,
+    "refusedTotal": 336,
     "reexportsTotal": 39,
-    "extractionRate": 0.2816,
+    "wiringTotal": 12,
+    "extractionRate": 0.3014,
     "codeRanking": [
       {
         "code": "E043",
-        "count": 146
+        "count": 135
       },
       {
         "code": "E012",
-        "count": 65
+        "count": 54
       },
       {
         "code": "E044",
@@ -2198,7 +2126,7 @@
       },
       {
         "code": "E020",
-        "count": 24
+        "count": 23
       },
       {
         "code": "E011",

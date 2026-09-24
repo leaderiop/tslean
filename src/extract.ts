@@ -484,6 +484,92 @@ function bodyIsSelfRecursive(bodyNode: JNode, fnName: string): boolean {
   return walk(bodyNode)
 }
 
+/** CCR-EL-066 (E012, "generic type machinery" — the schema-alias slice):
+ * whether `expr`'s own builder-pattern chain (`Schema.String.check(…).pipe(…)`,
+ * `Schema.String.pipe(…)`, etc.) bottoms out at `Schema.String` — walking
+ * DOWN through nested `CallExpression`/`PropertyAccessExpression` receivers,
+ * not by matching source text, so any chain of `.pipe`/`.check`/… hops
+ * still resolves correctly regardless of how many are stacked. */
+function schemaChainIsString(expr: JNode): boolean {
+  if (expr.kind === "PropertyAccessExpression") {
+    const k = kids(expr)
+    const obj = k[0]
+    const prop = k[k.length - 1]?.text
+    if (obj?.kind === "Identifier" && obj.text === "Schema" && prop === "String") return true
+    return obj !== undefined && schemaChainIsString(obj)
+  }
+  if (expr.kind === "CallExpression") {
+    const callee = kids(expr)[0]
+    return callee !== undefined && schemaChainIsString(callee)
+  }
+  return false
+}
+
+/** CCR-EL-066: whether `init` (a top-level const's OWN initializer
+ * expression) ultimately builds a STRING-shaped Effect `Schema` —
+ * `Schema.Literals([… all string literals …])` directly, a
+ * `Schema.String`-rooted builder chain directly, or (one hop only) a call
+ * to ANOTHER same-module const arrow function whose OWN body is one of
+ * those two shapes (qadi's own `segmentBrand` helper idiom, Policy.ts:
+ * `const segmentBrand = (tag) => Schema.String.check(…).pipe(Schema.brand(tag))`,
+ * then `export const RoleName = segmentBrand("RoleName")`). */
+function isStringSchemaExpr(init: JNode, ctx: Ctx): boolean {
+  if (init.kind === "CallExpression") {
+    const callee = kids(init)[0]
+    const args = kids(init).slice(1)
+    // `Schema.Literals([...string literals...])`
+    if (
+      callee?.kind === "PropertyAccessExpression" &&
+      kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+      kids(callee)[kids(callee).length - 1]?.text === "Literals" &&
+      args[0]?.kind === "ArrayLiteralExpression" &&
+      kids(args[0]).every((el) => el.kind === "StringLiteral")
+    ) {
+      return true
+    }
+    if (schemaChainIsString(init)) return true
+    // one hop through a same-module helper call, e.g. `segmentBrand("RoleName")`
+    if (callee?.kind === "Identifier") {
+      const helperInit = topLevelConstInit(callee.text ?? "", ctx)
+      if (helperInit?.kind === "ArrowFunction") {
+        const arrowKids = kids(helperInit)
+        const gtIdx = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+        const body = gtIdx >= 0 ? arrowKids[gtIdx + 1] : undefined
+        if (body !== undefined && schemaChainIsString(body)) return true
+      }
+    }
+    return false
+  }
+  return schemaChainIsString(init)
+}
+
+/** CCR-EL-066: whether the same-module top-level `const <name> = …` is a
+ * string-shaped Schema (see `isStringSchemaExpr`) — used ONLY to decide a
+ * `typeof X.Type` type-alias's widening (below), never to decide whether
+ * `X` ITSELF, as a value, extracts (a `Schema.*` call is still E043 as a
+ * value declaration on its own; SUB-R-174 below is the one that lets a
+ * `Schema.Literals`/`Schema.String`-shaped const skip that entirely, since
+ * it exists ONLY to back a type alias, never to be used as a runtime
+ * value the pilot's verified subset actually calls). */
+function isStringSchemaConst(name: string, ctx: Ctx): boolean {
+  const init = topLevelConstInit(name, ctx)
+  return init !== undefined && isStringSchemaExpr(init, ctx)
+}
+
+/** The initializer expression of a same-module top-level `const <name> =
+ * …`, or `undefined` if there is none. */
+function topLevelConstInit(name: string, ctx: Ctx): JNode | undefined {
+  for (const s of kids(ctx.file.root)) {
+    if (s.kind !== "VariableStatement") continue
+    const list = firstOfKind(s, "VariableDeclarationList")
+    const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+    if (decl === undefined) continue
+    const declKids = kids(decl)
+    if (declKids[0]?.kind === "Identifier" && declKids[0].text === name) return lastChild(decl)
+  }
+  return undefined
+}
+
 /** SUB-R-171 addendum: whether `bodyNode` calls an ALREADY-extracted
  * same-module function whose own return type is already `Json`/`Option
  * Json` — `getByPath`'s own non-recursive wrapper around `getByPathAt`
@@ -1886,8 +1972,46 @@ function extractStatement(
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
       } else if (typeNode.kind === "TypeLiteral") {
         ifaces.push({ name: nameNode.text ?? "", fields: [] })
+      } else if (typeNode.kind === "TypeQuery") {
+        // SUB-R-172 (CCR-EL-066, E012 generic-type-machinery / schema-alias
+        // slice): `type Y = typeof X.Type` — qadi's own Effect Schema idiom
+        // (`export const RuleEffect = Schema.Literals([...]); export type
+        // RuleEffect = typeof RuleEffect.Type;`). Widens to `String` when
+        // `X` is demonstrably a string-shaped schema; any other shape
+        // (`Schema.Struct`, `Schema.Union`, …) still refuses — this is a
+        // narrow widening, not general schema-type inference.
+        const qk = kids(typeNode)
+        const q = qk[0]
+        const base = q?.kind === "QualifiedName" ? kids(q)[0] : undefined
+        const baseName = base?.kind === "Identifier" ? base.text : undefined
+        if (baseName !== undefined && isStringSchemaConst(baseName, ctx)) {
+          aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+        } else {
+          fail(ctx, typeNode, "E012", `"typeof ${baseName ?? "?"}.Type" only widens to String when "${baseName ?? "?"}" is a string-shaped Effect Schema (Schema.Literals/Schema.String-rooted) — got a shape the dialect doesn't resolve`)
+        }
+      } else if (
+        typeNode.kind === "IntersectionType" &&
+        kids(typeNode).length === 2 &&
+        kids(typeNode)[0]?.kind === "StringKeyword" &&
+        kids(typeNode)[1]?.kind === "TypeReference" &&
+        (() => {
+          const tr = kids(typeNode)[1]
+          const qn = kids(tr)[0]
+          return qn?.kind === "QualifiedName" && kids(qn)[0]?.text === "Brand" && kids(qn)[1]?.text === "Brand"
+        })()
+      ) {
+        // SUB-R-173 (CCR-EL-066, E012 generic-type-machinery / brand slice):
+        // `type Y = string & Brand.Brand<Tag>` — qadi's own nominal-typing idiom
+        // (Identity.ts's `SubjectId`/`ResourceId`). Erases the brand to its
+        // runtime representation (`String`) — a brand is TypeScript-only
+        // nominal typing (Brand.nominal's own decode does no runtime
+        // validation; `Schema.brand`'s pattern check, where present, is a
+        // DECODE-boundary constraint this dialect doesn't model for ANY
+        // String field, branded or not — consistent with how every other
+        // extracted String-typed field already works, not a new gap).
+        aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
       } else {
-        fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)")
+        fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, object-literal types, string-shaped typeof-Schema aliases, and string brand intersections)")
       }
       return
     }
@@ -1908,6 +2032,28 @@ function extractStatement(
       const init = lastChild(decl)
       if (nameNode === undefined || init === undefined) return
       const name = nameNode.text ?? ""
+      // SUB-R-174 (CCR-EL-066, E012 generic-type-machinery / schema-alias
+      // slice): a top-level const that exists ONLY to build a string-shaped
+      // Effect `Schema` — directly (`Schema.Literals([...])`) or as a
+      // curried builder helper (`(tag) => Schema.String.check(...).pipe(...)`,
+      // qadi's own `segmentBrand` idiom) — carries no runtime behavior this
+      // dialect models (there is no `Schema` value domain, and none of the
+      // accepted method-call surface can invoke one); skipped silently,
+      // like a re-export barrel (CCR-EL-049), rather than refused. Sound
+      // regardless of whether a `typeof X.Type` alias elsewhere actually
+      // consumes it structurally: any OTHER attempt to use it as a real
+      // runtime value still fails, honestly, at whatever site tries — this
+      // never manufactures a value where the dialect has none to give.
+      const isSchemaWiring =
+        isStringSchemaExpr(init, ctx) ||
+        (init.kind === "ArrowFunction" &&
+          (() => {
+            const arrowKids = kids(init)
+            const gtIdx = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+            const body = gtIdx >= 0 ? arrowKids[gtIdx + 1] : undefined
+            return body !== undefined && schemaChainIsString(body)
+          })())
+      if (isSchemaWiring) return
       if (init.kind === "ArrowFunction") {
         // TS-go arrow shape: [Parameter..., returnType, =>, body]
         const arrowKids = kids(init)
@@ -2058,12 +2204,12 @@ export function extractCensus(fixturePath: string): {
   declarations: Array<{
     kind: string
     name: string
-    verdict: "extracted" | "refused" | "re-export"
+    verdict: "extracted" | "refused" | "re-export" | "wiring"
     code?: string
     message?: string
     snippet?: string
   }>
-  summary: { declared: number; extracted: number; refused: number; reexports: number }
+  summary: { declared: number; extracted: number; refused: number; reexports: number; wiring: number }
 } {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
@@ -2087,7 +2233,19 @@ export function extractCensus(fixturePath: string): {
     try {
       extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
       const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
-      census.push({ kind: statement.kind, name, verdict: "extracted" })
+      // CCR-EL-066: a statement that returns WITHOUT throwing but also
+      // without adding anything to ifaces/aliases/vals/fns/services (SUB-R-174
+      // — a Schema-value const that exists only to back a `typeof X.Type`
+      // type alias, silently skipped since this dialect has no Schema value
+      // domain to give it) produced no verification content — counted
+      // separately from "extracted", the same "wiring, no verdict"
+      // treatment re-export barrels already get (CCR-EL-049), so the
+      // headline extraction rate keeps measuring genuine yield, not
+      // successfully-skipped-and-produced-nothing.
+      const producedNothing =
+        ifaces.length === mark.i && aliases.length === mark.a && vals.length === mark.v &&
+        fns.length === mark.f && services.length === mark.s
+      census.push({ kind: statement.kind, name, verdict: producedNothing ? "wiring" : "extracted" })
     } catch (e) {
       if (!(e instanceof ExtractError)) throw e
       ifaces.length = mark.i
@@ -2115,6 +2273,7 @@ export function extractCensus(fixturePath: string): {
   }
   const extracted = census.filter((r) => r.verdict === "extracted").length
   const reexports = census.filter((r) => r.verdict === "re-export").length
+  const wiring = census.filter((r) => r.verdict === "wiring").length
   return {
     censusVersion: "el-census/0",
     source: fixturePath.split("/").at(-1) ?? fixturePath,
@@ -2124,6 +2283,7 @@ export function extractCensus(fixturePath: string): {
       extracted,
       refused: census.filter((r) => r.verdict === "refused").length,
       reexports,
+      wiring,
     },
   }
 }

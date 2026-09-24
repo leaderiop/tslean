@@ -67,6 +67,7 @@ const LEGS = [
   { name: "INV-PILOT-013", fixture: "fixtures/apps/json-predicates.ts", proof: "proof/Proof/JsonPredicates.lean", target: "qadi/packages/core/src/DecodeDepthGuard.ts + Matcher.ts (isPlainObject/isObject/lengthOf/containsValue, the JSON-value domain)" },
   { name: "INV-PILOT-014", fixture: "fixtures/apps/json-depth-guard.ts", proof: "proof/Proof/JsonDepthGuard.lean", target: "qadi/packages/core/src/DecodeDepthGuard.ts (exceedsJsonDepth, the recursive-decode depth guard — a curated recursive reformulation, differentially verified)" },
   { name: "INV-PILOT-015", fixture: "fixtures/apps/json-get-by-path.ts", proof: "proof/Proof/JsonGetByPath.lean", target: "qadi/packages/core/src/Matcher.ts (getByPath, the dot-path resolver — a curated recursive reformulation, differentially verified; the last item left open by the JSON-domain round)" },
+  { name: "INV-PILOT-016", fixture: "fixtures/apps/schema-alias-widening.ts", proof: "proof/Proof/SchemaAliasWidening.lean", target: "qadi/packages/core/src/Policy.ts + Identity.ts (typeof-Schema and Brand type-alias widening — the string-shaped slice of E012 generic type machinery)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0
