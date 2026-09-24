@@ -146,6 +146,19 @@ function moduleUsesUnknownType(m: ElirModule): boolean {
   )
 }
 
+/** CCR-EL-067: whether any `structure` this module emits has a BARE
+ * (non-`Option`-wrapped) `Unknown`-typed field — qadi's own
+ * `Obligation.attributes` idiom (`Schema.Record(Schema.String,
+ * Schema.Unknown)`, SUB-R-175). `deriving Inhabited` fails for such a
+ * structure (an uninterpreted axiom type has no known inhabitant on its
+ * own), unlike CCR-EL-061's own `Option Unknown` fields (`Option` is
+ * Inhabited via `none` regardless of what it wraps) — so this gates a
+ * SEPARATE, additional axiom (below) asserting `Unknown` is nonempty,
+ * emitted only when a bare field actually needs it. */
+function moduleHasBareUnknownField(m: ElirModule): boolean {
+  return m.ifaces.some((i) => i.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown"))
+}
+
 function typeUsesJson(t: ElirType): boolean {
   switch (t.k) {
     case "name": return t.name === "Json"
@@ -1198,6 +1211,16 @@ export function emitModule(m: ElirModule): string {
   // only when used, and BEFORE any structure that references it.
   if (moduleUsesUnknownType(m)) {
     out.push(`axiom Unknown : Type`)
+    // CCR-EL-067: a bare (non-Option) Unknown structure field needs a
+    // witness for `deriving Inhabited` to succeed — asserting the opaque
+    // type is NONEMPTY (true in reality: real JS values populate it) is a
+    // much weaker, still-sound claim than asserting anything about its
+    // structure, and the axiom's own existence is already visible in
+    // `#print axioms` wherever a proof actually depends on it.
+    if (moduleHasBareUnknownField(m)) {
+      out.push(`axiom Unknown.witness : Unknown`)
+      out.push(`noncomputable instance : Inhabited Unknown := ⟨Unknown.witness⟩`)
+    }
     out.push("")
   }
   // SUB-R-159/160: a genuine JSON value domain — real qadi's own
@@ -1219,6 +1242,7 @@ export function emitModule(m: ElirModule): string {
   const svcIface = new Set(m.services.map((s) => s.iface))
   for (const iface of m.ifaces) {
     if (svcIface.has(iface.name)) continue // emitted as a svc-0 port structure below
+    const hasBareUnknown = iface.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown")
     out.push(`structure ${iface.name} where`)
     for (const f of iface.fields) {
       // An Option field defaults to `none` — lets a literal omit it (the
@@ -1228,7 +1252,18 @@ export function emitModule(m: ElirModule): string {
       const def = f.type.k === "opt" ? " := none" : ""
       out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
     }
-    out.push("  deriving Inhabited")
+    // CCR-EL-067: `deriving Inhabited` generates a COMPUTABLE default
+    // instance, which fails to compile when a bare `Unknown` field's own
+    // Inhabited instance is (necessarily) noncomputable — a manual
+    // noncomputable instance, one per field, is the alternative.
+    if (hasBareUnknown) {
+      out.push("")
+      const witness = (t: ElirType): string => (t.k === "opt" ? "none" : t.k === "name" && t.name === "Unknown" ? "Unknown.witness" : "default")
+      out.push(`noncomputable instance : Inhabited ${iface.name} :=`)
+      out.push(`  ⟨{ ${iface.fields.map((f) => `${f.name} := ${witness(f.type)}`).join(", ")} }⟩`)
+    } else {
+      out.push("  deriving Inhabited")
+    }
     out.push("")
   }
   // SUB-R-135: `new Set(...)` lowers to a real, membership-preserving dedup

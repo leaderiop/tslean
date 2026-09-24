@@ -13,6 +13,7 @@ import type {
   ElirFn,
   ElirIface,
   ElirModule,
+  ElirParam,
   ElirStmt,
   ElirType,
   JsonTag,
@@ -554,6 +555,97 @@ function isStringSchemaExpr(init: JNode, ctx: Ctx): boolean {
 function isStringSchemaConst(name: string, ctx: Ctx): boolean {
   const init = topLevelConstInit(name, ctx)
   return init !== undefined && isStringSchemaExpr(init, ctx)
+}
+
+/** CCR-EL-067 (E012, generic-type-machinery / Struct-alias slice): whether
+ * `init` is a `Schema.Struct({...})` call — the field-record analog of
+ * `isStringSchemaExpr`'s scalar-schema recognition, used by
+ * `structSchemaFields` below. */
+function isStructSchemaExpr(init: JNode): init is JNode & { kind: "CallExpression" } {
+  if (init.kind !== "CallExpression") return false
+  const callee = kids(init)[0]
+  return (
+    callee?.kind === "PropertyAccessExpression" &&
+    kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+    kids(callee)[kids(callee).length - 1]?.text === "Struct"
+  )
+}
+
+/** CCR-EL-067: maps a single `Schema.Struct({...})` FIELD's own schema
+ * expression to an `ElirType` — `Schema.String`/`Schema.Boolean`/
+ * `Schema.Number` map to the obvious scalar; `Schema.optional(inner)` wraps
+ * the inner mapping in `Option`; a `Schema.String`-rooted builder chain
+ * (branded/refined strings, qadi's own `Signature.signerId` idiom) maps to
+ * `String` via `schemaChainIsString`; `Schema.Unknown` and
+ * `Schema.Record(Schema.String, Schema.Unknown)` (an open, string-keyed,
+ * never-further-inspected attribute bag, qadi's own `Obligation.attributes`
+ * idiom) both map to the CCR-EL-061 opaque `Unknown` axiom — the same
+ * "never claim structure this dialect can't verify" reasoning `hasCustom`'s
+ * `params?: unknown` already established. Any other shape (a nested
+ * `Schema.Struct`/`Schema.Union`, an array schema, …) returns `undefined`
+ * — refused, not guessed. */
+function schemaFieldType(expr: JNode, ctx: Ctx): ElirType | undefined {
+  if (expr.kind === "PropertyAccessExpression") {
+    const k = kids(expr)
+    const obj = k[0]
+    const prop = k[k.length - 1]?.text
+    if (obj?.kind === "Identifier" && obj.text === "Schema") {
+      if (prop === "String") return { k: "name", name: "String" }
+      if (prop === "Boolean") return { k: "name", name: "Bool" }
+      if (prop === "Number") return { k: "name", name: "Nat" }
+      if (prop === "Unknown") return { k: "name", name: "Unknown" }
+    }
+  }
+  if (expr.kind === "CallExpression") {
+    const callee = kids(expr)[0]
+    const args = kids(expr).slice(1)
+    if (
+      callee?.kind === "PropertyAccessExpression" &&
+      kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+      kids(callee)[kids(callee).length - 1]?.text === "optional" &&
+      args[0] !== undefined
+    ) {
+      const inner = schemaFieldType(args[0], ctx)
+      return inner === undefined ? undefined : { k: "opt", t: inner }
+    }
+    if (
+      callee?.kind === "PropertyAccessExpression" &&
+      kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+      kids(callee)[kids(callee).length - 1]?.text === "Record"
+    ) {
+      return { k: "name", name: "Unknown" }
+    }
+    // covers a direct Schema.String-rooted chain AND one hop through a
+    // same-module helper call (qadi's own `segmentBrand("SubjectId")`
+    // field-level idiom, Signature.ts's `signerId`).
+    if (isStringSchemaExpr(expr, ctx)) return { k: "name", name: "String" }
+    return undefined
+  }
+  return undefined
+}
+
+/** CCR-EL-067: the same-module top-level `const <name> = Schema.Struct({…})`'s
+ * OWN fields, mapped via `schemaFieldType` — `undefined` if `name` isn't
+ * such a const, OR if ANY field's schema doesn't resolve (a partial
+ * interface would silently misrepresent the real shape; the whole alias
+ * refuses instead, E012, exactly like every other narrow-verified rule in
+ * this file). */
+function structSchemaFields(name: string, ctx: Ctx): ReadonlyArray<ElirParam> | undefined {
+  const init = topLevelConstInit(name, ctx)
+  if (init === undefined || !isStructSchemaExpr(init)) return undefined
+  const arg = kids(init).slice(1)[0]
+  if (arg?.kind !== "ObjectLiteralExpression") return undefined
+  const fields: ElirParam[] = []
+  for (const prop of kids(arg)) {
+    if (prop.kind !== "PropertyAssignment") return undefined
+    const fieldName = firstOfKind(prop, "Identifier")?.text
+    const fieldExpr = lastChild(prop)
+    if (fieldName === undefined || fieldExpr === undefined) return undefined
+    const fieldType = schemaFieldType(fieldExpr, ctx)
+    if (fieldType === undefined) return undefined
+    fields.push({ name: fieldName, type: fieldType })
+  }
+  return fields
 }
 
 /** The initializer expression of a same-module top-level `const <name> =
@@ -1984,10 +2076,18 @@ function extractStatement(
         const q = qk[0]
         const base = q?.kind === "QualifiedName" ? kids(q)[0] : undefined
         const baseName = base?.kind === "Identifier" ? base.text : undefined
+        const structFields = baseName === undefined ? undefined : structSchemaFields(baseName, ctx)
         if (baseName !== undefined && isStringSchemaConst(baseName, ctx)) {
           aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+        } else if (structFields !== undefined) {
+          // SUB-R-175 (CCR-EL-067, E012 generic-type-machinery / Struct-alias
+          // slice): `type Y = typeof X.Type` where `X = Schema.Struct({…})` —
+          // qadi's own `Obligation`/`Signature` idiom. Registers `Y` as a
+          // real interface (every field's own schema resolved via
+          // `schemaFieldType`), not another scalar widening.
+          ifaces.push({ name: nameNode.text ?? "", fields: structFields })
         } else {
-          fail(ctx, typeNode, "E012", `"typeof ${baseName ?? "?"}.Type" only widens to String when "${baseName ?? "?"}" is a string-shaped Effect Schema (Schema.Literals/Schema.String-rooted) — got a shape the dialect doesn't resolve`)
+          fail(ctx, typeNode, "E012", `"typeof ${baseName ?? "?"}.Type" only widens when "${baseName ?? "?"}" is a string-shaped Effect Schema (Schema.Literals/Schema.String-rooted) or a Schema.Struct whose OWN fields all resolve — got a shape the dialect doesn't resolve (Schema.Union and nested Schema.Struct/Array fields still refuse)`)
         }
       } else if (
         typeNode.kind === "IntersectionType" &&
@@ -2032,10 +2132,11 @@ function extractStatement(
       const init = lastChild(decl)
       if (nameNode === undefined || init === undefined) return
       const name = nameNode.text ?? ""
-      // SUB-R-174 (CCR-EL-066, E012 generic-type-machinery / schema-alias
-      // slice): a top-level const that exists ONLY to build a string-shaped
-      // Effect `Schema` — directly (`Schema.Literals([...])`) or as a
-      // curried builder helper (`(tag) => Schema.String.check(...).pipe(...)`,
+      // SUB-R-174 (CCR-EL-066/067, E012 generic-type-machinery / schema-
+      // alias slice): a top-level const that exists ONLY to build a
+      // string-shaped or Struct-shaped Effect `Schema` — directly
+      // (`Schema.Literals([...])`, `Schema.Struct({...})`) or as a curried
+      // builder helper (`(tag) => Schema.String.check(...).pipe(...)`,
       // qadi's own `segmentBrand` idiom) — carries no runtime behavior this
       // dialect models (there is no `Schema` value domain, and none of the
       // accepted method-call surface can invoke one); skipped silently,
@@ -2046,6 +2147,7 @@ function extractStatement(
       // never manufactures a value where the dialect has none to give.
       const isSchemaWiring =
         isStringSchemaExpr(init, ctx) ||
+        isStructSchemaExpr(init) ||
         (init.kind === "ArrowFunction" &&
           (() => {
             const arrowKids = kids(init)

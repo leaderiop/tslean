@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T19:08:39.936Z",
+  "generatedAt": "2026-09-24T19:16:08.745Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -1121,21 +1121,11 @@
     {
       "source": "Obligation.ts",
       "declared": 6,
-      "extracted": 1,
-      "refused": 5,
+      "extracted": 2,
+      "refused": 3,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 1,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Obligation = Schema.Struct({ /** Names the duty. Not an identity: two duties may share one id. */ id: Schema.String, /** Whatev"
-        },
-        {
-          "name": "Obligation",
-          "code": "E012",
-          "snippet": "export type Obligation = typeof Obligation.Type; export interface ObligationOptions { /** Defaults to `false`. An advisory obligation never "
-        },
         {
           "name": "VariableStatement",
           "code": "E012",
@@ -1157,9 +1147,9 @@
       "source": "Permission.ts",
       "declared": 14,
       "extracted": 1,
-      "refused": 13,
+      "refused": 12,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 1,
       "refusals": [
         {
           "name": "PermissionKey",
@@ -1207,11 +1197,6 @@
           "snippet": "export function createPermissionGroup( resource: string, actions: ReadonlyArray<string>, ): Record<string, Permission<string, string>> { // "
         },
         {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const PermissionSchema = Schema.Struct({ resource: Schema.String.check(Schema.isPattern(SEGMENT_PATTERN)), action: Schema.String.chec"
-        },
-        {
           "name": "InferResource",
           "code": "E012",
           "snippet": "export type InferResource<P extends Permission> = P extends Permission<infer R, string> ? R : never; /** Infers the action segment of a perm"
@@ -1232,9 +1217,9 @@
       "source": "Policy.ts",
       "declared": 88,
       "extracted": 37,
-      "refused": 41,
+      "refused": 40,
       "reexports": 0,
-      "wiring": 10,
+      "wiring": 11,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1345,11 +1330,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const AnyOf = Schema.TaggedStruct(\"AnyOf\", { policies: Schema.Array(PolicyRef), fieldStrategy: FieldStrategy, }); /** Untagged: a rule is a "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const RuleStruct = Schema.Struct({ condition: PolicyRef, effect: RuleEffect, }); const Rules = Schema.TaggedStruct(\"Rules\", { rules: Schema."
         },
         {
           "name": "VariableStatement",
@@ -1792,15 +1772,10 @@
       "source": "SecurityLabel.ts",
       "declared": 9,
       "extracted": 7,
-      "refused": 2,
+      "refused": 1,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 1,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const SecurityLabelSchema: Schema.Codec<SecurityLabel> = Schema.Struct({ level: Schema.Finite, /** * An array, not a `ReadonlySet` — see {@l"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -1811,21 +1786,11 @@
     {
       "source": "Signature.ts",
       "declared": 4,
-      "extracted": 0,
-      "refused": 4,
+      "extracted": 1,
+      "refused": 2,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 1,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Signature = Schema.Struct({ signerId: Schema.String.pipe(Schema.brand(SUBJECT_ID_TAG)), /** * What the signature attests to — o"
-        },
-        {
-          "name": "Signature",
-          "code": "E012",
-          "snippet": "export type Signature = typeof Signature.Type; /** * The recommended vocabulary for `meaning`. Carried over from `@qadi/audit`'s * `Signatur"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -1892,9 +1857,9 @@
       "source": "SinkCodec.ts",
       "declared": 19,
       "extracted": 0,
-      "refused": 19,
+      "refused": 18,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 1,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1905,11 +1870,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const UNKNOWN_SUBJECT = makeSubjectId(\"<unknown subject: wire version skew>\"); const DecisionSchema = Schema.Struct({ _tag: Schema.Literals("
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const SinkRecordWire = Schema.Union([ Schema.Struct({ _tag: Schema.Literal(\"Decision\"), evaluationId: Schema.String, at: Schema.Num"
         },
         {
           "name": "VariableStatement",
@@ -2106,19 +2066,19 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 167,
-    "refusedTotal": 336,
+    "extractedTotal": 169,
+    "refusedTotal": 328,
     "reexportsTotal": 39,
-    "wiringTotal": 12,
-    "extractionRate": 0.3014,
+    "wiringTotal": 18,
+    "extractionRate": 0.3051,
     "codeRanking": [
       {
         "code": "E043",
-        "count": 135
+        "count": 129
       },
       {
         "code": "E012",
-        "count": 54
+        "count": 52
       },
       {
         "code": "E044",

@@ -7,11 +7,11 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **167/554 = 30.1%** |
+| Declarations | 100% extract | **169/554 = 30.5%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **336** |
+| Refused (has a diagnostic code) | — | **328** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
-| Schema-const wiring (module wiring, no verdict — CCR-EL-066) | — | **12** |
+| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067) | — | **18** |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
 (DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
@@ -295,13 +295,20 @@ accessor shape.
    (`SubjectId`, `ResourceId`, `FieldStrategy`, `HistoryScope`, `Combining`,
    `RuleEffect`, `RoleName`, `ActionName`, `EventName`, `RelationName`,
    `LabelName`). Genuinely NOT generics work (no monomorphization) — pure
-   erasure, which is why it was tractable in one increment. The remaining
-   54 splinter into: `Schema.Struct`/`Schema.Union`-backed `typeof X.Type`
-   (`Obligation`, `Signature`, `ValueRef`, `SinkRecordWire` — needs real
-   object/sum-type modeling, not a widening) and REAL parametric generics
+   erasure, which is why it was tractable in one increment. **Extended
+   (CCR-EL-067) — the Struct-shaped slice landed too, E012 54→52:**
+   `typeof X.Type` on a `Schema.Struct({...})` const (SUB-R-175) now
+   registers a real interface, field-by-field — `Obligation`, `Signature`.
+   Still genuinely NOT generics (no monomorphization, no type parameters
+   anywhere) — a structural field-by-field mapping. The remaining 52
+   splinter into: `Schema.Union`-backed `typeof X.Type` (`ValueRef`,
+   `SinkRecordWire` — needs real sum-type/discriminated-union ELIR
+   modeling, comparable in scope to the JSON value domain itself,
+   CCR-EL-062 — a genuinely new capability, not an incremental extension
+   of the Struct work) and REAL parametric generics
    (`Permission<TResource,TAction>`, `PermissionGroup`, `InferResource`/
    `InferAction`/`InferKey`, Qadi.ts's `enforce`/`filter`/`guard`
-   — true monomorphization, still V1-tier).
+   — true monomorphization, still V1-tier, out of this pilot's scope).
 5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
    bought only when a specific pilot invariant needs a specific construct —
    E031 was this category's largest item; SUB-R-134 (bare-return `if`)
