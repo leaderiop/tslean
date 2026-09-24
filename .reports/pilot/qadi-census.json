@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T22:51:26.178Z",
+  "generatedAt": "2026-09-24T23:01:50.265Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -354,55 +354,20 @@
     {
       "source": "Errors.ts",
       "declared": 22,
-      "extracted": 10,
-      "refused": 12,
+      "extracted": 17,
+      "refused": 5,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "AttributeResolveError",
-          "code": "E044",
-          "snippet": "export class AttributeResolveError extends Schema.TaggedError<AttributeResolveError>()( \"AttributeResolveError\", { attribute: Schema.String,"
-        },
-        {
-          "name": "RelationshipResolveError",
-          "code": "E044",
-          "snippet": "export class RelationshipResolveError extends Schema.TaggedError<RelationshipResolveError>()( \"RelationshipResolveError\", { relation: Schema"
-        },
-        {
-          "name": "DecisionHistoryUnavailable",
-          "code": "E044",
-          "snippet": "export class DecisionHistoryUnavailable extends Schema.TaggedError<DecisionHistoryUnavailable>()( \"DecisionHistoryUnavailable\", { event: Sch"
-        },
-        {
-          "name": "SignatureHistoryUnavailable",
-          "code": "E044",
-          "snippet": "export class SignatureHistoryUnavailable extends Schema.TaggedError<SignatureHistoryUnavailable>()( \"SignatureHistoryUnavailable\", { subject"
-        },
         {
           "name": "AccessDenied",
           "code": "E044",
           "snippet": "export class AccessDenied extends Schema.TaggedError<AccessDenied>()(\"AccessDenied\", { subjectId: SubjectIdSchema, policyTag: Schema.String,"
         },
         {
-          "name": "AccessDeniedPublic",
-          "code": "E044",
-          "snippet": "export class AccessDeniedPublic extends Schema.TaggedError<AccessDeniedPublic>()(\"AccessDenied\", { subjectId: SubjectIdSchema, policyTag: Sc"
-        },
-        {
           "name": "VariableStatement",
           "code": "E052",
           "snippet": "export const toAccessDeniedPublic = (self: AccessDenied): AccessDeniedPublic => new AccessDeniedPublic({ subjectId: self.subjectId, policyTa"
-        },
-        {
-          "name": "UndischargedObligation",
-          "code": "E044",
-          "snippet": "export class UndischargedObligation extends Schema.TaggedError<UndischargedObligation>()( \"UndischargedObligation\", { subjectId: SubjectIdSc"
-        },
-        {
-          "name": "EvaluationError",
-          "code": "E011",
-          "snippet": "export type EvaluationError = | AttributeResolveError | RelationshipResolveError | DecisionHistoryUnavailable | CustomPredicateError | Signa"
         },
         {
           "name": "QadiError",
@@ -1653,11 +1618,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 213,
-    "refusedTotal": 246,
+    "extractedTotal": 220,
+    "refusedTotal": 239,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3845,
+    "extractionRate": 0.3971,
     "codeRanking": [
       {
         "code": "E043",
@@ -1677,11 +1642,7 @@
       },
       {
         "code": "E011",
-        "count": 12
-      },
-      {
-        "code": "E044",
-        "count": 10
+        "count": 11
       },
       {
         "code": "E033",
@@ -1701,6 +1662,10 @@
       },
       {
         "code": "E025",
+        "count": 4
+      },
+      {
+        "code": "E044",
         "count": 4
       },
       {

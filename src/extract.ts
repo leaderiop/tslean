@@ -22,6 +22,7 @@ import type {
 } from "./elir.ts"
 import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
 import { adapterFor, installedEffectVersion } from "./effect-adapter.ts"
+import { dirname, resolve as resolvePath } from "node:path"
 
 const PRIMITIVES: Record<string, string> = {
   StringKeyword: "String",
@@ -58,6 +59,9 @@ const BINOP_TOKENS: Record<string, Binop> = {
 
 interface Ctx {
   readonly file: ParsedFile
+  /** CCR-EL-080: this module's own fixture path — the base a cross-module
+   * import specifier (`./Identity.ts`) resolves relative to. */
+  readonly filePath: string
   /** Effect API recognition (DP-M02) — no Effect name may be hardcoded elsewhere. */
   readonly adapter: import("./effect-adapter.ts").EffectAdapter
   /** svc-0 tag table: tag name → service interface (CCR-EL-043). */
@@ -581,6 +585,62 @@ function isStringSchemaConst(name: string, ctx: Ctx): boolean {
   return init !== undefined && isStringSchemaExpr(init, ctx)
 }
 
+/** CCR-EL-080 (E012/E044 cross-module schema-const slice): a cache of
+ * every foreign file this process has parsed, keyed by resolved absolute
+ * path — a real qadi census re-derives the SAME handful of imported
+ * schema-const modules (Identity.ts, above all) across every one of the
+ * ~40 files that import from them, so caching avoids re-parsing one file
+ * dozens of times. */
+const foreignFileCache = new Map<string, ParsedFile>()
+
+/** CCR-EL-080: `name`'s own import specifier in `ctx.file`, if any —
+ * `{ name } from "./Mod.ts"` (a relative specifier only; a bare package
+ * import like `"effect/Schema"` never names a same-repo schema const this
+ * dialect could resolve, so it's not tracked). */
+function importSourceOf(name: string, ctx: Ctx): string | undefined {
+  for (const statement of kids(ctx.file.root)) {
+    if (statement.kind !== "ImportDeclaration") continue
+    const sk = kids(statement)
+    const clause = sk.find((c) => c.kind === "ImportClause")
+    const pathNode = sk.find((c) => c.kind === "StringLiteral")
+    const specifier = pathNode?.text
+    if (clause === undefined || specifier === undefined || !specifier.startsWith(".")) continue
+    const named = kids(clause).find((c) => c.kind === "NamedImports")
+    if (named === undefined) continue
+    const hit = kids(named).some((spec) => spec.kind === "ImportSpecifier" && firstOfKind(spec, "Identifier")?.text === name)
+    if (hit) return specifier
+  }
+  return undefined
+}
+
+/** CCR-EL-080: `name`'s own top-level `const` initializer, resolved
+ * through ONE hop of a relative import if `name` isn't declared in
+ * `ctx.file` itself — qadi's own `SubjectIdSchema`/`ResourceIdSchema`
+ * idiom (Identity.ts, imported into `Errors.ts`/`AuthSubject.ts`/…).
+ * Builds a "foreign" `Ctx` that only ever gets read through `.file` (every
+ * function this feeds — `isStringSchemaExpr`/`topLevelConstInit` — never
+ * touches anything else on `Ctx`), reusing the CURRENT ctx's other fields
+ * since they're inert for this purpose. Deliberately ONE hop only — a
+ * same-module reference already covers zero hops; a re-exported name
+ * needing two is not (yet) evidenced by real qadi and stays refused
+ * rather than walking an unbounded import chain. */
+function isStringSchemaConstAcrossImport(name: string, ctx: Ctx): boolean {
+  if (isStringSchemaConst(name, ctx)) return true
+  const specifier = importSourceOf(name, ctx)
+  if (specifier === undefined) return false
+  const resolved = resolvePath(dirname(ctx.filePath), specifier)
+  let foreignFile = foreignFileCache.get(resolved)
+  if (foreignFile === undefined) {
+    try {
+      foreignFile = parseViaTsgo(resolved)
+    } catch {
+      return false
+    }
+    foreignFileCache.set(resolved, foreignFile)
+  }
+  return isStringSchemaConst(name, { ...ctx, file: foreignFile, filePath: resolved })
+}
+
 /** CCR-EL-067 (E012, generic-type-machinery / Struct-alias slice): whether
  * `init` is a `Schema.Struct({...})` call — the field-record analog of
  * `isStringSchemaExpr`'s scalar-schema recognition, used by
@@ -620,6 +680,14 @@ function schemaFieldType(expr: JNode, ctx: Ctx): ElirType | undefined {
       if (prop === "Unknown") return { k: "name", name: "Unknown" }
     }
   }
+  // CCR-EL-080 (E012/E044): a field naming a same-module OR (one hop)
+  // imported string-shaped schema const DIRECTLY — qadi's own
+  // `subjectId: SubjectIdSchema` idiom (Errors.ts, importing from
+  // Identity.ts), as opposed to `isStringSchemaExpr`'s own "one hop
+  // through a same-module helper CALL" (`segmentBrand("SubjectId")`).
+  if (expr.kind === "Identifier" && isStringSchemaConstAcrossImport(expr.text ?? "", ctx)) {
+    return { k: "name", name: "String" }
+  }
   if (expr.kind === "CallExpression") {
     const callee = kids(expr)[0]
     const args = kids(expr).slice(1)
@@ -632,11 +700,29 @@ function schemaFieldType(expr: JNode, ctx: Ctx): ElirType | undefined {
       const inner = schemaFieldType(args[0], ctx)
       return inner === undefined ? undefined : { k: "opt", t: inner }
     }
+    // CCR-EL-080: `Schema.Array(inner)` — a field-level array schema,
+    // qadi's own `UndischargedObligation.obligationIds: Schema.Array(
+    // Schema.String)` idiom (Errors.ts). Mirrors `Schema.optional`'s own
+    // one-hop inner-type recursion.
     if (
       callee?.kind === "PropertyAccessExpression" &&
       kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
-      kids(callee)[kids(callee).length - 1]?.text === "Record"
+      kids(callee)[kids(callee).length - 1]?.text === "Array" &&
+      args[0] !== undefined
     ) {
+      const inner = schemaFieldType(args[0], ctx)
+      return inner === undefined ? undefined : { k: "arr", t: inner }
+    }
+    if (
+      callee?.kind === "PropertyAccessExpression" &&
+      kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+      (kids(callee)[kids(callee).length - 1]?.text === "Record" || kids(callee)[kids(callee).length - 1]?.text === "Defect")
+    ) {
+      // CCR-EL-080: `Schema.Defect()` — an arbitrary caught exception/
+      // defect value, qadi's own `Schema.TaggedError` `cause` field idiom
+      // (Errors.ts). Opaque and never-further-inspected, the SAME
+      // reasoning `Schema.Record(Schema.String, Schema.Unknown)` already
+      // established for the CCR-EL-061 `Unknown` axiom.
       return { k: "name", name: "Unknown" }
     }
     // covers a direct Schema.String-rooted chain AND one hop through a
@@ -2604,7 +2690,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -3112,7 +3198,7 @@ export function extractCensus(fixturePath: string): {
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

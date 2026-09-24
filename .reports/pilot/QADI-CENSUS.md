@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **213/554 = 38.4%** |
+| Declarations | 100% extract | **220/554 = 39.7%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **246** |
+| Refused (has a diagnostic code) | — | **239** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -276,15 +276,27 @@ accessor shape.
    copies `Input`'s own fields verbatim (`Input` a same-module
    interface). Fixes `ActedEvent`/`ActedAnywhere`
    (`DecisionHistory.ts`) and `RelationshipEdge`
-   (`RelationshipResolver.ts`). The remaining 10 E044 are
-   `ConstructorParameters<typeof X>[0]`-derived `Data.TaggedClass`
-   (`StoredDecisionRecord`/`StoredObligationRecord`, DecisionSinkRing.ts
-   — a different, harder mechanism: deriving field types from ANOTHER
-   class's constructor params rather than an inline literal), several
-   `Errors.ts` `Schema.TaggedError` classes whose OWN field schemas
-   don't resolve (`SubjectIdSchema`, `TraceSchema`, `Schema.Defect()`
-   — per-field gaps, not a class-shape gap), and one generic function
-   overload.
+   (`RelationshipResolver.ts`). ~~The remaining 10 E044 are
+   `ConstructorParameters<typeof X>[0]`-derived...~~ **DONE (CCR-EL-080)
+   — the per-field schema gaps blocking the REMAINING `Errors.ts`
+   classes closed too, E044 10→4:** `SubjectIdSchema`/`ResourceIdSchema`
+   turned out to be CROSS-MODULE (`Identity.ts`, imported into
+   `Errors.ts`) — a new, deliberately narrow ONE-HOP cross-module
+   schema-const resolver (`isStringSchemaConstAcrossImport`, parses the
+   imported file, cached, reuses the same-module check on a "foreign"
+   `Ctx`) plus `Schema.Defect()` → `Unknown` and `Schema.Array(inner)`
+   field support closed `AttributeResolveError`, `RelationshipResolveError`,
+   `DecisionHistoryUnavailable`, `SignatureHistoryUnavailable`,
+   `AccessDeniedPublic`, `UndischargedObligation` — and, as a knock-on,
+   `EvaluationError` (E011, a named union whose members now all
+   resolve). The remaining 4 E044 are `AccessDenied` (still genuinely
+   blocked by `Schema.suspend`'s recursive `TraceSchema` — a real,
+   harder gap, not attempted this round), `StoredDecisionRecord`/
+   `StoredObligationRecord` (`ConstructorParameters<typeof X>[0]`-
+   derived, a different, harder mechanism: deriving field types from
+   ANOTHER class's constructor params rather than an inline literal),
+   and `createPermissionGroup` (an expression-bodied generic function,
+   tied to `Permission.ts`'s own V1-tier generics).
 2. ~~Trailing-spread object literals inside Policy.ts's combinator family.~~
    **DONE (CCR-EL-048 landed it; CCR-EL-058 completed it).** Re-verified
    directly against real, unmodified `Policy.ts`: 9 of the 10 `hasX`
