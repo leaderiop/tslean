@@ -28,7 +28,7 @@ const LEAN_KEYWORDS = new Set([
   "partial", "theorem", "structure", "inductive", "macro", "notation", "set_option", "protected",
   "abbrev", "universe", "noncomputable", "opaque", "example", "mutual", "syntax", "prefix", "infix",
   "postfix", "finally", "break", "continue", "unsafe", "Type", "Prop", "Sort", "fun", "if", "else",
-  "scoped", "local", "attribute",
+  "scoped", "local", "attribute", "exists", "forall",
 ])
 
 function leanId(name: string): string {

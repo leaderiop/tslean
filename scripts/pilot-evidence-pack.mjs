@@ -70,6 +70,7 @@ const LEGS = [
   { name: "INV-PILOT-016", fixture: "fixtures/apps/schema-alias-widening.ts", proof: "proof/Proof/SchemaAliasWidening.lean", target: "qadi/packages/core/src/Policy.ts + Identity.ts (typeof-Schema and Brand type-alias widening — the string-shaped slice of E012 generic type machinery)" },
   { name: "INV-PILOT-017", fixture: "fixtures/apps/schema-struct-widening.ts", proof: "proof/Proof/SchemaStructWidening.lean", target: "qadi/packages/core/src/Obligation.ts + Signature.ts (Schema.Struct-backed typeof-X.Type widening to a real interface — the Struct-shaped slice of E012 generic type machinery)" },
   { name: "INV-PILOT-018", fixture: "fixtures/apps/schema-union-widening.ts", proof: "proof/Proof/SchemaUnionWidening.lean", target: "qadi/packages/core/src/Matcher.ts (ValueRef — Schema.Union-of-Schema.TaggedStruct widening to a genuine discriminated union/sum type, lowered to a Lean inductive; a new ELIR capability, not another scalar/struct widening)" },
+  { name: "INV-PILOT-019", fixture: "fixtures/apps/matcher-union.ts", proof: "proof/Proof/MatcherUnion.lean", target: "qadi/packages/core/src/Matcher.ts (Matcher — a hand-written, SELF-RECURSIVE discriminated union, the first self-recursive inductive this dialect extracts; a new front door independent of the Schema.Union one, reusing the same unionTagIs/unionUnwrap/unionCons machinery)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0

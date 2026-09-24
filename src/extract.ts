@@ -17,6 +17,7 @@ import type {
   ElirStmt,
   ElirType,
   ElirUnion,
+  ElirUnionVariant,
   JsonTag,
 } from "./elir.ts"
 import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
@@ -794,6 +795,58 @@ function unionTagCheck(node: JNode, ctx: Ctx): { v: JNode; union: string; tag: s
   return { v: subject, union: union.name, tag }
 }
 
+/** CCR-EL-069 (E011, "hand-written discriminated union" front door): a
+ * type alias whose OWN value is a union of INLINE `TypeLiteral` members,
+ * each with a `_tag: "..."` string-literal `PropertySignature` as its OWN
+ * first member — qadi's own `Matcher`/`Policy`/`Predicate`/`TraceDiff`
+ * idiom: `export type Matcher = | { readonly _tag: "Eq"; readonly ref:
+ * ValueRef } | …;`, hand-written directly (NOT derived from a
+ * `Schema.Union` via `typeof X.Type` — SUB-R-176's own front door; the two
+ * are independent — a hand-written type asserted against a SEPARATE
+ * `Schema.TaggedStruct`-backed value, real qadi's own idiom, needs only
+ * this one, the `Schema.*` value staying wiring per SUB-R-174).
+ * Self-recursive fields (a member referencing the alias's OWN name,
+ * directly or through `ReadonlyArray<Name>`) resolve via plain `typeOf`,
+ * which never validates a referenced name's existence — the same reason a
+ * same-module interface field can already reference its own enclosing
+ * interface. `undefined` when `typeNode` isn't this shape at all (a
+ * DIFFERENT unsupported union — the caller falls through to E011); a
+ * field's own type failing to resolve is NOT swallowed here — `typeOf`'s
+ * own `ExtractError` propagates so the diagnostic names the real
+ * unsupported shape, the same "refuse narrowly, never guess" posture every
+ * other rule in this file takes. */
+function inlineTaggedUnionVariants(typeNode: JNode, ctx: Ctx): ReadonlyArray<ElirUnionVariant> | undefined {
+  if (typeNode.kind !== "UnionType") return undefined
+  const members = kids(typeNode)
+  if (members.length === 0 || !members.every((m) => m.kind === "TypeLiteral")) return undefined
+  const variants: ElirUnionVariant[] = []
+  const seen = new Set<string>()
+  for (const member of members) {
+    const props = kids(member).filter((p) => p.kind === "PropertySignature")
+    const first = props[0]
+    if (first === undefined) return undefined
+    const firstName = firstOfKind(first, "Identifier")?.text
+    const firstTypeNode = kids(first).find((c) => c.kind === "LiteralType")
+    const tagLit = firstTypeNode === undefined ? undefined : firstOfKind(firstTypeNode, "StringLiteral")
+    if (firstName !== "_tag" || tagLit === undefined) return undefined
+    const tag = tagLit.text ?? ""
+    if (seen.has(tag)) return undefined
+    seen.add(tag)
+    const fields: ElirParam[] = []
+    for (const p of props.slice(1)) {
+      const fName = firstOfKind(p, "Identifier")?.text
+      const fTypeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+      if (fName === undefined || fTypeNode === undefined) return undefined
+      let fType = typeOf(fTypeNode, ctx)
+      const optional = kids(p).some((c) => c.kind === "QuestionToken")
+      if (optional && fType.k !== "opt") fType = { k: "opt", t: fType }
+      fields.push({ name: fName, type: fType })
+    }
+    variants.push({ tag, fields })
+  }
+  return variants
+}
+
 /** SUB-R-171 addendum: whether `bodyNode` calls an ALREADY-extracted
  * same-module function whose own return type is already `Json`/`Option
  * Json` — `getByPath`'s own non-recursive wrapper around `getByPathAt`
@@ -1367,8 +1420,20 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             } else if (p.kind === "PropertyAssignment") {
               const pName = kids(p)[0]?.text ?? ""
               provided.set(pName, expr(lastChild(p), ctx))
+            } else if (p.kind === "SpreadAssignment") {
+              // SUB-R-127/128/155's trailing optional-field spread — qadi's
+              // own `hasPermission`/`hasRole`/… idiom (Policy.ts) builds its
+              // own `Policy` variant literals this way, the exact same shape
+              // an ordinary struct literal already accepts; a union variant
+              // constructor needs the identical treatment or every one of
+              // these regresses from "extracts" to a bare E023 refusal the
+              // moment its own union registers (found via the census: this
+              // fixed an 8-declaration Policy.ts regression this CCR's own
+              // union front door introduced).
+              const resolved = resolveOptionalFieldSpread(kids(p)[0], ctx)
+              provided.set(resolved.name, resolved.value)
             } else {
-              fail(ctx, p, "E023", `"${tag}" variant literal supports name: value and shorthand only`)
+              fail(ctx, p, "E023", `"${tag}" variant literal supports name: value, shorthand, and the optional-field trailing spread only`)
             }
           }
           if (provided.size !== variant.fields.length || variant.fields.some((f) => !provided.has(f.name))) {
@@ -2277,13 +2342,21 @@ function extractStatement(
         const members = kids(typeNode)
         const allString = members.every((m) => m.kind === "LiteralType" && firstOfKind(m, "StringLiteral") !== undefined)
         const undefCount = members.filter((m) => m.kind === "UndefinedKeyword").length
+        const inlineVariants = inlineTaggedUnionVariants(typeNode, ctx)
         if (allString) {
           aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
         } else if (members.length === 2 && undefCount === 1) {
           const other = members.find((m) => m.kind !== "UndefinedKeyword")
           aliases.push({ name: nameNode.text ?? "", target: { k: "opt", t: typeOf(other!, ctx) } })
+        } else if (inlineVariants !== undefined) {
+          // SUB-R-179 (CCR-EL-069, E011 hand-written-discriminated-union
+          // slice): a union of inline `{_tag: "…"; …fields}` members —
+          // qadi's own `Matcher`/`Policy`/`Predicate`/`TraceDiff` idiom.
+          // Registers exactly like a Schema.Union-backed one (SUB-R-176) —
+          // `unionTagIs`/`unionUnwrap`/`unionCons` are shape-agnostic.
+          unions.push({ name: nameNode.text ?? "", variants: inlineVariants })
         } else {
-          fail(ctx, typeNode, "E011", "type aliases support string-literal unions and T | undefined only")
+          fail(ctx, typeNode, "E011", "type aliases support string-literal unions, T | undefined, and hand-written _tag-discriminated unions (every member a TypeLiteral with a `_tag` string-literal first property) only")
         }
       } else if (typeNode.kind === "LiteralType" && firstOfKind(typeNode, "StringLiteral") !== undefined) {
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })

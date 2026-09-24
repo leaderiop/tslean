@@ -1,0 +1,83 @@
+/**
+ * §93 pilot — INV-PILOT-019 (CCR-EL-069): the "hand-written discriminated
+ * union" slice of "generic type machinery" (E011) — a type alias union of
+ * INLINE `{ _tag: "…"; …fields }` members, qadi's own `Matcher` idiom
+ * (Matcher.ts): "the `Matcher` type is hand-written first — recursive
+ * types need a named declaration to close the `Schema.suspend` loop — and
+ * the `Schema.TaggedStruct` variants below are then built and type-asserted
+ * against it" (Matcher.ts's own doc comment). This is a SEPARATE
+ * registration front door from SUB-R-176's `typeof X.Type` widening
+ * (CCR-EL-068's `ValueRef`) — `unionTagIs`/`unionUnwrap`/`unionCons` are
+ * shape-agnostic once a union is registered either way, as demonstrated
+ * here: `ValueRef` extracts via SUB-R-176 (Schema.Union-backed), `Matcher`
+ * via this round's new SUB-R-179 (hand-written), and `Matcher` itself
+ * embeds `ValueRef`.
+ *
+ * SELF-RECURSIVE: `FieldMatch`/`SomeMatch`/`EveryMatch` each embed another
+ * `Matcher` — the first self-recursive union this dialect extracts (a Lean
+ * `inductive` with a recursive constructor, unlike `ValueRef`'s flat
+ * variants). Scoped to the TYPE + non-recursive construction/dispatch this
+ * round — a recursive WALK over `Matcher` (real qadi's own
+ * `evaluateMatcher`/`referencesAction`) needs genuinely new recursion
+ * machinery (tag-dispatched self-recursion over a union, not a structure's
+ * self-referential field — every existing recursion template in this
+ * dialect assumes the latter) and is left for a follow-up increment, the
+ * same "land the type first, add recursion over it next" sequencing
+ * CCR-EL-062/064 already used for the JSON domain.
+ */
+import * as Schema from "effect/Schema"
+
+const SubjectRef = Schema.TaggedStruct("SubjectRef", { path: Schema.String })
+const SubjectIdRef = Schema.TaggedStruct("SubjectIdRef", {})
+const ResourceRef = Schema.TaggedStruct("ResourceRef", { path: Schema.String })
+const ActionRef = Schema.TaggedStruct("ActionRef", {})
+const LiteralRef = Schema.TaggedStruct("LiteralRef", { value: Schema.Unknown })
+
+const ValueRef = Schema.Union([SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef])
+export type ValueRef = typeof ValueRef.Type
+
+export type Matcher =
+  | { readonly _tag: "Eq"; readonly ref: ValueRef }
+  | { readonly _tag: "Neq"; readonly ref: ValueRef }
+  | { readonly _tag: "Exists" }
+  | { readonly _tag: "Gte"; readonly value: number }
+  | { readonly _tag: "Lt"; readonly value: number }
+  | { readonly _tag: "FieldMatch"; readonly field: string; readonly matcher: Matcher }
+  | { readonly _tag: "SomeMatch"; readonly matcher: Matcher }
+  | { readonly _tag: "EveryMatch"; readonly matcher: Matcher }
+
+export const eq = (ref: ValueRef): Matcher => ({ _tag: "Eq", ref })
+export const neq = (ref: ValueRef): Matcher => ({ _tag: "Neq", ref })
+export const exists = (): Matcher => ({ _tag: "Exists" })
+export const gte = (value: number): Matcher => ({ _tag: "Gte", value })
+export const lt = (value: number): Matcher => ({ _tag: "Lt", value })
+export const fieldMatch = (field: string, matcher: Matcher): Matcher => ({ _tag: "FieldMatch", field, matcher })
+export const someMatch = (matcher: Matcher): Matcher => ({ _tag: "SomeMatch", matcher })
+export const everyMatch = (matcher: Matcher): Matcher => ({ _tag: "EveryMatch", matcher })
+
+/** True for a matcher with no nested matcher of its own (qadi's own
+ * "leaf"/"composite" split, Matcher.ts's doc comment on `Eq` et al. vs.
+ * `FieldMatch`/`SomeMatch`/`EveryMatch`/`Size`). Non-recursive: reads only
+ * the matcher's OWN tag, never its nested `matcher` field. */
+export const isLeafMatcher = (m: Matcher): boolean => {
+  if (m._tag === "FieldMatch") {
+    return false
+  } else if (m._tag === "SomeMatch") {
+    return false
+  } else if (m._tag === "EveryMatch") {
+    return false
+  } else {
+    return true
+  }
+}
+
+/** The field name a `FieldMatch` projects into, or `""` for anything else
+ * — exercises `unionUnwrap` on a self-recursive union's own non-recursive
+ * field. */
+export const fieldMatchField = (m: Matcher): string => {
+  if (m._tag === "FieldMatch") {
+    return m.field
+  } else {
+    return ""
+  }
+}

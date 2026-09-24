@@ -7,11 +7,11 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **170/554 = 30.7%** |
+| Declarations | 100% extract | **174/554 = 31.4%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **289** |
+| Refused (has a diagnostic code) | — | **285** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
-| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068) | — | **56** |
+| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
 (DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
@@ -285,6 +285,26 @@ accessor shape.
    enforcement is qadi-side refactoring (mechanical); union and type-node
    widening is extractor work with moderate complexity. High yield, low
    semantic risk (types only — no new lowering semantics).
+   **Partially DONE (CCR-EL-069) — the hand-written-discriminated-union
+   slice of E011 landed:** real qadi's DOMINANT union idiom turned out NOT
+   to be `Schema.Union` at all — most of E011's 21 declarations
+   (`Matcher`, `Policy`, `Predicate`, `TraceDiff`, `Explanation`, …) are
+   hand-written directly: `type X = | { readonly _tag: "A"; …fields } |
+   …;`, type-asserted against a SEPARATE `Schema.TaggedStruct`-backed
+   value rather than derived from it. SUB-R-179 registers this shape via
+   the SAME `unionTagIs`/`unionUnwrap`/`unionCons` machinery CCR-EL-068
+   built, unchanged — only a new TypeAliasDeclaration front door, field-
+   mapped by the SAME `typeOf` interface members already use. Self-
+   recursion falls out for free (`typeOf` has never validated a referenced
+   name's existence) — `Matcher` (Matcher.ts) is the first self-recursive
+   union this dialect extracts. Landing `Matcher` also unblocked `Policy`
+   AND `PolicyEncoded` (Policy.ts) in the SAME round, since their own
+   fields resolve almost entirely to types already extracted by prior
+   CCRs. `Predicate` (Predicate.ts) also newly extracts, incidentally.
+   E011 21→17. Remaining E011/E014: `SinkRecordWire` (SinkCodec.ts —
+   embeds `Policy` and the self-recursive `TraceSchema`, its OWN harder
+   shape), and several smaller, unrelated interface-level E014 cases
+   (`Trace`, `DecisionCacheShape`, `DecisionSinkShape`) not yet surveyed.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.
@@ -314,12 +334,12 @@ accessor shape.
    remaining 51 splinter into: `SinkRecordWire` (SinkCodec.ts — embeds
    `Policy` and the self-recursive `TraceSchema`, materially more complex
    than `ValueRef`'s flat variants, not a mechanical extension of this
-   round), `Matcher` itself (Matcher.ts — a SELF-RECURSIVE tagged union,
-   `Schema.suspend`-based, a harder shape than anything built so far: sum
-   types AND recursion together), and REAL parametric generics
-   (`Permission<TResource,TAction>`, `PermissionGroup`, `InferResource`/
-   `InferAction`/`InferKey`, Qadi.ts's `enforce`/`filter`/`guard`
-   — true monomorphization, still V1-tier, out of this pilot's scope).
+   round — `Matcher` itself turned out NOT to need this path at all; see
+   item 3's own CCR-EL-069 note below, a different front door entirely)
+   and REAL parametric generics (`Permission<TResource,TAction>`,
+   `PermissionGroup`, `InferResource`/`InferAction`/`InferKey`, Qadi.ts's
+   `enforce`/`filter`/`guard` — true monomorphization, still V1-tier, out
+   of this pilot's scope).
 5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
    bought only when a specific pilot invariant needs a specific construct —
    E031 was this category's largest item; SUB-R-134 (bare-return `if`)

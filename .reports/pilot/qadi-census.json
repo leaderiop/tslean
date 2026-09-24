@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T19:55:40.275Z",
+  "generatedAt": "2026-09-24T20:18:01.799Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -966,16 +966,11 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 21,
-      "refused": 9,
+      "extracted": 22,
+      "refused": 8,
       "reexports": 0,
       "wiring": 19,
       "refusals": [
-        {
-          "name": "Matcher",
-          "code": "E011",
-          "snippet": "export type Matcher = | { readonly _tag: \"Eq\"; readonly ref: ValueRef } | { readonly _tag: \"Neq\"; readonly ref: ValueRef } | { readonly _tag"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -1116,8 +1111,8 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 37,
-      "refused": 23,
+      "extracted": 39,
+      "refused": 21,
       "reexports": 0,
       "wiring": 28,
       "refusals": [
@@ -1145,16 +1140,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export type Policy"
-        },
-        {
-          "name": "Policy",
-          "code": "E011",
-          "snippet": "export type Policy = | { readonly _tag: \"HasPermission\"; readonly permission: Permission; readonly fields?: ReadonlyArray<string> | undefi"
-        },
-        {
-          "name": "PolicyEncoded",
-          "code": "E011",
-          "snippet": "export type PolicyEncoded = | { readonly _tag: \"HasPermission\"; readonly permission: Permission; readonly fields?: ReadonlyArray<string> | u"
         },
         {
           "name": "VariableStatement",
@@ -1281,16 +1266,11 @@
     {
       "source": "Predicate.ts",
       "declared": 27,
-      "extracted": 6,
-      "refused": 21,
+      "extracted": 7,
+      "refused": 20,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "Predicate",
-          "code": "E011",
-          "snippet": "export type Predicate = | { readonly _tag: \"True\" } | { readonly _tag: \"False\" } | { readonly _tag: \"Compare\"; readonly column: string; r"
-        },
         {
           "name": "VariableStatement",
           "code": "E033",
@@ -1871,11 +1851,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 170,
-    "refusedTotal": 289,
+    "extractedTotal": 174,
+    "refusedTotal": 285,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3069,
+    "extractionRate": 0.3141,
     "codeRanking": [
       {
         "code": "E043",
@@ -1894,12 +1874,12 @@
         "count": 23
       },
       {
-        "code": "E011",
-        "count": 21
-      },
-      {
         "code": "E042",
         "count": 18
+      },
+      {
+        "code": "E011",
+        "count": 17
       },
       {
         "code": "E026",
