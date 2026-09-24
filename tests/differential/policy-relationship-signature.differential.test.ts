@@ -14,8 +14,13 @@
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { hasRelationship as realHasRelationship, hasSignature as realHasSignature } from "../../../qadi/packages/core/src/Policy.ts"
 import {
+  hasCustom as realHasCustom,
+  hasRelationship as realHasRelationship,
+  hasSignature as realHasSignature,
+} from "../../../qadi/packages/core/src/Policy.ts"
+import {
+  hasCustom as modelHasCustom,
   hasRelationship as modelHasRelationship,
   hasSignature as modelHasSignature,
   type SignatureOptions,
@@ -82,5 +87,36 @@ describe("INV-PILOT-010 differential: real qadi hasSignature vs the extracted mo
   it("signerRole (the inline-ternary spread form) survives unchanged", () => {
     expect(modelHasSignature("authored", { signerRole: "manager" }).signerRole).toBe("manager")
     expect(modelHasSignature("authored", {}).signerRole).toBeUndefined()
+  })
+})
+
+const CUSTOM_PARAMS: ReadonlyArray<unknown> = [
+  undefined,
+  "a-plain-string",
+  42,
+  { nested: { nested: true }, list: [1, 2, 3] },
+  null,
+]
+
+describe("INV-PILOT-012 differential: real qadi hasCustom vs the extracted model", () => {
+  it("model hasCustom agrees with real qadi hasCustom on every grid row, for an opaque params payload of ANY shape", () => {
+    for (const params of CUSTOM_PARAMS) {
+      const real = realHasCustom("externalCheck", params, { fields: ["a"] })
+      const model = modelHasCustom("externalCheck", params, { fields: ["a"] })
+      expect(model._tag).toBe(real._tag)
+      expect(model.name).toBe(real.name)
+      expect(model.params).toEqual("params" in real ? real.params : undefined)
+      expect(model.fields).toEqual("fields" in real ? real.fields : undefined)
+    }
+  })
+
+  it("omitting params entirely means the field is absent, not present-and-undefined", () => {
+    const model = modelHasCustom("externalCheck", undefined, undefined)
+    expect("params" in model).toBe(false)
+  })
+
+  it("params survives unchanged regardless of fields, and vice versa", () => {
+    expect(modelHasCustom("externalCheck", { a: 1 }, undefined).params).toEqual({ a: 1 })
+    expect(modelHasCustom("externalCheck", undefined, { fields: ["x"] }).fields).toEqual(["x"])
   })
 })

@@ -63,6 +63,7 @@ const LEGS = [
   { name: "INV-PILOT-009", fixture: "fixtures/apps/predicate-tree.ts", proof: "proof/Proof/PredicateTree.lean", target: "qadi/packages/core/src/Predicate.ts (And/Or/Negate, N-ary generalization of INV-QD-018/021)" },
   { name: "INV-PILOT-010", fixture: "fixtures/apps/policy-relationship-signature.ts", proof: "proof/Proof/PolicyRelationshipSignature.lean", target: "qadi/packages/core/src/Policy.ts (hasRelationship/hasSignature, completing the hasX family)" },
   { name: "INV-PILOT-011", fixture: "fixtures/apps/visible-fields.ts", proof: "proof/Proof/VisibleFields.lean", target: "qadi/packages/core/src/Decision.ts (unionFields)" },
+  { name: "INV-PILOT-012", fixture: "fixtures/apps/policy-relationship-signature.ts", proof: "proof/Proof/PolicyRelationshipSignature.lean", target: "qadi/packages/core/src/Policy.ts (hasCustom, completing the hasX family 10/10)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0

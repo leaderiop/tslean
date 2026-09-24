@@ -35,6 +35,7 @@ const TYPE_KINDS = [
   "NumberKeyword",
   "BooleanKeyword",
   "UndefinedKeyword",
+  "UnknownKeyword",
 ]
 
 const BINOP_TOKENS: Record<string, Binop> = {
@@ -456,6 +457,18 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       return { k: "name", name: "Bool" }
     case "UndefinedKeyword":
       return { k: "name", name: "Undefined" }
+    // SUB-R-158: `unknown` — an opaque, structurally-uninspected value
+    // (qadi's own `hasCustom(params?: unknown)` idiom, Policy.ts: the name
+    // is resolved by an externally-registered predicate at evaluation
+    // time, never inspected here). Lowers to a bare, uninterpreted Lean
+    // type (`axiom Unknown : Type`, emitted once per module, only when
+    // used) — sound because nothing is ever claimed about its structure,
+    // only that a value flows through unchanged. Any USE beyond pure
+    // passthrough (a `typeof` narrowing, `Array.isArray`, property access)
+    // still refuses elsewhere in the v0 dialect exactly as it does today —
+    // this rule only unblocks the parameter/field type annotation itself.
+    case "UnknownKeyword":
+      return { k: "name", name: "Unknown" }
     case "LiteralType": {
       const inner = kids(node)[0]
       if (inner !== undefined && inner.kind === "StringLiteral") return { k: "name", name: "String" }

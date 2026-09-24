@@ -7,14 +7,34 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **139/554 = 25.1%** |
+| Declarations | 100% extract | **149/554 = 26.9%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **376** |
+| Refused (has a diagnostic code) | — | **366** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-158 (`unknown`-typed parameters/fields, CCR-EL-061)**: closes
+Policy.ts's `hasX` family at 10/10 (`hasCustom`'s `params?: unknown`, the
+one item this session had left deliberately deferred pending a real design
+decision — an opaque axiom vs. giving ELIR real type parameters). Chose the
+axiom (`axiom Unknown : Type`, emitted once per module, only when used):
+bounded, matches the demonstrated need exactly, and the gate only rejects
+`sorryAx` so a project-defined axiom never blocks PROVEN status. The win
+was bigger than the one target function — `unknown` is now an accepted
+type ANYWHERE, not just in `hasCustom`, so **9 real-qadi functions across 6
+modules** newly extract in one shot: `hasCustom` (Policy.ts) plus 8 more
+opaque-passthrough constructors/accessors (Matcher.ts's `literal`/
+`contains`/`inArray`, FieldPath.ts's `starOneView`, Evaluate.ts's
+`attributeReason`, AttributeResolver.ts's `resolve`, CustomPredicate.ts's
+`evaluate`) — each independently sound, since a function that actually
+INSPECTS the unknown value (`typeof`, `Array.isArray`, property access)
+still refuses exactly as before; only the type annotation itself was ever
+the blocker for these. +10 declarations this round (139→149); E042
+dropped 39→18 (most of its remaining mass WAS `unknown`-typed params, per
+the earlier sub-census finding). Full gate: 108/108 tests, 0 skipped.
 
 **SUB-R-156/157 (`.sort()` + a real undefined-narrowing bug fix, CCR-EL-060)**:
 Decision.ts's `unionFields` — real qadi's own field-visibility-union
@@ -144,22 +164,21 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 376 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 366 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
 | 1 | E043 | 146 | top-level values that are not object literals/arrows — dominated by Effect service declarations (`Context` tags/references, Layer bindings) and schema consts |
 | 2 | E012 | 65 | generic type references and type-level machinery |
-| 3 | E042 | 39 | parameters relying on inference or a shape the parameter-type lowering doesn't handle (dominant sub-shapes: inline `{...}` object-type params, `unknown`; CCR-EL-058 closed the intersection-typed sub-case) |
-| 4 | E044 | 30 | `class`/generator-function declarations that do NOT match the class-form service shape (CCR-EL-057 absorbed the service classes; the remaining 30 are data classes — `Data.TaggedClass`/`Data.Class` — and `Schema.TaggedError` error classes, a different shape entirely) |
-| 5 | E020 | 20 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`, `.sort()` — CCR-EL-060 closed the no-comparator case) |
-| 6 | E011 | 21 | unions beyond string-literal / `T \| undefined` (CCR-EL-058 closed the `string \| NamedType` sub-case) |
-| 7 | E026 | 15 | expression kinds (pattern matches, closures, …) |
-| 8 | E014 | 14 | unsupported type nodes |
-| 9 | E033 | 8 | statement kinds outside the dialect (`for`, `while`, `throw`, expression statements) |
+| 3 | E044 | 30 | `class`/generator-function declarations that do NOT match the class-form service shape (CCR-EL-057 absorbed the service classes; the remaining 30 are data classes — `Data.TaggedClass`/`Data.Class` — and `Schema.TaggedError` error classes, a different shape entirely) |
+| 4 | E020 | 25 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`, `.sort()` — CCR-EL-060 closed the no-comparator case; removing the `unknown`-typed-parameter blocker on several functions, CCR-EL-061, surfaced a handful of these as the NEXT blocker underneath) |
+| 5 | E011 | 21 | unions beyond string-literal / `T \| undefined` (CCR-EL-058 closed the `string \| NamedType` sub-case) |
+| 6 | E026 | 20 | expression kinds (pattern matches, closures, `ArrowFunction` as a first-class value, …) |
+| 7 | E042 | 18 | parameters relying on inference or a shape the parameter-type lowering doesn't handle (CCR-EL-058 closed the intersection-typed sub-case; CCR-EL-061's `unknown` support removed most of the remaining mass — inline `TypeLiteral` object-type params are what's left) |
+| 8 | E014 | 12 | unsupported type nodes |
+| 9 | E033 | 10 | statement kinds outside the dialect (`for`, `while`, `throw`, expression statements) |
 | 10 | E052 | 7 | `new X(...)` for `X` other than `Set` (SUB-R-135's boundary — real, not hypothetical: qadi uses `new Map`/`new Date`/etc. elsewhere) |
-| 11 | E046 | 3 | class-form service members that are not the `static readonly name = (params) => X.use((r) => r.op(args))` accessor shape (CCR-EL-057's own boundary) |
-| 12+ | E021/E025/E030/E040/E023 | 8 | call targets, unary, narrowing, interface/object forms |
+| 11+ | E021/E025/E030/E040/E046/E023 | 12 | call targets, unary, narrowing, interface/object forms, the class-form accessor boundary |
 
 Note: SUB-R-134 (bare-return `if`) fully absorbed real qadi's E031
 population; CCR-EL-057 absorbed most of E044's mass (79→30) and split off a
@@ -189,17 +208,15 @@ accessor shape.
    and `hasSignature` (CCR-EL-058, SUB-R-153/154/155 — an intersection-typed
    param merged into a synthesized interface, a `string | NamedType` union
    widened to `String`, and the optional-field spread ternary accepted
-   written inline, not only via a helper call). Only `hasCustom` remains,
-   deliberately: its `params?: unknown` needs a new type-erasure primitive
-   (an uninterpreted Lean type, or dropping the field from the emitted
-   structure) to represent soundly — a real modeling decision, not a narrow
-   mechanical fix, and not forced. **This item is now fully closed** except
-   for that one deliberate holdout — remaining E043 mass is either
+   written inline, not only via a helper call), plus `hasCustom`
+   (CCR-EL-061, SUB-R-158 — its `params?: unknown` lowers to a bare
+   `axiom Unknown : Type`). **All 10 of Policy.ts's `hasX` combinators now
+   extract — this item is fully closed.** Remaining E043 mass is either
    legitimately out of scope by charter (schema consts, metric/ref/layer/
    clock plumbing) or splinters into several small, unrelated shapes
-   (`unknown`-typed values, inline `TypeLiteral` params, default param
-   values, externally-annotated function-typed consts, curried functions)
-   with no single unifying fix worth chasing as one item.
+   (inline `TypeLiteral` params, default param values, externally-annotated
+   function-typed consts, curried functions) with no single unifying fix
+   worth chasing as one item.
 3. **Type-surface widening (E042+E011+E014, 81).** Explicit-annotation
    enforcement is qadi-side refactoring (mechanical); union and type-node
    widening is extractor work with moderate complexity. High yield, low

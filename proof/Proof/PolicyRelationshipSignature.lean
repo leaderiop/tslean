@@ -1,9 +1,8 @@
 /-!
-# PolicyRelationshipSignature — INV-PILOT-010 (CCR-EL-058, SUB-R-153/154/155)
+# PolicyRelationshipSignature — INV-PILOT-010/012 (CCR-EL-058/061, SUB-R-153/154/155/158)
 
-Completes Policy.ts's `hasX` combinator family (`hasCustom`'s `unknown`
-param stays out of scope — see the fixture's own header). Two new
-extraction mechanisms land here, each earning its own proof:
+Completes Policy.ts's `hasX` combinator family — all 10 of 10 now extract.
+Three extraction mechanisms land here, each earning its own proof:
 
 - SUB-R-154 (`hasRelationship`): an intersection-typed `options` parameter
   (`FieldOptions & { readonly depth?: number }`), synthesized into
@@ -19,6 +18,12 @@ extraction mechanisms land here, each earning its own proof:
   PolicyFieldOptions.lean/PolicyHistoryOptions.lean, plus the same
   `scope` default/preservation pair INV-PILOT-003 already proves for
   `hasActed`.
+- SUB-R-158 (`hasCustom`): an `unknown`-typed `params` parameter, lowered
+  to `Option Unknown` (`Unknown` a bare, uninterpreted Lean type — `axiom
+  Unknown : Type`, generated/emitLean.ts). Proves the SAME passthrough
+  property every other combinator's optional field gets — the proof
+  doesn't need to know, and never claims, anything about what `Unknown`
+  actually is.
 -/
 
 open EL.PolicyRelationshipSignature
@@ -63,6 +68,22 @@ theorem hasSignature_signerRole_preserved (meaning : String) (options : Option S
 theorem hasSignature_fields_preserved (meaning : String) (options : Option SignatureOptions) :
     (hasSignature meaning options).fields = options.bind (fun o => o.fields) := rfl
 
+/-- INV-PILOT-012: `hasCustom`'s `params` is exactly the caller's own value,
+for EVERY possible `params` — including `none` — and the proof never
+inspects what `Unknown` actually is. The opaque type is load-bearing here:
+this is the strongest passthrough statement possible without assuming any
+structure on the payload. -/
+theorem hasCustom_params_preserved (name : String) (params : Option Unknown) (options : Option FieldOptions) :
+    (hasCustom name params options).params = params := rfl
+
+theorem hasCustom_omitted_params_is_none (name : String) (options : Option FieldOptions) :
+    (hasCustom name none options).params = none := rfl
+
+/-- `fields` survives independently of whatever `params` is — the two
+optional fields don't interfere. -/
+theorem hasCustom_fields_preserved (name : String) (params : Option Unknown) (options : Option FieldOptions) :
+    (hasCustom name params options).fields = options.bind (fun o => o.fields) := rfl
+
 #print axioms hasRelationship_depth_preserved
 #print axioms hasRelationship_fields_preserved
 #print axioms hasRelationship_omitted_is_empty
@@ -71,3 +92,6 @@ theorem hasSignature_fields_preserved (meaning : String) (options : Option Signa
 #print axioms hasSignature_explicit_scope_preserved
 #print axioms hasSignature_signerRole_preserved
 #print axioms hasSignature_fields_preserved
+#print axioms hasCustom_params_preserved
+#print axioms hasCustom_omitted_params_is_none
+#print axioms hasCustom_fields_preserved

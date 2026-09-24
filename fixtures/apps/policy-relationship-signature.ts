@@ -1,14 +1,14 @@
 /**
- * §93 pilot — INV-PILOT-010, completing Policy.ts's `hasX` combinator
- * family (CCR-EL-058, SUB-R-153/154/155 consumers): the last two of
- * Policy.ts's 10 combinators that weren't a pure `resolveOptionalFieldSpread`
- * passthrough — `hasRelationship` (SUB-R-154: an intersection-typed
- * `options` parameter, `FieldOptions & { readonly depth?: number }`) and
- * `hasSignature` (SUB-R-153: a `string | SignatureMeaning` parameter widened
- * to plain String; SUB-R-155: the SAME optional-field ternary written
- * inline at the spread site instead of factored into a helper —
- * `...(options?.signerRole === undefined ? {} : { signerRole:
- * options.signerRole })`).
+ * §93 pilot — INV-PILOT-010/012, completing Policy.ts's `hasX` combinator
+ * family (CCR-EL-058/061): the last three of Policy.ts's 10 combinators,
+ * each blocked by its own separate gap — `hasRelationship` (SUB-R-154: an
+ * intersection-typed `options` parameter, `FieldOptions & { readonly
+ * depth?: number }`), `hasSignature` (SUB-R-153: a `string |
+ * SignatureMeaning` parameter widened to plain String; SUB-R-155: the SAME
+ * optional-field ternary written inline at the spread site instead of
+ * factored into a helper — `...(options?.signerRole === undefined ? {} :
+ * { signerRole: options.signerRole })`), and `hasCustom` (SUB-R-158: an
+ * `unknown`-typed parameter).
  *
  * `hasRelationship`'s intersection type has no name in real qadi (it's
  * written inline at the parameter position) — the dialect synthesizes one
@@ -24,11 +24,14 @@
  * `makeRoleName` is (INV-PILOT-002's own fixture note applies here too) —
  * comparing against plain `string` is faithful.
  *
- * `hasCustom`'s `params?: unknown` remains deliberately unextracted: giving
- * an opaque, structurally-uninspected field a sound Lean representation
- * needs a new type-erasure primitive (an uninterpreted type, or dropping
- * the field from the emitted structure entirely) — a real modeling
- * decision, not a narrow mechanical fix, and out of scope for this round.
+ * `hasCustom` (CCR-EL-061, SUB-R-158) completes the family: its `params?:
+ * unknown` lowers to a bare, uninterpreted Lean type (`axiom Unknown :
+ * Type`) — sound because nothing here ever claims anything about its
+ * structure, only that a value flows through unchanged (the same
+ * `resolveOptionalFieldSpread` inline-ternary passthrough SUB-R-155 already
+ * covers, `...(params === undefined ? {} : { params })`, this time over an
+ * opaque payload instead of a `string`/`number`). All 10 of Policy.ts's
+ * `hasX` combinators now extract.
  */
 export interface FieldOptions {
   readonly fields?: ReadonlyArray<string>
@@ -90,5 +93,23 @@ export const hasSignature = (
   meaning,
   scope: options?.scope ?? "Resource",
   ...(options?.signerRole === undefined ? {} : { signerRole: options.signerRole }),
+  ...fieldsKey(options?.fields),
+})
+
+export interface CustomPolicy {
+  readonly _tag: string
+  readonly name: string
+  readonly params: unknown | undefined
+  readonly fields: ReadonlyArray<string> | undefined
+}
+
+export const hasCustom = (
+  name: string,
+  params?: unknown,
+  options?: FieldOptions,
+): CustomPolicy => ({
+  _tag: "HasCustom",
+  name,
+  ...(params === undefined ? {} : { params }),
   ...fieldsKey(options?.fields),
 })
