@@ -315,6 +315,21 @@ accessor shape.
    `extractCensus` never compiles Lean, so this closes a LATENT Lean-
    compile gap the per-file census count couldn't see, rather than
    unlocking new declarations.
+   **Extended (CCR-EL-071) — a genuine RECURSIVE WALK over a self-
+   recursive union now works:** tag-dispatched self-recursion (a
+   function's sole param is a same-module union, e.g. `Matcher`) — the
+   last major recursion-shape class this dialect hadn't built (every
+   prior template assumed a STRUCTURE's own self-referential field, never
+   a union's own constructor). New `termination_by`/`decreasing_by`
+   template, the simplest yet (direct constructor field, no `.attach`
+   needed) — but a real Lean scaling wall was found and fixed along the
+   way: the naive tactic that works for 2 recursing tags hits Lean's own
+   elaborator recursion-depth limit at 3+. Demonstrated via
+   `matcherDepth` (fixtures/apps/matcher-union.ts), a curated
+   reformulation of real qadi's `evaluateMatcher`/`referencesAction` — the
+   REAL functions still need `switch`-statement support (unbuilt) to be
+   byte-faithful. Also not census-visible (a capability gap, not an
+   extraction rule).
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.

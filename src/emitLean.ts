@@ -964,6 +964,50 @@ function detectJsonSelfRecursion(fn: ElirFn): boolean {
   return p0 !== undefined && p0.type.k === "name" && p0.type.name === "Json"
 }
 
+/** CCR-EL-071 (E012, union-tag-dispatched self-recursion): whether `fn`'s
+ * own SOLE parameter is a same-module `ElirUnion` — qadi's own
+ * `evaluateMatcher`/`referencesAction` idiom (a curated if/else-if
+ * reformulation over `unionTagIs`/`unionUnwrap`, SUB-R-176/177), recursing
+ * directly into a variant's own nested-union field (`Matcher.FieldMatch`'s
+ * `matcher`). Unlike the JSON domain's `arr`/`obj` fan-out (recursion
+ * INSIDE a `.some()`/`.every()` over a LIST, needing `.attach`'s
+ * membership-proof machinery, CCR-EL-064) or a user interface's own
+ * self-referential List field (CCR-EL-055's `.map().flatten()` template),
+ * this recursion targets a DIRECT constructor field — one structurally
+ * smaller piece of the SAME inductive — the simplest recursion shape this
+ * dialect has: `cases m <;> simp_all <;> omega` discharges every
+ * decreasing-goal uniformly (spiked and verified against the real
+ * compiler first), with no list-specific apparatus at all. */
+function detectUnionFieldRecursion(fn: ElirFn, m: ElirModule): boolean {
+  const p0 = fn.params[0]
+  return fn.params.length === 1 && p0 !== undefined && p0.type.k === "name" && m.unions.some((u) => u.name === p0.type.name)
+}
+
+function emitUnionRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, res: boolean): string[] {
+  const name = leanId(fn.name)
+  const p0 = fn.params[0]
+  const p0n = leanId(p0.name)
+  return [
+    `def ${name} (${p0n} : ${emitType(p0.type, aliases)}) : ${emitType(fn.ret, aliases)} :=`,
+    `  ${emitStmts(fn.body, {}, 0, res)}`,
+    `termination_by ${p0n}`,
+    `decreasing_by`,
+    // `simp_all`/bare `simp` on the WHOLE (hypotheses + goal) blows Lean's
+    // own elaborator recursion depth once a union has 3+ recursing tags —
+    // each additional tag stacks ANOTHER compound match-based hypothesis
+    // (spiked and verified: 2 tags is fine, 3 hits "maximum recursion depth
+    // has been reached" even at `maxRecDepth 20000`, so it's a genuine
+    // combinatorial blowup, not merely "needs a bigger budget"). `first |
+    // contradiction | (simp <;> omega)` is the fix: `contradiction` alone
+    // (a cheap decision procedure, no lemma search) closes every
+    // impossible-tag case directly via the match hypothesis's own defeq
+    // reduction; only the ONE genuinely-possible case per goal falls
+    // through to `simp <;> omega` (unfolds `sizeOf` on the isolated goal,
+    // no hypotheses in the search at all) — scales to any number of tags.
+    `  all_goals (cases ${p0n} <;> first | contradiction | (simp <;> omega))`,
+  ]
+}
+
 /** Direct-recursive `.some()` over a guard-narrowed `arr`'s own `jsonUnwrap`
  * payload — real qadi's `exceedsJsonDepth` curated-reformulation idiom
  * (CCR-EL-064). */
@@ -1565,7 +1609,9 @@ export function emitModule(m: ElirModule): string {
             ? emitBoundedIndexRecursiveDef(fn, aliases, res, boundedIdx.idx, boundedIdx.bound)
             : detectJsonSelfRecursion(fn)
               ? emitJsonRecursiveDef(fn, aliases, res)
-              : emitRecursiveDef(fn, m, aliases, res)
+              : detectUnionFieldRecursion(fn, m)
+                ? emitUnionRecursiveDef(fn, aliases, res)
+                : emitRecursiveDef(fn, m, aliases, res)
       for (const line of decl) out.push(line)
       out.push("")
       continue

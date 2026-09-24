@@ -16,14 +16,22 @@
  * SELF-RECURSIVE: `FieldMatch`/`SomeMatch`/`EveryMatch` each embed another
  * `Matcher` — the first self-recursive union this dialect extracts (a Lean
  * `inductive` with a recursive constructor, unlike `ValueRef`'s flat
- * variants). Scoped to the TYPE + non-recursive construction/dispatch this
- * round — a recursive WALK over `Matcher` (real qadi's own
- * `evaluateMatcher`/`referencesAction`) needs genuinely new recursion
- * machinery (tag-dispatched self-recursion over a union, not a structure's
- * self-referential field — every existing recursion template in this
- * dialect assumes the latter) and is left for a follow-up increment, the
- * same "land the type first, add recursion over it next" sequencing
- * CCR-EL-062/064 already used for the JSON domain.
+ * variants).
+ *
+ * `matcherDepth` (CCR-EL-071) closes the follow-up this fixture's own
+ * CCR-EL-069 doc comment named: a genuine recursive WALK over `Matcher` —
+ * a curated if/else-if reformulation of real qadi's own `evaluateMatcher`/
+ * `referencesAction` idiom (Matcher.ts, `switch (self._tag) { case
+ * "FieldMatch": return isObject(value) && evaluateMatcher(self.matcher,
+ * …) }`). Tag-dispatched self-recursion over a union's OWN direct
+ * constructor field, not a structure's self-referential LIST field
+ * (CCR-EL-055) or the JSON domain's `arr`/`obj` fan-out (CCR-EL-064) — the
+ * simplest recursion shape this dialect has: `matcher` is literally one of
+ * `FieldMatch`'s own constructor arguments, one structurally smaller piece
+ * of the SAME inductive, so a single generic tactic (`cases m <;>
+ * simp_all <;> omega`, spiked and verified against the real compiler
+ * first) discharges the termination obligation uniformly, no `.attach`/
+ * `sizeOf_lt_of_mem` apparatus needed.
  */
 import * as Schema from "effect/Schema"
 
@@ -79,5 +87,21 @@ export const fieldMatchField = (m: Matcher): string => {
     return m.field
   } else {
     return ""
+  }
+}
+
+/** How many `FieldMatch`/`SomeMatch`/`EveryMatch` layers wrap the
+ * innermost leaf matcher — `0` for a leaf itself. Recursive: exercises
+ * SUB-R-176/177's `unionTagIs`/`unionUnwrap` feeding a genuine self-call
+ * on the unwrapped nested `Matcher`. */
+export const matcherDepth = (m: Matcher): number => {
+  if (m._tag === "FieldMatch") {
+    return 1 + matcherDepth(m.matcher)
+  } else if (m._tag === "SomeMatch") {
+    return 1 + matcherDepth(m.matcher)
+  } else if (m._tag === "EveryMatch") {
+    return 1 + matcherDepth(m.matcher)
+  } else {
+    return 0
   }
 }
