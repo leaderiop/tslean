@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T18:25:28.824Z",
+  "generatedAt": "2026-09-24T18:46:09.695Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -822,8 +822,8 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 11,
-      "refused": 6,
+      "extracted": 10,
+      "refused": 7,
       "reexports": 0,
       "refusals": [
         {
@@ -835,6 +835,11 @@
           "name": "VariableStatement",
           "code": "E052",
           "snippet": "const groupByHead = ( tails: ReadonlyArray<ReadonlyArray<string>>, ): ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> => { const g"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026",
+          "snippet": "const grantsWhole = (tails: ReadonlyArray<ReadonlyArray<string>>): boolean => tails.some((tail) => tail.length === 0) || tails.some((tail) ="
         },
         {
           "name": "Frame",
@@ -2174,10 +2179,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 157,
-    "refusedTotal": 358,
+    "extractedTotal": 156,
+    "refusedTotal": 359,
     "reexportsTotal": 39,
-    "extractionRate": 0.2834,
+    "extractionRate": 0.2816,
     "codeRanking": [
       {
         "code": "E043",
@@ -2205,7 +2210,7 @@
       },
       {
         "code": "E026",
-        "count": 14
+        "count": 15
       },
       {
         "code": "E014",

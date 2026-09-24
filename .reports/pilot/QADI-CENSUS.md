@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **157/554 = 28.3%** |
+| Declarations | 100% extract | **156/554 = 28.2%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **358** |
+| Refused (has a diagnostic code) | — | **359** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
@@ -58,6 +58,22 @@ differential test (18 cases, including real qadi's own documented
 (`isPlainObject`, `isObject`, `lengthOf`, `containsValue`,
 `exceedsJsonDepth`, `getByPath`) all extract and prove — nothing from this
 round left silently deferred.
+
+**Correction (post-CCR-EL-065)**: the "156/554 -> 157/554" figure above was
+WRONG — a real, since-fixed bug (`ctx.jsonNarrowed`, the SUB-R-162 mutable
+narrowing-scope field CCR-EL-065's own nested-`if` save/restore change
+touched, wasn't reset between top-level declarations; a thrown refusal
+partway through one declaration's nested `if` processing could leak a
+stale narrowing into the NEXT declaration, non-deterministically — caught
+by re-running the census twice and diffing, not by inspection). The true,
+now-deterministic count (verified by two consecutive identical runs) is
+**156/554, unchanged from CCR-EL-064** — `getByPath` legitimately doesn't
+newly extract from real qadi's own Matcher.ts declaration (still a mutable
+`for(;;)` loop, still refusing), exactly as CCR-EL-065's own honest framing
+already said. Fixed in `src/extract.ts` by resetting `ctx.jsonNarrowed`
+once per top-level declaration (matching `optionalReceivers`/`setVars`'s
+existing per-declaration reset) rather than relying on every `if`'s own
+save/restore to unwind cleanly through a thrown exception.
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say

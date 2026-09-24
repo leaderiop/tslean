@@ -1939,6 +1939,15 @@ function extractStatement(
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.
         ctx.optionalReceivers = {}
         ctx.setVars = {}
+        // CCR-EL-065 fix: `ctx.jsonNarrowed` is a MUTABLE, save/restored
+        // field (SUB-R-162) — save/restore keeps it balanced across a
+        // single function's OWN nested `if`s, but an `if`'s condition can
+        // throw mid-lowering (a refusal deeper inside it), unwinding past
+        // its own restore and leaking a stale narrowing into whatever gets
+        // processed NEXT. Reset here too — once per function, like
+        // `optionalReceivers`/`setVars` above — closes that leak instead of
+        // relying on every throw site to restore correctly by construction.
+        ctx.jsonNarrowed = {}
         for (const p of params) {
           if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
         }
@@ -2021,6 +2030,10 @@ function extractStatement(
       }
       const retType = typeOf(retNode, ctx)
       ctx.setVars = {}
+      // CCR-EL-065 fix: see the arrow-const path's own comment on this —
+      // `ctx.jsonNarrowed` must never leak in from whatever was processed
+      // before this declaration.
+      ctx.jsonNarrowed = {}
       const body = bodyOf(bodyNode, ctx)
       if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
         // svc-0: the Ports E parameter is the function's own error type
