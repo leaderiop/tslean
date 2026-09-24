@@ -1,0 +1,88 @@
+import * as Data from "effect/Data"
+import * as Schema from "effect/Schema"
+
+/**
+ * §93 pilot (CCR-EL-073) — class-form TAGGED DATA (as opposed to CCR-EL-057's
+ * class-form SERVICE) and the NAMED-member sibling of SUB-R-179's inline
+ * `TypeLiteral` union front door.
+ *
+ * Real qadi's own idiom, byte-faithful down to the field name that
+ * surfaced a real emitter bug this fixture exists to pin: `Errors.ts`
+ * declares its ENTIRE error taxonomy this way —
+ * `class X extends Schema.TaggedError<X>()("Tag", {…})` /
+ * `Data.TaggedError("Tag")<{…}>` (0/22 of that module extracted before this
+ * round) — and `Decision.ts`'s `Allow`/`Deny` are
+ * `Data.TaggedClass("Tag")<{…}>`, unioned as `type Decision = Allow | Deny`.
+ * `EvaluationError`/`QadiError` (Errors.ts) are the SAME named-union idiom,
+ * one union flattening another (`QadiError = EvaluationError | …`).
+ *
+ * `MissingResource`'s own field is named `attribute` — real qadi's actual
+ * name (Errors.ts) — which turned out to collide with Lean 4's `attribute`
+ * COMMAND keyword. Every struct/union FIELD name (declaration, object-
+ * literal construction, and property-read alike) was unescaped before this
+ * round: `leanId` was already applied to every function/parameter/local
+ * name but never to a field name, so this is the first fixture to exercise
+ * it — verified against the real `lean` binary (a bare `attribute : String`
+ * inside `structure … where` fails to parse; `attribute_` compiles).
+ */
+
+export class MissingResource extends Schema.TaggedError<MissingResource>()("MissingResource", {
+  attribute: Schema.String,
+}) {}
+
+export class CircularRoleInheritance extends Data.TaggedError(
+  "CircularRoleInheritance",
+)<{
+  readonly roleName: string
+  readonly cycle: ReadonlyArray<string>
+}> {}
+
+export class InvalidBoundedPermits extends Data.TaggedError("InvalidBoundedPermits")<{
+  readonly permits: number
+}> {}
+
+/** SUB-R-181: a union of NAMED same-module tagged-data classes. */
+export type EvaluationError = MissingResource | CircularRoleInheritance
+
+/** SUB-R-181: a union flattening an EARLIER same-module union alias
+ * (`EvaluationError`) alongside a further named member — qadi's own
+ * `QadiError = EvaluationError | PolicyNotTranslatable | …` idiom. */
+export type QadiError = EvaluationError | InvalidBoundedPermits
+
+/** Reads a STANDALONE (non-union) tagged-data class's own field — qadi's
+ * own `toAccessDeniedPublic(self: AccessDenied)` idiom (Errors.ts). */
+export const missingAttribute = (self: MissingResource): string => self.attribute
+
+/** CCR-EL-072's switch-dispatch support, now over a NAMED (rather than
+ * inline) tagged union — qadi's own `errorCode` idiom (Errors.ts), reduced
+ * from its real `ERROR_CODES` record lookup (E043, out of scope) to an
+ * equivalent switch. */
+export const errorCode = (self: QadiError): string => {
+  switch (self._tag) {
+    case "MissingResource":
+      return "ACL001"
+    case "CircularRoleInheritance":
+      return "ACL002"
+    case "InvalidBoundedPermits":
+      return "ACL003"
+  }
+}
+
+export class Allow extends Data.TaggedClass("Allow")<{
+  readonly subjectId: string
+  readonly durationMillis: number
+}> {}
+
+export class Deny extends Data.TaggedClass("Deny")<{
+  readonly subjectId: string
+  readonly reason: string
+}> {}
+
+/** SUB-R-181: `Decision.ts`'s own `Decision = Allow | Deny` idiom —
+ * `Data.TaggedClass`, not `Data.TaggedError`, same recognizer either way. */
+export type Decision = Allow | Deny
+
+/** The union-tag-equality dispatch style (SUB-R-176/177/178's
+ * `unionTagIs`), as opposed to `errorCode`'s switch — both front doors onto
+ * the SAME shape-agnostic machinery. */
+export const isAllow = (self: Decision): boolean => self._tag === "Allow"

@@ -848,26 +848,122 @@ function inlineTaggedUnionVariants(typeNode: JNode, ctx: Ctx): ReadonlyArray<Eli
   const seen = new Set<string>()
   for (const member of members) {
     const props = kids(member).filter((p) => p.kind === "PropertySignature")
-    const first = props[0]
-    if (first === undefined) return undefined
-    const firstName = firstOfKind(first, "Identifier")?.text
-    const firstTypeNode = kids(first).find((c) => c.kind === "LiteralType")
-    const tagLit = firstTypeNode === undefined ? undefined : firstOfKind(firstTypeNode, "StringLiteral")
-    if (firstName !== "_tag" || tagLit === undefined) return undefined
-    const tag = tagLit.text ?? ""
-    if (seen.has(tag)) return undefined
-    seen.add(tag)
-    const fields: ElirParam[] = []
-    for (const p of props.slice(1)) {
-      const fName = firstOfKind(p, "Identifier")?.text
-      const fTypeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
-      if (fName === undefined || fTypeNode === undefined) return undefined
-      let fType = typeOf(fTypeNode, ctx)
-      const optional = kids(p).some((c) => c.kind === "QuestionToken")
-      if (optional && fType.k !== "opt") fType = { k: "opt", t: fType }
-      fields.push({ name: fName, type: fType })
+    const variant = tagFirstMemberVariant(props, ctx)
+    if (variant === undefined || seen.has(variant.tag)) return undefined
+    seen.add(variant.tag)
+    variants.push(variant)
+  }
+  return variants
+}
+
+/** Shared by `inlineTaggedUnionVariants` (a union member's own
+ * `PropertySignature` list) and `interfaceTaggedVariant` (CCR-EL-073, an
+ * `InterfaceDeclaration`'s own member list): whether `props`' FIRST entry is
+ * `_tag: "<Literal>"` and every remaining entry's own type resolves via
+ * `typeOf` — the same "first-property tag, `undefined` on any structural or
+ * field-level mismatch" contract `inlineTaggedUnionVariants` already
+ * documents, factored out so a same-module tagged INTERFACE (not just an
+ * inline `TypeLiteral` union member) can be read the identical way. */
+function tagFirstMemberVariant(props: ReadonlyArray<JNode>, ctx: Ctx): ElirUnionVariant | undefined {
+  const first = props[0]
+  if (first === undefined) return undefined
+  const firstName = firstOfKind(first, "Identifier")?.text
+  const firstTypeNode = kids(first).find((c) => c.kind === "LiteralType")
+  const tagLit = firstTypeNode === undefined ? undefined : firstOfKind(firstTypeNode, "StringLiteral")
+  if (firstName !== "_tag" || tagLit === undefined) return undefined
+  const fields = propSignatureFields(props.slice(1), ctx)
+  if (fields === undefined) return undefined
+  return { tag: tagLit.text ?? "", fields }
+}
+
+/** Shared by `tagFirstMemberVariant` and `classTaggedDataDeclOf`
+ * (CCR-EL-073): a list of `PropertySignature` nodes' own (name, type)
+ * pairs, each type mapped via `typeOf` and wrapped in `Option` when marked
+ * `?` — `undefined` if any entry isn't a plain typed `PropertySignature`. */
+function propSignatureFields(props: ReadonlyArray<JNode>, ctx: Ctx): ElirParam[] | undefined {
+  const fields: ElirParam[] = []
+  for (const p of props) {
+    if (p.kind !== "PropertySignature") return undefined
+    const fName = firstOfKind(p, "Identifier")?.text
+    const fTypeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+    if (fName === undefined || fTypeNode === undefined) return undefined
+    let fType = typeOf(fTypeNode, ctx)
+    const optional = kids(p).some((c) => c.kind === "QuestionToken")
+    if (optional && fType.k !== "opt") fType = { k: "opt", t: fType }
+    fields.push({ name: fName, type: fType })
+  }
+  return fields
+}
+
+/** CCR-EL-073 (E011 named-member-union / E044 class-tagged-data slice): a
+ * same-module `_tag`-discriminated declaration's own (tag, fields) —
+ * `undefined` when `name` names neither. Two source shapes:
+ *
+ * - `export interface X { readonly _tag: "X"; …fields }` — read directly via
+ *   `tagFirstMemberVariant` over the interface's OWN declared members (no
+ *   heritage/`extends` support here — a tagged interface with a base type is
+ *   out of scope until real qadi shows one).
+ * - `export class X extends Schema.TaggedError<X>()("Tag", {…}) {}` /
+ *   `Schema.TaggedClass<X>()("Tag", {…})` / `Data.TaggedError("Tag")<{…}>` /
+ *   `Data.TaggedClass("Tag")<{…}>` — read via `classTaggedDataDeclOf`.
+ *
+ * This is what lets a NAMED union member (as opposed to SUB-R-179's inline
+ * `TypeLiteral` member) resolve to a real variant — qadi's own
+ * `EvaluationError`/`QadiError`/`Decision`/`SinkRecord` idiom, where each
+ * member is a separately-declared tagged interface or tagged-data class. */
+function taggedDeclVariant(name: string, ctx: Ctx): ElirUnionVariant | undefined {
+  for (const statement of kids(ctx.file.root)) {
+    if (statement.kind === "InterfaceDeclaration") {
+      const nameNode = firstOfKind(statement, "Identifier")
+      if (nameNode?.text !== name) continue
+      if (kids(statement).some((c) => c.kind === "HeritageClause")) return undefined
+      const props = kids(statement).filter((m) => m.kind === "PropertySignature")
+      return tagFirstMemberVariant(props, ctx)
     }
-    variants.push({ tag, fields })
+    if (statement.kind === "ClassDeclaration") {
+      const nameNode = firstOfKind(statement, "Identifier")
+      if (nameNode?.text !== name) continue
+      const decl = classTaggedDataDeclOf(statement, ctx)
+      return decl === undefined ? undefined : { tag: decl.tag, fields: decl.fields }
+    }
+  }
+  return undefined
+}
+
+/** CCR-EL-073: whether `typeNode` is a union of same-module NAMED
+ * `_tag`-discriminated declarations (`taggedDeclVariant`) and/or references
+ * to an EARLIER same-module union alias (flattened in, source-order —
+ * `unionsSoFar` is exactly the `unions` array as built up to this point in
+ * the module, the same source-order convention `interface X extends Y`
+ * already relies on). `undefined` for any other shape — a mixed union with
+ * even one non-tagged, non-union member refuses via the caller's own E011,
+ * never partially registered. */
+function namedTaggedUnionVariants(
+  typeNode: JNode,
+  ctx: Ctx,
+  unionsSoFar: ReadonlyArray<ElirUnion>,
+): ReadonlyArray<ElirUnionVariant> | undefined {
+  if (typeNode.kind !== "UnionType") return undefined
+  const members = kids(typeNode)
+  if (members.length === 0 || !members.every((m) => m.kind === "TypeReference" && kids(m).length === 1)) {
+    return undefined
+  }
+  const variants: ElirUnionVariant[] = []
+  const seen = new Set<string>()
+  for (const member of members) {
+    const name = firstOfKind(member, "Identifier")?.text
+    if (name === undefined) return undefined
+    const priorUnion = unionsSoFar.find((u) => u.name === name)
+    const memberVariants = priorUnion !== undefined ? priorUnion.variants : (() => {
+      const v = taggedDeclVariant(name, ctx)
+      return v === undefined ? undefined : [v]
+    })()
+    if (memberVariants === undefined) return undefined
+    for (const v of memberVariants) {
+      if (seen.has(v.tag)) return undefined
+      seen.add(v.tag)
+      variants.push(v)
+    }
   }
   return variants
 }
@@ -1909,13 +2005,29 @@ function stmts(
         return { clause, tag: labelNode.text ?? "" }
       })
       const firstTag = caseInfo[0]?.tag
-      const union = firstTag === undefined ? undefined : ctx.unions.find((u) => u.variants.some((v) => v.tag === firstTag))
-      if (union === undefined) {
+      const hasDefault = defaultClauses.length === 1
+      // CCR-EL-073: with named-union flattening (SUB-R-181), a module can
+      // now hold two unions where one's tag set is a strict subset of the
+      // other's (qadi's own `EvaluationError` ⊂ `QadiError`) — every case
+      // tag can then match MORE than one union, so resolution can no longer
+      // stop at the FIRST union containing the first tag alone (that broke
+      // on `errorCode`'s own `QadiError` switch, wrongly resolving to the
+      // narrower `EvaluationError`). Instead: every candidate union must
+      // contain EVERY case tag: with no default, require an EXACT match
+      // (variant count === case count, the only way to verify
+      // exhaustiveness); with a default, prefer the NARROWEST containing
+      // union — flattening only ever GROWS a tag set, so the narrowest
+      // match is the most specific real union the switch could target.
+      const candidates = ctx.unions.filter((u) => caseInfo.every(({ tag }) => u.variants.some((v) => v.tag === tag)))
+      if (candidates.length === 0) {
         fail(ctx, node, "E033", `switch discriminant "${subjName}._tag" does not narrow to a same-module union (no variant named "${firstTag ?? "?"}")`)
       }
-      const hasDefault = defaultClauses.length === 1
-      if (!hasDefault && caseInfo.length !== union.variants.length) {
-        fail(ctx, node, "E033", `switch over "${union.name}" has no default clause and doesn't cover all ${union.variants.length} variants (${caseInfo.length} cases) — the dialect can't verify exhaustiveness`)
+      const union = hasDefault
+        ? candidates.slice().sort((a, b) => a.variants.length - b.variants.length)[0]
+        : candidates.find((u) => u.variants.length === caseInfo.length)
+      if (union === undefined) {
+        const narrowest = candidates.slice().sort((a, b) => a.variants.length - b.variants.length)[0]
+        fail(ctx, node, "E033", `switch over "${narrowest.name}" has no default clause and doesn't cover all ${narrowest.variants.length} variants (${caseInfo.length} cases) — the dialect can't verify exhaustiveness`)
       }
       const branchCases = hasDefault ? caseInfo : caseInfo.slice(0, -1)
       const branches = branchCases.map(({ clause, tag }) => {
@@ -2191,6 +2303,67 @@ function classServiceDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: s
   return { tag, iface: ifaceName }
 }
 
+/** CCR-EL-073 (E044 class-tagged-data slice): recognize a class-form tagged
+ * DATA declaration (as opposed to `classServiceDeclOf`'s class-form
+ * SERVICE) — qadi's own `Errors.ts`/`Decision.ts`/`DecisionRecord.ts` idiom,
+ * four call shapes:
+ *
+ * - `class X extends Schema.TaggedError<X>()("Tag", {…}) {}`
+ * - `class X extends Schema.TaggedClass<X>()("Tag", {…}) {}`
+ *   (a DOUBLE call — the outer call's own callee is itself a call; fields
+ *   are a `Schema.Struct`-style object literal, mapped via
+ *   `schemaObjectFields`, the same as a `Schema.TaggedStruct` variant.)
+ * - `class X extends Data.TaggedError("Tag")<{…}> {}`
+ * - `class X extends Data.TaggedClass("Tag")<{…}> {}`
+ *   (a SINGLE call; the field `TypeLiteral` is the class's own type
+ *   argument — a SIBLING of the call under `ExpressionWithTypeArguments`,
+ *   not nested inside it — mapped via `propSignatureFields`, the same as a
+ *   plain interface's own members.)
+ *
+ * Returns `undefined` for any other class (including a class-form service,
+ * which the caller tries first) — the caller decides whether that is
+ * refusable. The registered `tag` is the call's own string-literal argument
+ * (the actual `_tag` runtime value), not necessarily the class name, though
+ * every real qadi instance of this idiom keeps them identical. */
+function classTaggedDataDeclOf(
+  statement: JNode,
+  ctx: Ctx,
+): { name: string; tag: string; fields: ReadonlyArray<ElirParam> } | undefined {
+  if (statement.kind !== "ClassDeclaration") return undefined
+  const nameNode = firstOfKind(statement, "Identifier")
+  const heritage = kids(statement).find((c) => c.kind === "HeritageClause")
+  if (nameNode === undefined || heritage === undefined) return undefined
+  const exprWithArgs = kids(heritage).find((c) => c.kind === "ExpressionWithTypeArguments")
+  if (exprWithArgs === undefined) return undefined
+  const ewaKids = kids(exprWithArgs)
+  const call = ewaKids[0]
+  if (call === undefined || call.kind !== "CallExpression") return undefined
+  const callKids = kids(call)
+  const name = nameNode.text ?? ""
+
+  const inner = callKids[0]
+  if (inner !== undefined && inner.kind === "CallExpression") {
+    const innerCallee = kids(inner)[0]
+    const head = innerCallee === undefined ? "" : qualifiedText(innerCallee, ctx)
+    if (head !== "Schema.TaggedError" && head !== "Schema.TaggedClass") return undefined
+    const tagArg = callKids[1]
+    if (tagArg?.kind !== "StringLiteral") return undefined
+    const fields = schemaObjectFields(callKids[2], ctx)
+    if (fields === undefined) return undefined
+    return { name, tag: tagArg.text ?? "", fields }
+  }
+
+  const callee = callKids[0]
+  const head = callee === undefined ? "" : qualifiedText(callee, ctx)
+  if (head !== "Data.TaggedError" && head !== "Data.TaggedClass") return undefined
+  const tagArg = callKids[1]
+  const fieldsLit = ewaKids[1]
+  if (tagArg?.kind !== "StringLiteral" || fieldsLit === undefined || fieldsLit.kind !== "TypeLiteral") return undefined
+  const fields = propSignatureFields(kids(fieldsLit).filter((p) => p.kind === "PropertySignature"), ctx)
+  if (fields === undefined) return undefined
+  return { name, tag: tagArg.text ?? "", fields }
+}
+
 /** svc-0 class-form (CCR-EL-057): `static readonly name = (params) =>
  * X.use((r) => r.op(args))` — the one-step-accessor idiom qadi's class-form
  * services use everywhere in place of `yield* Tag`. Lowers to the same
@@ -2310,7 +2483,17 @@ function extractStatement(
     if (statement.kind === "ClassDeclaration") {
       const svcDecl = classServiceDeclOf(statement, ctx)
       if (svcDecl === undefined) {
-        fail(ctx, statement, "E044", "class declarations are only in the v0 dialect as class-form services: class X extends Context.Service<X, Shape>()(\"tag\") { … } (CCR-EL-057)")
+        const taggedDecl = classTaggedDataDeclOf(statement, ctx)
+        if (taggedDecl === undefined) {
+          fail(
+            ctx,
+            statement,
+            "E044",
+            "class declarations are only in the v0 dialect as class-form services (class X extends Context.Service<X, Shape>()(\"tag\") { … }, CCR-EL-057) or class-form tagged data (class X extends Schema.TaggedError<X>()(\"Tag\", {…}) / Schema.TaggedClass<X>()(\"Tag\", {…}) / Data.TaggedError(\"Tag\")<{…}> / Data.TaggedClass(\"Tag\")<{…}> { … }, CCR-EL-073)",
+          )
+        }
+        ifaces.push({ name: taggedDecl.name, fields: taggedDecl.fields })
+        return
       }
       services.push(svcDecl)
       const members = kids(statement).filter((m) => m.kind === "PropertyDeclaration" || m.kind === "MethodDeclaration" || m.kind === "Constructor" || m.kind === "GetAccessor" || m.kind === "SetAccessor")
@@ -2447,6 +2630,7 @@ function extractStatement(
         const allString = members.every((m) => m.kind === "LiteralType" && firstOfKind(m, "StringLiteral") !== undefined)
         const undefCount = members.filter((m) => m.kind === "UndefinedKeyword").length
         const inlineVariants = inlineTaggedUnionVariants(typeNode, ctx)
+        const namedVariants = inlineVariants !== undefined ? undefined : namedTaggedUnionVariants(typeNode, ctx, unions)
         if (allString) {
           aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
         } else if (members.length === 2 && undefCount === 1) {
@@ -2459,8 +2643,16 @@ function extractStatement(
           // Registers exactly like a Schema.Union-backed one (SUB-R-176) —
           // `unionTagIs`/`unionUnwrap`/`unionCons` are shape-agnostic.
           unions.push({ name: nameNode.text ?? "", variants: inlineVariants })
+        } else if (namedVariants !== undefined) {
+          // SUB-R-181 (CCR-EL-073, E011 named-member-union slice): a union
+          // of NAMED same-module tagged interfaces/tagged-data classes
+          // and/or earlier same-module union aliases — qadi's own
+          // `Decision`/`SinkRecord`/`EvaluationError`/`QadiError` idiom
+          // (`Allow | Deny`, `DecisionRecord | ObligationRecord`, …), the
+          // named-member sibling of SUB-R-179's inline-`TypeLiteral` one.
+          unions.push({ name: nameNode.text ?? "", variants: namedVariants })
         } else {
-          fail(ctx, typeNode, "E011", "type aliases support string-literal unions, T | undefined, and hand-written _tag-discriminated unions (every member a TypeLiteral with a `_tag` string-literal first property) only")
+          fail(ctx, typeNode, "E011", "type aliases support string-literal unions, T | undefined, hand-written _tag-discriminated unions, and unions of named same-module tagged interfaces/tagged-data classes/earlier union aliases only")
         }
       } else if (typeNode.kind === "LiteralType" && firstOfKind(typeNode, "StringLiteral") !== undefined) {
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })

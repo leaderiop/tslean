@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T20:53:33.185Z",
+  "generatedAt": "2026-09-24T21:27:08.914Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -141,8 +141,8 @@
     {
       "source": "Decision.ts",
       "declared": 17,
-      "extracted": 5,
-      "refused": 12,
+      "extracted": 8,
+      "refused": 9,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -160,21 +160,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const TraceSchema: Schema.Codec<Trace> = Schema.suspend( (): Schema.Codec<Trace> => Schema.Struct({ policyTag: Schema.Literals(TRACE_"
-        },
-        {
-          "name": "Allow",
-          "code": "E044",
-          "snippet": "export class Allow extends Data.TaggedClass(\"Allow\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis"
-        },
-        {
-          "name": "Deny",
-          "code": "E044",
-          "snippet": "export class Deny extends Data.TaggedClass(\"Deny\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis: "
-        },
-        {
-          "name": "Decision",
-          "code": "E011",
-          "snippet": "export type Decision = Allow | Deny; /** True when the decision permits the action. */ export const isAllowed = (self: Decision): self is Al"
         },
         {
           "name": "VariableStatement",
@@ -286,42 +271,11 @@
     {
       "source": "DecisionRecord.ts",
       "declared": 7,
-      "extracted": 1,
-      "refused": 6,
+      "extracted": 7,
+      "refused": 0,
       "reexports": 0,
       "wiring": 0,
-      "refusals": [
-        {
-          "name": "Decided",
-          "code": "E044",
-          "snippet": "export class Decided extends Data.TaggedClass(\"Decided\")<{ readonly decision: Decision; }> {} /** * A lookup this evaluation depended on bro"
-        },
-        {
-          "name": "Failed",
-          "code": "E044",
-          "snippet": "export class Failed extends Data.TaggedClass(\"Failed\")<{ readonly error: EvaluationError; }> {} /** * What an evaluation came to. * * A clos"
-        },
-        {
-          "name": "DecisionOutcome",
-          "code": "E011",
-          "snippet": "export type DecisionOutcome = Decided | Failed; export class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: st"
-        },
-        {
-          "name": "DecisionRecord",
-          "code": "E044",
-          "snippet": "export class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: string; /** * When evaluation started, in epoch mi"
-        },
-        {
-          "name": "ObligationRecord",
-          "code": "E044",
-          "snippet": "export class ObligationRecord extends Data.TaggedClass(\"Obligations\")<{ /** The decision these duties came from, so the two rows pair. */ re"
-        },
-        {
-          "name": "SinkRecord",
-          "code": "E011",
-          "snippet": "export type SinkRecord = DecisionRecord | ObligationRecord;"
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "DecisionSink.ts",
@@ -431,21 +385,11 @@
     {
       "source": "Errors.ts",
       "declared": 22,
-      "extracted": 0,
-      "refused": 22,
+      "extracted": 10,
+      "refused": 12,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "MissingResource",
-          "code": "E044",
-          "snippet": "export class MissingResource extends Schema.TaggedError<MissingResource>()(\"MissingResource\", { attribute: Schema.String, }) {} /** * A poli"
-        },
-        {
-          "name": "MissingAction",
-          "code": "E044",
-          "snippet": "export class MissingAction extends Schema.TaggedError<MissingAction>()(\"MissingAction\", { // `Schema.optional`, not `Schema.UndefinedOr`: `S"
-        },
         {
           "name": "AttributeResolveError",
           "code": "E044",
@@ -457,11 +401,6 @@
           "snippet": "export class RelationshipResolveError extends Schema.TaggedError<RelationshipResolveError>()( \"RelationshipResolveError\", { relation: Schema"
         },
         {
-          "name": "MissingResourceId",
-          "code": "E044",
-          "snippet": "export class MissingResourceId extends Schema.TaggedError<MissingResourceId>()( \"MissingResourceId\", { /** The relation or event the policy "
-        },
-        {
           "name": "DecisionHistoryUnavailable",
           "code": "E044",
           "snippet": "export class DecisionHistoryUnavailable extends Schema.TaggedError<DecisionHistoryUnavailable>()( \"DecisionHistoryUnavailable\", { event: Sch"
@@ -470,26 +409,6 @@
           "name": "SignatureHistoryUnavailable",
           "code": "E044",
           "snippet": "export class SignatureHistoryUnavailable extends Schema.TaggedError<SignatureHistoryUnavailable>()( \"SignatureHistoryUnavailable\", { subject"
-        },
-        {
-          "name": "PolicyTooDeep",
-          "code": "E044",
-          "snippet": "export class PolicyTooDeep extends Schema.TaggedError<PolicyTooDeep>()(\"PolicyTooDeep\", { maxDepth: Schema.Number, }) {} /** A role graph lo"
-        },
-        {
-          "name": "CircularRoleInheritance",
-          "code": "E044",
-          "snippet": "export class CircularRoleInheritance extends Data.TaggedError( \"CircularRoleInheritance\", )<{ readonly roleName: string; readonly cycle: Rea"
-        },
-        {
-          "name": "DuplicateRoleDefinition",
-          "code": "E044",
-          "snippet": "export class DuplicateRoleDefinition extends Data.TaggedError( \"DuplicateRoleDefinition\", )<{ readonly names: ReadonlyArray<string>; }> {} /"
-        },
-        {
-          "name": "InvalidPermissionSegment",
-          "code": "E044",
-          "snippet": "export class InvalidPermissionSegment extends Data.TaggedError( \"InvalidPermissionSegment\", )<{ readonly segment: string; readonly value: st"
         },
         {
           "name": "AccessDenied",
@@ -510,21 +429,6 @@
           "name": "UndischargedObligation",
           "code": "E044",
           "snippet": "export class UndischargedObligation extends Schema.TaggedError<UndischargedObligation>()( \"UndischargedObligation\", { subjectId: SubjectIdSc"
-        },
-        {
-          "name": "CustomPredicateError",
-          "code": "E044",
-          "snippet": "export class CustomPredicateError extends Schema.TaggedError<CustomPredicateError>()( \"CustomPredicateError\", { name: Schema.String, reason:"
-        },
-        {
-          "name": "PolicyNotTranslatable",
-          "code": "E044",
-          "snippet": "export class PolicyNotTranslatable extends Data.TaggedError( \"PolicyNotTranslatable\", )<{ readonly policyTag: string; readonly reason: strin"
-        },
-        {
-          "name": "InvalidBoundedPermits",
-          "code": "E044",
-          "snippet": "export class InvalidBoundedPermits extends Data.TaggedError(\"InvalidBoundedPermits\")<{ readonly permits: number; }> {} /** Every error this "
         },
         {
           "name": "EvaluationError",
@@ -776,16 +680,11 @@
     {
       "source": "Explanation.ts",
       "declared": 23,
-      "extracted": 12,
-      "refused": 11,
+      "extracted": 13,
+      "refused": 10,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "Explanation",
-          "code": "E011",
-          "snippet": "export type Explanation = Requirement | All | Any | Negated | Named | Owing | Table; // ----------------------------------------------------"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -1106,8 +1005,8 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 39,
-      "refused": 21,
+      "extracted": 40,
+      "refused": 20,
       "reexports": 0,
       "wiring": 28,
       "refusals": [
@@ -1175,11 +1074,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const toJson = Schema.encodeEffect(PolicyFromJson); /** * The raw JSON handed to {@link fromJson}/{@link fromJsonValue} nested deeper"
-        },
-        {
-          "name": "PolicyDecodeTooDeep",
-          "code": "E044",
-          "snippet": "export class PolicyDecodeTooDeep extends Data.TaggedError(\"PolicyDecodeTooDeep\")<{ readonly maxDepth: number; }> {} /** * A generous structu"
         },
         {
           "name": "VariableStatement",
@@ -1846,11 +1740,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 175,
-    "refusedTotal": 284,
+    "extractedTotal": 196,
+    "refusedTotal": 263,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3159,
+    "extractionRate": 0.3538,
     "codeRanking": [
       {
         "code": "E043",
@@ -1861,10 +1755,6 @@
         "count": 51
       },
       {
-        "code": "E044",
-        "count": 30
-      },
-      {
         "code": "E020",
         "count": 24
       },
@@ -1873,12 +1763,16 @@
         "count": 18
       },
       {
-        "code": "E011",
-        "count": 17
-      },
-      {
         "code": "E026",
         "count": 15
+      },
+      {
+        "code": "E011",
+        "count": 13
+      },
+      {
+        "code": "E044",
+        "count": 13
       },
       {
         "code": "E014",

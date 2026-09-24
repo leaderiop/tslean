@@ -292,7 +292,7 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       if (sv[e.name] !== undefined) return sv[e.name]
       return leanId(e.name)
     case "prop":
-      return `${atomic(emitExpr(e.obj, sv))}.${e.name}`
+      return `${atomic(emitExpr(e.obj, sv))}.${leanId(e.name)}`
     case "call":
       if (e.fn === "toString") return `toString ${atomic(emitExpr(e.args[0], sv))}`
       return `${e.fn} ${e.args.map((a) => atomic(emitExpr(a, sv))).join(" ")}`
@@ -310,9 +310,9 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.head, sv)}${mid}${rest})`
     }
     case "obj":
-      return `{ ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
+      return `{ ${e.fields.map((f) => `${leanId(f.name)} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "objupd":
-      return `{ ${atomic(emitExpr(e.base, sv))} with ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
+      return `{ ${atomic(emitExpr(e.base, sv))} with ${e.fields.map((f) => `${leanId(f.name)} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "binop": {
       // SUB-R-162/163 (CCR-EL-068 extends to unionTagIs/unionUnwrap): `&&`/
       // `||` normally emit as Lean's Prop-level `∧`/`∨`, which is fine for
@@ -340,7 +340,7 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `${atomic(emitExpr(e.opt, sv))}.get!`
     }
     case "optProp":
-      return `${atomic(emitExpr(e.opt, sv))}.${e.flatten ? "bind" : "map"} (fun x => x.${e.name})`
+      return `${atomic(emitExpr(e.opt, sv))}.${e.flatten ? "bind" : "map"} (fun x => x.${leanId(e.name)})`
     case "getD":
       return `${atomic(emitExpr(e.opt, sv))}.getD ${atomic(emitExpr(e.fallback, sv))}`
     case "fail":
@@ -1443,7 +1443,7 @@ export function emitModule(m: ElirModule): string {
       // EmptyCollection instance; semantically inert (`deriving Inhabited`
       // already defaults an all-Option structure to none per field).
       const def = f.type.k === "opt" ? " := none" : ""
-      out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
+      out.push(`  ${leanId(f.name)} : ${emitType(f.type, aliases)}${def}`)
     }
     // CCR-EL-067: `deriving Inhabited` generates a COMPUTABLE default
     // instance, which fails to compile when a bare `Unknown` field's own
@@ -1452,7 +1452,7 @@ export function emitModule(m: ElirModule): string {
     if (hasBareUnknown) {
       out.push("")
       out.push(`noncomputable instance : Inhabited ${iface.name} :=`)
-      out.push(`  ⟨{ ${iface.fields.map((f) => `${f.name} := ${defaultForType(f.type)}`).join(", ")} }⟩`)
+      out.push(`  ⟨{ ${iface.fields.map((f) => `${leanId(f.name)} := ${defaultForType(f.type)}`).join(", ")} }⟩`)
     } else {
       out.push("  deriving Inhabited")
     }
@@ -1469,7 +1469,7 @@ export function emitModule(m: ElirModule): string {
     if (inMutualGroup.has(union.name)) continue // emitted in the mutual block below
     out.push(`inductive ${union.name} where`)
     for (const v of union.variants) {
-      const args = v.fields.map((f) => `(${f.name} : ${emitType(f.type, aliases)})`).join(" ")
+      const args = v.fields.map((f) => `(${leanId(f.name)} : ${emitType(f.type, aliases)})`).join(" ")
       out.push(`  | ${v.tag}${args !== "" ? ` ${args}` : ""}`)
     }
     out.push(`  deriving Inhabited`)
@@ -1503,7 +1503,7 @@ export function emitModule(m: ElirModule): string {
     for (const union of groupUnions) {
       out.push(`inductive ${union.name} where`)
       for (const v of union.variants) {
-        const args = v.fields.map((f) => `(${f.name} : ${emitType(f.type, aliases)})`).join(" ")
+        const args = v.fields.map((f) => `(${leanId(f.name)} : ${emitType(f.type, aliases)})`).join(" ")
         out.push(`  | ${v.tag}${args !== "" ? ` ${args}` : ""}`)
       }
       out.push("")
@@ -1512,7 +1512,7 @@ export function emitModule(m: ElirModule): string {
       out.push(`structure ${iface.name} where`)
       for (const f of iface.fields) {
         const def = f.type.k === "opt" ? " := none" : ""
-        out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
+        out.push(`  ${leanId(f.name)} : ${emitType(f.type, aliases)}${def}`)
       }
       out.push("")
     }
@@ -1556,9 +1556,9 @@ export function emitModule(m: ElirModule): string {
     for (const f of iface.fields) {
       if (f.type.k === "fn") {
         const args = f.type.params.map((x) => atomic(emitType(x, aliases))).join(" → ")
-        out.push(`  ${f.name} : ${args}${args !== "" ? " → " : ""}Except E ${atomic(emitType(f.type.ret, aliases))}`)
+        out.push(`  ${leanId(f.name)} : ${args}${args !== "" ? " → " : ""}Except E ${atomic(emitType(f.type.ret, aliases))}`)
       } else {
-        out.push(`  ${f.name} : ${emitType(f.type, aliases)}`)
+        out.push(`  ${leanId(f.name)} : ${emitType(f.type, aliases)}`)
       }
     }
     out.push("")

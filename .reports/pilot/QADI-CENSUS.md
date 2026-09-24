@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **174/554 = 31.4%** |
+| Declarations | 100% extract | **196/554 = 35.4%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **285** |
+| Refused (has a diagnostic code) | — | **263** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -260,9 +260,18 @@ accessor shape.
    census JSON, never assigned a refusal code — see the headline note).
    Function-declaration support landed as infrastructure; the honest E044
    mass was CLASSES. ~~Class-form service recognition~~ **DONE (CCR-EL-057)
-   — +11 declarations (125→136), E044 79→30.** The remaining 30 E044 are
-   data classes (`Data.TaggedClass`/`Data.Class`) and `Schema.TaggedError`
-   error classes — a different shape, not yet scoped.
+   — +11 declarations (125→136), E044 79→30.** ~~The remaining 30 E044 are
+   data classes...~~ **DONE (CCR-EL-073) — class-form TAGGED DATA, E044
+   30→13:** `class X extends Schema.TaggedError<X>()("Tag", {…}) {}` /
+   `Schema.TaggedClass<X>()(…)` / `Data.TaggedError("Tag")<{…}>` /
+   `Data.TaggedClass("Tag")<{…}>` — 26 of the 30 remaining E044 were
+   exactly this one idiom, unblocking qadi's ENTIRE `Errors.ts` taxonomy
+   (0/22 → extracting) plus `Decision.ts`'s `Allow`/`Deny` and
+   `DecisionRecord.ts`'s classes. Registers as a plain interface, the same
+   field-resolution the Schema-Struct and plain-interface rules already
+   use. The remaining 13 E044 are `Data.Class<Input>` (no `_tag`, a bare
+   data wrapper — a genuinely different, smaller shape) and one generic
+   function overload.
 2. ~~Trailing-spread object literals inside Policy.ts's combinator family.~~
    **DONE (CCR-EL-048 landed it; CCR-EL-058 completed it).** Re-verified
    directly against real, unmodified `Policy.ts`: 9 of the 10 `hasX`
@@ -330,6 +339,24 @@ accessor shape.
    REAL functions still need `switch`-statement support (unbuilt) to be
    byte-faithful. Also not census-visible (a capability gap, not an
    extraction rule).
+   **Extended (CCR-EL-073) — the NAMED-member sibling of SUB-R-179's
+   inline-`TypeLiteral` union front door landed, E011 17→13:** `type Y =
+   A | B | …;` where every member is a separately-declared same-module
+   tagged interface/tagged-data class, or an EARLIER same-module union
+   alias (flattened in) — qadi's own `Decision = Allow | Deny`/
+   `QadiError = EvaluationError | …` idiom. Surfaced (and fixed) two
+   real, previously latent bugs along the way: a switch whose declared
+   union has another union's tag set as a strict SUBSET (flattening's
+   natural shape) could make the switch-resolution rule above pick the
+   WRONG, narrower union; and every struct/union FIELD name was
+   unescaped against Lean 4 keywords until real qadi's own
+   `MissingResource.attribute` collided with Lean's `attribute` command
+   keyword. Remaining E011: unions whose OWN members don't
+   independently extract yet (`TraceDifference`'s members block on an
+   indexed-access field type, `Trace["policyTag"]`, a separate, unbuilt
+   E014 gap) and unions of Effect service-Tag identifiers (a
+   Requirements-tracking type union, not real data — correctly still
+   refuses).
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.
