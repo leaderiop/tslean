@@ -1,0 +1,34 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/policy-field-options.ts",
+  "generatedNamespace": "EL.PolicyFieldOptions",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PolicyFieldOptions.lean",
+  "invariants": [
+    {
+      "name": "fieldsKey_preserves",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PolicyFieldOptions.lean:22"
+    },
+    {
+      "name": "hasRole_field_visibility_preserved",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PolicyFieldOptions.lean:32"
+    },
+    {
+      "name": "hasRole_no_options_means_all_fields",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PolicyFieldOptions.lean:39"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

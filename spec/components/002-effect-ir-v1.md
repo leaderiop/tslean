@@ -74,6 +74,8 @@ document is the format specification for `elir/0`; the type unions in
 | `len` | `xs.length` | `.length` |
 | `isSome` / `isNone` | narrowing conditions | `.isSome` / `.isNone` |
 | `unwrap` | narrowed read | guard-bound name, else `.get!` |
+| `optProp` | `x?.field` (SUB-R-129) | `.bind (fun v => v.field)` (field itself optional) / `.map (fun v => v.field)` (field plain) |
+| `getD` | `x?.field ?? fallback` (SUB-R-132) | `.getD fallback` |
 | `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
 | `concatStr` | template literals | `++` over `toString` |
 | `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |

@@ -31,6 +31,10 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-010 | `[...xs, ...ys, a, b]` (spread(s) first, rest plain; max 2 spreads — CCR-EL-037) | `xs ++ ys ++ [a, b]` |
 | SUB-R-011 | object literals: `name: value` and `{ shorthand }` | record constructors |
 | SUB-R-012 | object spread update `{ ...base, field: value }` (spread first) | `{ base with field := value }` |
+| SUB-R-127 | trailing object-literal spread `{ field: value, ...helper(arg) }` where `helper` is a same-module one-parameter arrow of the exact shape `(p) => p === undefined ? {} : { field: p }` (the field passed through under its own optionality, verbatim) | `arg` itself, as the extra field's value — a passthrough, not a re-synthesized Option |
+| SUB-R-129 | `x?.field` where `x` is a parameter typed `Iface \| undefined` (`Iface` a same-module interface) | `x.bind (fun v => v.field)` when `Iface.field` is itself optional (TS flattens two Option layers into one); `x.map (fun v => v.field)` otherwise |
+| SUB-R-131 | `interface X extends Base { … }`, `Base` a same-module interface declared earlier in the file | `Base`'s fields prepended to `X`'s own — never silently dropped |
+| SUB-R-132 | `x?.field ?? fallback` | `x?.field`'s own bind/map lowering above, then `.getD fallback` — only when the left-hand side is exactly `x?.field`; the dialect has no general type inference to tell a plain value from an optional one otherwise |
 | SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
 | SUB-R-014 | unary `!` on undefined-narrowing conditions | isSome/isNone negation |
 | SUB-R-015 | ternary `c ? a : b` | `ite` |
@@ -72,6 +76,9 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-124 | E045 | undefined-narrowing on a non-identifier subject (property subjects — deferred, R-3; would fail late in Lean otherwise) |
 | SUB-R-125 | E046 | svc-0 tag declaration without the interface type argument: `Context.Service` requires `Context.Service<Iface>("Tag")` (CCR-EL-043) |
 | SUB-R-126 | E047 | ports-consuming function whose return type carries no error channel — the `Ports` parameter is typed by the function's own E (CCR-EL-043) |
+| SUB-R-128 | E048 | trailing object-literal spread whose callee does not resolve to a same-module one-parameter optional-field helper of the accepted shape above |
+| SUB-R-130 | E049 | `x?.field` where `x` is not a parameter this function tracks as `Iface \| undefined` (an untracked receiver, a non-parameter expression, or an interface not declared in this module) |
+| SUB-R-133 | E051 | `??` whose left-hand side is not exactly `x?.field` |
 | SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)

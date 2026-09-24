@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-09-24T11:45:37.930Z",
+  "criteria": {
+    "realSourceCensus": {
+      "ok": true,
+      "extracted": 114,
+      "declared": 554,
+      "rate": 0.2058,
+      "refused": 401,
+      "reexports": 39,
+      "modules": 42,
+      "report": ".reports/pilot/QADI-CENSUS.md",
+      "subReport": ".reports/pilot/E043-SUBCENSUS.md",
+      "subOk": true
+    },
+    "invariantsProven": {
+      "legs": {
+        "INV-PILOT-001": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Permission.ts (permissionKey)",
+          "gate": "pass",
+          "theorems": [
+            "key_list_injective",
+            "permission_key_injective"
+          ],
+          "proven": 2,
+          "axiomFree": false
+        },
+        "INV-PILOT-002": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Policy.ts (hasRole/fieldsKey)",
+          "gate": "pass",
+          "theorems": [
+            "fieldsKey_preserves",
+            "hasRole_field_visibility_preserved",
+            "hasRole_no_options_means_all_fields"
+          ],
+          "proven": 3,
+          "axiomFree": false
+        },
+        "INV-PILOT-003": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)",
+          "gate": "pass",
+          "theorems": [
+            "hasActed_omitted_defaults_to_resource",
+            "hasActed_scope_field_omitted_defaults_to_resource",
+            "hasActed_explicit_scope_preserved",
+            "fieldsKey_preserves",
+            "hasActed_field_visibility_preserved"
+          ],
+          "proven": 5,
+          "axiomFree": false
+        }
+      }
+    },
+    "differentialFidelity": {
+      "ok": true,
+      "testsPassed": 10
+    },
+    "strengthOverTesting": {
+      "ok": true,
+      "invariant": "permission_key_injective",
+      "differentialStaysGreen": true,
+      "proofGoesRed": "block",
+      "witnessCollision": true,
+      "report": ".reports/pilot/MUTATION-DEMO.md"
+    },
+    "fullGateGreen": {
+      "ok": true,
+      "testsPassed": 59,
+      "testsSkipped": 5,
+      "testsFailed": 0
+    }
+  },
+  "kpis": {
+    "extraction": "qadi-census: 114/554 declarations extract across 42 modules (20.6%)",
+    "invariants": {
+      "declared": 10,
+      "proven": 10
+    }
+  }
+}

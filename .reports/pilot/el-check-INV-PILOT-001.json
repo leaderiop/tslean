@@ -1,0 +1,32 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/permission-key.ts",
+  "generatedNamespace": "EL.PermissionKey",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PermissionKey.lean",
+  "invariants": [
+    {
+      "name": "key_list_injective",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PermissionKey.lean:11"
+    },
+    {
+      "name": "permission_key_injective",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PermissionKey.lean:89"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

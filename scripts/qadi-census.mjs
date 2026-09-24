@@ -25,6 +25,8 @@ const modules = []
 const codeTally = new Map()
 let declaredTotal = 0
 let extractedTotal = 0
+let refusedTotal = 0
+let reexportsTotal = 0
 
 for (const f of files) {
   const path = `${SRC}/${f}`
@@ -39,14 +41,18 @@ for (const f of files) {
       declared: null,
       extracted: null,
       refused: null,
+      reexports: null,
       parseError: String(e.message ?? e).slice(0, 200),
     })
     continue
   }
   const extracted = census.summary.extracted
   const refused = census.summary.refused
+  const reexports = census.summary.reexports
   declaredTotal += census.summary.declared
   extractedTotal += extracted
+  refusedTotal += refused
+  reexportsTotal += reexports
   for (const d of census.declarations) {
     if (d.verdict === "refused" && d.code !== undefined) {
       codeTally.set(d.code, (codeTally.get(d.code) ?? 0) + 1)
@@ -57,9 +63,10 @@ for (const f of files) {
     declared: census.summary.declared,
     extracted,
     refused,
+    reexports,
     refusals: census.declarations
       .filter((d) => d.verdict === "refused")
-      .map((d) => ({ name: d.name, code: d.code })),
+      .map((d) => ({ name: d.name, code: d.code, snippet: d.snippet })),
   })
 }
 
@@ -73,6 +80,8 @@ const out = {
     modules: modules.length,
     declaredTotal,
     extractedTotal,
+    refusedTotal,
+    reexportsTotal,
     extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
     codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
   },
@@ -81,6 +90,7 @@ fs.mkdirSync(OUT, { recursive: true })
 fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
 
 console.log(`qadi-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (${((extractedTotal / Math.max(declaredTotal, 1)) * 100).toFixed(1)}%)`)
+console.log(`  refused: ${refusedTotal}, re-export barrels (excluded from refusal accounting): ${reexportsTotal}`)
 console.log("refusal-code ranking:")
 for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
 const parseFailed = modules.filter((m) => m.parseError !== undefined)

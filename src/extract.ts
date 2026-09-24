@@ -55,6 +55,123 @@ interface Ctx {
   readonly adapter: import("./effect-adapter.ts").EffectAdapter
   /** svc-0 tag table: tag name → service interface (CCR-EL-043). */
   readonly tags: Readonly<Record<string, string>>
+  /** Same-module top-level `const NAME = (…) => …` initializers, by name —
+   * a pre-pass index used to resolve a trailing object-literal spread's
+   * callee (below) without requiring that callee to extract on its own. */
+  readonly helpers: Readonly<Record<string, JNode>>
+  /** The SAME `ifaces` array the main extraction loop pushes onto, in
+   * source order — read (never pushed to) by SUB-R-129 to decide whether
+   * `x?.field` needs Option.bind (the field is itself optional, so TS's
+   * `?.` flattens two Option layers into one) or Option.map (the field is
+   * plain). Reading the live array rather than a separate pre-pass index
+   * means an interface's `extends`-inherited fields are always visible —
+   * a separate snapshot taken before `extends` merging ran was exactly the
+   * bug this comment now warns against re-introducing. */
+  readonly ifaces: ReadonlyArray<ElirIface>
+  /** MUTABLE: the currently-lowering top-level function's Option-typed
+   * parameters, name → the interface name of what they wrap (only params
+   * typed `Iface | undefined` are tracked; anything else has no entry).
+   * Reset per top-level function — the dialect has no nested function
+   * declarations, so this never needs to nest or be restored (SUB-R-129). */
+  optionalReceivers: Record<string, string>
+}
+
+/** Pre-pass: index every top-level single-declarator arrow-function const by
+ * name, regardless of export or of whether it will itself extract — the
+ * trailing-spread resolver below reads the callee's OWN source shape
+ * directly, not a previously-lowered ElirFn. */
+function indexHelpers(file: ParsedFile): Record<string, JNode> {
+  const helpers: Record<string, JNode> = {}
+  for (const statement of kids(file.root)) {
+    if (statement.kind !== "VariableStatement") continue
+    const list = firstOfKind(statement, "VariableDeclarationList")
+    const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+    if (decl === undefined) continue
+    const declKids = kids(decl)
+    const nameNode = declKids[0]
+    const init = lastChild(decl)
+    if (nameNode?.text === undefined || init === undefined || init.kind !== "ArrowFunction") continue
+    helpers[nameNode.text] = init
+  }
+  return helpers
+}
+
+/**
+ * Resolves `...helperName(arg)` as a trailing element of an object literal
+ * (E048 territory otherwise): `helperName` must be a same-module arrow with
+ * one parameter `p` whose body is exactly `p === undefined ? {} : { field:
+ * p }` (shorthand `{ p }` when `field === p`) — the `fields === undefined ?
+ * {} : { fields }` idiom qadi uses throughout Policy.ts for optional-field
+ * builders. This exact idiom is a pure passthrough: the helper's return
+ * value's one field IS its own (already-Option-typed) parameter, verbatim,
+ * under a different name — so the resolved field's value is simply the
+ * call's own argument expression, unchanged. (A broader "any two-branch
+ * ternary" reading was tried and rejected: without knowing whether the
+ * field-value branch's expression is already Option-typed, a generic
+ * lowering would sometimes double-wrap in `some` and fail to Lean-compile
+ * — silently-wrong is worse than narrowly-refused.)
+ */
+function resolveOptionalFieldSpread(spreadExprNode: JNode, ctx: Ctx): { name: string; value: ElirExpr } {
+  const fail048 = (node: JNode, why: string): never =>
+    fail(
+      ctx,
+      node,
+      "E048",
+      `trailing object-literal spread must call a same-module helper of the shape \`(p) => p === undefined ? {} : { field: p }\` (${why})`,
+    )
+  if (spreadExprNode.kind !== "CallExpression") return fail048(spreadExprNode, "not a call")
+  const callChildren = kids(spreadExprNode)
+  const callee = callChildren[0]
+  const callArgs = callChildren.slice(1)
+  if (callee === undefined || callee.kind !== "Identifier") return fail048(spreadExprNode, "callee is not a plain identifier")
+  if (callArgs.length !== 1) return fail048(spreadExprNode, "helper must take exactly one argument")
+  const helper = ctx.helpers[callee.text ?? ""]
+  if (helper === undefined) return fail048(spreadExprNode, `"${callee.text}" is not a same-module const arrow function`)
+  const helperKids = kids(helper)
+  const gtIndex = helperKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+  const params = gtIndex >= 0 ? helperKids.slice(0, gtIndex).filter((p) => p.kind === "Parameter") : []
+  if (gtIndex < 0 || params.length !== 1) return fail048(spreadExprNode, "helper must take exactly one parameter")
+  const paramName = firstOfKind(params[0], "Identifier")?.text ?? ""
+  const bodyNode = helperKids[gtIndex + 1]
+  const ternaryNode = bodyNode?.kind === "ParenthesizedExpression" ? kids(bodyNode)[0] : bodyNode
+  if (paramName === "" || ternaryNode === undefined || ternaryNode.kind !== "ConditionalExpression") {
+    return fail048(spreadExprNode, "helper body must be a single conditional expression")
+  }
+  const meaningful = kids(ternaryNode).filter((c) => !c.kind.endsWith("Token"))
+  const [condNode, thenNode, elseNode] = meaningful
+  if (condNode === undefined || thenNode === undefined || elseNode === undefined) {
+    return fail048(spreadExprNode, "malformed conditional expression")
+  }
+  // cond must be exactly `paramName === undefined` or `undefined === paramName`.
+  const condKids = kids(condNode)
+  const condIsParamUndefinedCheck =
+    condNode.kind === "BinaryExpression" &&
+    condKids.some((c) => c.kind === "EqualsEqualsEqualsToken") &&
+    condKids.some((c) => c.kind === "Identifier" && c.text === paramName) &&
+    condKids.some((c) => c.kind === "Identifier" && c.text === "undefined")
+  if (!condIsParamUndefinedCheck) return fail048(condNode, `condition must be exactly \`${paramName} === undefined\``)
+  const emptyBranch = (n: JNode): boolean => n.kind === "ObjectLiteralExpression" && kids(n).length === 0
+  // the non-empty branch must be `{ field: p }` or shorthand `{ p }` —
+  // the helper's own parameter, passed through verbatim.
+  const fieldBranch = (n: JNode): string | undefined => {
+    if (n.kind !== "ObjectLiteralExpression") return undefined
+    const props = kids(n)
+    if (props.length !== 1) return undefined
+    const p = props[0]
+    if (p.kind === "ShorthandPropertyAssignment" && (p.text ?? kids(p)[0]?.text) === paramName) return paramName
+    if (p.kind === "PropertyAssignment") {
+      const n2 = kids(p)[0]?.text ?? ""
+      const v = lastChild(p)
+      if (n2 !== "" && v?.kind === "Identifier" && v.text === paramName) return n2
+    }
+    return undefined
+  }
+  // `cond` is truthy when the param IS undefined, so the empty branch is
+  // `then` and the field branch is `else` — the negated ordering refuses.
+  if (!emptyBranch(thenNode)) return fail048(spreadExprNode, "the `then` branch (param === undefined) must be `{}`")
+  const fieldName = fieldBranch(elseNode)
+  if (fieldName === undefined) return fail048(spreadExprNode, `the \`else\` branch must be \`{ ${paramName} }\` or \`{ field: ${paramName} }\``)
+  return { name: fieldName, value: expr(callArgs[0], ctx) }
 }
 
 function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
@@ -122,6 +239,16 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
   }
 }
 
+/** A parameter's type, honoring the `name?: T` shorthand marker the same
+ * way interface members do (SUB-R-018's `T | undefined` → `Option T`) —
+ * `TYPE_KINDS`-based lookup alone only sees the explicit union form, not
+ * this shorthand, which is qadi's own convention throughout Policy.ts. */
+function paramType(p: JNode, typeNode: JNode, ctx: Ctx): ElirType {
+  const t = typeOf(typeNode, ctx)
+  const optional = kids(p).some((c) => c.kind === "QuestionToken")
+  return optional && t.k !== "opt" ? { k: "opt", t } : t
+}
+
 function expr(node: JNode, ctx: Ctx): ElirExpr {
   const slice = () => JSON.stringify(ctx.file.source.slice(node.pos, node.end).slice(0, 60))
   switch (node.kind) {
@@ -141,7 +268,34 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       const nameNode = children[children.length - 1]
       if (nameNode === undefined) fail(ctx, node, "E019", "property access without a name")
       if (nameNode.text === "length") return { k: "len", list: expr(children[0], ctx) }
-      return { k: "prop", obj: expr(children[0], ctx), name: nameNode.text ?? "" }
+      const fieldName = nameNode.text ?? ""
+      // SUB-R-129: `x?.field` where `x` is a tracked Option-typed param —
+      // bind (flatten) when `field` is itself optional on x's interface,
+      // map (wrap) otherwise. Plain `x.field` (no QuestionDotToken) is
+      // untouched, including on an UNTRACKED optional receiver (E049).
+      if (children.some((c) => c.kind === "QuestionDotToken")) {
+        const recvNode = children[0]
+        const recvName = recvNode?.kind === "Identifier" ? recvNode.text : undefined
+        const ifaceName = recvName === undefined ? undefined : ctx.optionalReceivers[recvName]
+        if (ifaceName === undefined) {
+          fail(
+            ctx,
+            node,
+            "E049",
+            `\`?.\` receiver must be a same-module-interface-typed, Option-typed parameter tracked for this function (SUB-R-129) — "${recvName ?? node.text ?? ""}" is not`,
+          )
+        }
+        const iface = ctx.ifaces.find((i) => i.name === ifaceName)
+        if (iface === undefined) {
+          fail(ctx, node, "E049", `\`?.\` receiver's interface "${ifaceName}" is not a recorded same-module interface`)
+        }
+        const field = iface.fields.find((f) => f.name === fieldName)
+        if (field === undefined) {
+          fail(ctx, node, "E049", `interface "${ifaceName}" has no field "${fieldName}"`)
+        }
+        return { k: "optProp", opt: expr(recvNode, ctx), name: fieldName, flatten: field.type.k === "opt" }
+      }
+      return { k: "prop", obj: expr(children[0], ctx), name: fieldName }
     }
     case "CallExpression": {
       const children = kids(node)
@@ -220,6 +374,7 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             const name = p.text ?? kids(p)[0]?.text ?? ""
             return { name, value: { k: "var", name } }
           }
+          if (p.kind === "SpreadAssignment") return resolveOptionalFieldSpread(kids(p)[0], ctx)
           if (p.kind !== "PropertyAssignment") fail(ctx, p, "E023", "object literals support name: value and shorthand only")
           const parts = kids(p)
           return { name: parts[0]?.text ?? "", value: expr(lastChild(p), ctx) }
@@ -230,6 +385,17 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return expr(kids(node)[0], ctx)
     case "BinaryExpression": {
       const children = kids(node)
+      // `a ?? b` (SUB-R-132): only when `a` is provably Option-typed at the
+      // ELIR level (an `optProp` — x?.field) — Lean's `.getD` needs an
+      // actual Option receiver, and without general type inference this
+      // dialect can't otherwise tell a plain value from an optional one.
+      if (children.some((c) => c.kind === "QuestionQuestionToken")) {
+        const lhs = expr(children[0], ctx)
+        if (lhs.k !== "optProp") {
+          fail(ctx, node, "E051", '`??` is only supported with an `x?.field` left-hand side (SUB-R-132) — its Option-typedness is otherwise not determinable in the v0 dialect')
+        }
+        return { k: "getD", opt: lhs, fallback: expr(lastChild(node), ctx) }
+      }
       const opToken = children.find((c) => BINOP_TOKENS[c.kind] !== undefined)
       if (opToken === undefined) fail(ctx, node, "E024", `BinaryExpression without a supported operator token: "${ctx.file.source.slice(node.pos, node.end).slice(0, 60)}"`)
       return { k: "binop", op: BINOP_TOKENS[opToken.kind], l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
@@ -331,6 +497,10 @@ function substituteUnwrap(e: ElirExpr, name: string): ElirExpr {
       return { k: "unwrap", opt: substituteUnwrap(e.opt, name) }
     case "optmap":
       return e.param === name ? e : { ...e, opt: substituteUnwrap(e.opt, name), body: substituteUnwrap(e.body, name) }
+    case "optProp":
+      return { ...e, opt: substituteUnwrap(e.opt, name) }
+    case "getD":
+      return { k: "getD", opt: substituteUnwrap(e.opt, name), fallback: substituteUnwrap(e.fallback, name) }
     case "concatStr":
       return { k: "concatStr", parts: e.parts.map((p) => substituteUnwrap(p, name)) }
     default:
@@ -540,7 +710,10 @@ function exprUsesServices(e: ElirExpr): boolean {
     case "isSome":
     case "isNone":
     case "unwrap":
+    case "optProp":
       return exprUsesServices(e.opt)
+    case "getD":
+      return exprUsesServices(e.opt) || exprUsesServices(e.fallback)
     case "concatStr":
       return e.parts.some(exprUsesServices)
     case "call":
@@ -636,12 +809,12 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // svc-0 pre-pass: the tag table must exist before bodies are lowered, so a
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
-  const ctx: Ctx = { file, adapter, tags }
+  const ifaces: ElirIface[] = []
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
   }
-  const ifaces: ElirIface[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
   const fns: ElirFn[] = []
@@ -683,9 +856,25 @@ function extractStatement(
     if (statement.kind === "InterfaceDeclaration") {
       const nameNode = firstOfKind(statement, "Identifier")
       if (nameNode === undefined) fail(ctx, statement, "E040", "interface without a name")
+      // `interface X extends Base` — Base must already be a collected
+      // same-module interface (source order, same convention as svc-0's tag
+      // pre-pass): its fields are prepended, never silently dropped (a
+      // HeritageClause node this loop's own PropertySignature/
+      // MethodSignature filter would otherwise just skip past).
+      const heritage = kids(statement).find((c) => c.kind === "HeritageClause")
+      const inheritedFields = (heritage === undefined ? [] : kids(heritage).filter((c) => c.kind === "TypeReference")).flatMap(
+        (baseRef) => {
+          const baseName = firstOfKind(baseRef, "Identifier")?.text ?? baseRef.text ?? ""
+          const base = ifaces.find((i) => i.name === baseName)
+          if (base === undefined) {
+            fail(ctx, baseRef, "E040", `interface extends "${baseName}", which is not a same-module interface declared earlier in this file`)
+          }
+          return base.fields
+        },
+      )
       ifaces.push({
         name: nameNode.text ?? "",
-        fields: kids(statement)
+        fields: inheritedFields.concat(kids(statement)
           .filter((m) => m.kind === "PropertySignature" || m.kind === "MethodSignature")
           .map((m) => {
             if (m.kind === "MethodSignature") {
@@ -707,8 +896,14 @@ function extractStatement(
             let typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
             if (typeNode === undefined && kids(m).length > 1) typeNode = lastChild(m)
             if (name === "" || typeNode === undefined) fail(ctx, m, "E040", "interface members must be typed properties")
-            return { name, type: typeOf(typeNode, ctx) }
-          }),
+            const memberType = typeOf(typeNode, ctx)
+            // `field?: T` (a QuestionToken marker) means the same thing as
+            // `field: T | undefined` — wrap it the same way (SUB-R-018),
+            // rather than silently lowering it as a required T (a
+            // silent-wrong record shape the extractor's own charter forbids).
+            const optional = kids(m).some((c) => c.kind === "QuestionToken")
+            return { name, type: optional && memberType.k !== "opt" ? { k: "opt", t: memberType } : memberType }
+          })),
       })
       return
     }
@@ -777,11 +972,18 @@ function extractStatement(
             const pName = firstOfKind(p, "Identifier")?.text ?? ""
             const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
             if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
-            return { name: pName, type: typeOf(typeNode, ctx) }
+            return { name: pName, type: paramType(p, typeNode, ctx) }
           })
         const retNode = gtIndex >= 1 ? arrowKids[gtIndex - 1] : undefined
         if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
         const bodyNode = arrowKids[gtIndex + 1]
+        // SUB-R-129: track this function's Option-typed-by-a-named-interface
+        // params before lowering the body, so `x?.field` inside it can
+        // resolve bind-vs-map. Reset (not merged) per function — no nesting.
+        ctx.optionalReceivers = {}
+        for (const p of params) {
+          if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
+        }
         const body = bodyOf(bodyNode, ctx)
         const retType = typeOf(retNode, ctx)
         if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
@@ -829,7 +1031,7 @@ function extractStatement(
           const pName = firstOfKind(p, "Identifier")?.text ?? ""
           const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
           if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
-          return { name: pName, type: typeOf(typeNode, ctx) }
+          return { name: pName, type: paramType(p, typeNode, ctx) }
         })
       const declKids = kids(statement)
       const bodyNode = lastChild(statement)
@@ -868,15 +1070,16 @@ export function extractCensus(fixturePath: string): {
     verdict: "extracted" | "refused" | "re-export"
     code?: string
     message?: string
+    snippet?: string
   }>
   summary: { declared: number; extracted: number; refused: number; reexports: number }
 } {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
-  const ctx: Ctx = { file, adapter, tags }
-  const census: CensusRow[] = []
   const ifaces: ElirIface[] = []
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {} }
+  const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
   const fns: ElirFn[] = []
@@ -902,7 +1105,21 @@ export function extractCensus(fixturePath: string): {
       fns.length = mark.f
       services.length = mark.s
       const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
-      census.push({ kind: statement.kind, name, verdict: "refused", code: e.code, message: e.message })
+      // Neither statement.pos nor a failing sub-node's own pos reliably
+      // lands on the declaration's head text in this parser's pos/end
+      // convention (pos commonly includes leading trivia — a preceding
+      // JSDoc block, most often — so a direct slice from pos lands mid
+      // comment or mid the PRECEDING statement's tail). Search forward from
+      // statement.pos for the syntactic head every top-level declaration
+      // here actually has (`export const/type/interface/class/function
+      // NAME`) instead of trusting either position directly. Lets a
+      // downstream sub-census bucket a code's refusals by what they
+      // actually are (CCR-EL-048 follow-through: the E043 population
+      // needed exactly this).
+      const window = ctx.file.source.slice(statement.pos, statement.end + 200)
+      const head = /export\s+(?:const|type|interface|class|function)\s+[A-Za-z_$][\w$]*[\s\S]{0,140}/.exec(window)
+      const snippet = (head?.[0] ?? window).replace(/\s+/g, " ").trim().slice(0, 140)
+      census.push({ kind: statement.kind, name, verdict: "refused", code: e.code, message: e.message, snippet })
     }
   }
   const extracted = census.filter((r) => r.verdict === "extracted").length

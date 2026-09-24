@@ -53,6 +53,14 @@ export type ElirExpr =
   | { k: "isNone"; opt: ElirExpr }
   /** Narrowed read of an Option inside an isSome branch (Lean: opt.get!). */
   | { k: "unwrap"; opt: ElirExpr }
+  /** `x?.name` where `x` is Option-typed (SUB-R-129): `flatten` is true when
+   * the accessed field is itself Option-typed (Lean: opt.bind, flattening
+   * the two Option layers TS's `?.` also flattens), false when the field is
+   * plain (Lean: opt.map, wrapping a present field in `some`). */
+  | { k: "optProp"; opt: ElirExpr; name: string; flatten: boolean }
+  /** `a ?? b` where `a` is Option-typed (SUB-R-131; only ever an `optProp`
+   * today) — Lean: `a.getD b`. */
+  | { k: "getD"; opt: ElirExpr; fallback: ElirExpr }
   /** `v !== undefined ? body : undefined` on an Option (Lean: opt.map). */
   | { k: "optmap"; opt: ElirExpr; param: string; body: ElirExpr }
   | { k: "concatStr"; parts: ElirExpr[] }

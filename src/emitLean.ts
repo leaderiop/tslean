@@ -64,7 +64,10 @@ function exprUsesSvc(e: ElirExpr): boolean {
     case "isSome":
     case "isNone":
     case "unwrap":
+    case "optProp":
       return exprUsesSvc(e.opt)
+    case "getD":
+      return exprUsesSvc(e.opt) || exprUsesSvc(e.fallback)
     case "concatStr":
       return e.parts.some(exprUsesSvc)
     default:
@@ -153,6 +156,10 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       if (e.opt.k === "var" && sv[e.opt.name] !== undefined) return sv[e.opt.name]
       return `${atomic(emitExpr(e.opt, sv))}.get!`
     }
+    case "optProp":
+      return `${atomic(emitExpr(e.opt, sv))}.${e.flatten ? "bind" : "map"} (fun x => x.${e.name})`
+    case "getD":
+      return `${atomic(emitExpr(e.opt, sv))}.getD ${atomic(emitExpr(e.fallback, sv))}`
     case "fail":
       return `Except.error ${atomic(emitExpr(e.err, sv))}`
     // svc-0 (CCR-EL-043): the port value and the named port call.
@@ -247,6 +254,8 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "binop":
       return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "unwrap": return exprContainsCall(e.opt, name)
+    case "optProp": return exprContainsCall(e.opt, name)
+    case "getD": return exprContainsCall(e.opt, name) || exprContainsCall(e.fallback, name)
     default: return false
   }
 }
@@ -437,7 +446,14 @@ export function emitModule(m: ElirModule): string {
   for (const iface of m.ifaces) {
     if (svcIface.has(iface.name)) continue // emitted as a svc-0 port structure below
     out.push(`structure ${iface.name} where`)
-    for (const f of iface.fields) out.push(`  ${f.name} : ${emitType(f.type, aliases)}`)
+    for (const f of iface.fields) {
+      // An Option field defaults to `none` — lets a literal omit it (the
+      // `cond ? {} : { field }` optional-field idiom, SUB-R-127) without an
+      // EmptyCollection instance; semantically inert (`deriving Inhabited`
+      // already defaults an all-Option structure to none per field).
+      const def = f.type.k === "opt" ? " := none" : ""
+      out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
+    }
     out.push("  deriving Inhabited")
     out.push("")
   }

@@ -7,14 +7,44 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **105/554 = 19.0%** |
+| Declarations | 100% extract | **114/554 = 20.6%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
+| Refused (has a diagnostic code) | — | **401** |
+| Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
-The curated corpus was built inside the dialect; qadi was not. 19% is the
+The curated corpus was built inside the dialect; qadi was not. ~21% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
 
-## Refusal-code ranking (554 declared, 449 refused)
+**SUB-R-127 (trailing spread) + SUB-R-129 (optional-receiver `?.`) +
+SUB-R-131 (interface `extends`) + SUB-R-132 (`x?.field ?? fallback`), this
+follow-through**: 7 of Policy.ts's 10 `hasX` combinators now extract —
+`hasPermission`/`hasRole`/`hasAttribute`/`hasResourceAttribute`/`hasAction`
+(SUB-R-127+129) plus `hasActed`/`hasNotActed` (also needed SUB-R-131+132,
+since `HistoryOptions extends FieldOptions` and both bodies default a
+missing `scope` via `options?.scope ?? "Resource"`). All four extensions
+verified through the real Lean compiler, not just extraction — including a
+genuine bug in SUB-R-129's own first landing, caught only by testing against
+`extends`: the bind-vs-map decision read a pre-pass snapshot of each
+interface's optional fields taken *before* `extends` merging ran, so an
+inherited optional field was silently treated as non-optional (`Option.map`
+instead of `Option.bind`, a real Lean type-mismatch, not a silent value
+bug — but still exactly the kind of drift a snapshot-based index invites).
+Fixed by reading the live, already-merged `ifaces` array instead of a
+separate index. +4 more declarations this round (110→114), all in
+Policy.ts — the remaining 3 `hasX` combinators (`hasRelationship`,
+`hasCustom`, `hasSignature`) hit separate, unrelated gaps (intersection-
+typed params, `unknown`, a non-optional union, and more).
+
+`index.ts` is a 39-line pure `export * from "./X.ts"` barrel. `extract.ts`
+deliberately excludes re-export statements from the refused/extracted split
+(CCR-EL-049: "barrels are module wiring, not declarations"), so
+`554 declared` splits three ways, not two: `105 extracted + 410 refused + 39
+re-exports`. Earlier revisions of this report computed refused as
+`554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
+they were refusals — see the correction note at the end of this file.
+
+## Refusal-code ranking (554 declared, 405 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
@@ -32,12 +62,16 @@ exactly where the next dialect extensions buy the most real code.
 ## Extension ranking (by refused declarations, cheapest-first)
 
 1. ~~`export function` declarations (E044, 79).~~ **DONE (CCR-EL-049) — and the
-   rank was wrong by data:** qadi's E044 population is 39 re-export barrels +
-   ~35 classes + only 2 function declarations, and both functions refuse
-   deeper (E012, generic returns). Function-declaration support landed as
-   infrastructure; the honest E044 mass is CLASSES — class-form service
-   recognition (Effect 4's `class X extends Context.Service<X, S>()("key")`)
-   is the real next extension.
+   rank was wrong by data:** qadi's E044 population is 39 declarations — 37
+   classes and 2 function overloads (`createPermissionGroup`, which refuses
+   twice: once E044, once deeper on E012 for its generic return). Zero of
+   the 39 are re-export barrels; qadi's 39 barrel exports are a separate,
+   already-excluded category (`index.ts`, tracked as `reexports` in the
+   census JSON, never assigned a refusal code — see the headline note).
+   Function-declaration support landed as infrastructure; the honest E044
+   mass is CLASSES — class-form service recognition (Effect 4's
+   `class X extends Context.Service<X, S>()("key")`) is the real next
+   extension.
 2. **Service-declaration values inside E043 (subset of 146).** Effect 4's
    tag/reference const declarations in their remaining shapes — extends the
    svc-0 port story to every qadi module that declares services. Requires a
@@ -74,10 +108,12 @@ exactly where the next dialect extensions buy the most real code.
   (`Schema.Literals(...)` — the schema/brand layer), and Evaluate.ts ×20
   (metrics, cache bindings, clock access — runtime plumbing outside the
   sequential model by design).
-- **E044's 40** = class declarations: Effect 4 service classes
+- **E044's 39** = 37 class declarations: Effect 4 service classes
   (CurrentSubject, DecisionCache, DecisionHistory, AttributeResolver,
-  CustomPredicate) and data classes (Allow/Deny, Decided/Failed, ActedEvent)
-  — plus the 2 generic function overloads.
+  CustomPredicate), data classes (Allow/Deny, Decided/Failed, ActedEvent),
+  and `Data.TaggedError` classes (Errors.ts × 17, e.g. MissingResource,
+  AccessDenied, CircularRoleInheritance) — plus the 2 generic function
+  overloads (`createPermissionGroup`).
 - **E012's 65** = generic type machinery (brands, `Schema.Type<…>`,
   type-level helpers), concentrated in Qadi.ts and the field-path layer.
 
@@ -104,3 +140,32 @@ extensions — the census now ranks which extension would let the next
 invariant through without hand-projection. Recommended order: E044 function
 declarations → the E043 service-declaration sub-census → type-surface
 widening. Each is a controlled change with its own CCR and census re-run.
+
+## Correction (2026-09-24)
+
+`extractCensus` (`src/extract.ts`) has always split every declaration three
+ways — `extracted` / `refused` / `re-export` — and deliberately excludes
+re-export barrels from refusal accounting (CCR-EL-049). The aggregator
+(`scripts/qadi-census.mjs`) read only the first two fields and dropped
+`summary.reexports` before writing `qadi-census.json`, so the 39 barrel
+exports in `index.ts` (`declared: 39, extracted: 0, refused: 0`) had no
+home in the recorded data. Two things went wrong downstream of that gap:
+
+1. The refused-count headline (`554 − 105 = 449`) silently treated the 39
+   orphaned barrel declarations as refused. The true per-module sum, and
+   the sum of the refusal-code ranking, is **410**.
+2. The Extension-ranking section's E044 write-up pattern-matched "39" from
+   the orphaned barrel count onto "39" from the (coincidentally identical)
+   E044 refusal count, and asserted qadi's E044 population *contained*
+   re-export barrels. It does not — every E044 refusal is a class or
+   function declaration; the barrels are a disjoint, already-excluded
+   bucket. A second pass (Named inventory) independently reached "40" for
+   the same population, also wrong (off by one from the true 39).
+
+Fix: `scripts/qadi-census.mjs` now persists `reexports` per module and a
+`reexportsTotal`/`refusedTotal` in the summary, so `declared = extracted +
+refused + reexports` is checkable directly from the JSON instead of
+reconstructed by subtraction. The numbers above were corrected against the
+regenerated `qadi-census.json` (`refusedTotal: 410`, `reexportsTotal: 39`).
+No dialect or extraction behavior changed — only the census's own
+accounting of what it already computed.

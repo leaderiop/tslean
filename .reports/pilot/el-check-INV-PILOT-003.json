@@ -1,0 +1,50 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/policy-history-options.ts",
+  "generatedNamespace": "EL.PolicyHistoryOptions",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PolicyHistoryOptions.lean",
+  "invariants": [
+    {
+      "name": "hasActed_omitted_defaults_to_resource",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PolicyHistoryOptions.lean:18"
+    },
+    {
+      "name": "hasActed_scope_field_omitted_defaults_to_resource",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PolicyHistoryOptions.lean:21"
+    },
+    {
+      "name": "hasActed_explicit_scope_preserved",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PolicyHistoryOptions.lean:26"
+    },
+    {
+      "name": "fieldsKey_preserves",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PolicyHistoryOptions.lean:33"
+    },
+    {
+      "name": "hasActed_field_visibility_preserved",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PolicyHistoryOptions.lean:40"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

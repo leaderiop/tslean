@@ -1,0 +1,191 @@
+{
+  "generatedAt": "2026-09-24T11:45:38.160Z",
+  "source": "qadi-census.json (E043 rows)",
+  "total": 146,
+  "buckets": [
+    {
+      "bucket": "other-call-or-value",
+      "count": 57,
+      "byModule": {
+        "Policy.ts": 23,
+        "Evaluate.ts": 12,
+        "Matcher.ts": 3,
+        "Predicate.ts": 3,
+        "SinkCodec.ts": 3,
+        "Identity.ts": 2,
+        "Signature.ts": 2,
+        "Decision.ts": 1,
+        "DecisionCache.ts": 1,
+        "FieldPath.ts": 1,
+        "GuardHealthCheck.ts": 1,
+        "Obligation.ts": 1,
+        "Permission.ts": 1,
+        "Qadi.ts": 1,
+        "Role.ts": 1,
+        "SubjectSet.ts": 1
+      },
+      "samples": [
+        {
+          "module": "Decision.ts",
+          "name": "VariableStatement",
+          "snippet": "export class Allow extends Data.TaggedClass(\"Allow\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis"
+        },
+        {
+          "module": "DecisionCache.ts",
+          "name": "VariableStatement",
+          "snippet": "n_cache_lookups_total\", { description: \"DecisionCache.getOrCompute lookups, by outcome (hit / coalesced / miss).\", preregisteredWords: CACHE"
+        },
+        {
+          "module": "Evaluate.ts",
+          "name": "VariableStatement",
+          "snippet": "export interface EvaluateOptions {"
+        }
+      ]
+    },
+    {
+      "bucket": "schema-const",
+      "count": 45,
+      "byModule": {
+        "Matcher.ts": 19,
+        "Policy.ts": 17,
+        "SinkCodec.ts": 4,
+        "Identity.ts": 3,
+        "SecurityLabel.ts": 2
+      },
+      "samples": [
+        {
+          "module": "Identity.ts",
+          "name": "VariableStatement",
+          "snippet": "export const SubjectIdSchema = Schema.String.pipe( Schema.fromBrand(SUBJECT_ID_TAG, makeSubjectId), ); export type ResourceId = string & Bra"
+        },
+        {
+          "module": "Identity.ts",
+          "name": "VariableStatement",
+          "snippet": "export const ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\", makeResourceId), );"
+        },
+        {
+          "module": "Identity.ts",
+          "name": "VariableStatement",
+          "snippet": "ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\", makeResourceId), );"
+        }
+      ]
+    },
+    {
+      "bucket": "arrow-other",
+      "count": 17,
+      "byModule": {
+        "Explanation.ts": 4,
+        "SinkCodec.ts": 3,
+        "Predicate.ts": 2,
+        "AttributeResolver.ts": 1,
+        "Decision.ts": 1,
+        "DecisionSinkRing.ts": 1,
+        "Errors.ts": 1,
+        "Evaluate.ts": 1,
+        "Permission.ts": 1,
+        "Policy.ts": 1,
+        "Simplify.ts": 1
+      },
+      "samples": [
+        {
+          "module": "AttributeResolver.ts",
+          "name": "VariableStatement",
+          "snippet": "export const attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Lay"
+        },
+        {
+          "module": "Decision.ts",
+          "name": "VariableStatement",
+          "snippet": "Match.type< Containment >().pipe( Match.whenOr(\"Equal\", \"BLessA\", () => \"B\" as const), Match.when(\"ALessB\", () => \"A\" as const), Match.when("
+        },
+        {
+          "module": "DecisionSinkRing.ts",
+          "name": "VariableStatement",
+          "snippet": "export const stampRecord = (record: SinkRecord, environment: string): StoredRecord => stampRecordMatch(record)(environment); export const DE"
+        }
+      ]
+    },
+    {
+      "bucket": "metric-binding",
+      "count": 13,
+      "byModule": {
+        "Evaluate.ts": 5,
+        "HydrationMetrics.ts": 5,
+        "PortMetrics.ts": 3
+      },
+      "samples": [
+        {
+          "module": "Evaluate.ts",
+          "name": "VariableStatement",
+          "snippet": "cisionsTotal = Metric.counter(\"qadi_decisions_total\", { description: \"Authorization decisions reached by `evaluate`, tagged by outcome.\", })"
+        },
+        {
+          "module": "Evaluate.ts",
+          "name": "VariableStatement",
+          "snippet": "cisionsAllowedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"allow\" }); const decisionsDeniedTotal = Metric.withAttributes(decisi"
+        },
+        {
+          "module": "Evaluate.ts",
+          "name": "VariableStatement",
+          "snippet": "cisionsDeniedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"deny\" }); /** * Every `Policy` tag — {@link denialsByPolicyTagTotal}'"
+        }
+      ]
+    },
+    {
+      "bucket": "layer-binding",
+      "count": 7,
+      "byModule": {
+        "CurrentSubject.ts": 1,
+        "CustomPredicate.ts": 1,
+        "DecisionHistory.ts": 1,
+        "EvaluationId.ts": 1,
+        "EvaluationServicesNone.ts": 1,
+        "RelationshipResolver.ts": 1,
+        "SignatureHistory.ts": 1
+      },
+      "samples": [
+        {
+          "module": "CurrentSubject.ts",
+          "name": "VariableStatement",
+          "snippet": "CurrentSubjectAnonymous: Layer.Layer<CurrentSubject> = Layer.succeed( CurrentSubject, anonymous, );"
+        },
+        {
+          "module": "CustomPredicate.ts",
+          "name": "VariableStatement",
+          "snippet": "ustomPredicateNone: Layer.Layer<CustomPredicate> = Layer.succeed(CustomPredicate, { name: \"CustomPredicateNone\", evaluate: () => Effect.succ"
+        },
+        {
+          "module": "DecisionHistory.ts",
+          "name": "VariableStatement",
+          "snippet": "st DecisionHistoryUnknown: Layer.Layer<DecisionHistory> = Layer.succeed( DecisionHistory, { name: \"DecisionHistoryUnknown\", hasActed: () => "
+        }
+      ]
+    },
+    {
+      "bucket": "record-combinator",
+      "count": 7,
+      "byModule": {
+        "PortMetrics.ts": 3,
+        "Evaluate.ts": 2,
+        "Decision.ts": 1,
+        "DecisionCache.ts": 1
+      },
+      "samples": [
+        {
+          "module": "Decision.ts",
+          "name": "VariableStatement",
+          "snippet": "ACE_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(TRACE_TAGS_BY_TAG); /** * A `Trace` on the wire. Recursive through `children`, like th"
+        },
+        {
+          "module": "DecisionCache.ts",
+          "name": "VariableStatement",
+          "snippet": "Record.keys(CACHE_OUTCOMES_BY_OUTCOME); /** * Every `getOrCompute` lookup, by which of the cache's three documented paths * it took: `hit` ("
+        },
+        {
+          "module": "Evaluate.ts",
+          "name": "VariableStatement",
+          "snippet": "Y_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(POLICY_TAGS_BY_TAG); /** * Denials, by the top-level policy tag `evaluate` was asked to "
+        }
+      ]
+    }
+  ]
+}
