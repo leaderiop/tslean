@@ -219,6 +219,7 @@ const ARTIFACTS = [
   ['04-bdd-strategy', 'BDD Strategy', 'BDD'],
   ['05-kpis-metrics', 'KPIs & Metrics', 'KPI'],
   ['06-gxp-assurance', 'GxP Assurance Case', 'GXP'],
+  ['07-service-port-dialect', 'Service-Port Dialect', 'SVC'],
 ];
 
 function artifactStats(mdPath) {
