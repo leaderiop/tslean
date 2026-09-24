@@ -43,7 +43,57 @@ theorem isObject_arr_true (xs : List Json) : isObject (.arr xs) = true := rfl
 theorem isObject_iff (v : Json) : isObject v = true ↔ (∃ xs, v = .arr xs) ∨ (∃ fields, v = .obj fields) := by
   cases v <;> simp [isObject]
 
+/-!
+## lengthOf / containsValue — CCR-EL-063 (SUB-R-162/163, INV-PILOT-013)
+
+`lengthOf` and `containsValue` (real qadi's Matcher.ts, both private) are the
+first functions extracted via `jsonUnwrap`: a guard-narrowed identifier's
+read inside the `if`-then branch that narrowed it now sees the variant's
+OWN Lean payload (`List Json` / `String`), not the bare `Json` wrapper.
+-/
+
+theorem lengthOf_arr (xs : List Json) : lengthOf (.arr xs) = some xs.length := rfl
+theorem lengthOf_str (s : String) : lengthOf (.str s) = some s.length := rfl
+theorem lengthOf_null : lengthOf .null = none := rfl
+theorem lengthOf_bool (b : Bool) : lengthOf (.bool b) = none := rfl
+theorem lengthOf_num (n : Float) : lengthOf (.num n) = none := rfl
+theorem lengthOf_obj (fields : List (String × Json)) : lengthOf (.obj fields) = none := rfl
+
+/-- The general correctness statement: `lengthOf` answers `none` iff the
+value is neither `arr` nor `str` — for any `Json` value. -/
+theorem lengthOf_none_iff (v : Json) :
+    lengthOf v = none ↔ (¬∃ xs, v = .arr xs) ∧ (¬∃ s, v = .str s) := by
+  cases v <;> simp [lengthOf]
+
+theorem containsValue_arr (xs : List Json) (needle : Json) :
+    containsValue (.arr xs) needle = xs.contains needle := rfl
+
+theorem containsValue_str_str (s needle : String) :
+    containsValue (.str s) (.str needle) = (needle = "" || (s.splitOn needle).length > 1) := rfl
+
+theorem containsValue_null (needle : Json) : containsValue .null needle = false := rfl
+theorem containsValue_bool (b : Bool) (needle : Json) : containsValue (.bool b) needle = false := rfl
+theorem containsValue_num (n : Float) (needle : Json) : containsValue (.num n) needle = false := rfl
+theorem containsValue_obj (fields : List (String × Json)) (needle : Json) :
+    containsValue (.obj fields) needle = false := rfl
+
+/-- The general correctness statement for the string branch: `containsValue`
+on a `str` subject answers `true` iff `needle` is ITSELF a `str` whose
+payload is empty or a genuine substring — never for a non-`str` needle,
+matching real qadi's `typeof needle === "string"` guard. (No analogous
+`∈`-membership statement is given for the `arr` branch: `Json`'s derived
+`BEq` inherits `Float`'s IEEE equality, under which `NaN ≠ NaN`, so
+`List.contains`/`∈` genuinely disagree there — `containsValue_arr` above
+already pins the exact, honest behavior instead.) -/
+theorem containsValue_str_iff (s : String) (needle : Json) :
+    containsValue (.str s) needle = true ↔
+      ∃ t, needle = .str t ∧ (t = "" ∨ (s.splitOn t).length > 1) := by
+  cases needle <;> simp [containsValue]
+
 #print axioms isPlainObject_obj
 #print axioms isPlainObject_iff
 #print axioms isObject_arr_true
 #print axioms isObject_iff
+#print axioms lengthOf_none_iff
+#print axioms containsValue_arr
+#print axioms containsValue_str_iff

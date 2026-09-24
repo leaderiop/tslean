@@ -84,6 +84,9 @@ document is the format specification for `elir/0`; the type unions in
 | `everyAttach` / `someAttach` | emitter-internal rewrite of `every`/`some`, never produced from source directly (CCR-EL-059) | `xs.attach.all/any (fun p => …)` — `List.attach` carries the membership proof inside the element's own subtype, closing the direct-recursion-inside-`.every()`/`.some()` termination gap CCR-EL-056 left open (real qadi's own `dispatchPredicate` And/Or idiom, Predicate.ts) |
 | `sortStrings` | `xs.sort()` (SUB-R-156) | `List.mergeSort xs (· ≤ ·)` — JS's default lexicographic string sort |
 | `jsonTagIs` | `typeof v === "..."` / `Array.isArray(v)` / `v === null`, or an `&&`/`!` combination of them (CCR-EL-062) | an exhaustive 6-arm match against `Json`'s variant tags — the intersection/complement of what each operand selects for |
+| `jsonUnwrap` | a read of a `jsonTagCheck`-guarded identifier inside its single-tag `if`-then branch (SUB-R-162, CCR-EL-063) | a total 6-arm match extracting that variant's own payload (`List Json`, `String`, …), with a never-reached-at-runtime default arm kept for totality |
+| `jsonListContains` | `arr.includes(x)` on an identifier guard-narrowed to `arr` (SUB-R-163, CCR-EL-063) | `List.contains` (needs `deriving BEq` on `Json`) |
+| `strContains` | `str.includes(x)` on an identifier guard-narrowed to `str` (SUB-R-163, CCR-EL-063) | `needle = "" \|\| (str.splitOn needle).length > 1` — `splitOn` alone disagrees with JS's `"x".includes("")` on the empty-needle case |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
 | `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |

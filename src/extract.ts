@@ -96,6 +96,16 @@ interface Ctx {
    * so this is where CCR-EL-057 derives it from instead: structurally, from
    * the port's own declared op signature, not general inference. */
   svcOpRet: Record<string, Record<string, ElirType>>
+  /** MUTABLE (CCR-EL-063, SUB-R-162): name -> the `Json` tag a single-tag
+   * `jsonTagCheck` guard (`Array.isArray(v)`, `typeof v === "string"`, …)
+   * has just narrowed that identifier to, scoped to the guard's own
+   * then-branch — qadi's own `lengthOf`/`containsValue` idiom (Matcher.ts):
+   * `if (Array.isArray(value)) return value.length;`. Overwritten (never
+   * pushed/popped) immediately before each such branch lowers, since real
+   * qadi's own guards are sequential siblings, never nested — reads of the
+   * narrowed identifier lower to `jsonUnwrap` (a total, default-on-mismatch
+   * projection to the tag's own Lean payload type) instead of a bare `var`. */
+  jsonNarrowed: Record<string, JsonTag>
 }
 
 /** Pre-pass: index every top-level single-declarator arrow-function const by
@@ -348,6 +358,35 @@ function jsonTagCheck(node: JNode, ctx: Ctx): { v: JNode; tags: Set<JsonTag> } |
     }
   }
   return undefined
+}
+
+/** SUB-R-162's other half: collects EVERY single-tag `jsonTagCheck` result
+ * across a top-level `&&`-chain, even when the operands check DIFFERENT
+ * subjects — qadi's own `containsValue` idiom (Matcher.ts): `typeof value
+ * === "string" && typeof needle === "string"` narrows BOTH `value` AND
+ * `needle` independently, not one combined check the way `isPlainObject`'s
+ * same-subject chain does. Only single-tag results narrow (a multi-tag
+ * result, like a bare `typeof v === "object"`, leaves its subject
+ * ambiguous and is skipped, not guessed). */
+function collectJsonNarrowings(node: JNode, ctx: Ctx): Array<{ name: string; tag: JsonTag }> {
+  const found: Array<{ name: string; tag: JsonTag }> = []
+  function walk(n: JNode): void {
+    if (n.kind === "BinaryExpression") {
+      const c = kids(n)
+      const opTok = c.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+      if (opTok !== undefined && BINOP_TOKENS[opTok.kind] === "&&") {
+        walk(c[0])
+        walk(c[c.length - 1])
+        return
+      }
+    }
+    const r = jsonTagCheck(n, ctx)
+    if (r !== undefined && r.tags.size === 1 && r.v.kind === "Identifier") {
+      found.push({ name: r.v.text ?? "", tag: [...r.tags][0] })
+    }
+  }
+  walk(node)
+  return found
 }
 
 /** SUB-R-160: which of a function's OWN `unknown`-typed parameters its body
@@ -610,9 +649,15 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return { k: "bool", v: true }
     case "FalseKeyword":
       return { k: "bool", v: false }
-    case "Identifier":
+    case "Identifier": {
       if (node.text === "undefined") return { k: "none" }
-      return { k: "var", name: node.text ?? "" }
+      const name = node.text ?? ""
+      // SUB-R-162: a read of a guard-narrowed identifier is its underlying
+      // variant payload, not the raw `Json` value.
+      const tag = ctx.jsonNarrowed[name]
+      if (tag !== undefined) return { k: "jsonUnwrap", v: { k: "var", name }, tag }
+      return { k: "var", name }
+    }
     case "PropertyAccessExpression": {
       const children = kids(node)
       const nameNode = children[children.length - 1]
@@ -687,6 +732,18 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         // SUB-R-144: `str.split(sep)` — qadi's own parseFieldPath idiom.
         if (methodName === "split" && args.length === 1) {
           return { k: "strSplit", str: expr(receiverNode, ctx), sep: expr(args[0], ctx) }
+        }
+        // SUB-R-163: `x.includes(y)` — only recognized on a guard-narrowed
+        // identifier (qadi's own `containsValue` idiom, Matcher.ts), since
+        // the correct Lean lowering depends on WHICH variant `x` was
+        // narrowed to (`List.contains` for `arr`, substring containment
+        // for `str`) — an un-narrowed receiver refuses (E020) rather than
+        // guessing.
+        if (methodName === "includes" && args.length === 1) {
+          const recvName = receiverNode?.kind === "Identifier" ? receiverNode.text : undefined
+          const recvTag = recvName === undefined ? undefined : ctx.jsonNarrowed[recvName]
+          if (recvTag === "arr") return { k: "jsonListContains", list: expr(receiverNode, ctx), elem: expr(args[0], ctx) }
+          if (recvTag === "str") return { k: "strContains", str: expr(receiverNode, ctx), needle: expr(args[0], ctx) }
         }
         // SUB-R-146: `arr.slice(0, -1)` — "all but the last element", qadi's
         // own shapeOf idiom. The parser exposes no unary-minus token (a
@@ -1083,12 +1140,25 @@ function stmts(
       if (condNode === undefined || thenNode === undefined || (thenNode.kind !== "Block" && !thenIsBareReturn)) {
         fail(ctx, node, "E031", "if branches must be blocks")
       }
+      // SUB-R-162: clear BEFORE the condition itself lowers — a stale
+      // narrowing left over from an earlier, unrelated `if` in this same
+      // function (qadi's own sequential-sibling-guards idiom, `lengthOf`'s
+      // `if (Array.isArray(value)) …; if (typeof value === "string") …`)
+      // must never leak into a later guard's own condition check.
+      ctx.jsonNarrowed = {}
       const cRaw = condOf(condNode, ctx)
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
       const branchNarrowed = c.narrowed !== undefined && (opOf(condNode, ctx) === "!==" || negatedNarrow) ? c.narrowed : undefined
       const thenNodes = thenIsBareReturn ? [thenNode] : kids(thenNode)
+      // SUB-R-162: every single-tag jsonTagCheck narrowing found across the
+      // condition (an `&&`-chain may narrow several DIFFERENT identifiers
+      // independently, qadi's own `containsValue` idiom) applies to the
+      // THEN branch only — set right before, cleared right after, never
+      // leaked into elseStmts/trailing.
+      for (const { name, tag } of collectJsonNarrowings(condNode, ctx)) ctx.jsonNarrowed[name] = tag
       const thenStmts = stmts(thenNodes, branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
+      ctx.jsonNarrowed = {}
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -1467,7 +1537,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -1810,7 +1880,7 @@ export function extractCensus(fixturePath: string): {
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

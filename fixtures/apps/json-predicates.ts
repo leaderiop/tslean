@@ -20,13 +20,34 @@
  * `jsonTagIs` recognizer reconstructs exactly via set intersection, not by
  * special-casing either function.
  *
- * `getByPath`'s consumer (Matcher.ts) and `exceedsJsonDepth`
- * (DecodeDepthGuard.ts) both need further capability (dynamic property
- * lookup on a narrowed `obj` variant; a while-loop, a SEPARATE deferred
- * capability unrelated to JSON modeling) — out of scope for this round,
- * left for a follow-up once this foundation is proven.
+ * `lengthOf` and `containsValue` (also Matcher.ts, also private — SUB-R-162
+ * jsonUnwrap, SUB-R-163 `.includes()`) narrow a single-tag Json variant out
+ * of a guarded `if` and read ITS payload: `lengthOf` unwraps to `List Json`
+ * or `String` depending on which arm matched; `containsValue` additionally
+ * narrows a SECOND identifier (`needle`) in the same `&&`-combined guard,
+ * so array membership uses `List.contains` (needs `BEq Json`) and string
+ * membership needs its own substring formula — `splitOn`, with the
+ * `needle == ""` case handled specially since Lean's `splitOn ""` does not
+ * agree with JS's `"x".includes("")`.
+ *
+ * `getByPath` (exported in real qadi) and `exceedsJsonDepth`
+ * (DecodeDepthGuard.ts) both still need further capability (dynamic
+ * property lookup on a narrowed `obj` variant; a `for(;;)`/while-loop to
+ * recursion conversion) — pursued as their own increment below.
  */
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null
+
+export const lengthOf = (value: unknown): number | undefined => {
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "string") return value.length;
+  return undefined;
+};
+
+export const containsValue = (value: unknown, needle: unknown): boolean => {
+  if (Array.isArray(value)) return value.includes(needle);
+  if (typeof value === "string" && typeof needle === "string") return value.includes(needle);
+  return false;
+};

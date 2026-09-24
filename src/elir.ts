@@ -154,6 +154,24 @@ export type ElirExpr =
    * quirk: true for all three), narrowed further by whatever else is
    * ANDed with it. Lowers to an exhaustive 6-arm match against `Json`. */
   | { k: "jsonTagIs"; v: ElirExpr; tags: ReadonlyArray<JsonTag> }
+  /** SUB-R-162: a guard-narrowed identifier's underlying variant payload —
+   * `Array.isArray(v)`'s then-branch treats `v` as the `List Json` inside
+   * its `arr` constructor, `typeof v === "string"`'s treats it as the
+   * `String` inside `str`, etc. Total by construction: a per-tag safe
+   * default ([] / "" / 0.0 / false / []) on tag mismatch, never reached at
+   * runtime since the caller already proved the tag via the guard, but
+   * still a real match arm rather than a partial extraction. */
+  | { k: "jsonUnwrap"; v: ElirExpr; tag: JsonTag }
+  /** SUB-R-163: `arr.includes(x)` on a guard-narrowed `arr`-tag identifier
+   * — qadi's own `containsValue` idiom (Matcher.ts). Lean: `List.contains`
+   * (needs `BEq Json`, `deriving`'d alongside `Inhabited`). */
+  | { k: "jsonListContains"; list: ElirExpr; elem: ElirExpr }
+  /** `str.includes(needle)` on a guard-narrowed `str`-tag identifier —
+   * substring containment (JS semantics: the empty string is a substring
+   * of everything), not the `List.contains` membership check above. Core
+   * Lean has no built-in substring-contains; lowers to `needle = "" ||
+   * (str.splitOn needle).length > 1`. */
+  | { k: "strContains"; str: ElirExpr; needle: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **155/554 = 28.0%** |
+| Declarations | 100% extract | **156/554 = 28.2%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **360** |
+| Refused (has a diagnostic code) | — | **359** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
@@ -17,8 +17,18 @@
 `unknown` functions now extract — `inductive Json`, generated once per
 module, only when used, distinct from CCR-EL-061's opaque `Unknown` axiom
 (kept for never-inspected payloads). +6 declarations this round (149→155).
-`lengthOf`/`containsValue`/`getByPath`/`exceedsJsonDepth` (needing further
-narrowing or a separate deferred loop capability) are a natural follow-up.
+
+**CCR-EL-063 (`jsonUnwrap`/`.includes()`, variant-payload narrowing)**:
+`containsValue` (Matcher.ts) newly extracts (+1, 155→156) — the one net
+change the census's front-end-only granularity can see. `lengthOf` was
+ALREADY counted extracted at the prior census (its `.length` read lowered
+to a bare, un-unwrapped `Json`-typed var, which would NOT actually have
+compiled in Lean); this round's `jsonUnwrap` mechanism is what makes its
+generated Lean genuinely compile for the first time — a real fix the census
+number alone doesn't surface, recorded here rather than left implicit.
+`getByPath`/`exceedsJsonDepth` still refuse (E030: both reassign a `let`
+inside a `for(;;)`/`while` loop) — a separate, unbuilt capability (mutable
+locals + loop-to-recursion conversion), pursued next in this same session.
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say

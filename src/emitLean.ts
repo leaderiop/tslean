@@ -157,7 +157,7 @@ function typeUsesJson(t: ElirType): boolean {
 }
 
 function exprHasJsonTag(e: ElirExpr): boolean {
-  if (e.k === "jsonTagIs") return true
+  if (e.k === "jsonTagIs" || e.k === "jsonUnwrap" || e.k === "jsonListContains") return true
   switch (e.k) {
     case "prop": return exprHasJsonTag(e.obj)
     case "call": return e.args.some(exprHasJsonTag)
@@ -256,7 +256,14 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "objupd":
       return `{ ${atomic(emitExpr(e.base, sv))} with ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "binop": {
-      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? "∧" : e.op === "||" ? "∨" : e.op
+      // SUB-R-162/163: `&&`/`||` normally emit as Lean's Prop-level `∧`/`∨`,
+      // which is fine for the equality-style conditions used elsewhere —
+      // but when either operand contains an inline jsonTagIs/jsonUnwrap
+      // match placed directly under an `if`, `∧`/`∨` force a Decidable
+      // instance search that fails to resolve on the inline match. Using
+      // Lean's Bool-level `&&`/`||` here needs no such resolution.
+      const jsonBool = (e.op === "&&" || e.op === "||") && (exprHasJsonTag(e.l) || exprHasJsonTag(e.r))
+      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? (jsonBool ? "&&" : "∧") : e.op === "||" ? (jsonBool ? "||" : "∨") : e.op
       return `(${emitExpr(e.l, sv)} ${op} ${emitExpr(e.r, sv)})`
     }
     case "ternary":
@@ -312,6 +319,30 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       const has = (t: string) => (e.tags.includes(t as (typeof e.tags)[number]) ? "true" : "false")
       return `(match ${v} with\n  | Json.null => ${has("null")}\n  | Json.bool _ => ${has("bool")}\n  | Json.num _ => ${has("num")}\n  | Json.str _ => ${has("str")}\n  | Json.arr _ => ${has("arr")}\n  | Json.obj _ => ${has("obj")})`
     }
+    // SUB-R-162: a total per-tag payload projection — the non-matching
+    // arms return a safe default, never reached at runtime since the
+    // caller already proved the tag via a guard, but still a real match
+    // arm rather than a partial extraction.
+    case "jsonUnwrap": {
+      const v = atomic(emitExpr(e.v, sv))
+      const arms: Record<string, { pat: string; hit: string; miss: string }> = {
+        bool: { pat: "Json.bool b", hit: "b", miss: "false" },
+        num: { pat: "Json.num n", hit: "n", miss: "0.0" },
+        str: { pat: "Json.str s", hit: "s", miss: "\"\"" },
+        arr: { pat: "Json.arr xs", hit: "xs", miss: "[]" },
+        obj: { pat: "Json.obj fields", hit: "fields", miss: "[]" },
+        null: { pat: "Json.null", hit: "()", miss: "()" },
+      }
+      const arm = arms[e.tag]
+      return `(match ${v} with\n  | ${arm.pat} => ${arm.hit}\n  | _ => ${arm.miss})`
+    }
+    case "jsonListContains":
+      return `(${atomic(emitExpr(e.list, sv))}).contains ${atomic(emitExpr(e.elem, sv))}`
+    // SUB-R-163: JS `.includes("")` is `true` for every string — core Lean
+    // has no built-in substring-contains, so the empty-needle case is
+    // handled explicitly rather than relying on `splitOn`'s own behavior.
+    case "strContains":
+      return `(${atomic(emitExpr(e.needle, sv))} = "" || (${atomic(emitExpr(e.str, sv))}.splitOn ${atomic(emitExpr(e.needle, sv))}).length > 1)`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -982,7 +1013,7 @@ export function emitModule(m: ElirModule): string {
     out.push(`  | str (s : String)`)
     out.push(`  | arr (xs : List Json)`)
     out.push(`  | obj (fields : List (String × Json))`)
-    out.push(`  deriving Inhabited`)
+    out.push(`  deriving Inhabited, BEq`)
     out.push("")
   }
   const svcIface = new Set(m.services.map((s) => s.iface))
