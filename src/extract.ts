@@ -566,6 +566,26 @@ function bodyOf(
       return { stmts: [{ k: "return", expr: expr(inner, ctx) }], effect: false }
     }
   }
+  if (body.kind === "Block") {
+    // CCR-EL-049: `function f(): R { return Effect.gen(function* () { … }) }`
+    // — a block whose single statement returns the gen wrapper lowers as the
+    // gen body itself (the immediate-yield identity, MOD-EL-001).
+    const rets = body.children?.filter((c) => c.kind === "ReturnStatement") ?? []
+    if (rets.length === 1) {
+      const ret = rets[0]!
+      const retExpr = kids(ret)[0]
+      if (retExpr !== undefined && retExpr.kind === "CallExpression") {
+        const callCallee = kids(retExpr)[0]
+        if (callCallee !== undefined && qualifiedText(callCallee, ctx) === ctx.adapter.api.gen) {
+          const innerFn = kids(retExpr).find((c) => c.kind === "FunctionExpression")
+          const innerBlock = innerFn === undefined ? undefined : lastChild(innerFn)
+          if (innerFn !== undefined && innerBlock !== undefined && innerBlock.kind === "Block") {
+            return { stmts: stmts(kids(innerBlock), undefined, ctx, {}), effect: true }
+          }
+        }
+      }
+    }
+  }
   if (body.kind === "CallExpression") {
     const children = kids(body)
     const callee = children[0]
@@ -659,7 +679,7 @@ function extractStatement(
   services: ElirService[],
 ): void {
   {
-    if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") return
+    if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile" || statement.kind === "ExportDeclaration") return
     if (statement.kind === "InterfaceDeclaration") {
       const nameNode = firstOfKind(statement, "Identifier")
       if (nameNode === undefined) fail(ctx, statement, "E040", "interface without a name")
@@ -793,6 +813,44 @@ function extractStatement(
       fail(ctx, init, "E043", "top-level values must be object literals or arrow functions")
       return
     }
+    if (statement.kind === "FunctionDeclaration") {
+      // CCR-EL-049: `export function f(x: T): R { … }` — the declaration form
+      // of the existing arrow-const path (same body dialect, same lowering).
+      const nameNode = firstOfKind(statement, "Identifier")
+      if (nameNode === undefined || nameNode.text === "") {
+        fail(ctx, statement, "E044", "function declaration without a name")
+      }
+      if (kids(statement).some((k) => k.kind === "AsteriskToken")) {
+        fail(ctx, statement, "E044", "generator functions are not in the v0 dialect (suspension is v1)")
+      }
+      const params = kids(statement)
+        .filter((p) => p.kind === "Parameter")
+        .map((p) => {
+          const pName = firstOfKind(p, "Identifier")?.text ?? ""
+          const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+          if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
+          return { name: pName, type: typeOf(typeNode, ctx) }
+        })
+      const declKids = kids(statement)
+      const bodyNode = lastChild(statement)
+      const retNode = declKids[declKids.length - 2]
+      if (bodyNode === undefined || bodyNode.kind !== "Block") {
+        fail(ctx, statement, "E044", "function declaration requires a block body")
+      }
+      if (retNode === undefined || !TYPE_KINDS.includes(retNode.kind)) {
+        fail(ctx, statement, "E042", "missing return type annotation")
+      }
+      const retType = typeOf(retNode, ctx)
+      const body = bodyOf(bodyNode, ctx)
+      if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
+        // svc-0: the Ports E parameter is the function's own error type
+        // (CCR-EL-043) — a ports consumer without an E channel has no E to
+        // carry the op results' error values.
+        fail(ctx, retNode!, "E047", "ports-consuming functions must return Effect<T, E> in svc-0 (the Ports parameter is typed by the function's error channel)")
+      }
+      fns.push({ name: nameNode.text ?? "", params, ret: retType, effect: body.effect, body: body.stmts })
+      return
+    }
     fail(ctx, statement, "E044", `top-level kind "${statement.kind}" is not in the v0 dialect`)
   }
 }
@@ -804,8 +862,14 @@ function extractStatement(
 export function extractCensus(fixturePath: string): {
   censusVersion: "el-census/0"
   source: string
-  declarations: Array<{ kind: string; name: string; verdict: "extracted" | "refused"; code?: string; message?: string }>
-  summary: { declared: number; extracted: number; refused: number }
+  declarations: Array<{
+    kind: string
+    name: string
+    verdict: "extracted" | "refused" | "re-export"
+    code?: string
+    message?: string
+  }>
+  summary: { declared: number; extracted: number; refused: number; reexports: number }
 } {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
@@ -819,6 +883,12 @@ export function extractCensus(fixturePath: string): {
   const services: ElirService[] = []
   for (const statement of kids(file.root)) {
     if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
+    if (statement.kind === "ExportDeclaration") {
+      // `export { a, b }` barrels are module wiring, not declarations —
+      // recorded as re-exports, never counted as refusals (CCR-EL-049).
+      census.push({ kind: statement.kind, name: "re-export", verdict: "re-export" })
+      continue
+    }
     const mark = { i: ifaces.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
     try {
       extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
@@ -836,11 +906,17 @@ export function extractCensus(fixturePath: string): {
     }
   }
   const extracted = census.filter((r) => r.verdict === "extracted").length
+  const reexports = census.filter((r) => r.verdict === "re-export").length
   return {
     censusVersion: "el-census/0",
     source: fixturePath.split("/").at(-1) ?? fixturePath,
     declarations: census,
-    summary: { declared: census.length, extracted, refused: census.length - extracted },
+    summary: {
+      declared: census.length,
+      extracted,
+      refused: census.filter((r) => r.verdict === "refused").length,
+      reexports,
+    },
   }
 }
 

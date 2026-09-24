@@ -1,0 +1,2050 @@
+{
+  "censusVersion": "el-census/0",
+  "generatedAt": "2026-09-24T09:46:56.829Z",
+  "source": "../qadi/packages/core/src",
+  "modules": [
+    {
+      "source": "AttributeResolver.ts",
+      "declared": 7,
+      "extracted": 0,
+      "refused": 7,
+      "refusals": [
+        {
+          "name": "AttributeResolverShape",
+          "code": "E014"
+        },
+        {
+          "name": "AttributeResolver",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "AuthSubject.ts",
+      "declared": 5,
+      "extracted": 0,
+      "refused": 5,
+      "refusals": [
+        {
+          "name": "AuthSubject",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "Authorized.ts",
+      "declared": 1,
+      "extracted": 0,
+      "refused": 1,
+      "refusals": [
+        {
+          "name": "Authorized",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "CurrentSubject.ts",
+      "declared": 3,
+      "extracted": 0,
+      "refused": 3,
+      "refusals": [
+        {
+          "name": "CurrentSubject",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "CustomPredicate.ts",
+      "declared": 6,
+      "extracted": 0,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "CustomPredicateShape",
+          "code": "E014"
+        },
+        {
+          "name": "CustomPredicate",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "Decision.ts",
+      "declared": 17,
+      "extracted": 2,
+      "refused": 15,
+      "refusals": [
+        {
+          "name": "Trace",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "Allow",
+          "code": "E044"
+        },
+        {
+          "name": "Deny",
+          "code": "E044"
+        },
+        {
+          "name": "Decision",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "ContainmentKeep",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "RenderTraceOptions",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        }
+      ]
+    },
+    {
+      "source": "DecisionCache.ts",
+      "declared": 11,
+      "extracted": 3,
+      "refused": 8,
+      "refusals": [
+        {
+          "name": "DecisionCacheKey",
+          "code": "E012"
+        },
+        {
+          "name": "EvaluationRequirements",
+          "code": "E011"
+        },
+        {
+          "name": "DecisionCacheShape",
+          "code": "E014"
+        },
+        {
+          "name": "DecisionCache",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "InFlightClaim",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "DecisionHistory.ts",
+      "declared": 10,
+      "extracted": 4,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "DecisionHistoryShape",
+          "code": "E014"
+        },
+        {
+          "name": "DecisionHistory",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "ActedEvent",
+          "code": "E044"
+        },
+        {
+          "name": "ActedAnywhere",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        }
+      ]
+    },
+    {
+      "source": "DecisionRecord.ts",
+      "declared": 7,
+      "extracted": 1,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "Decided",
+          "code": "E044"
+        },
+        {
+          "name": "Failed",
+          "code": "E044"
+        },
+        {
+          "name": "DecisionOutcome",
+          "code": "E011"
+        },
+        {
+          "name": "DecisionRecord",
+          "code": "E044"
+        },
+        {
+          "name": "ObligationRecord",
+          "code": "E044"
+        },
+        {
+          "name": "SinkRecord",
+          "code": "E011"
+        }
+      ]
+    },
+    {
+      "source": "DecisionSink.ts",
+      "declared": 2,
+      "extracted": 0,
+      "refused": 2,
+      "refusals": [
+        {
+          "name": "DecisionSinkShape",
+          "code": "E014"
+        },
+        {
+          "name": "DecisionSink",
+          "code": "E044"
+        }
+      ]
+    },
+    {
+      "source": "DecisionSinkFeed.ts",
+      "declared": 2,
+      "extracted": 1,
+      "refused": 1,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "DecisionSinkForwarding.ts",
+      "declared": 2,
+      "extracted": 0,
+      "refused": 2,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "DecisionSinkRing.ts",
+      "declared": 8,
+      "extracted": 2,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "StoredDecisionRecord",
+          "code": "E044"
+        },
+        {
+          "name": "StoredObligationRecord",
+          "code": "E044"
+        },
+        {
+          "name": "StoredRecord",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E021"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "DecodeDepthGuard.ts",
+      "declared": 2,
+      "extracted": 0,
+      "refused": 2,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "Errors.ts",
+      "declared": 22,
+      "extracted": 0,
+      "refused": 22,
+      "refusals": [
+        {
+          "name": "MissingResource",
+          "code": "E044"
+        },
+        {
+          "name": "MissingAction",
+          "code": "E044"
+        },
+        {
+          "name": "AttributeResolveError",
+          "code": "E044"
+        },
+        {
+          "name": "RelationshipResolveError",
+          "code": "E044"
+        },
+        {
+          "name": "MissingResourceId",
+          "code": "E044"
+        },
+        {
+          "name": "DecisionHistoryUnavailable",
+          "code": "E044"
+        },
+        {
+          "name": "SignatureHistoryUnavailable",
+          "code": "E044"
+        },
+        {
+          "name": "PolicyTooDeep",
+          "code": "E044"
+        },
+        {
+          "name": "CircularRoleInheritance",
+          "code": "E044"
+        },
+        {
+          "name": "DuplicateRoleDefinition",
+          "code": "E044"
+        },
+        {
+          "name": "InvalidPermissionSegment",
+          "code": "E044"
+        },
+        {
+          "name": "AccessDenied",
+          "code": "E044"
+        },
+        {
+          "name": "AccessDeniedPublic",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "UndischargedObligation",
+          "code": "E044"
+        },
+        {
+          "name": "CustomPredicateError",
+          "code": "E044"
+        },
+        {
+          "name": "PolicyNotTranslatable",
+          "code": "E044"
+        },
+        {
+          "name": "InvalidBoundedPermits",
+          "code": "E044"
+        },
+        {
+          "name": "EvaluationError",
+          "code": "E011"
+        },
+        {
+          "name": "QadiError",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "Evaluate.ts",
+      "declared": 46,
+      "extracted": 10,
+      "refused": 36,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "EvaluationServices",
+          "code": "E011"
+        },
+        {
+          "name": "WalkServices",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E021"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "EvaluationId.ts",
+      "declared": 4,
+      "extracted": 1,
+      "refused": 3,
+      "refusals": [
+        {
+          "name": "EvaluationId",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "EvaluationServicesNone.ts",
+      "declared": 1,
+      "extracted": 0,
+      "refused": 1,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "Explanation.ts",
+      "declared": 23,
+      "extracted": 11,
+      "refused": 12,
+      "refusals": [
+        {
+          "name": "Explanation",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E030"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "RenderOptions",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        }
+      ]
+    },
+    {
+      "source": "FieldPath.ts",
+      "declared": 17,
+      "extracted": 3,
+      "refused": 14,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "Frame",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "GuardHealthCheck.ts",
+      "declared": 2,
+      "extracted": 1,
+      "refused": 1,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "HydrationMetrics.ts",
+      "declared": 9,
+      "extracted": 3,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "HydrationDropReason",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "Identity.ts",
+      "declared": 7,
+      "extracted": 0,
+      "refused": 7,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "SubjectId",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "ResourceId",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "Matcher.ts",
+      "declared": 49,
+      "extracted": 14,
+      "refused": 35,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "ValueRef",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "Matcher",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "MatcherContext",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "Obligation.ts",
+      "declared": 6,
+      "extracted": 1,
+      "refused": 5,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "Obligation",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E025"
+        }
+      ]
+    },
+    {
+      "source": "Permission.ts",
+      "declared": 14,
+      "extracted": 1,
+      "refused": 13,
+      "refusals": [
+        {
+          "name": "PermissionKey",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "NoColon",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "PermissionGroup",
+          "code": "E012"
+        },
+        {
+          "name": "createPermissionGroup",
+          "code": "E044"
+        },
+        {
+          "name": "createPermissionGroup",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "InferResource",
+          "code": "E012"
+        },
+        {
+          "name": "InferAction",
+          "code": "E012"
+        },
+        {
+          "name": "InferKey",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "Policy.ts",
+      "declared": 88,
+      "extracted": 16,
+      "refused": 72,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "FieldStrategy",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "HistoryScope",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "Combining",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "RuleEffect",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "RoleName",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "ActionName",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "EventName",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "RelationName",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "LabelName",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "Policy",
+          "code": "E011"
+        },
+        {
+          "name": "PolicyEncoded",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E024"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "PolicyDecodeTooDeep",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "PortMetrics.ts",
+      "declared": 12,
+      "extracted": 6,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "Predicate.ts",
+      "declared": 27,
+      "extracted": 5,
+      "refused": 22,
+      "refusals": [
+        {
+          "name": "Predicate",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E033"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "Row",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "PredicateServices",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "Folded",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "TooDeep",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "PredicateError",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "Qadi.ts",
+      "declared": 15,
+      "extracted": 3,
+      "refused": 12,
+      "refusals": [
+        {
+          "name": "EnforceOptions",
+          "code": "E012"
+        },
+        {
+          "name": "EnforcementError",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "RelationshipResolver.ts",
+      "declared": 11,
+      "extracted": 3,
+      "refused": 8,
+      "refusals": [
+        {
+          "name": "RelationshipResolverShape",
+          "code": "E014"
+        },
+        {
+          "name": "RelationshipResolver",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "RelationshipEdge",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "Resource.ts",
+      "declared": 1,
+      "extracted": 0,
+      "refused": 1,
+      "refusals": [
+        {
+          "name": "Resource",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "RetryingLayer.ts",
+      "declared": 3,
+      "extracted": 0,
+      "refused": 3,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        }
+      ]
+    },
+    {
+      "source": "Role.ts",
+      "declared": 9,
+      "extracted": 3,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        }
+      ]
+    },
+    {
+      "source": "SecurityLabel.ts",
+      "declared": 9,
+      "extracted": 3,
+      "refused": 6,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "Signature.ts",
+      "declared": 4,
+      "extracted": 0,
+      "refused": 4,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "Signature",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "SignatureMeaning",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "SignatureHistory.ts",
+      "declared": 6,
+      "extracted": 2,
+      "refused": 4,
+      "refusals": [
+        {
+          "name": "SignatureHistoryShape",
+          "code": "E014"
+        },
+        {
+          "name": "SignatureHistory",
+          "code": "E044"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "Simplify.ts",
+      "declared": 5,
+      "extracted": 0,
+      "refused": 5,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E014"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E030"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "SinkCodec.ts",
+      "declared": 19,
+      "extracted": 0,
+      "refused": 19,
+      "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "SinkRecordWire",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E023"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E042"
+        }
+      ]
+    },
+    {
+      "source": "SubjectSet.ts",
+      "declared": 9,
+      "extracted": 4,
+      "refused": 5,
+      "refusals": [
+        {
+          "name": "SubjectSetServices",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E020"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012"
+        }
+      ]
+    },
+    {
+      "source": "TraceDiff.ts",
+      "declared": 14,
+      "extracted": 2,
+      "refused": 12,
+      "refusals": [
+        {
+          "name": "VerdictChanged",
+          "code": "E014"
+        },
+        {
+          "name": "ReasonChanged",
+          "code": "E014"
+        },
+        {
+          "name": "PolicyTagChanged",
+          "code": "E014"
+        },
+        {
+          "name": "LabelChanged",
+          "code": "E014"
+        },
+        {
+          "name": "ChildCountChanged",
+          "code": "E014"
+        },
+        {
+          "name": "FieldsChanged",
+          "code": "E014"
+        },
+        {
+          "name": "ObligationsChanged",
+          "code": "E014"
+        },
+        {
+          "name": "TraceDifference",
+          "code": "E011"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E031"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026"
+        }
+      ]
+    },
+    {
+      "source": "index.ts",
+      "declared": 39,
+      "extracted": 0,
+      "refused": 0,
+      "refusals": []
+    }
+  ],
+  "summary": {
+    "modules": 42,
+    "declaredTotal": 554,
+    "extractedTotal": 105,
+    "extractionRate": 0.1895,
+    "codeRanking": [
+      {
+        "code": "E043",
+        "count": 146
+      },
+      {
+        "code": "E012",
+        "count": 66
+      },
+      {
+        "code": "E044",
+        "count": 39
+      },
+      {
+        "code": "E042",
+        "count": 39
+      },
+      {
+        "code": "E011",
+        "count": 22
+      },
+      {
+        "code": "E014",
+        "count": 20
+      },
+      {
+        "code": "E026",
+        "count": 20
+      },
+      {
+        "code": "E020",
+        "count": 20
+      },
+      {
+        "code": "E031",
+        "count": 15
+      },
+      {
+        "code": "E024",
+        "count": 6
+      },
+      {
+        "code": "E033",
+        "count": 6
+      },
+      {
+        "code": "E023",
+        "count": 6
+      },
+      {
+        "code": "E021",
+        "count": 2
+      },
+      {
+        "code": "E030",
+        "count": 2
+      },
+      {
+        "code": "E025",
+        "count": 1
+      }
+    ]
+  }
+}

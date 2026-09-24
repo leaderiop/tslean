@@ -1,0 +1,87 @@
+/**
+ * §93 pilot — qadi-source census (CCR-EL-048 follow-through): runs the
+ * per-declaration extraction census over the REAL qadi core modules and
+ * aggregates the refusal codes into a dialect-extension ranking.
+ *
+ * The point is §93-grade honesty on DP-M03's KPI: extraction success
+ * measured on non-curated production code, with every refusal attributed to
+ * a diagnostic code — so the next dialect extension is bought by evidence,
+ * not taste.
+ *
+ * Deterministic per qadi checkout. Usage: node scripts/qadi-census.mjs
+ */
+import fs from "node:fs"
+import { extractCensus } from "../src/extract.ts"
+
+const SRC = process.env.QADI_SRC ?? "../qadi/packages/core/src"
+const OUT = ".reports/pilot"
+
+const files = fs
+  .readdirSync(SRC)
+  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+  .sort()
+
+const modules = []
+const codeTally = new Map()
+let declaredTotal = 0
+let extractedTotal = 0
+
+for (const f of files) {
+  const path = `${SRC}/${f}`
+  let census
+  try {
+    census = extractCensus(path)
+  } catch (e) {
+    // parse-level failure (the whole file is beyond the dialect) — record it
+    // as one refused module with the parser's message
+    modules.push({
+      source: f,
+      declared: null,
+      extracted: null,
+      refused: null,
+      parseError: String(e.message ?? e).slice(0, 200),
+    })
+    continue
+  }
+  const extracted = census.summary.extracted
+  const refused = census.summary.refused
+  declaredTotal += census.summary.declared
+  extractedTotal += extracted
+  for (const d of census.declarations) {
+    if (d.verdict === "refused" && d.code !== undefined) {
+      codeTally.set(d.code, (codeTally.get(d.code) ?? 0) + 1)
+    }
+  }
+  modules.push({
+    source: f,
+    declared: census.summary.declared,
+    extracted,
+    refused,
+    refusals: census.declarations
+      .filter((d) => d.verdict === "refused")
+      .map((d) => ({ name: d.name, code: d.code })),
+  })
+}
+
+const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1])
+const out = {
+  censusVersion: "el-census/0",
+  generatedAt: new Date().toISOString(),
+  source: SRC,
+  modules,
+  summary: {
+    modules: modules.length,
+    declaredTotal,
+    extractedTotal,
+    extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
+    codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
+  },
+}
+fs.mkdirSync(OUT, { recursive: true })
+fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
+
+console.log(`qadi-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (${((extractedTotal / Math.max(declaredTotal, 1)) * 100).toFixed(1)}%)`)
+console.log("refusal-code ranking:")
+for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
+const parseFailed = modules.filter((m) => m.parseError !== undefined)
+if (parseFailed.length > 0) console.log(`parse-level failures: ${parseFailed.map((m) => m.source).join(", ")}`)

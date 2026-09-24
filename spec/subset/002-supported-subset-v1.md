@@ -68,7 +68,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-119 | E041 | malformed type aliases |
 | SUB-R-120 | E042 | parameters without explicit type annotations |
 | SUB-R-121 | E043 | top-level values that are not object literals or arrow functions |
-| SUB-R-122 | E044 | any top-level statement kind outside the dialect (classes, enums, exports of other forms) |
+| SUB-R-122 | E044 | top-level statement kinds outside the dialect (classes, enums, generator functions); plain `export function f(x: T): R { … }` block declarations are SUPPORTED (CCR-EL-049) — same body dialect as arrow consts |
 | SUB-R-124 | E045 | undefined-narrowing on a non-identifier subject (property subjects — deferred, R-3; would fail late in Lean otherwise) |
 | SUB-R-125 | E046 | svc-0 tag declaration without the interface type argument: `Context.Service` requires `Context.Service<Iface>("Tag")` (CCR-EL-043) |
 | SUB-R-126 | E047 | ports-consuming function whose return type carries no error channel — the `Ports` parameter is typed by the function's own E (CCR-EL-043) |
