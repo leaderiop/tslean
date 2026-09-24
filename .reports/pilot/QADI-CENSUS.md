@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **220/554 = 39.7%** |
+| Declarations | 100% extract | **221/554 = 39.9%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **239** |
+| Refused (has a diagnostic code) | — | **238** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -520,6 +520,38 @@ accessor shape.
    progresses to a genuinely different, deeper blocker — the other
    3 E025 refusals negate a function CALL, left open (needs
    tracking a local function's own declared return type).
+   **Extended (CCR-EL-082) — real qadi's `exceedsJsonDepth`
+   (`DecodeDepthGuard.ts`) now extracts directly, E033 10→9 by raw
+   code, 220→221/554 (39.7%→39.9%):** not general `while`/mutable-
+   stack support (a genuinely open, research-grade termination-proof
+   problem this dialect still doesn't have) but a narrow structural
+   recognizer that matches real qadi's EXACT "iterative, explicit
+   array-backed stack of `{value, depth}` frames" idiom and
+   resynthesizes it as the already-proven recursive form CCR-EL-064's
+   curated `json-depth-guard.ts` reformulation established — sound
+   because Lean's structural recursion needs no explicit stack to
+   dodge a call-stack overflow the way V8 does, so the iterative
+   rewrite's whole reason to exist is a JS-runtime concern this
+   dialect's target doesn't share. The fixture is byte-faithful this
+   time (a direct copy of `DecodeDepthGuard.ts`), not curated. First
+   entry into the wider while-loop/mutable-state subsystem
+   (`Role.ts`'s `flattenPermissions`/`roleNames`/`permissionProvenance`,
+   `Policy.ts`/`Simplify.ts`/`Explanation.ts`'s memoized tree walks,
+   `SignatureHistory.ts`, `FieldPath.ts`'s `groupByHead`) flagged for
+   a deliberate multi-round effort — those remaining members need
+   materially different capabilities this round didn't build:
+   `flattenPermissions`/`roleNames`/`flattenAll` accumulate into an
+   idempotent `Set`, so (unlike `exceedsJsonDepth`) they need NO
+   identity-keyed memoization at all to match behavior — a plain
+   unmemoized structural recursion over `Role`'s own recursive
+   `inherits : List Role` field suffices, provably (`Set` union is
+   idempotent, so revisiting a shared diamond-descendant contributes
+   nothing new) — but `Role` itself doesn't yet extract (E051 `??`,
+   E026 bare `TypeReference` fields) and needs its own round.
+   `permissionProvenance`'s ordered "first path wins" list, and
+   `Policy.ts`/`Simplify.ts`/`Explanation.ts`'s genuine memoization
+   (observably changing which of several equal-cost paths a diamond
+   reports, not just performance), are harder still and stay open.
 
 ## Honesty notes
 

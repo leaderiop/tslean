@@ -2733,6 +2733,411 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, unions, aliases, vals, fns, services, census }
 }
 
+/** Synthetic-node builder for {@link iterativeJsonDepthWalk}'s resynthesis:
+ * `pos`/`end` always point at the REAL statement being resynthesized (never
+ * an arbitrary/empty range) — `extractStatement`'s own `let`-vs-`const`
+ * check (SUB-R-030) reads `ctx.file.source.slice(list.pos, list.end))`, and
+ * every synthesized declaration stands in for a `const` in the real source,
+ * so pointing at the real statement's own span is always safe (it, too, is
+ * a `const`) without needing a separate "synthetic source text" side
+ * channel. */
+function synN(kind: string, at: JNode, children?: ReadonlyArray<JNode>, text?: string): JNode {
+  return { kind, pos: at.pos, end: at.end, children, text }
+}
+
+/** Scans `ctx.file`'s own top-level statements for a same-module `const
+ * <name> = (<p>: unknown): <p> is Record<string, unknown> => typeof <p> ===
+ * "object" && <p> !== null && !Array.isArray(<p>)` — `DecodeDepthGuard.ts`/
+ * `FieldPath.ts`'s own identically-shaped `isPlainObject` helper (their own
+ * doc comments note the duplication: "matching FieldPath.ts's identically-
+ * named predicate"). Verified structurally, never assumed from the call
+ * site's identifier text alone — the same "refuse/resolve narrowly, never
+ * guess" posture every other same-module-helper lookup in this file takes. */
+function isPlainObjectHelperName(ctx: Ctx): string | undefined {
+  for (const statement of kids(ctx.file.root)) {
+    if (statement.kind !== "VariableStatement") continue
+    const list = firstOfKind(statement, "VariableDeclarationList")
+    const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+    if (decl === undefined) continue
+    const nameNode = kids(decl)[0]
+    if (nameNode?.kind !== "Identifier") continue
+    const init = lastChild(decl)
+    if (init?.kind !== "ArrowFunction") continue
+    const ak = kids(init)
+    const params = ak.filter((k) => k.kind === "Parameter")
+    if (params.length !== 1) continue
+    const pName = firstOfKind(params[0], "Identifier")?.text
+    if (pName === undefined) continue
+    const gtIdx = ak.findIndex((k) => k.kind === "EqualsGreaterThanToken")
+    const body = gtIdx >= 0 ? ak[gtIdx + 1] : undefined
+    if (body !== undefined && isPlainObjectBodyShape(body, pName)) return nameNode.text ?? ""
+  }
+  return undefined
+}
+
+/** `typeof <p> === "object" && <p> !== null && !Array.isArray(<p>)`,
+ * structurally (left-associated `&&`). */
+function isPlainObjectBodyShape(node: JNode, pName: string): boolean {
+  if (node.kind !== "BinaryExpression") return false
+  const k = kids(node)
+  if (k.length !== 3 || k[1]?.kind !== "AmpersandAmpersandToken") return false
+  const left = k[0]
+  const right = k[2]
+  if (left?.kind !== "BinaryExpression") return false
+  const lk = kids(left)
+  if (lk.length !== 3 || lk[1]?.kind !== "AmpersandAmpersandToken") return false
+  const typeofCheck = lk[0]
+  const notNullCheck = lk[2]
+  if (typeofCheck?.kind !== "BinaryExpression") return false
+  const tk = kids(typeofCheck)
+  if (tk.length !== 3 || tk[1]?.kind !== "EqualsEqualsEqualsToken") return false
+  if (tk[0]?.kind !== "TypeOfExpression" || firstOfKind(tk[0], "Identifier")?.text !== pName) return false
+  if (tk[2]?.kind !== "StringLiteral" || tk[2].text !== "object") return false
+  if (notNullCheck?.kind !== "BinaryExpression") return false
+  const nk = kids(notNullCheck)
+  if (nk.length !== 3 || nk[1]?.kind !== "ExclamationEqualsEqualsToken") return false
+  if (nk[0]?.kind !== "Identifier" || nk[0].text !== pName || nk[2]?.kind !== "NullKeyword") return false
+  if (right?.kind !== "PrefixUnaryExpression") return false
+  const callExpr = kids(right)[0]
+  if (callExpr?.kind !== "CallExpression") return false
+  const ck = kids(callExpr)
+  if (ck[0]?.kind !== "PropertyAccessExpression") return false
+  const calleeK = kids(ck[0])
+  if (calleeK[0]?.text !== "Array" || calleeK[1]?.text !== "isArray") return false
+  return ck[1]?.kind === "Identifier" && ck[1].text === pName
+}
+
+/** `<dAssign>`'s value is `<frameVar>.depth + 1`. */
+function isFrameDepthPlusOne(node: JNode | undefined, frameVar: string): boolean {
+  if (node?.kind !== "BinaryExpression") return false
+  const k = kids(node)
+  if (k.length !== 3 || k[1]?.kind !== "PlusToken" || k[2]?.kind !== "NumericLiteral" || k[2].text !== "1") return false
+  if (k[0]?.kind !== "PropertyAccessExpression") return false
+  const lk = kids(k[0])
+  return lk[0]?.text === frameVar && lk[1]?.text === "depth"
+}
+
+/** A `for (const x of <iterable>) <stackVar>.push({ value: …, depth:
+ * <frameVar>.depth + 1 })` — braced or bare-statement body, both real
+ * qadi's `exceedsJsonDepth` uses (SUB-R-193's own two branches). Returns
+ * the loop variable's name. */
+function forOfPushBody(forOf: JNode, stackVar: string): string | undefined {
+  const fk = kids(forOf)
+  if (fk.length !== 3) return undefined
+  const [declList, , bodyStmt] = fk
+  if (declList.kind !== "VariableDeclarationList") return undefined
+  const decl = firstOfKind(declList, "VariableDeclaration")
+  const loopVar = decl === undefined ? undefined : firstOfKind(decl, "Identifier")?.text
+  if (loopVar === undefined) return undefined
+  const stmtsList = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  if (stmtsList.length !== 1 || stmtsList[0].kind !== "ExpressionStatement") return undefined
+  const call = kids(stmtsList[0])[0]
+  if (call?.kind !== "CallExpression") return undefined
+  const ck = kids(call)
+  if (ck[0]?.kind !== "PropertyAccessExpression") return undefined
+  const calleeK = kids(ck[0])
+  if (calleeK[0]?.text !== stackVar || calleeK[1]?.text !== "push") return undefined
+  if (ck[1]?.kind !== "ObjectLiteralExpression") return undefined
+  return loopVar
+}
+
+/** The array branch: `for (const item of <frameVar>.value) stack.push({
+ * value: item, depth: frame.depth + 1 })`. */
+function matchArrForOfPush(forOf: JNode, stackVar: string, frameVar: string): string | undefined {
+  const iterable = kids(forOf)[1]
+  if (iterable?.kind !== "PropertyAccessExpression") return undefined
+  const ik = kids(iterable)
+  if (ik[0]?.text !== frameVar || ik[1]?.text !== "value") return undefined
+  const loopVar = forOfPushBody(forOf, stackVar)
+  if (loopVar === undefined) return undefined
+  const bodyStmt = kids(forOf)[2]
+  const stmtsList = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  const call = kids(stmtsList[0])[0]
+  const obj = kids(call)[1]
+  const assigns = kids(obj).filter((a) => a.kind === "PropertyAssignment")
+  if (assigns.length !== 2) return undefined
+  const vAssign = assigns.find((a) => firstOfKind(a, "Identifier")?.text === "value")
+  const dAssign = assigns.find((a) => firstOfKind(a, "Identifier")?.text === "depth")
+  if (vAssign === undefined || dAssign === undefined) return undefined
+  const vExpr = lastChild(vAssign)
+  if (vExpr?.kind !== "Identifier" || vExpr.text !== loopVar) return undefined
+  return isFrameDepthPlusOne(lastChild(dAssign), frameVar) ? loopVar : undefined
+}
+
+/** The object branch: `for (const key of Object.keys(<frameVar>.value))
+ * stack.push({ value: frame.value[key], depth: frame.depth + 1 })`. */
+function matchObjForOfPush(forOf: JNode, stackVar: string, frameVar: string): string | undefined {
+  const iterable = kids(forOf)[1]
+  if (iterable?.kind !== "CallExpression") return undefined
+  const ik = kids(iterable)
+  if (ik[0]?.kind !== "PropertyAccessExpression") return undefined
+  const ikCallee = kids(ik[0])
+  if (ikCallee[0]?.text !== "Object" || ikCallee[1]?.text !== "keys") return undefined
+  if (ik[1]?.kind !== "PropertyAccessExpression") return undefined
+  const ikTarget = kids(ik[1])
+  if (ikTarget[0]?.text !== frameVar || ikTarget[1]?.text !== "value") return undefined
+  const loopVar = forOfPushBody(forOf, stackVar)
+  if (loopVar === undefined) return undefined
+  const bodyStmt = kids(forOf)[2]
+  const stmtsList = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  const call = kids(stmtsList[0])[0]
+  const obj = kids(call)[1]
+  const assigns = kids(obj).filter((a) => a.kind === "PropertyAssignment")
+  if (assigns.length !== 2) return undefined
+  const vAssign = assigns.find((a) => firstOfKind(a, "Identifier")?.text === "value")
+  const dAssign = assigns.find((a) => firstOfKind(a, "Identifier")?.text === "depth")
+  if (vAssign === undefined || dAssign === undefined) return undefined
+  const vExpr = lastChild(vAssign)
+  if (vExpr?.kind !== "ElementAccessExpression") return undefined
+  const vek = kids(vExpr)
+  if (vek[0]?.kind !== "PropertyAccessExpression") return undefined
+  const vekTarget = kids(vek[0])
+  if (vekTarget[0]?.text !== frameVar || vekTarget[1]?.text !== "value") return undefined
+  if (vek[1]?.kind !== "Identifier" || vek[1].text !== loopVar) return undefined
+  return isFrameDepthPlusOne(lastChild(dAssign), frameVar) ? loopVar : undefined
+}
+
+/** CCR-EL-082 (E033, SUB-R-193): real qadi's `exceedsJsonDepth`
+ * (`DecodeDepthGuard.ts`) idiom, and its `SinkCodec.ts`/`Hydration.ts`
+ * siblings per their own doc comments — an "iterative, explicit
+ * array-backed stack of `{ value, depth }` frames, walked with `while
+ * (stack.length > 0)`" DFS, deliberately not recursion, "so the guard
+ * itself cannot be the thing that overflows" (`DecodeDepthGuard.ts`'s own
+ * module doc). Structurally IDENTICAL, statement for statement, across
+ * every real call site.
+ *
+ * This is a genuinely different capability from general `while`/mutable-
+ * stack support (which this dialect still does not have, and which would
+ * need a real termination-proof strategy for an ARBITRARY imperative walk —
+ * a research-grade problem, not an extraction one): instead of interpreting
+ * the iterative form literally, this recognizes the EXACT idiom
+ * structurally (refusing, never guessing, on any deviation) and
+ * RESYNTHESIZES it as the natural structurally-recursive Lean function the
+ * source's own doc comment says it is behaviorally equivalent to — fan-out
+ * via `.some()` over an `arr`'s elements / an `obj`'s field values, `depth`
+ * threaded as an ordinary extra Nat parameter — the EXACT shape
+ * `fixtures/apps/json-depth-guard.ts`'s `exceedsJsonDepthRec` (CCR-EL-064)
+ * already proves sound and compiling: Lean's own structural recursion on
+ * the `Json` argument needs no explicit stack to avoid a native call-stack
+ * overflow the way V8 does, so the iterative rewrite's entire reason to
+ * exist is a JS-runtime concern this dialect's target doesn't share.
+ *
+ * Returns the two statements to extract IN PLACE of the matched one — a
+ * private recursive helper (never itself a v0 "declaration" a caller could
+ * reference; real qadi's own two-param public signature is preserved
+ * exactly) plus the public wrapper — or `undefined` on ANY structural
+ * mismatch, so the caller falls through to the ordinary `bodyOf` attempt
+ * (which fails with the plain E033 `WhileStatement` message unless some
+ * OTHER already-supported shape happens to match). */
+function iterativeJsonDepthWalk(
+  fnName: string,
+  rootParamName: string,
+  maxDepthParamName: string,
+  bodyNode: JNode,
+  statement: JNode,
+  ctx: Ctx,
+): { helperStmt: JNode; wrapperStmt: JNode } | undefined {
+  if (bodyNode.kind !== "Block") return undefined
+  const top = kids(bodyNode)
+  if (top.length !== 3) return undefined
+  const [stackStmt, whileStmt, retFalseStmt] = top
+  if (stackStmt.kind !== "VariableStatement" || whileStmt.kind !== "WhileStatement" || retFalseStmt.kind !== "ReturnStatement") return undefined
+  if (kids(retFalseStmt)[0]?.kind !== "FalseKeyword") return undefined
+
+  // `const <stackVar>: Array<{ value: unknown; depth: number }> = [{ value: <rootParamName>, depth: 0 }]`
+  const stackList = firstOfKind(stackStmt, "VariableDeclarationList")
+  const stackDecl = stackList === undefined ? undefined : firstOfKind(stackList, "VariableDeclaration")
+  if (stackDecl === undefined) return undefined
+  const stackDeclKids = kids(stackDecl)
+  const stackNameNode = stackDeclKids[0]
+  if (stackNameNode?.kind !== "Identifier") return undefined
+  const stackVar = stackNameNode.text ?? ""
+  const stackTypeNode = stackDeclKids.find((k) => k.kind === "TypeReference")
+  if (stackTypeNode === undefined || firstOfKind(stackTypeNode, "Identifier")?.text !== "Array") return undefined
+  const elemLit = kids(stackTypeNode).find((k) => k.kind === "TypeLiteral")
+  if (elemLit === undefined) return undefined
+  const elemProps = kids(elemLit).filter((k) => k.kind === "PropertySignature")
+  if (elemProps.length !== 2) return undefined
+  const valueField = elemProps.find((p) => firstOfKind(p, "Identifier")?.text === "value")
+  const depthField = elemProps.find((p) => firstOfKind(p, "Identifier")?.text === "depth")
+  if (valueField === undefined || depthField === undefined) return undefined
+  if (!kids(valueField).some((k) => k.kind === "UnknownKeyword")) return undefined
+  if (!kids(depthField).some((k) => k.kind === "NumberKeyword")) return undefined
+  const stackInit = lastChild(stackDecl)
+  if (stackInit?.kind !== "ArrayLiteralExpression") return undefined
+  const initItems = kids(stackInit)
+  if (initItems.length !== 1 || initItems[0].kind !== "ObjectLiteralExpression") return undefined
+  const initAssigns = kids(initItems[0]).filter((k) => k.kind === "PropertyAssignment")
+  if (initAssigns.length !== 2) return undefined
+  const initValue = initAssigns.find((a) => firstOfKind(a, "Identifier")?.text === "value")
+  const initDepth = initAssigns.find((a) => firstOfKind(a, "Identifier")?.text === "depth")
+  if (initValue === undefined || initDepth === undefined) return undefined
+  const initValueExpr = lastChild(initValue)
+  if (initValueExpr?.kind !== "Identifier" || initValueExpr.text !== rootParamName) return undefined
+  const initDepthExpr = lastChild(initDepth)
+  if (initDepthExpr?.kind !== "NumericLiteral" || initDepthExpr.text !== "0") return undefined
+
+  // `while (<stackVar>.length > 0) { … }`
+  const whileKids = kids(whileStmt)
+  const whileCond = whileKids[0]
+  const whileBody = whileKids[1]
+  if (whileCond === undefined || whileBody === undefined || whileBody.kind !== "Block") return undefined
+  if (whileCond.kind !== "BinaryExpression") return undefined
+  const wc = kids(whileCond)
+  if (wc.length !== 3 || wc[1]?.kind !== "GreaterThanToken" || wc[2]?.kind !== "NumericLiteral" || wc[2].text !== "0") return undefined
+  if (wc[0]?.kind !== "PropertyAccessExpression") return undefined
+  const wcKids = kids(wc[0])
+  if (wcKids[0]?.text !== stackVar || wcKids[1]?.text !== "length") return undefined
+
+  const bodyStmts = kids(whileBody)
+  if (bodyStmts.length !== 4) return undefined
+  const [popStmt, undefGuard, depthGuard, dispatchIf] = bodyStmts
+
+  // `const <frameVar> = <stackVar>.pop()`
+  if (popStmt.kind !== "VariableStatement") return undefined
+  const popList = firstOfKind(popStmt, "VariableDeclarationList")
+  const popDecl = popList === undefined ? undefined : firstOfKind(popList, "VariableDeclaration")
+  if (popDecl === undefined) return undefined
+  const popNameNode = kids(popDecl)[0]
+  if (popNameNode?.kind !== "Identifier") return undefined
+  const frameVar = popNameNode.text ?? ""
+  const popInit = lastChild(popDecl)
+  if (popInit?.kind !== "CallExpression") return undefined
+  const popInitKids = kids(popInit)
+  if (popInitKids.length !== 1 || popInitKids[0].kind !== "PropertyAccessExpression") return undefined
+  const popCallee = kids(popInitKids[0])
+  if (popCallee[0]?.text !== stackVar || popCallee[1]?.text !== "pop") return undefined
+
+  // `if (<frameVar> === undefined) break`
+  if (undefGuard.kind !== "IfStatement") return undefined
+  const ugKids = kids(undefGuard)
+  if (ugKids.length !== 2 || ugKids[1]?.kind !== "BreakStatement") return undefined
+  const ugCond = ugKids[0]
+  if (ugCond?.kind !== "BinaryExpression") return undefined
+  const ugc = kids(ugCond)
+  if (ugc.length !== 3 || ugc[0]?.kind !== "Identifier" || ugc[0].text !== frameVar || ugc[1]?.kind !== "EqualsEqualsEqualsToken" || ugc[2]?.kind !== "Identifier" || ugc[2].text !== "undefined") return undefined
+
+  // `if (<frameVar>.depth > <maxDepthParamName>) return true`
+  if (depthGuard.kind !== "IfStatement") return undefined
+  const dgKids = kids(depthGuard)
+  if (dgKids.length !== 2 || dgKids[1]?.kind !== "ReturnStatement" || kids(dgKids[1])[0]?.kind !== "TrueKeyword") return undefined
+  const dgCond = dgKids[0]
+  if (dgCond?.kind !== "BinaryExpression") return undefined
+  const dgc = kids(dgCond)
+  if (dgc.length !== 3 || dgc[1]?.kind !== "GreaterThanToken") return undefined
+  if (dgc[0]?.kind !== "PropertyAccessExpression") return undefined
+  const dgcLeft = kids(dgc[0])
+  if (dgcLeft[0]?.text !== frameVar || dgcLeft[1]?.text !== "depth") return undefined
+  if (dgc[2]?.kind !== "Identifier" || dgc[2].text !== maxDepthParamName) return undefined
+
+  // `if (Array.isArray(<frameVar>.value)) { … } else if (<isPlainObject>(<frameVar>.value)) { … }`
+  if (dispatchIf.kind !== "IfStatement") return undefined
+  const diKids = kids(dispatchIf)
+  const arrCond = diKids[0]
+  const arrThen = diKids[1]
+  const elseNode = diKids[2]
+  if (arrCond?.kind !== "CallExpression") return undefined
+  const arrCondKids = kids(arrCond)
+  if (arrCondKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const arrCallee = kids(arrCondKids[0])
+  if (arrCallee[0]?.text !== "Array" || arrCallee[1]?.text !== "isArray") return undefined
+  if (arrCondKids[1]?.kind !== "PropertyAccessExpression") return undefined
+  const arrTargetKids = kids(arrCondKids[1])
+  if (arrTargetKids[0]?.text !== frameVar || arrTargetKids[1]?.text !== "value") return undefined
+  if (arrThen?.kind !== "Block") return undefined
+  const arrThenStmts = kids(arrThen)
+  if (arrThenStmts.length !== 1 || arrThenStmts[0].kind !== "ForOfStatement") return undefined
+  if (matchArrForOfPush(arrThenStmts[0], stackVar, frameVar) === undefined) return undefined
+
+  if (elseNode?.kind !== "IfStatement") return undefined
+  const eiKids = kids(elseNode)
+  if (eiKids.length !== 2) return undefined
+  const objCond = eiKids[0]
+  const objThen = eiKids[1]
+  if (objCond?.kind !== "CallExpression") return undefined
+  const objCondKids = kids(objCond)
+  const objCallee = objCondKids[0]
+  if (objCallee?.kind !== "Identifier" || objCallee.text !== isPlainObjectHelperName(ctx)) return undefined
+  if (objCondKids[1]?.kind !== "PropertyAccessExpression") return undefined
+  const objTargetKids = kids(objCondKids[1])
+  if (objTargetKids[0]?.text !== frameVar || objTargetKids[1]?.text !== "value") return undefined
+  if (objThen?.kind !== "Block") return undefined
+  const objThenStmts = kids(objThen)
+  if (objThenStmts.length !== 1 || objThenStmts[0].kind !== "ForOfStatement") return undefined
+  if (matchObjForOfPush(objThenStmts[0], stackVar, frameVar) === undefined) return undefined
+
+  return synthJsonDepthWalk(fnName, rootParamName, maxDepthParamName, statement)
+}
+
+/** Builds the two synthetic top-level statements {@link
+ * iterativeJsonDepthWalk} resolves to — matching `fixtures/apps/
+ * json-depth-guard.ts`'s already-proven `exceedsJsonDepthRec`/
+ * `exceedsJsonDepth` shape node for node (CCR-EL-064), verified by
+ * construction against that fixture's own parsed AST during development. */
+function synthJsonDepthWalk(fnName: string, rootParamName: string, maxDepthParamName: string, at: JNode): { helperStmt: JNode; wrapperStmt: JNode } {
+  const helperName = `${fnName}Rec`
+  const id = (text: string) => synN("Identifier", at, undefined, text)
+  const num = (text: string) => synN("NumericLiteral", at, undefined, text)
+  const pae = (obj: JNode, prop: string) => synN("PropertyAccessExpression", at, [obj, id(prop)])
+  const call = (callee: JNode, args: ReadonlyArray<JNode>) => synN("CallExpression", at, [callee, ...args])
+  const plus1 = (v: string) => synN("BinaryExpression", at, [id(v), synN("PlusToken", at), num("1")])
+  const param = (name: string, typeKind: string) => synN("Parameter", at, [id(name), synN(typeKind, at)])
+  const gt = synN("EqualsGreaterThanToken", at)
+  const recCall = (arg0: JNode) => call(id(helperName), [arg0, id("maxDepth"), plus1("depth")])
+
+  const depthGuard = synN("IfStatement", at, [
+    synN("BinaryExpression", at, [id("depth"), synN("GreaterThanToken", at), id("maxDepth")]),
+    synN("ReturnStatement", at, [synN("TrueKeyword", at)]),
+  ])
+  const arrBranch = synN("IfStatement", at, [
+    call(pae(id("Array"), "isArray"), [id("value")]),
+    synN("ReturnStatement", at, [call(pae(id("value"), "some"), [synN("ArrowFunction", at, [param("c", "UnknownKeyword"), gt, recCall(id("c"))])])]),
+  ])
+  const objGuard = synN("BinaryExpression", at, [
+    synN("BinaryExpression", at, [
+      synN("BinaryExpression", at, [synN("TypeOfExpression", at, [id("value")]), synN("EqualsEqualsEqualsToken", at), synN("StringLiteral", at, undefined, "object")]),
+      synN("AmpersandAmpersandToken", at),
+      synN("BinaryExpression", at, [id("value"), synN("ExclamationEqualsEqualsToken", at), synN("NullKeyword", at)]),
+    ]),
+    synN("AmpersandAmpersandToken", at),
+    synN("PrefixUnaryExpression", at, [call(pae(id("Array"), "isArray"), [id("value")])]),
+  ])
+  const objBranch = synN("IfStatement", at, [
+    objGuard,
+    synN("Block", at, [
+      synN("ReturnStatement", at, [
+        call(pae(call(pae(id("Object"), "values"), [id("value")]), "some"), [synN("ArrowFunction", at, [param("v", "UnknownKeyword"), gt, recCall(id("v"))])]),
+      ]),
+    ]),
+  ])
+  const helperBody = synN("Block", at, [depthGuard, arrBranch, objBranch, synN("ReturnStatement", at, [synN("FalseKeyword", at)])])
+  const helperArrow = synN("ArrowFunction", at, [
+    param("value", "UnknownKeyword"),
+    param("maxDepth", "NumberKeyword"),
+    param("depth", "NumberKeyword"),
+    synN("BooleanKeyword", at),
+    gt,
+    helperBody,
+  ])
+  const helperStmt = synN("VariableStatement", at, [
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(helperName), helperArrow])]),
+  ])
+
+  const wrapperArrow = synN("ArrowFunction", at, [
+    param(rootParamName, "UnknownKeyword"),
+    param(maxDepthParamName, "NumberKeyword"),
+    synN("BooleanKeyword", at),
+    gt,
+    call(id(helperName), [id(rootParamName), id(maxDepthParamName), num("0")]),
+  ])
+  const wrapperStmt = synN("VariableStatement", at, [
+    synN("ExportKeyword", at),
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(fnName), wrapperArrow])]),
+  ])
+
+  return { helperStmt, wrapperStmt }
+}
+
 function extractStatement(
   statement: JNode,
   ctx: Ctx,
@@ -3057,6 +3462,19 @@ function extractStatement(
         const retNode = gtIndex >= 1 ? arrowKids[gtIndex - 1] : undefined
         if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
         const bodyNode = arrowKids[gtIndex + 1]
+        // CCR-EL-082 (SUB-R-193): before attempting the ordinary body
+        // lowering below (which would fail with a plain E033 on this
+        // idiom's own `WhileStatement`), try resynthesizing real qadi's
+        // iterative-stack `exceedsJsonDepth` idiom as the already-proven
+        // recursive form — see `iterativeJsonDepthWalk`'s own doc comment.
+        if (bodyNode !== undefined && rawParams.length === 2) {
+          const walk = iterativeJsonDepthWalk(name, rawParams[0].name, rawParams[1].name, bodyNode, statement, ctx)
+          if (walk !== undefined) {
+            extractStatement(walk.helperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+            extractStatement(walk.wrapperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+            return
+          }
+        }
         // SUB-R-160: upgrade `Unknown`-typed params the body actually
         // narrows (typeof/Array.isArray/===null) to `Json` — see
         // detectJsonNarrowedParams's own doc comment for the rationale.
