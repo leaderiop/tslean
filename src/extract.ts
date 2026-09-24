@@ -100,10 +100,14 @@ interface Ctx {
    * `jsonTagCheck` guard (`Array.isArray(v)`, `typeof v === "string"`, …)
    * has just narrowed that identifier to, scoped to the guard's own
    * then-branch — qadi's own `lengthOf`/`containsValue` idiom (Matcher.ts):
-   * `if (Array.isArray(value)) return value.length;`. Overwritten (never
-   * pushed/popped) immediately before each such branch lowers, since real
-   * qadi's own guards are sequential siblings, never nested — reads of the
-   * narrowed identifier lower to `jsonUnwrap` (a total, default-on-mismatch
+   * `if (Array.isArray(value)) return value.length;`. Save/restored (a
+   * plain local variable holding the pre-`if` snapshot, CCR-EL-065) around
+   * each `if`'s own condition + then-branch + else-branch, so a NESTED `if`
+   * (qadi's own `getByPath` curated-reformulation idiom: an inner
+   * `Object.hasOwn` guard inside an outer `obj`-tag guard) still sees the
+   * enclosing narrowing, while a SIBLING `if` at the same level never
+   * inherits one it didn't itself establish — reads of the narrowed
+   * identifier lower to `jsonUnwrap` (a total, default-on-mismatch
    * projection to the tag's own Lean payload type) instead of a bare `var`. */
   jsonNarrowed: Record<string, JsonTag>
 }
@@ -464,6 +468,43 @@ function detectJsonPassthroughParams(bodyNode: JNode, paramNames: ReadonlySet<st
   return found
 }
 
+/** SUB-R-171 (CCR-EL-065): whether `bodyNode` contains a direct
+ * self-recursive call to `fnName` anywhere — a bare structural check (any
+ * `CallExpression` whose callee `Identifier` is exactly `fnName`), used
+ * ONLY to gate the return-type upgrade below, narrowly, to a function that
+ * is DEMONSTRABLY self-recursive (never a plain non-recursive helper). */
+function bodyIsSelfRecursive(bodyNode: JNode, fnName: string): boolean {
+  function walk(n: JNode): boolean {
+    if (n.kind === "CallExpression") {
+      const callee = kids(n)[0]
+      if (callee?.kind === "Identifier" && callee.text === fnName) return true
+    }
+    return kids(n).some(walk)
+  }
+  return walk(bodyNode)
+}
+
+/** SUB-R-171 addendum: whether `bodyNode` calls an ALREADY-extracted
+ * same-module function whose own return type is already `Json`/`Option
+ * Json` — `getByPath`'s own non-recursive wrapper around `getByPathAt`
+ * (CCR-EL-065). The same "verbatim passthrough into an already-established
+ * Json position" reasoning SUB-R-166 already applies to parameters,
+ * applied here to a call appearing anywhere in the body instead. */
+function bodyCallsJsonReturningFn(bodyNode: JNode, fns: ReadonlyArray<ElirFn>): boolean {
+  const isJson = (t: ElirType): boolean => (t.k === "opt" ? t.t : t).k === "name" && (t.k === "opt" ? t.t : t).name === "Json"
+  function walk(n: JNode): boolean {
+    if (n.kind === "CallExpression") {
+      const callee = kids(n)[0]
+      if (callee?.kind === "Identifier") {
+        const target = fns.find((f) => f.name === callee.text)
+        if (target !== undefined && isJson(target.ret)) return true
+      }
+    }
+    return kids(n).some(walk)
+  }
+  return walk(bodyNode)
+}
+
 /** Rewrites a parameter's `Unknown` type (bare or `Option`-wrapped) to
  * `Json` — SUB-R-160's other half, applied only to the names
  * `detectJsonNarrowedParams` found. */
@@ -786,6 +827,16 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             return { k: "jsonObjValues", fields: expr(args[0], ctx) }
           }
         }
+        // SUB-R-168: `Object.hasOwn(x, key)` — only recognized on a guard-
+        // narrowed "obj" identifier (qadi's own `getByPath` curated-
+        // reformulation idiom) — an un-narrowed receiver still refuses
+        // (E020) rather than guessing.
+        if (receiverNode?.kind === "Identifier" && receiverNode.text === "Object" && methodName === "hasOwn" && args.length === 2) {
+          const argName = args[0]?.kind === "Identifier" ? args[0].text : undefined
+          if (argName !== undefined && ctx.jsonNarrowed[argName] === "obj") {
+            return { k: "jsonObjHasOwn", fields: expr(args[0], ctx), key: expr(args[1], ctx) }
+          }
+        }
         // SUB-R-136: `.has(x)` on a const tracked as `new Set(...)` (SUB-R-135).
         if (
           receiverNode?.kind === "Identifier" &&
@@ -896,7 +947,31 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       if (isLastIndex && obj !== undefined) {
         return { k: "lastD", list: expr(obj, ctx) }
       }
-      fail(ctx, node, "E026", `array indexing is only supported as "arr[arr.length - 1]" (SUB-R-145) — got ${slice()}`)
+      // SUB-R-169: `x[key]` — a dynamic key lookup, only recognized on a
+      // guard-narrowed "obj" identifier (qadi's own `getByPath` curated-
+      // reformulation idiom) — `key` may be ANY expression (not just the
+      // `arr.length-1` shape above), since a `Json.obj`'s payload is keyed
+      // by string, not by position.
+      if (obj !== undefined && idx !== undefined) {
+        const objName = obj.kind === "Identifier" ? obj.text : undefined
+        if (objName !== undefined && ctx.jsonNarrowed[objName] === "obj") {
+          return { k: "jsonObjGet", fields: expr(obj, ctx), key: expr(idx, ctx) }
+        }
+      }
+      // SUB-R-167: `arr[i]` where `i` is a bare identifier (never a numeric
+      // literal — `xs[0]` still refuses below, E026-element-access.ts's own
+      // negative-corpus witness) — qadi's own `getByPath` curated-
+      // reformulation idiom (`parts[i]`, `parts : ReadonlyArray<string>`).
+      // Lowers to `List.getD` with a `""` default (never reached at runtime
+      // given the caller's own bounds guard, but still total by
+      // construction) — matching `lastD`'s own established String-only
+      // default; the same real-compiler gate `lastD` already relies on
+      // catches a non-`String` list here too, so no extra scoping check is
+      // done at extraction time.
+      if (obj !== undefined && idx !== undefined && idx.kind === "Identifier") {
+        return { k: "listGetD", list: expr(obj, ctx), idx: expr(idx, ctx) }
+      }
+      fail(ctx, node, "E026", `array indexing is only supported as "arr[arr.length - 1]" (SUB-R-145), "x[key]" on a guard-narrowed "obj" (SUB-R-169), or "arr[i]" on a String list (SUB-R-167) — got ${slice()}`)
     }
     case "NewExpression": {
       // SUB-R-135: `new Set(arr)` is the dialect's only recognized `new`.
@@ -1024,6 +1099,11 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       const inner = expr(lastChild(node), ctx)
       if (inner.k === "isSome") return { k: "isNone", opt: inner.opt }
       if (inner.k === "isNone") return { k: "isSome", opt: inner.opt }
+      // CCR-EL-065: `!Object.hasOwn(...)` — a general Bool negation, not an
+      // undefined-narrowing one. Narrowly gated to the one Bool-returning
+      // node kind this shape actually needs, not every ElirExpr kind, to
+      // keep this fallback from silently accepting something unintended.
+      if (inner.k === "jsonObjHasOwn") return { k: "boolNot", v: inner }
       fail(ctx, node, "E025", 'unary "!" is supported only on undefined-narrowing conditions')
     }
     case "ConditionalExpression": {
@@ -1206,12 +1286,20 @@ function stmts(
       if (condNode === undefined || thenNode === undefined || (thenNode.kind !== "Block" && !thenIsBareReturn)) {
         fail(ctx, node, "E031", "if branches must be blocks")
       }
-      // SUB-R-162: clear BEFORE the condition itself lowers — a stale
-      // narrowing left over from an earlier, unrelated `if` in this same
-      // function (qadi's own sequential-sibling-guards idiom, `lengthOf`'s
-      // `if (Array.isArray(value)) …; if (typeof value === "string") …`)
-      // must never leak into a later guard's own condition check.
-      ctx.jsonNarrowed = {}
+      // SUB-R-162: save the ENCLOSING scope's narrowing (never blanket-
+      // cleared) — restored verbatim once this `if` (condition, then-branch
+      // AND else-branch) is fully processed. A NESTED `if` (qadi's own
+      // `getByPath` curated-reformulation idiom: an inner `Object.hasOwn`
+      // guard inside an outer `obj`-tag guard) needs the outer narrowing
+      // still visible while lowering its OWN condition and body — restoring
+      // to a blanket `{}` instead of the saved value would lose it. A
+      // SIBLING `if` at the same level sees `savedNarrowed` exactly as
+      // before (qadi's own sequential-sibling-guards idiom, `lengthOf`'s
+      // `if (Array.isArray(value)) …; if (typeof value === "string") …`
+      // — for a top-level `if`, `savedNarrowed` is `{}` either way, so this
+      // generalization changes nothing for that case).
+      const savedNarrowed = ctx.jsonNarrowed
+      ctx.jsonNarrowed = { ...savedNarrowed }
       const cRaw = condOf(condNode, ctx)
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
@@ -1220,11 +1308,12 @@ function stmts(
       // SUB-R-162: every single-tag jsonTagCheck narrowing found across the
       // condition (an `&&`-chain may narrow several DIFFERENT identifiers
       // independently, qadi's own `containsValue` idiom) applies to the
-      // THEN branch only — set right before, cleared right after, never
-      // leaked into elseStmts/trailing.
+      // THEN branch, layered on top of whatever the enclosing scope already
+      // narrowed — restored to `savedNarrowed` (not leaked sideways) once
+      // this `if` is done.
       for (const { name, tag } of collectJsonNarrowings(condNode, ctx)) ctx.jsonNarrowed[name] = tag
       const thenStmts = stmts(thenNodes, branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
-      ctx.jsonNarrowed = {}
+      ctx.jsonNarrowed = savedNarrowed
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -1854,7 +1943,26 @@ function extractStatement(
           if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
         }
         const body = bodyOf(bodyNode, ctx)
-        const retType = typeOf(retNode, ctx)
+        // SUB-R-171 (CCR-EL-065): a SELF-RECURSIVE function whose own first
+        // param is Json-typed (narrowed above) and whose declared return
+        // type is `Unknown`/`Option Unknown` also upgrades its return type
+        // to `Json`/`Option Json` — qadi's own `getByPath` curated-
+        // reformulation idiom (`getByPathAt`'s recursive calls, and its
+        // `current`/lookup-result return values, are genuinely `Json`, not
+        // opaque `Unknown`). Gated to self-recursion specifically so this
+        // never touches a plain, non-recursive `Unknown`-returning helper —
+        // a materially narrower trigger than CCR-EL-062's reverted
+        // "upgrade Unknown return type to Json" heuristic, which had no
+        // such gate at all.
+        const rawRetType = typeOf(retNode, ctx)
+        const rawRetInner = rawRetType.k === "opt" ? rawRetType.t : rawRetType
+        const retType =
+          rawRetInner.k === "name" && rawRetInner.name === "Unknown" &&
+          params[0] !== undefined && (params[0].type.k === "opt" ? params[0].type.t : params[0].type).k === "name" &&
+          (params[0].type.k === "opt" ? params[0].type.t : params[0].type).name === "Json" &&
+          (bodyIsSelfRecursive(bodyNode, name) || bodyCallsJsonReturningFn(bodyNode, fns))
+            ? jsonRetype(rawRetType)
+            : rawRetType
         if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
           // svc-0: the Ports E parameter is the function's own error type
           // (CCR-EL-043) — a ports consumer without an E channel has no E to

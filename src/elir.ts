@@ -187,6 +187,25 @@ export type ElirExpr =
    * membership proof is taken against `fields` directly, before any key is
    * dropped, so it stays available to the termination proof). */
   | { k: "jsonObjSomeAttach"; fields: ElirExpr; param: string; pred: ElirExpr }
+  /** SUB-R-169: `x[key]` on a guard-narrowed `obj`-tag identifier — qadi's
+   * own `getByPath` curated-reformulation idiom. `fields` is already the
+   * `jsonUnwrap`'d `List (String × Json)` payload; a dynamic key lookup,
+   * defaulting to `Json.null` on a miss (never reached at runtime given
+   * the caller's own `Object.hasOwn` guard, but still total). */
+  | { k: "jsonObjGet"; fields: ElirExpr; key: ElirExpr }
+  /** SUB-R-168: `Object.hasOwn(x, key)` on a guard-narrowed `obj`-tag
+   * identifier — the same idiom's existence check. */
+  | { k: "jsonObjHasOwn"; fields: ElirExpr; key: ElirExpr }
+  /** SUB-R-167: `arr[i]` — general (non-`arr.length-1`) indexing, a `""`
+   * default (never reached at runtime given the caller's own bounds
+   * guard) — the same String-only default convention `lastD` (SUB-R-145)
+   * already established. */
+  | { k: "listGetD"; list: ElirExpr; idx: ElirExpr }
+  /** General `!x` on a Bool-valued `x` that isn't an undefined-narrowing
+   * negation or a `jsonTagCheck`-recognized negation (both handled first,
+   * more specifically) — qadi's own `!Object.hasOwn(...)` idiom
+   * (CCR-EL-065, `getByPath`'s curated reformulation). Lean's own `!`. */
+  | { k: "boolNot"; v: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

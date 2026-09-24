@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **156/554 = 28.2%** |
+| Declarations | 100% extract | **157/554 = 28.3%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **359** |
+| Refused (has a diagnostic code) | — | **358** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
@@ -44,6 +44,20 @@ claims to be. `getByPath` (Matcher.ts, genuinely exported) remains the one
 still-open item — needs recursion over a plain `List<string>` parameter
 (head/tail decomposition), a different, still-unbuilt shape from either
 this round's Json-self-recursion or CCR-EL-055/059's interface-field one.
+
+**CCR-EL-065 (`getByPath`, closing the JSON-domain round)**: landed via a
+SIMPLER template than the head/tail decomposition speculated above — a
+bounded-index recursion (`i` incrementing toward `parts.length`, a plain
+Nat measure) instead, avoiding the need for list destructuring entirely.
+New: general `arr[i]` indexing, `Object.hasOwn`/dynamic `obj`-key lookup,
+and a return-type passthrough upgrade (the SUB-R-166 param rule's mirror).
+`getByPath` IS exported in real qadi, so this is the round's first TRUE
+differential test (18 cases, including real qadi's own documented
+`__proto__`/`hasOwnProperty` edge cases) — all agree. Real qadi extraction:
+156/554 -> 157/554 (28.4%). With this, the six functions CCR-EL-062 opened
+(`isPlainObject`, `isObject`, `lengthOf`, `containsValue`,
+`exceedsJsonDepth`, `getByPath`) all extract and prove — nothing from this
+round left silently deferred.
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say

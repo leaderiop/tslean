@@ -157,7 +157,8 @@ function typeUsesJson(t: ElirType): boolean {
 }
 
 function exprHasJsonTag(e: ElirExpr): boolean {
-  if (e.k === "jsonTagIs" || e.k === "jsonUnwrap" || e.k === "jsonListContains" || e.k === "jsonObjValues" || e.k === "jsonObjSomeAttach") return true
+  if (e.k === "jsonTagIs" || e.k === "jsonUnwrap" || e.k === "jsonListContains" || e.k === "jsonObjValues" || e.k === "jsonObjSomeAttach" || e.k === "jsonObjGet" || e.k === "jsonObjHasOwn") return true
+  if (e.k === "boolNot") return exprHasJsonTag(e.v)
   switch (e.k) {
     case "prop": return exprHasJsonTag(e.obj)
     case "call": return e.args.some(exprHasJsonTag)
@@ -347,6 +348,14 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${atomic(emitExpr(e.fields, sv))}.map (fun (p : String × Json) => p.2))`
     case "jsonObjSomeAttach":
       return `(${emitExpr(e.fields, sv)}).attach.any (fun p => ${emitExpr(e.pred, { ...sv, [e.param]: "p.1.2" })})`
+    case "jsonObjGet":
+      return `((${atomic(emitExpr(e.fields, sv))}).lookup ${atomic(emitExpr(e.key, sv))}).getD Json.null`
+    case "jsonObjHasOwn":
+      return `(${atomic(emitExpr(e.fields, sv))}).lookup ${atomic(emitExpr(e.key, sv))} |>.isSome`
+    case "listGetD":
+      return `(${atomic(emitExpr(e.list, sv))}).getD ${atomic(emitExpr(e.idx, sv))} ""`
+    case "boolNot":
+      return `!${atomic(emitExpr(e.v, sv))}`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -928,6 +937,76 @@ function rewriteJsonRecAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string): {
   return { body, rewroteAny }
 }
 
+/** CCR-EL-065: a bounded-index self-recursion — `getByPath`'s curated-
+ * reformulation shape: a base-case guard `if (i >= x.length) return …`
+ * (`x` unrelated to the recursion target itself — `current`/`Json` CHANGES
+ * to an unrelated child value each call, never shrinks, so CCR-EL-064's
+ * `arr`/`obj` fan-out termination doesn't apply here), with a recursive
+ * call incrementing `i` by exactly 1 somewhere in the body. Detected
+ * structurally from the ALREADY-EXTRACTED `ElirFn` (not the raw AST): the
+ * base case is is always `fn.body[0]`, a `binop ">="` between a bare `var`
+ * and a `len` of another bare `var`. */
+function detectBoundedIndexRecursion(fn: ElirFn): { idx: string; bound: string } | undefined {
+  const first = fn.body[0]
+  if (first === undefined || first.k !== "if") return undefined
+  const cond = first.branches[0]?.cond
+  if (cond === undefined || cond.k !== "binop" || cond.op !== ">=") return undefined
+  if (cond.l.k !== "var" || cond.r.k !== "len" || cond.r.list.k !== "var") return undefined
+  const idx = cond.l.name
+  const bound = cond.r.list.name
+  let found = false
+  function walkExpr(e: ElirExpr): void {
+    if (e.k === "call" && e.fn === fn.name) {
+      for (const a of e.args) {
+        if (a.k === "binop" && a.op === "+" && a.l.k === "var" && a.l.name === idx && a.r.k === "num" && a.r.v === 1) found = true
+      }
+    }
+    switch (e.k) {
+      case "call": case "portCall": for (const a of e.args) walkExpr(a); break
+      case "prop": walkExpr(e.obj); break
+      case "find": case "filter": case "every": case "some": walkExpr(e.list); walkExpr(e.pred); break
+      case "map": walkExpr(e.list); walkExpr(e.body); break
+      case "binop": walkExpr(e.l); walkExpr(e.r); break
+      case "ternary": walkExpr(e.cond); walkExpr(e.then); walkExpr(e.else); break
+      case "jsonTagIs": walkExpr(e.v); break
+      case "jsonUnwrap": walkExpr(e.v); break
+      case "jsonObjGet": case "jsonObjHasOwn": walkExpr(e.fields); walkExpr(e.key); break
+      case "boolNot": walkExpr(e.v); break
+      default: break
+    }
+  }
+  function walkStmt(s: ElirStmt): void {
+    switch (s.k) {
+      case "let": walkExpr(s.init); break
+      case "return": walkExpr(s.expr); break
+      case "if":
+        for (const b of s.branches) { walkExpr(b.cond); for (const x of b.stmts) walkStmt(x) }
+        for (const x of s.elseStmts) walkStmt(x)
+        break
+    }
+  }
+  for (const s of fn.body) walkStmt(s)
+  return found ? { idx, bound } : undefined
+}
+
+/** Emits the bounded-index recursion template (CCR-EL-065): the counter
+ * `idx` strictly increases toward `bound.length`, so `bound.length - idx`
+ * is a plain Nat well-founded measure — no `List`/`sizeOf`/`.attach`
+ * reasoning at all, since neither the recursion TARGET value (which
+ * changes to an unrelated child each call) nor `bound` itself needs to
+ * shrink. Verified against the real compiler: after `simp_wf`, the goal is
+ * pure Nat arithmetic the guard hypothesis already pins down. */
+function emitBoundedIndexRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, res: boolean, idx: string, bound: string): string[] {
+  const name = leanId(fn.name)
+  const paramList = fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")
+  return [
+    `def ${name} ${paramList} : ${emitType(fn.ret, aliases)} :=`,
+    `  ${emitStmts(fn.body, {}, 0, res)}`,
+    `termination_by ${leanId(bound)}.length - ${leanId(idx)}`,
+    `decreasing_by all_goals (simp_wf; omega)`,
+  ]
+}
+
 /** Self-recursive fn directly over the `Json` domain (CCR-EL-064) — the
  * `exceedsJsonDepth` curated-reformulation shape: fan-out via `.some()`
  * over a guard-narrowed `arr`'s elements or an `obj`'s field values,
@@ -1231,12 +1310,15 @@ export function emitModule(m: ElirModule): string {
     }
     if (recursive && fn.params.length > 0) {
       const listRec = detectListRecursion(fn, m)
+      const boundedIdx = detectBoundedIndexRecursion(fn)
       const decl =
         listRec !== undefined
           ? emitListRecursiveDef(fn, aliases, res, listRec.iface, listRec.recField)
-          : detectJsonSelfRecursion(fn)
-            ? emitJsonRecursiveDef(fn, aliases, res)
-            : emitRecursiveDef(fn, m, aliases, res)
+          : boundedIdx !== undefined
+            ? emitBoundedIndexRecursiveDef(fn, aliases, res, boundedIdx.idx, boundedIdx.bound)
+            : detectJsonSelfRecursion(fn)
+              ? emitJsonRecursiveDef(fn, aliases, res)
+              : emitRecursiveDef(fn, m, aliases, res)
       for (const line of decl) out.push(line)
       out.push("")
       continue

@@ -89,6 +89,10 @@ document is the format specification for `elir/0`; the type unions in
 | `strContains` | `str.includes(x)` on an identifier guard-narrowed to `str` (SUB-R-163, CCR-EL-063) | `needle = "" \|\| (str.splitOn needle).length > 1` — `splitOn` alone disagrees with JS's `"x".includes("")` on the empty-needle case |
 | `jsonObjValues` | `Object.values(x)` on an identifier guard-narrowed to `obj` (SUB-R-165, CCR-EL-064) | the `obj`'s own `List (String × Json)` payload with the keys dropped (`.map (fun p => p.2)`) |
 | `jsonObjSomeAttach` | emitter-internal rewrite of a direct-recursive `.some()` over `jsonObjValues` (CCR-EL-064), never produced from source directly | `fields.attach.any (fun p => …)` — the `.2`-values map is bypassed so the membership proof survives from `fields` itself into the termination proof, mirroring `someAttach`'s own rationale (CCR-EL-059) one level deeper (`p.1.2`, not `p.1`) |
+| `jsonObjGet` | `x[key]` on an identifier guard-narrowed to `obj` (SUB-R-169, CCR-EL-065) | `(fields.lookup key).getD Json.null` — a dynamic key lookup, never-reached default on a miss (the caller already guarded with `Object.hasOwn`) |
+| `jsonObjHasOwn` | `Object.hasOwn(x, key)` on an identifier guard-narrowed to `obj` (SUB-R-168, CCR-EL-065) | `(fields.lookup key).isSome` |
+| `listGetD` | `arr[i]` — general indexing, any index expression (SUB-R-167, CCR-EL-065) | `List.getD arr i ""` — the same String-only default convention `lastD` (SUB-R-145) already established |
+| `boolNot` | a general `!x` on a Bool `x` that isn't an undefined-narrowing or `jsonTagCheck` negation (CCR-EL-065, qadi's own `!Object.hasOwn(...)` idiom) | Lean's own `!` |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
 | `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |
