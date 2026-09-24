@@ -1,0 +1,76 @@
+{
+  "reportVersion": "el-report/0",
+  "generatedAt": "2026-09-24T08:32:55.865Z",
+  "verifiedProperty": {
+    "summary": "PaymentIdempotency — first proof obligation (REQ-EL-001, BDD-S03-class)",
+    "proofDoc": "# PaymentIdempotency — first proof obligation (REQ-EL-001, BDD-S03-class)\n\nHand-authored proof over the GENERATED model in `proof/EL/Generated/PaymentService.lean`.\nThe checked unit is the concatenation (Generated ++ this file) — see `effect-lean check`.\nStatement shape follows artifact 04 §6's `one_charge_per_id`: a stored receipt is\nreturned with zero additional charges, for every state and id (universality is the\npoint — this is the machine-checked form of BDD-S02's three example rows)."
+  },
+  "model": {
+    "namespace": "EL.PaymentService",
+    "irVersion": "elir/0",
+    "elirSha256": "66e97a9fe0bb96dd8c50feb9c1d755e541e86704c893de0efeb160b141f76532",
+    "leanSha256": "f42f0d97cd60360111cf77163847db8a7d0853a49fc911df2e6338d483c8b403"
+  },
+  "toolchain": {
+    "node": "v22.22.0",
+    "typescript": "Version 7.0.2+effect-tsgo.0.45.0",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "go": "go version go1.27.1 darwin/arm64",
+    "effect": "4.0.0-rc.117"
+  },
+  "revision": {
+    "commit": "d8580fb",
+    "dirty": true
+  },
+  "invariants": [
+    {
+      "name": "no_additional_charge_on_stored_key",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:13"
+    },
+    {
+      "name": "no_additional_charge_on_stored",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentIdempotency.lean:21"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "PAY-A1",
+      "statement": "Gateway charge records are append-only within a workflow run",
+      "source": "corpus docstring (fixtures/apps/payment-service.ts)"
+    },
+    {
+      "id": "PAY-A2",
+      "statement": "Receipts are keyed uniquely by the stored request key in the world model",
+      "source": "corpus model (initialPaymentState)"
+    }
+  ],
+  "externalContracts": [
+    {
+      "name": "payment-gateway",
+      "version": "1.1",
+      "path": "Contracts/payment-gateway.json"
+    }
+  ],
+  "excludedBehavior": {
+    "reference": "MOD-EL-002 R-3 (deferred constructs) + R-2 (typed rejections E011–E050)",
+    "deferred": [
+      "Promise/async beyond the erased gen",
+      "Map/Set",
+      "loops",
+      "closures capturing mutable state",
+      "suspension/fibers/services/Layer",
+      "side effects (I/O)",
+      "non-Nat arithmetic",
+      "classes with state",
+      "undefined-narrowing on property subjects (E045)"
+    ]
+  }
+}

@@ -72,13 +72,6 @@
             "k": "str",
             "v": "Deny"
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
         }
       ]
     },
@@ -195,15 +188,9 @@
             "k": "str",
             "v": "Unknown"
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Unknown"
-          }
         }
       ]
     }
-  ]
+  ],
+  "services": []
 }

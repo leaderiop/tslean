@@ -110,6 +110,7 @@
       "proofSpan": "proof/Proof/LedgerAccounting.lean:194"
     }
   ],
+  "contracts": [],
   "status": "PROVEN",
   "gate": "pass",
   "diagnostics": []

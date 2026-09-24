@@ -1,0 +1,66 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/evaluator-kernels.ts",
+  "generatedNamespace": "EL.EvaluatorKernels",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/EvaluatorKernels.lean",
+  "invariants": [
+    {
+      "name": "unwired_denies_both_polarities",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:26"
+    },
+    {
+      "name": "naive_inversion_grants_unwired",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:34"
+    },
+    {
+      "name": "allOf_stops_at_first_false",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:41"
+    },
+    {
+      "name": "anyOf_stops_at_first_true",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:46"
+    },
+    {
+      "name": "allOf_anyOf_agree",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:52"
+    },
+    {
+      "name": "error_codes_injective",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/EvaluatorKernels.lean:58"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

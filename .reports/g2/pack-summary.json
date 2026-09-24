@@ -1,63 +1,330 @@
 {
-  "generatedAt": "2026-09-23T18:24:35.832Z",
-  "legs": {
-    "payment": {
-      "gate": "pass",
-      "theorems": 2,
-      "allProven": true,
-      "sorryFree": true,
-      "report": ".reports/dpg1/el-check-payment.json"
+  "generatedAt": "2026-09-24T08:32:44.978Z",
+  "criteria": {
+    "extraction_success": {
+      "threshold": "≥90% supported subset",
+      "output": "extraction-dashboard: positive 17/17, negative 19/19 — 0 misfires",
+      "ok": true
     },
-    "ledger-transfer": {
-      "gate": "pass",
-      "theorems": 6,
-      "allProven": true,
-      "sorryFree": true,
-      "report": ".reports/dpg1/el-check-ledger-transfer.json"
+    "proof_completion": {
+      "threshold": "≥90% selected pilot invariants",
+      "legs": {
+        "payment": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 2,
+          "proven": 2
+        },
+        "ledger-transfer": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
+        },
+        "authorization": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 3,
+          "proven": 3
+        },
+        "ledger-accounting": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 12,
+          "proven": 12
+        },
+        "label-lattice": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 27,
+          "proven": 27
+        },
+        "decisions-fail-closed": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
+        },
+        "combining-algorithms": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
+        },
+        "evaluator-kernels": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
+        },
+        "decision-fold": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 18,
+          "proven": 18
+        },
+        "predicate-agreement": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 12,
+          "proven": 12
+        },
+        "service-port": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 5,
+          "proven": 5
+        },
+        "payment-port": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
+        }
+      },
+      "rate": 1
     },
-    "authorization": {
-      "gate": "pass",
-      "theorems": 3,
-      "allProven": true,
-      "sorryFree": true,
-      "report": ".reports/dpg1/el-check-authorization.json"
+    "determinism": {
+      "maps": "check-source-maps: 5 maps byte-identical, all proofSpans resolve",
+      "mapsOk": true,
+      "goldenLean": [
+        {
+          "stem": "authorization-service",
+          "identical": true
+        },
+        {
+          "stem": "combining-algorithms",
+          "identical": true
+        },
+        {
+          "stem": "decision-fold",
+          "identical": true
+        },
+        {
+          "stem": "decisions-fail-closed",
+          "identical": true
+        },
+        {
+          "stem": "evaluator-kernels",
+          "identical": true
+        },
+        {
+          "stem": "label-lattice",
+          "identical": true
+        },
+        {
+          "stem": "ledger-service",
+          "identical": true
+        },
+        {
+          "stem": "payment-port",
+          "identical": true
+        },
+        {
+          "stem": "payment-service",
+          "identical": true
+        },
+        {
+          "stem": "policy-trees",
+          "identical": true
+        },
+        {
+          "stem": "predicate-agreement",
+          "identical": true
+        },
+        {
+          "stem": "service-port",
+          "identical": true
+        }
+      ],
+      "allIdentical": true
     },
-    "ledger-accounting": {
-      "gate": "pass",
-      "theorems": 12,
-      "allProven": true,
-      "sorryFree": true,
-      "report": ".reports/dpg1/el-check-ledger-accounting.json"
+    "diagnostics": {
+      "sample": [
+        "55:28: error: Tactic `rfl` failed: Expected the goal to be a binary relation  [g2-diag-BEjv46/Broken.lean:1 | at: theorem bogus : False := by rfl]"
+      ],
+      "remapped": true
+    },
+    "ci": {
+      "workflow": ".github/workflows/check.yml",
+      "sha256": "d348502dc2b7a74e",
+      "triggers": [
+        "push:main",
+        "pull_request"
+      ]
+    },
+    "leanPinned": {
+      "toolchain": "leanprover/lean4:4.34.0"
+    },
+    "externalContracts": {
+      "legs": {
+        "payment-port.ts": {
+          "ok": true,
+          "report": {
+            "reportVersion": "el-contract/0",
+            "fixture": "fixtures/apps/payment-port.ts",
+            "ports": [
+              {
+                "name": "payment-gateway",
+                "version": "1.1",
+                "artifact": "Contracts/payment-gateway.json",
+                "tag": "Gateway",
+                "iface": "GatewayService",
+                "ops": [
+                  {
+                    "op": "charge",
+                    "arity": 2,
+                    "contracted": true
+                  }
+                ],
+                "witnesses": [
+                  {
+                    "clause": "a successful charge is counted exactly once (PRD §27, ghost-log form per CCR-EL-044)",
+                    "theorem": "stubGateway_spec",
+                    "proof": "proof/Proof/PaymentPort.lean",
+                    "present": true
+                  }
+                ],
+                "reviewed": {
+                  "by": "Mohammad Al Mechkor",
+                  "role": "client stakeholder / product risk owner",
+                  "date": "2026-09-24"
+                },
+                "linked": true
+              }
+            ],
+            "gate": "pass",
+            "diagnostics": []
+          }
+        },
+        "service-port.ts": {
+          "ok": true,
+          "report": {
+            "reportVersion": "el-contract/0",
+            "fixture": "fixtures/apps/service-port.ts",
+            "ports": [
+              {
+                "name": "database-port",
+                "version": "1.0",
+                "artifact": "Contracts/database-port.json",
+                "tag": "Database",
+                "iface": "DatabaseService",
+                "ops": [
+                  {
+                    "op": "findUser",
+                    "arity": 1,
+                    "contracted": true
+                  }
+                ],
+                "witnesses": [
+                  {
+                    "clause": "findUser's ok-payload answers the requested id",
+                    "theorem": "stubDatabase_spec",
+                    "proof": "proof/Proof/ServicePort.lean",
+                    "present": true
+                  }
+                ],
+                "reviewed": {
+                  "by": "Mohammad Al Mechkor",
+                  "role": "client stakeholder / product risk owner",
+                  "date": "2026-09-24"
+                },
+                "linked": true
+              },
+              {
+                "name": "audit-port",
+                "version": "1.0",
+                "artifact": "Contracts/audit-port.json",
+                "tag": "Audit",
+                "iface": "AuditService",
+                "ops": [
+                  {
+                    "op": "record",
+                    "arity": 1,
+                    "contracted": true
+                  }
+                ],
+                "witnesses": [],
+                "reviewed": {
+                  "by": "Mohammad Al Mechkor",
+                  "role": "client stakeholder / product risk owner",
+                  "date": "2026-09-24"
+                },
+                "linked": true
+              }
+            ],
+            "gate": "pass",
+            "diagnostics": []
+          }
+        },
+        "payment-service.ts": {
+          "ok": true,
+          "report": {
+            "reportVersion": "el-contract/0",
+            "fixture": "fixtures/apps/payment-service.ts",
+            "ports": [
+              {
+                "name": "payment-gateway",
+                "version": "1.1",
+                "artifact": "Contracts/payment-gateway.json",
+                "tag": "Gateway",
+                "iface": "GatewayService",
+                "ops": [],
+                "witnesses": [],
+                "reviewed": {
+                  "by": "Mohammad Al Mechkor",
+                  "role": "client stakeholder / product risk owner",
+                  "date": "2026-09-24"
+                },
+                "linked": false
+              }
+            ],
+            "gate": "pass",
+            "diagnostics": []
+          }
+        }
+      },
+      "citations": "check-contracts: 3 contracts, citations resolve",
+      "citationsOk": true
+    },
+    "verificationReport": {
+      "ok": true,
+      "stderrTail": [
+        "wrote .reports/g2/report-sample",
+        ""
+      ]
+    },
+    "goldenAndNegativeSuites": {
+      "testsPassed": 49,
+      "skipped": 5,
+      "failed": 0,
+      "ok": true
+    },
+    "documentedLimitations": {
+      "source": "spec/subset/002-supported-subset-v1.md (R-3 deferred constructs)",
+      "witness": true
     }
   },
-  "determinism": {
-    "payment-service": {
-      "elirByteIdentical": true,
-      "leanByteIdentical": true
+  "kpis": {
+    "extraction": "extraction-dashboard: positive 17/17, negative 19/19 — 0 misfires",
+    "invariants": {
+      "declared": 109,
+      "proven": 109
     },
-    "ledger-service": {
-      "elirByteIdentical": true,
-      "leanByteIdentical": true
+    "tests": {
+      "testsPassed": 49,
+      "skipped": 5,
+      "failed": 0,
+      "ok": true
     },
-    "authorization-service": {
-      "elirByteIdentical": true,
-      "leanByteIdentical": true
-    }
+    "changeControl": {
+      "ccrsRegistered": 99
+    },
+    "gateWallSeconds": 0
   },
-  "goldens": {
-    "fixtures/golden/payment-service.elir.json": "05be93fbeb3626d6304b30672c80d3ed01c45f45d835413c7b9f489a7bfaae2d",
-    "fixtures/golden/payment-service.lean": "53e5c5279e81cb84edeee9120150f469024336c44dde984af0b63b3f251ab678",
-    "fixtures/golden/ledger-service.elir.json": "eac24b78179dc10db3ffd584409efb0bd4d19f73db64f602334c1bf18d7b5c17",
-    "fixtures/golden/ledger-service.lean": "ec20012b6757b004acd1c8aaf79d47ff361a07382069ea2c12fcf71ff5bcaf3f",
-    "fixtures/golden/authorization-service.elir.json": "4a01ababacc7b1e2ab14c24dae3684c78ab2b56e3990f1c9e64640843bc20f97",
-    "fixtures/golden/authorization-service.lean": "edc3a20184335073b9b9eb51480e03976a5326ccd6c6faa47e1a152635d63537"
-  },
-  "toolchain": {
-    "node": "v22.22.0",
-    "typescript": "Version 7.0.2+effect-tsgo.0.45.0",
-    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
-    "go": "go version go1.27.1 darwin/arm64",
-    "effect": "4.0.0-rc.117",
-    "leanToolchainPin": "leanprover/lean4:4.34.0"
+  "inventory": {
+    "proofLegs": 12,
+    "contractArtifacts": 3,
+    "rosterPersonas": 100
   }
 }

@@ -258,71 +258,6 @@
             "k": "str",
             "v": "Deny"
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
-        },
-        {
-          "k": "let",
-          "name": "permitted",
-          "init": {
-            "k": "find",
-            "list": {
-              "k": "var",
-              "name": "rules"
-            },
-            "param": "r",
-            "pred": {
-              "k": "prop",
-              "obj": {
-                "k": "var",
-                "name": "r"
-              },
-              "name": "applies"
-            }
-          }
-        },
-        {
-          "k": "if",
-          "branches": [
-            {
-              "cond": {
-                "k": "isSome",
-                "opt": {
-                  "k": "var",
-                  "name": "permitted"
-                }
-              },
-              "stmts": [
-                {
-                  "k": "return",
-                  "expr": {
-                    "k": "str",
-                    "v": "Permit"
-                  }
-                }
-              ]
-            }
-          ],
-          "elseStmts": []
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
         }
       ]
     },
@@ -371,13 +306,6 @@
             }
           ],
           "elseStmts": []
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
         },
         {
           "k": "return",
@@ -434,5 +362,6 @@
         }
       ]
     }
-  ]
+  ],
+  "services": []
 }

@@ -1,0 +1,190 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/decision-fold.ts",
+  "generatedNamespace": "EL.DecisionFold",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/DecisionFold.lean",
+  "invariants": [
+    {
+      "name": "evalNode_none_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:20"
+    },
+    {
+      "name": "allOf_decides_conjunction",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:25"
+    },
+    {
+      "name": "anyOf_decides_disjunction",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:31"
+    },
+    {
+      "name": "allOf_denies_on_child_deny",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:38"
+    },
+    {
+      "name": "anyOf_grants_on_child_grant",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:45"
+    },
+    {
+      "name": "permission_leaf_denies_empty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:52"
+    },
+    {
+      "name": "permission_leaf_grants_held",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:57"
+    },
+    {
+      "name": "level_leaf_denies_absent",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:62"
+    },
+    {
+      "name": "level_leaf_boundary_grants",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:67"
+    },
+    {
+      "name": "evalNode_allOf_absent_left_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:74"
+    },
+    {
+      "name": "evalNode_allOf_absent_right_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:80"
+    },
+    {
+      "name": "evalNode_anyOf_absent_left_defers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:87"
+    },
+    {
+      "name": "evalNode_permission_monotone",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:97"
+    },
+    {
+      "name": "evalNode_role_monotone",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:134"
+    },
+    {
+      "name": "evalNode_allOf_commutes",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:181"
+    },
+    {
+      "name": "evalNode_anyOf_commutes",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:187"
+    },
+    {
+      "name": "evalNode_allOf_idempotent",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:194"
+    },
+    {
+      "name": "evalNode_level_monotone",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/DecisionFold.lean:204"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

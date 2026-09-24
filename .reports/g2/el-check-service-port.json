@@ -1,0 +1,61 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/service-port.ts",
+  "generatedNamespace": "EL.ServicePort",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/ServicePort.lean",
+  "invariants": [
+    {
+      "name": "activate_returns_requested_user",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/ServicePort.lean:17"
+    },
+    {
+      "name": "activate_stub_u1",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/ServicePort.lean:59"
+    },
+    {
+      "name": "activate_stub_u2_inactive",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ServicePort.lean:63"
+    },
+    {
+      "name": "activate_stub_unknown_inactive",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ServicePort.lean:67"
+    },
+    {
+      "name": "stubDatabase_spec",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/ServicePort.lean:73"
+    }
+  ],
+  "contracts": [
+    {
+      "name": "Database.Spec",
+      "witness": "stubDatabase_spec",
+      "witnessed": true
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

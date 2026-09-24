@@ -64,6 +64,7 @@
       "proofSpan": "proof/Proof/TransferSafety.lean:86"
     }
   ],
+  "contracts": [],
   "status": "PROVEN",
   "gate": "pass",
   "diagnostics": []

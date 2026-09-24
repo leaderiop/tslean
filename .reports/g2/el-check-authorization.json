@@ -30,6 +30,7 @@
       "proofSpan": "proof/Proof/AuthorizationSafety.lean:57"
     }
   ],
+  "contracts": [],
   "status": "PROVEN",
   "gate": "pass",
   "diagnostics": []

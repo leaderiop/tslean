@@ -1,0 +1,68 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/payment-port.ts",
+  "generatedNamespace": "EL.PaymentPort",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PaymentPort.lean",
+  "invariants": [
+    {
+      "name": "checkout_charge_bounds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:31"
+    },
+    {
+      "name": "checkout_decline_propagates",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:49"
+    },
+    {
+      "name": "checkout_receipt_backed",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:58"
+    },
+    {
+      "name": "stubGateway_spec",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:78"
+    },
+    {
+      "name": "checkout_declined_stub",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:87"
+    },
+    {
+      "name": "checkout_stub_charged",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PaymentPort.lean:93"
+    }
+  ],
+  "contracts": [
+    {
+      "name": "Gateway.Spec",
+      "witness": "stubGateway_spec",
+      "witnessed": true
+    }
+  ],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

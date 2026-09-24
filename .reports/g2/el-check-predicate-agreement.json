@@ -1,0 +1,109 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/predicate-agreement.ts",
+  "generatedNamespace": "EL.PredicateAgreement",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PredicateAgreement.lean",
+  "invariants": [
+    {
+      "name": "compile_leaf_agrees",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:24"
+    },
+    {
+      "name": "all2_agrees",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:32"
+    },
+    {
+      "name": "any2_agrees",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:43"
+    },
+    {
+      "name": "negate_agrees",
+      "status": "PROVEN",
+      "axioms": [],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:54"
+    },
+    {
+      "name": "all2_explains_every_node",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:72"
+    },
+    {
+      "name": "any2_explains_every_node",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:77"
+    },
+    {
+      "name": "negate_explains_every_node",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:82"
+    },
+    {
+      "name": "explanations_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:89"
+    },
+    {
+      "name": "explainCompare_frag_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:110"
+    },
+    {
+      "name": "explainAll2_fragments_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:114"
+    },
+    {
+      "name": "explainAny2_fragments_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:120"
+    },
+    {
+      "name": "explainNegate_fragments_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateAgreement.lean:126"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

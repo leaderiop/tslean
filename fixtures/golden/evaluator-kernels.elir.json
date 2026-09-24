@@ -195,13 +195,6 @@
             "k": "str",
             "v": "Deny"
           }
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
         }
       ]
     },
@@ -250,13 +243,6 @@
             }
           ],
           "elseStmts": []
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Deny"
-          }
         },
         {
           "k": "return",
@@ -326,13 +312,6 @@
             }
           ],
           "elseStmts": []
-        },
-        {
-          "k": "return",
-          "expr": {
-            "k": "str",
-            "v": "Permit"
-          }
         },
         {
           "k": "return",
@@ -497,5 +476,6 @@
         }
       ]
     }
-  ]
+  ],
+  "services": []
 }

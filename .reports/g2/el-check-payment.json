@@ -22,6 +22,7 @@
       "proofSpan": "proof/Proof/PaymentIdempotency.lean:21"
     }
   ],
+  "contracts": [],
   "status": "PROVEN",
   "gate": "pass",
   "diagnostics": []
