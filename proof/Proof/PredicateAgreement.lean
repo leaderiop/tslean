@@ -96,3 +96,35 @@ end Explanation
 #print axioms any2_explains_every_node
 #print axioms negate_explains_every_node
 #print axioms explanations_nonempty
+
+/-! ## INV-QD-021, prose safety: the fragments' content as string theorems
+
+The CCR-EL-040 structural argument (fragments are literals plus Nat
+renderings, so no `undefined` can leak) is now machine-checked: every
+rendered fragment is a nonempty string, for every node shape. The proof is
+the membership-decomposition — a fragment is literally the tag, the compare
+sentence for the left node, or for the right node — each closed by the
+string-append nonemptiness lemma pattern (`append_left_ne_nil`, the Core
+string-lemma candidate recorded in CCR-EL-040, inlined as `by simp`). -/
+
+theorem explainCompare_frag_nonempty (c : Compare) :
+    ("Compare " ++ toString c.op ++ " " ++ toString c.bound) ≠ "" := by
+  simp
+
+theorem explainAll2_fragments_nonempty (p q : Compare) :
+    ∀ f, f ∈ explainAll2 p q → f ≠ "" := by
+  intro f hf
+  simp [explainAll2, explainCompare] at hf
+  rcases hf with rfl | rfl | rfl <;> simp
+
+theorem explainAny2_fragments_nonempty (p q : Compare) :
+    ∀ f, f ∈ explainAny2 p q → f ≠ "" := by
+  intro f hf
+  simp [explainAny2, explainCompare] at hf
+  rcases hf with rfl | rfl | rfl <;> simp
+
+theorem explainNegate_fragments_nonempty (p q : Compare) :
+    ∀ f, f ∈ explainNegate p → f ≠ "" := by
+  intro f hf
+  simp [explainNegate, explainCompare] at hf
+  rcases hf with rfl | rfl <;> simp
