@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T11:45:38.133Z",
+  "generatedAt": "2026-09-24T12:13:36.858Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -71,7 +71,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "mous: AuthSubject = { id: makeSubjectId(\"anonymous\"), roles: new Set(), permissions: new Set(), attributes: {}, }; /** * A copy of the subje"
         },
         {
@@ -207,7 +207,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E025",
           "snippet": "tends Resource>( decision: Decision, data: A, ): Partial<A> => { if (!isAllowed(decision)) return {}; // A shallow copy, not `return data` —"
         },
         {
@@ -222,12 +222,12 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E033",
           "snippet": "ields => { if (a === undefined) return b; if (b === undefined) return a; // Paired with its own shape rather than parallel arrays walked by "
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": "export interface RenderTraceOptions { /** * Wraps a caller-supplied name — a label, a field, an obligation id —"
         },
         {
@@ -553,7 +553,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "cessDenied): AccessDeniedPublic => new AccessDeniedPublic({ subjectId: self.subjectId, policyTag: self.policyTag, reason: self.reason, }); /"
         },
         {
@@ -717,7 +717,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": "ined; if (Number.isNaN(depth) || depth <= 0) return 0; return Math.min(Math.trunc(depth), MAX_RELATIONSHIP_DEPTH); }; /** `HasRelationship`'"
         },
         {
@@ -737,7 +737,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": "umber, maxDepth: number, ): Effect.Effect<Trace, EvaluationError, WalkServices> => { if (depth > maxDepth) return Effect.fail(new PolicyTooD"
         },
         {
@@ -859,7 +859,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "export interface RenderOptions { /** Wraps a term"
         },
         {
@@ -897,8 +897,8 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 3,
-      "refused": 14,
+      "extracted": 4,
+      "refused": 13,
       "reexports": 0,
       "refusals": [
         {
@@ -923,11 +923,6 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
-          "snippet": "ecShape): Containment => { if (samePath(a.path, b.path)) { if (a.reach === b.reach) return \"Equal\"; // `reach` only ever holds one of two va"
-        },
-        {
-          "name": "VariableStatement",
           "code": "E043",
           "snippet": "ct.omit\"); /** True for a plain object — arrays excluded, a spec never indexes into one. */ const isPlainObject = (value: unknown): value is"
         },
@@ -938,7 +933,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "Array<string>>, ): ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> => { const groups = new Map<string, Array<ReadonlyArray<string>"
         },
         {
@@ -1278,7 +1273,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": "export const bindingObligations = ( self: ReadonlyArray<Obligation>, ): ReadonlyArray<Obligation> => self.filter((o) => !o.advisory"
         },
         {
@@ -1681,7 +1676,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "xpanded: boolean }> = [ { node: self, expanded: false }, ]; while (stack.length > 0) { const frame = stack.pop(); if (frame === undefined) b"
         }
       ]
@@ -1728,8 +1723,8 @@
     {
       "source": "Predicate.ts",
       "declared": 27,
-      "extracted": 5,
-      "refused": 22,
+      "extracted": 6,
+      "refused": 21,
       "reexports": 0,
       "refusals": [
         {
@@ -1746,11 +1741,6 @@
           "name": "VariableStatement",
           "code": "E033",
           "snippet": "t or = (predicates: ReadonlyArray<Predicate>): Predicate => { const kept: Array<Predicate> = []; for (const p of predicates) { if (p._tag =="
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E031",
-          "snippet": "t negate = (predicate: Predicate): Predicate => { if (predicate._tag === \"True\") return FALSE; if (predicate._tag === \"False\") return TRUE; "
         },
         {
           "name": "VariableStatement",
@@ -1814,7 +1804,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E026",
           "snippet": "er, maxDepth: number): boolean | TooDeep => { if (depth > maxDepth) return TOO_DEEP; const child = (p: Policy): boolean | TooDeep => restric"
         },
         {
@@ -1824,7 +1814,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": "hSubject, action: string | undefined, depth: number, maxDepth: number, ): Effect.Effect< Predicate, PolicyNotTranslatable | PredicateError, "
         },
         {
@@ -2042,8 +2032,8 @@
     {
       "source": "SecurityLabel.ts",
       "declared": 9,
-      "extracted": 3,
-      "refused": 6,
+      "extracted": 7,
+      "refused": 2,
       "reexports": 0,
       "refusals": [
         {
@@ -2055,26 +2045,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "curityLabel: (value: unknown) => value is SecurityLabel = Schema.is(SecurityLabelSchema); const covers = ( wider: ReadonlyArray<string>, nar"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E031",
-          "snippet": "wider: ReadonlyArray<string>, narrower: ReadonlyArray<string>, ): boolean => { if (narrower.length === 0) return true; const have = new Set("
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E031",
-          "snippet": "areLabels = (a: SecurityLabel, b: SecurityLabel): LabelOrdering => { const aOverB = a.level >= b.level && covers(a.compartments, b.compartme"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "ecurityLabel, b: SecurityLabel): SecurityLabel => ({ level: Math.max(a.level, b.level), compartments: [...new Set([...a.compartments, ...b.c"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "urityLabel, b: SecurityLabel): SecurityLabel => { const inB = new Set(b.compartments); return { level: Math.min(a.level, b.level), compartme"
         }
       ]
     },
@@ -2131,7 +2101,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "storyFromSignatures = ( signatures: ReadonlyArray<SignatureInput>, ): Layer.Layer<SignatureHistory> => { const grouped = new Map<string, Arr"
         }
       ]
@@ -2165,7 +2135,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E052",
           "snippet": "cy: Policy): Policy => { const results = new Map<Policy, Policy>(); const stack: Array<{ readonly node: Policy; readonly expanded: boolean }"
         }
       ]
@@ -2311,8 +2281,8 @@
     {
       "source": "TraceDiff.ts",
       "declared": 14,
-      "extracted": 2,
-      "refused": 12,
+      "extracted": 3,
+      "refused": 11,
       "reexports": 0,
       "refusals": [
         {
@@ -2357,17 +2327,12 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
+          "code": "E020",
           "snippet": ": ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => { if (a.length !== b.length) return false; const sortedA = [...a].sort(); con"
         },
         {
           "name": "VariableStatement",
-          "code": "E031",
-          "snippet": ": ReadonlyArray<string> | undefined, b: ReadonlyArray<string> | undefined, ): boolean => { // `undefined` and `[]` are opposite ends of the "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E031",
+          "code": "E033",
           "snippet": "adonlyArray<Obligation>, b: ReadonlyArray<Obligation>, ): boolean => { if (a.length !== b.length) return false; const remaining = [...b]; fo"
         },
         {
@@ -2389,10 +2354,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 114,
-    "refusedTotal": 401,
+    "extractedTotal": 121,
+    "refusedTotal": 394,
     "reexportsTotal": 39,
-    "extractionRate": 0.2058,
+    "extractionRate": 0.2184,
     "codeRanking": [
       {
         "code": "E043",
@@ -2411,6 +2376,10 @@
         "count": 39
       },
       {
+        "code": "E020",
+        "count": 25
+      },
+      {
         "code": "E011",
         "count": 22
       },
@@ -2420,19 +2389,19 @@
       },
       {
         "code": "E026",
-        "count": 20
-      },
-      {
-        "code": "E020",
-        "count": 20
-      },
-      {
-        "code": "E031",
-        "count": 15
+        "count": 13
       },
       {
         "code": "E033",
-        "count": 6
+        "count": 8
+      },
+      {
+        "code": "E052",
+        "count": 7
+      },
+      {
+        "code": "E025",
+        "count": 2
       },
       {
         "code": "E049",
@@ -2445,10 +2414,6 @@
       {
         "code": "E030",
         "count": 2
-      },
-      {
-        "code": "E025",
-        "count": 1
       },
       {
         "code": "E040",

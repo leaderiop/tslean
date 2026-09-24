@@ -55,6 +55,7 @@ const LEGS = [
   { name: "INV-PILOT-001", fixture: "fixtures/apps/permission-key.ts", proof: "proof/Proof/PermissionKey.lean", target: "qadi/packages/core/src/Permission.ts (permissionKey)" },
   { name: "INV-PILOT-002", fixture: "fixtures/apps/policy-field-options.ts", proof: "proof/Proof/PolicyFieldOptions.lean", target: "qadi/packages/core/src/Policy.ts (hasRole/fieldsKey)" },
   { name: "INV-PILOT-003", fixture: "fixtures/apps/policy-history-options.ts", proof: "proof/Proof/PolicyHistoryOptions.lean", target: "qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)" },
+  { name: "INV-PILOT-004", fixture: "fixtures/apps/security-label.ts", proof: "proof/Proof/SecurityLabel.lean", target: "qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0
@@ -88,6 +89,7 @@ const diff = run("npx", [
   "tests/differential/permission-key.differential.test.ts",
   "tests/differential/policy-field-options.differential.test.ts",
   "tests/differential/policy-history-options.differential.test.ts",
+  "tests/differential/security-label.differential.test.ts",
 ])
 const diffTally = /Tests\s+(\d+) passed/.exec(diff.stdout)
 summary.criteria.differentialFidelity = {
@@ -199,11 +201,13 @@ ${legRows}
 
 ## What this spiral has NOT done (honest scope)
 
-- **Breadth**: ${c.realSourceCensus.extracted}/${c.realSourceCensus.declared} real declarations extract (${((c.realSourceCensus.rate ?? 0) * 100).toFixed(1)}%) — the census's own
-  ranking (\`QADI-CENSUS.md\`) says most of the refused mass is qadi's
-  ergonomics/runtime-integration layer (metrics, caches, schema validation),
-  not the verification-relevant decision kernel; dialect breadth is
-  deliberately NOT the next investment per that ranking.
+- **Breadth**: ${c.realSourceCensus.extracted}/${c.realSourceCensus.declared} real declarations extract (${((c.realSourceCensus.rate ?? 0) * 100).toFixed(1)}%) — most of the refused
+  mass is still qadi's ergonomics/runtime-integration layer (metrics, caches,
+  schema validation), not the verification-relevant decision kernel.
+  Breadth work this spiral was evidence-directed, not undirected census
+  maximization: each dialect extension below was landed because a specific
+  real-qadi function needed it, not to move the extraction-rate number for
+  its own sake.
 - **Client-facing closure**: no walkthrough attestation, no willingness-to-pay
   validation, no productization decision for THIS spiral — those are Gate-G3
   shaped activities this spiral hasn't reached and isn't claiming.
@@ -213,23 +217,30 @@ ${legRows}
 - **SUB-R-127** (trailing object-literal spread), **SUB-R-129**
   (optional-receiver \`x?.field\` → \`Option.bind\`/\`Option.map\`),
   **SUB-R-131** (interface \`extends\`), and **SUB-R-132** (\`x?.field ??
-  fallback\` → \`.getD\`) — four dialect extensions, each verified through
-  the real Lean compiler, not just extraction success. INV-PILOT-002 and
-  INV-PILOT-003's fixtures are byte-faithful to qadi's actual \`hasRole\`/
-  \`hasActed\`/\`hasNotActed\` signatures (\`options?: FieldOptions\` /
-  \`HistoryOptions\`), no scoped sub-domain. Combined, these unlock 7 of
-  Policy.ts's 10 \`hasX\` combinators on real, unmodified qadi source.
-- Several genuine pre-existing (and one self-introduced) extractor bugs
+  fallback\` → \`.getD\`) unlock 7 of Policy.ts's 10 \`hasX\` combinators.
+  **SUB-R-134** (bare-return \`if\`), **SUB-R-135/136** (\`new Set(arr)\` →
+  a real membership-preserving dedup, no \`List.dedup\` in core Lean, plus
+  \`.has()\`), **SUB-R-137** (\`.every\`), and **SUB-R-138** (\`Math.max\`/
+  \`Math.min\`) unlock INV-PILOT-004 on an entirely different real-qadi
+  module (SecurityLabel.ts, not the Policy.ts family). Eight dialect
+  extensions total this spiral, every one verified through the real Lean
+  compiler, not just extraction success — real extraction breadth rose from
+  114/554 to ${c.realSourceCensus.extracted}/${c.realSourceCensus.declared} purely from these, on unmodified qadi source.
+- Several genuine pre-existing (and two self-introduced) extractor bugs
   found and fixed along the way: an interface \`field?:\` marker silently
   dropped instead of lowering to \`Option\`; the same gap in parameter
   position; an empty-object literal against a non-defaulted \`Option\`
   structure field failing to compile; \`interface X extends Base\` silently
-  dropping \`Base\`'s fields entirely; and SUB-R-129's own first landing
-  reading a pre-\`extends\`-merge snapshot for its bind-vs-map decision,
-  caught only once \`extends\` and \`?.\` were exercised together on real
-  qadi source. Every one of these was a silent-wrong or wrong-Lean-type
-  lowering this project's own charter forbids — none were caught by any
-  existing test until pushed through the real \`lean\` compiler.
+  dropping \`Base\`'s fields entirely; SUB-R-129's own first landing reading
+  a pre-\`extends\`-merge snapshot for its bind-vs-map decision, caught only
+  once \`extends\` and \`?.\` were exercised together on real qadi source;
+  and the Lean emitter's local-\`let\`-binding site never escaping a
+  keyword-colliding source name (qadi's own \`const have = ...\`) even
+  though reads of that name already did — a binding/read split that would
+  have silently miscompiled any local variable named after a Lean keyword.
+  Every one of these was a silent-wrong or wrong-Lean-type lowering this
+  project's own charter forbids — none were caught by any existing test
+  until pushed through the real \`lean\` compiler.
 
 ## Regenerating this pack
 

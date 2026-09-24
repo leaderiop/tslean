@@ -66,6 +66,21 @@ export type ElirExpr =
   | { k: "concatStr"; parts: ElirExpr[] }
   /** `return yield* Effect.fail(e)` inside a gen body (Lean: Except.error e). */
   | { k: "fail"; err: ElirExpr }
+  /** `new Set(xs)` (SUB-R-135) — the dialect's only recognized `new`
+   * expression. `xs` is a `List T`-valued expr; Lean lowers to a
+   * membership-preserving dedup, never a silent identity (a real Set
+   * construction changes observable content, e.g. `join`'s compartments). */
+  | { k: "setNew"; items: ElirExpr }
+  /** `s.has(x)` where `s` is a const initialized by `new Set(...)`
+   * (SUB-R-136). Lean: `List.contains` (Bool, via the element's `BEq`). */
+  | { k: "setHas"; set: ElirExpr; elem: ElirExpr }
+  /** `xs.every((x) => pred)` (SUB-R-137) — Lean: `List.all` (vacuously true
+   * on `[]`, matching `Array.prototype.every`). */
+  | { k: "every"; list: ElirExpr; param: string; pred: ElirExpr }
+  /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
+   * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
+  | { k: "mathMax"; l: ElirExpr; r: ElirExpr }
+  | { k: "mathMin"; l: ElirExpr; r: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-09-24T11:45:37.930Z",
+  "generatedAt": "2026-09-24T12:13:36.657Z",
   "criteria": {
     "realSourceCensus": {
       "ok": true,
-      "extracted": 114,
+      "extracted": 121,
       "declared": 554,
-      "rate": 0.2058,
-      "refused": 401,
+      "rate": 0.2184,
+      "refused": 394,
       "reexports": 39,
       "modules": 42,
       "report": ".reports/pilot/QADI-CENSUS.md",
@@ -51,12 +51,27 @@
           ],
           "proven": 5,
           "axiomFree": false
+        },
+        "INV-PILOT-004": {
+          "ok": true,
+          "target": "qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)",
+          "gate": "pass",
+          "theorems": [
+            "mem_dedupStrings",
+            "covers_of_subset",
+            "labelDominates_of_dominates",
+            "join_dominates_left",
+            "join_dominates_right",
+            "labelDominates_refl"
+          ],
+          "proven": 6,
+          "axiomFree": false
         }
       }
     },
     "differentialFidelity": {
       "ok": true,
-      "testsPassed": 10
+      "testsPassed": 15
     },
     "strengthOverTesting": {
       "ok": true,
@@ -68,16 +83,16 @@
     },
     "fullGateGreen": {
       "ok": true,
-      "testsPassed": 59,
+      "testsPassed": 64,
       "testsSkipped": 5,
       "testsFailed": 0
     }
   },
   "kpis": {
-    "extraction": "qadi-census: 114/554 declarations extract across 42 modules (20.6%)",
+    "extraction": "qadi-census: 121/554 declarations extract across 42 modules (21.8%)",
     "invariants": {
-      "declared": 10,
-      "proven": 10
+      "declared": 16,
+      "proven": 16
     }
   }
 }

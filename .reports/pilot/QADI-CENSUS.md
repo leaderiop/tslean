@@ -7,14 +7,31 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **114/554 = 20.6%** |
+| Declarations | 100% extract | **121/554 = 21.8%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **401** |
+| Refused (has a diagnostic code) | — | **394** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
-The curated corpus was built inside the dialect; qadi was not. ~21% is the
+The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-134 (bare-return `if`) + SUB-R-135/136 (`new Set(arr)` + `.has()`) +
+SUB-R-137 (`.every`) + SUB-R-138 (`Math.max`/`Math.min`)**: a different real
+module — `SecurityLabel.ts`'s dominance lattice (`covers`/`compareLabels`/
+`labelDominates`/`join`/`meet`), not the Policy.ts `hasX` family — now
+extracts (INV-PILOT-004: `join(a,b)` dominates both `a` and `b`, the negation
+of the documented ADR-QD-029 under-classification defect). +7 declarations
+this round (114→121). Core Lean has no `List.dedup`, so `new Set(...)`
+lowers to a real, membership-preserving dedup emitted once per module —
+never a silent identity, since real `join`/`meet` output changes observable
+content under a Set operation. All four extensions verified through the
+real Lean compiler; along the way, a genuine pre-existing bug surfaced: the
+Lean emitter's local-`let` binding site never escaped a source name that
+collides with a Lean keyword (qadi's own `const have = ...`), even though
+*reads* of that name already did — a binding/read split that would have
+silently miscompiled any local variable named after a Lean keyword, caught
+only because `have` is qadi's actual variable name in `covers`.
 
 **SUB-R-127 (trailing spread) + SUB-R-129 (optional-receiver `?.`) +
 SUB-R-131 (interface `extends`) + SUB-R-132 (`x?.field ?? fallback`), this
@@ -44,20 +61,24 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 405 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 394 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
 | 1 | E043 | 146 | top-level values that are not object literals/arrows — dominated by Effect service declarations (`Context` tags/references, Layer bindings) and schema consts |
-| 2 | E044 | 79 | `function` declarations and other top-level kinds (the dialect only takes arrow-function consts) |
-| 3 | E012 | 65 | generic type references and type-level machinery |
+| 2 | E012 | 65 | generic type references and type-level machinery |
+| 3 | E044 | 39 | `class`/generator-function declarations (the honest E044 mass, once function declarations and re-export barrels were carved out) |
 | 4 | E042 | 39 | parameters relying on inference (no explicit annotations) |
-| 5 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
-| 6 | E014 | 20 | unsupported type nodes |
-| 7 | E026 | 20 | expression kinds (pattern matches, closures, …) |
-| 8 | E020 | 20 | method calls beyond the list combinators |
-| 9 | E031 | 15 | non-block if branches |
-| 10+ | E024/E033/E023/E021/E030/E025 | 41 | operators, statements, object forms, call targets, narrowing, unary forms |
+| 5 | E020 | 25 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`, tracked-Set `.has`) |
+| 6 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
+| 7 | E014 | 20 | unsupported type nodes |
+| 8 | E026 | 13 | expression kinds (pattern matches, closures, …) |
+| 9 | E033 | 8 | statement kinds outside the dialect (`for`, `while`, `throw`, expression statements) |
+| 10 | E052 | 7 | `new X(...)` for `X` other than `Set` (SUB-R-135's boundary — real, not hypothetical: qadi uses `new Map`/`new Date`/etc. elsewhere) |
+| 11+ | E049/E021/E030/E040/E023/E025 | 10 | untracked optional receivers, call targets, narrowing, interface/object forms, unary |
+
+Note: SUB-R-134 (bare-return `if`) fully absorbed real qadi's E031
+population this round — E031 no longer appears in the ranking at all.
 
 ## Extension ranking (by refused declarations, cheapest-first)
 
@@ -74,9 +95,13 @@ they were refusals — see the correction note at the end of this file.
    extension.
 2. **Service-declaration values inside E043 (subset of 146).** Effect 4's
    tag/reference const declarations in their remaining shapes — extends the
-   svc-0 port story to every qadi module that declares services. Requires a
-   census-driven sub-classification of the E043 population first (how many
-   are service declarations vs schema consts vs other calls).
+   svc-0 port story to every qadi module that declares services. The
+   census-driven sub-classification this item called for is now done
+   (`E043-SUBCENSUS.md`) — its actual finding was that Policy.ts's `hasX`
+   combinators were misattributed to E043 (they refuse E023, on the
+   trailing-spread object-literal shape, not the arrow itself); the
+   sub-census's own bucket ranking is the up-to-date starting point for
+   whichever E043 slice is picked up next.
 3. **Type-surface widening (E042+E011+E014, 81).** Explicit-annotation
    enforcement is qadi-side refactoring (mechanical); union and type-node
    widening is extractor work with moderate complexity. High yield, low
@@ -84,8 +109,10 @@ they were refusals — see the correction note at the end of this file.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.
-5. **Expression/statement breadth (E026/E020/E031/…, ~96).** Per-feature,
-   bought only when a specific pilot invariant needs a specific construct.
+5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
+   bought only when a specific pilot invariant needs a specific construct —
+   E031 was this category's largest item; SUB-R-134 (bare-return `if`)
+   closed it this round.
 
 ## Honesty notes
 

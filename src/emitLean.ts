@@ -16,7 +16,7 @@ import type { ElirExpr, ElirFn, ElirModule, ElirStmt, ElirType } from "./elir.ts
 
 type SomeVars = Record<string, string>
 
-const LEAN_KEYWORDS = new Set(["from", "in", "at", "do", "match", "then", "end", "rec", "by"])
+const LEAN_KEYWORDS = new Set(["from", "in", "at", "do", "match", "then", "end", "rec", "by", "have", "show", "suffices"])
 
 function leanId(name: string): string {
   return LEAN_KEYWORDS.has(name) ? name + "_" : name
@@ -70,6 +70,15 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.opt) || exprUsesSvc(e.fallback)
     case "concatStr":
       return e.parts.some(exprUsesSvc)
+    case "setNew":
+      return exprUsesSvc(e.items)
+    case "setHas":
+      return exprUsesSvc(e.set) || exprUsesSvc(e.elem)
+    case "every":
+      return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
+    case "mathMax":
+    case "mathMin":
+      return exprUsesSvc(e.l) || exprUsesSvc(e.r)
     default:
       return false
   }
@@ -171,6 +180,56 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return e.parts.map((p) => atomic(emitExpr(p, sv))).join(" ++ ")
     case "fail":
       return `Except.error ${atomic(emitExpr(e.err, sv))}`
+    // SUB-R-135/136/137/138: `new Set(...)`, `.has()`, `.every()`, `Math.max/min`.
+    case "setNew":
+      return `dedupStrings ${atomic(emitExpr(e.items, sv))}`
+    case "setHas":
+      return `${atomic(emitExpr(e.set, sv))}.contains ${atomic(emitExpr(e.elem, sv))}`
+    case "every":
+      return `(${emitExpr(e.list, sv)}).all (fun ${e.param} => ${emitExpr(e.pred, sv)})`
+    case "mathMax":
+      return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
+    case "mathMin":
+      return `(min ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
+  }
+}
+
+/** Recursive presence check for `setNew` (SUB-R-135) — mirrors exprUsesSvc's
+ * traversal shape. Module-level: `dedupStrings` is emitted once, only when
+ * some fn/val in the module actually uses `new Set(...)`. */
+function exprHasSetNew(e: ElirExpr): boolean {
+  if (e.k === "setNew") return true
+  switch (e.k) {
+    case "call": return e.args.some(exprHasSetNew)
+    case "prop": return exprHasSetNew(e.obj)
+    case "find": case "filter": case "every": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
+    case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
+    case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
+    case "arr": return e.items.some(exprHasSetNew)
+    case "spreadConcat":
+      return exprHasSetNew(e.head) || (e.spread2 !== undefined && exprHasSetNew(e.spread2)) || e.tail.some(exprHasSetNew)
+    case "obj": return e.fields.some((f) => exprHasSetNew(f.value))
+    case "objupd": return exprHasSetNew(e.base) || e.fields.some((f) => exprHasSetNew(f.value))
+    case "binop": return exprHasSetNew(e.l) || exprHasSetNew(e.r)
+    case "ternary": return exprHasSetNew(e.cond) || exprHasSetNew(e.then) || exprHasSetNew(e.else)
+    case "len": return exprHasSetNew(e.list)
+    case "isSome": case "isNone": case "unwrap": case "optProp": return exprHasSetNew(e.opt)
+    case "getD": return exprHasSetNew(e.opt) || exprHasSetNew(e.fallback)
+    case "concatStr": return e.parts.some(exprHasSetNew)
+    case "setHas": return exprHasSetNew(e.set) || exprHasSetNew(e.elem)
+    case "mathMax": case "mathMin": return exprHasSetNew(e.l) || exprHasSetNew(e.r)
+    case "fail": return exprHasSetNew(e.err)
+    case "portCall": return e.args.some(exprHasSetNew)
+    default: return false
+  }
+}
+
+function stmtHasSetNew(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let": return exprHasSetNew(s.init)
+    case "return": return exprHasSetNew(s.expr)
+    case "if":
+      return s.branches.some((b) => exprHasSetNew(b.cond) || b.stmts.some(stmtHasSetNew)) || s.elseStmts.some(stmtHasSetNew)
   }
 }
 
@@ -220,7 +279,11 @@ function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, 
         const rest = emitStmts(stmts, { ...sv, [s.name]: bound }, index + 1, res)
         return `(match ${emitExpr(s.init, sv)} with\n| Except.error e => Except.error e\n| Except.ok ${bound} =>\n  ${rest})`
       }
-      return `(let ${s.name} := ${emitExpr(s.init, sv)};\n  ${emitStmts(stmts, sv, index + 1, res)})`
+      // leanId: a source-level local name that collides with a Lean keyword
+      // (e.g. qadi's `have`) must be escaped at the BINDING site too, not
+      // just at reads — emitExpr's "var" case already escapes reads via the
+      // same helper; leaving the binding raw would silently split the two.
+      return `(let ${leanId(s.name)} := ${emitExpr(s.init, sv)};\n  ${emitStmts(stmts, sv, index + 1, res)})`
     case "if": {
       const elseTerm = s.elseStmts.length > 0 ? emitStmts(s.elseStmts, sv, 0, res) : emitStmts(stmts, sv, index + 1, res)
       let term = elseTerm
@@ -256,6 +319,10 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "unwrap": return exprContainsCall(e.opt, name)
     case "optProp": return exprContainsCall(e.opt, name)
     case "getD": return exprContainsCall(e.opt, name) || exprContainsCall(e.fallback, name)
+    case "setNew": return exprContainsCall(e.items, name)
+    case "setHas": return exprContainsCall(e.set, name) || exprContainsCall(e.elem, name)
+    case "every": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
+    case "mathMax": case "mathMin": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     default: return false
   }
 }
@@ -455,6 +522,16 @@ export function emitModule(m: ElirModule): string {
       out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
     }
     out.push("  deriving Inhabited")
+    out.push("")
+  }
+  // SUB-R-135: `new Set(...)` lowers to a real, membership-preserving dedup
+  // (never a silent identity — a Set construction changes observable
+  // content). Core Lean has no `List.dedup`; emitted once per module, only
+  // when the module actually uses `new Set(...)`.
+  if (m.fns.some((fn) => fn.body.some(stmtHasSetNew)) || m.vals.some((v) => exprHasSetNew(v.init))) {
+    out.push(`def dedupStrings : List String → List String`)
+    out.push(`  | [] => []`)
+    out.push(`  | x :: xs => if x ∈ xs then dedupStrings xs else x :: dedupStrings xs`)
     out.push("")
   }
   for (const alias of m.aliases) {

@@ -76,6 +76,10 @@ document is the format specification for `elir/0`; the type unions in
 | `unwrap` | narrowed read | guard-bound name, else `.get!` |
 | `optProp` | `x?.field` (SUB-R-129) | `.bind (fun v => v.field)` (field itself optional) / `.map (fun v => v.field)` (field plain) |
 | `getD` | `x?.field ?? fallback` (SUB-R-132) | `.getD fallback` |
+| `setNew` | `new Set(arr)` (SUB-R-135) | `dedupStrings arr` (a real, membership-preserving dedup; core Lean has no `List.dedup`) |
+| `setHas` | `s.has(x)`, `s` a tracked Set const (SUB-R-136) | `s.contains x` |
+| `every` | `xs.every(p => pred)` (SUB-R-137) | `List.all` |
+| `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
 | `concatStr` | template literals | `++` over `toString` |
 | `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |

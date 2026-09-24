@@ -35,6 +35,11 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-129 | `x?.field` where `x` is a parameter typed `Iface \| undefined` (`Iface` a same-module interface) | `x.bind (fun v => v.field)` when `Iface.field` is itself optional (TS flattens two Option layers into one); `x.map (fun v => v.field)` otherwise |
 | SUB-R-131 | `interface X extends Base { … }`, `Base` a same-module interface declared earlier in the file | `Base`'s fields prepended to `X`'s own — never silently dropped |
 | SUB-R-132 | `x?.field ?? fallback` | `x?.field`'s own bind/map lowering above, then `.getD fallback` — only when the left-hand side is exactly `x?.field`; the dialect has no general type inference to tell a plain value from an optional one otherwise |
+| SUB-R-134 | `if (cond) return expr;` — a bare single return, no braces, no else (qadi's own `compareLabels` idiom, SecurityLabel.ts) | same `ite`-chain lowering as the block form; any other non-block `if` form is still rejected |
+| SUB-R-135 | `new Set(arr)` spread back into an array literal: `[...new Set(arr)]` (qadi's own `join`/`meet` idiom) | a real, membership-preserving dedup (never a silent identity) — core Lean has no `List.dedup`, so the emitter generates one `dedupStrings` helper per module, once, only when used |
+| SUB-R-136 | `s.has(x)` where `s` is a const initialized by `new Set(...)` in the same function | `List.contains` (Bool, via the element's `BEq`) |
+| SUB-R-137 | `arr.every((x) => pred)` (single-parameter arrow) | `List.all` (vacuously true on `[]`, matching `Array.prototype.every`) |
+| SUB-R-138 | `Math.max(l, r)` / `Math.min(l, r)`, exactly two arguments | the polymorphic `max`/`min` (Nat's core `Max`/`Min` instances) |
 | SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
 | SUB-R-014 | unary `!` on undefined-narrowing conditions | isSome/isNone negation |
 | SUB-R-015 | ternary `c ? a : b` | `ite` |
@@ -56,7 +61,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-103 | E013 | non-string literal types |
 | SUB-R-104 | E014 | unrecognised type nodes |
 | SUB-R-105 | E019 | property access without a name |
-| SUB-R-106 | E020 | any method call except `.find`/`.map`/`.filter` with a single-parameter arrow; malformed arrow callbacks |
+| SUB-R-106 | E020 | any method call except `.find`/`.map`/`.filter`/`.every` with a single-parameter arrow (or `.has` on a tracked Set const, accepted separately above); malformed arrow callbacks |
 | SUB-R-107 | E021 | calls to anything but local function names |
 | SUB-R-108 | E022 | more than one spread in one array literal; non-initial spreads |
 | SUB-R-109 | E023 | object literals with unsupported member forms |
@@ -64,7 +69,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-111 | E025 | unary `!` outside undefined-narrowing conditions |
 | SUB-R-112 | E026 | any expression kind not in R-1 (Promise, await, class instantiation, regex, …) |
 | SUB-R-113 | E030 | declarations other than `const name = initializer` |
-| SUB-R-114 | E031 | non-block `if` branches |
+| SUB-R-114 | E031 | non-block `if` branches, except the bare-single-`return` form accepted above — any other non-block form (a bare non-return statement, a non-block `else`, …) stays rejected |
 | SUB-R-115 | E033 | statement kinds outside R-1 (`for`, `while`, `throw`, expression statements) |
 | SUB-R-116 | E034 | function bodies other than blocks / parenthesized object literals / `Effect.gen` |
 | SUB-R-117 | E035 | yield forms outside `return yield* Effect.fail(expr)` and the svc-0 service forms `yield* Tag` / `yield* port.op(x)` (CCR-EL-043) |
@@ -80,10 +85,12 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-130 | E049 | `x?.field` where `x` is not a parameter this function tracks as `Iface \| undefined` (an untracked receiver, a non-parameter expression, or an interface not declared in this module) |
 | SUB-R-133 | E051 | `??` whose left-hand side is not exactly `x?.field` |
 | SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
+| SUB-R-139 | E052 | `new X(...)` for any `X` other than `Set`, or `new Set(...)` with an argument count other than one |
+| SUB-R-140 | E053 | `Math.<name>` other than `Math.max`/`Math.min`, or called with an argument count other than two |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
 
-`Promise`/async beyond the erased gen · `Map`/`Set` · closures capturing mutable state · user generics · suspension/fibers/`Layer`-composition/scoped provide/memoized services (svc-0 covers the flat port subset — CCR-EL-043; the rest is v1 per EL-COUNCIL-07-SVC) · side effects (I/O) · non-Nat arithmetic (`Int`, `Float`) · classes with state · loops (expressible via recursion only when a corpus invariant demands them). A deferred construct is REJECTED by the R-2 catch-alls (E026/E033/E044) until it earns its own rule — the diagnostic is the contract in the meantime.
+`Promise`/async beyond the erased gen · `Map`, and `Set` beyond the narrow `new Set(arr)` construction + `.has()` accepted above (the full Set API, `Map` entirely, and iteration/`size`/`delete`/etc. remain deferred) · closures capturing mutable state · user generics · suspension/fibers/`Layer`-composition/scoped provide/memoized services (svc-0 covers the flat port subset — CCR-EL-043; the rest is v1 per EL-COUNCIL-07-SVC) · side effects (I/O) · non-Nat arithmetic (`Int`, `Float`) · classes with state · loops (expressible via recursion only when a corpus invariant demands them). A deferred construct is REJECTED by the R-2 catch-alls (E026/E033/E044) until it earns its own rule — the diagnostic is the contract in the meantime.
 
 ## R-4 Checkability obligation
 

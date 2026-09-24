@@ -74,6 +74,11 @@ interface Ctx {
    * Reset per top-level function — the dialect has no nested function
    * declarations, so this never needs to nest or be restored (SUB-R-129). */
   optionalReceivers: Record<string, string>
+  /** MUTABLE: names of the currently-lowering function's local consts
+   * initialized by `new Set(...)` (SUB-R-135/136) — the only way `.has()`
+   * is recognized as Set membership rather than falling through to E020.
+   * Reset per top-level function, same discipline as optionalReceivers. */
+  setVars: Record<string, true>
 }
 
 /** Pre-pass: index every top-level single-declarator arrow-function const by
@@ -304,11 +309,29 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       if (callee.kind === "PropertyAccessExpression") {
         const nameParts = kids(callee)
         const methodNode = nameParts[nameParts.length - 1]
-        const list = expr(nameParts[0], ctx)
-        const arrow = children[1]
         const methodName = methodNode?.text ?? ""
+        const receiverNode = nameParts[0]
+        const args = children.slice(1)
+        // SUB-R-138: Math.max/Math.min, exactly two arguments.
+        if (receiverNode?.kind === "Identifier" && receiverNode.text === "Math") {
+          if ((methodName === "max" || methodName === "min") && args.length === 2) {
+            return { k: methodName === "max" ? "mathMax" : "mathMin", l: expr(args[0], ctx), r: expr(args[1], ctx) }
+          }
+          fail(ctx, node, "E053", `"Math.${methodName}" is not in the v0 dialect (only Math.max/Math.min with two arguments)`)
+        }
+        // SUB-R-136: `.has(x)` on a const tracked as `new Set(...)` (SUB-R-135).
         if (
-          (methodName === "find" || methodName === "map" || methodName === "filter") &&
+          receiverNode?.kind === "Identifier" &&
+          ctx.setVars[receiverNode.text ?? ""] === true &&
+          methodName === "has" &&
+          args.length === 1
+        ) {
+          return { k: "setHas", set: expr(receiverNode, ctx), elem: expr(args[0], ctx) }
+        }
+        const list = expr(receiverNode, ctx)
+        const arrow = children[1]
+        if (
+          (methodName === "find" || methodName === "map" || methodName === "filter" || methodName === "every") &&
           arrow !== undefined &&
           arrow.kind === "ArrowFunction" &&
           kids(arrow).filter((p) => p.kind === "Parameter").length === 1
@@ -321,14 +344,25 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           }
           if (methodName === "find") return { k: "find", list, param: paramName, pred: expr(bodyExpr, ctx) }
           if (methodName === "filter") return { k: "filter", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          if (methodName === "every") return { k: "every", list, param: paramName, pred: expr(bodyExpr, ctx) }
           return { k: "map", list, param: paramName, body: expr(bodyExpr, ctx) }
         }
-        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter with a single-parameter arrow)`)
+        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter/.every with a single-parameter arrow)`)
       }
       if (callee.kind === "Identifier") {
         return { k: "call", fn: callee.text ?? "", args: children.slice(1).map((a) => expr(a, ctx)) }
       }
       fail(ctx, node, "E021", "call targets must be local function names in the v0 dialect")
+    }
+    case "NewExpression": {
+      // SUB-R-135: `new Set(arr)` is the dialect's only recognized `new`.
+      const children = kids(node)
+      const callee = children[0]
+      const args = children.slice(1)
+      if (callee === undefined || callee.kind !== "Identifier" || callee.text !== "Set" || args.length !== 1) {
+        fail(ctx, node, "E052", `"new ${callee?.text ?? "?"}(...)" is not in the v0 dialect (only "new Set(arr)")`)
+      }
+      return { k: "setNew", items: expr(args[0], ctx) }
     }
     case "ArrayLiteralExpression": {
       const children = kids(node)
@@ -540,21 +574,29 @@ function stmts(
         if (y.bound !== undefined) svcVars = { ...svcVars, [n]: y.bound }
         continue
       }
-      out.push({ k: "let", name: nameNode.text ?? "", init: narrowedExpr(expr(init, ctx), narrowed) })
+      const initExpr = expr(init, ctx)
+      // SUB-R-135: a const initialized by `new Set(...)` is tracked so a
+      // later `.has()` on it resolves as Set membership (SUB-R-136).
+      if (initExpr.k === "setNew") ctx.setVars[nameNode.text ?? ""] = true
+      out.push({ k: "let", name: nameNode.text ?? "", init: narrowedExpr(initExpr, narrowed) })
       continue
     }
     if (node.kind === "IfStatement") {
       const ifKids = kids(node)
       const condNode = ifKids[0]
       const thenNode = ifKids[1]
-      if (condNode === undefined || thenNode === undefined || thenNode.kind !== "Block") {
+      // SUB-R-134: `if (cond) return expr;` without braces — a single bare
+      // return, and only a return (any other bare statement stays E031).
+      const thenIsBareReturn = thenNode !== undefined && thenNode.kind === "ReturnStatement"
+      if (condNode === undefined || thenNode === undefined || (thenNode.kind !== "Block" && !thenIsBareReturn)) {
         fail(ctx, node, "E031", "if branches must be blocks")
       }
       const cRaw = condOf(condNode, ctx)
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
       const branchNarrowed = c.narrowed !== undefined && (opOf(condNode, ctx) === "!==" || negatedNarrow) ? c.narrowed : undefined
-      const thenStmts = stmts(kids(thenNode), branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
+      const thenNodes = thenIsBareReturn ? [thenNode] : kids(thenNode)
+      const thenStmts = stmts(thenNodes, branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -810,7 +852,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {}, setVars: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -981,6 +1023,7 @@ function extractStatement(
         // params before lowering the body, so `x?.field` inside it can
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.
         ctx.optionalReceivers = {}
+        ctx.setVars = {}
         for (const p of params) {
           if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
         }
@@ -1043,6 +1086,7 @@ function extractStatement(
         fail(ctx, statement, "E042", "missing return type annotation")
       }
       const retType = typeOf(retNode, ctx)
+      ctx.setVars = {}
       const body = bodyOf(bodyNode, ctx)
       if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
         // svc-0: the Ports E parameter is the function's own error type
@@ -1078,7 +1122,7 @@ export function extractCensus(fixturePath: string): {
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {}, setVars: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

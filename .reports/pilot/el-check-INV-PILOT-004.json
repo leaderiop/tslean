@@ -1,0 +1,70 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/security-label.ts",
+  "generatedNamespace": "EL.SecurityLabel",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/SecurityLabel.lean",
+  "invariants": [
+    {
+      "name": "mem_dedupStrings",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:24"
+    },
+    {
+      "name": "covers_of_subset",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:45"
+    },
+    {
+      "name": "labelDominates_of_dominates",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:58"
+    },
+    {
+      "name": "join_dominates_left",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:77"
+    },
+    {
+      "name": "join_dominates_right",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:85"
+    },
+    {
+      "name": "labelDominates_refl",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/SecurityLabel.lean:95"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}
