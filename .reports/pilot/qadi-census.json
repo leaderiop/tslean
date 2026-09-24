@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T21:52:33.356Z",
+  "generatedAt": "2026-09-24T22:02:42.267Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -18,7 +18,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E020",
           "snippet": "export const attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Layer.succeed(At"
         },
         {
@@ -68,7 +68,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E023",
           "snippet": "export const withAttributes = ( self: AuthSubject, attributes: Readonly<Record<string, unknown>>, ): AuthSubject => ({ ...self, attributes: "
         }
       ]
@@ -191,16 +191,11 @@
     {
       "source": "DecisionCache.ts",
       "declared": 11,
-      "extracted": 4,
-      "refused": 7,
+      "extracted": 5,
+      "refused": 6,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
-        {
-          "name": "DecisionCacheKey",
-          "code": "E012",
-          "snippet": "export interface DecisionCacheKey { readonly subject: AuthSubject; readonly policy: Policy; readonly resource: Readonly<Record<string, unkno"
-        },
         {
           "name": "EvaluationRequirements",
           "code": "E011",
@@ -742,17 +737,17 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E026",
           "snippet": "const makeFrame = ( value: Record<string, unknown>, tails: ReadonlyArray<ReadonlyArray<string>>, parent: Frame | undefined, parentKey: strin"
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E030",
           "snippet": "const projectAt = ( root: Record<string, unknown>, rootTails: ReadonlyArray<ReadonlyArray<string>>, ): unknown => { if (grantsWhole(rootTail"
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E020",
           "snippet": "export const project = ( data: Record<string, unknown>, specs: ReadonlyArray<string>, ): Record<string, unknown> => { const result = project"
         }
       ]
@@ -840,8 +835,8 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 23,
-      "refused": 7,
+      "extracted": 24,
+      "refused": 6,
       "reexports": 0,
       "wiring": 19,
       "refusals": [
@@ -854,11 +849,6 @@
           "name": "VariableStatement",
           "code": "E030",
           "snippet": "export const getByPath = (input: unknown, path: string): unknown => { if (path === \"\") return input; let current: unknown = input; let start"
-        },
-        {
-          "name": "MatcherContext",
-          "code": "E012",
-          "snippet": "export interface MatcherContext { /** The subject's attributes. Its identity is `subjectId`, kept separate. */ readonly subject: Readonly<Re"
         },
         {
           "name": "VariableStatement",
@@ -885,16 +875,11 @@
     {
       "source": "Obligation.ts",
       "declared": 6,
-      "extracted": 2,
-      "refused": 3,
+      "extracted": 3,
+      "refused": 2,
       "reexports": 0,
       "wiring": 1,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E012",
-          "snippet": "export const obligation = ( id: string, attributes: Readonly<Record<string, unknown>> = {}, options?: ObligationOptions, ): Obligation => ({"
-        },
         {
           "name": "VariableStatement",
           "code": "E020",
@@ -1027,12 +1012,12 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E014",
           "snippet": "export const hasPermission = ("
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E014",
           "snippet": "export const hasPermission = ( permission: Permission, options?: FieldOptions, ): Policy => ({ _tag: \"HasPermission\", permission, ...fieldsK"
         },
         {
@@ -1130,8 +1115,8 @@
     {
       "source": "Predicate.ts",
       "declared": 27,
-      "extracted": 7,
-      "refused": 20,
+      "extracted": 8,
+      "refused": 19,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -1156,18 +1141,13 @@
           "snippet": "const compare = (op: CompareOp, value: unknown, against: unknown): boolean => dispatchCompare(op)(value, against); /** * The reference seman"
         },
         {
-          "name": "Row",
-          "code": "E012",
-          "snippet": "type Row = Readonly<Record<string, unknown>>; const dispatchPredicate: (self: Predicate) => (row: Row) => boolean = Match.type<Predicate>()."
-        },
-        {
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const evaluatePredicate = ( self: Predicate, row: Readonly<Record<string, unknown>>, ): boolean => dispatchPredicate(self)(row); // -"
         },
         {
           "name": "VariableStatement",
-          "code": "E012",
+          "code": "E021",
           "snippet": "export const evaluatePredicate = ( self: Predicate, row: Readonly<Record<string, unknown>>, ): boolean => dispatchPredicate(self)(row); // -"
         },
         {
@@ -1345,17 +1325,11 @@
     {
       "source": "Resource.ts",
       "declared": 1,
-      "extracted": 0,
-      "refused": 1,
+      "extracted": 1,
+      "refused": 0,
       "reexports": 0,
       "wiring": 0,
-      "refusals": [
-        {
-          "name": "Resource",
-          "code": "E012",
-          "snippet": "export type Resource = Readonly<Record<string, unknown>>;"
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "RetryingLayer.ts",
@@ -1710,11 +1684,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 202,
-    "refusedTotal": 257,
+    "extractedTotal": 207,
+    "refusedTotal": 252,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3646,
+    "extractionRate": 0.3736,
     "codeRanking": [
       {
         "code": "E043",
@@ -1722,19 +1696,19 @@
       },
       {
         "code": "E012",
-        "count": 51
+        "count": 38
       },
       {
         "code": "E020",
-        "count": 24
+        "count": 26
+      },
+      {
+        "code": "E026",
+        "count": 16
       },
       {
         "code": "E042",
         "count": 16
-      },
-      {
-        "code": "E026",
-        "count": 15
       },
       {
         "code": "E011",
@@ -1742,7 +1716,7 @@
       },
       {
         "code": "E014",
-        "count": 10
+        "count": 12
       },
       {
         "code": "E044",
@@ -1757,16 +1731,20 @@
         "count": 7
       },
       {
+        "code": "E021",
+        "count": 4
+      },
+      {
+        "code": "E030",
+        "count": 4
+      },
+      {
         "code": "E025",
         "count": 3
       },
       {
-        "code": "E021",
-        "count": 3
-      },
-      {
-        "code": "E030",
-        "count": 3
+        "code": "E023",
+        "count": 2
       },
       {
         "code": "E046",
@@ -1774,10 +1752,6 @@
       },
       {
         "code": "E040",
-        "count": 1
-      },
-      {
-        "code": "E023",
         "count": 1
       },
       {

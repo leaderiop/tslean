@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **202/554 = 36.5%** |
+| Declarations | 100% extract | **207/554 = 37.4%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **257** |
+| Refused (has a diagnostic code) | — | **252** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -423,6 +423,27 @@ accessor shape.
    `PermissionGroup`, `InferResource`/`InferAction`/`InferKey`, Qadi.ts's
    `enforce`/`filter`/`guard` — true monomorphization, still V1-tier, out
    of this pilot's scope).
+   **Extended (CCR-EL-076) — `Readonly<T>`/`Record<string, unknown>`
+   widening landed, E012 51→38:** the single largest remaining
+   sub-cluster in E012, found by re-sampling it fresh — qadi's own
+   `Resource.ts`/`Obligation.ts`/`AuthSubject.ts` idiom, the plain-
+   TypeScript spelling of `Schema.Record(Schema.String,
+   Schema.Unknown)`'s own opaque-`Unknown` widening. `Readonly<T>`
+   erases to `T`'s own resolved type (TypeScript-only immutability,
+   no runtime meaning); the two compose. Fixed `AttributeResolver.ts`,
+   `AuthSubject.ts`, `FieldPath.ts` (3), `Obligation.ts`,
+   `Predicate.ts` (2), `Resource.ts`. Other refusal codes shifted up
+   slightly (E020/E026/E014/E021/E030/E023) as a result — EXPECTED,
+   not a regression: declarations that used to fail AT the
+   Record/Readonly resolution step now get further into their own
+   body and surface their REAL next blocker instead. Still genuinely
+   NOT generics — no monomorphization, no type parameters — a pure
+   erasure, same as CCR-EL-066's own string-shaped slice. Remaining
+   E012 (38): `Extract<Policy, {_tag:"X"}>` (a handful), real
+   parametric generics (`Permission<TResource,TAction>`,
+   `PermissionGroup`, `Qadi.ts`'s `enforce`/`filter`/`guard` — V1-tier,
+   out of scope), and `ConstructorParameters<typeof X>[0]`-derived
+   shapes.
 5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
    bought only when a specific pilot invariant needs a specific construct —
    E031 was this category's largest item; SUB-R-134 (bare-return `if`)

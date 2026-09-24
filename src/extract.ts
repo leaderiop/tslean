@@ -1169,6 +1169,25 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       if ((name === "ReadonlyArray" || name === "Array") && args.length === 1) {
         return { k: "arr", t: typeOf(args[0], ctx) }
       }
+      // CCR-EL-076 (E012): `Readonly<T>` is TypeScript-only immutability —
+      // no runtime meaning, erases to `T`'s own resolved type. Qadi's own
+      // `Readonly<Record<string, unknown>>` idiom (AttributeResolver.ts,
+      // FieldPath.ts, Obligation.ts, Resource.ts, …) composes with the
+      // `Record` rule below through this unwrap.
+      if (name === "Readonly" && args.length === 1) return typeOf(args[0], ctx)
+      // CCR-EL-076 (E012): `Record<string, unknown>` — an open, string-keyed,
+      // never-further-inspected bag of unknown-shaped values, qadi's own
+      // `attributes`/`Frame.value`/`Resource` idiom. Maps to the SAME
+      // CCR-EL-061 opaque `Unknown` axiom `Schema.Record(Schema.String,
+      // Schema.Unknown)` already maps to (`schemaFieldType`) — the plain-
+      // TypeScript spelling of the identical "open bag" shape. Any OTHER
+      // `Record<K, V>` (a narrower value type, or function-valued, qadi's
+      // own `customPredicateFromRecord` idiom) still refuses — claiming
+      // structure this dialect can't verify would be unsound, not just
+      // narrow.
+      if (name === "Record" && args.length === 2 && args[0]?.kind === "StringKeyword" && args[1]?.kind === "UnknownKeyword") {
+        return { k: "name", name: "Unknown" }
+      }
       if (args.length === 0) return { k: "name", name }
       fail(ctx, node, "E012", `generic type "${name}" is not in the v0 dialect`)
     }
@@ -2770,8 +2789,15 @@ function extractStatement(
         // String field, branded or not — consistent with how every other
         // extracted String-typed field already works, not a new gap).
         aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
+      } else if (typeNode.kind === "TypeReference") {
+        // CCR-EL-076 (E012): a top-level `type Y = Readonly<Record<string,
+        // unknown>>` alias (qadi's own `Resource.ts` idiom) — reuses the
+        // SAME `Readonly`/`Record` widening `typeOf` now applies to any
+        // param/field type; any other `TypeReference` target still refuses
+        // via `typeOf`'s own generic-type E012, propagated, not swallowed.
+        aliases.push({ name: nameNode.text ?? "", target: typeOf(typeNode, ctx) })
       } else {
-        fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, object-literal types, string-shaped typeof-Schema aliases, and string brand intersections)")
+        fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, object-literal types, string-shaped typeof-Schema aliases, string brand intersections, and Readonly<Record<string, unknown>>)")
       }
       return
     }
