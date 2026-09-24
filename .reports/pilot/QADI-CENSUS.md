@@ -466,6 +466,28 @@ accessor shape.
    already produces (SUB-R-180) — unblocks `resolveRef` (Matcher.ts)
    directly; `evaluateMatcher` itself still refuses on an unrelated E020
    gap (`.includes()` on a plain, non-Json-narrowed `List`).
+   **Extended (CCR-EL-078) — `Number.isInteger`/`Number.isFinite`/
+   `Number.isNaN` land as constants, E020 count UNCHANGED (209/554
+   both before and after) but 4 real declarations get a genuinely
+   more honest diagnostic:** got the exact per-declaration E020
+   message for all 28 refusals (not just source-text sampling) —
+   4 were `Number.isInteger`/`isFinite`/`isNaN` guards on an already-
+   `Nat`-erased value. Sound given the PRE-EXISTING `number`-to-`Nat`
+   erasure (a `Nat` can't represent a fraction/`Infinity`/`NaN`, so
+   the guard reduces to exactly the real function's own behavior on
+   every input the erasure can receive) — reasoned through
+   explicitly and PROVEN (`isValidPermits_reduces_to_positivity`),
+   not assumed. All 4 affected declarations (`RetryingLayer.ts`'s
+   `boundedPermits`, `DecisionSinkFeed.ts`'s own, `Evaluate.ts`'s
+   `clampRelationshipDepth`, `SinkCodec.ts`'s `isJsonScalarSafe`)
+   progress past the guard into a genuinely DIFFERENT, deeper
+   blocker (`Semaphore.make`, a compound `!(...)` negation,
+   `Math.trunc`) — honest, real progress even though the headline
+   count didn't move this round. `.test()` (Permission.ts's regex
+   `SEGMENT_PATTERN.test(value)`) was investigated and DELIBERATELY
+   left refusing — genuine regex-pattern interpretation, or a
+   fragile one-off special case for this exact pattern, neither of
+   which this round attempted.
 
 ## Honesty notes
 

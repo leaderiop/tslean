@@ -1393,6 +1393,37 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           }
           fail(ctx, node, "E053", `"Math.${methodName}" is not in the v0 dialect (only Math.max/Math.min with two arguments)`)
         }
+        // CCR-EL-078 (E020): `Number.isInteger(x)`/`Number.isFinite(x)` —
+        // qadi's own `Number.isInteger(permits) && permits > 0`
+        // (RetryingLayer.ts/DecisionSinkFeed.ts) and `Gte`/`Lt`'s own
+        // `Number.isFinite` Infinity guard (Matcher.ts, CCR-QD-115) idiom.
+        // Lowers to the CONSTANT `true`, never inspecting `x` — SOUND given
+        // an already-established convention, not a new approximation: every
+        // TS `number` this dialect ever sees is ALREADY erased to `Nat`
+        // (SUB-R's own number-to-Nat mapping), and a Lean `Nat` cannot
+        // represent a fractional value OR `Infinity` in the first place —
+        // there is no `Nat` value for which either predicate could ever be
+        // false. The claim this makes is narrower than the real function's
+        // (it says nothing about what happens for a REAL `Infinity`/
+        // non-integer `number` input, which the `Nat` erasure already
+        // doesn't model), but it is not WRONG about any input the Lean
+        // representation can actually receive — the guard reduces to
+        // exactly the behavior the real function has on every input this
+        // dialect claims to cover.
+        if (
+          receiverNode?.kind === "Identifier" && receiverNode.text === "Number" &&
+          (methodName === "isInteger" || methodName === "isFinite") && args.length === 1
+        ) {
+          return { k: "bool", v: true }
+        }
+        // CCR-EL-078 (E020): `Number.isNaN(x)` — qadi's own
+        // `clampRelationshipDepth` idiom (Evaluate.ts). Lowers to the
+        // CONSTANT `false`, for the identical reason: a Lean `Nat` cannot
+        // represent `NaN`, so the predicate is false for every input this
+        // dialect's `Nat` erasure can ever receive.
+        if (receiverNode?.kind === "Identifier" && receiverNode.text === "Number" && methodName === "isNaN" && args.length === 1) {
+          return { k: "bool", v: false }
+        }
         // SUB-R-165: `Object.values(x)` — only recognized on a guard-narrowed
         // "obj" identifier (qadi's own `exceedsJsonDepth` idiom,
         // DecodeDepthGuard.ts's curated reformulation), dropping the keys —

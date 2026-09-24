@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T22:13:23.704Z",
+  "generatedAt": "2026-09-24T22:23:25.136Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -282,7 +282,7 @@
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E020",
+          "code": "E025",
           "snippet": "export const decisionSinkFeed = (options?: { /** Records held for a slow reader before the oldest is dropped. */ readonly capacity?: number;"
         }
       ]
@@ -537,7 +537,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E020",
+          "code": "E053",
           "snippet": "const clampRelationshipDepth = (depth: number | undefined): number | undefined => { if (depth === undefined) return undefined; if (Number.is"
         },
         {
@@ -1506,7 +1506,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E020",
+          "code": "E024",
           "snippet": "export const isJsonSafe = (value: unknown): boolean => { if (!isJsonContainer("
         },
         {
@@ -1690,7 +1690,7 @@
       },
       {
         "code": "E020",
-        "count": 28
+        "count": 25
       },
       {
         "code": "E026",
@@ -1721,16 +1721,16 @@
         "count": 7
       },
       {
+        "code": "E025",
+        "count": 4
+      },
+      {
         "code": "E021",
         "count": 4
       },
       {
         "code": "E030",
         "count": 4
-      },
-      {
-        "code": "E025",
-        "count": 3
       },
       {
         "code": "E023",
@@ -1741,15 +1741,19 @@
         "count": 2
       },
       {
+        "code": "E024",
+        "count": 2
+      },
+      {
+        "code": "E053",
+        "count": 1
+      },
+      {
         "code": "E046",
         "count": 1
       },
       {
         "code": "E040",
-        "count": 1
-      },
-      {
-        "code": "E024",
         "count": 1
       }
     ]
