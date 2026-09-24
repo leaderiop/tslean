@@ -1,0 +1,24 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "predicate-tree.ts",
+  "spans": {
+    "PNode": {
+      "startLine": 19,
+      "startCol": 1,
+      "endLine": 24,
+      "endCol": 1
+    },
+    "evalTree": {
+      "startLine": 26,
+      "startCol": 1,
+      "endLine": 62,
+      "endCol": 1
+    },
+    "explainTree": {
+      "startLine": 67,
+      "startCol": 1,
+      "endLine": 71,
+      "endCol": 1
+    }
+  }
+}

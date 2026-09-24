@@ -1,6 +1,6 @@
 # §93 Production Pilot — Real-Qadi Evidence Pack (CCR-EL-048 spiral)
 
-> Generated 2026-09-24T14:31:18.569Z by `scripts/pilot-evidence-pack.mjs` — every
+> Generated 2026-09-24T14:42:57.840Z by `scripts/pilot-evidence-pack.mjs` — every
 > number harvested live from the repository + qadi checkout + toolchain state;
 > regenerable, never hand-copied (ALCOA+ contemporaneous, same discipline as
 > `scripts/g2-pack.mjs`).
@@ -14,11 +14,11 @@ human-attestation slots.
 | Verdict | Criterion | Evidence |
 |---|---|---|
 | MET | real, non-curated source measured (DP-M03 KPI) | 125/554 declarations extract (22.6%) across 42 modules; 390 refused with a diagnostic code, 39 re-export barrels excluded from that count |
-| MET | real invariants proven through the real boundary | 43/43 theorems PROVEN across 8 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005, INV-PILOT-006, INV-PILOT-007, INV-PILOT-008 (axiom detail per leg below) |
-| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 30 differential assertions pass against the live qadi checkout |
+| MET | real invariants proven through the real boundary | 53/53 theorems PROVEN across 9 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005, INV-PILOT-006, INV-PILOT-007, INV-PILOT-008, INV-PILOT-009 (axiom detail per leg below) |
+| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 36 differential assertions pass against the live qadi checkout |
 | MET | §93.9 — proof strength demonstrated over ordinary example testing | mutation on permission_key_injective: differential grid stays GREEN, Lean gate goes block — live counterexample confirmed |
 | MET | refusal population classified, next extension evidence-ranked | E043 (146, largest refusal code) sub-classified by source snippet, honestly caveated for parser-position imprecision |
-| MET | full regression gate green (no fixture curation shortcuts) | 84 tests passing, 0 skipped, 0 failed |
+| MET | full regression gate green (no fixture curation shortcuts) | 90 tests passing, 0 skipped, 0 failed |
 
 ## Invariants, by leg
 
@@ -32,6 +32,7 @@ human-attestation slots.
 | INV-PILOT-006 | `qadi/packages/core/src/Matcher.ts (referencesAction/referencesResource, INV-QD-011)` | references_none, references_eq_iff, references_neq_iff, references_dominates_iff, references_other_leaf_false, references_wrap_defers, references_triple_wrap_defers, references_wrap_of_matching_leaf | no |
 | INV-PILOT-007 | `qadi/packages/core/src/Matcher.ts (evaluateMatcher SomeMatch/EveryMatch, INV-QD-011/018)` | eval_none, eval_gte_singleton, eval_some_unfolds, eval_every_unfolds, some_gte_flattens, every_gte_same_as_gte, some_gte_three_witness | no |
 | INV-PILOT-008 | `qadi/packages/core/src/Role.ts (flattenPermissions/roleNames, unbounded-fan-out recursion)` | flatten_leaf, names_leaf, flatten_own_subset, names_self_mem, flatten_inherits_parent, names_inherits_parent, three_level_witness | no |
+| INV-PILOT-009 | `qadi/packages/core/src/Predicate.ts (And/Or/Negate, N-ary generalization of INV-QD-018/021)` | eval_true, eval_false, eval_and_nil, eval_or_nil, eval_and_general, eval_or_general, eval_negate_general, explain_nonempty, explain_and_witness, eval_four_way_and | no |
 
 ## What this spiral has NOT done (honest scope)
 

@@ -537,7 +537,7 @@ function detectListRecursion(
   m: ElirModule,
 ): { iface: ElirIface; recField: string } | undefined {
   const p0 = fn.params[0]
-  if (fn.params.length !== 1 || p0 === undefined || p0.type.k !== "name") return undefined
+  if (p0 === undefined || p0.type.k !== "name") return undefined
   const iface = m.ifaces.find((i) => i.name === p0.type.name)
   if (iface === undefined) return undefined
   const recField = iface.fields.find(
@@ -589,6 +589,20 @@ function findRecMapParam(stmts: ReadonlyArray<ElirStmt>, fnName: string, recFiel
     switch (s.k) {
       case "let": return walkExpr(s.init)
       case "return": return walkExpr(s.expr)
+      case "if":
+        for (const b of s.branches) {
+          const c = walkExpr(b.cond)
+          if (c !== undefined) return c
+          for (const x of b.stmts) {
+            const r = walkStmt(x)
+            if (r !== undefined) return r
+          }
+        }
+        for (const x of s.elseStmts) {
+          const r = walkStmt(x)
+          if (r !== undefined) return r
+        }
+        return undefined
       default: return undefined
     }
   }
@@ -617,8 +631,9 @@ function emitListRecursiveDef(
     )
   }
   const elem = leanId(mapParam)
+  const restParams = fn.params.slice(1).map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")
   return [
-    `def ${name} (${p0n} : ${emitType(p0.type, aliases)}) : ${emitType(fn.ret, aliases)} :=`,
+    `def ${name} (${p0n} : ${emitType(p0.type, aliases)})${restParams.length > 0 ? ` ${restParams}` : ""} : ${emitType(fn.ret, aliases)} :=`,
     `  ${emitStmts(fn.body, {}, 0, res)}`,
     `termination_by sizeOf ${p0n}`,
     `decreasing_by`,

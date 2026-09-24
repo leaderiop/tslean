@@ -1,0 +1,111 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/predicate-tree.ts",
+  "generatedNamespace": "EL.PredicateTree",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/PredicateTree.lean",
+  "invariants": [
+    {
+      "name": "eval_true",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:30"
+    },
+    {
+      "name": "eval_false",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:36"
+    },
+    {
+      "name": "eval_and_nil",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:43"
+    },
+    {
+      "name": "eval_or_nil",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:50"
+    },
+    {
+      "name": "eval_and_general",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:58"
+    },
+    {
+      "name": "eval_or_general",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:64"
+    },
+    {
+      "name": "eval_negate_general",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:73"
+    },
+    {
+      "name": "explain_nonempty",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:84"
+    },
+    {
+      "name": "explain_and_witness",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:91"
+    },
+    {
+      "name": "eval_four_way_and",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/PredicateTree.lean:104"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

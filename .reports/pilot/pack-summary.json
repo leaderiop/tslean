@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-24T14:31:18.569Z",
+  "generatedAt": "2026-09-24T14:42:57.840Z",
   "criteria": {
     "realSourceCensus": {
       "ok": true,
@@ -129,12 +129,31 @@
           ],
           "proven": 7,
           "axiomFree": false
+        },
+        "INV-PILOT-009": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Predicate.ts (And/Or/Negate, N-ary generalization of INV-QD-018/021)",
+          "gate": "pass",
+          "theorems": [
+            "eval_true",
+            "eval_false",
+            "eval_and_nil",
+            "eval_or_nil",
+            "eval_and_general",
+            "eval_or_general",
+            "eval_negate_general",
+            "explain_nonempty",
+            "explain_and_witness",
+            "eval_four_way_and"
+          ],
+          "proven": 10,
+          "axiomFree": false
         }
       }
     },
     "differentialFidelity": {
       "ok": true,
-      "testsPassed": 30
+      "testsPassed": 36
     },
     "strengthOverTesting": {
       "ok": true,
@@ -146,7 +165,7 @@
     },
     "fullGateGreen": {
       "ok": true,
-      "testsPassed": 84,
+      "testsPassed": 90,
       "testsSkipped": 0,
       "testsFailed": 0
     }
@@ -154,8 +173,8 @@
   "kpis": {
     "extraction": "qadi-census: 125/554 declarations extract across 42 modules (22.6%)",
     "invariants": {
-      "declared": 43,
-      "proven": 43
+      "declared": 53,
+      "proven": 53
     }
   }
 }
