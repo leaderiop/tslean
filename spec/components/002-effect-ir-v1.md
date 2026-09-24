@@ -39,6 +39,7 @@ document is the format specification for `elir/0`; the type unions in
 | `aliases` | `ElirAlias[]` | type aliases → `abbrev` (arrays, string unions, option unions) |
 | `vals` | `ElirVal[]` | top-level object-literal constants |
 | `fns` | `ElirFn[]` | arrow functions: params (typed), return type, body statements, `effect` flag (gen wrapper, erased at emit) |
+| `services` | `ElirService[]` | svc-0 port registry (CCR-EL-043): `Context.Service<Iface>("Tag")` declarations in source order → one `Ports` structure; service ifaces lower to port structures, not plain records |
 
 ## 3. Node inventory
 
@@ -50,6 +51,7 @@ document is the format specification for `elir/0`; the type unions in
 | `opt` | `{ t }` | `T \| undefined` | `Option T` |
 | `arr` | `{ t }` | `ReadonlyArray<T>`, `T[]` | `List T` |
 | `result` | `{ ok, err }` | `Effect.Effect<A, E>` | `Except E A` (CCR-EL-008) |
+| `fn` | `{ params, ret }` | svc-0 port-op signature: `op(a: A): Effect.Effect<R>` | structure field `A → Except E R` (CCR-EL-043) |
 
 ### 3.2 Expressions (`ElirExpr`)
 
@@ -75,6 +77,8 @@ document is the format specification for `elir/0`; the type unions in
 | `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
 | `concatStr` | template literals | `++` over `toString` |
 | `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |
+| `getService` | `const x = yield* Tag` | `ports.<tag-lower>` (CCR-EL-043) |
+| `portCall` | `const x = yield* port.op(args)` / `return yield* port.op(args)` | let-bound: match on `Except`, ok-payload narrowed (`x'`), error aborts; return-position: verbatim application (CCR-EL-043) |
 
 ### 3.3 Statements (`ElirStmt`)
 

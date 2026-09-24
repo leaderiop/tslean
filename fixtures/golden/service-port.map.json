@@ -1,0 +1,48 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "service-port.ts",
+  "spans": {
+    "User": {
+      "startLine": 16,
+      "startCol": 7,
+      "endLine": 22,
+      "endCol": 4
+    },
+    "DatabaseService": {
+      "startLine": 23,
+      "startCol": 7,
+      "endLine": 27,
+      "endCol": 4
+    },
+    "AuditService": {
+      "startLine": 28,
+      "startCol": 7,
+      "endLine": 31,
+      "endCol": 5
+    },
+    "Database": {
+      "startLine": 31,
+      "startCol": 7,
+      "endLine": 32,
+      "endCol": 5
+    },
+    "Audit": {
+      "startLine": 32,
+      "startCol": 7,
+      "endLine": 34,
+      "endCol": 4
+    },
+    "PortError": {
+      "startLine": 34,
+      "startCol": 7,
+      "endLine": 36,
+      "endCol": 4
+    },
+    "activate": {
+      "startLine": 42,
+      "startCol": 9,
+      "endLine": 56,
+      "endCol": 7
+    }
+  }
+}

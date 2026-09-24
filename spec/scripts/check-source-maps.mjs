@@ -6,7 +6,7 @@ import fs from "node:fs";
 let failures = 0;
 const fail = (m) => { console.error(`check-source-maps: ${m}`); failures++; };
 
-const FIXTURES = ["payment-service", "ledger-service", "authorization-service"];
+const FIXTURES = ["payment-service", "ledger-service", "authorization-service", "service-port"];
 
 // 1. determinism: regenerate + byte-compare against the committed goldens
 for (const f of FIXTURES) {
@@ -39,4 +39,4 @@ for (const [proofFile, reportFile] of LEGS) {
 }
 
 if (failures > 0) process.exit(2);
-console.log(`check-source-maps: 3 maps byte-identical, all proofSpans resolve`);
+console.log(`check-source-maps: ${FIXTURES.length} maps byte-identical, all proofSpans resolve`);

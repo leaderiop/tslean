@@ -26,6 +26,63 @@ function atomic(s: string): string {
   return /^[A-Za-z_][A-Za-z0-9_.']*$/.test(s) ? s : `(${s})`
 }
 
+/** svc-0 (CCR-EL-043): the Lean field of port `Database` inside `Ports` is `database`. */
+function svcField(tag: string): string {
+  return tag.charAt(0).toLowerCase() + tag.slice(1)
+}
+
+function exprUsesSvc(e: ElirExpr): boolean {
+  switch (e.k) {
+    case "getService":
+    case "portCall":
+      return true
+    case "call":
+      return e.args.some(exprUsesSvc)
+    case "prop":
+      return exprUsesSvc(e.obj)
+    case "find":
+    case "filter":
+      return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
+    case "map":
+      return exprUsesSvc(e.list) || exprUsesSvc(e.body)
+    case "optmap":
+      return exprUsesSvc(e.opt) || exprUsesSvc(e.body)
+    case "arr":
+      return e.items.some(exprUsesSvc)
+    case "spreadConcat":
+      return exprUsesSvc(e.head) || (e.spread2 !== undefined && exprUsesSvc(e.spread2)) || e.tail.some(exprUsesSvc)
+    case "obj":
+      return e.fields.some((f) => exprUsesSvc(f.value))
+    case "objupd":
+      return exprUsesSvc(e.base) || e.fields.some((f) => exprUsesSvc(f.value))
+    case "binop":
+      return exprUsesSvc(e.l) || exprUsesSvc(e.r)
+    case "ternary":
+      return exprUsesSvc(e.cond) || exprUsesSvc(e.then) || exprUsesSvc(e.else)
+    case "len":
+      return exprUsesSvc(e.list)
+    case "isSome":
+    case "isNone":
+    case "unwrap":
+      return exprUsesSvc(e.opt)
+    case "concatStr":
+      return e.parts.some(exprUsesSvc)
+    default:
+      return false
+  }
+}
+
+function stmtUsesSvc(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let":
+      return exprUsesSvc(s.init)
+    case "return":
+      return exprUsesSvc(s.expr)
+    case "if":
+      return s.branches.some((b) => exprUsesSvc(b.cond) || b.stmts.some(stmtUsesSvc)) || s.elseStmts.some(stmtUsesSvc)
+  }
+}
+
 export function emitType(t: ElirType, aliases: Record<string, ElirType> = {}): string {
   switch (t.k) {
     case "name":
@@ -36,6 +93,10 @@ export function emitType(t: ElirType, aliases: Record<string, ElirType> = {}): s
       return `List ${atomic(emitType(t.t, aliases))}`
     case "result":
       return `Except ${atomic(emitType(t.err, aliases))} ${atomic(emitType(t.ok, aliases))}`
+    // svc-0 port-op signature — appears only in service iface fields; the
+    // service-structure emitter wraps the ret in `Except E _` (CCR-EL-043).
+    case "fn":
+      return `${e.params.map((t) => atomic(emitType(t, aliases))).join(" → ")}${e.params.length > 0 ? " → " : ""}${atomic(emitType(e.ret, aliases))}`
   }
 }
 
@@ -50,6 +111,9 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "none":
       return "none"
     case "var":
+      // svc-0 narrowing: a let bound to a portCall reads its OK payload
+      // (name') — plain var reads consult the SomeVars map like unwraps do.
+      if (sv[e.name] !== undefined) return sv[e.name]
       return leanId(e.name)
     case "prop":
       return `${atomic(emitExpr(e.obj, sv))}.${e.name}`
@@ -89,8 +153,13 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       if (e.opt.k === "var" && sv[e.opt.name] !== undefined) return sv[e.opt.name]
       return `${atomic(emitExpr(e.opt, sv))}.get!`
     }
-    case "optmap":
-      return `Option.map (fun ${e.param} => ${emitExpr(e.body, sv)}) ${atomic(emitExpr(e.opt, sv))}`
+    case "fail":
+      return `Except.error ${atomic(emitExpr(e.err, sv))}`
+    // svc-0 (CCR-EL-043): the port value and the named port call.
+    case "getService":
+      return `ports.${svcField(e.service)}`
+    case "portCall":
+      return `ports.${svcField(e.service)}.${leanId(e.op)}${e.args.length > 0 ? " " : ""}${e.args.map((a) => atomic(emitExpr(a, sv))).join(" ")}`
     case "concatStr":
       return e.parts.map((p) => atomic(emitExpr(p, sv))).join(" ++ ")
     case "fail":
@@ -132,9 +201,18 @@ function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, 
   }
   switch (s.k) {
     case "return":
-      if (res && s.expr.k !== "fail") return `Except.ok ${atomic(emitExpr(s.expr, sv))}`
+      // svc-0: a returned portCall IS the Except result — verbatim, never re-wrapped.
+      if (res && s.expr.k !== "fail" && s.expr.k !== "portCall") return `Except.ok ${atomic(emitExpr(s.expr, sv))}`
       return emitExpr(s.expr, sv)
     case "let":
+      if (s.init.k === "portCall") {
+        // svc-0 (CCR-EL-043): `const x = yield* port.op(args)` binds the OK
+        // payload; an op failure aborts the program with that error — the
+        // yield* semantics, lowered as the narrowing idiom's sibling.
+        const bound = `${leanId(s.name)}'`
+        const rest = emitStmts(stmts, { ...sv, [s.name]: bound }, index + 1, res)
+        return `(match ${emitExpr(s.init, sv)} with\n| Except.error e => Except.error e\n| Except.ok ${bound} =>\n  ${rest})`
+      }
       return `(let ${s.name} := ${emitExpr(s.init, sv)};\n  ${emitStmts(stmts, sv, index + 1, res)})`
     case "if": {
       const elseTerm = s.elseStmts.length > 0 ? emitStmts(s.elseStmts, sv, 0, res) : emitStmts(stmts, sv, index + 1, res)
@@ -301,6 +379,9 @@ function exprRecArgs(e: ElirExpr, name: string, sv: SomeVars, out: string[]): vo
       if (e.fn === name && e.args[0] !== undefined) out.push(emitExpr(e.args[0], sv))
       for (const a of e.args) exprRecArgs(a, name, sv, out)
       break
+    case "portCall":
+      for (const a of e.args) exprRecArgs(a, name, sv, out)
+      break
     case "prop":
       exprRecArgs(e.obj, name, sv, out)
       break
@@ -352,7 +433,9 @@ export function emitModule(m: ElirModule): string {
   out.push(`/-! GENERATED by effect-lean emit (elir/0) — do not edit. Source: ${m.source}. Generated output is a pure function of the ELIR: no timestamps, no environment. -/`)
   out.push(`namespace ${ns}`)
   out.push("")
+  const svcIface = new Set(m.services.map((s) => s.iface))
   for (const iface of m.ifaces) {
+    if (svcIface.has(iface.name)) continue // emitted as a svc-0 port structure below
     out.push(`structure ${iface.name} where`)
     for (const f of iface.fields) out.push(`  ${f.name} : ${emitType(f.type, aliases)}`)
     out.push("  deriving Inhabited")
@@ -362,22 +445,68 @@ export function emitModule(m: ElirModule): string {
     out.push(`abbrev ${alias.name} := ${emitType(alias.target)}`)
     out.push("")
   }
+  // svc-0 ports (CCR-EL-043): op results are `Except E ρ` — op errors are
+  // values of the consuming function's E channel. Structures, never classes:
+  // obligation proofs carry explicit contract hypotheses, zero instance search.
+  for (const s of m.services) {
+    const iface = m.ifaces.find((i) => i.name === s.iface)
+    if (iface === undefined) throw new Error(`emit: service ${s.tag} references missing interface ${s.iface}`)
+    out.push(`structure ${s.tag} (E : Type) where`)
+    for (const f of iface.fields) {
+      if (f.type.k === "fn") {
+        const args = f.type.params.map((x) => atomic(emitType(x, aliases))).join(" → ")
+        out.push(`  ${f.name} : ${args}${args !== "" ? " → " : ""}Except E ${atomic(emitType(f.type.ret, aliases))}`)
+      } else {
+        out.push(`  ${f.name} : ${emitType(f.type, aliases)}`)
+      }
+    }
+    out.push("")
+  }
+  if (m.services.length > 0) {
+    out.push(`-- The module's port record — the R of Effect R E A (PRD §25/§26).`)
+    out.push(`structure Ports (E : Type) where`)
+    for (const s of m.services) out.push(`  ${svcField(s.tag)} : ${s.tag} E`)
+    out.push("")
+  }
   for (const val of m.vals) {
     out.push(`def ${val.name} : ${emitType(val.type, aliases)} :=`)
     out.push(`  ${emitExpr(val.init)}`)
     out.push("")
   }
+  // svc-0: functions that touch a port — or call another ports-consuming
+  // function — take the module's Ports record as their first parameter.
+  const consuming = new Set<string>()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const fn of m.fns) {
+      if (consuming.has(fn.name)) continue
+      const uses =
+        fn.body.some(stmtUsesSvc) ||
+        m.fns.some((g) => consuming.has(g.name) && fn.body.some((s) => stmtContainsCall(s, g.name)))
+      if (uses) {
+        consuming.add(fn.name)
+        changed = true
+      }
+    }
+  }
   for (const fn of m.fns) {
     if (fn.effect) out.push(`-- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)`)
     const res = fn.ret.k === "result"
     const recursive = fn.body.some((s) => stmtContainsCall(s, fn.name))
+    const usesPorts = consuming.has(fn.name)
+    if (recursive && usesPorts) {
+      throw new Error(`emit: ${fn.name} is ports-consuming and recursive — unsupported in svc-0 (CCR-EL-043)`)
+    }
     if (recursive && fn.params.length > 0) {
       const decl = emitRecursiveDef(fn, m, aliases, res)
       for (const line of decl) out.push(line)
       out.push("")
       continue
     }
-    out.push(`def ${leanId(fn.name)} ${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`)
+    const portsSig =
+      usesPorts && fn.ret.k === "result" ? `(ports : Ports ${emitType(fn.ret.err, aliases)}) ` : ""
+    out.push(`def ${leanId(fn.name)} ${portsSig}${fn.params.map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")} : ${emitType(fn.ret, aliases)} :=`)
     out.push(`  ${emitStmts(fn.body, {}, 0, res)}`)
     out.push("")
   }

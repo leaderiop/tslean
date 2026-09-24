@@ -7,15 +7,22 @@
  * diagnostic, never a silently-wrong lowering (PRD §48 posture).
  *
  * Effect semantics note (MOD-EL-001): gen wrappers with immediate yields
- * lower as identity — suspension, services, and fibers are v1.
+ * lower as identity — suspension and fibers are v1. Services enter as the
+ * svc-0 dialect (CCR-EL-043, EL-COUNCIL-07-SVC): a Context.GenericTag
+ * declaration is a port; `yield* Tag` binds the port value; `yield* port.op(x)`
+ * is a named port call. Requirements lower to one module-level `Ports`
+ * structure passed explicitly — structures, never classes; no reification.
  */
-
 export type ElirType =
   | { k: "name"; name: string } // String | Nat | Bool | user interface
   | { k: "opt"; t: ElirType } // T | undefined
   | { k: "arr"; t: ElirType } // ReadonlyArray<T>
   // Effect.Effect<A, E> — the E channel kept as a value (Lean: Except E A).
   | { k: "result"; ok: ElirType; err: ElirType }
+  // svc-0 port-op signature (CCR-EL-043): params as emitted, ret = the OK
+  // type — the structure field lowers to `params → Except E ret` (the op's
+  // errors are values of the consuming program's E channel).
+  | { k: "fn"; params: ReadonlyArray<ElirType>; ret: ElirType }
 export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&" | "||"
 
 export type ElirExpr =
@@ -36,6 +43,11 @@ export type ElirExpr =
   | { k: "objupd"; base: ElirExpr; fields: Array<{ name: string; value: ElirExpr }> }
   | { k: "binop"; op: Binop; l: ElirExpr; r: ElirExpr }
   | { k: "ternary"; cond: ElirExpr; then: ElirExpr; else: ElirExpr }
+  // svc-0 (CCR-EL-043): `yield* Tag` binds a port value.
+  | { k: "getService"; service: string }
+  // svc-0: `yield* port.op(args)` — a named port call (qadi BEH-QD-227:
+  // named and structured). Lower: `ports.<svc>.<op> args`.
+  | { k: "portCall"; service: string; op: string; args: ElirExpr[] }
   | { k: "len"; list: ElirExpr }
   | { k: "isSome"; opt: ElirExpr }
   | { k: "isNone"; opt: ElirExpr }
@@ -76,12 +88,6 @@ export interface ElirVal {
   readonly type: ElirType
   readonly init: ElirExpr
 }
-
-export interface ElirAlias {
-  readonly name: string
-  readonly target: ElirType
-}
-
 export interface ElirModule {
   readonly irVersion: "elir/0"
   readonly source: string
@@ -89,7 +95,23 @@ export interface ElirModule {
   readonly aliases: ReadonlyArray<ElirAlias>
   readonly vals: ReadonlyArray<ElirVal>
   readonly fns: ReadonlyArray<ElirFn>
+  /** svc-0 port registry (CCR-EL-043): Context.GenericTag declarations in
+   * source order — the Lean emitter lowers these to one `Ports` structure. */
+  readonly services: ReadonlyArray<ElirService>
 }
+
+export interface ElirService {
+  /** The tag identifier (`const Database = Context.GenericTag<…>()`). */
+  readonly tag: string
+  /** The service interface naming the port's operations. */
+  readonly iface: string
+}
+
+export interface ElirAlias {
+  readonly name: string
+  readonly target: ElirType
+}
+
 
 /** Located extraction diagnostic — the v0 predecessor of artifact 03's EL3xxx catalog. */
 export class ExtractError extends Error {

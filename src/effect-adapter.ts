@@ -21,6 +21,9 @@ export interface EffectAdapter {
     readonly effectType: string
     /** The typed failure constructor, recognized in `return yield*` position. */
     readonly fail: string
+    /** The tag constructor — an svc-0 port declaration (CCR-EL-043).
+     * Effect 4 names it `Context.Service` (function-style key or two-stage class). */
+    readonly genericTag: string
   }
 }
 
@@ -32,6 +35,7 @@ const ADAPTERS: readonly EffectAdapter[] = [
       gen: "Effect.gen",
       effectType: "Effect.Effect",
       fail: "Effect.fail",
+      genericTag: "Context.Service",
     },
   },
 ]

@@ -1,0 +1,262 @@
+{
+  "irVersion": "elir/0",
+  "source": "service-port.ts",
+  "ifaces": [
+    {
+      "name": "User",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "name",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "active",
+          "type": {
+            "k": "name",
+            "name": "Bool"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DatabaseService",
+      "fields": [
+        {
+          "name": "findUser",
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "name",
+                "name": "String"
+              }
+            ],
+            "ret": {
+              "k": "name",
+              "name": "User"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "AuditService",
+      "fields": [
+        {
+          "name": "record",
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "name",
+                "name": "String"
+              }
+            ],
+            "ret": {
+              "k": "name",
+              "name": "Bool"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "name": "PortError",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    }
+  ],
+  "vals": [],
+  "fns": [
+    {
+      "name": "activate",
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "name",
+          "name": "User"
+        },
+        "err": {
+          "k": "name",
+          "name": "PortError"
+        }
+      },
+      "effect": true,
+      "body": [
+        {
+          "k": "let",
+          "name": "db",
+          "init": {
+            "k": "getService",
+            "service": "Database"
+          }
+        },
+        {
+          "k": "let",
+          "name": "user",
+          "init": {
+            "k": "portCall",
+            "service": "Database",
+            "op": "findUser",
+            "args": [
+              {
+                "k": "var",
+                "name": "id"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "var",
+                    "name": "user"
+                  },
+                  "name": "active"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "fail",
+                    "err": {
+                      "k": "str",
+                      "v": "InactiveUser"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "audit",
+          "init": {
+            "k": "getService",
+            "service": "Audit"
+          }
+        },
+        {
+          "k": "let",
+          "name": "stamped",
+          "init": {
+            "k": "portCall",
+            "service": "Audit",
+            "op": "record",
+            "args": [
+              {
+                "k": "concatStr",
+                "parts": [
+                  {
+                    "k": "str",
+                    "v": "activated:"
+                  },
+                  {
+                    "k": "call",
+                    "fn": "toString",
+                    "args": [
+                      {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "user"
+                        },
+                        "name": "name"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "var",
+                  "name": "stamped"
+                },
+                "r": {
+                  "k": "bool",
+                  "v": false
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "fail",
+                    "err": {
+                      "k": "str",
+                      "v": "InactiveUser"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "var",
+            "name": "user"
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "tag": "Database",
+      "iface": "DatabaseService"
+    },
+    {
+      "tag": "Audit",
+      "iface": "AuditService"
+    }
+  ]
+}

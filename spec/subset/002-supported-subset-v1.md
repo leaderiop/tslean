@@ -63,18 +63,20 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-114 | E031 | non-block `if` branches |
 | SUB-R-115 | E033 | statement kinds outside R-1 (`for`, `while`, `throw`, expression statements) |
 | SUB-R-116 | E034 | function bodies other than blocks / parenthesized object literals / `Effect.gen` |
-| SUB-R-117 | E035 | yield forms other than `return yield* Effect.fail(expr)` |
+| SUB-R-117 | E035 | yield forms outside `return yield* Effect.fail(expr)` and the svc-0 service forms `yield* Tag` / `yield* port.op(x)` (CCR-EL-043) |
 | SUB-R-118 | E040 | interface without a name or with untyped members |
 | SUB-R-119 | E041 | malformed type aliases |
 | SUB-R-120 | E042 | parameters without explicit type annotations |
 | SUB-R-121 | E043 | top-level values that are not object literals or arrow functions |
 | SUB-R-122 | E044 | any top-level statement kind outside the dialect (classes, enums, exports of other forms) |
 | SUB-R-124 | E045 | undefined-narrowing on a non-identifier subject (property subjects — deferred, R-3; would fail late in Lean otherwise) |
+| SUB-R-125 | E046 | svc-0 tag declaration without the interface type argument: `Context.Service` requires `Context.Service<Iface>("Tag")` (CCR-EL-043) |
+| SUB-R-126 | E047 | ports-consuming function whose return type carries no error channel — the `Ports` parameter is typed by the function's own E (CCR-EL-043) |
 | SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
 
-`Promise`/async beyond the erased gen · `Map`/`Set` · closures capturing mutable state · user generics · suspension/fibers/services/`Layer` · side effects (I/O) · non-Nat arithmetic (`Int`, `Float`) · classes with state · loops (expressible via recursion only when a corpus invariant demands them). A deferred construct is REJECTED by the R-2 catch-alls (E026/E033/E044) until it earns its own rule — the diagnostic is the contract in the meantime.
+`Promise`/async beyond the erased gen · `Map`/`Set` · closures capturing mutable state · user generics · suspension/fibers/`Layer`-composition/scoped provide/memoized services (svc-0 covers the flat port subset — CCR-EL-043; the rest is v1 per EL-COUNCIL-07-SVC) · side effects (I/O) · non-Nat arithmetic (`Int`, `Float`) · classes with state · loops (expressible via recursion only when a corpus invariant demands them). A deferred construct is REJECTED by the R-2 catch-alls (E026/E033/E044) until it earns its own rule — the diagnostic is the contract in the meantime.
 
 ## R-4 Checkability obligation
 

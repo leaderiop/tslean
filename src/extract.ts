@@ -53,6 +53,8 @@ interface Ctx {
   readonly file: ParsedFile
   /** Effect API recognition (DP-M02) — no Effect name may be hardcoded elsewhere. */
   readonly adapter: import("./effect-adapter.ts").EffectAdapter
+  /** svc-0 tag table: tag name → service interface (CCR-EL-043). */
+  readonly tags: Readonly<Record<string, string>>
 }
 
 function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
@@ -338,7 +340,12 @@ function narrowedExpr(e: ElirExpr, narrowed: ReadonlyArray<string>): ElirExpr {
   return narrowed.reduce((acc, name) => substituteUnwrap(acc, name), e)
 }
 
-function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = [], ctx: Ctx): ElirStmt[] {
+function stmts(
+  nodes: ReadonlyArray<JNode>,
+  narrowed: ReadonlyArray<string> = [],
+  ctx: Ctx,
+  svcVars: Readonly<Record<string, string>> = {},
+): ElirStmt[] {
   const out: ElirStmt[] = []
   for (const node of nodes) {
     if (node.kind === "VariableStatement") {
@@ -354,6 +361,13 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
       if (nameNode === undefined || init === undefined || nameNode.kind !== "Identifier") {
         fail(ctx, decl, "E030", "declarations must be `const name = initializer`")
       }
+      if (init.kind === "YieldExpression") {
+        const y = yieldPort(init, ctx, svcVars)
+        const n = nameNode.text ?? ""
+        out.push({ k: "let", name: n, init: narrowedExpr(y.expr, narrowed) })
+        if (y.bound !== undefined) svcVars = { ...svcVars, [n]: y.bound }
+        continue
+      }
       out.push({ k: "let", name: nameNode.text ?? "", init: narrowedExpr(expr(init, ctx), narrowed) })
       continue
     }
@@ -368,7 +382,7 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
       const branchNarrowed = c.narrowed !== undefined && (opOf(condNode, ctx) === "!==" || negatedNarrow) ? c.narrowed : undefined
-      const thenStmts = stmts(kids(thenNode), branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx)
+      const thenStmts = stmts(kids(thenNode), branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -376,9 +390,9 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
       if (elseNode === undefined) {
         trailing = nodes.slice(nodes.indexOf(node) + 1)
       } else if (elseNode.kind === "IfStatement") {
-        elseStmts = stmts([elseNode], narrowed, ctx)
+        elseStmts = stmts([elseNode], narrowed, ctx, svcVars)
       } else if (elseNode.kind === "Block") {
-        elseStmts = stmts(kids(elseNode), narrowed, ctx)
+        elseStmts = stmts(kids(elseNode), narrowed, ctx, svcVars)
       }
       out.push({ k: "if", branches, elseStmts })
       // Early-return guard on an Option: `if (v === undefined) { return … }`
@@ -396,14 +410,19 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
       if (isNoneGuard) {
         const v = (pushed.branches[0].cond.opt as { k: "var"; name: string }).name
         if (trailing.length > 0) {
-          out.push(...stmts(trailing, [...narrowed, v], ctx))
+          out.push(...stmts(trailing, [...narrowed, v], ctx, svcVars))
           return out
         }
       }
-      if (trailing.length > 0) {
-        out.push(...stmts(trailing, narrowed, ctx))
-      }
-      continue
+        // CCR-EL-043 fix: an else-less if consumes the rest of the block —
+        // pushing trailing and continuing would visit those nodes twice (the
+        // duplicates were invisible only because the emitter's if/else shaping
+        // absorbed them).
+        if (trailing.length > 0) {
+          out.push(...stmts(trailing, narrowed, ctx, svcVars))
+          return out
+        }
+        continue
     }
     if (node.kind === "ReturnStatement") {
       const ret = kids(node)[0]
@@ -414,12 +433,17 @@ function stmts(nodes: ReadonlyArray<JNode>, narrowed: ReadonlyArray<string> = []
           callee === undefined || callee.kind !== "PropertyAccessExpression"
             ? ""
             : kids(callee).map((p) => p.text ?? "").join(".")
-        if (call === undefined || calleeName !== ctx.adapter.api.fail) {
-          fail(ctx, ret, "E035", 'only `return yield* Effect.fail(expr)` is supported in the v0 dialect')
+        if (call !== undefined && calleeName === ctx.adapter.api.fail) {
+          const arg = kids(call).slice(1)[0]
+          if (arg === undefined) fail(ctx, call, "E035", "Effect.fail without an error value")
+          out.push({ k: "return", expr: { k: "fail", err: expr(arg, ctx) } })
+          continue
         }
-        const arg = kids(call!).slice(1)[0]
-        if (arg === undefined) fail(ctx, call!, "E035", "Effect.fail without an error value")
-        out.push({ k: "return", expr: { k: "fail", err: expr(arg, ctx) } })
+        const y = yieldPort(ret, ctx, svcVars)
+        if (y.expr.k !== "portCall") {
+          fail(ctx, ret, "E035", "a port value cannot be returned (return the result of `yield* port.op(x)`)")
+        }
+        out.push({ k: "return", expr: y.expr })
         continue
       }
       out.push({ k: "return", expr: narrowedExpr(expr(ret, ctx), narrowed) })
@@ -437,9 +461,102 @@ function opOf(node: JNode, ctx: Ctx): string {
   fail(ctx, token, "E024", `operator "${token.kind}" is not in the v0 dialect`)
 }
 
-function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
+/** svc-0 (CCR-EL-043): resolve a `yield*` target — a Context.GenericTag
+ * reference binds the port value; `port.op(args)` on an identifier bound to a
+ * tag is a named port call. Everything else is the pre-existing E035. */
+function yieldPort(
+  node: JNode,
+  ctx: Ctx,
+  svcVars: Readonly<Record<string, string>>,
+): { expr: ElirExpr; bound?: string } {
+  const target = lastChild(node)
+  if (target === undefined) fail(ctx, node, "E035", "yield* without a target")
+  if (target.kind === "Identifier") {
+    const tag = target.text ?? ""
+    if (ctx.tags[tag] !== undefined) return { expr: { k: "getService", service: tag }, bound: tag }
+    fail(ctx, node, "E035", `yield* target "${tag}" is neither a Context.GenericTag declaration nor a service-op call`)
+  }
+  if (target.kind === "CallExpression") {
+    const callee = kids(target)[0]
+    if (callee !== undefined && callee.kind === "PropertyAccessExpression") {
+      const parts = kids(callee)
+      const recv = parts[0]
+      const op = parts[parts.length - 1]?.text ?? ""
+      const recvName = recv !== undefined && recv.kind === "Identifier" ? recv.text ?? "" : ""
+      // The service is the TAG (the Ports field name derives from it) — the
+      // receiver is either a variable bound via `yield* Tag` or the tag itself.
+      const svc = svcVars[recvName] ?? recvName
+      if (ctx.tags[svc] !== undefined) {
+        return {
+          expr: { k: "portCall", service: svc, op, args: kids(target).slice(1).map((a) => expr(a, ctx)) },
+        }
+      }
+      fail(ctx, target, "E020", `method ".${op}()" on "${recvName}" is not in the v0 dialect (svc-0 recognizes service receivers: a tag identifier or a value bound via \`yield* Tag\`)`)
+    }
+  }
+  fail(ctx, node, "E035", "unsupported yield* form (svc-0 supports `yield* Tag` and `yield* port.op(x)`)")
+}
+
+/** svc-0 (CCR-EL-043): does this statement mention a port (getService/portCall)? */
+function stmtUsesServices(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let":
+      return exprUsesServices(s.init)
+    case "return":
+      return exprUsesServices(s.expr)
+    case "if":
+      return s.branches.some((b) => exprUsesServices(b.cond) || b.stmts.some(stmtUsesServices)) || s.elseStmts.some(stmtUsesServices)
+  }
+}
+
+function exprUsesServices(e: ElirExpr): boolean {
+  switch (e.k) {
+    case "getService":
+    case "portCall":
+      return true
+    case "find":
+    case "filter":
+      return exprUsesServices(e.list) || exprUsesServices(e.pred)
+    case "map":
+      return exprUsesServices(e.list) || exprUsesServices(e.body)
+    case "optmap":
+      return exprUsesServices(e.opt) || exprUsesServices(e.body)
+    case "arr":
+      return e.items.some(exprUsesServices)
+    case "spreadConcat":
+      return exprUsesServices(e.head) || (e.spread2 !== undefined && exprUsesServices(e.spread2)) || e.tail.some(exprUsesServices)
+    case "obj":
+      return e.fields.some((f) => exprUsesServices(f.value))
+    case "objupd":
+      return exprUsesServices(e.base) || e.fields.some((f) => exprUsesServices(f.value))
+    case "binop":
+      return exprUsesServices(e.l) || exprUsesServices(e.r)
+    case "ternary":
+      return exprUsesServices(e.cond) || exprUsesServices(e.then) || exprUsesServices(e.else)
+    case "len":
+      return exprUsesServices(e.list)
+    case "isSome":
+    case "isNone":
+    case "unwrap":
+      return exprUsesServices(e.opt)
+    case "concatStr":
+      return e.parts.some(exprUsesServices)
+    case "call":
+      return e.args.some(exprUsesServices)
+    case "prop":
+      return exprUsesServices(e.obj)
+    default:
+      return false
+  }
+}
+
+function bodyOf(
+  body: JNode,
+  ctx: Ctx,
+  svcVars: Readonly<Record<string, string>> = {},
+): { stmts: ElirStmt[]; effect: boolean } {
   if (body.kind === "Block") {
-    return { stmts: stmts(kids(body), undefined, ctx), effect: false }
+    return { stmts: stmts(kids(body), undefined, ctx, svcVars), effect: false }
   }
   if (body.kind === "ParenthesizedExpression") {
     const inner = kids(body)[0]
@@ -457,7 +574,7 @@ function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
         const kidsList = kids(innerFn)
         const block = lastChild(innerFn)
         if (block !== undefined && block.kind === "Block") {
-          const out = { stmts: stmts(kids(block), undefined, ctx), effect: true }
+          const out = { stmts: stmts(kids(block), undefined, ctx, svcVars), effect: true }
           return out
         }
       }
@@ -468,14 +585,45 @@ function bodyOf(body: JNode, ctx: Ctx): { stmts: ElirStmt[]; effect: boolean } {
   return { stmts: [{ k: "return", expr: expr(body, ctx) }], effect: false }
 }
 
+/** svc-0 (CCR-EL-043): recognize `const Tag = Context.GenericTag<Iface>()` —
+ * the port declaration. Returns undefined for any other statement. */
+function tagDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: string } | undefined {
+  if (statement.kind !== "VariableStatement") return undefined
+  const decl = firstOfKind(statement, "VariableDeclarationList") === undefined
+    ? undefined
+    : firstOfKind(firstOfKind(statement, "VariableDeclarationList")!, "VariableDeclaration")
+  if (decl === undefined) return undefined
+  const nameNode = kids(decl)[0]
+  const init = lastChild(decl)
+  if (nameNode === undefined || init === undefined || init.kind !== "CallExpression") return undefined
+  const callee = kids(init)[0]
+  if (callee === undefined || qualifiedText(callee, ctx) !== ctx.adapter.api.genericTag) return undefined
+  const ifaceNode = kids(init).find((c) => c.kind === "TypeReference")
+  const ifaceName = ifaceNode === undefined ? "" : firstOfKind(ifaceNode, "Identifier")?.text ?? ""
+  if (ifaceName === "") {
+    fail(ctx, init, "E046", "Context.GenericTag requires its service interface type argument: Context.GenericTag<Iface>()")
+  }
+  const tag = nameNode.text ?? ""
+  if (tag === "") fail(ctx, nameNode, "E046", "tag declaration without a name")
+  return { tag, iface: ifaceName }
+}
+
 export function extractModule(fixturePath: string): ElirModule {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
-  const ctx: Ctx = { file, adapter }
+  // svc-0 pre-pass: the tag table must exist before bodies are lowered, so a
+  // `yield* Tag` anywhere in the module resolves regardless of source order.
+  const tags: Record<string, string> = {}
+  const ctx: Ctx = { file, adapter, tags }
+  for (const statement of kids(file.root)) {
+    const decl = tagDeclOf(statement, ctx)
+    if (decl !== undefined) tags[decl.tag] = decl.iface
+  }
   const ifaces: ElirIface[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
   const fns: ElirFn[] = []
+  const services: ElirService[] = []
   for (const statement of kids(file.root)) {
     if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
     if (statement.kind === "InterfaceDeclaration") {
@@ -484,8 +632,23 @@ export function extractModule(fixturePath: string): ElirModule {
       ifaces.push({
         name: nameNode.text ?? "",
         fields: kids(statement)
-          .filter((m) => m.kind === "PropertySignature")
+          .filter((m) => m.kind === "PropertySignature" || m.kind === "MethodSignature")
           .map((m) => {
+            if (m.kind === "MethodSignature") {
+              // svc-0 port operation: `op(a: A): Effect.Effect<R>` lowers to an
+              // `fn` type whose ret is the OK type (CCR-EL-043).
+              const name = firstOfKind(m, "Identifier")?.text ?? ""
+              const paramNodes = kids(m).filter((p) => p.kind === "Parameter")
+              const paramTypes = paramNodes.map((p) => {
+                const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+                if (typeNode === undefined) fail(ctx, p, "E042", "service-op parameters require explicit types")
+                return typeOf(typeNode, ctx)
+              })
+              const retNode = lastChild(m)
+              if (name === "" || retNode === undefined) fail(ctx, m, "E040", "service op needs a name and a return type")
+              const ret = typeOf(retNode, ctx)
+              return { name, type: { k: "fn", params: paramTypes, ret: ret.k === "result" ? ret.ok : ret } }
+            }
             const name = firstOfKind(m, "Identifier")?.text ?? ""
             let typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
             if (typeNode === undefined && kids(m).length > 1) typeNode = lastChild(m)
@@ -537,6 +700,11 @@ export function extractModule(fixturePath: string): ElirModule {
       if (list !== undefined && ctx.file.source.slice(list.pos, list.end).startsWith("let")) {
         fail(ctx, statement, "E030", "top-level declarations must be const (let is not in the v0 dialect)")
       }
+      const svcDecl = tagDeclOf(statement, ctx)
+      if (svcDecl !== undefined) {
+        services.push(svcDecl)
+        continue
+      }
       const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
       if (decl === undefined) continue
       const declKids = kids(decl)
@@ -561,7 +729,14 @@ export function extractModule(fixturePath: string): ElirModule {
         if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
         const bodyNode = arrowKids[gtIndex + 1]
         const body = bodyOf(bodyNode, ctx)
-        fns.push({ name, params, ret: typeOf(retNode, ctx), effect: body.effect, body: body.stmts })
+        const retType = typeOf(retNode, ctx)
+        if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
+          // svc-0: the Ports E parameter is the function's own error type
+          // (CCR-EL-043) — a ports consumer without an E channel has no E to
+          // carry the op results' error values.
+          fail(ctx, retNode, "E047", "ports-consuming functions must return Effect<T, E> in svc-0 (the Ports parameter is typed by the function's error channel)")
+        }
+        fns.push({ name, params, ret: retType, effect: body.effect, body: body.stmts })
         continue
       }
       if (init.kind === "ObjectLiteralExpression") {
@@ -586,7 +761,7 @@ export function extractModule(fixturePath: string): ElirModule {
     }
     fail(ctx, statement, "E044", `top-level kind "${statement.kind}" is not in the v0 dialect`)
   }
-  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns }
+  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns, services }
 }
 
 function qualifiedText(node: JNode, ctx: Ctx): string {
