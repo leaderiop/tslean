@@ -1,0 +1,18 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "matcher-eval.ts",
+  "spans": {
+    "MExpr": {
+      "startLine": 22,
+      "startCol": 1,
+      "endLine": 26,
+      "endCol": 1
+    },
+    "evaluateMExpr": {
+      "startLine": 28,
+      "startCol": 1,
+      "endLine": 42,
+      "endCol": 1
+    }
+  }
+}

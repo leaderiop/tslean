@@ -87,7 +87,7 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.items)
     case "setHas":
       return exprUsesSvc(e.set) || exprUsesSvc(e.elem)
-    case "every":
+    case "every": case "some":
       return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
     case "mathMax":
     case "mathMin":
@@ -210,6 +210,8 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `${atomic(emitExpr(e.set, sv))}.contains ${atomic(emitExpr(e.elem, sv))}`
     case "every":
       return `(${emitExpr(e.list, sv)}).all (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
+    case "some":
+      return `(${emitExpr(e.list, sv)}).any (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -245,7 +247,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
   switch (e.k) {
     case "call": return e.args.some(exprHasSetNew)
     case "prop": return exprHasSetNew(e.obj)
-    case "find": case "filter": case "every": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
+    case "find": case "filter": case "every": case "some": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
     case "arr": return e.items.some(exprHasSetNew)
@@ -283,7 +285,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
   switch (e.k) {
     case "call": return e.args.some(exprHasReachLt)
     case "prop": return exprHasReachLt(e.obj)
-    case "find": case "filter": case "every": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
+    case "find": case "filter": case "every": case "some": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
     case "arr": return e.items.some(exprHasReachLt)
@@ -402,7 +404,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "getD": return exprContainsCall(e.opt, name) || exprContainsCall(e.fallback, name)
     case "setNew": return exprContainsCall(e.items, name)
     case "setHas": return exprContainsCall(e.set, name) || exprContainsCall(e.elem, name)
-    case "every": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
+    case "every": case "some": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
     case "strSplit": return exprContainsCall(e.str, name) || exprContainsCall(e.sep, name)
@@ -546,7 +548,7 @@ function exprRecArgs(e: ElirExpr, name: string, sv: SomeVars, out: string[]): vo
     case "prop":
       exprRecArgs(e.obj, name, sv, out)
       break
-    case "find": case "filter":
+    case "find": case "filter": case "every": case "some":
       exprRecArgs(e.list, name, sv, out)
       exprRecArgs(e.pred, name, sv, out)
       break

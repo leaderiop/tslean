@@ -1,0 +1,81 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/matcher-eval.ts",
+  "generatedNamespace": "EL.MatcherEval",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/MatcherEval.lean",
+  "invariants": [
+    {
+      "name": "eval_none",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:21"
+    },
+    {
+      "name": "eval_gte_singleton",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:27"
+    },
+    {
+      "name": "eval_some_unfolds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:35"
+    },
+    {
+      "name": "eval_every_unfolds",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:41"
+    },
+    {
+      "name": "some_gte_flattens",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:48"
+    },
+    {
+      "name": "every_gte_same_as_gte",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:57"
+    },
+    {
+      "name": "some_gte_three_witness",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherEval.lean:65"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

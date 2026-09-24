@@ -77,6 +77,12 @@ export type ElirExpr =
   /** `xs.every((x) => pred)` (SUB-R-137) — Lean: `List.all` (vacuously true
    * on `[]`, matching `Array.prototype.every`). */
   | { k: "every"; list: ElirExpr; param: string; pred: ElirExpr }
+  /** `xs.some((x) => pred)` (SUB-R-148) — Lean: `List.any` (vacuously false
+   * on `[]`, matching `Array.prototype.some`). `pred` may itself contain a
+   * self-recursive call (qadi's own Matcher.ts SomeMatch/EveryMatch idiom) —
+   * the emitter's recursion machinery treats a call site inside this
+   * predicate the same as one in ordinary tail position. */
+  | { k: "some"; list: ElirExpr; param: string; pred: ElirExpr }
   /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }

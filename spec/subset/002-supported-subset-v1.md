@@ -47,6 +47,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-145 | `arr[arr.length - 1]` — the only recognized array-indexing shape (qadi's own FieldPath.ts `shapeOf` idiom) | `List.getLastD arr ""` — a default, not a panic; the dialect makes no non-emptiness assumption of its own |
 | SUB-R-146 | `arr.slice(0, -1)` (qadi's own FieldPath.ts `shapeOf` idiom) | `List.dropLast` |
 | SUB-R-147 | a numeric literal assigned to a field the reachFields pre-pass (accepted separately above) has already overridden to `Option Nat` | `some v` — narrow: fires only when the target field's type is already known structurally, never a general Nat→Option synthesis |
+| SUB-R-148 | `arr.some((x) => pred)` (single-parameter arrow) | `List.any` — a self-recursive call inside `pred` is accepted exactly as one in tail position is (qadi's own Matcher.ts `referencesRef`/`evaluateMatcher` `SomeMatch`/`EveryMatch` idiom); the decreasing-measure proof discharges identically since Lean's well-founded recursion elaborator generates the same per-call-site goal regardless of whether the call sits inside a higher-order-function argument |
 | SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
 | SUB-R-014 | unary `!` on undefined-narrowing conditions | isSome/isNone negation |
 | SUB-R-015 | ternary `c ? a : b` | `ite` |

@@ -464,7 +464,7 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         const list = expr(receiverNode, ctx)
         const arrow = children[1]
         if (
-          (methodName === "find" || methodName === "map" || methodName === "filter" || methodName === "every") &&
+          (methodName === "find" || methodName === "map" || methodName === "filter" || methodName === "every" || methodName === "some") &&
           arrow !== undefined &&
           arrow.kind === "ArrowFunction" &&
           kids(arrow).filter((p) => p.kind === "Parameter").length === 1
@@ -478,9 +478,10 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           if (methodName === "find") return { k: "find", list, param: paramName, pred: expr(bodyExpr, ctx) }
           if (methodName === "filter") return { k: "filter", list, param: paramName, pred: expr(bodyExpr, ctx) }
           if (methodName === "every") return { k: "every", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          if (methodName === "some") return { k: "some", list, param: paramName, pred: expr(bodyExpr, ctx) }
           return { k: "map", list, param: paramName, body: expr(bodyExpr, ctx) }
         }
-        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter/.every with a single-parameter arrow)`)
+        fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter/.every/.some with a single-parameter arrow)`)
       }
       if (callee.kind === "Identifier") {
         return { k: "call", fn: callee.text ?? "", args: children.slice(1).map((a) => expr(a, ctx)) }

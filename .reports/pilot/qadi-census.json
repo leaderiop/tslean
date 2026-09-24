@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T14:03:08.279Z",
+  "generatedAt": "2026-09-24T14:15:29.882Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -918,7 +918,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E020",
+          "code": "E026",
           "snippet": "const grantsWhole = (tails: ReadonlyArray<ReadonlyArray<string>>): boolean => tails.some((tail) => tail.length === 0) || tails.some((tail) ="
         },
         {
@@ -2356,12 +2356,12 @@
         "count": 39
       },
       {
-        "code": "E020",
+        "code": "E011",
         "count": 22
       },
       {
-        "code": "E011",
-        "count": 22
+        "code": "E020",
+        "count": 21
       },
       {
         "code": "E014",
@@ -2369,7 +2369,7 @@
       },
       {
         "code": "E026",
-        "count": 12
+        "count": 13
       },
       {
         "code": "E033",

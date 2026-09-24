@@ -1,0 +1,286 @@
+{
+  "irVersion": "elir/0",
+  "source": "matcher-eval.ts",
+  "ifaces": [
+    {
+      "name": "MExpr",
+      "fields": [
+        {
+          "name": "tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "bound",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        },
+        {
+          "name": "inner",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "MExpr"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "evaluateMExpr",
+      "params": [
+        {
+          "name": "self",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "MExpr"
+            }
+          }
+        },
+        {
+          "name": "values",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "Nat"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "self"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": false
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "self"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "gte"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "every",
+                    "list": {
+                      "k": "var",
+                      "name": "values"
+                    },
+                    "param": "v",
+                    "pred": {
+                      "k": "binop",
+                      "op": ">=",
+                      "l": {
+                        "k": "var",
+                        "name": "v"
+                      },
+                      "r": {
+                        "k": "prop",
+                        "obj": {
+                          "k": "var",
+                          "name": "self"
+                        },
+                        "name": "bound"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "self"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "some"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "some",
+                    "list": {
+                      "k": "var",
+                      "name": "values"
+                    },
+                    "param": "v",
+                    "pred": {
+                      "k": "call",
+                      "fn": "evaluateMExpr",
+                      "args": [
+                        {
+                          "k": "prop",
+                          "obj": {
+                            "k": "var",
+                            "name": "self"
+                          },
+                          "name": "inner"
+                        },
+                        {
+                          "k": "arr",
+                          "items": [
+                            {
+                              "k": "var",
+                              "name": "v"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "self"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "every"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "every",
+                    "list": {
+                      "k": "var",
+                      "name": "values"
+                    },
+                    "param": "v",
+                    "pred": {
+                      "k": "call",
+                      "fn": "evaluateMExpr",
+                      "args": [
+                        {
+                          "k": "prop",
+                          "obj": {
+                            "k": "var",
+                            "name": "self"
+                          },
+                          "name": "inner"
+                        },
+                        {
+                          "k": "arr",
+                          "items": [
+                            {
+                              "k": "var",
+                              "name": "v"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

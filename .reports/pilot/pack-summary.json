@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-24T14:03:07.794Z",
+  "generatedAt": "2026-09-24T14:15:29.386Z",
   "criteria": {
     "realSourceCensus": {
       "ok": true,
@@ -97,12 +97,28 @@
           ],
           "proven": 8,
           "axiomFree": false
+        },
+        "INV-PILOT-007": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Matcher.ts (evaluateMatcher SomeMatch/EveryMatch, INV-QD-011/018)",
+          "gate": "pass",
+          "theorems": [
+            "eval_none",
+            "eval_gte_singleton",
+            "eval_some_unfolds",
+            "eval_every_unfolds",
+            "some_gte_flattens",
+            "every_gte_same_as_gte",
+            "some_gte_three_witness"
+          ],
+          "proven": 7,
+          "axiomFree": false
         }
       }
     },
     "differentialFidelity": {
       "ok": true,
-      "testsPassed": 24
+      "testsPassed": 26
     },
     "strengthOverTesting": {
       "ok": true,
@@ -114,7 +130,7 @@
     },
     "fullGateGreen": {
       "ok": true,
-      "testsPassed": 78,
+      "testsPassed": 80,
       "testsSkipped": 0,
       "testsFailed": 0
     }
@@ -122,8 +138,8 @@
   "kpis": {
     "extraction": "qadi-census: 125/554 declarations extract across 42 modules (22.6%)",
     "invariants": {
-      "declared": 29,
-      "proven": 29
+      "declared": 36,
+      "proven": 36
     }
   }
 }
