@@ -2,10 +2,11 @@ import * as Data from "effect/Data"
 import * as Schema from "effect/Schema"
 
 /**
- * §93 pilot (CCR-EL-073/074) — class-form TAGGED DATA (as opposed to
+ * §93 pilot (CCR-EL-073/074/075) — class-form TAGGED DATA (as opposed to
  * CCR-EL-057's class-form SERVICE), the NAMED-member sibling of SUB-R-179's
- * inline `TypeLiteral` union front door, and `X["_tag"]` indexed-access
- * widening (SUB-R-182).
+ * inline `TypeLiteral` union front door, `X["_tag"]` indexed-access
+ * widening (SUB-R-182), and the UNTAGGED bare-data-wrapper class shape
+ * (SUB-R-183).
  *
  * Real qadi's own idiom, byte-faithful down to the field name that
  * surfaced a real emitter bug this fixture exists to pin: `Errors.ts`
@@ -109,3 +110,18 @@ export interface Trace {
 export const traceLabel = (self: Trace): string => self.label
 
 export const tracePolicyTag = (self: Trace): string => self.policyTag
+
+/** CCR-EL-075 (E044 bare-data-wrapper slice): qadi's own
+ * `DecisionHistory.ts`/`RelationshipResolver.ts` `ActedEvent`/
+ * `RelationshipEdge` idiom — `class X extends Data.Class<Input> {}`, the
+ * UNTAGGED sibling of `Allow`/`Deny` above: no call at all (`Data.Class` is
+ * a generic base, never invoked) and no `_tag` — `X` copies `Input`'s own
+ * fields verbatim. */
+export interface StampInput {
+  readonly subjectId: string
+  readonly event: string
+}
+
+export class Stamp extends Data.Class<StampInput> {}
+
+export const stampSubjectId = (self: Stamp): string => self.subjectId

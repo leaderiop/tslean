@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **199/554 = 35.9%** |
+| Declarations | 100% extract | **202/554 = 36.5%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **260** |
+| Refused (has a diagnostic code) | — | **257** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -269,9 +269,22 @@ accessor shape.
    (0/22 → extracting) plus `Decision.ts`'s `Allow`/`Deny` and
    `DecisionRecord.ts`'s classes. Registers as a plain interface, the same
    field-resolution the Schema-Struct and plain-interface rules already
-   use. The remaining 13 E044 are `Data.Class<Input>` (no `_tag`, a bare
-   data wrapper — a genuinely different, smaller shape) and one generic
-   function overload.
+   use. ~~The remaining 13 E044 are `Data.Class<Input>`...~~ **DONE
+   (CCR-EL-075) — the bare data-wrapper class shape landed too, E044
+   13→10:** `class X extends Data.Class<Input> {}` — no call at all
+   (`Data.Class` is a generic base, never invoked) and no `_tag` — `X`
+   copies `Input`'s own fields verbatim (`Input` a same-module
+   interface). Fixes `ActedEvent`/`ActedAnywhere`
+   (`DecisionHistory.ts`) and `RelationshipEdge`
+   (`RelationshipResolver.ts`). The remaining 10 E044 are
+   `ConstructorParameters<typeof X>[0]`-derived `Data.TaggedClass`
+   (`StoredDecisionRecord`/`StoredObligationRecord`, DecisionSinkRing.ts
+   — a different, harder mechanism: deriving field types from ANOTHER
+   class's constructor params rather than an inline literal), several
+   `Errors.ts` `Schema.TaggedError` classes whose OWN field schemas
+   don't resolve (`SubjectIdSchema`, `TraceSchema`, `Schema.Defect()`
+   — per-field gaps, not a class-shape gap), and one generic function
+   overload.
 2. ~~Trailing-spread object literals inside Policy.ts's combinator family.~~
    **DONE (CCR-EL-048 landed it; CCR-EL-058 completed it).** Re-verified
    directly against real, unmodified `Policy.ts`: 9 of the 10 `hasX`

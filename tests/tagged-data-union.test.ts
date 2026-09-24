@@ -1,12 +1,13 @@
 /**
- * §93 pilot (CCR-EL-073/074) — standalone behavioral check of
+ * §93 pilot (CCR-EL-073/074/075) — standalone behavioral check of
  * fixtures/apps/tagged-data-union.ts's `missingAttribute`/`errorCode`/
- * `isAllow`/`traceLabel`/`tracePolicyTag`, NOT a differential test:
- * byte-faithful to real qadi's own `Errors.ts`/`Decision.ts` class-form
- * tagged-data idiom (down to the `attribute` field name) and its own
- * `Trace.policyTag: Policy["_tag"]` indexed-access idiom, constructed via
- * the REAL `Schema.TaggedError`/`Data.TaggedError`/`Data.TaggedClass`
- * runtime.
+ * `isAllow`/`traceLabel`/`tracePolicyTag`/`stampSubjectId`, NOT a
+ * differential test: byte-faithful to real qadi's own `Errors.ts`/
+ * `Decision.ts` class-form tagged-data idiom (down to the `attribute`
+ * field name), its own `Trace.policyTag: Policy["_tag"]` indexed-access
+ * idiom, and `DecisionHistory.ts`'s bare `Data.Class<Input>` wrapper
+ * idiom — constructed via the REAL `Schema.TaggedError`/
+ * `Data.TaggedError`/`Data.TaggedClass`/`Data.Class` runtime.
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
@@ -20,11 +21,13 @@ import {
   isAllow,
   MissingResource,
   missingAttribute,
+  Stamp,
+  stampSubjectId,
   tracePolicyTag,
   traceLabel,
 } from "../fixtures/apps/tagged-data-union.ts"
 
-describe("CCR-EL-073/074: tagged-data-union.ts", () => {
+describe("CCR-EL-073/074/075: tagged-data-union.ts", () => {
   it("missingAttribute reads a standalone tagged-data class's own field", () => {
     expect(missingAttribute(new MissingResource({ attribute: "role" }))).toBe("role")
   })
@@ -44,5 +47,9 @@ describe("CCR-EL-073/074: tagged-data-union.ts", () => {
     const t = { policyTag: "Allow", label: "root" }
     expect(traceLabel(t)).toBe("root")
     expect(tracePolicyTag(t)).toBe("Allow")
+  })
+
+  it("stampSubjectId reads a bare Data.Class wrapper's own field", () => {
+    expect(stampSubjectId(new Stamp({ subjectId: "s1", event: "login" }))).toBe("s1")
   })
 })

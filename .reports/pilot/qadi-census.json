@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T21:42:30.857Z",
+  "generatedAt": "2026-09-24T21:52:33.356Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -236,8 +236,8 @@
     {
       "source": "DecisionHistory.ts",
       "declared": 10,
-      "extracted": 6,
-      "refused": 4,
+      "extracted": 8,
+      "refused": 2,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -245,16 +245,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const DecisionHistoryUnknown: Layer.Layer<DecisionHistory> = Layer.succeed( DecisionHistory, { name: \"DecisionHistoryUnknown\", hasAct"
-        },
-        {
-          "name": "ActedEvent",
-          "code": "E044",
-          "snippet": "export class ActedEvent extends Data.Class<ActedEventInput> {} export class ActedAnywhere extends Data.Class<ActedAnywhereInput> {} /** * Re"
-        },
-        {
-          "name": "ActedAnywhere",
-          "code": "E044",
-          "snippet": "export class ActedAnywhere extends Data.Class<ActedAnywhereInput> {} /** * Resolves against a static event list. * * A closed world: anythin"
         },
         {
           "name": "VariableStatement",
@@ -1320,8 +1310,8 @@
     {
       "source": "RelationshipResolver.ts",
       "declared": 11,
-      "extracted": 5,
-      "refused": 6,
+      "extracted": 6,
+      "refused": 5,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -1329,11 +1319,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const RelationshipResolverNever: Layer.Layer<RelationshipResolver> = Layer.succeed( RelationshipResolver, { name: \"RelationshipResolv"
-        },
-        {
-          "name": "RelationshipEdge",
-          "code": "E044",
-          "snippet": "export class RelationshipEdge extends Data.Class<RelationshipEdgeInput> {} /** * Resolves against a static edge list. * * Direct edges only "
         },
         {
           "name": "VariableStatement",
@@ -1725,11 +1710,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 199,
-    "refusedTotal": 260,
+    "extractedTotal": 202,
+    "refusedTotal": 257,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3592,
+    "extractionRate": 0.3646,
     "codeRanking": [
       {
         "code": "E043",
@@ -1752,15 +1737,15 @@
         "count": 15
       },
       {
-        "code": "E044",
-        "count": 13
-      },
-      {
         "code": "E011",
         "count": 12
       },
       {
         "code": "E014",
+        "count": 10
+      },
+      {
+        "code": "E044",
         "count": 10
       },
       {

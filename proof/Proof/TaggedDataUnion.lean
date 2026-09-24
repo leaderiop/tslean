@@ -1,7 +1,7 @@
 /-!
-# TaggedDataUnion — INV-PILOT-023 (CCR-EL-073/074, SUB-R-181/182)
+# TaggedDataUnion — INV-PILOT-023 (CCR-EL-073/074/075, SUB-R-181/182/183)
 
-Three new front doors, all real qadi idioms this fixture is byte-faithful
+Four new front doors, all real qadi idioms this fixture is byte-faithful
 to (down to a field name, `attribute`, that surfaced a real emitter bug —
 see below):
 
@@ -51,6 +51,13 @@ binary: `attribute : String` inside `structure … where` fails to parse;
   interface refused (E014) — the census never compiles Lean, so it
   couldn't see that the emitted `Allow`/`Deny` would have referenced an
   undefined `Trace` type.
+
+- **Bare data-wrapper class** (CCR-EL-075, SUB-R-183, E044): qadi's own
+  `ActedEvent`/`RelationshipEdge` idiom (`DecisionHistory.ts`/
+  `RelationshipResolver.ts`) — `class X extends Data.Class<Input> {}`, the
+  UNTAGGED sibling of the class-form tagged-data rule above: no call at
+  all (`Data.Class` is a generic base, never invoked) and no `_tag` — `X`
+  copies `Input`'s own fields verbatim (`Input` a same-module interface).
 -/
 
 open EL.TaggedDataUnion
@@ -83,3 +90,9 @@ theorem tracePolicyTag_reads_own_field (t : Trace) :
 
 theorem tracePolicyTag_concrete :
     tracePolicyTag (Trace.mk "Allow" "root") = "Allow" := rfl
+
+theorem stampSubjectId_reads_own_field (s : Stamp) :
+    stampSubjectId s = s.subjectId := rfl
+
+theorem stampSubjectId_concrete :
+    stampSubjectId (Stamp.mk "s1" "login") = "s1" := rfl

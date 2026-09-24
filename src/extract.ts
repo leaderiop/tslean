@@ -2385,6 +2385,36 @@ function classTaggedDataDeclOf(
   return { name, tag: tagArg.text ?? "", fields }
 }
 
+/** CCR-EL-075 (E044 bare-data-wrapper slice): recognize `class X extends
+ * Data.Class<Input> {}` — qadi's own `DecisionHistory.ts`/
+ * `RelationshipResolver.ts` idiom (`ActedEvent`, `ActedAnywhere`,
+ * `RelationshipEdge`), the UNTAGGED sibling of `classTaggedDataDeclOf`: no
+ * call at all (`Data.Class` is used directly as a generic base, never
+ * invoked), and no `_tag` — `X` copies `Input`'s OWN fields verbatim. `Input`
+ * must be a SAME-MODULE interface already registered in `ctx.ifaces`
+ * (source order, the same convention `interface X extends Y` and svc-0's
+ * tag pre-pass already rely on) — `undefined` otherwise, including for any
+ * OTHER class shape (the caller tries this last). */
+function classDataWrapperDeclOf(
+  statement: JNode,
+  ctx: Ctx,
+): { name: string; fields: ReadonlyArray<ElirParam> } | undefined {
+  if (statement.kind !== "ClassDeclaration") return undefined
+  const nameNode = firstOfKind(statement, "Identifier")
+  const heritage = kids(statement).find((c) => c.kind === "HeritageClause")
+  if (nameNode === undefined || heritage === undefined) return undefined
+  const exprWithArgs = kids(heritage).find((c) => c.kind === "ExpressionWithTypeArguments")
+  if (exprWithArgs === undefined) return undefined
+  const ewaKids = kids(exprWithArgs)
+  const base = ewaKids[0]
+  if (base === undefined || qualifiedText(base, ctx) !== "Data.Class") return undefined
+  const inputRef = ewaKids[1]
+  const inputName = inputRef?.kind === "TypeReference" ? firstOfKind(inputRef, "Identifier")?.text : undefined
+  const input = inputName === undefined ? undefined : ctx.ifaces.find((i) => i.name === inputName)
+  if (input === undefined) return undefined
+  return { name: nameNode.text ?? "", fields: input.fields }
+}
+
 /** svc-0 class-form (CCR-EL-057): `static readonly name = (params) =>
  * X.use((r) => r.op(args))` — the one-step-accessor idiom qadi's class-form
  * services use everywhere in place of `yield* Tag`. Lowers to the same
@@ -2505,15 +2535,20 @@ function extractStatement(
       const svcDecl = classServiceDeclOf(statement, ctx)
       if (svcDecl === undefined) {
         const taggedDecl = classTaggedDataDeclOf(statement, ctx)
-        if (taggedDecl === undefined) {
+        if (taggedDecl !== undefined) {
+          ifaces.push({ name: taggedDecl.name, fields: taggedDecl.fields })
+          return
+        }
+        const wrapperDecl = classDataWrapperDeclOf(statement, ctx)
+        if (wrapperDecl === undefined) {
           fail(
             ctx,
             statement,
             "E044",
-            "class declarations are only in the v0 dialect as class-form services (class X extends Context.Service<X, Shape>()(\"tag\") { … }, CCR-EL-057) or class-form tagged data (class X extends Schema.TaggedError<X>()(\"Tag\", {…}) / Schema.TaggedClass<X>()(\"Tag\", {…}) / Data.TaggedError(\"Tag\")<{…}> / Data.TaggedClass(\"Tag\")<{…}> { … }, CCR-EL-073)",
+            "class declarations are only in the v0 dialect as class-form services (class X extends Context.Service<X, Shape>()(\"tag\") { … }, CCR-EL-057), class-form tagged data (class X extends Schema.TaggedError<X>()(\"Tag\", {…}) / Schema.TaggedClass<X>()(\"Tag\", {…}) / Data.TaggedError(\"Tag\")<{…}> / Data.TaggedClass(\"Tag\")<{…}> { … }, CCR-EL-073), or a bare data wrapper (class X extends Data.Class<Input> { … } where Input is a same-module interface, CCR-EL-075)",
           )
         }
-        ifaces.push({ name: taggedDecl.name, fields: taggedDecl.fields })
+        ifaces.push({ name: wrapperDecl.name, fields: wrapperDecl.fields })
         return
       }
       services.push(svcDecl)
