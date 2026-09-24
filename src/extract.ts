@@ -795,6 +795,31 @@ function unionTagCheck(node: JNode, ctx: Ctx): { v: JNode; union: string; tag: s
   return { v: subject, union: union.name, tag }
 }
 
+/** CCR-EL-072 (E033, `switch` statement support): strips qadi's own
+ * "TypeScript exhaustiveness check" idiom from a `default:` clause's own
+ * body — `const name: never = <expr>; void name; …rest` (Matcher.ts's
+ * `resolveRef`: `const exhaustive: never = ref; void exhaustive; return
+ * undefined;`) — a compile-time-only assertion (a new `ValueRef` tag
+ * fails TYPE-CHECKING here, nothing runtime) with no lowering of its own;
+ * dropped rather than refused, the same "carries no runtime behavior"
+ * reasoning SUB-R-174's schema-const wiring skip already established.
+ * Only the EXACT two-statement `const _: never = _; void _;` prefix is
+ * recognized — anything else in a default clause is extracted normally. */
+function stripNeverExhaustivenessIdiom(bodyNodes: ReadonlyArray<JNode>): ReadonlyArray<JNode> {
+  const first = bodyNodes[0]
+  const second = bodyNodes[1]
+  if (first === undefined || first.kind !== "VariableStatement" || second === undefined || second.kind !== "ExpressionStatement") {
+    return bodyNodes
+  }
+  const list = firstOfKind(first, "VariableDeclarationList")
+  const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+  const declKids = decl === undefined ? [] : kids(decl)
+  const isNeverConst = declKids.some((c) => c.kind === "NeverKeyword")
+  const voidExpr = firstOfKind(second, "VoidExpression")
+  if (!isNeverConst || voidExpr === undefined) return bodyNodes
+  return bodyNodes.slice(2)
+}
+
 /** CCR-EL-069 (E011, "hand-written discriminated union" front door): a
  * type alias whose OWN value is a union of INLINE `TypeLiteral` members,
  * each with a `_tag: "..."` string-literal `PropertySignature` as its OWN
@@ -1837,6 +1862,85 @@ function stmts(
           return out
         }
         continue
+    }
+    if (node.kind === "SwitchStatement") {
+      // CCR-EL-072 (SUB-R-180, E033): `switch (x._tag) { case "A": …; case
+      // "B": …; default: … }` — qadi's own `evaluateMatcher`/`resolveRef`
+      // idiom (Matcher.ts) — desugars to the EXACT SAME `ElirStmt` "if"
+      // shape a hand-written if/else-if chain over `unionTagIs`/
+      // `unionUnwrap` already produces (SUB-R-176/177), so the emitter
+      // needs zero changes: every case becomes one `if`-branch (a
+      // `unionTagIs` condition on the discriminant, narrowing it for that
+      // one case's own body, exactly like the if-statement handling
+      // above); an explicit `default:` becomes `elseStmts`; with NO
+      // default, the switch must be EXHAUSTIVE over the matched union's
+      // own variants (TypeScript's own compile-time guarantee — the
+      // dialect re-verifies it structurally since it doesn't run tsc
+      // itself) and the LAST case becomes `elseStmts` unconditionally
+      // (mirroring how a hand-written exhaustive if-chain always ends in a
+      // plain `else`, never one more `else if`).
+      const switchKids = kids(node)
+      const discriminantNode = switchKids[0]
+      const caseBlock = switchKids[1]
+      if (discriminantNode === undefined || caseBlock === undefined || caseBlock.kind !== "CaseBlock") {
+        fail(ctx, node, "E033", "malformed switch statement")
+      }
+      const discKids = kids(discriminantNode)
+      const discField = discKids[discKids.length - 1]?.text
+      const subject = discKids[0]
+      if (discriminantNode.kind !== "PropertyAccessExpression" || discField !== "_tag" || subject === undefined || subject.kind !== "Identifier") {
+        fail(ctx, node, "E033", 'switch is only supported as a union-tag dispatch: "switch (x._tag) { case \\"Tag\\": … }"')
+      }
+      const subjName = subject.text ?? ""
+      const clauses = kids(caseBlock)
+      const caseClauses = clauses.filter((c) => c.kind === "CaseClause")
+      const defaultClauses = clauses.filter((c) => c.kind === "DefaultClause")
+      if (defaultClauses.length > 1 || clauses.length !== caseClauses.length + defaultClauses.length) {
+        fail(ctx, node, "E033", "switch supports case/default clauses only, at most one default")
+      }
+      const bodyOfClause = (clause: JNode, dropFirst: boolean): ReadonlyArray<JNode> => {
+        const ck = kids(clause)
+        const raw = dropFirst ? ck.slice(1) : ck
+        return raw.length === 1 && raw[0].kind === "Block" ? kids(raw[0]) : raw
+      }
+      const caseInfo = caseClauses.map((clause) => {
+        const labelNode = kids(clause)[0]
+        if (labelNode?.kind !== "StringLiteral") fail(ctx, clause, "E033", "switch case labels must be string literals")
+        return { clause, tag: labelNode.text ?? "" }
+      })
+      const firstTag = caseInfo[0]?.tag
+      const union = firstTag === undefined ? undefined : ctx.unions.find((u) => u.variants.some((v) => v.tag === firstTag))
+      if (union === undefined) {
+        fail(ctx, node, "E033", `switch discriminant "${subjName}._tag" does not narrow to a same-module union (no variant named "${firstTag ?? "?"}")`)
+      }
+      const hasDefault = defaultClauses.length === 1
+      if (!hasDefault && caseInfo.length !== union.variants.length) {
+        fail(ctx, node, "E033", `switch over "${union.name}" has no default clause and doesn't cover all ${union.variants.length} variants (${caseInfo.length} cases) — the dialect can't verify exhaustiveness`)
+      }
+      const branchCases = hasDefault ? caseInfo : caseInfo.slice(0, -1)
+      const branches = branchCases.map(({ clause, tag }) => {
+        const variant = union.variants.find((v) => v.tag === tag)
+        if (variant === undefined) fail(ctx, clause, "E033", `switch case "${tag}" does not name a variant of "${union.name}"`)
+        const cond: ElirExpr = { k: "unionTagIs", v: { k: "var", name: subjName }, union: union.name, tag, arity: variant.fields.length }
+        const savedUnionNarrowed = ctx.unionNarrowed
+        ctx.unionNarrowed = { ...savedUnionNarrowed, [subjName]: { union: union.name, tag } }
+        const caseStmts = stmts(bodyOfClause(clause, true), narrowed, ctx, svcVars)
+        ctx.unionNarrowed = savedUnionNarrowed
+        return { cond, stmts: caseStmts }
+      })
+      const elseSource = hasDefault ? defaultClauses[0] : caseInfo[caseInfo.length - 1].clause
+      const elseIsDefault = hasDefault
+      const savedUnionNarrowedElse = ctx.unionNarrowed
+      if (!elseIsDefault) {
+        const lastTag = caseInfo[caseInfo.length - 1].tag
+        ctx.unionNarrowed = { ...savedUnionNarrowedElse, [subjName]: { union: union.name, tag: lastTag } }
+      }
+      const elseBodyRaw = bodyOfClause(elseSource, !elseIsDefault)
+      const elseBody = elseIsDefault ? stripNeverExhaustivenessIdiom(elseBodyRaw) : elseBodyRaw
+      const elseStmts = stmts(elseBody, narrowed, ctx, svcVars)
+      ctx.unionNarrowed = savedUnionNarrowedElse
+      out.push({ k: "if", branches, elseStmts })
+      continue
     }
     if (node.kind === "ReturnStatement") {
       const ret = kids(node)[0]

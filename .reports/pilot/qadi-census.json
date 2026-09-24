@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T20:42:56.490Z",
+  "generatedAt": "2026-09-24T20:53:33.185Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -966,8 +966,8 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 22,
-      "refused": 8,
+      "extracted": 23,
+      "refused": 7,
       "reexports": 0,
       "wiring": 19,
       "refusals": [
@@ -988,11 +988,6 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E033",
-          "snippet": "const resolveRef = (ref: ValueRef, context: MatcherContext): unknown => { switch (ref._tag) { case \"SubjectRef\": return getByPath(context.su"
-        },
-        {
-          "name": "VariableStatement",
           "code": "E020",
           "snippet": "const referencesRef = (leafTag: \"ActionRef\" | \"ResourceRef\"): ((self: Matcher) => boolean) => { const walk: (self: Matcher) => boolean = Mat"
         },
@@ -1008,7 +1003,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E033",
+          "code": "E020",
           "snippet": "export const evaluateMatcher = ( self: Matcher, value: unknown, context: MatcherContext, ): boolean => { // Budgeted switch #4 of 4 (AGENTS."
         }
       ]
@@ -1851,11 +1846,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 174,
-    "refusedTotal": 285,
+    "extractedTotal": 175,
+    "refusedTotal": 284,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3141,
+    "extractionRate": 0.3159,
     "codeRanking": [
       {
         "code": "E043",
@@ -1871,7 +1866,7 @@
       },
       {
         "code": "E020",
-        "count": 23
+        "count": 24
       },
       {
         "code": "E042",
@@ -1891,7 +1886,7 @@
       },
       {
         "code": "E033",
-        "count": 10
+        "count": 8
       },
       {
         "code": "E052",

@@ -103,8 +103,38 @@ theorem matcherDepth_three_layers (ref : ValueRef) :
   unfold matcherDepth
   simp
 
+-- `matcherKind`/`valueRefKind` (CCR-EL-072, SUB-R-180) — plain, non-
+-- recursive `switch` desugarings, so `rfl` applies directly (no `unfold`
+-- discipline needed, unlike `matcherDepth`'s well-founded def above).
+
+theorem matcherKind_eq (ref : ValueRef) : matcherKind (eq ref) = "eq" := rfl
+
+theorem matcherKind_exists : matcherKind exists_ = "exists" := rfl
+
+theorem matcherKind_fieldMatch (field : String) (inner : Matcher) : matcherKind (fieldMatch field inner) = "field" := rfl
+
+/-- General over the LAST case (`EveryMatch`) — the one branch this
+`switch` has NO explicit tag-check for (SUB-R-180's own "no default,
+last case becomes the plain `else`" rule) — still correct for ANY
+nested matcher. -/
+theorem matcherKind_everyMatch (inner : Matcher) : matcherKind (everyMatch inner) = "every" := rfl
+
+theorem valueRefKind_subject (path : String) : valueRefKind (ValueRef.SubjectRef path) = "subject" := rfl
+
+theorem valueRefKind_action : valueRefKind ValueRef.ActionRef = "action" := rfl
+
+/-- All 5 real `ValueRef` tags are covered explicitly, so `default` (the
+`"unknown"` arm) is unreachable for any value THIS union can actually
+construct — exactly qadi's own `resolveRef`'s situation, whose doc
+comment calls the identical arm "unreachable from TypeScript... but not
+merely decorative". `LiteralRef` still resolves through its own explicit
+case, not the default. -/
+theorem valueRefKind_literal (v : Unknown) : valueRefKind (ValueRef.LiteralRef v) = "literal" := rfl
+
 #print axioms isLeafMatcher_fieldMatch
 #print axioms fieldMatchField_roundtrip
 #print axioms fieldMatchField_nested
 #print axioms matcherDepth_fieldMatch
 #print axioms matcherDepth_three_layers
+#print axioms matcherKind_everyMatch
+#print axioms valueRefKind_literal

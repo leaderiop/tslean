@@ -368,7 +368,12 @@ accessor shape.
 5. **Expression/statement breadth (E026/E020/E033/…, ~46).** Per-feature,
    bought only when a specific pilot invariant needs a specific construct —
    E031 was this category's largest item; SUB-R-134 (bare-return `if`)
-   closed it this round.
+   closed it this round. **DONE (CCR-EL-072) — E033's entire 10-declaration
+   population was `SwitchStatement`:** `switch` now desugars to the same
+   `if`/`unionTagIs`/`unionUnwrap` shape a hand-written if/else-if chain
+   already produces (SUB-R-180) — unblocks `resolveRef` (Matcher.ts)
+   directly; `evaluateMatcher` itself still refuses on an unrelated E020
+   gap (`.includes()` on a plain, non-Json-narrowed `List`).
 
 ## Honesty notes
 

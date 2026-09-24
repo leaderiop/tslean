@@ -105,3 +105,54 @@ export const matcherDepth = (m: Matcher): number => {
     return 0
   }
 }
+
+/** A short label per tag (CCR-EL-072) — exhaustive `switch`, NO `default`
+ * clause (SUB-R-180's own exhaustiveness path: this dialect verifies all 8
+ * `Matcher` variants are covered structurally, the same guarantee
+ * TypeScript's own return-type check gives real qadi's `evaluateMatcher`). */
+export const matcherKind = (m: Matcher): string => {
+  switch (m._tag) {
+    case "Eq":
+      return "eq"
+    case "Neq":
+      return "neq"
+    case "Exists":
+      return "exists"
+    case "Gte":
+      return "gte"
+    case "Lt":
+      return "lt"
+    case "FieldMatch":
+      return "field"
+    case "SomeMatch":
+      return "some"
+    case "EveryMatch":
+      return "every"
+  }
+}
+
+/** A short label per tag (CCR-EL-072) — a curated reformulation of real
+ * qadi's own `resolveRef` idiom (Matcher.ts): every real `ValueRef` tag
+ * named explicitly, plus a `default` clause carrying the SAME "TypeScript
+ * exhaustiveness check" idiom real qadi writes (`const exhaustive: never =
+ * …; void exhaustive; return …`) — compile-time-only, dropped rather than
+ * extracted (SUB-R-180). */
+export const valueRefKind = (v: ValueRef): string => {
+  switch (v._tag) {
+    case "SubjectRef":
+      return "subject"
+    case "SubjectIdRef":
+      return "subjectId"
+    case "ResourceRef":
+      return "resource"
+    case "ActionRef":
+      return "action"
+    case "LiteralRef":
+      return "literal"
+    default: {
+      const exhaustive: never = v as never
+      void exhaustive
+      return "unknown"
+    }
+  }
+}
