@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-24T14:15:29.386Z",
+  "generatedAt": "2026-09-24T14:31:18.569Z",
   "criteria": {
     "realSourceCensus": {
       "ok": true,
@@ -113,12 +113,28 @@
           ],
           "proven": 7,
           "axiomFree": false
+        },
+        "INV-PILOT-008": {
+          "ok": true,
+          "target": "qadi/packages/core/src/Role.ts (flattenPermissions/roleNames, unbounded-fan-out recursion)",
+          "gate": "pass",
+          "theorems": [
+            "flatten_leaf",
+            "names_leaf",
+            "flatten_own_subset",
+            "names_self_mem",
+            "flatten_inherits_parent",
+            "names_inherits_parent",
+            "three_level_witness"
+          ],
+          "proven": 7,
+          "axiomFree": false
         }
       }
     },
     "differentialFidelity": {
       "ok": true,
-      "testsPassed": 26
+      "testsPassed": 30
     },
     "strengthOverTesting": {
       "ok": true,
@@ -130,7 +146,7 @@
     },
     "fullGateGreen": {
       "ok": true,
-      "testsPassed": 80,
+      "testsPassed": 84,
       "testsSkipped": 0,
       "testsFailed": 0
     }
@@ -138,8 +154,8 @@
   "kpis": {
     "extraction": "qadi-census: 125/554 declarations extract across 42 modules (22.6%)",
     "invariants": {
-      "declared": 36,
-      "proven": 36
+      "declared": 43,
+      "proven": 43
     }
   }
 }

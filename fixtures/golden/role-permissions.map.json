@@ -1,0 +1,24 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "role-permissions.ts",
+  "spans": {
+    "RNode": {
+      "startLine": 13,
+      "startCol": 1,
+      "endLine": 17,
+      "endCol": 1
+    },
+    "flattenPermissions": {
+      "startLine": 19,
+      "startCol": 1,
+      "endLine": 22,
+      "endCol": 1
+    },
+    "roleNames": {
+      "startLine": 24,
+      "startCol": 1,
+      "endLine": 27,
+      "endCol": 1
+    }
+  }
+}

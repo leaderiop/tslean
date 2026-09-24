@@ -5,8 +5,8 @@ structure PNode where
   tag : String
   key : String
   bound : Nat
-  left : Option PNode
-  right : Option PNode
+  left : Option PNode := none
+  right : Option PNode := none
   deriving Inhabited
 
 def evalNode : Option PNode → List String → List String → Option Nat → Bool

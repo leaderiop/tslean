@@ -4,15 +4,15 @@
   "spans": {
     "PChain": {
       "startLine": 17,
-      "startCol": 5,
-      "endLine": 23,
-      "endCol": 2
+      "startCol": 1,
+      "endLine": 21,
+      "endCol": 1
     },
     "evalChain": {
       "startLine": 23,
-      "startCol": 5,
-      "endLine": 41,
-      "endCol": 3
+      "startCol": 1,
+      "endLine": 40,
+      "endCol": 1
     }
   }
 }

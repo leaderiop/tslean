@@ -1,0 +1,76 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/role-permissions.ts",
+  "generatedNamespace": "EL.RolePermissions",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/RolePermissions.lean",
+  "invariants": [
+    {
+      "name": "flatten_leaf",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:30"
+    },
+    {
+      "name": "names_leaf",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:36"
+    },
+    {
+      "name": "flatten_own_subset",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:43"
+    },
+    {
+      "name": "names_self_mem",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:52"
+    },
+    {
+      "name": "flatten_inherits_parent",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:62"
+    },
+    {
+      "name": "names_inherits_parent",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:73"
+    },
+    {
+      "name": "three_level_witness",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/RolePermissions.lean:90"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

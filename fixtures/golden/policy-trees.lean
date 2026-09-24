@@ -4,7 +4,7 @@ namespace EL.PolicyTrees
 structure PChain where
   op : String
   bound : Nat
-  left : Option PChain
+  left : Option PChain := none
   deriving Inhabited
 
 def evalChain : Option PChain → Nat → Bool

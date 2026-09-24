@@ -83,6 +83,12 @@ export type ElirExpr =
    * the emitter's recursion machinery treats a call site inside this
    * predicate the same as one in ordinary tail position. */
   | { k: "some"; list: ElirExpr; param: string; pred: ElirExpr }
+  /** `xs.flat()` (SUB-R-149) — Lean: `List.flatten`. Qadi's own Role.ts
+   * `flattenPermissions`/`roleNames` list-recursion idiom:
+   * `self.inherits.map(f).flat()` combines each parent's own recursive
+   * result into one flat list, the unbounded-fan-out sibling of the
+   * fixed-arity Option-nested recursion CCR-EL-041 introduced. */
+  | { k: "flatten"; list: ElirExpr }
   /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }

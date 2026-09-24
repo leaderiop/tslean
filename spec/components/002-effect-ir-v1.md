@@ -80,6 +80,7 @@ document is the format specification for `elir/0`; the type unions in
 | `setHas` | `s.has(x)`, `s` a tracked Set const (SUB-R-136) | `s.contains x` |
 | `every` | `xs.every(p => pred)` (SUB-R-137) | `List.all` |
 | `some` | `xs.some(p => pred)` (SUB-R-148) | `List.any` — `pred` may itself contain a self-recursive call (CCR-EL-054) |
+| `flatten` | `xs.flat()` (SUB-R-149) | `List.flatten` — combined with `.map` over a same-interface list field, the unbounded-fan-out recursion shape (CCR-EL-055) |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
 | `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |

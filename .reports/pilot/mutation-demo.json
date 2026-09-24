@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-24T14:15:34.597Z",
+  "generatedAt": "2026-09-24T14:31:24.759Z",
   "fixture": "fixtures/apps/permission-key.ts",
   "proof": "proof/Proof/PermissionKey.lean",
   "mutation": {
@@ -14,8 +14,8 @@
         " RUN  v5.0.1 /Users/mohammadalmechkor/Projects/Perso/effect-lean",
         " Test Files  1 passed (1)",
         "      Tests  3 passed (3)",
-        "   Start at  16:15:35",
-        "   Duration  238ms (import 60%, transform 36%, tests 2%, worker 2%)"
+        "   Start at  16:31:25",
+        "   Duration  221ms (import 63%, transform 34%, tests 2%, worker 1%)"
       ]
     },
     "check": {
@@ -32,8 +32,8 @@
         " RUN  v5.0.1 /Users/mohammadalmechkor/Projects/Perso/effect-lean",
         " Test Files  1 passed (1)",
         "      Tests  3 passed (3)",
-        "   Start at  16:15:36",
-        "   Duration  229ms (import 65%, transform 30%, tests 2%, worker 2%)"
+        "   Start at  16:31:27",
+        "   Duration  256ms (import 62%, transform 34%, tests 2%, worker 2%)"
       ]
     },
     "check": {
@@ -56,14 +56,14 @@
       ],
       "verdict": "RED — the Lean gate catches the mutation with no dedicated test row",
       "remappedDiagnostics": [
-        "el-check-lgRLxk/Check.lean:52:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead",
-        "el-check-lgRLxk/Check.lean:54:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead",
-        "el-check-lgRLxk/Check.lean:66:12: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead",
-        "el-check-lgRLxk/Check.lean:35:5: warning: Variable name `h1` is not explicitly referenced.",
+        "el-check-560SVE/Check.lean:52:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead",
+        "el-check-560SVE/Check.lean:54:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead",
+        "el-check-560SVE/Check.lean:66:12: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead",
+        "el-check-560SVE/Check.lean:35:5: warning: Variable name `h1` is not explicitly referenced.",
         "Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:",
         "  [apply] _h1",
         "Note: This linter can be disabled with `set_option linter.unusedVariables false`",
-        "el-check-lgRLxk/Check.lean:35:36: warning: Variable name `h2` is not explicitly referenced.",
+        "el-check-560SVE/Check.lean:35:36: warning: Variable name `h2` is not explicitly referenced.",
         "Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:",
         "  [apply] _h2",
         "Note: This linter can be disabled with `set_option linter.unusedVariables false`",
@@ -76,7 +76,7 @@
         "'key_list_injective' depends on axioms: [propext, Quot.sound]",
         "'permission_key_injective' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]"
       ],
-      "rawStdout": "{\n  \"reportVersion\": \"el-check/0\",\n  \"fixture\": \"fixtures/apps/permission-key.ts\",\n  \"generatedNamespace\": \"EL.PermissionKey\",\n  \"irVersion\": \"elir/0\",\n  \"proofPath\": \"proof/Proof/PermissionKey.lean\",\n  \"invariants\": [\n    {\n      \"name\": \"key_list_injective\",\n      \"status\": \"UNPROVEN\",\n      \"axioms\": [],\n      \"proofSpan\": \"proof/Proof/PermissionKey.lean:11\"\n    },\n    {\n      \"name\": \"permission_key_injective\",\n      \"status\": \"UNPROVEN\",\n      \"axioms\": [],\n      \"proofSpan\": \"proof/Proof/PermissionKey.lean:89\"\n    }\n  ],\n  \"contracts\": [],\n  \"status\": \"UNPROVEN\",\n  \"gate\": \"block\",\n  \"diagnostics\": [\n    \"el-check-lgRLxk/Check.lean:52:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead\",\n    \"el-check-lgRLxk/Check.lean:54:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead\",\n    \"el-check-lgRLxk/Check.lean:66:12: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead\",\n    \"el-check-lgRLxk/Check.lean:35:5: warning: Variable name `h1` is not explicitly referenced.\",\n    \"\",\n    \"Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\",\n    \"  [apply] _h1\",\n    \"\",\n    \"Note: This linter can be disabled with `set_option linter.unusedVariables false`\",\n    \"el-check-lgRLxk/Check.lean:35:36: warning: Variable name `h2` is not explicitly referenced.\",\n    \"\",\n    \"Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\",\n    \"  [apply] _h2\",\n    \"\",\n    \"Note: This linter can be disabled with `set_option linter.unusedVariables false`\",\n    \"el-check-lgRLxk/Check.lean:120:67: error: Type mismatch\",\n    \"  rfl\",\n    \"has type\",\n    \"  ?m.16 = ?m.16\",\n    \"but is expected to have type\"\n  ]\n}\n"
+      "rawStdout": "{\n  \"reportVersion\": \"el-check/0\",\n  \"fixture\": \"fixtures/apps/permission-key.ts\",\n  \"generatedNamespace\": \"EL.PermissionKey\",\n  \"irVersion\": \"elir/0\",\n  \"proofPath\": \"proof/Proof/PermissionKey.lean\",\n  \"invariants\": [\n    {\n      \"name\": \"key_list_injective\",\n      \"status\": \"UNPROVEN\",\n      \"axioms\": [],\n      \"proofSpan\": \"proof/Proof/PermissionKey.lean:11\"\n    },\n    {\n      \"name\": \"permission_key_injective\",\n      \"status\": \"UNPROVEN\",\n      \"axioms\": [],\n      \"proofSpan\": \"proof/Proof/PermissionKey.lean:89\"\n    }\n  ],\n  \"contracts\": [],\n  \"status\": \"UNPROVEN\",\n  \"gate\": \"block\",\n  \"diagnostics\": [\n    \"el-check-560SVE/Check.lean:52:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead\",\n    \"el-check-560SVE/Check.lean:54:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead\",\n    \"el-check-560SVE/Check.lean:66:12: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead\",\n    \"el-check-560SVE/Check.lean:35:5: warning: Variable name `h1` is not explicitly referenced.\",\n    \"\",\n    \"Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\",\n    \"  [apply] _h1\",\n    \"\",\n    \"Note: This linter can be disabled with `set_option linter.unusedVariables false`\",\n    \"el-check-560SVE/Check.lean:35:36: warning: Variable name `h2` is not explicitly referenced.\",\n    \"\",\n    \"Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\",\n    \"  [apply] _h2\",\n    \"\",\n    \"Note: This linter can be disabled with `set_option linter.unusedVariables false`\",\n    \"el-check-560SVE/Check.lean:120:67: error: Type mismatch\",\n    \"  rfl\",\n    \"has type\",\n    \"  ?m.16 = ?m.16\",\n    \"but is expected to have type\"\n  ]\n}\n"
     }
   },
   "witness": {

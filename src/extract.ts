@@ -461,6 +461,12 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
             return { k: "dropLast", list: expr(receiverNode, ctx) }
           }
         }
+        // SUB-R-149: `xs.flat()` — flattens one level of nesting, qadi's
+        // own Role.ts `flattenPermissions`/`roleNames` list-recursion idiom
+        // (`self.inherits.map(f).flat()`).
+        if (methodName === "flat" && args.length === 0) {
+          return { k: "flatten", list: expr(receiverNode, ctx) }
+        }
         const list = expr(receiverNode, ctx)
         const arrow = children[1]
         if (

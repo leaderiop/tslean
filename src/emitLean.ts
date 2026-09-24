@@ -12,7 +12,7 @@
  * `match v with | none => none | some v' => REST'`, where REST' reads v'
  * for every narrowed read of v — total by construction, no Option.get!.
  */
-import type { ElirExpr, ElirFn, ElirModule, ElirStmt, ElirType } from "./elir.ts"
+import type { ElirExpr, ElirFn, ElirIface, ElirModule, ElirStmt, ElirType } from "./elir.ts"
 
 type SomeVars = Record<string, string>
 
@@ -89,6 +89,8 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.set) || exprUsesSvc(e.elem)
     case "every": case "some":
       return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
+    case "flatten":
+      return exprUsesSvc(e.list)
     case "mathMax":
     case "mathMin":
     case "reachLt":
@@ -212,6 +214,8 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.list, sv)}).all (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "some":
       return `(${emitExpr(e.list, sv)}).any (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
+    case "flatten":
+      return `${atomic(emitExpr(e.list, sv))}.flatten`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -248,6 +252,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
     case "call": return e.args.some(exprHasSetNew)
     case "prop": return exprHasSetNew(e.obj)
     case "find": case "filter": case "every": case "some": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
+    case "flatten": return exprHasSetNew(e.list)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
     case "arr": return e.items.some(exprHasSetNew)
@@ -286,6 +291,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
     case "call": return e.args.some(exprHasReachLt)
     case "prop": return exprHasReachLt(e.obj)
     case "find": case "filter": case "every": case "some": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
+    case "flatten": return exprHasReachLt(e.list)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
     case "arr": return e.items.some(exprHasReachLt)
@@ -405,6 +411,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "setNew": return exprContainsCall(e.items, name)
     case "setHas": return exprContainsCall(e.set, name) || exprContainsCall(e.elem, name)
     case "every": case "some": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
+    case "flatten": return exprContainsCall(e.list, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
     case "strSplit": return exprContainsCall(e.str, name) || exprContainsCall(e.sep, name)
@@ -517,6 +524,115 @@ function emitRecursiveDef(fn: ElirFn, m: ElirModule, aliases: Record<string, Eli
   ]
 }
 
+/** Whether `fn`'s single parameter is a same-module interface (never
+ * Option-wrapped — CCR-EL-041/042's fixed-arity template does not apply)
+ * carrying exactly one field that is a `ReadonlyArray` of that SAME
+ * interface — qadi's own Role.ts `inherits: ReadonlyArray<Role>` shape:
+ * unbounded fan-out per node, rather than a fixed 1-2 Option-nested field.
+ * Returns the interface and the self-referential list field's name, or
+ * `undefined` if `fn` is not this shape (the caller falls back to the
+ * existing Option-based template). */
+function detectListRecursion(
+  fn: ElirFn,
+  m: ElirModule,
+): { iface: ElirIface; recField: string } | undefined {
+  const p0 = fn.params[0]
+  if (fn.params.length !== 1 || p0 === undefined || p0.type.k !== "name") return undefined
+  const iface = m.ifaces.find((i) => i.name === p0.type.name)
+  if (iface === undefined) return undefined
+  const recField = iface.fields.find(
+    (f) => f.type.k === "arr" && f.type.t.k === "name" && f.type.t.name === iface.name,
+  )
+  if (recField === undefined) return undefined
+  return { iface, recField: recField.name }
+}
+
+/** Self-recursive fn over an unbounded-fan-out list field (SUB-R-149,
+ * CCR-EL-054 addendum) — Role.ts's `flattenPermissions`/`roleNames` shape.
+ * No leading guard: the top-level parameter is never `Option`-wrapped, so
+ * termination is `sizeOf self` directly, with no case-split needed. The
+ * decreasing tactic composes two facts that hold regardless of how many
+ * non-recursive fields sit alongside the list one: `List.sizeOf_lt_of_mem`
+ * (an element of a list is smaller than the list) and a plain `simp` (not
+ * the `_sizeOf_1`-named-lemma spelling the Option template needs) linking
+ * the list field's `sizeOf` to the whole structure's — verified by hand
+ * against the real `lean` binary before this template was written. */
+/** Finds the bound-variable name of the `.map((p) => fnName(p))` callback
+ * over `self.<recField>` inside `fn`'s body. Lean's generated decreasing
+ * goal keeps this exact name (it does not anonymize a named lambda
+ * parameter) — verified by hand: an anonymous `rename_i x h` guess is
+ * simply wrong here (there is only ever one fresh anonymous hypothesis,
+ * the membership proof; the recursed-into element keeps its source name). */
+function findRecMapParam(stmts: ReadonlyArray<ElirStmt>, fnName: string, recField: string): string | undefined {
+  function walkExpr(e: ElirExpr): string | undefined {
+    switch (e.k) {
+      case "map":
+        if (e.list.k === "prop" && e.list.name === recField && e.body.k === "call" && e.body.fn === fnName) {
+          return e.param
+        }
+        return walkExpr(e.list) ?? walkExpr(e.body)
+      case "flatten": return walkExpr(e.list)
+      case "prop": return walkExpr(e.obj)
+      case "call": for (const a of e.args) { const r = walkExpr(a); if (r !== undefined) return r } return undefined
+      case "arr": case "items": for (const i of e.items) { const r = walkExpr(i); if (r !== undefined) return r } return undefined
+      case "spreadConcat": {
+        const h = walkExpr(e.head)
+        if (h !== undefined) return h
+        if (e.spread2 !== undefined) { const s = walkExpr(e.spread2); if (s !== undefined) return s }
+        for (const t of e.tail) { const r = walkExpr(t); if (r !== undefined) return r }
+        return undefined
+      }
+      default: return undefined
+    }
+  }
+  function walkStmt(s: ElirStmt): string | undefined {
+    switch (s.k) {
+      case "let": return walkExpr(s.init)
+      case "return": return walkExpr(s.expr)
+      default: return undefined
+    }
+  }
+  for (const s of stmts) {
+    const r = walkStmt(s)
+    if (r !== undefined) return r
+  }
+  return undefined
+}
+
+function emitListRecursiveDef(
+  fn: ElirFn,
+  aliases: Record<string, ElirType>,
+  res: boolean,
+  iface: ElirIface,
+  recField: string,
+): string[] {
+  const name = leanId(fn.name)
+  const p0 = fn.params[0]
+  const p0n = leanId(p0.name)
+  const fields = iface.fields.map((f) => f.name)
+  const mapParam = findRecMapParam(fn.body, fn.name, recField)
+  if (mapParam === undefined) {
+    throw new Error(
+      `emit: ${fn.name} recurses over "${recField}" but no ".${recField}.map((p) => ${fn.name}(p))" call site was found — the list-recursion template needs this exact shape`,
+    )
+  }
+  const elem = leanId(mapParam)
+  return [
+    `def ${name} (${p0n} : ${emitType(p0.type, aliases)}) : ${emitType(fn.ret, aliases)} :=`,
+    `  ${emitStmts(fn.body, {}, 0, res)}`,
+    `termination_by sizeOf ${p0n}`,
+    `decreasing_by`,
+    `  all_goals (`,
+    `    simp_wf`,
+    `    rename_i h`,
+    `    have hmem : sizeOf ${elem} < sizeOf ${p0n}.${recField} := List.sizeOf_lt_of_mem h`,
+    `    have hlink : sizeOf ${p0n}.${recField} ≤ sizeOf ${p0n} := by`,
+    `      cases ${p0n} with`,
+    `      | mk ${fields.join(" ")} => simp`,
+    `    omega)`,
+  ]
+}
+
 function stmtRecArgs(s: ElirStmt, name: string, sv: SomeVars, out: string[]): void {
   switch (s.k) {
     case "let":
@@ -551,6 +667,9 @@ function exprRecArgs(e: ElirExpr, name: string, sv: SomeVars, out: string[]): vo
     case "find": case "filter": case "every": case "some":
       exprRecArgs(e.list, name, sv, out)
       exprRecArgs(e.pred, name, sv, out)
+      break
+    case "flatten":
+      exprRecArgs(e.list, name, sv, out)
       break
     case "map":
       exprRecArgs(e.list, name, sv, out)
@@ -689,7 +808,11 @@ export function emitModule(m: ElirModule): string {
       throw new Error(`emit: ${fn.name} is ports-consuming and recursive — unsupported in svc-0 (CCR-EL-043)`)
     }
     if (recursive && fn.params.length > 0) {
-      const decl = emitRecursiveDef(fn, m, aliases, res)
+      const listRec = detectListRecursion(fn, m)
+      const decl =
+        listRec !== undefined
+          ? emitListRecursiveDef(fn, aliases, res, listRec.iface, listRec.recField)
+          : emitRecursiveDef(fn, m, aliases, res)
       for (const line of decl) out.push(line)
       out.push("")
       continue

@@ -1,0 +1,185 @@
+{
+  "irVersion": "elir/0",
+  "source": "role-permissions.ts",
+  "ifaces": [
+    {
+      "name": "RNode",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "perms",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "inherits",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "RNode"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "flattenPermissions",
+      "params": [
+        {
+          "name": "self",
+          "type": {
+            "k": "name",
+            "name": "RNode"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "inherited",
+          "init": {
+            "k": "flatten",
+            "list": {
+              "k": "map",
+              "list": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "self"
+                },
+                "name": "inherits"
+              },
+              "param": "r",
+              "body": {
+                "k": "call",
+                "fn": "flattenPermissions",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "r"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "self"
+              },
+              "name": "perms"
+            },
+            "spread2": {
+              "k": "var",
+              "name": "inherited"
+            },
+            "tail": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "roleNames",
+      "params": [
+        {
+          "name": "self",
+          "type": {
+            "k": "name",
+            "name": "RNode"
+          }
+        }
+      ],
+      "ret": {
+        "k": "arr",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "fromParents",
+          "init": {
+            "k": "flatten",
+            "list": {
+              "k": "map",
+              "list": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "self"
+                },
+                "name": "inherits"
+              },
+              "param": "r",
+              "body": {
+                "k": "call",
+                "fn": "roleNames",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "r"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "spreadConcat",
+            "head": {
+              "k": "var",
+              "name": "fromParents"
+            },
+            "tail": [
+              {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "self"
+                },
+                "name": "name"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}
