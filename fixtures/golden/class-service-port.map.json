@@ -1,0 +1,24 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "class-service-port.ts",
+  "spans": {
+    "User": {
+      "startLine": 16,
+      "startCol": 1,
+      "endLine": 19,
+      "endCol": 1
+    },
+    "DirectoryShape": {
+      "startLine": 21,
+      "startCol": 1,
+      "endLine": 23,
+      "endCol": 1
+    },
+    "lookupName": {
+      "startLine": 29,
+      "startCol": 1,
+      "endLine": 33,
+      "endCol": 4
+    }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "irVersion": "elir/0",
+  "source": "class-service-port.ts",
+  "ifaces": [
+    {
+      "name": "User",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "name",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DirectoryShape",
+      "fields": [
+        {
+          "name": "findUser",
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "name",
+                "name": "String"
+              }
+            ],
+            "ret": {
+              "k": "name",
+              "name": "User"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "findUser",
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "name",
+          "name": "User"
+        },
+        "err": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "portCall",
+            "service": "Directory",
+            "op": "findUser",
+            "args": [
+              {
+                "k": "var",
+                "name": "id"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "lookupName",
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "name",
+          "name": "String"
+        },
+        "err": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": true,
+      "body": [
+        {
+          "k": "let",
+          "name": "user",
+          "init": {
+            "k": "portCall",
+            "service": "Directory",
+            "op": "findUser",
+            "args": [
+              {
+                "k": "var",
+                "name": "id"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "prop",
+            "obj": {
+              "k": "var",
+              "name": "user"
+            },
+            "name": "name"
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "tag": "Directory",
+      "iface": "DirectoryShape"
+    }
+  ],
+  "census": []
+}

@@ -83,6 +83,16 @@ interface Ctx {
    * is recognized as Set membership rather than falling through to E020.
    * Reset per top-level function, same discipline as optionalReceivers. */
   setVars: Record<string, true>
+  /** MUTABLE (populated during interface extraction, read by class-form
+   * service accessors, CCR-EL-057): iface name -> op name -> the op's FULL,
+   * unstripped return type (`Except E R` as `{k:"result", ok, err}` when
+   * error-carrying). The `iface.fields[].type` a Ports structure field uses
+   * keeps only the OK type (the structure's own field type is `A -> Except
+   * E R` with E supplied by the consuming function) — a real qadi static
+   * accessor's own return type is never annotated (TypeScript infers it),
+   * so this is where CCR-EL-057 derives it from instead: structurally, from
+   * the port's own declared op signature, not general inference. */
+  svcOpRet: Record<string, Record<string, ElirType>>
 }
 
 /** Pre-pass: index every top-level single-declarator arrow-function const by
@@ -1043,6 +1053,111 @@ function tagDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: string } |
   return { tag, iface: ifaceName }
 }
 
+/** svc-0 class-form (CCR-EL-057): recognize
+ * `class X extends Context.Service<X, Shape>()("tag") { … }` — Effect 4's
+ * real service-class shape (qadi's own, used everywhere in core), a second
+ * syntactic front door onto the SAME port registry `tagDeclOf`'s const form
+ * feeds. The tag registered is the CLASS NAME (what `yield* X` and a static
+ * accessor's `X.use(...)` both reference), not the string-literal argument,
+ * which is wire-identity metadata svc-0 does not need. Returns undefined for
+ * any other statement (including a class that does not extend
+ * `Context.Service`, which is out of v0 scope and refused elsewhere). */
+function classServiceDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: string } | undefined {
+  if (statement.kind !== "ClassDeclaration") return undefined
+  const nameNode = firstOfKind(statement, "Identifier")
+  const heritage = kids(statement).find((c) => c.kind === "HeritageClause")
+  if (nameNode === undefined || heritage === undefined) return undefined
+  const exprWithArgs = kids(heritage).find((c) => c.kind === "ExpressionWithTypeArguments")
+  const outerCall = exprWithArgs === undefined ? undefined : kids(exprWithArgs)[0]
+  if (outerCall === undefined || outerCall.kind !== "CallExpression") return undefined
+  const outerKids = kids(outerCall)
+  const innerCall = outerKids[0]
+  const tagArg = outerKids[1]
+  if (innerCall === undefined || innerCall.kind !== "CallExpression" || tagArg === undefined || tagArg.kind !== "StringLiteral") {
+    return undefined
+  }
+  const innerKids = kids(innerCall)
+  const callee = innerKids[0]
+  if (callee === undefined || qualifiedText(callee, ctx) !== ctx.adapter.api.genericTag) return undefined
+  const typeRefs = innerKids.slice(1).filter((c) => c.kind === "TypeReference")
+  const shapeRef = typeRefs[1]
+  const ifaceName = shapeRef === undefined ? "" : firstOfKind(shapeRef, "Identifier")?.text ?? ""
+  if (typeRefs.length !== 2 || ifaceName === "") {
+    fail(
+      ctx,
+      innerCall,
+      "E046",
+      "class-form Context.Service requires both type arguments: Context.Service<Self, Shape>()(\"tag\")",
+    )
+  }
+  const tag = nameNode.text ?? ""
+  if (tag === "") fail(ctx, nameNode, "E046", "class-form service declaration without a name")
+  return { tag, iface: ifaceName }
+}
+
+/** svc-0 class-form (CCR-EL-057): `static readonly name = (params) =>
+ * X.use((r) => r.op(args))` — the one-step-accessor idiom qadi's class-form
+ * services use everywhere in place of `yield* Tag`. Lowers to the same
+ * `portCall` ElirExpr the yield*-based path produces, in return position
+ * (EL-COMP-002: "return-position: verbatim application" — no unwrap-match
+ * needed, the op's own `Except E R` IS the function's return value).
+ * Returns undefined for any class member that is not this exact shape —
+ * the caller decides whether that is refusable or fine to skip (an empty
+ * class body has no members to match in the first place). */
+function classAccessorFnOf(member: JNode, ctx: Ctx, className: string, iface: string): ElirFn | undefined {
+  if (member.kind !== "PropertyDeclaration") return undefined
+  const mkids = kids(member)
+  if (!mkids.some((c) => c.kind === "StaticKeyword")) return undefined
+  const nameNode = firstOfKind(member, "Identifier")
+  const arrow = lastChild(member)
+  if (nameNode === undefined || arrow === undefined || arrow.kind !== "ArrowFunction") return undefined
+  const arrowKids = kids(arrow)
+  const gtIndex = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+  const params = arrowKids.slice(0, gtIndex).filter((p) => p.kind === "Parameter")
+  const bodyExpr = arrowKids[gtIndex + 1]
+  if (bodyExpr === undefined || bodyExpr.kind !== "CallExpression") return undefined
+  const bkids = kids(bodyExpr)
+  const callee = bkids[0]
+  if (callee === undefined || callee.kind !== "PropertyAccessExpression") return undefined
+  const ck = kids(callee)
+  const recv = ck[0]
+  const method = ck[ck.length - 1]?.text ?? ""
+  if (recv === undefined || recv.kind !== "Identifier" || recv.text !== className || method !== "use") return undefined
+  const cbArrow = bkids[1]
+  if (cbArrow === undefined || cbArrow.kind !== "ArrowFunction") return undefined
+  const cbParam = kids(cbArrow).find((p) => p.kind === "Parameter")
+  const cbParamName = cbParam === undefined ? "" : firstOfKind(cbParam, "Identifier")?.text ?? ""
+  const cbBody = lastChild(cbArrow)
+  if (cbBody === undefined || cbBody.kind !== "CallExpression") return undefined
+  const cbk = kids(cbBody)
+  const opCallee = cbk[0]
+  if (opCallee === undefined || opCallee.kind !== "PropertyAccessExpression") return undefined
+  const opk = kids(opCallee)
+  const opRecv = opk[0]
+  const op = opk[opk.length - 1]?.text ?? ""
+  if (opRecv === undefined || opRecv.kind !== "Identifier" || opRecv.text !== cbParamName) return undefined
+
+  const retType = ctx.svcOpRet[iface]?.[op]
+  if (retType === undefined) {
+    fail(ctx, member, "E046", `"${className}.${op}" is not a declared operation of service interface "${iface}"`)
+  }
+  const paramTypes = params.map((p) => {
+    const pName = firstOfKind(p, "Identifier")?.text ?? ""
+    const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+    if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "service accessor parameters require explicit types")
+    return { name: pName, type: paramType(p, typeNode, ctx) }
+  })
+  const args = cbk.slice(1).map((a) => expr(a, ctx))
+  const portCallExpr: ElirExpr = { k: "portCall", service: className, op, args }
+  return {
+    name: nameNode.text ?? "",
+    params: paramTypes,
+    ret: retType,
+    effect: false,
+    body: [{ k: "return", expr: portCallExpr }],
+  }
+}
+
 export function extractModule(fixturePath: string, censusMode = false): ElirModule {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
@@ -1050,9 +1165,9 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {} }
   for (const statement of kids(file.root)) {
-    const decl = tagDeclOf(statement, ctx)
+    const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
   }
   const aliases: Array<{ name: string; target: ElirType }> = []
@@ -1093,6 +1208,35 @@ function extractStatement(
 ): void {
   {
     if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile" || statement.kind === "ExportDeclaration") return
+    if (statement.kind === "ClassDeclaration") {
+      const svcDecl = classServiceDeclOf(statement, ctx)
+      if (svcDecl === undefined) {
+        fail(ctx, statement, "E044", "class declarations are only in the v0 dialect as class-form services: class X extends Context.Service<X, Shape>()(\"tag\") { … } (CCR-EL-057)")
+      }
+      services.push(svcDecl)
+      const members = kids(statement).filter((m) => m.kind === "PropertyDeclaration" || m.kind === "MethodDeclaration" || m.kind === "Constructor" || m.kind === "GetAccessor" || m.kind === "SetAccessor")
+      for (const member of members) {
+        const accessorFn = classAccessorFnOf(member, ctx, svcDecl.tag, svcDecl.iface)
+        if (accessorFn === undefined) {
+          fail(
+            ctx,
+            member,
+            "E046",
+            `class-form service member is not in the v0 dialect (only "static readonly name = (params) => ${svcDecl.tag}.use((r) => r.op(args))" accessors)`,
+          )
+        }
+        // svc-0: same requirement regular ports-consuming functions carry
+        // (E047) — the Ports record's E parameter is the accessor's own
+        // error channel, so an op whose declared return isn't Effect<T, E>
+        // has no E to carry it, and the emitted Lean would reference an
+        // undeclared `ports` parameter otherwise.
+        if (accessorFn.ret.k !== "result") {
+          fail(ctx, member, "E047", `"${svcDecl.tag}.${accessorFn.name}" must return Effect<T, E> in svc-0 (the Ports parameter is typed by the op's own error channel)`)
+        }
+        fns.push(accessorFn)
+      }
+      return
+    }
     if (statement.kind === "InterfaceDeclaration") {
       const nameNode = firstOfKind(statement, "Identifier")
       if (nameNode === undefined) fail(ctx, statement, "E040", "interface without a name")
@@ -1130,12 +1274,37 @@ function extractStatement(
               const retNode = lastChild(m)
               if (name === "" || retNode === undefined) fail(ctx, m, "E040", "service op needs a name and a return type")
               const ret = typeOf(retNode, ctx)
+              // CCR-EL-057: keep the FULL (unstripped) op return type on the
+              // side, keyed by this interface's own name — a class-form
+              // service's static accessor derives its own (never-annotated
+              // in real qadi) return type from here.
+              const ifaceNameForOp = nameNode.text ?? ""
+              ctx.svcOpRet[ifaceNameForOp] = { ...ctx.svcOpRet[ifaceNameForOp], [name]: ret }
               return { name, type: { k: "fn", params: paramTypes, ret: ret.k === "result" ? ret.ok : ret } }
             }
             const name = firstOfKind(m, "Identifier")?.text ?? ""
             let typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
             if (typeNode === undefined && kids(m).length > 1) typeNode = lastChild(m)
             if (name === "" || typeNode === undefined) fail(ctx, m, "E040", "interface members must be typed properties")
+            // svc-0 class-form (CCR-EL-057): `readonly op: (a: A) => Effect.Effect<R>`
+            // — real qadi's Shape interfaces declare ops this way (an
+            // arrow-typed property), not as a MethodSignature. Same
+            // lowering as the MethodSignature branch above, including the
+            // full-return-type side table a class-form accessor reads.
+            if (typeNode.kind === "FunctionType") {
+              const paramNodes = kids(typeNode).filter((p) => p.kind === "Parameter")
+              const paramTypes = paramNodes.map((p) => {
+                const pTypeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+                if (pTypeNode === undefined) fail(ctx, p, "E042", "service-op parameters require explicit types")
+                return typeOf(pTypeNode, ctx)
+              })
+              const retNode = lastChild(typeNode)
+              if (retNode === undefined) fail(ctx, typeNode, "E040", "service op needs a return type")
+              const ret = typeOf(retNode, ctx)
+              const ifaceNameForOp = nameNode.text ?? ""
+              ctx.svcOpRet[ifaceNameForOp] = { ...ctx.svcOpRet[ifaceNameForOp], [name]: ret }
+              return { name, type: { k: "fn", params: paramTypes, ret: ret.k === "result" ? ret.ok : ret } }
+            }
             let memberType = typeOf(typeNode, ctx)
             // SUB-R-141: a `number` field this module ever compares against
             // `Number.POSITIVE_INFINITY` (recorded by the reachFields
@@ -1331,7 +1500,7 @@ export function extractCensus(fixturePath: string): {
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

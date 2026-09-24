@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T14:42:58.531Z",
+  "generatedAt": "2026-09-24T15:02:47.882Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -17,7 +17,7 @@
         },
         {
           "name": "AttributeResolver",
-          "code": "E044",
+          "code": "E046",
           "snippet": "export class AttributeResolver extends Context.Service< AttributeResolver, AttributeResolverShape >()(\"qadi/AttributeResolver\") { /** One-st"
         },
         {
@@ -98,15 +98,10 @@
     {
       "source": "CurrentSubject.ts",
       "declared": 3,
-      "extracted": 0,
-      "refused": 3,
+      "extracted": 1,
+      "refused": 2,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "CurrentSubject",
-          "code": "E044",
-          "snippet": "export class CurrentSubject extends Context.Service<CurrentSubject, AuthSubject>()( \"qadi/CurrentSubject\", ) {} /** * Provides a specific su"
-        },
         {
           "name": "VariableStatement",
           "code": "E020",
@@ -128,12 +123,12 @@
       "refusals": [
         {
           "name": "CustomPredicateShape",
-          "code": "E014",
+          "code": "E042",
           "snippet": "export interface CustomPredicateShape { /** * Which implementation this is — same purpose and the same \"nothing may * branch on it\" rule as "
         },
         {
           "name": "CustomPredicate",
-          "code": "E044",
+          "code": "E046",
           "snippet": "export class CustomPredicate extends Context.Service< CustomPredicate, CustomPredicateShape >()(\"qadi/CustomPredicate\") { /** One-step acces"
         },
         {
@@ -161,8 +156,8 @@
     {
       "source": "Decision.ts",
       "declared": 17,
-      "extracted": 2,
-      "refused": 15,
+      "extracted": 3,
+      "refused": 14,
       "reexports": 0,
       "refusals": [
         {
@@ -231,13 +226,8 @@
           "snippet": "export const unionFields = (a: VisibleFields, b: VisibleFields): VisibleFields => { if (a === undefined || b === undefined) return undefined"
         },
         {
-          "name": "RenderTraceOptions",
-          "code": "E014",
-          "snippet": "export interface RenderTraceOptions { /** * Wraps a caller-supplied name — a label, a field, an obligation id — for * emphasis. Defaults to "
-        },
-        {
           "name": "VariableStatement",
-          "code": "E049",
+          "code": "E026",
           "snippet": "export const renderTrace = ( trace: Trace, options?: RenderTraceOptions, ): string => { const term = options?.term ?? ((t: string) => `\\`${t"
         }
       ]
@@ -245,8 +235,8 @@
     {
       "source": "DecisionCache.ts",
       "declared": 11,
-      "extracted": 3,
-      "refused": 8,
+      "extracted": 4,
+      "refused": 7,
       "reexports": 0,
       "refusals": [
         {
@@ -263,11 +253,6 @@
           "name": "DecisionCacheShape",
           "code": "E014",
           "snippet": "export interface DecisionCacheShape { /** * The trace for this exact question — from a prior call's completed * `compute`, from another fibe"
-        },
-        {
-          "name": "DecisionCache",
-          "code": "E044",
-          "snippet": "export class DecisionCache extends Context.Service< DecisionCache, DecisionCacheShape >()(\"qadi/DecisionCache\") {} const CACHE_OUTCOMES_BY_O"
         },
         {
           "name": "VariableStatement",
@@ -294,20 +279,10 @@
     {
       "source": "DecisionHistory.ts",
       "declared": 10,
-      "extracted": 4,
-      "refused": 6,
+      "extracted": 6,
+      "refused": 4,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "DecisionHistoryShape",
-          "code": "E014",
-          "snippet": "export interface DecisionHistoryShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name?: st"
-        },
-        {
-          "name": "DecisionHistory",
-          "code": "E044",
-          "snippet": "export class DecisionHistory extends Context.Service< DecisionHistory, DecisionHistoryShape >()(\"qadi/DecisionHistory\") { static readonly ha"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -372,19 +347,14 @@
     {
       "source": "DecisionSink.ts",
       "declared": 2,
-      "extracted": 0,
-      "refused": 2,
+      "extracted": 1,
+      "refused": 1,
       "reexports": 0,
       "refusals": [
         {
           "name": "DecisionSinkShape",
           "code": "E014",
           "snippet": "export interface DecisionSinkShape { /** * Receives one completed evaluation. * * **The error channel is `never`, and unlike `SubjectExtract"
-        },
-        {
-          "name": "DecisionSink",
-          "code": "E044",
-          "snippet": "export class DecisionSink extends Context.Service<DecisionSink, DecisionSinkShape>()( \"qadi/DecisionSink\", ) {}"
         }
       ]
     },
@@ -796,7 +766,7 @@
       "refusals": [
         {
           "name": "EvaluationId",
-          "code": "E044",
+          "code": "E046",
           "snippet": "export class EvaluationId extends Context.Service<EvaluationId, EvaluationIdShape>()( \"qadi/EvaluationId\", ) { static readonly next = Evalua"
         },
         {
@@ -828,8 +798,8 @@
     {
       "source": "Explanation.ts",
       "declared": 23,
-      "extracted": 11,
-      "refused": 12,
+      "extracted": 12,
+      "refused": 11,
       "reexports": 0,
       "refusals": [
         {
@@ -863,11 +833,6 @@
           "snippet": "export const explain = (policy: Policy): Explanation => { const results = new Map<Policy, Explanation>(); const stack: Array<{ readonly node"
         },
         {
-          "name": "RenderOptions",
-          "code": "E014",
-          "snippet": "export interface RenderOptions { /** Wraps a term — a permission key, a role name — for emphasis. Defaults to backticks. */ readonly term?: "
-        },
-        {
           "name": "VariableStatement",
           "code": "E042",
           "snippet": "const combiningText: (self: Combining) => string = (self) => Match.value(self).pipe( Match.when(\"FirstApplicable\", () => \"the first row that"
@@ -889,7 +854,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E049",
+          "code": "E026",
           "snippet": "export const renderExplanation = ( explanation: Explanation, options?: RenderOptions, ): string => { const term = options?.term ?? ((t: stri"
         }
       ]
@@ -1886,20 +1851,10 @@
     {
       "source": "RelationshipResolver.ts",
       "declared": 11,
-      "extracted": 3,
-      "refused": 8,
+      "extracted": 5,
+      "refused": 6,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "RelationshipResolverShape",
-          "code": "E014",
-          "snippet": "export interface RelationshipResolverShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name"
-        },
-        {
-          "name": "RelationshipResolver",
-          "code": "E044",
-          "snippet": "export class RelationshipResolver extends Context.Service< RelationshipResolver, RelationshipResolverShape >()(\"qadi/RelationshipResolver\") "
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -2060,20 +2015,10 @@
     {
       "source": "SignatureHistory.ts",
       "declared": 6,
-      "extracted": 2,
-      "refused": 4,
+      "extracted": 4,
+      "refused": 2,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "SignatureHistoryShape",
-          "code": "E014",
-          "snippet": "export interface SignatureHistoryShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name?: s"
-        },
-        {
-          "name": "SignatureHistory",
-          "code": "E044",
-          "snippet": "export class SignatureHistory extends Context.Service< SignatureHistory, SignatureHistoryShape >()(\"qadi/SignatureHistory\") { static readonl"
-        },
         {
           "name": "VariableStatement",
           "code": "E043",
@@ -2334,10 +2279,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 125,
-    "refusedTotal": 390,
+    "extractedTotal": 136,
+    "refusedTotal": 379,
     "reexportsTotal": 39,
-    "extractionRate": 0.2256,
+    "extractionRate": 0.2455,
     "codeRanking": [
       {
         "code": "E043",
@@ -2348,12 +2293,12 @@
         "count": 65
       },
       {
-        "code": "E044",
-        "count": 39
+        "code": "E042",
+        "count": 40
       },
       {
-        "code": "E042",
-        "count": 39
+        "code": "E044",
+        "count": 30
       },
       {
         "code": "E011",
@@ -2364,12 +2309,12 @@
         "count": 21
       },
       {
-        "code": "E014",
-        "count": 20
+        "code": "E026",
+        "count": 15
       },
       {
-        "code": "E026",
-        "count": 13
+        "code": "E014",
+        "count": 14
       },
       {
         "code": "E033",
@@ -2380,11 +2325,11 @@
         "count": 7
       },
       {
-        "code": "E025",
-        "count": 2
+        "code": "E046",
+        "count": 3
       },
       {
-        "code": "E049",
+        "code": "E025",
         "count": 2
       },
       {

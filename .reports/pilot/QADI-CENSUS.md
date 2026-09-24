@@ -7,14 +7,32 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **125/554 = 22.6%** |
+| Declarations | 100% extract | **136/554 = 24.5%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **390** |
+| Refused (has a diagnostic code) | — | **379** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-150/151/152 (class-form service recognition, CCR-EL-057)**: the
+extension this report itself named as "the real next extension" — real qadi
+never actually writes svc-0's original const-form declaration; every
+service in `qadi/packages/core/src` is `class X extends Context.Service<X,
+Shape>()("tag") { static readonly op = (...) => X.use((r) => r.op(...)) }`.
+This is that shape, recognized as a second front door onto the SAME svc-0
+infrastructure (CCR-EL-043) — the class heritage clause registers the tag
+exactly as the const form does; a Shape interface's arrow-typed property op
+(`readonly op: (a) => Effect.Effect<R,E>`, real qadi's actual syntax — the
+pre-existing `MethodSignature` check wasn't what qadi writes either) is now
+recognized alongside method-signature ops; and the `X.use((r) => r.op(...))`
+one-step-accessor idiom lowers to a `portCall` in return position, the
+identical shape `return yield* port.op(args)` produces. +11 declarations
+this round (125→136); E044 (mostly classes) dropped 79→30. Verified through
+the real Lean compiler (fixtures/apps/class-service-port.ts +
+proof/Proof/ClassServicePort.lean) before this measurement — the
+measurement is the DATA point, not the goal.
 
 **SUB-R-141 (a `number` field ever compared against `Number.POSITIVE_INFINITY`
 lowers to `Option Nat`) + SUB-R-142/143 (`a.length===b.length &&
@@ -80,24 +98,27 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 392 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 379 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
 | 1 | E043 | 146 | top-level values that are not object literals/arrows — dominated by Effect service declarations (`Context` tags/references, Layer bindings) and schema consts |
 | 2 | E012 | 65 | generic type references and type-level machinery |
-| 3 | E044 | 39 | `class`/generator-function declarations (the honest E044 mass, once function declarations and re-export barrels were carved out) |
-| 4 | E042 | 39 | parameters relying on inference (no explicit annotations) |
-| 5 | E020 | 23 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`, tracked-Set `.has`) |
-| 6 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
-| 7 | E014 | 20 | unsupported type nodes |
-| 8 | E026 | 13 | expression kinds (pattern matches, closures, …) |
+| 3 | E042 | 40 | parameters relying on inference (no explicit annotations) |
+| 4 | E044 | 30 | `class`/generator-function declarations that do NOT match the class-form service shape (CCR-EL-057 absorbed the service classes; the remaining 30 are data classes — `Data.TaggedClass`/`Data.Class` — and `Schema.TaggedError` error classes, a different shape entirely) |
+| 5 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
+| 6 | E020 | 21 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`) |
+| 7 | E026 | 15 | expression kinds (pattern matches, closures, …) |
+| 8 | E014 | 14 | unsupported type nodes |
 | 9 | E033 | 8 | statement kinds outside the dialect (`for`, `while`, `throw`, expression statements) |
 | 10 | E052 | 7 | `new X(...)` for `X` other than `Set` (SUB-R-135's boundary — real, not hypothetical: qadi uses `new Map`/`new Date`/etc. elsewhere) |
-| 11+ | E049/E021/E030/E040/E023/E025 | 10 | untracked optional receivers, call targets, narrowing, interface/object forms, unary |
+| 11 | E046 | 3 | class-form service members that are not the `static readonly name = (params) => X.use((r) => r.op(args))` accessor shape (CCR-EL-057's own boundary) |
+| 12+ | E021/E025/E030/E040/E023 | 8 | call targets, unary, narrowing, interface/object forms |
 
 Note: SUB-R-134 (bare-return `if`) fully absorbed real qadi's E031
-population this round — E031 no longer appears in the ranking at all.
+population; CCR-EL-057 absorbed most of E044's mass (79→30) and split off a
+small new E046 population (3) for class members that don't match the
+accessor shape.
 
 ## Extension ranking (by refused declarations, cheapest-first)
 
@@ -109,9 +130,10 @@ population this round — E031 no longer appears in the ranking at all.
    already-excluded category (`index.ts`, tracked as `reexports` in the
    census JSON, never assigned a refusal code — see the headline note).
    Function-declaration support landed as infrastructure; the honest E044
-   mass is CLASSES — class-form service recognition (Effect 4's
-   `class X extends Context.Service<X, S>()("key")`) is the real next
-   extension.
+   mass was CLASSES. ~~Class-form service recognition~~ **DONE (CCR-EL-057)
+   — +11 declarations (125→136), E044 79→30.** The remaining 30 E044 are
+   data classes (`Data.TaggedClass`/`Data.Class`) and `Schema.TaggedError`
+   error classes — a different shape, not yet scoped.
 2. **Service-declaration values inside E043 (subset of 146).** Effect 4's
    tag/reference const declarations in their remaining shapes — extends the
    svc-0 port story to every qadi module that declares services. The
