@@ -214,6 +214,12 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.list, sv)}).all (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "some":
       return `(${emitExpr(e.list, sv)}).any (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
+    // CCR-EL-059: emitter-internal rewrite of every/some — see elir.ts's own
+    // doc comment on these two kinds for why `.attach` is needed at all.
+    case "everyAttach":
+      return `(${emitExpr(e.list, sv)}).attach.all (fun p => ${emitExpr(e.pred, { ...sv, [e.param]: "p.1" })})`
+    case "someAttach":
+      return `(${emitExpr(e.list, sv)}).attach.any (fun p => ${emitExpr(e.pred, { ...sv, [e.param]: "p.1" })})`
     case "flatten":
       return `${atomic(emitExpr(e.list, sv))}.flatten`
     case "mathMax":
@@ -613,6 +619,69 @@ function findRecMapParam(stmts: ReadonlyArray<ElirStmt>, fnName: string, recFiel
   return undefined
 }
 
+/** CCR-EL-059: whether `e` is a DIRECT recursive `.every()`/`.some()` call
+ * over `self.<recField>` — no intermediate `.map()` (real qadi's own
+ * `dispatchPredicate` And/Or idiom, Predicate.ts:
+ * `p.predicates.every((inner) => evaluatePredicate(inner, row))`). Narrowly
+ * matched: `pred` must be EXACTLY a call to `fnName` whose first argument is
+ * the every/some node's own bound param, verbatim — the same
+ * "verified-narrow over generalized-risky" discipline `resolveOptionalFieldSpread`
+ * documents (a looser reading risks rewriting something that isn't actually
+ * this shape). */
+function isDirectRecEverySome(e: ElirExpr, fnName: string, recField: string): e is Extract<ElirExpr, { k: "every" | "some" }> {
+  if (e.k !== "every" && e.k !== "some") return false
+  if (e.list.k !== "prop" || e.list.name !== recField) return false
+  const pred = e.pred
+  return pred.k === "call" && pred.fn === fnName && pred.args[0]?.k === "var" && pred.args[0].name === e.param
+}
+
+/** Rebuilds `stmts`, rewriting EVERY direct-recursive `.every()`/`.some()`
+ * call over `self.<recField>` (there may be more than one — And/Or/Negate
+ * each contribute their own site) into its `everyAttach`/`someAttach`
+ * equivalent — CCR-EL-059. Returns the original array unchanged (by
+ * reference) when no site matches, so the caller can tell "nothing to
+ * rewrite" from "rewrote nothing that changed anything" apart. Covers
+ * exactly the statement/expression kinds `findRecMapParam` itself walks —
+ * narrow by construction, matching that function's own scope. */
+function rewriteEverySomeAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string, recField: string): { body: ElirStmt[]; rewroteAny: boolean } {
+  let rewroteAny = false
+  function rwExpr(e: ElirExpr): ElirExpr {
+    if (isDirectRecEverySome(e, fnName, recField)) {
+      rewroteAny = true
+      return e.k === "every"
+        ? { k: "everyAttach", list: e.list, param: e.param, pred: e.pred }
+        : { k: "someAttach", list: e.list, param: e.param, pred: e.pred }
+    }
+    switch (e.k) {
+      case "map": return { ...e, list: rwExpr(e.list), body: rwExpr(e.body) }
+      case "every": return { ...e, list: rwExpr(e.list), pred: rwExpr(e.pred) }
+      case "some": return { ...e, list: rwExpr(e.list), pred: rwExpr(e.pred) }
+      case "flatten": return { ...e, list: rwExpr(e.list) }
+      case "prop": return { ...e, obj: rwExpr(e.obj) }
+      case "call": return { ...e, args: e.args.map(rwExpr) }
+      case "arr": return { ...e, items: e.items.map(rwExpr) }
+      case "spreadConcat":
+        return { ...e, head: rwExpr(e.head), spread2: e.spread2 !== undefined ? rwExpr(e.spread2) : undefined, tail: e.tail.map(rwExpr) }
+      default: return e
+    }
+  }
+  function rwStmt(s: ElirStmt): ElirStmt {
+    switch (s.k) {
+      case "let": return { ...s, init: rwExpr(s.init) }
+      case "return": return { ...s, expr: rwExpr(s.expr) }
+      case "if":
+        return {
+          ...s,
+          branches: s.branches.map((b) => ({ ...b, cond: rwExpr(b.cond), stmts: b.stmts.map(rwStmt) })),
+          elseStmts: s.elseStmts.map(rwStmt),
+        }
+      default: return s
+    }
+  }
+  const body = stmts.map(rwStmt)
+  return { body, rewroteAny }
+}
+
 function emitListRecursiveDef(
   fn: ElirFn,
   aliases: Record<string, ElirType>,
@@ -624,23 +693,45 @@ function emitListRecursiveDef(
   const p0 = fn.params[0]
   const p0n = leanId(p0.name)
   const fields = iface.fields.map((f) => f.name)
+  const restParams = fn.params.slice(1).map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")
   const mapParam = findRecMapParam(fn.body, fn.name, recField)
-  if (mapParam === undefined) {
+  if (mapParam !== undefined) {
+    const elem = leanId(mapParam)
+    return [
+      `def ${name} (${p0n} : ${emitType(p0.type, aliases)})${restParams.length > 0 ? ` ${restParams}` : ""} : ${emitType(fn.ret, aliases)} :=`,
+      `  ${emitStmts(fn.body, {}, 0, res)}`,
+      `termination_by sizeOf ${p0n}`,
+      `decreasing_by`,
+      `  all_goals (`,
+      `    simp_wf`,
+      `    rename_i h`,
+      `    have hmem : sizeOf ${elem} < sizeOf ${p0n}.${recField} := List.sizeOf_lt_of_mem h`,
+      `    have hlink : sizeOf ${p0n}.${recField} ≤ sizeOf ${p0n} := by`,
+      `      cases ${p0n} with`,
+      `      | mk ${fields.join(" ")} => simp`,
+      `    omega)`,
+    ]
+  }
+  // CCR-EL-059: direct recursion inside .every()/.some() over recField,
+  // no .map() first — the harder shape CCR-EL-056 left open. Rewrite EVERY
+  // matching call site (And/Or/Negate each contribute their own) to its
+  // `.attach`-based equivalent before emission so the generated body itself
+  // carries the membership proof the WF-recursion elaborator otherwise
+  // never surfaces for a bare List.all/List.any call.
+  const { body: rewrittenBody, rewroteAny } = rewriteEverySomeAttach(fn.body, fn.name, recField)
+  if (!rewroteAny) {
     throw new Error(
-      `emit: ${fn.name} recurses over "${recField}" but no ".${recField}.map((p) => ${fn.name}(p))" call site was found — the list-recursion template needs this exact shape`,
+      `emit: ${fn.name} recurses over "${recField}" but no ".${recField}.map((p) => ${fn.name}(p))" or direct ".${recField}.every/some((p) => ${fn.name}(p, ...))" call site was found — the list-recursion template needs one of these exact shapes`,
     )
   }
-  const elem = leanId(mapParam)
-  const restParams = fn.params.slice(1).map((p) => `(${leanId(p.name)} : ${emitType(p.type, aliases)})`).join(" ")
   return [
     `def ${name} (${p0n} : ${emitType(p0.type, aliases)})${restParams.length > 0 ? ` ${restParams}` : ""} : ${emitType(fn.ret, aliases)} :=`,
-    `  ${emitStmts(fn.body, {}, 0, res)}`,
+    `  ${emitStmts(rewrittenBody, {}, 0, res)}`,
     `termination_by sizeOf ${p0n}`,
     `decreasing_by`,
     `  all_goals (`,
     `    simp_wf`,
-    `    rename_i h`,
-    `    have hmem : sizeOf ${elem} < sizeOf ${p0n}.${recField} := List.sizeOf_lt_of_mem h`,
+    `    have hmem : sizeOf p.1 < sizeOf ${p0n}.${recField} := List.sizeOf_lt_of_mem p.2`,
     `    have hlink : sizeOf ${p0n}.${recField} ≤ sizeOf ${p0n} := by`,
     `      cases ${p0n} with`,
     `      | mk ${fields.join(" ")} => simp`,

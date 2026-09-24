@@ -83,6 +83,21 @@ export type ElirExpr =
    * the emitter's recursion machinery treats a call site inside this
    * predicate the same as one in ordinary tail position. */
   | { k: "some"; list: ElirExpr; param: string; pred: ElirExpr }
+  /** Emitter-internal only (CCR-EL-059) — never produced by the extractor
+   * directly. `emitListRecursiveDef` rewrites an `every`/`some` node into
+   * this shape when `pred` is exactly a direct recursive call on the node's
+   * own bound param over the enclosing function's recursive list field
+   * (qadi's own `dispatchPredicate` And/Or idiom, Predicate.ts:
+   * `p.predicates.every((inner) => evaluatePredicate(inner, row))` — no
+   * intermediate `.map()`). Lean's WF-recursion elaborator generates NO
+   * membership hypothesis for a bare `List.all`/`List.any` recursive call
+   * (verified: `sizeOf c < sizeOf self` with nothing relating `c` to
+   * `self.field` in context) — `List.attach` fixes this by carrying the
+   * membership proof inside the element's own subtype (`{x // x ∈ l}`), so
+   * `everyAttach`/`someAttach` lower to `l.attach.all/any (fun p => ...)`
+   * with the bound param substituted for `p.1` in `pred`. */
+  | { k: "everyAttach"; list: ElirExpr; param: string; pred: ElirExpr }
+  | { k: "someAttach"; list: ElirExpr; param: string; pred: ElirExpr }
   /** `xs.flat()` (SUB-R-149) — Lean: `List.flatten`. Qadi's own Role.ts
    * `flattenPermissions`/`roleNames` list-recursion idiom:
    * `self.inherits.map(f).flat()` combines each parent's own recursive

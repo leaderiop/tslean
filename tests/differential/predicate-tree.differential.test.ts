@@ -11,7 +11,7 @@
  * qadi/spec/invariants.md; Predicate.ts's own `And`/`Or`/`Negate` shape.
  */
 import { describe, expect, it } from "vitest"
-import { type PNode, evalTree as corpusEval } from "../../fixtures/apps/predicate-tree.ts"
+import { type PNode, evalTree as corpusEval, evalTreeDirect as corpusEvalDirect } from "../../fixtures/apps/predicate-tree.ts"
 import { evaluatePredicate, type Predicate } from "../../../qadi/packages/core/src/Predicate.ts"
 
 type CompareOp = "Eq" | "Neq" | "Gte" | "Lt"
@@ -39,6 +39,10 @@ const FIELDS = [0, 1, 2, 3, 5, 7, 10]
 
 function agree(node: PNode, field: number): { ours: boolean; theirs: boolean } {
   return { ours: corpusEval(node, field), theirs: evaluatePredicate(toPredicate(node), { f: field }) }
+}
+
+function agreeDirect(node: PNode, field: number): { ours: boolean; theirs: boolean } {
+  return { ours: corpusEvalDirect(node, field), theirs: evaluatePredicate(toPredicate(node), { f: field }) }
 }
 
 describe("INV-QD-018 differential: corpus N-ary evalTree vs real qadi evaluatePredicate", () => {
@@ -90,6 +94,45 @@ describe("INV-QD-018 differential: corpus N-ary evalTree vs real qadi evaluatePr
     ])
     for (const field of FIELDS) {
       const { ours, theirs } = agree(node, field)
+      expect(ours, `field=${field}`).toBe(theirs)
+    }
+  })
+})
+
+describe("CCR-EL-059 differential: corpus evalTreeDirect (real qadi's own dispatchPredicate shape) vs real qadi evaluatePredicate", () => {
+  it("True/False/empty-And/empty-Or agree for every field", () => {
+    for (const field of FIELDS) {
+      expect(agreeDirect(trueNode, field).ours).toBe(agreeDirect(trueNode, field).theirs)
+      expect(agreeDirect(falseNode, field).ours).toBe(agreeDirect(falseNode, field).theirs)
+      expect(agreeDirect(and([]), field).ours).toBe(agreeDirect(and([]), field).theirs)
+      expect(agreeDirect(or([]), field).ours).toBe(agreeDirect(or([]), field).theirs)
+    }
+  })
+
+  it("a four-way And (direct .every() recursion) agrees with real qadi's dispatchPredicate And", () => {
+    const node = and([compare("Gte", 3), compare("Lt", 10), compare("Neq", 5), trueNode])
+    for (const field of FIELDS) {
+      const { ours, theirs } = agreeDirect(node, field)
+      expect(ours, `field=${field}`).toBe(theirs)
+    }
+  })
+
+  it("a five-way Or (direct .some() recursion) agrees with real qadi's dispatchPredicate Or", () => {
+    const node = or([compare("Eq", 0), compare("Eq", 2), compare("Eq", 4), compare("Eq", 6), compare("Eq", 8)])
+    for (const field of FIELDS) {
+      const { ours, theirs } = agreeDirect(node, field)
+      expect(ours, `field=${field}`).toBe(theirs)
+    }
+  })
+
+  it("a mixed nested tree (Or of Ands of Negates) agrees with real qadi, exercising attach-recursion at multiple levels", () => {
+    const node = or([
+      and([compare("Gte", 2), compare("Lt", 4)]),
+      and([negate(compare("Eq", 5)), compare("Gte", 5), compare("Lt", 9)]),
+      compare("Eq", 100),
+    ])
+    for (const field of FIELDS) {
+      const { ours, theirs } = agreeDirect(node, field)
       expect(ours, `field=${field}`).toBe(theirs)
     }
   })

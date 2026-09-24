@@ -22,6 +22,21 @@ once per level for a concrete multi-level witness. And for the GENERAL
 goal, including inside the RHS's own `∀`/`∃` binder — `conv => lhs; unfold
 evalTree; simp` scopes the unfolding to the LHS only, which every
 `eval_*_general` result uses.
+
+`evalTreeDirect` (CCR-EL-059) closes the gap this file originally left open:
+recursing DIRECTLY inside `.every()`/`.some()` over `children` — no
+intermediate `.map()` — matching real qadi's own `dispatchPredicate` And/Or
+shape exactly. A spike found the naive Lean termination goal for that shape
+carries NO membership hypothesis at all (`sizeOf c < sizeOf self` with
+nothing relating `c` to `self.children`); `List.attach` fixes this by
+carrying the membership proof inside each element's own subtype
+(`{x // x ∈ l}`), so the emitter now rewrites such a call site to
+`self.children.attach.all/any (fun p => f p.1 ...)` before emission. The
+proofs below use the exact same `unfold`/`conv => lhs; unfold; simp`
+discipline as `evalTree`'s own — `simp` alone resolves the `.attach.all`/
+`.attach.any` wrapper back to the natural `∀ c ∈ children, …`/`∃ c ∈
+children, …` reading with no extra lemmas needed (core Lean already carries
+the necessary attach/map simp set).
 -/
 
 open EL.PredicateTree
@@ -120,4 +135,63 @@ theorem eval_four_way_and :
     unfold evalTree
     unfold evalTree
     unfold evalTree
+    simp
+
+/-- `evalTreeDirect`'s own true/nil base cases — same shape as `evalTree`'s,
+different definition underneath. -/
+theorem evalDirect_true (field : Nat) :
+    evalTreeDirect (PNode.mk "true" "" 0 []) field = true := by
+  unfold evalTreeDirect
+  simp
+
+theorem evalDirect_and_nil (field : Nat) :
+    evalTreeDirect (PNode.mk "and" "" 0 []) field = true := by
+  unfold evalTreeDirect
+  simp
+
+theorem evalDirect_or_nil (field : Nat) :
+    evalTreeDirect (PNode.mk "or" "" 0 []) field = false := by
+  unfold evalTreeDirect
+  simp
+
+/-- CCR-EL-059's load-bearing result: `And` over the DIRECT `.every()`
+recursion grants iff every child does, for a `children` list of ANY
+length — the same INV-QD-018 generalization `eval_and_general` proves for
+the `.map`-then-`.every` route, now also proven for the shape real qadi's
+`dispatchPredicate` actually uses. -/
+theorem evalDirect_and_general (children : List PNode) (field : Nat) :
+    evalTreeDirect (PNode.mk "and" "" 0 children) field = true
+      ↔ ∀ c ∈ children, evalTreeDirect c field = true := by
+  conv => lhs; unfold evalTreeDirect; simp
+
+theorem evalDirect_or_general (children : List PNode) (field : Nat) :
+    evalTreeDirect (PNode.mk "or" "" 0 children) field = true
+      ↔ ∃ c ∈ children, evalTreeDirect c field = true := by
+  conv => lhs; unfold evalTreeDirect; simp
+
+theorem evalDirect_negate_general (children : List PNode) (field : Nat) :
+    evalTreeDirect (PNode.mk "negate" "" 0 children) field = true
+      ↔ ¬(∃ c ∈ children, evalTreeDirect c field = true) := by
+  conv => lhs; unfold evalTreeDirect; simp
+  simp only [not_exists, not_and, Bool.not_eq_true]
+
+/-- A concrete TWO-LEVEL-DEEP witness (`and(or(compare Eq 1, compare Gte
+5), true)`) — the attach-based recursion actually walks nested trees, not
+just one level. -/
+theorem evalDirect_nested_witness :
+    let leaf1 := PNode.mk "compare" "Eq" 1 []
+    let leaf2 := PNode.mk "compare" "Gte" 5 []
+    let orNode := PNode.mk "or" "" 0 [leaf1, leaf2]
+    let node := PNode.mk "and" "" 0 [orNode, PNode.mk "true" "" 0 []]
+    evalTreeDirect node 5 = true ∧ evalTreeDirect node 0 = false := by
+  constructor
+  · unfold evalTreeDirect
+    unfold evalTreeDirect
+    unfold evalTreeDirect
+    unfold evalTreeDirect
+    simp
+  · unfold evalTreeDirect
+    unfold evalTreeDirect
+    unfold evalTreeDirect
+    unfold evalTreeDirect
     simp
