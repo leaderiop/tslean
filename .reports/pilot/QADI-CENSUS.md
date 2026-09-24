@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **209/554 = 37.7%** |
+| Declarations | 100% extract | **213/554 = 38.4%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **250** |
+| Refused (has a diagnostic code) | — | **246** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -401,6 +401,19 @@ accessor shape.
    surface a genuinely DIFFERENT next blocker (`Iterable<T>` type
    support, `??` on a non-`?.` left-hand side, …) — honest progress
    even where a declaration doesn't fully extract yet.
+   **Extended (CCR-EL-079) — `void`/inline-object-RETURN-type landed,
+   E014 12→8:** `void` maps to Lean's own `Unit`; a `{ …fields }`
+   RETURN type (optionally `Readonly<…>`-wrapped) synthesizes an
+   anonymous interface, the return-position sibling of CCR-EL-077's
+   parameter-position one. Fixes `DecisionCacheShape`/
+   `DecisionSinkShape` (svc-0 Shape interfaces) and `fieldsKey`/
+   `depthKey` (Policy.ts). Also found and fixed a real, pre-existing
+   `emitLean.ts` crash along the way (`emitType`'s own `"fn"` case
+   referenced an undefined `e` instead of `t` — unreached before
+   since every prior function-typed interface field was always on a
+   SERVICE Shape interface, routed through a separate emitter that
+   never calls this shared case at all), and updated a stale
+   negative-corpus witness that had asserted `void` should refuse.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.

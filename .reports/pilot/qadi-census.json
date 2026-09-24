@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T22:23:25.136Z",
+  "generatedAt": "2026-09-24T22:51:26.178Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -191,8 +191,8 @@
     {
       "source": "DecisionCache.ts",
       "declared": 11,
-      "extracted": 5,
-      "refused": 6,
+      "extracted": 6,
+      "refused": 5,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -200,11 +200,6 @@
           "name": "EvaluationRequirements",
           "code": "E011",
           "snippet": "type EvaluationRequirements = | AttributeResolver | RelationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; /** * Which"
-        },
-        {
-          "name": "DecisionCacheShape",
-          "code": "E014",
-          "snippet": "export interface DecisionCacheShape { /** * The trace for this exact question — from a prior call's completed * `compute`, from another fibe"
         },
         {
           "name": "VariableStatement",
@@ -260,17 +255,11 @@
     {
       "source": "DecisionSink.ts",
       "declared": 2,
-      "extracted": 1,
-      "refused": 1,
+      "extracted": 2,
+      "refused": 0,
       "reexports": 0,
       "wiring": 0,
-      "refusals": [
-        {
-          "name": "DecisionSinkShape",
-          "code": "E014",
-          "snippet": "export interface DecisionSinkShape { /** * Receives one completed evaluation. * * **The error channel is `never`, and unlike `SubjectExtract"
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "DecisionSinkFeed.ts",
@@ -960,8 +949,8 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 41,
-      "refused": 19,
+      "extracted": 43,
+      "refused": 17,
       "reexports": 0,
       "wiring": 28,
       "refusals": [
@@ -1004,16 +993,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const RelationshipDepth = Schema.Int.check( Schema.isBetween({ minimum: 0, maximum: DEFAULT_MAX_DEPTH }), ); const HasRelationship = Schema."
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E014",
-          "snippet": "export const hasPermission = ("
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E014",
-          "snippet": "export const hasPermission = ( permission: Permission, options?: FieldOptions, ): Policy => ({ _tag: \"HasPermission\", permission, ...fieldsK"
         },
         {
           "name": "VariableStatement",
@@ -1674,11 +1653,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 209,
-    "refusedTotal": 250,
+    "extractedTotal": 213,
+    "refusedTotal": 246,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3773,
+    "extractionRate": 0.3845,
     "codeRanking": [
       {
         "code": "E043",
@@ -1701,15 +1680,15 @@
         "count": 12
       },
       {
-        "code": "E014",
-        "count": 12
-      },
-      {
         "code": "E044",
         "count": 10
       },
       {
         "code": "E033",
+        "count": 8
+      },
+      {
+        "code": "E014",
         "count": 8
       },
       {

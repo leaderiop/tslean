@@ -1199,6 +1199,13 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       return { k: "name", name: "Bool" }
     case "UndefinedKeyword":
       return { k: "name", name: "Undefined" }
+    // CCR-EL-079 (E014): `void` — qadi's own svc-0 fire-and-forget op idiom
+    // (`record: (record: SinkRecord) => Effect.Effect<void>`, DecisionSink.ts/
+    // DecisionCache.ts). Maps to Lean's own prelude `Unit` — a genuine core
+    // type (nullary constructor `()`, `deriving Inhabited` free), not
+    // another opaque axiom.
+    case "VoidKeyword":
+      return { k: "name", name: "Unit" }
     // SUB-R-159: `value is X` (a type-predicate return annotation) — a pure
     // TS-side narrowing hint with no runtime meaning of its own; the
     // function itself still just returns a `boolean` (qadi's own
@@ -1273,6 +1280,10 @@ function paramType(p: JNode, typeNode: JNode, ctx: Ctx): ElirType {
  * `undefined` when `p` has neither a `TYPE_KINDS` type node NOR a bare
  * `TypeLiteral` one, OR when any field doesn't resolve — the caller
  * refuses (E042) either way, never partially. */
+function pascal(s: string): string {
+  return s === "" ? "" : s[0].toUpperCase() + s.slice(1)
+}
+
 function resolveParamType(p: JNode, fnName: string, pName: string, ctx: Ctx, ifaces: ElirIface[]): ElirType | undefined {
   const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
   if (typeNode !== undefined) return paramType(p, typeNode, ctx)
@@ -1280,12 +1291,38 @@ function resolveParamType(p: JNode, fnName: string, pName: string, ctx: Ctx, ifa
   if (lit === undefined) return undefined
   const fields = propSignatureFields(kids(lit).filter((m) => m.kind === "PropertySignature"), ctx)
   if (fields === undefined) return undefined
-  const pascal = (s: string) => (s === "" ? "" : s[0].toUpperCase() + s.slice(1))
   const syntheticName = pascal(fnName) + pascal(pName)
   ifaces.push({ name: syntheticName, fields })
   const optional = kids(p).some((c) => c.kind === "QuestionToken")
   const base: ElirType = { k: "name", name: syntheticName }
   return optional ? { k: "opt", t: base } : base
+}
+
+/** CCR-EL-079 (E014 return-position slice): the RETURN-position sibling of
+ * `resolveParamType` — qadi's own `fieldsKey(fields): Readonly<{ fields?:
+ * ReadonlyArray<string> }>`/`depthKey(depth): Readonly<{ depth?: number
+ * }>` idiom (Policy.ts): a return type that's a bare `{ …fields }`
+ * `TypeLiteral`, or one wrapped in `Readonly<…>` (erased first, same as
+ * any other `Readonly<T>` position). Synthesizes an anonymous interface
+ * named `${PascalCase(fnName)}Result`, mapped the SAME way
+ * `resolveParamType` maps a param's own inline object type. Falls through
+ * to plain `typeOf` for any other return-type shape, unchanged. */
+function resolveReturnType(retNode: JNode, fnName: string, ctx: Ctx, ifaces: ElirIface[]): ElirType {
+  const rk = kids(retNode)
+  const lit = retNode.kind === "TypeLiteral"
+    ? retNode
+    : retNode.kind === "TypeReference" && rk[0]?.kind === "Identifier" && rk[0].text === "Readonly" && rk[1]?.kind === "TypeLiteral"
+      ? rk[1]
+      : undefined
+  if (lit !== undefined) {
+    const fields = propSignatureFields(kids(lit).filter((m) => m.kind === "PropertySignature"), ctx)
+    if (fields !== undefined) {
+      const syntheticName = pascal(fnName) + "Result"
+      ifaces.push({ name: syntheticName, fields })
+      return { k: "name", name: syntheticName }
+    }
+  }
+  return typeOf(retNode, ctx)
 }
 
 function expr(node: JNode, ctx: Ctx): ElirExpr {
@@ -2966,7 +3003,7 @@ function extractStatement(
         // a materially narrower trigger than CCR-EL-062's reverted
         // "upgrade Unknown return type to Json" heuristic, which had no
         // such gate at all.
-        const rawRetType = typeOf(retNode, ctx)
+        const rawRetType = resolveReturnType(retNode, name, ctx, ifaces)
         const rawRetInner = rawRetType.k === "opt" ? rawRetType.t : rawRetType
         const retType =
           rawRetInner.k === "name" && rawRetInner.name === "Unknown" &&
@@ -3029,10 +3066,10 @@ function extractStatement(
       if (bodyNode === undefined || bodyNode.kind !== "Block") {
         fail(ctx, statement, "E044", "function declaration requires a block body")
       }
-      if (retNode === undefined || !TYPE_KINDS.includes(retNode.kind)) {
+      if (retNode === undefined || !(TYPE_KINDS.includes(retNode.kind) || retNode.kind === "TypeLiteral")) {
         fail(ctx, statement, "E042", "missing return type annotation")
       }
-      const retType = typeOf(retNode, ctx)
+      const retType = resolveReturnType(retNode, fnName, ctx, ifaces)
       ctx.setVars = {}
       // CCR-EL-065 fix: see the arrow-const path's own comment on this —
       // `ctx.jsonNarrowed` must never leak in from whatever was processed

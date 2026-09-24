@@ -269,10 +269,20 @@ export function emitType(t: ElirType, aliases: Record<string, ElirType> = {}): s
       return `List ${atomic(emitType(t.t, aliases))}`
     case "result":
       return `Except ${atomic(emitType(t.err, aliases))} ${atomic(emitType(t.ok, aliases))}`
-    // svc-0 port-op signature — appears only in service iface fields; the
-    // service-structure emitter wraps the ret in `Except E _` (CCR-EL-043).
+    // CCR-EL-079 fix: `e` here was undefined — a real, pre-existing bug
+    // this `case` had never actually been reached before landing. Every
+    // function-typed interface field real qadi or this dialect's own
+    // fixtures ever produced was on a SERVICE Shape interface, which
+    // excludes itself from the general `structure X where` loop and routes
+    // through a SEPARATE Ports-structure emitter (below) that inlines
+    // `f.type.params`/`f.type.ret` directly, never calling this shared
+    // `emitType` on a `{k:"fn"}` value at all. A PLAIN (non-service)
+    // interface with a function-typed field — this fixture's own `Sink`,
+    // the void-return fix's own witness — is the first thing that ever
+    // reaches this case. Verified against the real `lean` binary once
+    // fixed.
     case "fn":
-      return `${e.params.map((t) => atomic(emitType(t, aliases))).join(" → ")}${e.params.length > 0 ? " → " : ""}${atomic(emitType(e.ret, aliases))}`
+      return `${t.params.map((p) => atomic(emitType(p, aliases))).join(" → ")}${t.params.length > 0 ? " → " : ""}${atomic(emitType(t.ret, aliases))}`
   }
 }
 
