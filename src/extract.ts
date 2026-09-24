@@ -584,6 +584,13 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         if (methodName === "flat" && args.length === 0) {
           return { k: "flatten", list: expr(receiverNode, ctx) }
         }
+        // SUB-R-156: `xs.sort()` (no comparator — qadi's own idiom is always
+        // the JS default lexicographic string sort, `[...xs].sort()`, never
+        // a custom comparator) — `List.mergeSort xs (· ≤ ·)`, matching
+        // JS's default ordering for strings.
+        if (methodName === "sort" && args.length === 0) {
+          return { k: "sortStrings", list: expr(receiverNode, ctx) }
+        }
         const list = expr(receiverNode, ctx)
         const arrow = children[1]
         if (
@@ -813,6 +820,35 @@ function condOf(node: JNode, ctx: Ctx): { condExpr: ElirExpr; narrowed?: string 
   return { condExpr: expr(node, ctx) }
 }
 
+/** SUB-R-157: `a === undefined || b === undefined` (any number of operands
+ * chained) — a guard-narrowing case `condOf`'s own OR-handling doesn't
+ * cover: it lowers the WHOLE condition correctly as a plain boolean
+ * `||`-of-equalities (semantically fine for the condition itself), but
+ * returns no narrowed name at all, so nothing downstream marks `a`/`b` as
+ * Some-narrowed for the guard's early-return continuation — qadi's own
+ * `unionFields` idiom (Decision.ts): `if (a === undefined || b ===
+ * undefined) return undefined`. This is checked SEPARATELY, structurally,
+ * on the raw syntax (each operand must be exactly `ident === undefined`),
+ * and used only to widen which names the trailing continuation narrows —
+ * it does not change how the condition itself lowers. */
+function orOfUndefinedChecks(node: JNode): string[] | undefined {
+  if (node.kind === "ParenthesizedExpression") return orOfUndefinedChecks(kids(node)[0])
+  if (node.kind !== "BinaryExpression") return undefined
+  const kidsN = kids(node)
+  const opTok = kidsN.find((c) => BINOP_TOKENS[c.kind] !== undefined)
+  if (opTok === undefined) return undefined
+  const op = BINOP_TOKENS[opTok.kind]
+  if (op === "||") {
+    const l = orOfUndefinedChecks(kidsN[0])
+    const r = orOfUndefinedChecks(kidsN[kidsN.length - 1])
+    return l === undefined || r === undefined ? undefined : [...l, ...r]
+  }
+  if (op !== "===") return undefined
+  const undefSide = kidsN.find((c) => c.kind === "Identifier" && c.text === "undefined")
+  const varSide = undefSide === undefined ? undefined : kidsN.find((c) => c !== undefSide && c.kind === "Identifier")
+  return undefSide === undefined || varSide === undefined ? undefined : [varSide.text ?? ""]
+}
+
 function substituteUnwrap(e: ElirExpr, name: string): ElirExpr {
   switch (e.k) {
     case "var":
@@ -940,6 +976,24 @@ function stmts(
         const v = (pushed.branches[0].cond.opt as { k: "var"; name: string }).name
         if (trailing.length > 0) {
           out.push(...stmts(trailing, [...narrowed, v], ctx, svcVars))
+          return out
+        }
+      }
+      // SUB-R-157: the OR-of-undefined-checks sibling of the guard above —
+      // `if (a === undefined || b === undefined) { return … }` narrows
+      // EVERY named operand for the trailing continuation.
+      const orNarrowedNames = isNoneGuard ? undefined : orOfUndefinedChecks(condNode)
+      const isOrNoneGuard =
+        orNarrowedNames !== undefined &&
+        orNarrowedNames.length > 1 &&
+        pushed.k === "if" &&
+        pushed.elseStmts.length === 0 &&
+        pushed.branches.length === 1 &&
+        pushed.branches[0].stmts.length > 0 &&
+        pushed.branches[0].stmts[pushed.branches[0].stmts.length - 1].k === "return"
+      if (isOrNoneGuard && orNarrowedNames !== undefined) {
+        if (trailing.length > 0) {
+          out.push(...stmts(trailing, [...narrowed, ...orNarrowedNames], ctx, svcVars))
           return out
         }
       }

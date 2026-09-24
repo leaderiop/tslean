@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T15:49:29.990Z",
+  "generatedAt": "2026-09-24T16:20:08.945Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -156,8 +156,8 @@
     {
       "source": "Decision.ts",
       "declared": 17,
-      "extracted": 3,
-      "refused": 14,
+      "extracted": 4,
+      "refused": 13,
       "reexports": 0,
       "refusals": [
         {
@@ -219,11 +219,6 @@
           "name": "VariableStatement",
           "code": "E033",
           "snippet": "export const intersectFields = (a: VisibleFields, b: VisibleFields): VisibleFields => { if (a === undefined) return b; if (b === undefined) "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const unionFields = (a: VisibleFields, b: VisibleFields): VisibleFields => { if (a === undefined || b === undefined) return undefined"
         },
         {
           "name": "VariableStatement",
@@ -2269,10 +2264,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 138,
-    "refusedTotal": 377,
+    "extractedTotal": 139,
+    "refusedTotal": 376,
     "reexportsTotal": 39,
-    "extractionRate": 0.2491,
+    "extractionRate": 0.2509,
     "codeRanking": [
       {
         "code": "E043",
@@ -2291,12 +2286,12 @@
         "count": 30
       },
       {
-        "code": "E020",
+        "code": "E011",
         "count": 21
       },
       {
-        "code": "E011",
-        "count": 21
+        "code": "E020",
+        "count": 20
       },
       {
         "code": "E026",

@@ -104,6 +104,10 @@ export type ElirExpr =
    * result into one flat list, the unbounded-fan-out sibling of the
    * fixed-arity Option-nested recursion CCR-EL-041 introduced. */
   | { k: "flatten"; list: ElirExpr }
+  /** `xs.sort()` (SUB-R-156, no comparator — qadi's own idiom is always the
+   * JS default lexicographic string sort). Lean: `List.mergeSort xs (· ≤
+   * ·)`, matching JS's default string ordering. */
+  | { k: "sortStrings"; list: ElirExpr }
   /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }

@@ -91,6 +91,8 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
     case "flatten":
       return exprUsesSvc(e.list)
+    case "sortStrings":
+      return exprUsesSvc(e.list)
     case "mathMax":
     case "mathMin":
     case "reachLt":
@@ -222,6 +224,8 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.list, sv)}).attach.any (fun p => ${emitExpr(e.pred, { ...sv, [e.param]: "p.1" })})`
     case "flatten":
       return `${atomic(emitExpr(e.list, sv))}.flatten`
+    case "sortStrings":
+      return `${atomic(emitExpr(e.list, sv))}.mergeSort (· ≤ ·)`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -259,6 +263,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
     case "prop": return exprHasSetNew(e.obj)
     case "find": case "filter": case "every": case "some": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
     case "flatten": return exprHasSetNew(e.list)
+    case "sortStrings": return exprHasSetNew(e.list)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
     case "arr": return e.items.some(exprHasSetNew)
@@ -298,6 +303,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
     case "prop": return exprHasReachLt(e.obj)
     case "find": case "filter": case "every": case "some": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
     case "flatten": return exprHasReachLt(e.list)
+    case "sortStrings": return exprHasReachLt(e.list)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
     case "arr": return e.items.some(exprHasReachLt)
@@ -348,6 +354,40 @@ function isNoneGuard(stmt: ElirStmt): string | undefined {
   return undefined
 }
 
+/** SUB-R-157's emitter half: `a === undefined || b === undefined` (any
+ * number of operands chained) — recognizes the OR-of-`v = none`-equalities
+ * shape `condOf`'s own fallback lowers such a condition to (a plain boolean
+ * binop tree, not `isNone` nodes — see extract.ts's own `orOfUndefinedChecks`
+ * doc comment for why). Returns the operand names in source order. */
+function undefinedCheckVars(cond: ElirExpr): string[] | undefined {
+  if (cond.k === "binop" && cond.op === "||") {
+    const l = undefinedCheckVars(cond.l)
+    const r = undefinedCheckVars(cond.r)
+    return l === undefined || r === undefined ? undefined : [...l, ...r]
+  }
+  if (cond.k === "binop" && cond.op === "===" && cond.l.k === "var" && cond.r.k === "none") return [cond.l.name]
+  return undefined
+}
+
+/** The multi-var sibling of `isNoneGuard` — `if (a === undefined || b ===
+ * undefined) { return … }`. Only fires for 2+ names (a single-name OR is
+ * unreachable here in practice, but `isNoneGuard` already owns that shape
+ * regardless via its own `isNone`-node match). */
+function isNoneGuardMulti(stmt: ElirStmt): string[] | undefined {
+  if (
+    stmt.k === "if" &&
+    stmt.elseStmts.length === 0 &&
+    stmt.branches.length === 1 &&
+    stmt.branches[0].stmts.length === 1 &&
+    stmt.branches[0].stmts[0].k === "return" &&
+    (stmt.branches[0].stmts[0].expr.k === "none" || stmt.branches[0].stmts[0].expr.k === "fail")
+  ) {
+    const vars = undefinedCheckVars(stmt.branches[0].cond)
+    return vars !== undefined && vars.length > 1 ? vars : undefined
+  }
+  return undefined
+}
+
 function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, res: boolean): string {
   const s = stmts[index]
   if (s === undefined) return `()` // unreachable in the v0 dialect: every path returns
@@ -358,6 +398,16 @@ function emitStmts(stmts: ReadonlyArray<ElirStmt>, sv: SomeVars, index: number, 
       const guardTerm = emitStmts(s.branches[0].stmts, sv, 0, res)
       const rest = emitStmts(stmts, { ...sv, [guardVar]: bound }, index + 1, res)
       return `(match ${emitExpr({ k: "var", name: guardVar }, sv)} with\n| none => ${guardTerm}\n| some ${bound} =>\n  ${rest})`
+    }
+    const guardVars = isNoneGuardMulti(s)
+    if (guardVars !== undefined) {
+      const guardTerm = emitStmts(s.branches[0].stmts, sv, 0, res)
+      const restSv = { ...sv, ...Object.fromEntries(guardVars.map((v) => [v, `${v}'`])) }
+      const rest = emitStmts(stmts, restSv, index + 1, res)
+      return guardVars.reduceRight(
+        (inner, v) => `(match ${emitExpr({ k: "var", name: v }, sv)} with\n| none => ${guardTerm}\n| some ${v}' =>\n  ${inner})`,
+        rest,
+      )
     }
   }
   switch (s.k) {
@@ -418,6 +468,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "setHas": return exprContainsCall(e.set, name) || exprContainsCall(e.elem, name)
     case "every": case "some": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "flatten": return exprContainsCall(e.list, name)
+    case "sortStrings": return exprContainsCall(e.list, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
     case "strSplit": return exprContainsCall(e.str, name) || exprContainsCall(e.sep, name)

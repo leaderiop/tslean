@@ -7,14 +7,33 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **138/554 = 24.9%** |
+| Declarations | 100% extract | **139/554 = 25.1%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **377** |
+| Refused (has a diagnostic code) | — | **376** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-156/157 (`.sort()` + a real undefined-narrowing bug fix, CCR-EL-060)**:
+Decision.ts's `unionFields` — real qadi's own field-visibility-union
+combinator — refused on exactly one blocker, `.sort()` (E020). Adding it
+(`List.mergeSort xs (· ≤ ·)`, matching JS's default lexicographic string
+sort) surfaced a SECOND, genuinely latent bug only visible by compiling the
+actual generated Lean: `if (a === undefined || b === undefined) return X`
+narrows both `a`/`b` in TypeScript, but the extractor's narrowing (built for
+one variable) tracked neither, so the emitted body used `a`/`b` as raw
+`List String` while their Lean types stayed `Option (List String)` — a
+`HAppend` instance-resolution failure the census's own extraction-success
+count could never have caught (it doesn't compile anything). Fixed in both
+the extractor (recognizes an OR-chain of `ident === undefined` checks) and
+the emitter (the existing single-variable `isNoneGuard` match-rewrite gains
+an N-operand sibling, nesting one `match` per operand — still no
+`Option.get!` anywhere). +1 declaration this round (138→139); E020 21→20.
+INV-PILOT-011, 6 theorems PROVEN (general field-membership property +
+concrete witnesses), 3 new differential tests vs real qadi. Full gate:
+105/105 tests, 0 skipped.
 
 **SUB-R-153/154/155 (completing Policy.ts's `hasX` family, CCR-EL-058)**:
 re-verifying this report's own item-2 extension-ranking claim (below)
@@ -125,7 +144,7 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 377 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 376 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
@@ -133,7 +152,7 @@ they were refusals — see the correction note at the end of this file.
 | 2 | E012 | 65 | generic type references and type-level machinery |
 | 3 | E042 | 39 | parameters relying on inference or a shape the parameter-type lowering doesn't handle (dominant sub-shapes: inline `{...}` object-type params, `unknown`; CCR-EL-058 closed the intersection-typed sub-case) |
 | 4 | E044 | 30 | `class`/generator-function declarations that do NOT match the class-form service shape (CCR-EL-057 absorbed the service classes; the remaining 30 are data classes — `Data.TaggedClass`/`Data.Class` — and `Schema.TaggedError` error classes, a different shape entirely) |
-| 5 | E020 | 21 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`) |
+| 5 | E020 | 20 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`, `.sort()` — CCR-EL-060 closed the no-comparator case) |
 | 6 | E011 | 21 | unions beyond string-literal / `T \| undefined` (CCR-EL-058 closed the `string \| NamedType` sub-case) |
 | 7 | E026 | 15 | expression kinds (pattern matches, closures, …) |
 | 8 | E014 | 14 | unsupported type nodes |
