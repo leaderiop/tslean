@@ -80,6 +80,19 @@ document is the format specification for `elir/0`; the type unions in
 | `getService` | `const x = yield* Tag` | `ports.<tag-lower>` (CCR-EL-043) |
 | `portCall` | `const x = yield* port.op(args)` / `return yield* port.op(args)` | let-bound: match on `Except`, ok-payload narrowed (`x'`), error aborts; return-position: verbatim application (CCR-EL-043) |
 
+### 3.2.1 Port contracts (svc-0, CCR-EL-043/044)
+
+Port contracts are hand-authored in the proof layer, never emitted. A
+contract clause that needs call history (PRD §27's counted-once) is stated
+as an explicit **ghost parameter** in the spec module — e.g. `chargedOnce`
+over a `List` — and consumed only by handler-instantiation lemmas; program
+obligations never mention the ghost device. Program theorems quantify over
+`ports` plus the named contract hypotheses (the reliance footprint); an
+error-carrying op's declared channel folds into the consuming function's E
+(`Effect.Effect<A, E, R>` accepted with R ignored — requirements are carried
+structurally by the `portCall` nodes). CCR-EL-044 fixes this form; its
+demonstration corpus is fixtures/apps/payment-port.ts.
+
 ### 3.3 Statements (`ElirStmt`)
 
 | Kind | TS source | Lean rendering |

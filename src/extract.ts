@@ -92,8 +92,10 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
         ? kids(typeNameNode).map((p) => p.text ?? "").join(".")
         : typeNameNode.text ?? ""
       const args = kids(node).slice(1)
-      if (name === ctx.adapter.api.effectType && (args.length === 1 || args.length === 2)) {
+      if (name === ctx.adapter.api.effectType && args.length >= 1 && args.length <= 3) {
         if (args.length === 1) return typeOf(args[0], ctx) // effect wrapper erased (MOD-EL-001)
+        // 3-arg form Effect<A, E, R>: the R channel is carried structurally by
+        // svc-0's portCall nodes, not the annotation (CCR-EL-043) — ignored here.
         return { k: "result", ok: typeOf(args[0], ctx), err: typeOf(args[1], ctx) } // E channel kept as a value (CCR-EL-008)
       }
       if ((name === "ReadonlyArray" || name === "Array") && args.length === 1) {

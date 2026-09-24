@@ -6,7 +6,7 @@ import fs from "node:fs";
 let failures = 0;
 const fail = (m) => { console.error(`check-source-maps: ${m}`); failures++; };
 
-const FIXTURES = ["payment-service", "ledger-service", "authorization-service", "service-port"];
+const FIXTURES = ["payment-service", "ledger-service", "authorization-service", "service-port", "payment-port"];
 
 // 1. determinism: regenerate + byte-compare against the committed goldens
 for (const f of FIXTURES) {

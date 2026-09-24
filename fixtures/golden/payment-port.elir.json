@@ -1,0 +1,511 @@
+{
+  "irVersion": "elir/0",
+  "source": "payment-port.ts",
+  "ifaces": [
+    {
+      "name": "Charge",
+      "fields": [
+        {
+          "name": "paymentId",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "receipt",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "PaymentState",
+      "fields": [
+        {
+          "name": "charges",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "Charge"
+            }
+          }
+        },
+        {
+          "name": "payments",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "Charge"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "PaymentOutcome",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "state",
+          "type": {
+            "k": "name",
+            "name": "PaymentState"
+          }
+        },
+        {
+          "name": "receipt",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GatewayResult",
+      "fields": [
+        {
+          "name": "authCode",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GatewayService",
+      "fields": [
+        {
+          "name": "charge",
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "name",
+                "name": "String"
+              },
+              {
+                "k": "name",
+                "name": "Nat"
+              }
+            ],
+            "ret": {
+              "k": "name",
+              "name": "GatewayResult"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "findReceipt",
+      "params": [
+        {
+          "name": "state",
+          "type": {
+            "k": "name",
+            "name": "PaymentState"
+          }
+        },
+        {
+          "name": "paymentId",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "opt",
+        "t": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "hit",
+          "init": {
+            "k": "find",
+            "list": {
+              "k": "prop",
+              "obj": {
+                "k": "var",
+                "name": "state"
+              },
+              "name": "payments"
+            },
+            "param": "p",
+            "pred": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "prop",
+                "obj": {
+                  "k": "var",
+                  "name": "p"
+                },
+                "name": "paymentId"
+              },
+              "r": {
+                "k": "var",
+                "name": "paymentId"
+              }
+            }
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "hit"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "none"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "prop",
+            "obj": {
+              "k": "unwrap",
+              "opt": {
+                "k": "var",
+                "name": "hit"
+              }
+            },
+            "name": "receipt"
+          }
+        }
+      ]
+    },
+    {
+      "name": "checkout",
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "state",
+          "type": {
+            "k": "name",
+            "name": "PaymentState"
+          }
+        },
+        {
+          "name": "amount",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "name",
+          "name": "PaymentOutcome"
+        },
+        "err": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": true,
+      "body": [
+        {
+          "k": "let",
+          "name": "existing",
+          "init": {
+            "k": "call",
+            "fn": "findReceipt",
+            "args": [
+              {
+                "k": "var",
+                "name": "state"
+              },
+              {
+                "k": "var",
+                "name": "id"
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isSome",
+                "opt": {
+                  "k": "var",
+                  "name": "existing"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "obj",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "str",
+                          "v": "Stored"
+                        }
+                      },
+                      {
+                        "name": "state",
+                        "value": {
+                          "k": "var",
+                          "name": "state"
+                        }
+                      },
+                      {
+                        "name": "receipt",
+                        "value": {
+                          "k": "unwrap",
+                          "opt": {
+                            "k": "var",
+                            "name": "existing"
+                          }
+                        }
+                      },
+                      {
+                        "name": "chargesIssued",
+                        "value": {
+                          "k": "num",
+                          "v": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "let",
+          "name": "gw",
+          "init": {
+            "k": "getService",
+            "service": "Gateway"
+          }
+        },
+        {
+          "k": "let",
+          "name": "res",
+          "init": {
+            "k": "portCall",
+            "service": "Gateway",
+            "op": "charge",
+            "args": [
+              {
+                "k": "var",
+                "name": "id"
+              },
+              {
+                "k": "var",
+                "name": "amount"
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "receipt",
+          "init": {
+            "k": "concatStr",
+            "parts": [
+              {
+                "k": "str",
+                "v": "R-"
+              },
+              {
+                "k": "call",
+                "fn": "toString",
+                "args": [
+                  {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "res"
+                    },
+                    "name": "authCode"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "k": "let",
+          "name": "nextState",
+          "init": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "charges",
+                "value": {
+                  "k": "spreadConcat",
+                  "head": {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "state"
+                    },
+                    "name": "charges"
+                  },
+                  "tail": [
+                    {
+                      "k": "obj",
+                      "fields": [
+                        {
+                          "name": "paymentId",
+                          "value": {
+                            "k": "var",
+                            "name": "id"
+                          }
+                        },
+                        {
+                          "name": "receipt",
+                          "value": {
+                            "k": "var",
+                            "name": "receipt"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "payments",
+                "value": {
+                  "k": "spreadConcat",
+                  "head": {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "state"
+                    },
+                    "name": "payments"
+                  },
+                  "tail": [
+                    {
+                      "k": "obj",
+                      "fields": [
+                        {
+                          "name": "paymentId",
+                          "value": {
+                            "k": "var",
+                            "name": "id"
+                          }
+                        },
+                        {
+                          "name": "receipt",
+                          "value": {
+                            "k": "var",
+                            "name": "receipt"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "Charged"
+                }
+              },
+              {
+                "name": "state",
+                "value": {
+                  "k": "var",
+                  "name": "nextState"
+                }
+              },
+              {
+                "name": "receipt",
+                "value": {
+                  "k": "var",
+                  "name": "receipt"
+                }
+              },
+              {
+                "name": "chargesIssued",
+                "value": {
+                  "k": "num",
+                  "v": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "tag": "Gateway",
+      "iface": "GatewayService"
+    }
+  ]
+}
