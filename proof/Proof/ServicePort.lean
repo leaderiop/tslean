@@ -6,11 +6,6 @@ concrete handler. -/
 def Database.Spec (db : Database String) : Prop :=
   ∀ id u, db.findUser id = Except.ok u → u.id = id
 
-/-- The Audit port contract: record's ok-payload is a Bool verdict (no
-constraint beyond totality — the contract that matters for INV-SVC-001 is
-the Database one). -/
-def Audit.Spec (_audit : Audit String) : Prop := True
-
 /-- INV-SVC-001 — activate_returns_requested_user: a successful activation
 returns the requested, active user. The FIRST conjunct consumes only the
 Database contract (the reliance footprint); the second comes from the

@@ -118,6 +118,9 @@ interface CheckReport {
   /** The proof file the invariants were checked against (DP-M06 traceability). */
   readonly proofPath: string
   readonly invariants: ReadonlyArray<InvariantRow>
+  /** Spec non-vacuity rows (CCR-EL-045): every contract predicate declared in
+   * the proof file with its witness theorem, if any. */
+  readonly contracts: ReadonlyArray<{ name: string; witness: string | null; witnessed: boolean }>
   readonly status: "PROVEN" | "UNPROVEN"
   readonly gate: "pass" | "block"
   readonly diagnostics: string[]
@@ -186,6 +189,22 @@ if (cmd === "extract") {
     }
   })
   const sorryFree = invariants.every((i) => !i.axioms.includes("sorryAx"))
+  // CCR-EL-045 — spec non-vacuity: a contract predicate declared in the proof
+  // file must carry a PROVEN witness theorem (a concrete instantiation), or
+  // every theorem consuming the contract proves anything (Leino: an
+  // unsatisfiable spec proves anything). Witness naming: ends with `_spec`
+  // and mentions the contract's service stem.
+  const contracts = [...proof.matchAll(/^\s*def ([A-Za-z_]\w*)\.Spec\b/gm)].map((m) => m[1])
+  const contractRows = contracts.map((svc) => {
+    const witness =
+      theoremNames.find((n) => n.toLowerCase().endsWith("_spec") && n.toLowerCase().includes(svc.toLowerCase())) ?? null
+    const witnessed = witness !== undefined && invariants.some((i) => i.name === witness && i.status === "PROVEN")
+    return { name: `${svc}.Spec`, witness, witnessed }
+  })
+  const specsWitnessed = contractRows.every((c) => c.witnessed)
+  const specGateDiagnostics = contractRows
+    .filter((c) => !c.witnessed)
+    .map((c) => `spec-gate: ${c.name} has no proven witness (*${c.name.split(".")[0].toLowerCase()}*_spec) — an unsatisfiable contract proves anything (CCR-EL-045)`)
   const report: CheckReport = {
     reportVersion: "el-check/0",
     fixture,
@@ -193,12 +212,14 @@ if (cmd === "extract") {
     irVersion: module.irVersion,
     proofPath: proofFile,
     invariants,
-    status: proven && sorryFree ? "PROVEN" : "UNPROVEN",
-    gate: proven && sorryFree ? "pass" : "block",
-    diagnostics: proven && sorryFree ? [] : leanOut.split("\n").slice(0, 20),
+    contracts: contractRows,
+    status: proven && sorryFree && specsWitnessed ? "PROVEN" : "UNPROVEN",
+    gate: proven && sorryFree && specsWitnessed ? "pass" : "block",
+    diagnostics:
+      proven && sorryFree ? specGateDiagnostics : [...leanOut.split("\n").slice(0, 20), ...specGateDiagnostics],
   }
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-  if (!proven || !sorryFree) {
+  if (!proven || !sorryFree || !specsWitnessed) {
     // DP-M15: remap concatenated-file diagnostics back to their source
     // (generated model / prelude / proof file) with the offending line + hint.
     const genLines = generated.split("\n").length
@@ -227,6 +248,7 @@ if (cmd === "extract") {
     })
     console.error(remapped.join("\n"))
     if (proven && !sorryFree) console.error("gate: sorryAx detected — unsolved proof goals are not proofs")
+    for (const d of specGateDiagnostics) console.error(d)
     process.exit(2)
   }
 } else {

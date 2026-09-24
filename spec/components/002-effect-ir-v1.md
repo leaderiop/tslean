@@ -91,7 +91,9 @@ obligations never mention the ghost device. Program theorems quantify over
 error-carrying op's declared channel folds into the consuming function's E
 (`Effect.Effect<A, E, R>` accepted with R ignored — requirements are carried
 structurally by the `portCall` nodes). CCR-EL-044 fixes this form; its
-demonstration corpus is fixtures/apps/payment-port.ts.
+demonstration corpus is fixtures/apps/payment-port.ts. CCR-EL-045 makes
+non-vacuity a gate: a declared contract without a proven witness theorem
+blocks `effect-lean check`.
 
 ### 3.3 Statements (`ElirStmt`)
 
