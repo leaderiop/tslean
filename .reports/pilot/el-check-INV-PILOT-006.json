@@ -1,0 +1,90 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/matcher-refs.ts",
+  "generatedNamespace": "EL.MatcherRefs",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/MatcherRefs.lean",
+  "invariants": [
+    {
+      "name": "references_none",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:23"
+    },
+    {
+      "name": "references_eq_iff",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:27"
+    },
+    {
+      "name": "references_neq_iff",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:32"
+    },
+    {
+      "name": "references_dominates_iff",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:37"
+    },
+    {
+      "name": "references_other_leaf_false",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:46"
+    },
+    {
+      "name": "references_wrap_defers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:57"
+    },
+    {
+      "name": "references_triple_wrap_defers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:65"
+    },
+    {
+      "name": "references_wrap_of_matching_leaf",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/MatcherRefs.lean:74"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

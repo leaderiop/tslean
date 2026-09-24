@@ -1,0 +1,18 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "matcher-refs.ts",
+  "spans": {
+    "MNode": {
+      "startLine": 18,
+      "startCol": 1,
+      "endLine": 22,
+      "endCol": 1
+    },
+    "referencesTag": {
+      "startLine": 24,
+      "startCol": 1,
+      "endLine": 41,
+      "endCol": 1
+    }
+  }
+}

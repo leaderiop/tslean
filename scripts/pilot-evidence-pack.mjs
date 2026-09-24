@@ -57,6 +57,7 @@ const LEGS = [
   { name: "INV-PILOT-003", fixture: "fixtures/apps/policy-history-options.ts", proof: "proof/Proof/PolicyHistoryOptions.lean", target: "qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)" },
   { name: "INV-PILOT-004", fixture: "fixtures/apps/security-label.ts", proof: "proof/Proof/SecurityLabel.lean", target: "qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)" },
   { name: "INV-PILOT-005", fixture: "fixtures/apps/field-path-shape.ts", proof: "proof/Proof/FieldPathShape.lean", target: "qadi/packages/core/src/FieldPath.ts (compareShapes containment order)" },
+  { name: "INV-PILOT-006", fixture: "fixtures/apps/matcher-refs.ts", proof: "proof/Proof/MatcherRefs.lean", target: "qadi/packages/core/src/Matcher.ts (referencesAction/referencesResource, INV-QD-011)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0
@@ -92,6 +93,7 @@ const diff = run("npx", [
   "tests/differential/policy-history-options.differential.test.ts",
   "tests/differential/security-label.differential.test.ts",
   "tests/differential/field-path-shape.differential.test.ts",
+  "tests/differential/matcher-refs.differential.test.ts",
 ])
 const diffTally = /Tests\s+(\d+) passed/.exec(diff.stdout)
 summary.criteria.differentialFidelity = {

@@ -1,0 +1,307 @@
+{
+  "irVersion": "elir/0",
+  "source": "matcher-refs.ts",
+  "ifaces": [
+    {
+      "name": "MNode",
+      "fields": [
+        {
+          "name": "tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "refTag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "inner",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "MNode"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "referencesTag",
+      "params": [
+        {
+          "name": "m",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "MNode"
+            }
+          }
+        },
+        {
+          "name": "leafTag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "m"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "bool",
+                    "v": false
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "m"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "eq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "===",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "unwrap",
+                        "opt": {
+                          "k": "var",
+                          "name": "m"
+                        }
+                      },
+                      "name": "refTag"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "leafTag"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "m"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "neq"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "===",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "unwrap",
+                        "opt": {
+                          "k": "var",
+                          "name": "m"
+                        }
+                      },
+                      "name": "refTag"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "leafTag"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "m"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "dominates"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "binop",
+                    "op": "===",
+                    "l": {
+                      "k": "prop",
+                      "obj": {
+                        "k": "unwrap",
+                        "opt": {
+                          "k": "var",
+                          "name": "m"
+                        }
+                      },
+                      "name": "refTag"
+                    },
+                    "r": {
+                      "k": "var",
+                      "name": "leafTag"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "prop",
+                  "obj": {
+                    "k": "unwrap",
+                    "opt": {
+                      "k": "var",
+                      "name": "m"
+                    }
+                  },
+                  "name": "tag"
+                },
+                "r": {
+                  "k": "str",
+                  "v": "wrap"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "call",
+                    "fn": "referencesTag",
+                    "args": [
+                      {
+                        "k": "prop",
+                        "obj": {
+                          "k": "unwrap",
+                          "opt": {
+                            "k": "var",
+                            "name": "m"
+                          }
+                        },
+                        "name": "inner"
+                      },
+                      {
+                        "k": "var",
+                        "name": "leafTag"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "bool",
+            "v": false
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

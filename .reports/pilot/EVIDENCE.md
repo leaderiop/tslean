@@ -1,6 +1,6 @@
 # §93 Production Pilot — Real-Qadi Evidence Pack (CCR-EL-048 spiral)
 
-> Generated 2026-09-24T13:43:01.668Z by `scripts/pilot-evidence-pack.mjs` — every
+> Generated 2026-09-24T14:03:07.794Z by `scripts/pilot-evidence-pack.mjs` — every
 > number harvested live from the repository + qadi checkout + toolchain state;
 > regenerable, never hand-copied (ALCOA+ contemporaneous, same discipline as
 > `scripts/g2-pack.mjs`).
@@ -14,11 +14,11 @@ human-attestation slots.
 | Verdict | Criterion | Evidence |
 |---|---|---|
 | MET | real, non-curated source measured (DP-M03 KPI) | 125/554 declarations extract (22.6%) across 42 modules; 390 refused with a diagnostic code, 39 re-export barrels excluded from that count |
-| MET | real invariants proven through the real boundary | 21/21 theorems PROVEN across 5 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005 (axiom detail per leg below) |
-| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 20 differential assertions pass against the live qadi checkout |
+| MET | real invariants proven through the real boundary | 29/29 theorems PROVEN across 6 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005, INV-PILOT-006 (axiom detail per leg below) |
+| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 24 differential assertions pass against the live qadi checkout |
 | MET | §93.9 — proof strength demonstrated over ordinary example testing | mutation on permission_key_injective: differential grid stays GREEN, Lean gate goes block — live counterexample confirmed |
 | MET | refusal population classified, next extension evidence-ranked | E043 (146, largest refusal code) sub-classified by source snippet, honestly caveated for parser-position imprecision |
-| MET | full regression gate green (no fixture curation shortcuts) | 74 tests passing, 0 skipped, 0 failed |
+| MET | full regression gate green (no fixture curation shortcuts) | 78 tests passing, 0 skipped, 0 failed |
 
 ## Invariants, by leg
 
@@ -29,6 +29,7 @@ human-attestation slots.
 | INV-PILOT-003 | `qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)` | hasActed_omitted_defaults_to_resource, hasActed_scope_field_omitted_defaults_to_resource, hasActed_explicit_scope_preserved, fieldsKey_preserves, hasActed_field_visibility_preserved | no |
 | INV-PILOT-004 | `qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)` | mem_dedupStrings, covers_of_subset, labelDominates_of_dominates, join_dominates_left, join_dominates_right, labelDominates_refl | no |
 | INV-PILOT-005 | `qadi/packages/core/src/FieldPath.ts (compareShapes containment order)` | compareShapes_refl, samePath_symm, isStrictPrefix_not_both, reachLt_asymm, compareShapes_symm | no |
+| INV-PILOT-006 | `qadi/packages/core/src/Matcher.ts (referencesAction/referencesResource, INV-QD-011)` | references_none, references_eq_iff, references_neq_iff, references_dominates_iff, references_other_leaf_false, references_wrap_defers, references_triple_wrap_defers, references_wrap_of_matching_leaf | no |
 
 ## What this spiral has NOT done (honest scope)
 
