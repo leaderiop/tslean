@@ -195,3 +195,57 @@ theorem evalNode_allOf_idempotent (t : Option PNode) (k : String) (p ro : List S
     evalNode (some (PNode.mk "allOf" "" 0 t t)) p ro lv = evalNode t p ro lv := by
   rw [allOf_decides_conjunction]
   cases t <;> simp
+
+/-- **General level monotonicity** — the Option-aware refinement form: if
+lv2 resolves whenever lv1 does and never smaller, then a grant under lv1 is
+a grant under lv2, universal over ALL trees. A grant under an unresolved
+lv1 comes from non-level leaves and transfers vacuously; a grant from a
+level leaf transfers through the refinement hypothesis. -/
+theorem evalNode_level_monotone (t : Option PNode) (p ro : List String) (lv1 lv2 : Option Nat)
+    (hsub : ∀ b1 : Nat, lv1 = some b1 → ∃ b2 : Nat, lv2 = some b2 ∧ b1 ≤ b2)
+    (h : evalNode t p ro lv1 = true) :
+    evalNode t p ro lv2 = true := by
+  refine evalNode.induct (motive := fun t p ro lv =>
+      (∀ b1 : Nat, lv = some b1 → ∃ b2 : Nat, lv2 = some b2 ∧ b1 ≤ b2) → evalNode t p ro lv = true → evalNode t p ro lv2 = true)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ t p ro lv1 hsub h
+  · intro p ro lv hsub' h'
+    simp only [evalNode] at h' ⊢
+    exact h'
+  · simp_all [evalNode]
+  · simp_all [evalNode]
+  · intro t' p ro lv hn1 htag _hit hhit hsub h
+    simp only [evalNode, hn1, htag, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · simp_all [evalNode]
+  · intro t' p ro lv hn1 hn2 htag hisnone hsub h
+    have hnp : ¬("levelGte" = "permission") := by decide
+    have hnr : ¬("levelGte" = "role") := by decide
+    simp only [evalNode, hnp, hnr, htag, hisnone, if_true, if_false, reduceIte] at h
+    simp at h
+  · intro t' p ro lv hn1 hn2 htag hisnone hsub h
+    have hnp : ¬("levelGte" = "permission") := by decide
+    have hnr : ¬("levelGte" = "role") := by decide
+    have hge : t'.bound ≤ lv.get! := by
+      simp only [evalNode, hnp, hnr, htag, hisnone, if_true, if_false, reduceIte] at h
+      simp at h
+      exact h
+    have hlv1 : lv = some lv.get! := by
+      cases lv with
+      | none => exact absurd rfl hisnone
+      | some b => rfl
+    obtain ⟨b2, hlv2, hle⟩ := hsub _ hlv1
+    have hge2 : t'.bound ≤ b2 := Nat.le_trans hge hle
+    simp only [evalNode, hnp, hnr, htag, hlv2, if_true, if_false, reduceIte]
+    simpa using hge2
+  · intro t' p ro lv hn1 hn2 hn3 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    exact ⟨ihL hsub h.1, ihR hsub h.2⟩
+  · intro t' p ro lv hn1 hn2 hn3 hn4 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, hn4, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    cases h with
+    | inl hh => exact Or.inl (ihL hsub hh)
+    | inr hh => exact Or.inr (ihR hsub hh)
+  · intro t' p ro lv hn1 hn2 hn3 hn4 hn5 hsub h
+    simp [evalNode, hn1, hn2, hn3, hn4, hn5] at h ⊢
