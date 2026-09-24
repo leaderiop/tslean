@@ -12,7 +12,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { emitModule, moduleNamespace } from "./emitLean.ts"
 import { ExtractError, type ElirModule } from "./elir.ts"
-import { extractModule, extractSpans } from "./extract.ts"
+import { extractCensus, extractModule, extractSpans } from "./extract.ts"
 import { buildReport, CONTRACT_INDEX, validateReport } from "./report.ts"
 
 const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
@@ -38,6 +38,8 @@ function readArgs(argv: string[]): Args {
     } else if (a === "--prelude") {
       preludes.push(argv[i + 1] ?? "")
       i++
+    } else if (a === "--census") {
+      named.census = "1"
     } else {
       positional.push(a)
     }
@@ -82,7 +84,7 @@ function usage(): string {
     "usage: effect-lean <command> <args>",
     "",
     "commands:",
-    "  extract <fixture.ts> [--out <path>]        TS (TS 7 Go parser) -> ELIR (elir/0)",
+    "  extract <fixture.ts> [--out <path>] [--census]  TS -> ELIR; census = per-declaration accounting (el-census/0)",
     "  emit <elir.json> [--out <path>]            ELIR -> core-Lean module",
     "  map <fixture.ts> [--out <path>]            source-span map (el-map/0, DP-M06)",
     "  check <fixture.ts> --proof <proof.lean> [--prelude <lean>] [--out <path>]",
@@ -133,8 +135,14 @@ const { positional, named, preludes } = readArgs(rest)
 if (cmd === "extract") {
   const fixture = positional[0]
   if (fixture === undefined) fail(usage(), 4)
-  const { module } = extractOf(fixture)
-  writeOrPrint(named.out, JSON.stringify(module, null, 2) + "\n")
+  if (named.census === "1") {
+    // DP-M03 census (CCR-EL-048): per-declaration extraction accounting on
+    // non-curated source — never aborts, every declaration accounted.
+    writeOrPrint(named.out, JSON.stringify(extractCensus(fixture), null, 2) + "\n")
+  } else {
+    const { module } = extractOf(fixture)
+    writeOrPrint(named.out, JSON.stringify(module, null, 2) + "\n")
+  }
 } else if (cmd === "emit") {
   const elirFile = positional[0]
   if (elirFile === undefined) fail(usage(), 4)

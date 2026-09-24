@@ -13,6 +13,7 @@
  */
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -28,7 +29,7 @@ interface CheckReport {
 }
 
 const checkWith = (proofText: string): { code: number; report?: CheckReport; stderr: string } => {
-  const dir = fs.mkdtempSync("spec-gate-")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-gate-"))
   const proofPath = path.join(dir, "Probe.lean")
   fs.writeFileSync(proofPath, proofText)
   try {

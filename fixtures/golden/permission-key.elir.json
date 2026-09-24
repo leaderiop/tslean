@@ -1,0 +1,163 @@
+{
+  "irVersion": "elir/0",
+  "source": "permission-key.ts",
+  "ifaces": [
+    {
+      "name": "Permission",
+      "fields": [
+        {
+          "name": "resource",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "action",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grant",
+      "fields": [
+        {
+          "name": "key",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "allowed",
+          "type": {
+            "k": "name",
+            "name": "Bool"
+          }
+        }
+      ]
+    }
+  ],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "permissionKey",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Permission"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "String"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "concatStr",
+            "parts": [
+              {
+                "k": "call",
+                "fn": "toString",
+                "args": [
+                  {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "p"
+                    },
+                    "name": "resource"
+                  }
+                ]
+              },
+              {
+                "k": "str",
+                "v": ":"
+              },
+              {
+                "k": "call",
+                "fn": "toString",
+                "args": [
+                  {
+                    "k": "prop",
+                    "obj": {
+                      "k": "var",
+                      "name": "p"
+                    },
+                    "name": "action"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "grantOf",
+      "params": [
+        {
+          "name": "p",
+          "type": {
+            "k": "name",
+            "name": "Permission"
+          }
+        },
+        {
+          "name": "allowed",
+          "type": {
+            "k": "name",
+            "name": "Bool"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Grant"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "key",
+                "value": {
+                  "k": "call",
+                  "fn": "permissionKey",
+                  "args": [
+                    {
+                      "k": "var",
+                      "name": "p"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "allowed",
+                "value": {
+                  "k": "var",
+                  "name": "allowed"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

@@ -1,0 +1,30 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "permission-key.ts",
+  "spans": {
+    "Permission": {
+      "startLine": 17,
+      "startCol": 8,
+      "endLine": 22,
+      "endCol": 5
+    },
+    "permissionKey": {
+      "startLine": 22,
+      "startCol": 8,
+      "endLine": 24,
+      "endCol": 5
+    },
+    "Grant": {
+      "startLine": 25,
+      "startCol": 8,
+      "endLine": 30,
+      "endCol": 5
+    },
+    "grantOf": {
+      "startLine": 30,
+      "startCol": 8,
+      "endLine": 34,
+      "endCol": 6
+    }
+  }
+}

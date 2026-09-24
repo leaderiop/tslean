@@ -610,7 +610,7 @@ function tagDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: string } |
   return { tag, iface: ifaceName }
 }
 
-export function extractModule(fixturePath: string): ElirModule {
+export function extractModule(fixturePath: string, censusMode = false): ElirModule {
   const adapter = adapterFor(installedEffectVersion())
   const file = parseViaTsgo(fixturePath)
   // svc-0 pre-pass: the tag table must exist before bodies are lowered, so a
@@ -626,8 +626,40 @@ export function extractModule(fixturePath: string): ElirModule {
   const vals: ElirVal[] = []
   const fns: ElirFn[] = []
   const services: ElirService[] = []
+  // DP-M03 census (CCR-EL-048): per-declaration extraction accounting on
+  // non-curated source. In census mode a refusal is RECORDED (with rollback
+  // of the partial declaration) instead of aborting the module.
+  const census: CensusRow[] = []
   for (const statement of kids(file.root)) {
     if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
+    const mark = { i: ifaces.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
+    try {
+      extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
+    } catch (e) {
+      if (!(e instanceof ExtractError) || !censusMode) throw e
+      ifaces.length = mark.i
+      aliases.length = mark.a
+      vals.length = mark.v
+      fns.length = mark.f
+      services.length = mark.s
+      const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
+      census.push({ kind: statement.kind, name, code: e.code, message: e.message })
+    }
+  }
+  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns, services, census }
+}
+
+function extractStatement(
+  statement: JNode,
+  ctx: Ctx,
+  ifaces: ElirIface[],
+  aliases: Array<{ name: string; target: ElirType }>,
+  vals: ElirVal[],
+  fns: ElirFn[],
+  services: ElirService[],
+): void {
+  {
+    if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") return
     if (statement.kind === "InterfaceDeclaration") {
       const nameNode = firstOfKind(statement, "Identifier")
       if (nameNode === undefined) fail(ctx, statement, "E040", "interface without a name")
@@ -658,7 +690,7 @@ export function extractModule(fixturePath: string): ElirModule {
             return { name, type: typeOf(typeNode, ctx) }
           }),
       })
-      continue
+      return
     }
     if (statement.kind === "TypeAliasDeclaration") {
       const nameNode = firstOfKind(statement, "Identifier")
@@ -668,7 +700,7 @@ export function extractModule(fixturePath: string): ElirModule {
         const elemNode = lastChild(typeNode)
         if (elemNode === undefined) fail(ctx, typeNode, "E041", "ReadonlyArray without an element type")
         aliases.push({ name: nameNode.text ?? "", target: { k: "arr", t: typeOf(elemNode, ctx) } })
-        continue
+        return
       }
       // Aliases register as opaque named references: string-literal unions
       // widen to String at use sites; array aliases become Lists; object-
@@ -695,7 +727,7 @@ export function extractModule(fixturePath: string): ElirModule {
       } else {
         fail(ctx, typeNode, "E012", "unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)")
       }
-      continue
+      return
     }
     if (statement.kind === "VariableStatement") {
       const list = firstOfKind(statement, "VariableDeclarationList")
@@ -705,14 +737,14 @@ export function extractModule(fixturePath: string): ElirModule {
       const svcDecl = tagDeclOf(statement, ctx)
       if (svcDecl !== undefined) {
         services.push(svcDecl)
-        continue
+        return
       }
       const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
-      if (decl === undefined) continue
+      if (decl === undefined) return
       const declKids = kids(decl)
       const nameNode = declKids[0]
       const init = lastChild(decl)
-      if (nameNode === undefined || init === undefined) continue
+      if (nameNode === undefined || init === undefined) return
       const name = nameNode.text ?? ""
       if (init.kind === "ArrowFunction") {
         // TS-go arrow shape: [Parameter..., returnType, =>, body]
@@ -739,31 +771,77 @@ export function extractModule(fixturePath: string): ElirModule {
           fail(ctx, retNode, "E047", "ports-consuming functions must return Effect<T, E> in svc-0 (the Ports parameter is typed by the function's error channel)")
         }
         fns.push({ name, params, ret: retType, effect: body.effect, body: body.stmts })
-        continue
+        return
       }
       if (init.kind === "ObjectLiteralExpression") {
         const typeName = declKids.length >= 2 && declKids[1].kind === "TypeReference" ? qualifiedText(declKids[1], ctx) : "Unit"
         vals.push({ name, type: { k: "name", name: typeName }, init: expr(init, ctx) })
-        continue
+        return
       }
       if (init.kind === "StringLiteral" || init.kind === "NumericLiteral" || init.kind === "TrueKeyword" || init.kind === "FalseKeyword") {
         const lit = expr(init, ctx)
         const tn = lit.k === "str" ? "String" : lit.k === "num" ? "Nat" : "Bool"
         vals.push({ name, type: { k: "name", name: tn }, init: lit })
-        continue
+        return
       }
       if (init.kind === "ArrayLiteralExpression") {
         const typeNode = declKids.length >= 2 && declKids[1].kind === "TypeReference" ? declKids[1] : undefined
         const ty = typeNode === undefined ? { k: "name", name: "Unit" } : typeOf(typeNode, ctx)
         vals.push({ name, type: ty, init: expr(init, ctx) })
-        continue
+        return
       }
       fail(ctx, init, "E043", "top-level values must be object literals or arrow functions")
-      continue
+      return
     }
     fail(ctx, statement, "E044", `top-level kind "${statement.kind}" is not in the v0 dialect`)
   }
-  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns, services }
+}
+
+/** DP-M03 census (CCR-EL-048): per-declaration extraction accounting for
+ * non-curated source — every top-level declaration reports extracts or
+ * refuses, with the diagnostic code. The census never aborts: refusals roll
+ * the declaration back and the walk continues. */
+export function extractCensus(fixturePath: string): {
+  censusVersion: "el-census/0"
+  source: string
+  declarations: Array<{ kind: string; name: string; verdict: "extracted" | "refused"; code?: string; message?: string }>
+  summary: { declared: number; extracted: number; refused: number }
+} {
+  const adapter = adapterFor(installedEffectVersion())
+  const file = parseViaTsgo(fixturePath)
+  const tags: Record<string, string> = {}
+  const ctx: Ctx = { file, adapter, tags }
+  const census: CensusRow[] = []
+  const ifaces: ElirIface[] = []
+  const aliases: Array<{ name: string; target: ElirType }> = []
+  const vals: ElirVal[] = []
+  const fns: ElirFn[] = []
+  const services: ElirService[] = []
+  for (const statement of kids(file.root)) {
+    if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
+    const mark = { i: ifaces.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
+    try {
+      extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
+      const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
+      census.push({ kind: statement.kind, name, verdict: "extracted" })
+    } catch (e) {
+      if (!(e instanceof ExtractError)) throw e
+      ifaces.length = mark.i
+      aliases.length = mark.a
+      vals.length = mark.v
+      fns.length = mark.f
+      services.length = mark.s
+      const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
+      census.push({ kind: statement.kind, name, verdict: "refused", code: e.code, message: e.message })
+    }
+  }
+  const extracted = census.filter((r) => r.verdict === "extracted").length
+  return {
+    censusVersion: "el-census/0",
+    source: fixturePath.split("/").at(-1) ?? fixturePath,
+    declarations: census,
+    summary: { declared: census.length, extracted, refused: census.length - extracted },
+  }
 }
 
 function qualifiedText(node: JNode, ctx: Ctx): string {

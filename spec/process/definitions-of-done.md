@@ -34,6 +34,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 10 | `lake build EffectLean` | Prelude compiles; shared lemmas type-check |
 | 11 | `check-source-maps` / `check-ir-doc` / `check-subset-rules` / `check-contracts` | Determinism (maps byte-identical), IR-doc bidirectionality, subset-rule bidirectionality, contract-citation integrity |
 | 12 | `extraction-dashboard` + `verification-report --validate` | Extraction success/negative tallies (17/17 + 19/19, 0 misfires); el-report/0 validates with all P4 fields |
+| 13 | `cli check permission-key --proof PermissionKey.lean` | §93 pilot proof gate: permission_key_injective — colon-free segments never collide on the lookup key (CCR-EL-048; the census on the real qadi Permission.ts lives in .reports/pilot/) |
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 

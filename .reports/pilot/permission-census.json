@@ -1,0 +1,107 @@
+{
+  "censusVersion": "el-census/0",
+  "source": "Permission.ts",
+  "declarations": [
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "PermissionKey",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 21:7 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    },
+    {
+      "kind": "InterfaceDeclaration",
+      "name": "Permission",
+      "verdict": "extracted"
+    },
+    {
+      "kind": "VariableStatement",
+      "name": "VariableStatement",
+      "verdict": "refused",
+      "code": "E043",
+      "message": "E043 41:40 top-level values must be object literals or arrow functions"
+    },
+    {
+      "kind": "VariableStatement",
+      "name": "VariableStatement",
+      "verdict": "refused",
+      "code": "E020",
+      "message": "E020 44:67 method \".test()\" is not in the v0 dialect (only .find/.map/.filter with a single-parameter arrow)"
+    },
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "NoColon",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 55:44 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    },
+    {
+      "kind": "VariableStatement",
+      "name": "VariableStatement",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 70:29 generic type \"NoColon\" is not in the v0 dialect"
+    },
+    {
+      "kind": "VariableStatement",
+      "name": "VariableStatement",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 76:25 generic type \"Permission\" is not in the v0 dialect"
+    },
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "PermissionGroup",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 81:15 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    },
+    {
+      "kind": "FunctionDeclaration",
+      "name": "createPermissionGroup",
+      "verdict": "refused",
+      "code": "E044",
+      "message": "E044 102:22 top-level kind \"FunctionDeclaration\" is not in the v0 dialect"
+    },
+    {
+      "kind": "FunctionDeclaration",
+      "name": "createPermissionGroup",
+      "verdict": "refused",
+      "code": "E044",
+      "message": "E044 106:22 top-level kind \"FunctionDeclaration\" is not in the v0 dialect"
+    },
+    {
+      "kind": "VariableStatement",
+      "name": "VariableStatement",
+      "verdict": "refused",
+      "code": "E043",
+      "message": "E043 127:10 top-level values must be object literals or arrow functions"
+    },
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "InferResource",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 132:76 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    },
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "InferAction",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 136:74 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    },
+    {
+      "kind": "TypeAliasDeclaration",
+      "name": "InferKey",
+      "verdict": "refused",
+      "code": "E012",
+      "message": "E012 140:71 unsupported type alias target (only ReadonlyArray, arrays, unions, string literals, and object-literal types)"
+    }
+  ],
+  "summary": {
+    "declared": 14,
+    "extracted": 1,
+    "refused": 13
+  }
+}
