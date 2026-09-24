@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T15:02:47.882Z",
+  "generatedAt": "2026-09-24T15:49:29.990Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -1305,8 +1305,8 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 25,
-      "refused": 63,
+      "extracted": 27,
+      "refused": 61,
       "reexports": 0,
       "refusals": [
         {
@@ -1557,17 +1557,7 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export const hasRelationship = ( relation: string, options?: FieldOptions & { readonly depth?: number }, ): Policy => ({ _tag: \"HasRelations"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E042",
           "snippet": "export const hasCustom = ( name: string, params?: unknown, options?: FieldOptions, ): Policy => ({ _tag: \"HasCustom\", name, ...(params === u"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E011",
-          "snippet": "export const hasSignature = ( meaning: string | SignatureMeaning, options?: SignatureOptions, ): Policy => ({ _tag: \"HasSignature\", meaning,"
         },
         {
           "name": "VariableStatement",
@@ -2279,10 +2269,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 136,
-    "refusedTotal": 379,
+    "extractedTotal": 138,
+    "refusedTotal": 377,
     "reexportsTotal": 39,
-    "extractionRate": 0.2455,
+    "extractionRate": 0.2491,
     "codeRanking": [
       {
         "code": "E043",
@@ -2294,18 +2284,18 @@
       },
       {
         "code": "E042",
-        "count": 40
+        "count": 39
       },
       {
         "code": "E044",
         "count": 30
       },
       {
-        "code": "E011",
-        "count": 22
+        "code": "E020",
+        "count": 21
       },
       {
-        "code": "E020",
+        "code": "E011",
         "count": 21
       },
       {

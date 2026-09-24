@@ -7,14 +7,41 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **136/554 = 24.5%** |
+| Declarations | 100% extract | **138/554 = 24.9%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **379** |
+| Refused (has a diagnostic code) | — | **377** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-153/154/155 (completing Policy.ts's `hasX` family, CCR-EL-058)**:
+re-verifying this report's own item-2 extension-ranking claim (below)
+directly against real, unmodified `Policy.ts` found it was stale — the
+"trailing spread" gap it still described as open had already been closed
+by CCR-EL-048, and 7 of the 10 `hasX` combinators already extracted. This
+round closes 2 of the remaining 3: `hasRelationship` (SUB-R-154 — its
+`options?: FieldOptions & { readonly depth?: number }` intersection-typed
+parameter merges into a freshly synthesized `DepthFieldsOptions` interface,
+named deterministically from the merged field names; real qadi itself
+leaves this shape anonymous) and `hasSignature` (SUB-R-153 — its `meaning:
+string | SignatureMeaning` parameter widens to plain `String`, gated to a
+`TypeReference` partner only so a genuinely different-shaped union is never
+silently erased; SUB-R-155 — its `...(options?.signerRole === undefined ?
+{} : { signerRole: options.signerRole })` spread is the SAME
+optional-field-passthrough idiom SUB-R-127 already covers, just written
+inline at the call site instead of factored into a named helper like
+`fieldsKey`). `hasCustom`'s `params?: unknown` stays deliberately
+unextracted — an opaque, structurally-uninspected value needs a new
+type-erasure primitive (an uninterpreted Lean type, or dropping the field
+from the emitted structure) to represent soundly, a real modeling decision
+rather than a narrow mechanical fix. New fixtures/apps/
+policy-relationship-signature.ts + proof/Proof/PolicyRelationshipSignature.lean
+(8 theorems PROVEN on the first pass) + a differential test (6 tests)
+against real qadi's actual `hasRelationship`/`hasSignature`. +2 declarations
+this round (136→138); E042 40→39, E011 22→21. Full gate: 92/92 tests, 0
+skipped.
 
 **SUB-R-150/151/152 (class-form service recognition, CCR-EL-057)**: the
 extension this report itself named as "the real next extension" — real qadi
@@ -98,16 +125,16 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 379 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 377 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
 | 1 | E043 | 146 | top-level values that are not object literals/arrows — dominated by Effect service declarations (`Context` tags/references, Layer bindings) and schema consts |
 | 2 | E012 | 65 | generic type references and type-level machinery |
-| 3 | E042 | 40 | parameters relying on inference (no explicit annotations) |
+| 3 | E042 | 39 | parameters relying on inference or a shape the parameter-type lowering doesn't handle (dominant sub-shapes: inline `{...}` object-type params, `unknown`; CCR-EL-058 closed the intersection-typed sub-case) |
 | 4 | E044 | 30 | `class`/generator-function declarations that do NOT match the class-form service shape (CCR-EL-057 absorbed the service classes; the remaining 30 are data classes — `Data.TaggedClass`/`Data.Class` — and `Schema.TaggedError` error classes, a different shape entirely) |
-| 5 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
-| 6 | E020 | 21 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`) |
+| 5 | E020 | 21 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`/`.some`, tracked-Set `.has`) |
+| 6 | E011 | 21 | unions beyond string-literal / `T \| undefined` (CCR-EL-058 closed the `string \| NamedType` sub-case) |
 | 7 | E026 | 15 | expression kinds (pattern matches, closures, …) |
 | 8 | E014 | 14 | unsupported type nodes |
 | 9 | E033 | 8 | statement kinds outside the dialect (`for`, `while`, `throw`, expression statements) |
@@ -134,15 +161,26 @@ accessor shape.
    — +11 declarations (125→136), E044 79→30.** The remaining 30 E044 are
    data classes (`Data.TaggedClass`/`Data.Class`) and `Schema.TaggedError`
    error classes — a different shape, not yet scoped.
-2. **Service-declaration values inside E043 (subset of 146).** Effect 4's
-   tag/reference const declarations in their remaining shapes — extends the
-   svc-0 port story to every qadi module that declares services. The
-   census-driven sub-classification this item called for is now done
-   (`E043-SUBCENSUS.md`) — its actual finding was that Policy.ts's `hasX`
-   combinators were misattributed to E043 (they refuse E023, on the
-   trailing-spread object-literal shape, not the arrow itself); the
-   sub-census's own bucket ranking is the up-to-date starting point for
-   whichever E043 slice is picked up next.
+2. ~~Trailing-spread object literals inside Policy.ts's combinator family.~~
+   **DONE (CCR-EL-048 landed it; CCR-EL-058 completed it).** Re-verified
+   directly against real, unmodified `Policy.ts`: 9 of the 10 `hasX`
+   combinators now extract cleanly — `hasPermission`, `hasRole`,
+   `hasAttribute`, `hasResourceAttribute`, `hasAction`, `hasActed`,
+   `hasNotActed` (CCR-EL-048, SUB-R-127/129/131/132) plus `hasRelationship`
+   and `hasSignature` (CCR-EL-058, SUB-R-153/154/155 — an intersection-typed
+   param merged into a synthesized interface, a `string | NamedType` union
+   widened to `String`, and the optional-field spread ternary accepted
+   written inline, not only via a helper call). Only `hasCustom` remains,
+   deliberately: its `params?: unknown` needs a new type-erasure primitive
+   (an uninterpreted Lean type, or dropping the field from the emitted
+   structure) to represent soundly — a real modeling decision, not a narrow
+   mechanical fix, and not forced. **This item is now fully closed** except
+   for that one deliberate holdout — remaining E043 mass is either
+   legitimately out of scope by charter (schema consts, metric/ref/layer/
+   clock plumbing) or splinters into several small, unrelated shapes
+   (`unknown`-typed values, inline `TypeLiteral` params, default param
+   values, externally-annotated function-typed consts, curried functions)
+   with no single unifying fix worth chasing as one item.
 3. **Type-surface widening (E042+E011+E014, 81).** Explicit-annotation
    enforcement is qadi-side refactoring (mechanical); union and type-node
    widening is extractor work with moderate complexity. High yield, low
@@ -170,12 +208,16 @@ accessor shape.
 
 ## Named inventory — what the top masses actually are (post-hoc analysis)
 
-- **E043's 146** decompose as: policy-combinator arrows (Policy.ts ×41,
-  Matcher.ts ×22 — `hasPermission`-style builders returning records with
-  spread-of-call-result `...fieldsKey(...)`), Schema consts
-  (`Schema.Literals(...)` — the schema/brand layer), and Evaluate.ts ×20
-  (metrics, cache bindings, clock access — runtime plumbing outside the
-  sequential model by design).
+- **E043's 146** (corrected 2026-09-24 — the "Policy.ts ×41/Matcher.ts ×22
+  policy-combinator arrows" claim below this line was itself stale and has
+  been removed; see item 2 above): Schema consts (`Schema.Literals(...)`
+  etc. — the schema/brand layer, 65), Effect runtime plumbing (metrics, cache
+  refs, layer wiring, clock access — 24 across metric-binding/ref-binding/
+  layer-binding/clock-or-duration), and a residual ~50 split across
+  `unknown`-typed values, inline `TypeLiteral`-typed params, curried/
+  externally-typed function values, and misattributed private helpers
+  (`fieldsKey`/`depthKey` themselves, per E043-SUBCENSUS.md's documented
+  snippet-attribution caveat).
 - **E044's 39** = 37 class declarations: Effect 4 service classes
   (CurrentSubject, DecisionCache, DecisionHistory, AttributeResolver,
   CustomPredicate), data classes (Allow/Deny, Decided/Failed, ActedEvent),

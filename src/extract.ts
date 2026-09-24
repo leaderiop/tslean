@@ -27,6 +27,7 @@ const PRIMITIVES: Record<string, string> = {
 
 const TYPE_KINDS = [
   "UnionType",
+  "IntersectionType",
   "ArrayType",
   "TypeReference",
   "LiteralType",
@@ -169,6 +170,16 @@ function indexReachFields(root: JNode): Set<string> {
  * field-value branch's expression is already Option-typed, a generic
  * lowering would sometimes double-wrap in `some` and fail to Lean-compile
  * — silently-wrong is worse than narrowly-refused.)
+ *
+ * SUB-R-155: also accepts the SAME ternary written INLINE at the spread
+ * site — `...(x === undefined ? {} : { field: x })` — rather than factored
+ * into a named helper (real qadi does both: Policy.ts's `hasSignature`
+ * writes `...(options?.signerRole === undefined ? {} : { signerRole:
+ * options.signerRole })` directly). Here the condition's own subject IS the
+ * field's value expression (no call-argument substitution to do), matched
+ * against the `else` branch's value by source text with `?.` normalized to
+ * `.` — narrow textual equality, not general expression comparison, so any
+ * mismatch refuses (E048) rather than guessing.
  */
 function resolveOptionalFieldSpread(spreadExprNode: JNode, ctx: Ctx): { name: string; value: ElirExpr } {
   const fail048 = (node: JNode, why: string): never =>
@@ -176,10 +187,41 @@ function resolveOptionalFieldSpread(spreadExprNode: JNode, ctx: Ctx): { name: st
       ctx,
       node,
       "E048",
-      `trailing object-literal spread must call a same-module helper of the shape \`(p) => p === undefined ? {} : { field: p }\` (${why})`,
+      `trailing object-literal spread must call a same-module helper of the shape \`(p) => p === undefined ? {} : { field: p }\`, or be an inline \`(x === undefined ? {} : { field: x })\` (${why})`,
     )
-  if (spreadExprNode.kind !== "CallExpression") return fail048(spreadExprNode, "not a call")
-  const callChildren = kids(spreadExprNode)
+  const unwrapped = spreadExprNode.kind === "ParenthesizedExpression" ? kids(spreadExprNode)[0] : spreadExprNode
+  if (unwrapped !== undefined && unwrapped.kind === "ConditionalExpression") {
+    const meaningful = kids(unwrapped).filter((c) => !c.kind.endsWith("Token"))
+    const [condNode, thenNode, elseNode] = meaningful
+    if (condNode === undefined || thenNode === undefined || elseNode === undefined) {
+      return fail048(unwrapped, "malformed conditional expression")
+    }
+    const condKids = kids(condNode)
+    const hasUndefinedCheck =
+      condNode.kind === "BinaryExpression" &&
+      condKids.some((c) => c.kind === "EqualsEqualsEqualsToken") &&
+      condKids.some((c) => c.kind === "Identifier" && c.text === "undefined")
+    const subject = hasUndefinedCheck ? condKids.find((c) => !(c.kind === "Identifier" && c.text === "undefined") && c.kind !== "EqualsEqualsEqualsToken") : undefined
+    if (subject === undefined) return fail048(condNode, "condition must be exactly `x === undefined`")
+    const emptyBranch = (n: JNode): boolean => n.kind === "ObjectLiteralExpression" && kids(n).length === 0
+    if (!emptyBranch(thenNode)) return fail048(unwrapped, "the `then` branch (x === undefined) must be `{}`")
+    const props = elseNode.kind === "ObjectLiteralExpression" ? kids(elseNode) : undefined
+    if (props === undefined || props.length !== 1) return fail048(unwrapped, "the `else` branch must be a single-field object literal")
+    const p = props[0]
+    const norm = (n: JNode): string => ctx.file.source.slice(n.pos, n.end).replace(/\?\./g, ".").trim()
+    const subjectText = norm(subject)
+    if (p.kind === "ShorthandPropertyAssignment") {
+      const name = p.text ?? kids(p)[0]?.text ?? ""
+      if (subject.kind === "Identifier" && subject.text === name) return { name, value: expr(subject, ctx) }
+    } else if (p.kind === "PropertyAssignment") {
+      const fieldName = kids(p)[0]?.text ?? ""
+      const v = lastChild(p)
+      if (fieldName !== "" && v !== undefined && norm(v) === subjectText) return { name: fieldName, value: expr(subject, ctx) }
+    }
+    return fail048(unwrapped, "the `else` branch's value must be the condition's own subject, unchanged")
+  }
+  if (unwrapped === undefined || unwrapped.kind !== "CallExpression") return fail048(spreadExprNode, "not a call or inline conditional")
+  const callChildren = kids(unwrapped)
   const callee = callChildren[0]
   const callArgs = callChildren.slice(1)
   if (callee === undefined || callee.kind !== "Identifier") return fail048(spreadExprNode, "callee is not a plain identifier")
@@ -309,12 +351,77 @@ const lastChild = (node: JNode): JNode | undefined => {
   return list[list.length - 1]
 }
 
+/**
+ * SUB-R-154: `SomeIface & { field?: T; ... }` — qadi's own
+ * `FieldOptions & { readonly depth?: number }` idiom (Policy.ts's
+ * `hasRelationship`) — merges a same-module interface's fields with an
+ * inline object-literal type's fields into a fresh, synthesized interface,
+ * registered in `ctx.ifaces` exactly like a real `interface` declaration so
+ * every downstream mechanism (`?.` optional-property lowering, Lean struct
+ * emission) treats it identically. The synthesized name is a deterministic
+ * function of the merged field names (sorted, capitalized, concatenated,
+ * `Options`-suffixed) so two intersections with the same shape share one
+ * interface rather than emitting duplicates. Refuses (E012) rather than
+ * guessing when a member isn't a same-module interface or an inline
+ * object-literal type, or when merged field names collide — the same
+ * "narrowly-refused over silently-wrong" discipline as SUB-R-127/128's
+ * `resolveOptionalFieldSpread`.
+ */
+function mergeIntersectionType(node: JNode, ctx: Ctx): ElirType {
+  const fieldsFromMember = (m: JNode): Array<{ name: string; type: ElirType }> => {
+    if (m.kind === "TypeReference") {
+      const typeNameNode = kids(m)[0]
+      const name = typeNameNode?.kind === "QualifiedName" ? kids(typeNameNode).map((p) => p.text ?? "").join(".") : typeNameNode?.text ?? ""
+      const iface = ctx.ifaces.find((i) => i.name === name)
+      if (iface === undefined) fail(ctx, m, "E012", `intersection member "${name}" is not a same-module interface declared earlier in this file`)
+      return iface.fields
+    }
+    if (m.kind === "TypeLiteral") {
+      return kids(m)
+        .filter((c) => c.kind === "PropertySignature")
+        .map((p) => {
+          const name = firstOfKind(p, "Identifier")?.text ?? ""
+          const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+          if (name === "" || typeNode === undefined) fail(ctx, p, "E040", "intersection member's inline object type must have typed properties")
+          const optional = kids(p).some((c) => c.kind === "QuestionToken")
+          const t0 = typeOf(typeNode, ctx)
+          return { name, type: optional && t0.k !== "opt" ? { k: "opt" as const, t: t0 } : t0 }
+        })
+    }
+    fail(ctx, m, "E012", "intersection types are only supported between a same-module interface and an inline object-literal type")
+  }
+  const merged = kids(node).flatMap(fieldsFromMember)
+  const seen = new Set<string>()
+  for (const f of merged) {
+    if (seen.has(f.name)) fail(ctx, node, "E012", `intersection type has a duplicate field "${f.name}" across its members`)
+    seen.add(f.name)
+  }
+  const synthName = `${[...merged].map((f) => f.name).sort().map((n) => n[0].toUpperCase() + n.slice(1)).join("")}Options`
+  if (ctx.ifaces.find((i) => i.name === synthName) === undefined) ctx.ifaces.push({ name: synthName, fields: merged })
+  return { k: "name", name: synthName }
+}
+
 function typeOf(node: JNode, ctx: Ctx): ElirType {
   switch (node.kind) {
+    case "IntersectionType":
+      return mergeIntersectionType(node, ctx)
     case "UnionType": {
       const members = kids(node)
       const allString = members.every((m) => m.kind === "LiteralType" && firstOfKind(m, "StringLiteral") !== undefined)
       if (allString) return { k: "name", name: "String" }
+      // SUB-R-153: `string | NamedType` widens to plain String, the same
+      // way an all-string-literal union already does — qadi's own
+      // `hasSignature(meaning: string | SignatureMeaning)` idiom
+      // (Policy.ts): the value stays an open `Schema.String` at the wire
+      // level, and `SignatureMeaning` only narrows the TS parameter for
+      // editor autocomplete. Gated to a bare TypeReference partner (never
+      // another primitive keyword like `number`/`boolean`) so this never
+      // silently erases a member with genuinely different runtime shape.
+      if (members.length === 2) {
+        const strMember = members.find((m) => m.kind === "StringKeyword")
+        const otherMember = members.find((m) => m !== strMember)
+        if (strMember !== undefined && otherMember?.kind === "TypeReference") return { k: "name", name: "String" }
+      }
       const parts = members.map((m) => typeOf(m, ctx))
       const defined = parts.filter((p) => !(p.k === "name" && p.name === "Undefined"))
       if (parts.length === 2 && defined.length === 1) return { k: "opt", t: defined[0] }

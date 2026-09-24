@@ -49,13 +49,15 @@ the snippet counts.
   on its own; the concrete finding below came from reading real qadi source
   and a minimal reproduction, not from this bucket.
 
-## What actually blocks the combinator family (verified, not guessed)
+## What actually blocks the combinator family (STALE — closed by CCR-EL-048's
+own `resolveOptionalFieldSpread`/SUB-R-127/E048, verified directly)
 
-QADI-CENSUS.md's prior "Named inventory" described Policy.ts's `hasRole`/
-`hasPermission`/`hasAttribute`/... builders as refusing E043
-("policy-combinator arrows ... returning records with spread-of-call-result
-`...fieldsKey(...)`"). A minimal reproduction of that exact shape shows this
-was imprecise: the call
+This section previously named "trailing spread in object literals" as the
+concrete next target. **That work was already done** (CCR-EL-048,
+`resolveOptionalFieldSpread` in `src/extract.ts`, SUB-R-127/E048,
+INV-PILOT-002's `fixtures/apps/policy-field-options.ts`) — this doc's own
+narrative had gone stale relative to the code. Re-verified directly against
+real, unmodified `Policy.ts` (not a spike file):
 
 ```ts
 export const hasRole = (role: string, options?: FieldOptions): Policy => ({
@@ -65,32 +67,41 @@ export const hasRole = (role: string, options?: FieldOptions): Policy => ({
 })
 ```
 
-refuses **E023** ("object literals support name: value and shorthand only"),
-not E043 — the arrow itself is fine; the object literal it returns is the
-problem. `src/extract.ts`'s `ObjectLiteralExpression` handling (line ~203)
-only recognizes spread as the object's *base*, i.e. `{...base, field: v}`
-(emitted as ELIR's `objupd`) — a spread anywhere else in the literal falls
-through to the plain-`obj` branch, where anything but `name: value`/
-shorthand is E023. qadi's own convention is the opposite shape — explicit
-fields first, an optional-fields spread trailing (`{ _tag, role,
-...fieldsKey(...) }`) — which the dialect has no ELIR node for at all.
+**extracts successfully today** — `hasPermission`, `hasRole`,
+`hasAttribute`, `hasResourceAttribute`, `hasAction`, `hasActed`,
+`hasNotActed` (7 of Policy.ts's 10 combinators) all lower cleanly through
+`extractModule` against the real source tree. `fieldsKey`/`depthKey`
+themselves still refuse as their *own* top-level declarations (E012, their
+`Readonly<{ fields?: ReadonlyArray<string> }>` return-type annotation isn't
+in the v0 dialect) — but `indexHelpers` collects them by syntax alone, so
+that refusal doesn't block their callers.
 
-Policy.ts alone has **11** trailing-spread-of-a-call object literals in this
-exact shape (`hasPermission`, `hasRole`, `hasAttribute`,
-`hasResourceAttribute`, `hasRelationship`, `hasAction`, `hasActed`,
-`hasNotActed`, ...) — grep-verified directly against real qadi source, not
-inferred from the noisy snippet buckets above. Matcher.ts's refusals are a
-different shape (0 lines match the same trailing-spread-of-a-call pattern),
-so its ×22 is a separate investigation, not the same fix.
+The 3 combinators that still refuse fail for **unrelated, narrower** reasons,
+each its own separate gap:
+- `hasRelationship` — E042, its `options?: FieldOptions & { readonly depth?:
+  number }` parameter is an intersection type, not supported as a param
+  annotation.
+- `hasCustom` — E042, its `params?: unknown` parameter.
+- `hasSignature` — E011, its `meaning: string | SignatureMeaning` union
+  mixes a string with a named type (not a pure string-literal union, not
+  `T | undefined`).
 
 ## Consequence
 
-The concrete, narrowly-scoped next dialect-extension candidate is **trailing
-spread in object literals** (`{ field: v, ...call(x) }`, disjoint keys) —
-a new ELIR shape distinct from the existing spread-as-base `objupd`, an
-extractor change, an emitter change, and new goldens. It is smaller and
-better-evidenced than either the previously-considered class-form service
-recognition (whose target classes carry mostly `Ref`/`Semaphore`/`Metric`/
-retry-`Layer` plumbing outside the dialect regardless) or acting on this
-sub-census's bucket counts directly (too imprecise to rank against on their
-own, per the caveat above).
+The E043 population itself is now smaller in real terms than its raw count
+(146) suggests, since misattributed private-helper snippets (fieldsKey/
+depthKey, Policy.ts's other rows above) inflate it. What remains is mostly
+legitimately out of scope by charter (schema-const/metric-binding/layer-
+binding: type-level or runtime plumbing outside the sequential dialect), plus
+a handful of genuinely distinct small shapes with no single unifying fix:
+`unknown`-typed values (would need a JSON-value domain type to do anything
+useful with structurally — a materially bigger feature, not a quick win),
+inline `TypeLiteral` parameter annotations (`config: { id: string; ... }`,
+~10 sites, but most compound with a second unrelated blocker in the same
+function so this alone rarely unlocks a fully-extractable declaration),
+default parameter values, externally-annotated function-typed consts
+(`const f: (p: T) => R = (p) => ...`), and curried multi-arg functions.
+None of these is as clean or as well-evidenced a target as the (now-closed)
+trailing-spread gap was. The next worthwhile increment is better picked by
+re-running this census after any future extension, not by chasing this
+bucket's remaining count.
