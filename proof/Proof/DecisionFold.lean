@@ -174,3 +174,24 @@ theorem evalNode_role_monotone (t : Option PNode) (p : List String) (r1 r2 : Lis
     | inr hh => exact Or.inr (ihR hsub hh)
   · intro t' p r lv hn1 hn2 hn3 hn4 hn5 hsub h
     simp [evalNode, hn1, hn2, hn3, hn4, hn5] at h ⊢
+
+/-- **Branch-reordering determinism** (the ADR-QD-026 answer-invariance, as a
+theorem): swapping AllOf's children never changes the decision — the
+composite decides by conjunction, which is order-blind. -/
+theorem evalNode_allOf_commutes (k : String) (l r : Option PNode) (p ro : List String) (lv : Option Nat) :
+    evalNode (some (PNode.mk "allOf" "" 0 l r)) p ro lv
+      = evalNode (some (PNode.mk "allOf" "" 0 r l)) p ro lv := by
+  rw [allOf_decides_conjunction, allOf_decides_conjunction, Bool.and_comm]
+
+/-- AnyOf likewise: swapping children never changes the decision. -/
+theorem evalNode_anyOf_commutes (k : String) (l r : Option PNode) (p ro : List String) (lv : Option Nat) :
+    evalNode (some (PNode.mk "anyOf" "" 0 l r)) p ro lv
+      = evalNode (some (PNode.mk "anyOf" "" 0 r l)) p ro lv := by
+  rw [anyOf_decides_disjunction, anyOf_decides_disjunction, Bool.or_comm]
+
+/-- Duplicating a child under AllOf changes nothing: the composite is
+idempotent in each argument. -/
+theorem evalNode_allOf_idempotent (t : Option PNode) (k : String) (p ro : List String) (lv : Option Nat) :
+    evalNode (some (PNode.mk "allOf" "" 0 t t)) p ro lv = evalNode t p ro lv := by
+  rw [allOf_decides_conjunction]
+  cases t <;> simp
