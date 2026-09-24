@@ -95,6 +95,13 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.l) || exprUsesSvc(e.r)
     case "strictPrefix":
       return exprUsesSvc(e.shorter) || exprUsesSvc(e.longer)
+    case "strSplit":
+      return exprUsesSvc(e.str) || exprUsesSvc(e.sep)
+    case "lastD":
+    case "dropLast":
+      return exprUsesSvc(e.list)
+    case "someLit":
+      return exprUsesSvc(e.v)
     default:
       return false
   }
@@ -217,6 +224,16 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       const longer = atomic(emitExpr(e.longer, sv))
       return `(${shorter}.length < ${longer}.length ∧ ${shorter}.isPrefixOf ${longer})`
     }
+    // SUB-R-144/145/146/147: String.split, the last-element and
+    // drop-last idioms, and the reachFields literal wrap.
+    case "strSplit":
+      return `${atomic(emitExpr(e.str, sv))}.splitOn ${atomic(emitExpr(e.sep, sv))}`
+    case "lastD":
+      return `${atomic(emitExpr(e.list, sv))}.getLastD ""`
+    case "dropLast":
+      return `${atomic(emitExpr(e.list, sv))}.dropLast`
+    case "someLit":
+      return `some ${atomic(emitExpr(e.v, sv))}`
   }
 }
 
@@ -388,6 +405,9 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "every": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
+    case "strSplit": return exprContainsCall(e.str, name) || exprContainsCall(e.sep, name)
+    case "lastD": case "dropLast": return exprContainsCall(e.list, name)
+    case "someLit": return exprContainsCall(e.v, name)
     default: return false
   }
 }

@@ -1,6 +1,6 @@
 # §93 Production Pilot — Real-Qadi Evidence Pack (CCR-EL-048 spiral)
 
-> Generated 2026-09-24T13:15:11.599Z by `scripts/pilot-evidence-pack.mjs` — every
+> Generated 2026-09-24T13:43:01.668Z by `scripts/pilot-evidence-pack.mjs` — every
 > number harvested live from the repository + qadi checkout + toolchain state;
 > regenerable, never hand-copied (ALCOA+ contemporaneous, same discipline as
 > `scripts/g2-pack.mjs`).
@@ -13,12 +13,12 @@ human-attestation slots.
 
 | Verdict | Criterion | Evidence |
 |---|---|---|
-| MET | real, non-curated source measured (DP-M03 KPI) | 123/554 declarations extract (22.2%) across 42 modules; 392 refused with a diagnostic code, 39 re-export barrels excluded from that count |
+| MET | real, non-curated source measured (DP-M03 KPI) | 125/554 declarations extract (22.6%) across 42 modules; 390 refused with a diagnostic code, 39 re-export barrels excluded from that count |
 | MET | real invariants proven through the real boundary | 21/21 theorems PROVEN across 5 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005 (axiom detail per leg below) |
-| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 18 differential assertions pass against the live qadi checkout |
+| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 20 differential assertions pass against the live qadi checkout |
 | MET | §93.9 — proof strength demonstrated over ordinary example testing | mutation on permission_key_injective: differential grid stays GREEN, Lean gate goes block — live counterexample confirmed |
 | MET | refusal population classified, next extension evidence-ranked | E043 (146, largest refusal code) sub-classified by source snippet, honestly caveated for parser-position imprecision |
-| MET | full regression gate green (no fixture curation shortcuts) | 72 tests passing, 0 skipped, 0 failed |
+| MET | full regression gate green (no fixture curation shortcuts) | 74 tests passing, 0 skipped, 0 failed |
 
 ## Invariants, by leg
 
@@ -32,7 +32,7 @@ human-attestation slots.
 
 ## What this spiral has NOT done (honest scope)
 
-- **Breadth**: 123/554 real declarations extract (22.2%) — most of the refused
+- **Breadth**: 125/554 real declarations extract (22.6%) — most of the refused
   mass is still qadi's ergonomics/runtime-integration layer (metrics, caches,
   schema validation), not the verification-relevant decision kernel.
   Breadth work this spiral was evidence-directed, not undirected census
@@ -62,7 +62,7 @@ human-attestation slots.
   (FieldPath.ts). Eleven dialect extensions total this spiral, every one
   verified through the real Lean compiler, not just extraction success —
   real extraction breadth rose from 114/554 to
-  123/554 purely from these, on unmodified qadi source.
+  125/554 purely from these, on unmodified qadi source.
 - Several genuine pre-existing (and two self-introduced) extractor bugs
   found and fixed along the way: an interface `field?:` marker silently
   dropped instead of lowering to `Option`; the same gap in parameter

@@ -439,6 +439,28 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         ) {
           return { k: "setHas", set: expr(receiverNode, ctx), elem: expr(args[0], ctx) }
         }
+        // SUB-R-144: `str.split(sep)` — qadi's own parseFieldPath idiom.
+        if (methodName === "split" && args.length === 1) {
+          return { k: "strSplit", str: expr(receiverNode, ctx), sep: expr(args[0], ctx) }
+        }
+        // SUB-R-146: `arr.slice(0, -1)` — "all but the last element", qadi's
+        // own shapeOf idiom. The parser exposes no unary-minus token (a
+        // PrefixUnaryExpression wraps only its operand), so the operator is
+        // read from the raw source span — the same technique this file
+        // already uses to tell `const` from `let`.
+        if (methodName === "slice" && args.length === 2) {
+          const a0 = args[0]
+          const a1 = args[1]
+          const isZero = a0?.kind === "NumericLiteral" && a0.text === "0"
+          const isNegOne =
+            a1?.kind === "PrefixUnaryExpression" &&
+            kids(a1)[0]?.kind === "NumericLiteral" &&
+            kids(a1)[0]?.text === "1" &&
+            ctx.file.source.slice(a1.pos, a1.end).replace(/\s/g, "") === "-1"
+          if (isZero && isNegOne) {
+            return { k: "dropLast", list: expr(receiverNode, ctx) }
+          }
+        }
         const list = expr(receiverNode, ctx)
         const arrow = children[1]
         if (
@@ -464,6 +486,35 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         return { k: "call", fn: callee.text ?? "", args: children.slice(1).map((a) => expr(a, ctx)) }
       }
       fail(ctx, node, "E021", "call targets must be local function names in the v0 dialect")
+    }
+    // SUB-R-145: `arr[arr.length - 1]` — "the last element", qadi's own
+    // shapeOf idiom. The dialect has no general array indexing; this is the
+    // one recognized shape, structurally, not by variable name.
+    case "ElementAccessExpression": {
+      const children = kids(node)
+      const obj = children[0]
+      const idx = children[1]
+      const idxKids = idx !== undefined && idx.kind === "BinaryExpression" ? kids(idx) : []
+      const opTok = idxKids.find((c) => BINOP_TOKENS[c.kind] !== undefined)
+      const lenOperand = idxKids[0]
+      const lenObj =
+        lenOperand?.kind === "PropertyAccessExpression" && kids(lenOperand)[kids(lenOperand).length - 1]?.text === "length"
+          ? kids(lenOperand)[0]
+          : undefined
+      const rhs = idxKids[idxKids.length - 1]
+      const isLastIndex =
+        obj !== undefined &&
+        opTok !== undefined &&
+        BINOP_TOKENS[opTok.kind] === "-" &&
+        lenObj?.kind === "Identifier" &&
+        obj.kind === "Identifier" &&
+        lenObj.text === obj.text &&
+        rhs?.kind === "NumericLiteral" &&
+        rhs.text === "1"
+      if (isLastIndex && obj !== undefined) {
+        return { k: "lastD", list: expr(obj, ctx) }
+      }
+      fail(ctx, node, "E026", `array indexing is only supported as "arr[arr.length - 1]" (SUB-R-145) — got ${slice()}`)
     }
     case "NewExpression": {
       // SUB-R-135: `new Set(arr)` is the dialect's only recognized `new`.
@@ -522,7 +573,16 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           if (p.kind === "SpreadAssignment") return resolveOptionalFieldSpread(kids(p)[0], ctx)
           if (p.kind !== "PropertyAssignment") fail(ctx, p, "E023", "object literals support name: value and shorthand only")
           const parts = kids(p)
-          return { name: parts[0]?.text ?? "", value: expr(lastChild(p), ctx) }
+          const fieldName = parts[0]?.text ?? ""
+          const valueNode = lastChild(p)
+          // SUB-R-147: a numeric literal assigned to a reachFields-overridden
+          // `Option Nat` field (SUB-R-141) — the field's type is already
+          // known structurally, so this is a targeted wrap, not a general
+          // Nat->Option synthesis.
+          if (ctx.reachFields.has(fieldName) && valueNode?.kind === "NumericLiteral") {
+            return { name: fieldName, value: { k: "someLit", v: expr(valueNode, ctx) } }
+          }
+          return { name: fieldName, value: expr(valueNode, ctx) }
         }),
       }
     }

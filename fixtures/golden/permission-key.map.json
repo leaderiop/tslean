@@ -4,27 +4,27 @@
   "spans": {
     "Permission": {
       "startLine": 17,
-      "startCol": 8,
-      "endLine": 22,
-      "endCol": 5
+      "startCol": 1,
+      "endLine": 20,
+      "endCol": 1
     },
     "permissionKey": {
       "startLine": 22,
-      "startCol": 8,
-      "endLine": 24,
-      "endCol": 5
+      "startCol": 1,
+      "endLine": 22,
+      "endCol": 83
     },
     "Grant": {
       "startLine": 25,
-      "startCol": 8,
-      "endLine": 30,
-      "endCol": 5
+      "startCol": 1,
+      "endLine": 28,
+      "endCol": 1
     },
     "grantOf": {
       "startLine": 30,
-      "startCol": 8,
-      "endLine": 34,
-      "endCol": 6
+      "startCol": 1,
+      "endLine": 33,
+      "endCol": 2
     }
   }
 }

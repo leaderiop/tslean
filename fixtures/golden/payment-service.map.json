@@ -4,57 +4,57 @@
   "spans": {
     "Charge": {
       "startLine": 18,
-      "startCol": 12,
-      "endLine": 23,
-      "endCol": 9
+      "startCol": 1,
+      "endLine": 21,
+      "endCol": 1
     },
     "PaymentRecord": {
       "startLine": 23,
-      "startCol": 12,
-      "endLine": 28,
-      "endCol": 9
+      "startCol": 1,
+      "endLine": 26,
+      "endCol": 1
     },
     "PaymentState": {
       "startLine": 28,
-      "startCol": 12,
-      "endLine": 33,
-      "endCol": 9
+      "startCol": 1,
+      "endLine": 31,
+      "endCol": 1
     },
     "PaymentOutcome": {
       "startLine": 33,
-      "startCol": 12,
-      "endLine": 42,
-      "endCol": 11
+      "startCol": 1,
+      "endLine": 40,
+      "endCol": 1
     },
     "initialPaymentState": {
       "startLine": 42,
-      "startCol": 14,
-      "endLine": 44,
-      "endCol": 11
+      "startCol": 1,
+      "endLine": 42,
+      "endCol": 78
     },
     "findReceipt": {
       "startLine": 44,
-      "startCol": 14,
-      "endLine": 52,
-      "endCol": 11
+      "startCol": 1,
+      "endLine": 50,
+      "endCol": 1
     },
     "makeReceipt": {
       "startLine": 52,
-      "startCol": 14,
-      "endLine": 57,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 54,
+      "endCol": 1
     },
     "processPayment": {
       "startLine": 61,
-      "startCol": 14,
-      "endLine": 75,
-      "endCol": 11
+      "startCol": 1,
+      "endLine": 73,
+      "endCol": 4
     },
     "withStoredReceipt": {
       "startLine": 76,
-      "startCol": 14,
-      "endLine": 80,
-      "endCol": 12
+      "startCol": 1,
+      "endLine": 79,
+      "endCol": 2
     }
   }
 }

@@ -4,33 +4,33 @@
   "spans": {
     "Grant": {
       "startLine": 14,
-      "startCol": 10,
-      "endLine": 19,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 17,
+      "endCol": 1
     },
     "Grants": {
       "startLine": 19,
-      "startCol": 10,
-      "endLine": 21,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 19,
+      "endCol": 41
     },
     "AuthorizationError": {
       "startLine": 21,
-      "startCol": 10,
-      "endLine": 23,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 21,
+      "endCol": 54
     },
     "Execution": {
       "startLine": 24,
-      "startCol": 10,
-      "endLine": 29,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 27,
+      "endCol": 1
     },
     "authorize": {
       "startLine": 29,
-      "startCol": 10,
-      "endLine": 41,
-      "endCol": 8
+      "startCol": 1,
+      "endLine": 40,
+      "endCol": 4
     }
   }
 }

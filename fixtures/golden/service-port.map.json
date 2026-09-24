@@ -4,45 +4,45 @@
   "spans": {
     "User": {
       "startLine": 16,
-      "startCol": 7,
-      "endLine": 22,
-      "endCol": 4
+      "startCol": 1,
+      "endLine": 20,
+      "endCol": 1
     },
     "DatabaseService": {
       "startLine": 23,
-      "startCol": 7,
-      "endLine": 27,
-      "endCol": 4
+      "startCol": 1,
+      "endLine": 25,
+      "endCol": 1
     },
     "AuditService": {
       "startLine": 28,
-      "startCol": 7,
-      "endLine": 31,
-      "endCol": 5
+      "startCol": 1,
+      "endLine": 30,
+      "endCol": 1
     },
     "Database": {
       "startLine": 31,
-      "startCol": 7,
-      "endLine": 32,
-      "endCol": 5
+      "startCol": 1,
+      "endLine": 31,
+      "endCol": 68
     },
     "Audit": {
       "startLine": 32,
-      "startCol": 7,
-      "endLine": 34,
-      "endCol": 4
+      "startCol": 1,
+      "endLine": 32,
+      "endCol": 59
     },
     "PortError": {
       "startLine": 34,
-      "startCol": 7,
-      "endLine": 36,
-      "endCol": 4
+      "startCol": 1,
+      "endLine": 34,
+      "endCol": 38
     },
     "activate": {
       "startLine": 42,
-      "startCol": 9,
-      "endLine": 56,
-      "endCol": 7
+      "startCol": 1,
+      "endLine": 55,
+      "endCol": 4
     }
   }
 }

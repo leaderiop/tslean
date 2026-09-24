@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T13:15:11.824Z",
+  "generatedAt": "2026-09-24T13:43:01.879Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -18,32 +18,32 @@
         {
           "name": "AttributeResolver",
           "code": "E044",
-          "snippet": "export const AttributeResolv"
+          "snippet": "export class AttributeResolver extends Context.Service< AttributeResolver, AttributeResolverShape >()(\"qadi/AttributeResolver\") { /** One-st"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Lay"
+          "snippet": "export const AttributeResolverNone: Layer.Layer<AttributeResolver> = Layer.succeed( AttributeResolver, { name: \"AttributeResolverNone\", reso"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Layer.succeed(AttributeResolv"
+          "snippet": "export const attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Layer.succeed(At"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "buteResolverRetrying = (schedule: Schedule.Schedule<unknown, AttributeResolveError>) => (layer: Layer.Layer<AttributeResolver>): Layer.Layer"
+          "snippet": "export const attributeResolverRetrying = (schedule: Schedule.Schedule<unknown, AttributeResolveError>) => (layer: Layer.Layer<AttributeResol"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "lverBounded = (permits: number) => (layer: Layer.Layer<AttributeResolver>): Layer.Layer<AttributeResolver, InvalidBoundedPermits> => wrapSer"
+          "snippet": "export const attributeResolverBounded = (permits: number) => (layer: Layer.Layer<AttributeResolver>): Layer.Layer<AttributeResolver, Invalid"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "mingOut = (duration: Duration.Input) => (layer: Layer.Layer<AttributeResolver>): Layer.Layer<AttributeResolver> => wrapService(AttributeReso"
+          "snippet": "export const attributeResolverTimingOut = (duration: Duration.Input) => (layer: Layer.Layer<AttributeResolver>): Layer.Layer<AttributeResolv"
         }
       ]
     },
@@ -57,27 +57,27 @@
         {
           "name": "AuthSubject",
           "code": "E012",
-          "snippet": "erface AuthSubject { readonly id: SubjectId; /** Every role name the subject holds, including inherited ones. */ readonly roles: ReadonlySet"
+          "snippet": "export interface AuthSubject { readonly id: SubjectId; /** Every role name the subject holds, including inherited ones. */ readonly roles: R"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "eSubject = (config: { readonly id: string; readonly roles?: Iterable<string>; readonly permissions?: Iterable<PermissionKey>; readonly attri"
+          "snippet": "export const makeSubject = (config: { readonly id: string; readonly roles?: Iterable<string>; readonly permissions?: Iterable<PermissionKey>"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export const anonymous: AuthSubject = { id: makeSubjectId(\"anonymous\"), roles: new Set(), permissions: new Set(), attributes: {}, }; /** * A"
+          "snippet": "export const fromRoles = (config: { readonly id: string; readonly roles: ReadonlyArray<Role>; readonly permissions?: ReadonlyArray<Permissio"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "mous: AuthSubject = { id: makeSubjectId(\"anonymous\"), roles: new Set(), permissions: new Set(), attributes: {}, }; /** * A copy of the subje"
+          "snippet": "export const anonymous: AuthSubject = { id: makeSubjectId(\"anonymous\"), roles: new Set(), permissions: new Set(), attributes: {}, }; /** * A"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "ttributes = ( self: AuthSubject, attributes: Readonly<Record<string, unknown>>, ): AuthSubject => ({ ...self, attributes: { ...self.attribut"
+          "snippet": "export const withAttributes = ( self: AuthSubject, attributes: Readonly<Record<string, unknown>>, ): AuthSubject => ({ ...self, attributes: "
         }
       ]
     },
@@ -91,7 +91,7 @@
         {
           "name": "Authorized",
           "code": "E012",
-          "snippet": "port type Authorized<P extends Permission> = Brand.Branded< { readonly permission: P }, \"Authorized\" >;"
+          "snippet": "export type Authorized<P extends Permission> = Brand.Branded< { readonly permission: P }, \"Authorized\" >;"
         }
       ]
     },
@@ -105,17 +105,17 @@
         {
           "name": "CurrentSubject",
           "code": "E044",
-          "snippet": "ss CurrentSubject extends Context.Service<CurrentSubject, AuthSubject>()( \"qadi/CurrentSubject\", ) {} /** * Provides a specific subject. Bui"
+          "snippet": "export class CurrentSubject extends Context.Service<CurrentSubject, AuthSubject>()( \"qadi/CurrentSubject\", ) {} /** * Provides a specific su"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "st currentSubjectLayer = (subject: AuthSubject): Layer.Layer<CurrentSubject> => Layer.succeed(CurrentSubject, subject); /** * An unauthentic"
+          "snippet": "export const currentSubjectLayer = (subject: AuthSubject): Layer.Layer<CurrentSubject> => Layer.succeed(CurrentSubject, subject); /** * An u"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "CurrentSubjectAnonymous: Layer.Layer<CurrentSubject> = Layer.succeed( CurrentSubject, anonymous, );"
+          "snippet": "export const CurrentSubjectAnonymous: Layer.Layer<CurrentSubject> = Layer.succeed( CurrentSubject, anonymous, );"
         }
       ]
     },
@@ -129,32 +129,32 @@
         {
           "name": "CustomPredicateShape",
           "code": "E014",
-          "snippet": "export class CustomPredicate extends Context.Service< CustomPredicate, CustomPredicateShape >()(\"qadi/CustomPredicate\") { /** One-step acces"
+          "snippet": "export interface CustomPredicateShape { /** * Which implementation this is — same purpose and the same \"nothing may * branch on it\" rule as "
         },
         {
           "name": "CustomPredicate",
           "code": "E044",
-          "snippet": "CustomPredicate extends Context.Service< CustomPredicate, CustomPredicateShape >()(\"qadi/CustomPredicate\") { /** One-step accessor. `use` re"
+          "snippet": "export class CustomPredicate extends Context.Service< CustomPredicate, CustomPredicateShape >()(\"qadi/CustomPredicate\") { /** One-step acces"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ustomPredicateNone: Layer.Layer<CustomPredicate> = Layer.succeed(CustomPredicate, { name: \"CustomPredicateNone\", evaluate: () => Effect.succ"
+          "snippet": "export const CustomPredicateNone: Layer.Layer<CustomPredicate> = Layer.succeed(CustomPredicate, { name: \"CustomPredicateNone\", evaluate: () "
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "mPredicateFromRecord = ( table: Readonly< Record< string, ( subject: AuthSubject, resource: Resource | undefined, params: unknown, ) => Effe"
+          "snippet": "export const customPredicateFromRecord = ( table: Readonly< Record< string, ( subject: AuthSubject, resource: Resource | undefined, para"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "redicateRetrying = (schedule: Schedule.Schedule<unknown, CustomPredicateError>) => (layer: Layer.Layer<CustomPredicate>): Layer.Layer<Custom"
+          "snippet": "export const customPredicateRetrying = (schedule: Schedule.Schedule<unknown, CustomPredicateError>) => (layer: Layer.Layer<CustomPredicate>)"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "dicateBounded = (permits: number) => (layer: Layer.Layer<CustomPredicate>): Layer.Layer<CustomPredicate, InvalidBoundedPermits> => wrapServi"
+          "snippet": "export const customPredicateBounded = (permits: number) => (layer: Layer.Layer<CustomPredicate>): Layer.Layer<CustomPredicate, InvalidBounde"
         }
       ]
     },
@@ -168,77 +168,77 @@
         {
           "name": "Trace",
           "code": "E014",
-          "snippet": "port interface Trace { readonly policyTag: Policy[\"_tag\"]; /** Present only for `Labeled` nodes. */ readonly label?: string | undefined; rea"
+          "snippet": "export interface Trace { readonly policyTag: Policy[\"_tag\"]; /** Present only for `Labeled` nodes. */ readonly label?: string | undefined; r"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ACE_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(TRACE_TAGS_BY_TAG); /** * A `Trace` on the wire. Recursive through `children`, like th"
+          "snippet": "const TRACE_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(TRACE_TAGS_BY_TAG); /** * A `Trace` on the wire. Recursive through `children`,"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export class Allow extends Data.TaggedClass(\"Allow\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis"
+          "snippet": "export const TraceSchema: Schema.Codec<Trace> = Schema.suspend( (): Schema.Codec<Trace> => Schema.Struct({ policyTag: Schema.Literals(TRACE_"
         },
         {
           "name": "Allow",
           "code": "E044",
-          "snippet": "export class Deny extends Data.TaggedClass(\"Deny\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis: "
+          "snippet": "export class Allow extends Data.TaggedClass(\"Allow\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis"
         },
         {
           "name": "Deny",
           "code": "E044",
-          "snippet": "export type Decision = Allow | Deny; /** True when the decision permits the action. */ export const isAllowed = (self: Decision): self is Al"
+          "snippet": "export class Deny extends Data.TaggedClass(\"Deny\")<{ readonly evaluationId: string; readonly subjectId: SubjectId; readonly durationMillis: "
         },
         {
           "name": "Decision",
           "code": "E011",
+          "snippet": "export type Decision = Allow | Deny; /** True when the decision permits the action. */ export const isAllowed = (self: Decision): self is Al"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E014",
           "snippet": "export const isAllowed = (self: Decision): self is Allow => self._tag === \"Allow\"; /** * A runtime field name is a member of `A`'s keys exac"
         },
         {
           "name": "VariableStatement",
-          "code": "E014",
-          "snippet": "llowed = (self: Decision): self is Allow => self._tag === \"Allow\"; /** * A runtime field name is a member of `A`'s keys exactly when `data` "
-        },
-        {
-          "name": "VariableStatement",
           "code": "E020",
-          "snippet": "<A extends Resource>( data: A, field: string, ): field is keyof A & string => Object.hasOwn(data, field); /** * Projects a record down to th"
+          "snippet": "const isFieldOf = <A extends Resource>( data: A, field: string, ): field is keyof A & string => Object.hasOwn(data, field); /** * Projects a"
         },
         {
           "name": "VariableStatement",
           "code": "E025",
-          "snippet": "tends Resource>( decision: Decision, data: A, ): Partial<A> => { if (!isAllowed(decision)) return {}; // A shallow copy, not `return data` —"
+          "snippet": "export const project = <A extends Resource>( decision: Decision, data: A, ): Partial<A> => { if (!isAllowed(decision)) return {}; // A shall"
         },
         {
           "name": "ContainmentKeep",
           "code": "E011",
-          "snippet": "KEEP: (self: Containment) => ContainmentKeep = Match.type< Containment >().pipe( Match.whenOr(\"Equal\", \"BLessA\", () => \"B\" as const), Match."
+          "snippet": "type ContainmentKeep = \"A\" | \"B\" | undefined; const CONTAINMENT_KEEP: (self: Containment) => ContainmentKeep = Match.type< Containment >().p"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Match.type< Containment >().pipe( Match.whenOr(\"Equal\", \"BLessA\", () => \"B\" as const), Match.when(\"ALessB\", () => \"A\" as const), Match.when("
+          "snippet": "const CONTAINMENT_KEEP: (self: Containment) => ContainmentKeep = Match.type< Containment >().pipe( Match.whenOr(\"Equal\", \"BLessA\", () => \"B\""
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "ields => { if (a === undefined) return b; if (b === undefined) return a; // Paired with its own shape rather than parallel arrays walked by "
+          "snippet": "export const intersectFields = (a: VisibleFields, b: VisibleFields): VisibleFields => { if (a === undefined) return b; if (b === undefined) "
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "export interface RenderTraceOptions { /** * Wraps a caller-supplied name — a label, a field, an obligation id —"
+          "snippet": "export const unionFields = (a: VisibleFields, b: VisibleFields): VisibleFields => { if (a === undefined || b === undefined) return undefined"
         },
         {
           "name": "RenderTraceOptions",
           "code": "E014",
-          "snippet": "field, an obligation id — for * emphasis. Defaults to backticks, as `renderExplanation` does. * * Policy tags are deliberately left bare: th"
+          "snippet": "export interface RenderTraceOptions { /** * Wraps a caller-supplied name — a label, a field, an obligation id — for * emphasis. Defaults to "
         },
         {
           "name": "VariableStatement",
           "code": "E049",
-          "snippet": "t term = options?.term ?? ((t: string) => `\\`${t}\\``); const indent = options?.indent ?? \" \"; const fieldsText = (fields: VisibleFields): st"
+          "snippet": "export const renderTrace = ( trace: Trace, options?: RenderTraceOptions, ): string => { const term = options?.term ?? ((t: string) => `\\`${t"
         }
       ]
     },
@@ -252,42 +252,42 @@
         {
           "name": "DecisionCacheKey",
           "code": "E012",
-          "snippet": "nCacheKey { readonly subject: AuthSubject; readonly policy: Policy; readonly resource: Readonly<Record<string, unknown>> | undefined; readon"
+          "snippet": "export interface DecisionCacheKey { readonly subject: AuthSubject; readonly policy: Policy; readonly resource: Readonly<Record<string, unkno"
         },
         {
           "name": "EvaluationRequirements",
           "code": "E011",
-          "snippet": "= | AttributeResolver | RelationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; /** * Which of the cache's three docume"
+          "snippet": "type EvaluationRequirements = | AttributeResolver | RelationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; /** * Which"
         },
         {
           "name": "DecisionCacheShape",
           "code": "E014",
-          "snippet": "e { /** * The trace for this exact question — from a prior call's completed * `compute`, from another fiber's currently-running `compute`, o"
+          "snippet": "export interface DecisionCacheShape { /** * The trace for this exact question — from a prior call's completed * `compute`, from another fibe"
         },
         {
           "name": "DecisionCache",
           "code": "E044",
-          "snippet": "DecisionCache, DecisionCacheShape >()(\"qadi/DecisionCache\") {} const CACHE_OUTCOMES_BY_OUTCOME: Record<CacheOutcome, true> = { hit: true, co"
+          "snippet": "export class DecisionCache extends Context.Service< DecisionCache, DecisionCacheShape >()(\"qadi/DecisionCache\") {} const CACHE_OUTCOMES_BY_O"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Record.keys(CACHE_OUTCOMES_BY_OUTCOME); /** * Every `getOrCompute` lookup, by which of the cache's three documented paths * it took: `hit` ("
+          "snippet": "const CACHE_OUTCOMES: ReadonlyArray<CacheOutcome> = Record.keys(CACHE_OUTCOMES_BY_OUTCOME); /** * Every `getOrCompute` lookup, by which of t"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "n_cache_lookups_total\", { description: \"DecisionCache.getOrCompute lookups, by outcome (hit / coalesced / miss).\", preregisteredWords: CACHE"
+          "snippet": "const cacheLookupsTotal = Metric.frequency(\"qadi_decision_cache_lookups_total\", { description: \"DecisionCache.getOrCompute lookups, by outco"
         },
         {
           "name": "InFlightClaim",
           "code": "E012",
-          "snippet": "d<Trace, EvaluationError>; fiber: Fiber.Fiber<Trace, EvaluationError> | undefined; waiters: number; } /** * A fresh cache, held for as long "
+          "snippet": "interface InFlightClaim { readonly claim: Deferred.Deferred<Trace, EvaluationError>; fiber: Fiber.Fiber<Trace, EvaluationError> | undefined;"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "entries `entries` holds at once. Once exceeded, the * oldest completed entry is evicted — never an entry with a `compute` still * in flight,"
+          "snippet": "export const decisionCacheLayer = (options?: { /** * The most completed entries `entries` holds at once. Once exceeded, the * oldest complet"
         }
       ]
     },
@@ -301,32 +301,32 @@
         {
           "name": "DecisionHistoryShape",
           "code": "E014",
-          "snippet": "export class DecisionHistory extends Context.Service< DecisionHistory, DecisionHistoryShape >()(\"qadi/DecisionHistory\") { static readonly ha"
+          "snippet": "export interface DecisionHistoryShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name?: st"
         },
         {
           "name": "DecisionHistory",
           "code": "E044",
-          "snippet": "ss DecisionHistory extends Context.Service< DecisionHistory, DecisionHistoryShape >()(\"qadi/DecisionHistory\") { static readonly hasActed = ("
+          "snippet": "export class DecisionHistory extends Context.Service< DecisionHistory, DecisionHistoryShape >()(\"qadi/DecisionHistory\") { static readonly ha"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "st DecisionHistoryUnknown: Layer.Layer<DecisionHistory> = Layer.succeed( DecisionHistory, { name: \"DecisionHistoryUnknown\", hasActed: () => "
+          "snippet": "export const DecisionHistoryUnknown: Layer.Layer<DecisionHistory> = Layer.succeed( DecisionHistory, { name: \"DecisionHistoryUnknown\", hasAct"
         },
         {
           "name": "ActedEvent",
           "code": "E044",
-          "snippet": "export class ActedAnywhere extends Data.Class<ActedAnywhereInput> {} /** * Resolves against a static event list. * * A closed world: anythin"
+          "snippet": "export class ActedEvent extends Data.Class<ActedEventInput> {} export class ActedAnywhere extends Data.Class<ActedAnywhereInput> {} /** * Re"
         },
         {
           "name": "ActedAnywhere",
           "code": "E044",
-          "snippet": "Anywhere extends Data.Class<ActedAnywhereInput> {} /** * Resolves against a static event list. * * A closed world: anything not listed is `\""
+          "snippet": "export class ActedAnywhere extends Data.Class<ActedAnywhereInput> {} /** * Resolves against a static event list. * * A closed world: anythin"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "ionHistoryFromEvents = ( events: ReadonlyArray<ActedEventInput>, ): Layer.Layer<DecisionHistory> => { const keyed = HashSet.fromIterable(eve"
+          "snippet": "export const decisionHistoryFromEvents = ( events: ReadonlyArray<ActedEventInput>, ): Layer.Layer<DecisionHistory> => { const keyed = HashSe"
         }
       ]
     },
@@ -340,32 +340,32 @@
         {
           "name": "Decided",
           "code": "E044",
-          "snippet": "rt class Decided extends Data.TaggedClass(\"Decided\")<{ readonly decision: Decision; }> {} /** * A lookup this evaluation depended on broke, "
+          "snippet": "export class Decided extends Data.TaggedClass(\"Decided\")<{ readonly decision: Decision; }> {} /** * A lookup this evaluation depended on bro"
         },
         {
           "name": "Failed",
           "code": "E044",
-          "snippet": "rt class Failed extends Data.TaggedClass(\"Failed\")<{ readonly error: EvaluationError; }> {} /** * What an evaluation came to. * * A closed t"
+          "snippet": "export class Failed extends Data.TaggedClass(\"Failed\")<{ readonly error: EvaluationError; }> {} /** * What an evaluation came to. * * A clos"
         },
         {
           "name": "DecisionOutcome",
           "code": "E011",
-          "snippet": "export class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: string; /** * When evaluation started, in epoch mi"
+          "snippet": "export type DecisionOutcome = Decided | Failed; export class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: st"
         },
         {
           "name": "DecisionRecord",
           "code": "E044",
-          "snippet": "rt class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: string; /** * When evaluation started, in epoch millis"
+          "snippet": "export class DecisionRecord extends Data.TaggedClass(\"Decision\")<{ readonly evaluationId: string; /** * When evaluation started, in epoch mi"
         },
         {
           "name": "ObligationRecord",
           "code": "E044",
-          "snippet": "nRecord extends Data.TaggedClass(\"Obligations\")<{ /** The decision these duties came from, so the two rows pair. */ readonly evaluationId: s"
+          "snippet": "export class ObligationRecord extends Data.TaggedClass(\"Obligations\")<{ /** The decision these duties came from, so the two rows pair. */ re"
         },
         {
           "name": "SinkRecord",
           "code": "E011",
-          "snippet": "ionRecord | ObligationRecord;"
+          "snippet": "export type SinkRecord = DecisionRecord | ObligationRecord;"
         }
       ]
     },
@@ -379,12 +379,12 @@
         {
           "name": "DecisionSinkShape",
           "code": "E014",
-          "snippet": "interface DecisionSinkShape { /** * Receives one completed evaluation. * * **The error channel is `never`, and unlike `SubjectExtractorShape"
+          "snippet": "export interface DecisionSinkShape { /** * Receives one completed evaluation. * * **The error channel is `never`, and unlike `SubjectExtract"
         },
         {
           "name": "DecisionSink",
           "code": "E044",
-          "snippet": "ecisionSink extends Context.Service<DecisionSink, DecisionSinkShape>()( \"qadi/DecisionSink\", ) {}"
+          "snippet": "export class DecisionSink extends Context.Service<DecisionSink, DecisionSinkShape>()( \"qadi/DecisionSink\", ) {}"
         }
       ]
     },
@@ -398,7 +398,7 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "decisionSinkFeed = (options?: { /** Records held for a slow reader before the oldest is dropped. */ readonly capacity?: number; /** Recent r"
+          "snippet": "export const decisionSinkFeed = (options?: { /** Records held for a slow reader before the oldest is dropped. */ readonly capacity?: number;"
         }
       ]
     },
@@ -412,12 +412,12 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "ecisionSinkForwarding = (options: { /** Hands one encoded record onward. Must return promptly; see above. */ readonly send: (encoded: unknow"
+          "snippet": "export const decisionSinkForwarding = (options: { /** Hands one encoded record onward. Must return promptly; see above. */ readonly send: (e"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "sinks: ReadonlyArray<Layer.Layer<DecisionSink>>, ): Layer.Layer<DecisionSink> => Layer.effect( DecisionSink, Effect.gen(function* () { // Th"
+          "snippet": "export const decisionSinkAll = ( sinks: ReadonlyArray<Layer.Layer<DecisionSink>>, ): Layer.Layer<DecisionSink> => Layer.effect( DecisionSink"
         }
       ]
     },
@@ -431,17 +431,17 @@
         {
           "name": "StoredDecisionRecord",
           "code": "E044",
-          "snippet": "export class StoredObligationRecord extends Data.TaggedClass(\"Obligations\")< ConstructorParameters<typeof ObligationRecord>[0] & Stamped > {"
+          "snippet": "export class StoredDecisionRecord extends Data.TaggedClass(\"Decision\")< ConstructorParameters<typeof DecisionRecord>[0] & Stamped > {} expor"
         },
         {
           "name": "StoredObligationRecord",
           "code": "E044",
-          "snippet": "export type StoredRecord = StoredDecisionRecord | StoredObligationRecord; /** * Stamps a record with where it ran, preserving the record's o"
+          "snippet": "export class StoredObligationRecord extends Data.TaggedClass(\"Obligations\")< ConstructorParameters<typeof ObligationRecord>[0] & Stamped > {"
         },
         {
           "name": "StoredRecord",
           "code": "E011",
-          "snippet": "ype StoredRecord = StoredDecisionRecord | StoredObligationRecord; /** * Stamps a record with where it ran, preserving the record's own proto"
+          "snippet": "export type StoredRecord = StoredDecisionRecord | StoredObligationRecord; /** * Stamps a record with where it ran, preserving the record's o"
         },
         {
           "name": "VariableStatement",
@@ -451,12 +451,12 @@
         {
           "name": "VariableStatement",
           "code": "E021",
-          "snippet": "export const DEFAULT_RING_CAPACITY = 500; /** * A fresh record log, plus the layer that feeds it. * * `environment` is **required**: a merge"
+          "snippet": "export const stampRecord = (record: SinkRecord, environment: string): StoredRecord => stampRecordMatch(record)(environment); export const DE"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "ionSinkRing = (options: { readonly environment: string; /** How many records to keep. Defaults to `DEFAULT_RING_CAPACITY`. */ readonly capac"
+          "snippet": "export const decisionSinkRing = (options: { readonly environment: string; /** How many records to keep. Defaults to `DEFAULT_RING_CAPACITY`."
         }
       ]
     },
@@ -470,12 +470,12 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export const exceedsJsonDepth = (root: unknown, maxDepth: number): boolean => { const stack: Array<{ readonly value: unknown; readonly dept"
+          "snippet": "export const exceedsJsonDepth = (root: unknown, maxDepth: number): boolean => { const stack: Array<{ readonly value: unknow"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "eedsJsonDepth = (root: unknown, maxDepth: number): boolean => { const stack: Array<{ readonly value: unknown; readonly depth: number }> = [ "
+          "snippet": "export const exceedsJsonDepth = (root: unknown, maxDepth: number): boolean => { const stack: Array<{ readonly value: unknown; readonly depth"
         }
       ]
     },
@@ -489,112 +489,112 @@
         {
           "name": "MissingResource",
           "code": "E044",
-          "snippet": "ingResource extends Schema.TaggedError<MissingResource>()(\"MissingResource\", { attribute: Schema.String, }) {} /** * A policy read the actio"
+          "snippet": "export class MissingResource extends Schema.TaggedError<MissingResource>()(\"MissingResource\", { attribute: Schema.String, }) {} /** * A poli"
         },
         {
           "name": "MissingAction",
           "code": "E044",
-          "snippet": "export class AttributeResolveError extends Schema.TaggedError<AttributeResolveError>()( \"AttributeResolveError\", { attribute: Schema.String,"
+          "snippet": "export class MissingAction extends Schema.TaggedError<MissingAction>()(\"MissingAction\", { // `Schema.optional`, not `Schema.UndefinedOr`: `S"
         },
         {
           "name": "AttributeResolveError",
           "code": "E044",
-          "snippet": "export class RelationshipResolveError extends Schema.TaggedError<RelationshipResolveError>()( \"RelationshipResolveError\", {"
+          "snippet": "export class AttributeResolveError extends Schema.TaggedError<AttributeResolveError>()( \"AttributeResolveError\", { attribute: Schema.String,"
         },
         {
           "name": "RelationshipResolveError",
           "code": "E044",
-          "snippet": "onshipResolveError extends Schema.TaggedError<RelationshipResolveError>()( \"RelationshipResolveError\", { relation: Schema.String, resourceId"
+          "snippet": "export class RelationshipResolveError extends Schema.TaggedError<RelationshipResolveError>()( \"RelationshipResolveError\", { relation: Schema"
         },
         {
           "name": "MissingResourceId",
           "code": "E044",
-          "snippet": "export class DecisionHistoryUnavailable extends Schema.TaggedError<DecisionHistoryUnavailable>()( \"DecisionHistoryUnavailable\","
+          "snippet": "export class MissingResourceId extends Schema.TaggedError<MissingResourceId>()( \"MissingResourceId\", { /** The relation or event the policy "
         },
         {
           "name": "DecisionHistoryUnavailable",
           "code": "E044",
-          "snippet": "export class SignatureHistoryUnavailable extends Schem"
+          "snippet": "export class DecisionHistoryUnavailable extends Schema.TaggedError<DecisionHistoryUnavailable>()( \"DecisionHistoryUnavailable\", { event: Sch"
         },
         {
           "name": "SignatureHistoryUnavailable",
           "code": "E044",
-          "snippet": "export class PolicyTooDeep extends Schema.TaggedError<PolicyTooDeep>()(\"PolicyTooDeep\", { maxDepth: Schema.Number, }) {} /** A ro"
+          "snippet": "export class SignatureHistoryUnavailable extends Schema.TaggedError<SignatureHistoryUnavailable>()( \"SignatureHistoryUnavailable\", { subject"
         },
         {
           "name": "PolicyTooDeep",
           "code": "E044",
-          "snippet": "export class CircularRoleInheritance extends Data.TaggedError( \"CircularRoleInheritance\", )<{ readonly roleName: string; readonly cycle: Rea"
+          "snippet": "export class PolicyTooDeep extends Schema.TaggedError<PolicyTooDeep>()(\"PolicyTooDeep\", { maxDepth: Schema.Number, }) {} /** A role graph lo"
         },
         {
           "name": "CircularRoleInheritance",
           "code": "E044",
-          "snippet": "leInheritance extends Data.TaggedError( \"CircularRoleInheritance\", )<{ readonly roleName: string; readonly cycle: ReadonlyArray<string>; }> "
+          "snippet": "export class CircularRoleInheritance extends Data.TaggedError( \"CircularRoleInheritance\", )<{ readonly roleName: string; readonly cycle: Rea"
         },
         {
           "name": "DuplicateRoleDefinition",
           "code": "E044",
-          "snippet": "eDefinition extends Data.TaggedError( \"DuplicateRoleDefinition\", )<{ readonly names: ReadonlyArray<string>; }> {} /** * A permission segment"
+          "snippet": "export class DuplicateRoleDefinition extends Data.TaggedError( \"DuplicateRoleDefinition\", )<{ readonly names: ReadonlyArray<string>; }> {} /"
         },
         {
           "name": "InvalidPermissionSegment",
           "code": "E044",
-          "snippet": "ionSegment extends Data.TaggedError( \"InvalidPermissionSegment\", )<{ readonly segment: string; readonly value: string; }> {} /** * Enforceme"
+          "snippet": "export class InvalidPermissionSegment extends Data.TaggedError( \"InvalidPermissionSegment\", )<{ readonly segment: string; readonly value: st"
         },
         {
           "name": "AccessDenied",
           "code": "E044",
-          "snippet": "ds Schema.TaggedError<AccessDenied>()(\"AccessDenied\", { subjectId: SubjectIdSchema, policyTag: Schema.String, reason: Schema.String, trace: "
+          "snippet": "export class AccessDenied extends Schema.TaggedError<AccessDenied>()(\"AccessDenied\", { subjectId: SubjectIdSchema, policyTag: Schema.String,"
         },
         {
           "name": "AccessDeniedPublic",
           "code": "E044",
-          "snippet": "export const toAccessDeniedPublic = (self: AccessDenied): AccessDeniedPublic => new AccessDeniedPublic({ subjectId: self.subjectId, pol"
+          "snippet": "export class AccessDeniedPublic extends Schema.TaggedError<AccessDeniedPublic>()(\"AccessDenied\", { subjectId: SubjectIdSchema, policyTag: Sc"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "cessDenied): AccessDeniedPublic => new AccessDeniedPublic({ subjectId: self.subjectId, policyTag: self.policyTag, reason: self.reason, }); /"
+          "snippet": "export const toAccessDeniedPublic = (self: AccessDenied): AccessDeniedPublic => new AccessDeniedPublic({ subjectId: self.subjectId, policyTa"
         },
         {
           "name": "UndischargedObligation",
           "code": "E044",
-          "snippet": "chema.TaggedError<UndischargedObligation>()( \"UndischargedObligation\", { subjectId: SubjectIdSchema, obligationIds: Schema.Array(Schema.Stri"
+          "snippet": "export class UndischargedObligation extends Schema.TaggedError<UndischargedObligation>()( \"UndischargedObligation\", { subjectId: SubjectIdSc"
         },
         {
           "name": "CustomPredicateError",
           "code": "E044",
-          "snippet": "a.TaggedError<CustomPredicateError>()( \"CustomPredicateError\", { name: Schema.String, reason: Schema.String, }, ) {} /** * A policy could no"
+          "snippet": "export class CustomPredicateError extends Schema.TaggedError<CustomPredicateError>()( \"CustomPredicateError\", { name: Schema.String, reason:"
         },
         {
           "name": "PolicyNotTranslatable",
           "code": "E044",
-          "snippet": ".TaggedError( \"PolicyNotTranslatable\", )<{ readonly policyTag: string; readonly reason: string; }> {} /** * A `…Bounded` port wrapper was gi"
+          "snippet": "export class PolicyNotTranslatable extends Data.TaggedError( \"PolicyNotTranslatable\", )<{ readonly policyTag: string; readonly reason: strin"
         },
         {
           "name": "InvalidBoundedPermits",
           "code": "E044",
-          "snippet": "export type EvaluationError = | AttributeResolveError | RelationshipResolveError | DecisionHistoryUnavailable | CustomPredicateError | Signa"
+          "snippet": "export class InvalidBoundedPermits extends Data.TaggedError(\"InvalidBoundedPermits\")<{ readonly permits: number; }> {} /** Every error this "
         },
         {
           "name": "EvaluationError",
           "code": "E011",
-          "snippet": "rror | RelationshipResolveError | DecisionHistoryUnavailable | CustomPredicateError | SignatureHistoryUnavailable | MissingAction | MissingR"
+          "snippet": "export type EvaluationError = | AttributeResolveError | RelationshipResolveError | DecisionHistoryUnavailable | CustomPredicateError | Signa"
         },
         {
           "name": "QadiError",
           "code": "E011",
-          "snippet": "yNotTranslatable | AccessDenied | UndischargedObligation | CircularRoleInheritance | DuplicateRoleDefinition | InvalidPermissionSegment | Po"
+          "snippet": "export type QadiError = | EvaluationError | PolicyNotTranslatable | AccessDenied | UndischargedObligation | CircularRoleInheritance | Duplic"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const errorCode = (self: { readonly _tag: QadiError[\"_tag\"] }): string => ERROR_CODES[self._tag];"
+          "snippet": "export const ERROR_CODES = { \"AccessDenied\": \"ACL001\", \"AttributeResolveError\": \"ACL002\", \"RelationshipResolveError\": \"ACL003\", \"MissingReso"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "Error[\"_tag\"] }): string => ERROR_CODES[self._tag];"
+          "snippet": "export const errorCode = (self: { readonly _tag: QadiError[\"_tag\"] }): string => ERROR_CODES[self._tag];"
         }
       ]
     },
@@ -608,182 +608,182 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "cisionsTotal = Metric.counter(\"qadi_decisions_total\", { description: \"Authorization decisions reached by `evaluate`, tagged by outcome.\", })"
+          "snippet": "const decisionsTotal = Metric.counter(\"qadi_decisions_total\", { description: \"Authorization decisions reached by `evaluate`, tagged by outco"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "cisionsAllowedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"allow\" }); const decisionsDeniedTotal = Metric.withAttributes(decisi"
+          "snippet": "const decisionsAllowedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"allow\" }); const decisionsDeniedTotal = Metric.withAttribute"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "cisionsDeniedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"deny\" }); /** * Every `Policy` tag — {@link denialsByPolicyTagTotal}'"
+          "snippet": "const decisionsDeniedTotal = Metric.withAttributes(decisionsTotal, { outcome: \"deny\" }); /** * Every `Policy` tag — {@link denialsByPolicyTa"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Y_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(POLICY_TAGS_BY_TAG); /** * Denials, by the top-level policy tag `evaluate` was asked to "
+          "snippet": "const POLICY_TAGS: ReadonlyArray<Policy[\"_tag\"]> = Record.keys(POLICY_TAGS_BY_TAG); /** * Denials, by the top-level policy tag `evaluate` wa"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "cyTagTotal = Metric.frequency(\"qadi_denials_by_policy_tag_total\", { description: \"Denials, keyed by the top-level policy tag evaluate was as"
+          "snippet": "const denialsByPolicyTagTotal = Metric.frequency(\"qadi_denials_by_policy_tag_total\", { description: \"Denials, keyed by the top-level policy "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ionMillis = Metric.histogram(\"qadi_evaluation_duration_millis\", { description: \"Distribution of evaluate's wall-clock duration, in milliseco"
+          "snippet": "const evaluationDurationMillis = Metric.histogram(\"qadi_evaluation_duration_millis\", { description: \"Distribution of evaluate's wall-clock d"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "TAGS: ReadonlyArray<EvaluationError[\"_tag\"]> = Record.keys( EVALUATION_ERROR_TAGS_BY_TAG, ); /** * Evaluations that raised instead of decidi"
+          "snippet": "const EVALUATION_ERROR_TAGS: ReadonlyArray<EvaluationError[\"_tag\"]> = Record.keys( EVALUATION_ERROR_TAGS_BY_TAG, ); /** * Evaluations that r"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export interface EvaluateOptions {"
+          "snippet": "const evaluationErrorsTotal = Metric.frequency(\"qadi_evaluation_errors_total\", { description: \"Evaluations that failed instead of deciding, "
         },
         {
           "name": "EvaluationServices",
           "code": "E011",
-          "snippet": "ject | AttributeResolver | RelationshipResolver | DecisionHistory | EvaluationId | CustomPredicate | SignatureHistory; /** * The services a "
+          "snippet": "export type EvaluationServices = | CurrentSubject | AttributeResolver | RelationshipResolver | DecisionHistory | EvaluationId | CustomPredic"
         },
         {
           "name": "WalkServices",
           "code": "E011",
-          "snippet": "ationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; const NO_OBLIGATIONS: ReadonlyArray<Obligation> = []; /** Shared e"
+          "snippet": "type WalkServices = | AttributeResolver | RelationshipResolver | DecisionHistory | CustomPredicate | SignatureHistory; const NO_OBLIGATIONS:"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "ds: VisibleFields, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, obligations: ReadonlyArray<Obligation> = NO_OBLIGATIONS, ):"
+          "snippet": "const allow = ( policyTag: Policy[\"_tag\"], fields: VisibleFields, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, obligations:"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "n: string, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, ): Trace => ({ policyTag, label, allowed: false, reason, children, "
+          "snippet": "const deny = ( policyTag: Policy[\"_tag\"], reason: string, children: ReadonlyArray<Trace> = NO_CHILDREN, label?: string, ): Trace => ({ polic"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "E) => <A, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => effect.pipe( Effect.catchCause((cause) => Cause.hasFails(cause) || !"
+          "snippet": "const catchPortDefect = <E>(onDefect: (cause: Cause.Cause<E>) => E) => <A, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => eff"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ct: AuthSubject, attribute: string, ) { // Before the call, so a resolver that fails still leaves a span saying what // it was asked. A fail"
+          "snippet": "const resolveAttribute = Effect.fn(\"qadi.attribute\")(function* ( subject: AuthSubject, attribute: string, ) { // Before the call, so a resol"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "Effect.Effect<unknown, EvaluationError, AttributeResolver> => Object.hasOwn(subject.attributes, attribute) ? Effect.succeed(subject.attribut"
+          "snippet": "const readAttribute = ( subject: AuthSubject, attribute: string, ): Effect.Effect<unknown, EvaluationError, AttributeResolver> => Object.has"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "known, matcher: Matcher, context: MatcherContext, ): string => { if (value === undefined) return `${side} attribute '${attribute}' has no va"
+          "snippet": "const attributeReason = ( side: \"subject\" | \"resource\", attribute: string, value: unknown, matcher: Matcher, context: MatcherContext, ): str"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "eRef>().pipe( Match.tag(\"SubjectRef\", (r) => (context: MatcherContext) => getByPath(context.subject, r.path) === undefined), Match.tag(\"Subj"
+          "snippet": "const refIsUnresolvedFor: (ref: ValueRef) => (context: MatcherContext) => boolean = Match.type<ValueRef>().pipe( Match.tag(\"SubjectRef\", (r)"
         },
         {
           "name": "VariableStatement",
           "code": "E021",
-          "snippet": "ef)(context); /** * Merges a composite's children's visible-field sets per its `FieldStrategy`. * * The one direction a strategy bug must ne"
+          "snippet": "const refIsUnresolved = (ref: ValueRef, context: MatcherContext): boolean => refIsUnresolvedFor(ref)(context); /** * Merges a composite's ch"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "elds => { switch (strategy) { case \"Intersection\": return sets.reduce<VisibleFields>((acc, cur) => intersectFields(acc, cur), undefined); ca"
+          "snippet": "const mergeFields = ( strategy: FieldStrategy, sets: ReadonlyArray<VisibleFields>, ): VisibleFields => { switch (strategy) { case \"Intersect"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "wId: unknown, relation: string, ) { if (scoped && typeof rawId !== \"string\") { return yield* Effect.fail(new MissingResourceId({ relation })"
+          "snippet": "const requireScopedResourceId = Effect.fn(\"qadi.requireScopedResourceId\")(function* ( scoped: boolean, rawId: unknown, relation: string, ) {"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tActed\" }>, subject: AuthSubject, resource: Resource | undefined, ) { const scoped = policy.scope === \"Resource\"; const rawId = resource?.[\""
+          "snippet": "const evaluateActed = Effect.fn(\"qadi.acted\")(function* ( policy: Extract<Policy, { _tag: \"HasActed\" | \"HasNotActed\" }>, subject: AuthSubjec"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "IONSHIP_DEPTH]` * — defense-in-depth for policies built through the smart constructors, which * never cross `Policy.ts`'s decode-time bound "
+          "snippet": "const MAX_RELATIONSHIP_DEPTH = DEFAULT_MAX_DEPTH; /** * Clamps an in-memory `HasRelationship.depth` to `[0, MAX_RELATIONSHIP_DEPTH]` * — def"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "ined; if (Number.isNaN(depth) || depth <= 0) return 0; return Math.min(Math.trunc(depth), MAX_RELATIONSHIP_DEPTH); }; /** `HasRelationship`'"
+          "snippet": "const clampRelationshipDepth = (depth: number | undefined): number | undefined => { if (depth === undefined) return undefined; if (Number.is"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "nship\" }>, subject: AuthSubject, resource: Resource | undefined, ) { const rawId = resource?.[\"id\"]; const depth = clampRelationshipDepth(po"
+          "snippet": "const evaluateHasRelationship = Effect.fn(\"qadi.hasRelationship\")(function* ( policy: Extract<Policy, { _tag: \"HasRelationship\" }>, subject:"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "uthSubject, resource: Resource | undefined, ) { yield* Effect.annotateCurrentSpan({ \"qadi.custom_predicate\": policy.name, \"qadi.subject_id\":"
+          "snippet": "const evaluateHasCustom = Effect.fn(\"qadi.hasCustom\")(function* ( policy: Extract<Policy, { _tag: \"HasCustom\" }>, subject: AuthSubject, reso"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ject: AuthSubject, resource: Resource | undefined, ) { const scoped = policy.scope === \"Resource\"; const rawId = resource?.[\"id\"]; yield* Ef"
+          "snippet": "const evaluateHasSignature = Effect.fn(\"qadi.hasSignature\")(function* ( policy: Extract<Policy, { _tag: \"HasSignature\" }>, subject: AuthSubj"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "umber, maxDepth: number, ): Effect.Effect<Trace, EvaluationError, WalkServices> => { if (depth > maxDepth) return Effect.fail(new PolicyTooD"
+          "snippet": "const evaluateNode = ( policy: Policy, subject: AuthSubject, request: Evaluation, matcherContext: MatcherContext, depth: number, maxDepth: n"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "ny(\"AllOf\", trace.reason ?? \"a required policy denied\", fold.children); } fold.fieldSets.push(trace.visibleFields); // Every child allowed, "
+          "snippet": "const stepAllOf = (fold: AllOfFold, trace: Trace): Trace | undefined => { fold.children.push(trace); if (!trace.allowed) { return deny(\"AllO"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "y.fieldStrategy, fold.fieldSets), fold.children, undefined, fold.obligations, ); /** * `Effect.fnUntraced`, not `Effect.fn(\"qadi.allOf\")` — "
+          "snippet": "const finishAllOf = ( policy: Extract<Policy, { _tag: \"AllOf\" }>, fold: AllOfFold, ): Trace => allow( \"AllOf\", mergeFields(policy.fieldStrat"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Context, depth: number, maxDepth: number, ) { const fold = beginAllOf(); if (request.concurrency === undefined) { for (const child of policy"
+          "snippet": "const evaluateAllOf = Effect.fnUntraced(function* ( policy: Extract<Policy, { _tag: \"AllOf\" }>, subject: AuthSubject, request: Evaluation, m"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "tions: NO_OBLIGATIONS, lastReason: undefined, }); /** * Returns a verdict once one child settles the question, `undefined` while * open. Sho"
+          "snippet": "const beginAnyOf = (policy: Extract<Policy, { _tag: \"AnyOf\" }>): AnyOfFold => ({ children: [], allowingFieldSets: [], exhaustive: policy.fie"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "fold.obligations = unionObligations(fold.obligations, trace.obligations); if (!fold.exhaustive) { // Under `First` the obligations are the w"
+          "snippet": "const stepAnyOf = (fold: AnyOfFold, trace: Trace): Trace | undefined => { fold.children.push(trace); if (trace.allowed) { fold.allowingField"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "mergeFields(policy.fieldStrategy, fold.allowingFieldSets), fold.children, undefined, fold.obligations, ); } return deny(\"AnyOf\", fold.lastRe"
+          "snippet": "const finishAnyOf = ( policy: Extract<Policy, { _tag: \"AnyOf\" }>, fold: AnyOfFold, ): Trace => { if (fold.allowingFieldSets.length > 0) { re"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "h: number, maxDepth: number, ) { const fold = beginAnyOf(policy); if (request.concurrency === undefined) { for (const child of policy.polici"
+          "snippet": "const evaluateAnyOf = Effect.fnUntraced(function* ( policy: Extract<Policy, { _tag: \"AnyOf\" }>, subject: AuthSubject, request: Evaluation, m"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043",
+          "snippet": "const evaluateRules = Effect.fnUntraced(function* ( policy: Extract<Policy, { _tag: \"Rules\" }>, subject: AuthSubject, request: Evaluation, m"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const evaluate = Effect.fn(\"qadi.evaluate\")(function* ( policy: Policy, options?: EvaluateOptions, ) { const subject = yield* Current"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "an evaluation made elsewhere; // its absence — the default — mints a fresh one. `EvaluationId.next` is still // read either way rather than "
         }
       ]
     },
@@ -797,17 +797,17 @@
         {
           "name": "EvaluationId",
           "code": "E044",
-          "snippet": "export const EvaluationIdLive: Layer.Layer<EvaluationId> = Layer.succeed(EvaluationId, { name: \"EvaluationIdLive\", next: Effect.sync(() => c"
+          "snippet": "export class EvaluationId extends Context.Service<EvaluationId, EvaluationIdShape>()( \"qadi/EvaluationId\", ) { static readonly next = Evalua"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const evaluationIdSequential = (prefix = \"eval\"): Layer.Layer<EvaluationId> => Layer.sync(EvaluationId, () => {"
+          "snippet": "export const EvaluationIdLive: Layer.Layer<EvaluationId> = Layer.succeed(EvaluationId, { name: \"EvaluationIdLive\", next: Effect.sync(() => c"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "rt const evaluationIdSequential = (prefix = \"eval\"): Layer.Layer<EvaluationId> => Layer.sync(EvaluationId, () => { let counter = 0; return {"
+          "snippet": "export const evaluationIdSequential = (prefix = \"eval\"): Layer.Layer<EvaluationId> => Layer.sync(EvaluationId, () => { let counter = 0; retu"
         }
       ]
     },
@@ -821,7 +821,7 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "nServicesNone: Layer.Layer< Exclude<EvaluationServices, CurrentSubject> > = Layer.mergeAll( AttributeResolverNone, RelationshipResolverNever"
+          "snippet": "export const EvaluationServicesNone: Layer.Layer< Exclude<EvaluationServices, CurrentSubject> > = Layer.mergeAll( AttributeResolverNone, Rel"
         }
       ]
     },
@@ -835,126 +835,116 @@
         {
           "name": "Explanation",
           "code": "E011",
-          "snippet": "type Explanation = Requirement | All | Any | Negated | Named | Owing | Table; // -----------------------------------------------------------"
+          "snippet": "export type Explanation = Requirement | All | Any | Negated | Named | Owing | Table; // ----------------------------------------------------"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "refText: (self: ValueRef) => string = Match.type<ValueRef>().pipe( Match.tagsExhaustive({ SubjectRef: (r) => `the subject's ${r.path}`, Subj"
+          "snippet": "const refText: (self: ValueRef) => string = Match.type<ValueRef>().pipe( Match.tagsExhaustive({ SubjectRef: (r) => `the subject's ${r.path}`"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "matcherText: (self: Matcher) => string = Match.type<Matcher>().pipe( Match.tagsExhaustive({ Eq: (m) => `equals ${refText(m.ref)}`, Neq: (m) "
+          "snippet": "const matcherText: (self: Matcher) => string = Match.type<Matcher>().pipe( Match.tagsExhaustive({ Eq: (m) => `equals ${refText(m.ref)}`, Neq"
         },
         {
           "name": "VariableStatement",
           "code": "E030",
-          "snippet": "ectOne = (tag: string, children: ReadonlyArray<Explanation>): Explanation => { const [only, ...rest] = children; if (only === undefined || r"
+          "snippet": "const expectOne = (tag: string, children: ReadonlyArray<Explanation>): Explanation => { const [only, ...rest] = children; if (only === undef"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ldExplanation: (node: Policy) => (children: ReadonlyArray<Explanation>) => Explanation = Match.type<Policy>().pipe( Match.tagsExhaustive({ H"
+          "snippet": "const rebuildExplanation: (node: Policy) => (children: ReadonlyArray<Explanation>) => Explanation = Match.type<Policy>().pipe( Match.tagsExh"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "export interface RenderOptions { /** Wraps a term"
+          "snippet": "export const explain = (policy: Policy): Explanation => { const results = new Map<Policy, Explanation>(); const stack: Array<{ readonly node"
         },
         {
           "name": "RenderOptions",
           "code": "E014",
-          "snippet": "tions { /** Wraps a term — a permission key, a role name — for emphasis. Defaults to backticks. */ readonly term?: (text: string) => string;"
+          "snippet": "export interface RenderOptions { /** Wraps a term — a permission key, a role name — for emphasis. Defaults to backticks. */ readonly term?: "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "ombining) => string = (self) => Match.value(self).pipe( Match.when(\"FirstApplicable\", () => \"the first row that applies decides\"), Match.whe"
+          "snippet": "const combiningText: (self: Combining) => string = (self) => Match.value(self).pipe( Match.when(\"FirstApplicable\", () => \"the first row that"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "FieldStrategy) => string = (self) => Match.value(self).pipe( Match.when(\"Intersection\", () => \"keeping only fields every part grants\"), Matc"
+          "snippet": "const fieldStrategyText: (self: FieldStrategy) => string = (self) => Match.value(self).pipe( Match.when(\"Intersection\", () => \"keeping only "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "All\" | \"Any\", e: { readonly fieldStrategy: FieldStrategy; readonly parts: ReadonlyArray<Explanation> }, ): string => e.parts.length < 2 || i"
+          "snippet": "const fieldStrategyClause = ( kind: \"All\" | \"Any\", e: { readonly fieldStrategy: FieldStrategy; readonly parts: ReadonlyArray<Explanation> },"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "an = Match.type<Explanation>().pipe( Match.tagsExhaustive({ Requirement: () => true, All: (e) => e.parts.length === 0, Any: (e) => e.parts.l"
+          "snippet": "const isAtomic: (self: Explanation) => boolean = Match.type<Explanation>().pipe( Match.tagsExhaustive({ Requirement: () => true, All: (e) =>"
         },
         {
           "name": "VariableStatement",
           "code": "E049",
-          "snippet": "on: Explanation, options?: RenderOptions, ): string => { const term = options?.term ?? ((t: string) => `\\`${t}\\``); const fieldsText = (fiel"
+          "snippet": "export const renderExplanation = ( explanation: Explanation, options?: RenderOptions, ): string => { const term = options?.term ?? ((t: stri"
         }
       ]
     },
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 6,
-      "refused": 11,
+      "extracted": 8,
+      "refused": 9,
       "reexports": 0,
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "FieldPath = (spec: string): ReadonlyArray<string> => spec.split(\".\"); /** * A spec's shape — the concrete path leading to its terminal, and "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": ": string): SpecShape => { const segments = parseFieldPath(spec); const terminal = segments[segments.length - 1]; if (terminal === \"*\") retur"
-        },
-        {
-          "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ct.omit\"); /** True for a plain object — arrays excluded, a spec never indexes into one. */ const isPlainObject = (value: unknown): value is"
+          "snippet": "const OMIT: unique symbol = Symbol(\"FieldPath.project.omit\"); /** True for a plain object — arrays excluded, a spec never indexes into one. "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "rd<string, unknown> => typeof value === \"object\" && value !== null && !Array.isArray(value); /** Groups path tails by their first remaining "
+          "snippet": "const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === \"object\" && value !== null && !Array.isArray(va"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "Array<string>>, ): ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> => { const groups = new Map<string, Array<ReadonlyArray<string>"
+          "snippet": "const groupByHead = ( tails: ReadonlyArray<ReadonlyArray<string>>, ): ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> => { const g"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "tring>>): boolean => tails.some((tail) => tail.length === 0) || tails.some((tail) => tail.length === 1 && tail[0] === \"**\"); /** * One level"
+          "snippet": "const grantsWhole = (tails: ReadonlyArray<ReadonlyArray<string>>): boolean => tails.some((tail) => tail.length === 0) || tails.some((tail) ="
         },
         {
           "name": "Frame",
           "code": "E012",
-          "snippet": "; /** Path tails still descending, grouped by the key each descends into. */ readonly deeper: ReadonlyMap<string, ReadonlyArray<ReadonlyArra"
+          "snippet": "interface Frame { readonly value: Record<string, unknown>; /** Path tails still descending, grouped by the key each descends into. */ readon"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "ReadonlyArray<ReadonlyArray<string>>, parent: Frame | undefined, parentKey: string, ): Frame => { const starOne = tails.some((tail) => tail."
+          "snippet": "const makeFrame = ( value: Record<string, unknown>, tails: ReadonlyArray<ReadonlyArray<string>>, parent: Frame | undefined, parentKey: strin"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "hild) ? {} : child); /** * Projects `root` under every tail that reached it. * * A tail is what remains of one field spec's segments after c"
+          "snippet": "const starOneView = (child: unknown): unknown => (isPlainObject(child) ? {} : child); /** * Projects `root` under every tail that reached it"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "donlyArray<ReadonlyArray<string>>, ): unknown => { if (grantsWhole(rootTails)) return root; let result: unknown = OMIT; const stack: Array<F"
+          "snippet": "const projectAt = ( root: Record<string, unknown>, rootTails: ReadonlyArray<ReadonlyArray<string>>, ): unknown => { if (grantsWhole(rootTail"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "onlyArray<string>, ): Record<string, unknown> => { const result = projectAt(data, specs.map(parseFieldPath)); return isPlainObject(result) ?"
+          "snippet": "export const project = ( data: Record<string, unknown>, specs: ReadonlyArray<string>, ): Record<string, unknown> => { const result = project"
         }
       ]
     },
@@ -968,7 +958,7 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "rdHealthCheck = Effect.fn(\"qadi.guardHealthCheck\")(function* ( canaryPolicy: Policy, options?: EvaluateOptions, ) { const checkedAt = yield*"
+          "snippet": "export const createGuardHealthCheck = Effect.fn(\"qadi.guardHealthCheck\")(function* ( canaryPolicy: Policy, options?: EvaluateOptions, ) { co"
         }
       ]
     },
@@ -982,32 +972,32 @@
         {
           "name": "HydrationDropReason",
           "code": "E011",
-          "snippet": "export const hydrationDropReasons: ReadonlyArray<HydrationDropReason> = [ \"ForeignSubject\", \"PayloadSubjectMismatch\", \"UnregisteredAtom"
+          "snippet": "export type HydrationDropReason = DehydrationDropReason | ClientHydrationDropReason; /** Every reason, as values — so a reader need not rest"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tionDehydratedTotal = Metric.counter(\"qadi_hydration_dehydrated_total\", { description: \"Decisions projected into a payload by dehydrateDecis"
+          "snippet": "export const hydrationDehydratedTotal = Metric.counter(\"qadi_hydration_dehydrated_total\", { description: \"Decisions projected into a payload"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tionSeededTotal = Metric.counter(\"qadi_hydration_seeded_total\", { description: \"Decisions seeded into an atom set by hydrateDecisions.\", });"
+          "snippet": "export const hydrationSeededTotal = Metric.counter(\"qadi_hydration_seeded_total\", { description: \"Decisions seeded into an atom set by hydra"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "DroppedTotal = Metric.frequency(\"qadi_hydration_dropped_total\", { description: \"Decisions a payload discarded rather than trusted, by reason"
+          "snippet": "export const hydrationDroppedTotal = Metric.frequency(\"qadi_hydration_dropped_total\", { description: \"Decisions a payload discarded rather t"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "checksTotal = Metric.counter(\"qadi_hydration_rechecks_total\", { description: \"Seeded questions this client has re-answered for itself.\", });"
+          "snippet": "export const hydrationRechecksTotal = Metric.counter(\"qadi_hydration_rechecks_total\", { description: \"Seeded questions this client has re-an"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "smatchesTotal = Metric.counter(\"qadi_hydration_mismatches_total\", { description: \"Re-checks whose verdict disagreed with the server's seed.\""
+          "snippet": "export const hydrationMismatchesTotal = Metric.counter(\"qadi_hydration_mismatches_total\", { description: \"Re-checks whose verdict disagreed "
         }
       ]
     },
@@ -1021,11 +1011,16 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type SubjectId = string & Brand.Brand<typeof SUBJECT_ID_TAG>; export const makeSubjectId = Brand.nominal<SubjectId>(); export const S"
+          "snippet": "export const SUBJECT_ID_TAG = \"SubjectId\" as const; export type SubjectId = string & Brand.Brand<typeof SUBJECT_ID_TAG>; export const makeSu"
         },
         {
           "name": "SubjectId",
           "code": "E012",
+          "snippet": "export type SubjectId = string & Brand.Brand<typeof SUBJECT_ID_TAG>; export const makeSubjectId = Brand.nominal<SubjectId>(); export const S"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043",
           "snippet": "export const makeSubjectId = Brand.nominal<SubjectId>(); export const SubjectIdSchema = Schema.String.pipe( Schema.fromBrand(SUBJECT_ID_TAG,"
         },
         {
@@ -1034,24 +1029,19 @@
           "snippet": "export const SubjectIdSchema = Schema.String.pipe( Schema.fromBrand(SUBJECT_ID_TAG, makeSubjectId), ); export type ResourceId = string & Bra"
         },
         {
-          "name": "VariableStatement",
-          "code": "E043",
+          "name": "ResourceId",
+          "code": "E012",
           "snippet": "export type ResourceId = string & Brand.Brand<\"ResourceId\">; export const makeResourceId = Brand.nominal<ResourceId>(); export const Resourc"
         },
         {
-          "name": "ResourceId",
-          "code": "E012",
+          "name": "VariableStatement",
+          "code": "E043",
           "snippet": "export const makeResourceId = Brand.nominal<ResourceId>(); export const ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\""
         },
         {
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\", makeResourceId), );"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "ResourceIdSchema = Schema.String.pipe( Schema.fromBrand(\"ResourceId\", makeResourceId), );"
         }
       ]
     },
@@ -1065,22 +1055,22 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "t SubjectRef = Schema.TaggedStruct(\"SubjectRef\", { path: Schema.String }); const SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {}); con"
+          "snippet": "const SubjectRef = Schema.TaggedStruct(\"SubjectRef\", { path: Schema.String }); const SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {});"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "t SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {}); const ResourceRef = Schema.TaggedStruct(\"ResourceRef\", { path: Schema.String }); c"
+          "snippet": "const SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {}); const ResourceRef = Schema.TaggedStruct(\"ResourceRef\", { path: Schema.String }"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdR"
+          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, Subjec"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); export"
+          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); ex"
         },
         {
           "name": "VariableStatement",
@@ -1090,82 +1080,82 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type ValueRef = typeof ValueRef.Type; /** * References a field of the subject's **attributes** by dot-path. * * Identity is not reach"
+          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); export type ValueRef = typeof Value"
         },
         {
           "name": "ValueRef",
           "code": "E012",
-          "snippet": "rt type ValueRef = typeof ValueRef.Type; /** * References a field of the subject's **attributes** by dot-path. * * Identity is not reachable"
+          "snippet": "export type ValueRef = typeof ValueRef.Type; /** * References a field of the subject's **attributes** by dot-path. * * Identity is not reach"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export type Matcher ="
+          "snippet": "export const literal = (value: unknown): ValueRef => ({ _tag: \"LiteralRef\", value }); // ---------------------------------------------------"
         },
         {
           "name": "Matcher",
           "code": "E011",
-          "snippet": "ype Matcher = | { readonly _tag: \"Eq\"; readonly ref: ValueRef } | { readonly _tag: \"Neq\"; readonly ref: ValueRef } | { readonly _tag: \"Domin"
+          "snippet": "export type Matcher = | { readonly _tag: \"Eq\"; readonly ref: ValueRef } | { readonly _tag: \"Neq\"; readonly ref: ValueRef } | { readonly _tag"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tcherRef = Schema.suspend((): Schema.Codec<Matcher> => Matcher); const Eq = Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq = Schema"
+          "snippet": "const MatcherRef = Schema.suspend((): Schema.Codec<Matcher> => Matcher); const Eq = Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "= Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema.TaggedSt"
+          "snippet": "const Eq = Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "q = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In = Schema."
+          "snippet": "const Neq = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In ="
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "minates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In = Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Unknown) }"
+          "snippet": "const Dominates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In = Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Un"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "= Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Unknown) }); const Exists = Schema.TaggedStruct(\"Exists\", {}); // `Schema.Finite`,"
+          "snippet": "const In = Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Unknown) }); const Exists = Schema.TaggedStruct(\"Exists\", {}); // `Schema"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ists = Schema.TaggedStruct(\"Exists\", {}); // `Schema.Finite`, not `Schema.Number`: a decoded policy is untrusted JSON // (§7, ADR-QD-002), a"
+          "snippet": "const Exists = Schema.TaggedStruct(\"Exists\", {}); // `Schema.Finite`, not `Schema.Number`: a decoded policy is untrusted JSON // (§7, ADR-QD"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Schema.TaggedStruct(\"Gte\", { value: Schema.Finite }); const Lt = Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Contains = Schem"
+          "snippet": "const Gte = Schema.TaggedStruct(\"Gte\", { value: Schema.Finite }); const Lt = Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Cont"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Contains = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown }); const Fiel"
+          "snippet": "const Lt = Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Contains = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown });"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ins = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown }); const FieldMatch = Schema.TaggedStruct(\"FieldMatch\", { field: Schema.Strin"
+          "snippet": "const Contains = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown }); const FieldMatch = Schema.TaggedStruct(\"FieldMatch\", { field: S"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Match = Schema.TaggedStruct(\"FieldMatch\", { field: Schema.String, matcher: MatcherRef, }); const SomeMatch = Schema.TaggedStruct(\"SomeMatch\""
+          "snippet": "const FieldMatch = Schema.TaggedStruct(\"FieldMatch\", { field: Schema.String, matcher: MatcherRef, }); const SomeMatch = Schema.TaggedStruct("
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union(["
+          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, FieldMatch,"
+          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, F"
         },
         {
           "name": "VariableStatement",
@@ -1175,67 +1165,67 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "t Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, FieldMatch, SomeMatch, EveryMatch, Size"
+          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, FieldMatch, SomeMatch, Eve"
         },
         {
           "name": "VariableStatement",
           "code": "E014",
-          "snippet": "donlyArray<unknown>): Matcher => ({ _tag: \"In\", values }); /** * Attribute is present and not null. * * `exists()` is this DSL's purpose-bui"
+          "snippet": "export const inArray = (values: ReadonlyArray<unknown>): Matcher => ({ _tag: \"In\", values }); /** * Attribute is present and not null. * * `"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export const fieldMatch = (field: string, matcher: Matcher): Matcher => ({ _tag: \"FieldMatch\", field, matcher, }); /** At least one element "
+          "snippet": "export const contains = (value: unknown): Matcher => ({ _tag: \"Contains\", value }); /** Applies a matcher to a nested field of an object att"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "unknown> => typeof v === \"object\" && v !== null; /** * Reads a dot-path out of a value, returning undefined at any missing step. * * `Object"
+          "snippet": "const isObject = (v: unknown): v is Record<string, unknown> => typeof v === \"object\" && v !== null; /** * Reads a dot-path out of a value, r"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "nknown => { if (path === \"\") return input; let current: unknown = input; let start = 0; const length = path.length; for (;;) { const dot = p"
+          "snippet": "export const getByPath = (input: unknown, path: string): unknown => { if (path === \"\") return input; let current: unknown = input; let start"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "if (Array.isArray(value)) return value.length; if (typeof value === \"string\") return value.length; return undefined; }; const containsValue "
+          "snippet": "const lengthOf = (value: unknown): number | undefined => { if (Array.isArray(value)) return value.length; if (typeof value === \"string\") ret"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export interface MatcherContext { /** The subject's attributes. Its identity is `subjectId`, kept separate. */ readonly subject: Readonly<Re"
+          "snippet": "export interface MatcherContext { /** The subject's attributes. Its identity is `subjectId`, kept separate. */ readonly subject:"
         },
         {
           "name": "MatcherContext",
           "code": "E012",
-          "snippet": "ibutes. Its identity is `subjectId`, kept separate. */ readonly subject: Readonly<Record<string, unknown>>; readonly subjectId: SubjectId; r"
+          "snippet": "export interface MatcherContext { /** The subject's attributes. Its identity is `subjectId`, kept separate. */ readonly subject: Readonly<Re"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "switch (ref._tag) { case \"SubjectRef\": return getByPath(context.subject, ref.path); case \"SubjectIdRef\": return context.subjectId; case \"Res"
+          "snippet": "const resolveRef = (ref: ValueRef, context: MatcherContext): unknown => { switch (ref._tag) { case \"SubjectRef\": return getByPath(context.su"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": ") => { const walk: (self: Matcher) => boolean = Match.type<Matcher>().pipe( Match.tagsExhaustive({ Eq: (m) => m.ref._tag === leafTag, Neq: ("
+          "snippet": "const referencesRef = (leafTag: \"ActionRef\" | \"ResourceRef\"): ((self: Matcher) => boolean) => { const walk: (self: Matcher) => boolean = Mat"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "* True when a matcher reads the resource anywhere within it. * * Asked by the predicate translator rather than the evaluator, and for the * "
+          "snippet": "export const referencesAction: (self: Matcher) => boolean = referencesRef(\"ActionRef\"); /** * True when a matcher reads the resource anywher"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const evaluateMatcher = ( self: Matcher, value: unknown, context: Matche"
+          "snippet": "export const referencesResource: (self: Matcher) => boolean = referencesRef(\"ResourceRef\"); /** * Evaluates a matcher against a value. * * P"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "): boolean => { // Budgeted switch #4 of 4 (AGENTS.md §5a, SWITCH_BUDGET in // scripts/check-house-style.mjs) — a per-node dispatch, so `Mat"
+          "snippet": "export const evaluateMatcher = ( self: Matcher, value: unknown, context: MatcherContext, ): boolean => { // Budgeted switch #4 of 4 (AGENTS."
         }
       ]
     },
@@ -1249,27 +1239,27 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type Obligation = typeof Obligation.Type; export interface ObligationOptions { /** Defaults to `false`. An advisory obligation never "
+          "snippet": "export const Obligation = Schema.Struct({ /** Names the duty. Not an identity: two duties may share one id. */ id: Schema.String, /** Whatev"
         },
         {
           "name": "Obligation",
           "code": "E012",
-          "snippet": "export interface ObligationOptions { /** Defaults to `false`. An advisory obligation never blocks enforcement. */ readonly advisory?: boolea"
+          "snippet": "export type Obligation = typeof Obligation.Type; export interface ObligationOptions { /** Defaults to `false`. An advisory obligation never "
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "const obligation = ( id: string, attributes: Readonly<Record<string, unknown>> = {}, options?: ObligationOptions, ): Obligation => ({ id, at"
+          "snippet": "export const obligation = ( id: string, attributes: Readonly<Record<string, unknown>> = {}, options?: ObligationOptions, ): Obligation => ({"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "export const bindingObligations = ( self: ReadonlyArray<Obligation>, ): ReadonlyArray<Obligation> => self.filter((o) => !o.advisory"
+          "snippet": "export const unionObligations = ( a: ReadonlyArray<Obligation>, b: ReadonlyArray<Obligation>, ): ReadonlyArray<Obligation> => { if (a.length"
         },
         {
           "name": "VariableStatement",
           "code": "E025",
-          "snippet": "bindingObligations = ( self: ReadonlyArray<Obligation>, ): ReadonlyArray<Obligation> => self.filter((o) => !o.advisory);"
+          "snippet": "export const bindingObligations = ( self: ReadonlyArray<Obligation>, ): ReadonlyArray<Obligation> => self.filter((o) => !o.advisory);"
         }
       ]
     },
@@ -1283,22 +1273,27 @@
         {
           "name": "PermissionKey",
           "code": "E012",
-          "snippet": "export interface Permission< TResource extends string = string, TAction extends string = string, > { readonly resource: TResource; readonly "
+          "snippet": "export type PermissionKey< TResource extends string = string, TAction extends string = string, > = `${TResource}:${TAction}`; export interfa"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const isValidSegment = (value: string): boolean => SEGMENT_PATTERN.test(value); /** * A string literal type containing `:`, rejecte"
+          "snippet": "export const SEGMENT_PATTERN = /^[^:]+$/; /** True when a segment is usable as half of a permission key. */ export const isValidSegment = (v"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "onst isValidSegment = (value: string): boolean => SEGMENT_PATTERN.test(value); /** * A string literal type containing `:`, rejected to `neve"
+          "snippet": "export const isValidSegment = (value: string): boolean => SEGMENT_PATTERN.test(value); /** * A string literal type containing `:`, rejected "
         },
         {
           "name": "NoColon",
           "code": "E012",
-          "snippet": "on<S extends string> = S extends `${string}:${string}` ? never : S; /** * Builds a permission token, preserving literal types. * * Total by "
+          "snippet": "type NoColon<S extends string> = S extends `${string}:${string}` ? never : S; /** * Builds a permission token, preserving literal types. * *"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012",
+          "snippet": "export const permission = <const TResource extends string, const TAction extends string>( resource: NoColon<TResource>, action: NoColon<TAct"
         },
         {
           "name": "VariableStatement",
@@ -1306,44 +1301,39 @@
           "snippet": "export const permissionKey = <TResource extends string, TAction extends string>( self: Permission<TResource, TAction>, ): PermissionKey<TRes"
         },
         {
-          "name": "VariableStatement",
-          "code": "E012",
-          "snippet": "export type PermissionGroup<TResource extends string, TActions extends ReadonlyArray<string>> = { readonly [K in TActions[number]]:"
-        },
-        {
           "name": "PermissionGroup",
           "code": "E012",
-          "snippet": "issionGroup<TResource extends string, TActions extends ReadonlyArray<string>> = { readonly [K in TActions[number]]: Permission<TResource, K>"
+          "snippet": "export type PermissionGroup<TResource extends string, TActions extends ReadonlyArray<string>> = { readonly [K in TActions[number]]: Permissi"
         },
         {
           "name": "createPermissionGroup",
           "code": "E044",
-          "snippet": "export function createPermissionGroup( resource: string, actions: ReadonlyArray<string>, ): Record<string, Permission<string, string>> { // "
+          "snippet": "export function createPermissionGroup< const TResource extends string, const TActions extends ReadonlyArray<string>, >(resource: TResource, "
         },
         {
           "name": "createPermissionGroup",
           "code": "E012",
-          "snippet": "ePermissionGroup( resource: string, actions: ReadonlyArray<string>, ): Record<string, Permission<string, string>> { // `Record.fromIterableW"
+          "snippet": "export function createPermissionGroup( resource: string, actions: ReadonlyArray<string>, ): Record<string, Permission<string, string>> { // "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type InferResource<P extends Permission> = P extends Permission<infer R, string> ? R : never; /** Infers the action segment of a perm"
+          "snippet": "export const PermissionSchema = Schema.Struct({ resource: Schema.String.check(Schema.isPattern(SEGMENT_PATTERN)), action: Schema.String.chec"
         },
         {
           "name": "InferResource",
           "code": "E012",
-          "snippet": "export type InferAction<P extends Permission> = P extends Permission<string, infer A> ? A : never; /** Infers the formatted key of a permiss"
+          "snippet": "export type InferResource<P extends Permission> = P extends Permission<infer R, string> ? R : never; /** Infers the action segment of a perm"
         },
         {
           "name": "InferAction",
           "code": "E012",
-          "snippet": "export type InferKey<P extends Permission> = P extends Permission<infer R, infer A> ? PermissionKey<R, A> : never;"
+          "snippet": "export type InferAction<P extends Permission> = P extends Permission<string, infer A> ? A : never; /** Infers the formatted key of a permiss"
         },
         {
           "name": "InferKey",
           "code": "E012",
-          "snippet": "tends Permission> = P extends Permission<infer R, infer A> ? PermissionKey<R, A> : never;"
+          "snippet": "export type InferKey<P extends Permission> = P extends Permission<infer R, infer A> ? PermissionKey<R, A> : never;"
         }
       ]
     },
@@ -1357,42 +1347,42 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type FieldStrategy = typeof FieldStrategy.Type; /** * Which past events a history policy asks about. * * - `Resource` — this subject,"
+          "snippet": "export const FieldStrategy = Schema.Literals([\"Intersection\", \"Union\", \"First\"]); export type FieldStrategy = typeof FieldStrategy.Type; /**"
         },
         {
           "name": "FieldStrategy",
           "code": "E012",
-          "snippet": "dStrategy = typeof FieldStrategy.Type; /** * Which past events a history policy asks about. * * - `Resource` — this subject, this event, *th"
+          "snippet": "export type FieldStrategy = typeof FieldStrategy.Type; /** * Which past events a history policy asks about. * * - `Resource` — this subject,"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type HistoryScope = typeof HistoryScope.Type; // --------------------------------------------------------------------------- // Rule "
+          "snippet": "export const HistoryScope = Schema.Literals([\"Resource\", \"Any\"]); export type HistoryScope = typeof HistoryScope.Type; // ------------------"
         },
         {
           "name": "HistoryScope",
           "code": "E012",
-          "snippet": "cope = typeof HistoryScope.Type; // --------------------------------------------------------------------------- // Rule lists // -----------"
+          "snippet": "export type HistoryScope = typeof HistoryScope.Type; // --------------------------------------------------------------------------- // Rule "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type Combining = typeof Combining.Type; /** What it means for a rule to apply. */ export const RuleEffect = Schema.Literals([\"Permit\""
+          "snippet": "export const Combining = Schema.Literals([ \"FirstApplicable\", \"DenyOverrides\", \"PermitOverrides\", ]); export type Combining = typeof Combini"
         },
         {
           "name": "Combining",
           "code": "E012",
-          "snippet": "export const RuleEffect = Schema.Literals([\"Permit\", \"Deny\"]); export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule tabl"
+          "snippet": "export type Combining = typeof Combining.Type; /** What it means for a rule to apply. */ export const RuleEffect = Schema.Literals([\"Permit\""
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule table. * * The `condition` is evaluated for **applicability**, not "
+          "snippet": "export const RuleEffect = Schema.Literals([\"Permit\", \"Deny\"]); export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule tabl"
         },
         {
           "name": "RuleEffect",
           "code": "E012",
-          "snippet": "ypeof RuleEffect.Type; /** * One row of a rule table. * * The `condition` is evaluated for **applicability**, not outcome: allowing * means "
+          "snippet": "export type RuleEffect = typeof RuleEffect.Type; /** * One row of a rule table. * * The `condition` is evaluated for **applicability**, not "
         },
         {
           "name": "VariableStatement",
@@ -1402,177 +1392,182 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionNam"
+          "snippet": "export const RoleName = segmentBrand(\"RoleName\"); export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"Actio"
         },
         {
           "name": "RoleName",
           "code": "E012",
-          "snippet": "export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand"
+          "snippet": "export type RoleName = typeof RoleName.Type; export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionNam"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventNam"
+          "snippet": "export const ActionName = segmentBrand(\"ActionName\"); export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand"
         },
         {
           "name": "ActionName",
           "code": "E012",
-          "snippet": "export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventName.Type; export const RelationName = segmentBrand("
+          "snippet": "export type ActionName = typeof ActionName.Type; export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventNam"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type EventName = typeof EventName.Type; export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof R"
+          "snippet": "export const EventName = segmentBrand(\"EventName\"); export type EventName = typeof EventName.Type; export const RelationName = segmentBrand("
         },
         {
           "name": "EventName",
           "code": "E012",
-          "snippet": "export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof RelationName.Type; export const LabelName = segm"
+          "snippet": "export type EventName = typeof EventName.Type; export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof R"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type RelationName = typeof RelationName.Type; export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof Labe"
+          "snippet": "export const RelationName = segmentBrand(\"RelationName\"); export type RelationName = typeof RelationName.Type; export const LabelName = segm"
         },
         {
           "name": "RelationName",
           "code": "E012",
-          "snippet": "export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor f"
+          "snippet": "export type RelationName = typeof RelationName.Type; export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof Labe"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor for `RoleName` — exported, unlike its * four siblings"
+          "snippet": "export const LabelName = segmentBrand(\"LabelName\"); export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor f"
         },
         {
           "name": "LabelName",
           "code": "E012",
-          "snippet": ".Type; /** * Total, non-validating constructor for `RoleName` — exported, unlike its * four siblings below, because `AuthSubject.ts` needs t"
+          "snippet": "export type LabelName = typeof LabelName.Type; /** * Total, non-validating constructor for `RoleName` — exported, unlike its * four siblings"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "me>(); const makeActionName = Brand.nominal<ActionName>(); const makeEventName = Brand.nominal<EventName>(); const makeRelationName = Brand."
+          "snippet": "export const makeRoleName = Brand.nominal<RoleName>(); const makeActionName = Brand.nominal<ActionName>(); const makeEventName = Brand.nomin"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "(); const makeEventName = Brand.nominal<EventName>(); const makeRelationName = Brand.nominal<RelationName>(); const makeLabelName = Brand.no"
+          "snippet": "const makeActionName = Brand.nominal<ActionName>(); const makeEventName = Brand.nominal<EventName>(); const makeRelationName = Brand.nominal"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "; const makeRelationName = Brand.nominal<RelationName>(); const makeLabelName = Brand.nominal<LabelName>(); // -----------------------------"
+          "snippet": "const makeEventName = Brand.nominal<EventName>(); const makeRelationName = Brand.nominal<RelationName>(); const makeLabelName = Brand.nomina"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type Polic"
+          "snippet": "const makeRelationName = Brand.nominal<RelationName>(); const makeLabelName = Brand.nominal<LabelName>(); // -------------------------------"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type Policy = | { readonly _tag: \"HasPermission\";"
+          "snippet": "export type Policy"
         },
         {
           "name": "Policy",
           "code": "E011",
-          "snippet": "export interface RuleEncoded { readonly condition: PolicyEncoded; readonly effect: Rul"
+          "snippet": "export type Policy = | { readonly _tag: \"HasPermission\"; readonly permission: Permission; readonly fields?: ReadonlyArray<string> | undefi"
         },
         {
           "name": "PolicyEncoded",
           "code": "E011",
-          "snippet": "g: \"HasPermission\"; readonly permission: Permission; readonly fields?: ReadonlyArray<string> | undefined; } | { readonly _tag: \"HasRole\"; re"
+          "snippet": "export type PolicyEncoded = | { readonly _tag: \"HasPermission\"; readonly permission: Permission; readonly fields?: ReadonlyArray<string> | u"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "licy, PolicyEncoded> => Policy); const Fields = Schema.optional(Schema.Array(Schema.String)); const HasPermission = Schema.TaggedStruct(\"Has"
+          "snippet": "const PolicyRef = Schema.suspend((): Schema.Codec<Policy, PolicyEncoded> => Policy); const Fields = Schema.optional(Schema.Array(Schema.Stri"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tring)); const HasPermission = Schema.TaggedStruct(\"HasPermission\", { permission: PermissionSchema, fields: Fields, }); const HasRole = Sche"
+          "snippet": "const Fields = Schema.optional(Schema.Array(Schema.String)); const HasPermission = Schema.TaggedStruct(\"HasPermission\", { permission: Permis"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "sion\", { permission: PermissionSchema, fields: Fields, }); const HasRole = Schema.TaggedStruct(\"HasRole\", { role: RoleName, fields: Fields }"
+          "snippet": "const HasPermission = Schema.TaggedStruct(\"HasPermission\", { permission: PermissionSchema, fields: Fields, }); const HasRole = Schema.Tagged"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "e: RoleName, fields: Fields }); const HasAttribute = Schema.TaggedStruct(\"HasAttribute\", { attribute: Schema.String, matcher: Matcher, field"
+          "snippet": "const HasRole = Schema.TaggedStruct(\"HasRole\", { role: RoleName, fields: Fields }); const HasAttribute = Schema.TaggedStruct(\"HasAttribute\","
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "te\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); const HasResourceAttribute = Schema.TaggedStruct(\"HasResourceAttribut"
+          "snippet": "const HasAttribute = Schema.TaggedStruct(\"HasAttribute\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); const HasResource"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "sResourceAttribute\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); /** * `HasRelationship.depth`'s wire type: a non-nega"
+          "snippet": "const HasResourceAttribute = Schema.TaggedStruct(\"HasResourceAttribute\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); /"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "een({ minimum: 0, maximum: DEFAULT_MAX_DEPTH }), ); const HasRelationship = Schema.TaggedStruct(\"HasRelationship\", { relation: RelationName,"
+          "snippet": "const RelationshipDepth = Schema.Int.check( Schema.isBetween({ minimum: 0, maximum: DEFAULT_MAX_DEPTH }), ); const HasRelationship = Schema."
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "p\", { relation: RelationName, depth: Schema.optional(RelationshipDepth), fields: Fields, }); const HasAction = Schema.TaggedStruct(\"HasActio"
+          "snippet": "const HasRelationship = Schema.TaggedStruct(\"HasRelationship\", { relation: RelationName, depth: Schema.optional(RelationshipDepth), fields: "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "on: ActionName, fields: Fields, }); const HasActed = Schema.TaggedStruct(\"HasActed\", { event: EventName, scope: HistoryScope, fields: Fields"
+          "snippet": "const HasAction = Schema.TaggedStruct(\"HasAction\", { action: ActionName, fields: Fields, }); const HasActed = Schema.TaggedStruct(\"HasActed\""
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "EventName, scope: HistoryScope, fields: Fields, }); const HasNotActed = Schema.TaggedStruct(\"HasNotActed\", { event: EventName, scope: Histor"
+          "snippet": "const HasActed = Schema.TaggedStruct(\"HasActed\", { event: EventName, scope: HistoryScope, fields: Fields, }); const HasNotActed = Schema.Tag"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "event: EventName, scope: HistoryScope, fields: Fields, }); /** * A named, externally-registered predicate — the escape hatch for logic the *"
+          "snippet": "const HasNotActed = Schema.TaggedStruct(\"HasNotActed\", { event: EventName, scope: HistoryScope, fields: Fields, }); /** * A named, externall"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Schema.String, params: Schema.optional(Schema.Unknown), fields: Fields, }); /** * The subject has an on-file signature matching `meaning` (a"
+          "snippet": "const HasCustom = Schema.TaggedStruct(\"HasCustom\", { name: Schema.String, params: Schema.optional(Schema.Unknown), fields: Fields, }); /** *"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "g: Schema.String, signerRole: Schema.optional(Schema.String), scope: HistoryScope, fields: Fields, }); const AllOf = Schema.TaggedStruct(\"Al"
+          "snippet": "const HasSignature = Schema.TaggedStruct(\"HasSignature\", { meaning: Schema.String, signerRole: Schema.optional(Schema.String), scope: Histor"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ay(PolicyRef), fieldStrategy: FieldStrategy, }); const AnyOf = Schema.TaggedStruct(\"AnyOf\", { policies: Schema.Array(PolicyRef), fieldStrate"
+          "snippet": "const AllOf = Schema.TaggedStruct(\"AllOf\", { policies: Schema.Array(PolicyRef), fieldStrategy: FieldStrategy, }); const AnyOf = Schema.Tagge"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ay(PolicyRef), fieldStrategy: FieldStrategy, }); /** Untagged: a rule is a row of a table, not a member of the policy union. */ const RuleSt"
+          "snippet": "const AnyOf = Schema.TaggedStruct(\"AnyOf\", { policies: Schema.Array(PolicyRef), fieldStrategy: FieldStrategy, }); /** Untagged: a rule is a "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": ": RuleEffect, }); const Rules = Schema.TaggedStruct(\"Rules\", { rules: Schema.Array(RuleStruct), combining: Combining, }); const Not = Schema"
+          "snippet": "const RuleStruct = Schema.Struct({ condition: PolicyRef, effect: RuleEffect, }); const Rules = Schema.TaggedStruct(\"Rules\", { rules: Schema."
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "RuleStruct), combining: Combining, }); const Not = Schema.TaggedStruct(\"Not\", { policy: PolicyRef }); const Obliged = Schema.TaggedStruct(\"O"
+          "snippet": "const Rules = Schema.TaggedStruct(\"Rules\", { rules: Schema.Array(RuleStruct), combining: Combining, }); const Not = Schema.TaggedStruct(\"Not"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Uni"
+          "snippet": "const Not = Schema.TaggedStruct(\"Not\", { policy: PolicyRef }); const Obliged = Schema.TaggedStruct(\"Obliged\", { obligation: Obligation, poli"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043",
+          "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Union([ HasPermission, HasRole,"
         },
         {
           "name": "VariableStatement",
@@ -1583,16 +1578,11 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Union([ HasPermission, HasRole, HasAttribute, HasResourceAttribute, HasRel"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export interface FieldOptions { /** Restricts the fields visible when this policy allows."
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "export const hasPermission = ( permission: Permission, options?: FieldOptions, ): Policy => ({ _t"
+          "snippet": "export const hasPermission = ("
         },
         {
           "name": "VariableStatement",
@@ -1602,72 +1592,72 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "ions & { readonly depth?: number }, ): Policy => ({ _tag: \"HasRelationship\", relation: makeRelationName(relation), ...depthKey(options?.dept"
+          "snippet": "export const hasRelationship = ( relation: string, options?: FieldOptions & { readonly depth?: number }, ): Policy => ({ _tag: \"HasRelations"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export interface SignatureOptions extends FieldOptions { /** Defaults to `\"Resource\"`. */ readonly scope?: HistoryScope; readonly signerRole"
+          "snippet": "export const hasCustom = ( name: string, params?: unknown, options?: FieldOptions, ): Policy => ({ _tag: \"HasCustom\", name, ...(params === u"
         },
         {
           "name": "VariableStatement",
           "code": "E011",
-          "snippet": "reOptions, ): Policy => ({ _tag: \"HasSignature\", meaning, scope: options?.scope ?? \"Resource\", ...(options?.signerRole === undefined ? {} : "
+          "snippet": "export const hasSignature = ( meaning: string | SignatureMeaning, options?: SignatureOptions, ): Policy => ({ _tag: \"HasSignature\", meaning,"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": ", ): Policy => ({ _tag: \"Rules\", rules, combining: options?.combining ?? \"FirstApplicable\", }); /** * Inverts a decision. Carries no field v"
+          "snippet": "export const rules = ( rules: ReadonlyArray<Rule>, options?: { readonly combining?: Combining }, ): Policy => ({ _tag: \"Rules\", rules, combi"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Encode does not re-run the checks decode enforces: `Schema`'s checks (the * `SEGMENT_PATTERN` pattern behind `segmentBrand`, the `HasRelatio"
+          "snippet": "export const PolicyFromJson = Schema.fromJsonString(Policy); /** * Encodes a policy to a JSON string. * * Encode does not re-run the checks "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "fromJsonValue} nested deeper * than {@link MAX_DECODE_DEPTH}. Distinct from `Errors.ts`'s `PolicyTooDeep` * (which bounds a *decoded* policy"
+          "snippet": "export const toJson = Schema.encodeEffect(PolicyFromJson); /** * The raw JSON handed to {@link fromJson}/{@link fromJsonValue} nested deeper"
         },
         {
           "name": "PolicyDecodeTooDeep",
           "code": "E044",
-          "snippet": "> {} /** * A generous structural ceiling on the raw JSON a policy decodes from, * checked before `Schema.decodeUnknownEffect` ever recurses "
+          "snippet": "export class PolicyDecodeTooDeep extends Data.TaggedError(\"PolicyDecodeTooDeep\")<{ readonly maxDepth: number; }> {} /** * A generous structu"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "t below. * * `onExcessProperty: \"error\"` is the deliberate stance (ADR-QD-002's trust- * boundary framing): a `Policy` is persisted and re-p"
+          "snippet": "export const MAX_DECODE_DEPTH = DEFAULT_MAX_DEPTH * 4; /** * Untrusted-input decode options, shared by every entry point below. * * `onExces"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "JSON string. * * Parses with the platform's own `JSON.parse` first — which, unlike * `Schema`'s decoder, does not blow the stack on extreme "
+          "snippet": "const decodePolicyUnknown = Schema.decodeUnknownEffect(Policy, UNTRUSTED_DECODE_OPTIONS); /** * Decodes a policy from an untrusted JSON stri"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "export const toJsonValue = Schema.encodeEffect(Policy); /** * Decodes a policy from an untrusted plain JSON value. * * See {@link f"
+          "snippet": "export const fromJson = ( json: string, ): Effect.Effect<Policy, PolicyDecodeTooDeep | Schema.SchemaError> => Effect.suspend((): Effect.Effe"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const fromJsonValue = ("
+          "snippet": "export const toJsonValue = Schema.encodeEffect(Policy); /** * Decodes a policy from an untrusted plain JSON value. * * See {@link fromJson} "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "MAX_DECODE_DEPTH) ? Effect.fail(new PolicyDecodeTooDeep({ maxDepth: MAX_DECODE_DEPTH })) : decodePolicyUnknown(value); // ------------------"
+          "snippet": "export const fromJsonValue = ( value: unknown, ): Effect.Effect<Policy, PolicyDecodeTooDeep | Schema.SchemaError> => exceedsJsonDepth(value,"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "HasRole: () => [], HasAttribute: () => [], HasResourceAttribute: () => [], HasRelationship: () => [], HasAction: () => [], HasActed: () => ["
+          "snippet": "export const childrenOf: (self: Policy) => ReadonlyArray<Policy> = Match.type<Policy>().pipe( Match.tagsExhaustive({ HasPermission: () => []"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "xpanded: boolean }> = [ { node: self, expanded: false }, ]; while (stack.length > 0) { const frame = stack.pop(); if (frame === undefined) b"
+          "snippet": "export const policyDepth = (self: Policy): number => { const depths = new Map<Policy, number>(); const stack: Array<{ readonly node: Policy;"
         }
       ]
     },
@@ -1681,32 +1671,32 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": ": ReadonlyArray<PortName> = Record.keys(PORT_NAMES_BY_NAME); /** * Every call the evaluator made into a port, by which port. * * Scoped to `"
+          "snippet": "const PORT_NAMES: ReadonlyArray<PortName> = Record.keys(PORT_NAMES_BY_NAME); /** * Every call the evaluator made into a port, by which port."
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "allsTotal = Metric.frequency(\"qadi_port_calls_total\", { description: \"Calls the evaluator made into a resolver or history port, by port. \" +"
+          "snippet": "export const portCallsTotal = Metric.frequency(\"qadi_port_calls_total\", { description: \"Calls the evaluator made into a resolver or history "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "S: ReadonlyArray<RetryingPortName> = Record.keys( RETRYING_PORT_NAMES_BY_NAME, ); /** * Failed attempts inside a retrying wrapper, by port. "
+          "snippet": "const RETRYING_PORT_NAMES: ReadonlyArray<RetryingPortName> = Record.keys( RETRYING_PORT_NAMES_BY_NAME, ); /** * Failed attempts inside a ret"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tal = Metric.frequency(\"qadi_port_retries_total\", { description: \"Failed port attempts inside a retrying wrapper, by port.\", preregisteredWo"
+          "snippet": "export const portRetriesTotal = Metric.frequency(\"qadi_port_retries_total\", { description: \"Failed port attempts inside a retrying wrapper, "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "eadonlyArray<TimingOutPortName> = Record.keys( TIMING_OUT_PORT_NAMES_BY_NAME, ); /** * Calls inside a timing-out wrapper that hit the deadli"
+          "snippet": "const TIMING_OUT_PORT_NAMES: ReadonlyArray<TimingOutPortName> = Record.keys( TIMING_OUT_PORT_NAMES_BY_NAME, ); /** * Calls inside a timing-o"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "Metric.frequency(\"qadi_port_timeouts_total\", { description: \"Port calls that hit their deadline inside a timing-out wrapper, by port.\", prer"
+          "snippet": "export const portTimeoutsTotal = Metric.frequency(\"qadi_port_timeouts_total\", { description: \"Port calls that hit their deadline inside a ti"
         }
       ]
     },
@@ -1720,32 +1710,32 @@
         {
           "name": "Predicate",
           "code": "E011",
-          "snippet": "rt type Predicate = | { readonly _tag: \"True\" } | { readonly _tag: \"False\" } | { readonly _tag: \"Compare\"; readonly column: string; readonly"
+          "snippet": "export type Predicate = | { readonly _tag: \"True\" } | { readonly _tag: \"False\" } | { readonly _tag: \"Compare\"; readonly column: string; r"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "t and = (predicates: ReadonlyArray<Predicate>): Predicate => { const kept: Array<Predicate> = []; for (const p of predicates) { if (p._tag ="
+          "snippet": "const and = (predicates: ReadonlyArray<Predicate>): Predicate => { const kept: Array<Predicate> = []; for (const p of predicates) { if (p._t"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "t or = (predicates: ReadonlyArray<Predicate>): Predicate => { const kept: Array<Predicate> = []; for (const p of predicates) { if (p._tag =="
+          "snippet": "const or = (predicates: ReadonlyArray<Predicate>): Predicate => { const kept: Array<Predicate> = []; for (const p of predicates) { if (p._ta"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "mpare: (op: CompareOp) => (value: unknown, against: unknown) => boolean = Match.type<CompareOp>().pipe( // Mirrors `Matcher.ts`'s `Eq`/`Neq`"
+          "snippet": "const dispatchCompare: (op: CompareOp) => (value: unknown, against: unknown) => boolean = Match.type<CompareOp>().pipe( // Mirrors `Matcher."
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "pareOp, value: unknown, against: unknown): boolean => dispatchCompare(op)(value, against); /** * The reference semantics of a predicate, app"
+          "snippet": "const compare = (op: CompareOp, value: unknown, against: unknown): boolean => dispatchCompare(op)(value, against); /** * The reference seman"
         },
         {
           "name": "Row",
           "code": "E012",
-          "snippet": "nknown>>; const dispatchPredicate: (self: Predicate) => (row: Row) => boolean = Match.type<Predicate>().pipe( Match.tagsExhaustive({ True: ("
+          "snippet": "type Row = Readonly<Record<string, unknown>>; const dispatchPredicate: (self: Predicate) => (row: Row) => boolean = Match.type<Predicate>()."
         },
         {
           "name": "VariableStatement",
@@ -1755,72 +1745,72 @@
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "self: Predicate, row: Readonly<Record<string, unknown>>, ): boolean => dispatchPredicate(self)(row); // ------------------------------------"
+          "snippet": "export const evaluatePredicate = ( self: Predicate, row: Readonly<Record<string, unknown>>, ): boolean => dispatchPredicate(self)(row); // -"
         },
         {
           "name": "PredicateServices",
           "code": "E011",
-          "snippet": "export interface PredicateOptions { /** * What the caller is doing. A property of the request, so it folds — but a * policy that reads it wi"
+          "snippet": "export type PredicateServices = CurrentSubject | AttributeResolver | DecisionHistory; export interface PredicateOptions { /** * What the cal"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "string, reason: string, ): Effect.Effect<never, PolicyNotTranslatable> => Effect.fail(new PolicyNotTranslatable({ policyTag, reason })); typ"
+          "snippet": "const untranslatable = ( policyTag: string, reason: string, ): Effect.Effect<never, PolicyNotTranslatable> => Effect.fail(new PolicyNotTrans"
         },
         {
           "name": "Folded",
           "code": "E011",
-          "snippet": "donly value: unknown } | { readonly ok: false }; /** * Resolves the constant side of a comparison, or reports that there is none. * * Mirror"
+          "snippet": "type Folded = { readonly ok: true; readonly value: unknown } | { readonly ok: false }; /** * Resolves the constant side of a comparison, or "
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "ntext: MatcherContext): Folded => Match.value(ref).pipe( Match.tagsExhaustive({ SubjectRef: (r): Folded => ({ ok: true, value: getByPath(con"
+          "snippet": "const constantRef = (ref: ValueRef, context: MatcherContext): Folded => Match.value(ref).pipe( Match.tagsExhaustive({ SubjectRef: (r): Folde"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "ring, matcher: Matcher, context: MatcherContext, ): Predicate | undefined => { /** `Eq` and `Neq` are the only matchers whose other side may"
+          "snippet": "const columnPredicate = ( column: string, matcher: Matcher, context: MatcherContext, ): Predicate | undefined => { /** `Eq` and `Neq` are th"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ype TooDeep = typeof TOO_DEEP; /** * True when any node in the tree restricts visible fields — bounded by * `depth`/`maxDepth`, the same gua"
+          "snippet": "const TOO_DEEP = \"TooDeep\" as const; type TooDeep = typeof TOO_DEEP; /** * True when any node in the tree restricts visible fields — bounded"
         },
         {
           "name": "TooDeep",
           "code": "E012",
-          "snippet": "* True when any node in the tree restricts visible fields — bounded by * `depth`/`maxDepth`, the same guard `translateNode`/`evaluateNode` c"
+          "snippet": "type TooDeep = typeof TOO_DEEP; /** * True when any node in the tree restricts visible fields — bounded by * `depth`/`maxDepth`, the same gu"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "er, maxDepth: number): boolean | TooDeep => { if (depth > maxDepth) return TOO_DEEP; const child = (p: Policy): boolean | TooDeep => restric"
+          "snippet": "const restrictsFields = (policy: Policy, depth: number, maxDepth: number): boolean | TooDeep => { if (depth > maxDepth) return TOO_DEEP; con"
         },
         {
           "name": "PredicateError",
           "code": "E011",
-          "snippet": "HistoryUnavailable | MissingAction | PolicyTooDeep; /** * Recursively folds one `Policy` node into a `Predicate`. * * `foldAttribute` and `f"
+          "snippet": "type PredicateError = AttributeResolveError | DecisionHistoryUnavailable | MissingAction | PolicyTooDeep; /** * Recursively folds one `Polic"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "hSubject, action: string | undefined, depth: number, maxDepth: number, ): Effect.Effect< Predicate, PolicyNotTranslatable | PredicateError, "
+          "snippet": "const translateNode = ( policy: Policy, subject: AuthSubject, action: string | undefined, depth: number, maxDepth: number, ): Effect.Effect<"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "es\" }>, child: ( p: Policy, ) => Effect.Effect< Predicate, PolicyNotTranslatable | PredicateError, AttributeResolver | DecisionHistory >, ):"
+          "snippet": "const translateRules = ( policy: Extract<Policy, { _tag: \"Rules\" }>, child: ( p: Policy, ) => Effect.Effect< Predicate, PolicyNotTranslatabl"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "es_translated_total\", { description: \"Policies successfully compiled to a Predicate by `toPredicate`.\", }); /** * Compiles a policy into a f"
+          "snippet": "const predicatesTranslatedTotal = Metric.counter(\"qadi_predicates_translated_total\", { description: \"Policies successfully compiled to a Pre"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "* ( policy: Policy, options?: PredicateOptions, ) { const subject = yield* CurrentSubject; const maxDepth = options?.maxDepth ?? DEFAULT_MAX"
+          "snippet": "export const toPredicate = Effect.fn(\"qadi.toPredicate\")(function* ( policy: Policy, options?: PredicateOptions, ) { const subject = yield* "
         }
       ]
     },
@@ -1834,62 +1824,62 @@
         {
           "name": "EnforceOptions",
           "code": "E040",
-          "snippet": "export type EnforcementError = EvaluationError | AccessDenied | UndischargedObligation; const discharge = Effect.fn(\"qadi.discharge\")(functi"
+          "snippet": "export interface EnforceOptions<E = never, R = never> extends EvaluateOptions { /** * How to discharge obligations. Without one, an allow ca"
         },
         {
           "name": "EnforcementError",
           "code": "E011",
-          "snippet": "EnforcementError = EvaluationError | AccessDenied | UndischargedObligation; const discharge = Effect.fn(\"qadi.discharge\")(function* <E, R>( "
+          "snippet": "export type EnforcementError = EvaluationError | AccessDenied | UndischargedObligation; const discharge = Effect.fn(\"qadi.discharge\")(functi"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "rge = Effect.fn(\"qadi.discharge\")(function* <E, R>( decision: Allow, handler: ObligationHandler<E, R> | undefined, ): Effect.fn.Return<void,"
+          "snippet": "const discharge = Effect.fn(\"qadi.discharge\")(function* <E, R>( decision: Allow, handler: ObligationHandler<E, R> | undefined, ): Effect.fn."
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "= never, R = never>( policy: Policy, options?: EnforceOptions<E, R>, ): Effect.Effect<Allow, EnforcementError | E, EvaluationServices | R> ="
+          "snippet": "const permitted = <E = never, R = never>( policy: Policy, options?: EnforceOptions<E, R>, ): Effect.Effect<Allow, EnforcementError | E, Eval"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "export const assert = <E = never, R = never>( policy: Policy, options?:"
+          "snippet": "export const check = ( policy: Policy, options?: EvaluateOptions, ): Effect.Effect<boolean, EvaluationError, EvaluationServices> => Effect.m"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "<E = never, R = never>( policy: Policy, options?: EnforceOptions<E, R>, ): Effect.Effect<void, EnforcementError | E, EvaluationServices | R>"
+          "snippet": "export const assert = <E = never, R = never>( policy: Policy, options?: EnforceOptions<E, R>, ): Effect.Effect<void, EnforcementError | E, E"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "<EO = never, RO = never>(policy: Policy, options?: EnforceOptions<EO, RO>) => <A, E, R>( self: Effect.Effect<A, E, R>, ): Effect.Effect<A, E"
+          "snippet": "export const enforce = <EO = never, RO = never>(policy: Policy, options?: EnforceOptions<EO, RO>) => <A, E, R>( self: Effect.Effect<A, E, R>"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "d = <EO = never, RO = never>(policy: Policy, options?: EnforceOptions<EO, RO>) => <A extends Resource, E, R>( self: Effect.Effect<A, E, R>, "
+          "snippet": "export const enforceProjected = <EO = never, RO = never>(policy: Policy, options?: EnforceOptions<EO, RO>) => <A extends Resource, E, R>( se"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": ", EO = never, RO = never>( permission: P, policy: Policy, options?: EnforceOptions<EO, RO>, ) => <A extends Resource, B, E, R>( resource: A,"
+          "snippet": "export const guard = <P extends Permission, EO = never, RO = never>( permission: P, policy: Policy, options?: EnforceOptions<EO, RO>, ) => <"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "O>( policy: Policy, item: A, options: EnforceOptions<EO, RO> | undefined, ): Effect.Effect< FilterVerdict<A>, EvaluationError | Undischarged"
+          "snippet": "const decideOne = <A extends Resource, EO, RO>( policy: Policy, item: A, options: EnforceOptions<EO, RO> | undefined, ): Effect.Effect< Filt"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "ver, RO = never>( policy: Policy, items: ReadonlyArray<A>, options?: EnforceOptions<EO, RO>, ): Effect.Effect< ReadonlyArray<A>, EvaluationE"
+          "snippet": "export const filter = <A extends Resource, EO = never, RO = never>( policy: Policy, items: ReadonlyArray<A>, options?: EnforceOptions<EO, RO"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "2 = never, EO = never, RO = never>( policy: Policy, items: Stream.Stream<A, E2, R2>, options?: EnforceOptions<EO, RO>, ): Stream.Stream< A, "
+          "snippet": "export const filterStream = <A extends Resource, E2 = never, R2 = never, EO = never, RO = never>( policy: Policy, items: Stream.Stream<A, E2"
         }
       ]
     },
@@ -1903,42 +1893,42 @@
         {
           "name": "RelationshipResolverShape",
           "code": "E014",
-          "snippet": "export class RelationshipResolver extends Context.Service< RelationshipResolver, RelationshipResolverShape >()(\"qadi/RelationshipResolver\") "
+          "snippet": "export interface RelationshipResolverShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name"
         },
         {
           "name": "RelationshipResolver",
           "code": "E044",
-          "snippet": "hipResolver extends Context.Service< RelationshipResolver, RelationshipResolverShape >()(\"qadi/RelationshipResolver\") { static readonly chec"
+          "snippet": "export class RelationshipResolver extends Context.Service< RelationshipResolver, RelationshipResolverShape >()(\"qadi/RelationshipResolver\") "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "pResolverNever: Layer.Layer<RelationshipResolver> = Layer.succeed( RelationshipResolver, { name: \"RelationshipResolverNever\", check: () => E"
+          "snippet": "export const RelationshipResolverNever: Layer.Layer<RelationshipResolver> = Layer.succeed( RelationshipResolver, { name: \"RelationshipResolv"
         },
         {
           "name": "RelationshipEdge",
           "code": "E044",
-          "snippet": "extends Data.Class<RelationshipEdgeInput> {} /** * Resolves against a static edge list. * * Direct edges only — `depth` is ignored, since a "
+          "snippet": "export class RelationshipEdge extends Data.Class<RelationshipEdgeInput> {} /** * Resolves against a static edge list. * * Direct edges only "
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "romEdges = ( edges: ReadonlyArray<RelationshipEdgeInput>, ): Layer.Layer<RelationshipResolver> => { const index = HashSet.fromIterable(edges"
+          "snippet": "export const relationshipResolverFromEdges = ( edges: ReadonlyArray<RelationshipEdgeInput>, ): Layer.Layer<RelationshipResolver> => { const "
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "rying = (schedule: Schedule.Schedule<unknown, RelationshipResolveError>) => (layer: Layer.Layer<RelationshipResolver>): Layer.Layer<Relation"
+          "snippet": "export const relationshipResolverRetrying = (schedule: Schedule.Schedule<unknown, RelationshipResolveError>) => (layer: Layer.Layer<Relation"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "= (permits: number) => (layer: Layer.Layer<RelationshipResolver>): Layer.Layer<RelationshipResolver, InvalidBoundedPermits> => wrapServiceEf"
+          "snippet": "export const relationshipResolverBounded = (permits: number) => (layer: Layer.Layer<RelationshipResolver>): Layer.Layer<RelationshipResolver"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "= (duration: Duration.Input) => (layer: Layer.Layer<RelationshipResolver>): Layer.Layer<RelationshipResolver> => wrapService(RelationshipRes"
+          "snippet": "export const relationshipResolverTimingOut = (duration: Duration.Input) => (layer: Layer.Layer<RelationshipResolver>): Layer.Layer<Relations"
         }
       ]
     },
@@ -1952,7 +1942,7 @@
         {
           "name": "Resource",
           "code": "E012",
-          "snippet": "port type Resource = Readonly<Record<string, unknown>>;"
+          "snippet": "export type Resource = Readonly<Record<string, unknown>>;"
         }
       ]
     },
@@ -1966,17 +1956,17 @@
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "t const wrapService = <Self, Shape>( service: Context.Key<Self, Shape>, layer: Layer.Layer<Self>, wrap: (inner: Shape) => Shape, ): Layer.La"
+          "snippet": "export const wrapService = <Self, Shape>( service: Context.Key<Self, Shape>, layer: Layer.Layer<Self>, wrap: (inner: Shape) => Shape, ): Lay"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
-          "snippet": "t wrapServiceEffect = <Self, Shape, E>( service: Context.Key<Self, Shape>, layer: Layer.Layer<Self>, wrap: (inner: Shape) => Effect.Effect<S"
+          "snippet": "export const wrapServiceEffect = <Self, Shape, E>( service: Context.Key<Self, Shape>, layer: Layer.Layer<Self>, wrap: (inner: Shape) => Effe"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "boundedPermits = ( permits: number, ): Effect.Effect<Semaphore.Semaphore, InvalidBoundedPermits> => Number.isInteger(permits) && permits > 0"
+          "snippet": "export const boundedPermits = ( permits: number, ): Effect.Effect<Semaphore.Semaphore, InvalidBoundedPermits> => Number.isInteger(permits) &"
         }
       ]
     },
@@ -1990,12 +1980,17 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "port const role = <const TName extends string>(config: { readonly name: TName; readonly permissions?: ReadonlyArray<Permission>; readonly in"
+          "snippet": "export const role = <const TName extends string>(config: { readonly name: TName; readonly permissions?: ReadonlyArray<Permission>; readonly "
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "export interface PermissionGrant { readonly permission: PermissionKey; /** The role whose own `permissions` list contains it. */ read"
+          "snippet": "export const flattenPermissions = (self: Role): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); const seen = new Set<"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E026",
+          "snippet": "export const permissionProvenance = (self: Role): ReadonlyArray<PermissionGrant> => { const grants: Array<PermissionGrant> = []; const seen "
         },
         {
           "name": "VariableStatement",
@@ -2005,17 +2000,12 @@
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "ReadonlyArray<Role>): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); for (const r of roles) for (const k of flattenP"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "export interface RoleDefinition { readonly name: string; readonly permissions?: ReadonlyArray<Permission>; readonly inherits?: ReadonlyArray"
+          "snippet": "export const roleNames = (self: Role): ReadonlySet<string> => { const names = new Set<string>(); const seen = new Set<Role>(); const stack: "
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "fn(\"qadi.resolveRoleGraph\")(function* ( definitions: ReadonlyArray<RoleDefinition>, options?: { /** Called with every parent name no definit"
+          "snippet": "export const resolveRoleGraph = Effect.fn(\"qadi.resolveRoleGraph\")(function* ( definitions: ReadonlyArray<RoleDefinition>, options?: { /** C"
         }
       ]
     },
@@ -2029,12 +2019,12 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ityLabelSchema: Schema.Codec<SecurityLabel> = Schema.Struct({ level: Schema.Finite, /** * An array, not a `ReadonlySet` — see {@link Securit"
+          "snippet": "const SecurityLabelSchema: Schema.Codec<SecurityLabel> = Schema.Struct({ level: Schema.Finite, /** * An array, not a `ReadonlySet` — see {@l"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "curityLabel: (value: unknown) => value is SecurityLabel = Schema.is(SecurityLabelSchema); const covers = ( wider: ReadonlyArray<string>, nar"
+          "snippet": "export const isSecurityLabel: (value: unknown) => value is SecurityLabel = Schema.is(SecurityLabelSchema); const covers = ( wider: ReadonlyA"
         }
       ]
     },
@@ -2048,22 +2038,22 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type Signature = typeof Signature.Type; /** * The recommended vocabulary for `meaning`. Carried over from `@qadi/audit`'s * `Signatur"
+          "snippet": "export const Signature = Schema.Struct({ signerId: Schema.String.pipe(Schema.brand(SUBJECT_ID_TAG)), /** * What the signature attests to — o"
         },
         {
           "name": "Signature",
           "code": "E012",
-          "snippet": "ature = typeof Signature.Type; /** * The recommended vocabulary for `meaning`. Carried over from `@qadi/audit`'s * `SignatureCapturePort.ts`"
+          "snippet": "export type Signature = typeof Signature.Type; /** * The recommended vocabulary for `meaning`. Carried over from `@qadi/audit`'s * `Signatur"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export type SignatureMeaning = (typeof SIGNATURE_MEANINGS)[keyof typeof SIGNATURE_MEANINGS];"
+          "snippet": "export const SIGNATURE_MEANINGS = { AUTHORED: \"authored\", REVIEWED: \"reviewed\", APPROVED: \"approved\", REJECTED: \"rejected\", WITNESSED: \"witn"
         },
         {
           "name": "SignatureMeaning",
           "code": "E012",
-          "snippet": "ureMeaning = (typeof SIGNATURE_MEANINGS)[keyof typeof SIGNATURE_MEANINGS];"
+          "snippet": "export type SignatureMeaning = (typeof SIGNATURE_MEANINGS)[keyof typeof SIGNATURE_MEANINGS];"
         }
       ]
     },
@@ -2077,22 +2067,22 @@
         {
           "name": "SignatureHistoryShape",
           "code": "E014",
-          "snippet": "export class SignatureHistory extends Context.Service< SignatureHistory, SignatureHistoryShape >()(\"qadi/SignatureHistory\") { static readonl"
+          "snippet": "export interface SignatureHistoryShape { /** Which implementation this is. A label only — see `AttributeResolverShape`. */ readonly name?: s"
         },
         {
           "name": "SignatureHistory",
           "code": "E044",
-          "snippet": "SignatureHistory extends Context.Service< SignatureHistory, SignatureHistoryShape >()(\"qadi/SignatureHistory\") { static readonly signaturesF"
+          "snippet": "export class SignatureHistory extends Context.Service< SignatureHistory, SignatureHistoryShape >()(\"qadi/SignatureHistory\") { static readonl"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ignatureHistoryNone: Layer.Layer<SignatureHistory> = Layer.succeed( SignatureHistory, { name: \"SignatureHistoryNone\", signaturesFor: () => E"
+          "snippet": "export const SignatureHistoryNone: Layer.Layer<SignatureHistory> = Layer.succeed( SignatureHistory, { name: \"SignatureHistoryNone\", signatur"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "storyFromSignatures = ( signatures: ReadonlyArray<SignatureInput>, ): Layer.Layer<SignatureHistory> => { const grouped = new Map<string, Arr"
+          "snippet": "export const signatureHistoryFromSignatures = ( signatures: ReadonlyArray<SignatureInput>, ): Layer.Layer<SignatureHistory> => { const group"
         }
       ]
     },
@@ -2106,27 +2096,27 @@
         {
           "name": "VariableStatement",
           "code": "E014",
-          "snippet": "absorbable = ( child: Policy, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): child is Extract<Policy, { _tag: \"AllOf\" | \"AnyOf\" }>"
+          "snippet": "const absorbable = ( child: Policy, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): child is Extract<Policy, { _tag: \"AllOf\" | \"Any"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "flatten = ( policies: ReadonlyArray<Policy>, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): ReadonlyArray<Policy> => policies.flat"
+          "snippet": "const flatten = ( policies: ReadonlyArray<Policy>, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): ReadonlyArray<Policy> => policie"
         },
         {
           "name": "VariableStatement",
           "code": "E030",
-          "snippet": "ectOne = (tag: string, children: ReadonlyArray<Policy>): Policy => { const [only, ...rest] = children; if (only === undefined || rest.length"
+          "snippet": "const expectOne = (tag: string, children: ReadonlyArray<Policy>): Policy => { const [only, ...rest] = children; if (only === undefined || re"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "(node: Policy) => (children: ReadonlyArray<Policy>) => Policy = Match.type<Policy>().pipe( Match.tagsExhaustive({ // Leaves have no structur"
+          "snippet": "const rebuild: (node: Policy) => (children: ReadonlyArray<Policy>) => Policy = Match.type<Policy>().pipe( Match.tagsExhaustive({ // Leaves h"
         },
         {
           "name": "VariableStatement",
           "code": "E052",
-          "snippet": "cy: Policy): Policy => { const results = new Map<Policy, Policy>(); const stack: Array<{ readonly node: Policy; readonly expanded: boolean }"
+          "snippet": "export const simplify = (policy: Policy): Policy => { const results = new Map<Policy, Policy>(); const stack: Array<{ readonly node: Policy;"
         }
       ]
     },
@@ -2140,12 +2130,17 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "uationErrorSchema = Schema.Union([ MissingResource, MissingAction, AttributeResolveError, RelationshipResolveError, MissingResourceId, Decis"
+          "snippet": "export const EvaluationErrorSchema = Schema.Union([ MissingResource, MissingAction, AttributeResolveError, RelationshipResolveError, Missing"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "= makeSubjectId(\"<unknown subject: wire version skew>\"); const DecisionSchema = Schema.Struct({ _tag: Schema.Literals([\"Allow\", \"Deny\"]), ev"
+          "snippet": "const UNKNOWN_SUBJECT = makeSubjectId(\"<unknown subject: wire version skew>\"); const DecisionSchema = Schema.Struct({ _tag: Schema.Literals("
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043",
+          "snippet": "export const SinkRecordWire = Schema.Union([ Schema.Struct({ _tag: Schema.Literal(\"Decision\"), evaluationId: Schema.String, at: Schema.Num"
         },
         {
           "name": "VariableStatement",
@@ -2153,34 +2148,29 @@
           "snippet": "export const SinkRecordWire = Schema.Union([ Schema.Struct({ _tag: Schema.Literal(\"Decision\"), evaluationId: Schema.String, at: Schema.Numbe"
         },
         {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export type SinkRecordWire = typeof SinkRecordWire.Type; const encodeDecision = (decision: Decision): typeof DecisionSchema.Type => { const "
-        },
-        {
           "name": "SinkRecordWire",
           "code": "E012",
-          "snippet": "ire = typeof SinkRecordWire.Type; const encodeDecision = (decision: Decision): typeof DecisionSchema.Type => { const base = { evaluationId: "
+          "snippet": "export type SinkRecordWire = typeof SinkRecordWire.Type; const encodeDecision = (decision: Decision): typeof DecisionSchema.Type => { const "
         },
         {
           "name": "VariableStatement",
           "code": "E023",
-          "snippet": "(decision: Decision): typeof DecisionSchema.Type => { const base = { evaluationId: decision.evaluationId, subjectId: decision.subjectId, dur"
+          "snippet": "const encodeDecision = (decision: Decision): typeof DecisionSchema.Type => { const base = { evaluationId: decision.evaluationId, subjectId: "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "(wire: typeof DecisionSchema.Type): Decision => wire._tag === \"Allow\" ? new Allow({ evaluationId: wire.evaluationId, subjectId: makeSubjectI"
+          "snippet": "const decodeDecision = (wire: typeof DecisionSchema.Type): Decision => wire._tag === \"Allow\" ? new Allow({ evaluationId: wire.evaluationId, "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "lue is object => typeof value === \"object\" && value !== null && !(value instanceof Date); const isJsonScalarSafe = (value: unknown): boolean"
+          "snippet": "const isJsonContainer = (value: unknown): value is object => typeof value === \"object\" && value !== null && !(value instanceof Date); const "
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "export const isJsonSafe = (value: unknown): boolean => { if (!isJsonContainer(value)) return isJsonScalarSafe(value); c"
+          "snippet": "export const isJsonSafe = (value: unknown): boolean => { if (!isJsonContainer("
         },
         {
           "name": "VariableStatement",
@@ -2190,17 +2180,22 @@
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": "boolean => { if (!isJsonContainer(value)) return isJsonScalarSafe(value); const onPath = new Set<object>([value]); const stack: Array<{ read"
+          "snippet": "export const isJsonSafe = (value: unknown): boolean => { if (!isJsonContainer(value)) return isJsonScalarSafe(value); const onPath = new Set"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "= Match.type<SinkRecord>().pipe( Match.tagsExhaustive({ Obligations: () => true, Decision: (record) => (record.resource === undefined || isJ"
+          "snippet": "export const isRecordJsonSafe: (record: SinkRecord) => boolean = Match.type<SinkRecord>().pipe( Match.tagsExhaustive({ Obligations: () => tr"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "tch.type<SinkRecord>().pipe( Match.tagsExhaustive({ Obligations: (record) => ({ _tag: \"Obligations\" as const, evaluationId: record.evaluatio"
+          "snippet": "export const toWire: (record: SinkRecord) => SinkRecordWire = Match.type<SinkRecord>().pipe( Match.tagsExhaustive({ Obligations: (record) =>"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E043",
+          "snippet": "export const fromWireUnsafe: (wire: SinkRecordWire) => SinkRecord = Match.type<SinkRecordWire>().pipe( Match.tagsExhaustive({ Obligations: ("
         },
         {
           "name": "VariableStatement",
@@ -2210,27 +2205,22 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "'s synchronous sibling — for a caller who already knows the * encode cannot fail and does not want to pay for the `Effect` wrapping. * * `Si"
+          "snippet": "export const encodeRecordSync = Schema.encodeSync(SinkRecordWire); /** * **Known gap, not fixed here (GH-01): this hard-rejects forward vers"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "ed here (GH-01): this hard-rejects forward version * skew, the mirror image of the backward skew `SinkRecordWire.subjectId`'s * own doc comm"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "NS); /** * Decodes a record's wire form from **untrusted** input. * * Pre-checks structural depth with {@link exceedsJsonDepth} * (`DecodeDe"
+          "snippet": "const decodeSinkRecordWireUnknown = Schema.decodeUnknownEffect(SinkRecordWire, UNTRUSTED_DECODE_OPTIONS); /** * Decodes a record's wire form"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": ".SchemaError> => exceedsJsonDepth(input, MAX_DECODE_DEPTH) ? Effect.fail(new PolicyDecodeTooDeep({ maxDepth: MAX_DECODE_DEPTH })) : decodeSi"
+          "snippet": "export const decodeRecordWire = ( input: unknown, ): Effect.Effect<SinkRecordWire, PolicyDecodeTooDeep | Schema.SchemaError> => exceedsJsonD"
         },
         {
           "name": "VariableStatement",
           "code": "E042",
-          "snippet": ""
+          "snippet": "export const decodeRecord = (input: unknown) => Effect.map(decodeRecordWire(input), fromWireUnsafe);"
         }
       ]
     },
@@ -2244,27 +2234,27 @@
         {
           "name": "SubjectSetServices",
           "code": "E012",
-          "snippet": "export interface SubjectDecision { readonly subject: AuthSubject; readonly decision: Decision; } /** One subject whose evaluation itself bro"
+          "snippet": "export type SubjectSetServices = Exclude<EvaluationServices, CurrentSubject>; /** One subject and the decision it received. */ export interf"
         },
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "eSubjects = Effect.fn(\"qadi.decideSubjects\")(function* ( policy: Policy, subjects: ReadonlyArray<AuthSubject>, options?: EvaluateOptions, ) "
+          "snippet": "export const decideSubjects = Effect.fn(\"qadi.decideSubjects\")(function* ( policy: Policy, subjects: ReadonlyArray<AuthSubject>, options?: E"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": "jects = ( policy: Policy, subjects: ReadonlyArray<AuthSubject>, options?: EvaluateOptions, ): Effect.Effect<FilteredSubjects, never, Subject"
+          "snippet": "export const filterSubjects = ( policy: Policy, subjects: ReadonlyArray<AuthSubject>, options?: EvaluateOptions, ): Effect.Effect<FilteredSu"
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E012",
+          "snippet": "export const decideSubjectsStream = <E2 = never, R2 = never>( policy: Policy, subjects: Stream.Stream<AuthSubject, E2, R2>, options?: Evalua"
         },
         {
           "name": "VariableStatement",
           "code": "E012",
           "snippet": "export const filterSubjectsStream = <E2 = never, R2 = never>( policy: Policy, subjects: Stream.Stream<AuthSubject, E2, R2>, options?: Evalua"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E012",
-          "snippet": "<E2 = never, R2 = never>( policy: Policy, subjects: Stream.Stream<AuthSubject, E2, R2>, options?: EvaluateOptions, ): Stream.Stream<AuthSubj"
         }
       ]
     },
@@ -2278,57 +2268,57 @@
         {
           "name": "VerdictChanged",
           "code": "E014",
-          "snippet": "export interface ReasonChanged { readonly _tag: \"ReasonChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\""
+          "snippet": "export interface VerdictChanged { readonly _tag: \"VerdictChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; readonl"
         },
         {
           "name": "ReasonChanged",
           "code": "E014",
-          "snippet": "export interface PolicyTagChanged { readonly _tag: \"PolicyTagChanged\"; readonly path: TracePath; readonly policyTag"
+          "snippet": "export interface ReasonChanged { readonly _tag: \"ReasonChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; readonly "
         },
         {
           "name": "PolicyTagChanged",
           "code": "E014",
-          "snippet": "export interface LabelChanged { readonly _tag: \"LabelChanged\"; readonly path: TracePath; readonly policyTag: Tra"
+          "snippet": "export interface PolicyTagChanged { readonly _tag: \"PolicyTagChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; rea"
         },
         {
           "name": "LabelChanged",
           "code": "E014",
-          "snippet": "export interface ChildCountChanged { readonly _tag: \"ChildCountChanged\"; readonly path: TracePath; readonly policyTag: T"
+          "snippet": "export interface LabelChanged { readonly _tag: \"LabelChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; readonly be"
         },
         {
           "name": "ChildCountChanged",
           "code": "E014",
-          "snippet": "export interface FieldsChanged { readonly _tag: \"FieldsChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; /** `unde"
+          "snippet": "export interface ChildCountChanged { readonly _tag: \"ChildCountChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; r"
         },
         {
           "name": "FieldsChanged",
           "code": "E014",
-          "snippet": "face FieldsChanged { readonly _tag: \"FieldsChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; /** `undefined` is th"
+          "snippet": "export interface FieldsChanged { readonly _tag: \"FieldsChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"]; /** `unde"
         },
         {
           "name": "ObligationsChanged",
           "code": "E014",
-          "snippet": "export type TraceDifference = | VerdictChanged | ReasonChanged | PolicyTagChanged | LabelChanged | ChildCountChanged | FieldsChanged | Oblig"
+          "snippet": "export interface ObligationsChanged { readonly _tag: \"ObligationsChanged\"; readonly path: TracePath; readonly policyTag: Trace[\"policyTag\"];"
         },
         {
           "name": "TraceDifference",
           "code": "E011",
-          "snippet": "ference = | VerdictChanged | ReasonChanged | PolicyTagChanged | LabelChanged | ChildCountChanged | FieldsChanged | ObligationsChanged; /** *"
+          "snippet": "export type TraceDifference = | VerdictChanged | ReasonChanged | PolicyTagChanged | LabelChanged | ChildCountChanged | FieldsChanged | Oblig"
         },
         {
           "name": "VariableStatement",
           "code": "E020",
-          "snippet": ": ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => { if (a.length !== b.length) return false; const sortedA = [...a].sort(); con"
+          "snippet": "const sameStringSet = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => { if (a.length !== b.length) return false; const sort"
         },
         {
           "name": "VariableStatement",
           "code": "E033",
-          "snippet": "adonlyArray<Obligation>, b: ReadonlyArray<Obligation>, ): boolean => { if (a.length !== b.length) return false; const remaining = [...b]; fo"
+          "snippet": "const sameObligationSet = ( a: ReadonlyArray<Obligation>, b: ReadonlyArray<Obligation>, ): boolean => { if (a.length !== b.length) return fa"
         },
         {
           "name": "VariableStatement",
           "code": "E026",
-          "snippet": "export const flippedAt = ( before: Trace, after: Tra"
+          "snippet": "export const diffTraces = (before: Trace, after: Trace): ReadonlyArray<TraceDifference> => { const out: Array<TraceDifference> = []; const w"
         }
       ]
     },
@@ -2344,10 +2334,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 123,
-    "refusedTotal": 392,
+    "extractedTotal": 125,
+    "refusedTotal": 390,
     "reexportsTotal": 39,
-    "extractionRate": 0.222,
+    "extractionRate": 0.2256,
     "codeRanking": [
       {
         "code": "E043",
@@ -2367,7 +2357,7 @@
       },
       {
         "code": "E020",
-        "count": 23
+        "count": 22
       },
       {
         "code": "E011",
@@ -2379,7 +2369,7 @@
       },
       {
         "code": "E026",
-        "count": 13
+        "count": 12
       },
       {
         "code": "E033",

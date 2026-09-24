@@ -27,11 +27,11 @@ the snippet counts.
 
 | Bucket | Count | Top modules |
 |---|---|---|
-| other-call-or-value | 57 | Policy.ts×23, Evaluate.ts×12, Matcher.ts×3 |
-| schema-const | 45 | Matcher.ts×19, Policy.ts×17, SinkCodec.ts×4 |
-| arrow-other | 17 | Explanation.ts×4, SinkCodec.ts×3, Predicate.ts×2 |
-| metric-binding | 13 | Evaluate.ts×5, HydrationMetrics.ts×5, PortMetrics.ts×3 |
-| layer-binding | 7 | CurrentSubject.ts×1, CustomPredicate.ts×1, DecisionHistory.ts×1 |
+| schema-const | 65 | Policy.ts×29, Matcher.ts×19, SinkCodec.ts×7 |
+| other-call-or-value | 34 | Evaluate.ts×11, Policy.ts×11, Predicate.ts×2 |
+| arrow-other | 16 | Explanation.ts×4, SinkCodec.ts×3, Matcher.ts×2 |
+| metric-binding | 16 | Evaluate.ts×6, HydrationMetrics.ts×5, PortMetrics.ts×3 |
+| layer-binding | 8 | AttributeResolver.ts×1, CurrentSubject.ts×1, CustomPredicate.ts×1 |
 | record-combinator | 7 | PortMetrics.ts×3, Evaluate.ts×2, Decision.ts×1 |
 
 ## Reading the ranking

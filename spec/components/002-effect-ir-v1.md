@@ -83,6 +83,10 @@ document is the format specification for `elir/0`; the type unions in
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
 | `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |
 | `strictPrefix` | `shorter.length < longer.length && shorter.every((x,i) => x===longer[i])` (SUB-R-143) | `shorter.length < longer.length ∧ shorter.isPrefixOf longer` |
+| `strSplit` | `str.split(sep)` (SUB-R-144) | `String.splitOn` |
+| `lastD` | `arr[arr.length - 1]` (SUB-R-145) | `List.getLastD arr ""` |
+| `dropLast` | `arr.slice(0, -1)` (SUB-R-146) | `List.dropLast` |
+| `someLit` | a numeric literal on a reachFields-overridden field (SUB-R-147) | `some v` |
 | `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
 | `concatStr` | template literals | `++` over `toString` |
 | `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |

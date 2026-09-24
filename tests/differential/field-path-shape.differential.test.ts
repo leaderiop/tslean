@@ -15,8 +15,19 @@
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { compareShapes as realCompareShapes, type SpecShape } from "../../../qadi/packages/core/src/FieldPath.ts"
-import { compareShapes as modelCompareShapes } from "../../fixtures/apps/field-path-shape.ts"
+import {
+  compareFieldPaths as realCompareFieldPaths,
+  compareShapes as realCompareShapes,
+  shapeOf as realShapeOf,
+  type SpecShape,
+} from "../../../qadi/packages/core/src/FieldPath.ts"
+import {
+  compareFieldPaths as modelCompareFieldPaths,
+  compareShapes as modelCompareShapes,
+  shapeOf as modelShapeOf,
+} from "../../fixtures/apps/field-path-shape.ts"
+
+const SPECS = ["title", "address.street", "address.*", "address.**", "a.b.c", ""]
 
 const SHAPES: ReadonlyArray<SpecShape> = [
   { path: [], reach: 1 },
@@ -49,6 +60,20 @@ describe("INV-PILOT-005 differential: real qadi compareShapes vs the extracted m
   it("every shape is exactly as broad as itself", () => {
     for (const a of SHAPES) {
       expect(realCompareShapes(a, a)).toBe("Equal")
+    }
+  })
+
+  it("model shapeOf agrees with real qadi shapeOf on every spec, including the */** terminals and an empty spec", () => {
+    for (const spec of SPECS) {
+      expect(modelShapeOf(spec)).toEqual(realShapeOf(spec))
+    }
+  })
+
+  it("model compareFieldPaths agrees with real qadi compareFieldPaths on every spec pair", () => {
+    for (const a of SPECS) {
+      for (const b of SPECS) {
+        expect(modelCompareFieldPaths(a, b)).toBe(realCompareFieldPaths(a, b))
+      }
     }
   })
 })

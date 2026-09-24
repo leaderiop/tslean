@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **123/554 = 22.2%** |
+| Declarations | 100% extract | **125/554 = 22.6%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **392** |
+| Refused (has a diagnostic code) | — | **390** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the

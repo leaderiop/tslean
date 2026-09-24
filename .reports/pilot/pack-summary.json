@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-09-24T13:15:11.599Z",
+  "generatedAt": "2026-09-24T13:43:01.668Z",
   "criteria": {
     "realSourceCensus": {
       "ok": true,
-      "extracted": 123,
+      "extracted": 125,
       "declared": 554,
-      "rate": 0.222,
-      "refused": 392,
+      "rate": 0.2256,
+      "refused": 390,
       "reexports": 39,
       "modules": 42,
       "report": ".reports/pilot/QADI-CENSUS.md",
@@ -85,7 +85,7 @@
     },
     "differentialFidelity": {
       "ok": true,
-      "testsPassed": 18
+      "testsPassed": 20
     },
     "strengthOverTesting": {
       "ok": true,
@@ -97,13 +97,13 @@
     },
     "fullGateGreen": {
       "ok": true,
-      "testsPassed": 72,
+      "testsPassed": 74,
       "testsSkipped": 0,
       "testsFailed": 0
     }
   },
   "kpis": {
-    "extraction": "qadi-census: 123/554 declarations extract across 42 modules (22.2%)",
+    "extraction": "qadi-census: 125/554 declarations extract across 42 modules (22.6%)",
     "invariants": {
       "declared": 21,
       "proven": 21

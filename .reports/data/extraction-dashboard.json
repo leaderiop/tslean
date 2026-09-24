@@ -1,11 +1,11 @@
 {
   "dashboardVersion": "extraction-dashboard/0",
-  "generatedAt": "2026-09-24T13:27:38.283Z",
+  "generatedAt": "2026-09-24T13:44:24.342Z",
   "positive": {
-    "files": 30,
-    "extracted": 30,
+    "files": 32,
+    "extracted": 32,
     "rate": 1,
-    "compiled": 30,
+    "compiled": 32,
     "compiledRate": 1
   },
   "negative": {

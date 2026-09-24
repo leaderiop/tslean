@@ -92,6 +92,23 @@ export type ElirExpr =
    * (SUB-R-143) — qadi's own `isStrictPrefix` idiom. Lean: `shorter.length <
    * longer.length && shorter.isPrefixOf longer` (core `List.isPrefixOf`). */
   | { k: "strictPrefix"; shorter: ElirExpr; longer: ElirExpr }
+  /** `str.split(sep)` (SUB-R-144) — Lean: `String.splitOn` (core, always
+   * non-empty — `"".splitOn sep = [""]`, same as JS). */
+  | { k: "strSplit"; str: ElirExpr; sep: ElirExpr }
+  /** `arr[arr.length - 1]` (SUB-R-145) — Lean: `List.getLastD arr ""`. A
+   * default, not a panic: `arr` is provably non-empty in every real caller
+   * (a `String.split` result), but the dialect makes no such assumption
+   * itself, so this stays total rather than trusting an unstated invariant. */
+  | { k: "lastD"; list: ElirExpr }
+  /** `arr.slice(0, -1)` (SUB-R-146) — Lean: `List.dropLast` (total, no
+   * partiality question at all). */
+  | { k: "dropLast"; list: ElirExpr }
+  /** A numeric literal assigned to a reachFields-overridden `Option Nat`
+   * field (SUB-R-147) — Lean: `some v`. Narrow: fires only when the target
+   * field's type is already known (by the same structural reachFields
+   * pre-pass SUB-R-141 uses) to be `Option Nat`, never a general Nat→Option
+   * synthesis. */
+  | { k: "someLit"; v: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }
