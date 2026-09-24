@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **207/554 = 37.4%** |
+| Declarations | 100% extract | **209/554 = 37.7%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **252** |
+| Refused (has a diagnostic code) | — | **250** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -388,6 +388,19 @@ accessor shape.
    `Trace["policyTag"]` indexes a DIFFERENT, non-`_tag` property, whose
    actual type genuinely depends on `Trace`'s own shape (cross-module,
    unresolvable) rather than being sound to widen unconditionally.
+   **Extended (CCR-EL-077) — inline, anonymous object-literal
+   parameter types landed, E042 16→7:** qadi's own `makeSubject
+   (config: {…})`/`role(config: {…})`/`decisionSinkRing(options:
+   {…})` idiom — `TypeLiteral` was never a recognized parameter type
+   node on its own. Synthesizes an anonymous interface from the
+   inline type's own fields, indistinguishable downstream from an
+   explicitly-declared interface (field access, `?.`-narrowing on an
+   Option-wrapped one). 8/16 E042 were exactly this shape. Smaller
+   net gain than the raw E042 drop suggests: most of the 9 newly-
+   resolved declarations get further into their OWN body and
+   surface a genuinely DIFFERENT next blocker (`Iterable<T>` type
+   support, `??` on a non-`?.` left-hand side, …) — honest progress
+   even where a declaration doesn't fully extract yet.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.

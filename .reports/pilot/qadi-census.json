@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T22:02:42.267Z",
+  "generatedAt": "2026-09-24T22:13:23.704Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -53,12 +53,12 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E012",
           "snippet": "export const makeSubject = (config: { readonly id: string; readonly roles?: Iterable<string>; readonly permissions?: Iterable<PermissionKey>"
         },
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E026",
           "snippet": "export const fromRoles = (config: { readonly id: string; readonly roles: ReadonlyArray<Role>; readonly permissions?: ReadonlyArray<Permissio"
         },
         {
@@ -223,7 +223,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E020",
           "snippet": "export const decisionCacheLayer = (options?: { /** * The most completed entries `entries` holds at once. Once exceeded, the * oldest complet"
         }
       ]
@@ -282,7 +282,7 @@
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E020",
           "snippet": "export const decisionSinkFeed = (options?: { /** Records held for a slow reader before the oldest is dropped. */ readonly capacity?: number;"
         }
       ]
@@ -342,7 +342,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E051",
           "snippet": "export const decisionSinkRing = (options: { readonly environment: string; /** How many records to keep. Defaults to `DEFAULT_RING_CAPACITY`."
         }
       ]
@@ -427,7 +427,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E026",
           "snippet": "export const errorCode = (self: { readonly _tag: QadiError[\"_tag\"] }): string => ERROR_CODES[self._tag];"
         }
       ]
@@ -650,8 +650,8 @@
     {
       "source": "Explanation.ts",
       "declared": 23,
-      "extracted": 13,
-      "refused": 10,
+      "extracted": 14,
+      "refused": 9,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -689,11 +689,6 @@
           "name": "VariableStatement",
           "code": "E042",
           "snippet": "const fieldStrategyText: (self: FieldStrategy) => string = (self) => Match.value(self).pipe( Match.when(\"Intersection\", () => \"keeping only "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E042",
-          "snippet": "const fieldStrategyClause = ( kind: \"All\" | \"Any\", e: { readonly fieldStrategy: FieldStrategy; readonly parts: ReadonlyArray<Explanation> },"
         },
         {
           "name": "VariableStatement",
@@ -965,8 +960,8 @@
     {
       "source": "Policy.ts",
       "declared": 88,
-      "extracted": 40,
-      "refused": 20,
+      "extracted": 41,
+      "refused": 19,
       "reexports": 0,
       "wiring": 28,
       "refusals": [
@@ -1019,11 +1014,6 @@
           "name": "VariableStatement",
           "code": "E014",
           "snippet": "export const hasPermission = ( permission: Permission, options?: FieldOptions, ): Policy => ({ _tag: \"HasPermission\", permission, ...fieldsK"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E042",
-          "snippet": "export const rules = ( rules: ReadonlyArray<Rule>, options?: { readonly combining?: Combining }, ): Policy => ({ _tag: \"Rules\", rules, combi"
         },
         {
           "name": "VariableStatement",
@@ -1366,7 +1356,7 @@
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E042",
+          "code": "E051",
           "snippet": "export const role = <const TName extends string>(config: { readonly name: TName; readonly permissions?: ReadonlyArray<Permission>; readonly "
         },
         {
@@ -1684,11 +1674,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 207,
-    "refusedTotal": 252,
+    "extractedTotal": 209,
+    "refusedTotal": 250,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3736,
+    "extractionRate": 0.3773,
     "codeRanking": [
       {
         "code": "E043",
@@ -1696,19 +1686,15 @@
       },
       {
         "code": "E012",
-        "count": 38
+        "count": 39
       },
       {
         "code": "E020",
-        "count": 26
+        "count": 28
       },
       {
         "code": "E026",
-        "count": 16
-      },
-      {
-        "code": "E042",
-        "count": 16
+        "count": 18
       },
       {
         "code": "E011",
@@ -1731,6 +1717,10 @@
         "count": 7
       },
       {
+        "code": "E042",
+        "count": 7
+      },
+      {
         "code": "E021",
         "count": 4
       },
@@ -1744,6 +1734,10 @@
       },
       {
         "code": "E023",
+        "count": 2
+      },
+      {
+        "code": "E051",
         "count": 2
       },
       {

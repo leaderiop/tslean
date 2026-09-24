@@ -1257,6 +1257,37 @@ function paramType(p: JNode, typeNode: JNode, ctx: Ctx): ElirType {
   return optional && t.k !== "opt" ? { k: "opt", t } : t
 }
 
+/** CCR-EL-077 (E042 inline-object-param slice): a function parameter typed
+ * by an INLINE, ANONYMOUS `{ …fields }` object-literal type (`TypeLiteral`
+ * is never in `TYPE_KINDS`, so the ordinary lookup never finds a type node
+ * for it at all) — qadi's own `makeSubject(config: {…})`/
+ * `decisionSinkRing(options: {…})` idiom, an options-bag param rather than
+ * a reference to a separately-declared interface. Synthesizes an
+ * anonymous interface (name `${PascalCase(fnName)}${PascalCase(paramName)}`,
+ * fields mapped via `propSignatureFields` — the SAME mapping a plain
+ * interface's own members already use) and registers it in `ifaces`
+ * exactly like any other same-module interface — a parameter typed this
+ * way is therefore indistinguishable, downstream, from one typed by an
+ * explicitly-declared interface of the same shape (field access,
+ * `ctx.optionalReceivers`'s `?.` narrowing on an Option-wrapped one, …).
+ * `undefined` when `p` has neither a `TYPE_KINDS` type node NOR a bare
+ * `TypeLiteral` one, OR when any field doesn't resolve — the caller
+ * refuses (E042) either way, never partially. */
+function resolveParamType(p: JNode, fnName: string, pName: string, ctx: Ctx, ifaces: ElirIface[]): ElirType | undefined {
+  const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
+  if (typeNode !== undefined) return paramType(p, typeNode, ctx)
+  const lit = kids(p).find((c) => c.kind === "TypeLiteral")
+  if (lit === undefined) return undefined
+  const fields = propSignatureFields(kids(lit).filter((m) => m.kind === "PropertySignature"), ctx)
+  if (fields === undefined) return undefined
+  const pascal = (s: string) => (s === "" ? "" : s[0].toUpperCase() + s.slice(1))
+  const syntheticName = pascal(fnName) + pascal(pName)
+  ifaces.push({ name: syntheticName, fields })
+  const optional = kids(p).some((c) => c.kind === "QuestionToken")
+  const base: ElirType = { k: "name", name: syntheticName }
+  return optional ? { k: "opt", t: base } : base
+}
+
 function expr(node: JNode, ctx: Ctx): ElirExpr {
   const slice = () => JSON.stringify(ctx.file.source.slice(node.pos, node.end).slice(0, 60))
   switch (node.kind) {
@@ -2855,9 +2886,9 @@ function extractStatement(
           .filter((p) => p.kind === "Parameter")
           .map((p) => {
             const pName = firstOfKind(p, "Identifier")?.text ?? ""
-            const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
-            if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
-            return { name: pName, type: paramType(p, typeNode, ctx) }
+            const type = pName === "" ? undefined : resolveParamType(p, name, pName, ctx, ifaces)
+            if (pName === "" || type === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
+            return { name: pName, type }
           })
         const retNode = gtIndex >= 1 ? arrowKids[gtIndex - 1] : undefined
         if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
@@ -2952,13 +2983,14 @@ function extractStatement(
       if (kids(statement).some((k) => k.kind === "AsteriskToken")) {
         fail(ctx, statement, "E044", "generator functions are not in the v0 dialect (suspension is v1)")
       }
+      const fnName = nameNode?.text ?? ""
       const params = kids(statement)
         .filter((p) => p.kind === "Parameter")
         .map((p) => {
           const pName = firstOfKind(p, "Identifier")?.text ?? ""
-          const typeNode = kids(p).find((c) => TYPE_KINDS.includes(c.kind))
-          if (pName === "" || typeNode === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
-          return { name: pName, type: paramType(p, typeNode, ctx) }
+          const type = pName === "" ? undefined : resolveParamType(p, fnName, pName, ctx, ifaces)
+          if (pName === "" || type === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
+          return { name: pName, type }
         })
       const declKids = kids(statement)
       const bodyNode = lastChild(statement)
