@@ -40,6 +40,9 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-136 | `s.has(x)` where `s` is a const initialized by `new Set(...)` in the same function | `List.contains` (Bool, via the element's `BEq`) |
 | SUB-R-137 | `arr.every((x) => pred)` (single-parameter arrow) | `List.all` (vacuously true on `[]`, matching `Array.prototype.every`) |
 | SUB-R-138 | `Math.max(l, r)` / `Math.min(l, r)`, exactly two arguments | the polymorphic `max`/`min` (Nat's core `Max`/`Min` instances) |
+| SUB-R-141 | a `number` field compared anywhere in the module against `Number.POSITIVE_INFINITY` (a whole-file pre-pass, not a name hardcode — qadi's own FieldPath.ts `SpecShape.reach` idiom, "only ever holds one of two values, 1 or Infinity") | the field lowers to `Option Nat` (`none` = unbounded) instead of the default `Nat`; `Number.POSITIVE_INFINITY` itself lowers to `none`; `<` between two such fields lowers to a dedicated total per-module helper (`Option Nat` has no core-Lean `<` instance) |
+| SUB-R-142 | `a.length === b.length && a.every((x, i) => x === b[i])` (qadi's own FieldPath.ts `samePath` idiom) | ordinary list equality (`a = b`) |
+| SUB-R-143 | `shorter.length < longer.length && shorter.every((x, i) => x === longer[i])` (qadi's own FieldPath.ts `isStrictPrefix` idiom) | `shorter.length < longer.length ∧ shorter.isPrefixOf longer` (core `List.isPrefixOf`) |
 | SUB-R-013 | `===`, `!==`, `<`, `<=`, `>`, `>=`, `+`, `-`, `&&` | `=`, `≠`, `<`, `<=`, `>`, `>=`, `+`, `-`, `∧` |
 | SUB-R-014 | unary `!` on undefined-narrowing conditions | isSome/isNone negation |
 | SUB-R-015 | ternary `c ? a : b` | `ite` |

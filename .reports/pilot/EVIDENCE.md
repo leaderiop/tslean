@@ -1,6 +1,6 @@
 # §93 Production Pilot — Real-Qadi Evidence Pack (CCR-EL-048 spiral)
 
-> Generated 2026-09-24T12:13:36.657Z by `scripts/pilot-evidence-pack.mjs` — every
+> Generated 2026-09-24T13:15:11.599Z by `scripts/pilot-evidence-pack.mjs` — every
 > number harvested live from the repository + qadi checkout + toolchain state;
 > regenerable, never hand-copied (ALCOA+ contemporaneous, same discipline as
 > `scripts/g2-pack.mjs`).
@@ -13,12 +13,12 @@ human-attestation slots.
 
 | Verdict | Criterion | Evidence |
 |---|---|---|
-| MET | real, non-curated source measured (DP-M03 KPI) | 121/554 declarations extract (21.8%) across 42 modules; 394 refused with a diagnostic code, 39 re-export barrels excluded from that count |
-| MET | real invariants proven through the real boundary | 16/16 theorems PROVEN across 4 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004 (axiom detail per leg below) |
-| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 15 differential assertions pass against the live qadi checkout |
+| MET | real, non-curated source measured (DP-M03 KPI) | 123/554 declarations extract (22.2%) across 42 modules; 392 refused with a diagnostic code, 39 re-export barrels excluded from that count |
+| MET | real invariants proven through the real boundary | 21/21 theorems PROVEN across 5 legs: INV-PILOT-001, INV-PILOT-002, INV-PILOT-003, INV-PILOT-004, INV-PILOT-005 (axiom detail per leg below) |
+| MET | differential fidelity vs REAL qadi (not a curated stand-in) | 18 differential assertions pass against the live qadi checkout |
 | MET | §93.9 — proof strength demonstrated over ordinary example testing | mutation on permission_key_injective: differential grid stays GREEN, Lean gate goes block — live counterexample confirmed |
 | MET | refusal population classified, next extension evidence-ranked | E043 (146, largest refusal code) sub-classified by source snippet, honestly caveated for parser-position imprecision |
-| MET | full regression gate green (no fixture curation shortcuts) | 64 tests passing, 5 skipped, 0 failed |
+| MET | full regression gate green (no fixture curation shortcuts) | 72 tests passing, 0 skipped, 0 failed |
 
 ## Invariants, by leg
 
@@ -28,10 +28,11 @@ human-attestation slots.
 | INV-PILOT-002 | `qadi/packages/core/src/Policy.ts (hasRole/fieldsKey)` | fieldsKey_preserves, hasRole_field_visibility_preserved, hasRole_no_options_means_all_fields | no |
 | INV-PILOT-003 | `qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)` | hasActed_omitted_defaults_to_resource, hasActed_scope_field_omitted_defaults_to_resource, hasActed_explicit_scope_preserved, fieldsKey_preserves, hasActed_field_visibility_preserved | no |
 | INV-PILOT-004 | `qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)` | mem_dedupStrings, covers_of_subset, labelDominates_of_dominates, join_dominates_left, join_dominates_right, labelDominates_refl | no |
+| INV-PILOT-005 | `qadi/packages/core/src/FieldPath.ts (compareShapes containment order)` | compareShapes_refl, samePath_symm, isStrictPrefix_not_both, reachLt_asymm, compareShapes_symm | no |
 
 ## What this spiral has NOT done (honest scope)
 
-- **Breadth**: 121/554 real declarations extract (21.8%) — most of the refused
+- **Breadth**: 123/554 real declarations extract (22.2%) — most of the refused
   mass is still qadi's ergonomics/runtime-integration layer (metrics, caches,
   schema validation), not the verification-relevant decision kernel.
   Breadth work this spiral was evidence-directed, not undirected census
@@ -51,11 +52,17 @@ human-attestation slots.
   **SUB-R-134** (bare-return `if`), **SUB-R-135/136** (`new Set(arr)` →
   a real membership-preserving dedup, no `List.dedup` in core Lean, plus
   `.has()`), **SUB-R-137** (`.every`), and **SUB-R-138** (`Math.max`/
-  `Math.min`) unlock INV-PILOT-004 on an entirely different real-qadi
-  module (SecurityLabel.ts, not the Policy.ts family). Eight dialect
-  extensions total this spiral, every one verified through the real Lean
-  compiler, not just extraction success — real extraction breadth rose from
-  114/554 to 121/554 purely from these, on unmodified qadi source.
+  `Math.min`) unlock INV-PILOT-004 on SecurityLabel.ts. **SUB-R-141**
+  (a `number` field ever compared against `Number.POSITIVE_INFINITY`
+  anywhere in the module lowers to `Option Nat`, since `Nat` has no
+  Infinity to be honest about — a whole-file pre-pass, not a name hardcode)
+  and **SUB-R-142/143** (`a.length===b.length && a.every((x,i)=>x===b[i])`
+  recognized as list equality / strict-prefix, sidestepping general array
+  indexing entirely) unlock INV-PILOT-005 on a third real-qadi module
+  (FieldPath.ts). Eleven dialect extensions total this spiral, every one
+  verified through the real Lean compiler, not just extraction success —
+  real extraction breadth rose from 114/554 to
+  123/554 purely from these, on unmodified qadi source.
 - Several genuine pre-existing (and two self-introduced) extractor bugs
   found and fixed along the way: an interface `field?:` marker silently
   dropped instead of lowering to `Option`; the same gap in parameter
@@ -71,6 +78,13 @@ human-attestation slots.
   Every one of these was a silent-wrong or wrong-Lean-type lowering this
   project's own charter forbids — none were caught by any existing test
   until pushed through the real `lean` compiler.
+- INV-PILOT-005's field-type override (SUB-R-141) was scoped down from a
+  larger option before implementation: a first pass considered a general
+  Nat/Infinity-representable numeric domain, rejected as dishonest (it
+  would silently misrepresent ordinary bounded `number` fields elsewhere);
+  the landed design fires only on fields the module's own code actually
+  compares against `Number.POSITIVE_INFINITY`, structurally, not by
+  hardcoding `SpecShape`/`reach` by name.
 
 ## Regenerating this pack
 

@@ -42,6 +42,19 @@ export interface WorldState {
   readonly executed: ReadonlyArray<string>
   /** Proof-gate report captured by the S12 model-oracle steps. */
   readonly authReport?: { implication: string; gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
+  /** Proof-gate report captured by the S03 model-oracle step. */
+  readonly paymentReport?: { implication: string; gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
+  /** S04's mutation description (Given) and before/after proof-gate verdicts + live counterexample (When). */
+  readonly paymentMutation?: {
+    description: string
+    baselineGate: string
+    afterGate: string
+    counterexample: { paymentId: string; chargesForId: number }
+  }
+  /** S05's before/after proof-gate verdicts for the harmless-rename refactor. */
+  readonly paymentRefactor?: { beforeGate: string; afterGate: string; invariants: Array<{ name: string; status: string }> }
+  /** Proof-gate report captured by the S07/S09 model-oracle steps. */
+  readonly transferReport?: { property: string; gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
 }
 
 export const initialWorldState = (): WorldState => ({

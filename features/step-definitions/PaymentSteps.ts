@@ -5,10 +5,74 @@
  * unquoted multi-word text, so they register as literal patterns.
  */
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import * as Effect from "effect/Effect"
 import { processPayment, withStoredReceipt } from "../../fixtures/apps/payment-service.ts"
 import { World, patch, readState } from "./SharedWorld.ts"
+
+const PAYMENT_FIXTURE = "fixtures/apps/payment-service.ts"
+const PAYMENT_PROOF = "proof/Proof/PaymentIdempotency.lean"
+
+const checkPayment = (): { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> } => {
+  const run = spawnSync(
+    "node",
+    ["--experimental-strip-types", "src/cli.ts", "check", PAYMENT_FIXTURE, "--proof", PAYMENT_PROOF],
+    { encoding: "utf8" },
+  )
+  return JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
+}
+
+/** S04's mutation: the charge (`nextState`, `receipt`) is built BEFORE the
+ * lookup (`findReceipt`) runs, and every branch reports `chargesIssued: 1`
+ * — "gateway.charge issued before db.findPayment," breaking
+ * `no_additional_charge_on_stored_key`'s `chargesIssued = 0` requirement
+ * whenever a receipt already existed. */
+const ORIGINAL_PROCESS_PAYMENT = `  Effect.gen(function* () {
+    const existing = findReceipt(state, paymentId)
+    if (existing !== undefined) {
+      return { _tag: "Stored", state, receipt: existing, chargesIssued: 0 }
+    }
+    const receipt = makeReceipt(state.charges.length + 1)
+    const nextState: PaymentState = {
+      charges: [...state.charges, { paymentId, receipt }],
+      payments: [...state.payments, { paymentId, receipt }],
+    }
+    return { _tag: "Charged", state: nextState, receipt, chargesIssued: 1 }
+  })`
+const CHARGE_BEFORE_LOOKUP = `  Effect.gen(function* () {
+    const receipt = makeReceipt(state.charges.length + 1)
+    const nextState: PaymentState = {
+      charges: [...state.charges, { paymentId, receipt }],
+      payments: [...state.payments, { paymentId, receipt }],
+    }
+    const existing = findReceipt(state, paymentId)
+    if (existing !== undefined) {
+      return { _tag: "Stored", state: nextState, receipt: existing, chargesIssued: 1 }
+    }
+    return { _tag: "Charged", state: nextState, receipt, chargesIssued: 1 }
+  })`
+
+/** S05's mutation: a purely mechanical rename, `existing` → `existingReceipt`
+ * — semantics-preserving, no proof-visible change. */
+const RENAMED_LOCAL = ORIGINAL_PROCESS_PAYMENT.replaceAll("existing", "existingReceipt")
+
+/** Runs `run` against the fixture rewritten by `mutate`, always restoring
+ * the original file afterward (S04/S05's shared mutate → check → restore
+ * shape — the same discipline as scripts/mutation-demo.mjs, inline here so
+ * the scenario is a live witness, not a script invoked at arm's length). */
+function withMutatedFixture<A>(mutate: (original: string) => string, run: () => A): A {
+  const original = readFileSync(PAYMENT_FIXTURE, "utf8")
+  assert.ok(original.includes(ORIGINAL_PROCESS_PAYMENT), "processPayment's known-good text was not found verbatim — aborting without touching the file")
+  try {
+    writeFileSync(PAYMENT_FIXTURE, mutate(original))
+    return run()
+  } finally {
+    writeFileSync(PAYMENT_FIXTURE, original)
+  }
+}
 
 function describePayment(s: {
   paymentId?: string
@@ -88,5 +152,122 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
   Then("the workflow returns receipt {string}", function*(receipt: string) {
     const s = yield* readState()
     assert.equal(s.receipt, receipt, describePayment(s))
+  })
+
+  // S03 — model-oracle: the real proof gate, not a stub (DoD 8).
+  Given("the extracted Lean model of the payment workflow", function*() {
+    for (const f of ["fixtures/golden/payment-service.elir.json", "fixtures/golden/payment-service.lean", PAYMENT_PROOF]) {
+      assert.ok(existsSync(f), `extracted-model artifact missing: ${f}`)
+    }
+  })
+
+  When("the invariant {string} is checked", function*(implication: string) {
+    const report = checkPayment()
+    yield* patch({ paymentReport: { implication, gate: report.gate, invariants: report.invariants } })
+  })
+
+  Then("the proof obligation is discharged for every execution path", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentReport !== undefined, "no proof-gate report recorded")
+    assert.equal(s.paymentReport.gate, "pass")
+  })
+
+  Then("the verification report records PaymentIdempotency as PROVEN", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentReport !== undefined, "no proof-gate report recorded")
+    assert.ok(s.paymentReport.invariants.length >= 1, "expected at least one payment-idempotency theorem")
+    for (const inv of s.paymentReport.invariants) {
+      assert.equal(inv.status, "PROVEN", `invariant ${inv.name}: ${inv.status}`)
+      assert.equal(inv.axioms.includes("sorryAx"), false, `invariant ${inv.name} depends on sorryAx`)
+    }
+  })
+
+  // S04 — mutation-adequacy demonstration: this is the same class of claim
+  // scripts/mutation-demo.mjs makes for permission_key_injective, here as a
+  // live scenario for PaymentIdempotency's own theorem.
+  Given("the payment workflow with {string} issued before {string}", function*(chargeCall: string, lookupCall: string) {
+    yield* patch({
+      paymentMutation: {
+        description: `${chargeCall} issued before ${lookupCall}`,
+        baselineGate: "",
+        afterGate: "",
+        counterexample: { paymentId: "", chargesForId: 0 },
+      },
+    })
+  })
+
+  When("the verifier checks the idempotency invariant", function*() {
+    const baseline = checkPayment()
+    const paymentId = "P-witness"
+    const { afterGate, chargesForId } = withMutatedFixture(
+      (original) => original.replace(ORIGINAL_PROCESS_PAYMENT, CHARGE_BEFORE_LOOKUP),
+      () => {
+        const after = checkPayment()
+        const witnessScript = [
+          `import { processPayment, initialPaymentState } from ${JSON.stringify(path.resolve(PAYMENT_FIXTURE))}`,
+          `import { Effect } from "effect"`,
+          `const id = ${JSON.stringify(paymentId)}`,
+          `const r1 = Effect.runSync(processPayment(initialPaymentState, id))`,
+          `const r2 = Effect.runSync(processPayment(r1.state, id))`,
+          `console.log(JSON.stringify({ chargesForId: r2.state.charges.filter((c) => c.paymentId === id).length }))`,
+        ].join("\n")
+        const witnessRun = spawnSync("node", ["--experimental-strip-types", "-e", witnessScript], { encoding: "utf8" })
+        assert.equal(witnessRun.status, 0, `witness script failed: ${witnessRun.stderr.slice(0, 400)}`)
+        const witness = JSON.parse(witnessRun.stdout) as { chargesForId: number }
+        return { afterGate: after.gate, chargesForId: witness.chargesForId }
+      },
+    )
+    yield* patch((s) => ({
+      paymentMutation: {
+        description: s.paymentMutation?.description ?? "",
+        baselineGate: baseline.gate,
+        afterGate,
+        counterexample: { paymentId, chargesForId },
+      },
+    }))
+  })
+
+  Then("the verdict is UNPROVEN with a counterexample showing two successful charges", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentMutation !== undefined, "no mutation report recorded")
+    assert.equal(s.paymentMutation.afterGate, "block", `expected the mutated model to block, got ${s.paymentMutation.afterGate}`)
+    assert.equal(s.paymentMutation.counterexample.chargesForId, 2, `expected 2 charges for the same payment ID, got ${JSON.stringify(s.paymentMutation.counterexample)}`)
+  })
+
+  Then("the proof status of PaymentIdempotency changes from PROVEN to UNPROVEN", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentMutation !== undefined, "no mutation report recorded")
+    assert.equal(s.paymentMutation.baselineGate, "pass", "baseline (unmutated) fixture was expected to verify PROVEN")
+    assert.equal(s.paymentMutation.afterGate, "block", "mutated fixture was expected to verify UNPROVEN")
+  })
+
+  // S05 — a harmless refactor keeps the same theorem provable without
+  // touching the proof file: the regenerated model changes, the proof does not.
+  Given("a proven payment workflow", function*() {
+    const report = checkPayment()
+    assert.equal(report.gate, "pass", "baseline payment workflow was expected to verify PROVEN before the refactor")
+  })
+
+  When("a developer renames a local variable and re-extracts", function*() {
+    const after = withMutatedFixture(
+      (original) => original.replace(ORIGINAL_PROCESS_PAYMENT, RENAMED_LOCAL),
+      () => checkPayment(),
+    )
+    yield* patch({ paymentRefactor: { beforeGate: "pass", afterGate: after.gate, invariants: after.invariants.map((i) => ({ name: i.name, status: i.status })) } })
+  })
+
+  Then("the regenerated model verifies without proof edits", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentRefactor !== undefined, "no refactor report recorded")
+    assert.equal(s.paymentRefactor.afterGate, "pass", "the renamed fixture was expected to verify against the SAME, unedited proof file")
+  })
+
+  Then("PaymentIdempotency remains PROVEN", function*() {
+    const s = yield* readState()
+    assert.ok(s.paymentRefactor !== undefined, "no refactor report recorded")
+    assert.ok(s.paymentRefactor.invariants.length >= 1, "expected at least one payment-idempotency theorem")
+    for (const inv of s.paymentRefactor.invariants) {
+      assert.equal(inv.status, "PROVEN", `invariant ${inv.name}: ${inv.status}`)
+    }
   })
 })

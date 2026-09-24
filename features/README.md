@@ -5,14 +5,14 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-FEAT |
-> | Revision       | 1.1 |
+> | Revision       | 1.2 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Acceptance Specification |
-> | Change History | 1.1 (2026-09-22): Suite executes in the merge gate (DoD 5) — S01, S02, S06, S08 green against the reference fixture apps; S03–S05, S07, S09 deferred via `@skip` (divergence #2, CCR-EL-002); cucumber-grammar conventions recorded.<br>1.0 (2026-09-22): Migrated from `.reports/bdd/features/` (BDD-F01..F10) with `@REQ-EL-001..010` feature-level tags added; executor model ratified (CCR-EL-001, OP-1). |
+> | Change History | 1.2 (2026-09-24): CCR-EL-050 — divergence #2 CLOSED: S03-S05, S07, S09 drop `@skip` and execute against the real `effect-lean check` proof gate (authorization.feature's S10-S13 were already executing this way; this brings idempotent_payment/transfer_invariants to the same state). Suite: 72/72 green, 0 skipped.<br>1.1 (2026-09-22): Suite executes in the merge gate (DoD 5) — S01, S02, S06, S08 green against the reference fixture apps; S03–S05, S07, S09 deferred via `@skip` (divergence #2, CCR-EL-002); cucumber-grammar conventions recorded.<br>1.0 (2026-09-22): Migrated from `.reports/bdd/features/` (BDD-F01..F10) with `@REQ-EL-001..010` feature-level tags added; executor model ratified (CCR-EL-001, OP-1). |
 
-This directory is the automation source of record for acceptance scenarios. Conventions (five-anchor binding, verdict vocabulary, `Rule:`/`Scenario Outline` rules, anti-patterns) are owned by `EL-COUNCIL-04-BDD` §3/§7 and are not restated here. The markdown mirrors in artifact 04 §4 reflect the pre-migration files; the added `@REQ-EL` tags and `@skip` marks are the recorded divergences (CCR-EL-001/002), and this tree wins per SPD-A4.
+This directory is the automation source of record for acceptance scenarios. Conventions (five-anchor binding, verdict vocabulary, `Rule:`/`Scenario Outline` rules, anti-patterns) are owned by `EL-COUNCIL-04-BDD` §3/§7 and are not restated here. The markdown mirrors in artifact 04 §4 reflect the pre-migration files; the added `@REQ-EL` tags are a recorded divergence (CCR-EL-001); the `@skip` divergence (CCR-EL-002) is closed (CCR-EL-050) — this tree wins per SPD-A4.
 
 ## Executor model (ratified OP-1, CCR-EL-001)
 
@@ -23,7 +23,7 @@ Two executors, one specification:
 | Use-case (F01–F06: `@UC-A`…`@UC-F`) | business invariants of verified pilot apps | `@effect-cucumber/gherkin` + `@effect-cucumber/vitest` with a SharedWorld (`Context.Service` + `Ref`, fresh `Layer` per scenario) | Step definitions contain no branching logic beyond world mutation and assertion (BDD-AP8 preserved) |
 | Toolchain (F07–F10: `@UC-TOOL`) | extractor/IR/gate behavior | deterministic step-map runner `tools/bdd/run.sh` (artifact 04 §5.1, BDD-D5) | Exit codes are the only truth; no free-text step parsing |
 
-The toolchain layer's runner lands with the extractor (DP-1); the use-case layer executes now (DoD 5).
+The toolchain layer's runner lands with the extractor (DP-1); the use-case layer executes now (DoD 5), including its `@oracle:proof` scenarios (CCR-EL-050).
 
 ## Cucumber-grammar conventions (locked by the running suite, CCR-EL-002)
 
@@ -37,9 +37,9 @@ The toolchain layer's runner lands with the extractor (DP-1); the use-case layer
 
 | File | REQ-EL | Executed (DP-0) | Deferred (`@skip`, awaiting extractor) |
 | --- | --- | --- | --- |
-| [idempotent_payment.feature](./idempotent_payment.feature) | REQ-EL-001 | S01, S02 | S03, S04, S05 |
-| [transfer_invariants.feature](./transfer_invariants.feature) | REQ-EL-002 | S06, S08 | S07, S09 |
-| [authorization.feature](./authorization.feature) | REQ-EL-003 | — | whole file (not yet registered) |
+| [idempotent_payment.feature](./idempotent_payment.feature) | REQ-EL-001 | S01, S02, S03, S04, S05 | — |
+| [transfer_invariants.feature](./transfer_invariants.feature) | REQ-EL-002 | S06, S07, S08, S09 | — |
+| [authorization.feature](./authorization.feature) | REQ-EL-003 | S10, S11, S12, S13 | — |
 | [state_machine.feature](./state_machine.feature) | REQ-EL-004 | — | whole file (not yet registered) |
 | [resource_lifecycle.feature](./resource_lifecycle.feature) | REQ-EL-005 | — | whole file (not yet registered) |
 | [data_validation.feature](./data_validation.feature) | REQ-EL-006 | — | whole file (`@phase:future`) |

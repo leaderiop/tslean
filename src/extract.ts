@@ -59,6 +59,10 @@ interface Ctx {
    * a pre-pass index used to resolve a trailing object-literal spread's
    * callee (below) without requiring that callee to extract on its own. */
   readonly helpers: Readonly<Record<string, JNode>>
+  /** Whole-file pre-pass (SUB-R-141): field names ever compared against
+   * `Number.POSITIVE_INFINITY` anywhere in the module — see the interface
+   * field-lowering override below for why. */
+  readonly reachFields: ReadonlySet<string>
   /** The SAME `ifaces` array the main extraction loop pushes onto, in
    * source order — read (never pushed to) by SUB-R-129 to decide whether
    * `x?.field` needs Option.bind (the field is itself optional, so TS's
@@ -99,6 +103,46 @@ function indexHelpers(file: ParsedFile): Record<string, JNode> {
     helpers[nameNode.text] = init
   }
   return helpers
+}
+
+/** Pre-pass (SUB-R-141): field names ever compared against
+ * `Number.POSITIVE_INFINITY` anywhere in the module — a whole-tree walk
+ * (not just top-level statements), since the comparison lives inside
+ * function bodies. Structural, not name-hardcoded: a field earns the
+ * `Option Nat` override by how the module's own code actually uses it. */
+function indexReachFields(root: JNode): Set<string> {
+  const fields = new Set<string>()
+  const isPositiveInfinity = (n: JNode): boolean => {
+    const c = kids(n)
+    return (
+      n.kind === "PropertyAccessExpression" &&
+      c[0]?.kind === "Identifier" &&
+      c[0]?.text === "Number" &&
+      c[c.length - 1]?.text === "POSITIVE_INFINITY"
+    )
+  }
+  const fieldNameOf = (n: JNode): string | undefined =>
+    n.kind === "PropertyAccessExpression" ? kids(n)[kids(n).length - 1]?.text : undefined
+  const walk = (n: JNode): void => {
+    if (n.kind === "BinaryExpression") {
+      const c = kids(n)
+      const l = c[0]
+      const r = c[c.length - 1]
+      if (l !== undefined && r !== undefined) {
+        if (isPositiveInfinity(r)) {
+          const f = fieldNameOf(l)
+          if (f !== undefined) fields.add(f)
+        }
+        if (isPositiveInfinity(l)) {
+          const f = fieldNameOf(r)
+          if (f !== undefined) fields.add(f)
+        }
+      }
+    }
+    for (const c of kids(n)) walk(c)
+  }
+  walk(root)
+  return fields
 }
 
 /**
@@ -177,6 +221,67 @@ function resolveOptionalFieldSpread(spreadExprNode: JNode, ctx: Ctx): { name: st
   const fieldName = fieldBranch(elseNode)
   if (fieldName === undefined) return fail048(spreadExprNode, `the \`else\` branch must be \`{ ${paramName} }\` or \`{ field: ${paramName} }\``)
   return { name: fieldName, value: expr(callArgs[0], ctx) }
+}
+
+/** SUB-R-142/143: `a.length === b.length && a.every((x, i) => x === b[i])`
+ * is list equality; `a.length < b.length && a.every((x, i) => x === b[i])`
+ * is strict-prefix — qadi's own `samePath`/`isStrictPrefix` idiom
+ * (FieldPath.ts). Recognized as ONE whole-expression shape rather than
+ * building general two-parameter arrows + array indexing: the dialect has
+ * no `ElementAccessExpression` support otherwise, and this is the only
+ * place real qadi ever needs it. Returns undefined for anything else,
+ * including a superficially similar `&&` whose `.every` doesn't match this
+ * exact cross-referencing pattern — those fall through to ordinary binop
+ * handling and, if truly unsupported, an honest E-code. */
+function recognizeLengthEveryIdiom(node: JNode, ctx: Ctx): ElirExpr | undefined {
+  const c = kids(node)
+  if (!c.some((x) => x.kind === "AmpersandAmpersandToken")) return undefined
+  const lenCmp = c[0]
+  const everyCall = c[c.length - 1]
+  if (lenCmp === undefined || lenCmp.kind !== "BinaryExpression") return undefined
+  const lenKids = kids(lenCmp)
+  const opTok = lenKids.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+  const op = opTok === undefined ? undefined : BINOP_TOKENS[opTok.kind]
+  if (op !== "===" && op !== "<") return undefined
+  const lengthOperand = (n: JNode | undefined): JNode | undefined => {
+    if (n === undefined || n.kind !== "PropertyAccessExpression") return undefined
+    const k = kids(n)
+    return k[k.length - 1]?.text === "length" ? k[0] : undefined
+  }
+  const aObj = lengthOperand(lenKids[0])
+  const bObj = lengthOperand(lenKids[lenKids.length - 1])
+  if (aObj === undefined || bObj === undefined || aObj.kind !== "Identifier" || bObj.kind !== "Identifier") return undefined
+  if (everyCall === undefined || everyCall.kind !== "CallExpression") return undefined
+  const ec = kids(everyCall)
+  const callee = ec[0]
+  if (callee === undefined || callee.kind !== "PropertyAccessExpression") return undefined
+  const calleeKids = kids(callee)
+  if (calleeKids[calleeKids.length - 1]?.text !== "every") return undefined
+  const receiver = calleeKids[0]
+  if (receiver === undefined || receiver.kind !== "Identifier" || receiver.text !== aObj.text) return undefined
+  const arrow = ec[1]
+  if (arrow === undefined || arrow.kind !== "ArrowFunction") return undefined
+  const arrowKids = kids(arrow)
+  const params = arrowKids.filter((x) => x.kind === "Parameter")
+  if (params.length !== 2) return undefined
+  const p1 = firstOfKind(params[0], "Identifier")?.text
+  const p2 = firstOfKind(params[1], "Identifier")?.text
+  const body = lastChild(arrow)
+  if (body === undefined || body.kind !== "BinaryExpression" || p1 === undefined || p2 === undefined) return undefined
+  const bodyKids = kids(body)
+  const bodyOpTok = bodyKids.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+  if (bodyOpTok === undefined || BINOP_TOKENS[bodyOpTok.kind] !== "===") return undefined
+  const lhs = bodyKids[0]
+  const rhs = bodyKids[bodyKids.length - 1]
+  if (lhs === undefined || lhs.kind !== "Identifier" || lhs.text !== p1) return undefined
+  if (rhs === undefined || rhs.kind !== "ElementAccessExpression") return undefined
+  const rhsKids = kids(rhs)
+  const idxReceiver = rhsKids[0]
+  const idxExpr = rhsKids[rhsKids.length - 1]
+  if (idxExpr === undefined || idxExpr.kind !== "Identifier" || idxExpr.text !== p2) return undefined
+  if (idxReceiver === undefined || idxReceiver.kind !== "Identifier" || idxReceiver.text !== bObj.text) return undefined
+  if (op === "===") return { k: "binop", op: "===", l: expr(aObj, ctx), r: expr(bObj, ctx) }
+  return { k: "strictPrefix", shorter: expr(aObj, ctx), longer: expr(bObj, ctx) }
 }
 
 function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
@@ -272,6 +377,12 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       const children = kids(node)
       const nameNode = children[children.length - 1]
       if (nameNode === undefined) fail(ctx, node, "E019", "property access without a name")
+      // SUB-R-141: `Number.POSITIVE_INFINITY` — the only value a
+      // reachFields-overridden `Option Nat` field is ever compared against
+      // besides itself. Lean: `none` (unbounded).
+      if (children[0]?.kind === "Identifier" && children[0]?.text === "Number" && nameNode.text === "POSITIVE_INFINITY") {
+        return { k: "posInf" }
+      }
       if (nameNode.text === "length") return { k: "len", list: expr(children[0], ctx) }
       const fieldName = nameNode.text ?? ""
       // SUB-R-129: `x?.field` where `x` is a tracked Option-typed param —
@@ -419,6 +530,12 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return expr(kids(node)[0], ctx)
     case "BinaryExpression": {
       const children = kids(node)
+      // SUB-R-142/143: `a.length === b.length && a.every((x,i) => x===b[i])`
+      // (list equality) / the `<` sibling (strict prefix) — checked before
+      // the generic `&&` fallthrough since neither side alone is meaningful
+      // (the array-indexing inside `.every` has no standalone lowering).
+      const lengthEvery = recognizeLengthEveryIdiom(node, ctx)
+      if (lengthEvery !== undefined) return lengthEvery
       // `a ?? b` (SUB-R-132): only when `a` is provably Option-typed at the
       // ELIR level (an `optProp` — x?.field) — Lean's `.getD` needs an
       // actual Option receiver, and without general type inference this
@@ -432,6 +549,20 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       }
       const opToken = children.find((c) => BINOP_TOKENS[c.kind] !== undefined)
       if (opToken === undefined) fail(ctx, node, "E024", `BinaryExpression without a supported operator token: "${ctx.file.source.slice(node.pos, node.end).slice(0, 60)}"`)
+      // SUB-R-141: `a.reach < b.reach` on a reachFields-overridden field —
+      // `Option Nat` has no core-Lean `<` instance (deliberately: "unbounded
+      // is greater" is domain semantics, not a general order on Option),
+      // so this exact shape lowers to a dedicated total helper instead of
+      // the generic binop.
+      if (BINOP_TOKENS[opToken.kind] === "<") {
+        const l = children[0]
+        const r = lastChild(node)
+        const lField = l?.kind === "PropertyAccessExpression" ? kids(l)[kids(l).length - 1]?.text : undefined
+        const rField = r?.kind === "PropertyAccessExpression" ? kids(r)[kids(r).length - 1]?.text : undefined
+        if (lField !== undefined && lField === rField && ctx.reachFields.has(lField)) {
+          return { k: "reachLt", l: expr(l, ctx), r: expr(r, ctx) }
+        }
+      }
       return { k: "binop", op: BINOP_TOKENS[opToken.kind], l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
     }
     case "PrefixUnaryExpression": {
@@ -852,7 +983,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {}, setVars: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -938,7 +1069,18 @@ function extractStatement(
             let typeNode = kids(m).find((c) => TYPE_KINDS.includes(c.kind))
             if (typeNode === undefined && kids(m).length > 1) typeNode = lastChild(m)
             if (name === "" || typeNode === undefined) fail(ctx, m, "E040", "interface members must be typed properties")
-            const memberType = typeOf(typeNode, ctx)
+            let memberType = typeOf(typeNode, ctx)
+            // SUB-R-141: a `number` field this module ever compares against
+            // `Number.POSITIVE_INFINITY` (recorded by the reachFields
+            // pre-pass) means what qadi's own FieldPath.ts doc comment says:
+            // "only ever holds one of two values (1 or Infinity)" — `Nat` has
+            // no Infinity, so the field lowers to `Option Nat` (`none` =
+            // unbounded) instead of the default `number` → `Nat` rule. A
+            // targeted override, not a general Nat/Infinity mechanism: it
+            // fires only for a field the source itself treats this way.
+            if (ctx.reachFields.has(name) && memberType.k === "name" && memberType.name === "Nat") {
+              memberType = { k: "opt", t: memberType }
+            }
             // `field?: T` (a QuestionToken marker) means the same thing as
             // `field: T | undefined` — wrap it the same way (SUB-R-018),
             // rather than silently lowering it as a required T (a
@@ -1122,7 +1264,7 @@ export function extractCensus(fixturePath: string): {
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), ifaces, optionalReceivers: {}, setVars: {} }
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

@@ -81,6 +81,17 @@ export type ElirExpr =
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }
   | { k: "mathMin"; l: ElirExpr; r: ElirExpr }
+  /** `Number.POSITIVE_INFINITY` (SUB-R-141) — only meaningful on a field the
+   * reachFields pre-pass has overridden to `Option Nat`. Lean: `none`. */
+  | { k: "posInf" }
+  /** `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) —
+   * `Option Nat` has no core-Lean `<` instance; lowers to a dedicated total
+   * per-module helper (`none` = unbounded = never less than anything). */
+  | { k: "reachLt"; l: ElirExpr; r: ElirExpr }
+  /** `shorter.length < longer.length && shorter.every((x,i) => x===longer[i])`
+   * (SUB-R-143) — qadi's own `isStrictPrefix` idiom. Lean: `shorter.length <
+   * longer.length && shorter.isPrefixOf longer` (core `List.isPrefixOf`). */
+  | { k: "strictPrefix"; shorter: ElirExpr; longer: ElirExpr }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }

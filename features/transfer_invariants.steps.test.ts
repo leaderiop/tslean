@@ -1,7 +1,8 @@
 /**
- * Runner — REQ-EL-002 (BDD-F02, artifact 04 §4). All scenarios register;
- * S07/S09 (@oracle:proof, model-level) carry @skip until the extractor
- * lands — CCR-EL-002 divergence #2, DoD standing gap.
+ * Runner — REQ-EL-002 (BDD-F02, artifact 04 §4). All scenarios register,
+ * including S07/S09 (@oracle:proof, model-level) — the deferral recorded as
+ * CCR-EL-002 divergence #2 is closed: their step definitions
+ * (TransferSteps.ts) invoke the real `effect-lean check` proof gate.
  */
 import { describeFeature, loadFeature } from "@effect-cucumber/vitest"
 import { fileURLToPath } from "node:url"

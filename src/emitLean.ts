@@ -78,7 +78,10 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.list) || exprUsesSvc(e.pred)
     case "mathMax":
     case "mathMin":
+    case "reachLt":
       return exprUsesSvc(e.l) || exprUsesSvc(e.r)
+    case "strictPrefix":
+      return exprUsesSvc(e.shorter) || exprUsesSvc(e.longer)
     default:
       return false
   }
@@ -191,6 +194,16 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
       return `(min ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
+    // SUB-R-141: `Number.POSITIVE_INFINITY` and reach-typed `<`.
+    case "posInf":
+      return "none"
+    case "reachLt":
+      return `reachLt ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))}`
+    case "strictPrefix": {
+      const shorter = atomic(emitExpr(e.shorter, sv))
+      const longer = atomic(emitExpr(e.longer, sv))
+      return `(${shorter}.length < ${longer}.length ∧ ${shorter}.isPrefixOf ${longer})`
+    }
   }
 }
 
@@ -230,6 +243,44 @@ function stmtHasSetNew(s: ElirStmt): boolean {
     case "return": return exprHasSetNew(s.expr)
     case "if":
       return s.branches.some((b) => exprHasSetNew(b.cond) || b.stmts.some(stmtHasSetNew)) || s.elseStmts.some(stmtHasSetNew)
+  }
+}
+
+/** Recursive presence check for `reachLt` (SUB-R-141) — same purpose as
+ * exprHasSetNew: emit the `reachLt` helper once per module, only when used. */
+function exprHasReachLt(e: ElirExpr): boolean {
+  if (e.k === "reachLt") return true
+  switch (e.k) {
+    case "call": return e.args.some(exprHasReachLt)
+    case "prop": return exprHasReachLt(e.obj)
+    case "find": case "filter": case "every": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
+    case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
+    case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
+    case "arr": return e.items.some(exprHasReachLt)
+    case "spreadConcat":
+      return exprHasReachLt(e.head) || (e.spread2 !== undefined && exprHasReachLt(e.spread2)) || e.tail.some(exprHasReachLt)
+    case "obj": return e.fields.some((f) => exprHasReachLt(f.value))
+    case "objupd": return exprHasReachLt(e.base) || e.fields.some((f) => exprHasReachLt(f.value))
+    case "binop": return exprHasReachLt(e.l) || exprHasReachLt(e.r)
+    case "ternary": return exprHasReachLt(e.cond) || exprHasReachLt(e.then) || exprHasReachLt(e.else)
+    case "len": return exprHasReachLt(e.list)
+    case "isSome": case "isNone": case "unwrap": case "optProp": return exprHasReachLt(e.opt)
+    case "getD": return exprHasReachLt(e.opt) || exprHasReachLt(e.fallback)
+    case "concatStr": return e.parts.some(exprHasReachLt)
+    case "setHas": return exprHasReachLt(e.set) || exprHasReachLt(e.elem)
+    case "mathMax": case "mathMin": return exprHasReachLt(e.l) || exprHasReachLt(e.r)
+    case "fail": return exprHasReachLt(e.err)
+    case "portCall": return e.args.some(exprHasReachLt)
+    default: return false
+  }
+}
+
+function stmtHasReachLt(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let": return exprHasReachLt(s.init)
+    case "return": return exprHasReachLt(s.expr)
+    case "if":
+      return s.branches.some((b) => exprHasReachLt(b.cond) || b.stmts.some(stmtHasReachLt)) || s.elseStmts.some(stmtHasReachLt)
   }
 }
 
@@ -322,7 +373,8 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "setNew": return exprContainsCall(e.items, name)
     case "setHas": return exprContainsCall(e.set, name) || exprContainsCall(e.elem, name)
     case "every": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
-    case "mathMax": case "mathMin": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
+    case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
+    case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
     default: return false
   }
 }
@@ -532,6 +584,16 @@ export function emitModule(m: ElirModule): string {
     out.push(`def dedupStrings : List String → List String`)
     out.push(`  | [] => []`)
     out.push(`  | x :: xs => if x ∈ xs then dedupStrings xs else x :: dedupStrings xs`)
+    out.push("")
+  }
+  // SUB-R-141: `Option Nat` has no core-Lean `<` — `none` is unbounded, so
+  // it is never less than anything, and is strictly greater than any bound.
+  if (m.fns.some((fn) => fn.body.some(stmtHasReachLt)) || m.vals.some((v) => exprHasReachLt(v.init))) {
+    out.push(`def reachLt (a b : Option Nat) : Bool :=`)
+    out.push(`  match a, b with`)
+    out.push(`  | some x, some y => x < y`)
+    out.push(`  | none, _ => false`)
+    out.push(`  | some _, none => true`)
     out.push("")
   }
   for (const alias of m.aliases) {

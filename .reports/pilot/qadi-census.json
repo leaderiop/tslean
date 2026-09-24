@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T12:13:36.858Z",
+  "generatedAt": "2026-09-24T13:15:11.824Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -897,8 +897,8 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 4,
-      "refused": 13,
+      "extracted": 6,
+      "refused": 11,
       "reexports": 0,
       "refusals": [
         {
@@ -910,16 +910,6 @@
           "name": "VariableStatement",
           "code": "E026",
           "snippet": ": string): SpecShape => { const segments = parseFieldPath(spec); const terminal = segments[segments.length - 1]; if (terminal === \"*\") retur"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "rray<string>, b: ReadonlyArray<string>): boolean => a.length === b.length && a.every((segment, i) => segment === b[i]); const isStrictPrefix"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "r: ReadonlyArray<string>, longer: ReadonlyArray<string>): boolean => shorter.length < longer.length && shorter.every((segment, i) => segment"
         },
         {
           "name": "VariableStatement",
@@ -2354,10 +2344,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 121,
-    "refusedTotal": 394,
+    "extractedTotal": 123,
+    "refusedTotal": 392,
     "reexportsTotal": 39,
-    "extractionRate": 0.2184,
+    "extractionRate": 0.222,
     "codeRanking": [
       {
         "code": "E043",
@@ -2377,7 +2367,7 @@
       },
       {
         "code": "E020",
-        "count": 25
+        "count": 23
       },
       {
         "code": "E011",

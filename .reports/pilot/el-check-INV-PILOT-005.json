@@ -1,0 +1,57 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/field-path-shape.ts",
+  "generatedNamespace": "EL.FieldPathShape",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/FieldPathShape.lean",
+  "invariants": [
+    {
+      "name": "compareShapes_refl",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/FieldPathShape.lean:29"
+    },
+    {
+      "name": "samePath_symm",
+      "status": "PROVEN",
+      "axioms": [
+        "propext"
+      ],
+      "proofSpan": "proof/Proof/FieldPathShape.lean:33"
+    },
+    {
+      "name": "isStrictPrefix_not_both",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/FieldPathShape.lean:38"
+    },
+    {
+      "name": "reachLt_asymm",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/FieldPathShape.lean:51"
+    },
+    {
+      "name": "compareShapes_symm",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/FieldPathShape.lean:70"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

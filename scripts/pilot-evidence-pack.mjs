@@ -56,6 +56,7 @@ const LEGS = [
   { name: "INV-PILOT-002", fixture: "fixtures/apps/policy-field-options.ts", proof: "proof/Proof/PolicyFieldOptions.lean", target: "qadi/packages/core/src/Policy.ts (hasRole/fieldsKey)" },
   { name: "INV-PILOT-003", fixture: "fixtures/apps/policy-history-options.ts", proof: "proof/Proof/PolicyHistoryOptions.lean", target: "qadi/packages/core/src/Policy.ts (hasActed/hasNotActed)" },
   { name: "INV-PILOT-004", fixture: "fixtures/apps/security-label.ts", proof: "proof/Proof/SecurityLabel.lean", target: "qadi/packages/core/src/SecurityLabel.ts (join/meet dominance lattice)" },
+  { name: "INV-PILOT-005", fixture: "fixtures/apps/field-path-shape.ts", proof: "proof/Proof/FieldPathShape.lean", target: "qadi/packages/core/src/FieldPath.ts (compareShapes containment order)" },
 ]
 summary.criteria.invariantsProven = { legs: {} }
 let theoremsTotal = 0
@@ -90,6 +91,7 @@ const diff = run("npx", [
   "tests/differential/policy-field-options.differential.test.ts",
   "tests/differential/policy-history-options.differential.test.ts",
   "tests/differential/security-label.differential.test.ts",
+  "tests/differential/field-path-shape.differential.test.ts",
 ])
 const diffTally = /Tests\s+(\d+) passed/.exec(diff.stdout)
 summary.criteria.differentialFidelity = {
@@ -221,11 +223,17 @@ ${legRows}
   **SUB-R-134** (bare-return \`if\`), **SUB-R-135/136** (\`new Set(arr)\` →
   a real membership-preserving dedup, no \`List.dedup\` in core Lean, plus
   \`.has()\`), **SUB-R-137** (\`.every\`), and **SUB-R-138** (\`Math.max\`/
-  \`Math.min\`) unlock INV-PILOT-004 on an entirely different real-qadi
-  module (SecurityLabel.ts, not the Policy.ts family). Eight dialect
-  extensions total this spiral, every one verified through the real Lean
-  compiler, not just extraction success — real extraction breadth rose from
-  114/554 to ${c.realSourceCensus.extracted}/${c.realSourceCensus.declared} purely from these, on unmodified qadi source.
+  \`Math.min\`) unlock INV-PILOT-004 on SecurityLabel.ts. **SUB-R-141**
+  (a \`number\` field ever compared against \`Number.POSITIVE_INFINITY\`
+  anywhere in the module lowers to \`Option Nat\`, since \`Nat\` has no
+  Infinity to be honest about — a whole-file pre-pass, not a name hardcode)
+  and **SUB-R-142/143** (\`a.length===b.length && a.every((x,i)=>x===b[i])\`
+  recognized as list equality / strict-prefix, sidestepping general array
+  indexing entirely) unlock INV-PILOT-005 on a third real-qadi module
+  (FieldPath.ts). Eleven dialect extensions total this spiral, every one
+  verified through the real Lean compiler, not just extraction success —
+  real extraction breadth rose from 114/554 to
+  ${c.realSourceCensus.extracted}/${c.realSourceCensus.declared} purely from these, on unmodified qadi source.
 - Several genuine pre-existing (and two self-introduced) extractor bugs
   found and fixed along the way: an interface \`field?:\` marker silently
   dropped instead of lowering to \`Option\`; the same gap in parameter
@@ -241,6 +249,13 @@ ${legRows}
   Every one of these was a silent-wrong or wrong-Lean-type lowering this
   project's own charter forbids — none were caught by any existing test
   until pushed through the real \`lean\` compiler.
+- INV-PILOT-005's field-type override (SUB-R-141) was scoped down from a
+  larger option before implementation: a first pass considered a general
+  Nat/Infinity-representable numeric domain, rejected as dishonest (it
+  would silently misrepresent ordinary bounded \`number\` fields elsewhere);
+  the landed design fires only on fields the module's own code actually
+  compares against \`Number.POSITIVE_INFINITY\`, structurally, not by
+  hardcoding \`SpecShape\`/\`reach\` by name.
 
 ## Regenerating this pack
 

@@ -80,6 +80,9 @@ document is the format specification for `elir/0`; the type unions in
 | `setHas` | `s.has(x)`, `s` a tracked Set const (SUB-R-136) | `s.contains x` |
 | `every` | `xs.every(p => pred)` (SUB-R-137) | `List.all` |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
+| `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |
+| `reachLt` | `a.reach < b.reach` on a reachFields-overridden field (SUB-R-141) | `reachLt a b` (a dedicated total per-module helper; `Option Nat` has no core-Lean `<`) |
+| `strictPrefix` | `shorter.length < longer.length && shorter.every((x,i) => x===longer[i])` (SUB-R-143) | `shorter.length < longer.length ∧ shorter.isPrefixOf longer` |
 | `optmap` | `v !== undefined ? body : undefined` | `Option.map` |
 | `concatStr` | template literals | `++` over `toString` |
 | `fail` | `return yield* Effect.fail(e)` | `Except.error e` (CCR-EL-008) |

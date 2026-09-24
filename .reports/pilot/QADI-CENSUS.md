@@ -7,14 +7,33 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **121/554 = 21.8%** |
+| Declarations | 100% extract | **123/554 = 22.2%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **394** |
+| Refused (has a diagnostic code) | — | **392** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say
 exactly where the next dialect extensions buy the most real code.
+
+**SUB-R-141 (a `number` field ever compared against `Number.POSITIVE_INFINITY`
+lowers to `Option Nat`) + SUB-R-142/143 (`a.length===b.length &&
+a.every((x,i)=>x===b[i])` recognized as list equality / strict-prefix)**: a
+third real module — `FieldPath.ts`'s `compareShapes` containment order, the
+machinery `Decision.ts`'s `intersectFields` depends on — now extracts
+(INV-PILOT-005: `compareShapes` is well-defined regardless of argument
+order, for every possible pair of shapes). +2 declarations this round
+(121→123). `SpecShape.reach` is `number` in real qadi (only ever `1` or
+`Number.POSITIVE_INFINITY`, per the source's own comment); a whole-file
+pre-pass detects the `Number.POSITIVE_INFINITY` comparison and overrides
+that one field's lowering — structural, not a `SpecShape`/`reach`
+name-hardcode. `samePath`/`isStrictPrefix`'s `.every((x,i) => x===other[i])`
+idiom is recognized as a single whole-expression pattern instead of adding
+general array indexing or two-parameter arrows to the dialect at all — the
+dialect still has neither. Fixture scope note: `parseFieldPath`/`shapeOf`/
+`compareFieldPaths` (string-splitting and array-indexed construction of a
+`SpecShape`) are deliberately NOT extracted — a materially larger, separate
+piece of dialect surface, left for a future round.
 
 **SUB-R-134 (bare-return `if`) + SUB-R-135/136 (`new Set(arr)` + `.has()`) +
 SUB-R-137 (`.every`) + SUB-R-138 (`Math.max`/`Math.min`)**: a different real
@@ -61,7 +80,7 @@ re-exports`. Earlier revisions of this report computed refused as
 `554 − 105 = 449`, silently folding those 39 excluded barrels back in as if
 they were refusals — see the correction note at the end of this file.
 
-## Refusal-code ranking (554 declared, 394 refused, 39 re-export barrels excluded)
+## Refusal-code ranking (554 declared, 392 refused, 39 re-export barrels excluded)
 
 | Rank | Code | Count | What it refuses (qadi reality) |
 |---|---|---|---|
@@ -69,7 +88,7 @@ they were refusals — see the correction note at the end of this file.
 | 2 | E012 | 65 | generic type references and type-level machinery |
 | 3 | E044 | 39 | `class`/generator-function declarations (the honest E044 mass, once function declarations and re-export barrels were carved out) |
 | 4 | E042 | 39 | parameters relying on inference (no explicit annotations) |
-| 5 | E020 | 25 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`, tracked-Set `.has`) |
+| 5 | E020 | 23 | method calls beyond the list combinators (`.find`/`.map`/`.filter`/`.every`, tracked-Set `.has`) |
 | 6 | E011 | 22 | unions beyond string-literal / `T \| undefined` |
 | 7 | E014 | 20 | unsupported type nodes |
 | 8 | E026 | 13 | expression kinds (pattern matches, closures, …) |
