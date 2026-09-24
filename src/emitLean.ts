@@ -16,7 +16,20 @@ import type { ElirExpr, ElirFn, ElirModule, ElirStmt, ElirType } from "./elir.ts
 
 type SomeVars = Record<string, string>
 
-const LEAN_KEYWORDS = new Set(["from", "in", "at", "do", "match", "then", "end", "rec", "by", "have", "show", "suffices"])
+// Verified against the real `lean` binary (a source identifier colliding
+// with any of these breaks parsing, not just shadows a name) — see
+// CCR-EL-051: `open` alone was the corpus's own live counterexample.
+// Over-inclusion is free (leanId just appends `_`); under-inclusion is a
+// silent-until-compiled Lean parse error, so this errs wide.
+const LEAN_KEYWORDS = new Set([
+  "from", "in", "at", "do", "match", "then", "end", "rec", "by", "have", "show", "suffices",
+  "open", "namespace", "class", "return", "for", "let", "with", "where", "extends", "deriving",
+  "private", "mut", "calc", "variable", "section", "import", "axiom", "instance", "unless", "try",
+  "partial", "theorem", "structure", "inductive", "macro", "notation", "set_option", "protected",
+  "abbrev", "universe", "noncomputable", "opaque", "example", "mutual", "syntax", "prefix", "infix",
+  "postfix", "finally", "break", "continue", "unsafe", "Type", "Prop", "Sort", "fun", "if", "else",
+  "scoped", "local", "attribute",
+])
 
 function leanId(name: string): string {
   return LEAN_KEYWORDS.has(name) ? name + "_" : name
@@ -136,11 +149,11 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       if (e.fn === "toString") return `toString ${atomic(emitExpr(e.args[0], sv))}`
       return `${e.fn} ${e.args.map((a) => atomic(emitExpr(a, sv))).join(" ")}`
     case "find":
-      return `(${emitExpr(e.list, sv)}).find? (fun ${e.param} => ${emitExpr(e.pred, sv)})`
+      return `(${emitExpr(e.list, sv)}).find? (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "map":
-      return `(${emitExpr(e.list, sv)}).map (fun ${e.param} => ${emitExpr(e.body, sv)})`
+      return `(${emitExpr(e.list, sv)}).map (fun ${leanId(e.param)} => ${emitExpr(e.body, sv)})`
     case "filter":
-      return `(${emitExpr(e.list, sv)}).filter (fun ${e.param} => ${emitExpr(e.pred, sv)})`
+      return `(${emitExpr(e.list, sv)}).filter (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "arr":
       return `[${e.items.map((i) => emitExpr(i, sv)).join(", ")}]`
     case "spreadConcat": {
@@ -189,7 +202,7 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "setHas":
       return `${atomic(emitExpr(e.set, sv))}.contains ${atomic(emitExpr(e.elem, sv))}`
     case "every":
-      return `(${emitExpr(e.list, sv)}).all (fun ${e.param} => ${emitExpr(e.pred, sv)})`
+      return `(${emitExpr(e.list, sv)}).all (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
