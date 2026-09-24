@@ -7,10 +7,18 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **149/554 = 26.9%** |
+| Declarations | 100% extract | **155/554 = 28.0%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **366** |
+| Refused (has a diagnostic code) | — | **360** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
+
+**CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
+(DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
+`unknown` functions now extract — `inductive Json`, generated once per
+module, only when used, distinct from CCR-EL-061's opaque `Unknown` axiom
+(kept for never-inspected payloads). +6 declarations this round (149→155).
+`lengthOf`/`containsValue`/`getByPath`/`exceedsJsonDepth` (needing further
+narrowing or a separate deferred loop capability) are a natural follow-up.
 
 The curated corpus was built inside the dialect; qadi was not. ~22% is the
 honest starting point of the production pilot — and the refusal codes say

@@ -93,6 +93,8 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.list)
     case "sortStrings":
       return exprUsesSvc(e.list)
+    case "jsonTagIs":
+      return exprUsesSvc(e.v)
     case "mathMax":
     case "mathMin":
     case "reachLt":
@@ -141,6 +143,61 @@ function moduleUsesUnknownType(m: ElirModule): boolean {
     m.ifaces.some((i) => i.fields.some((f) => typeUsesUnknown(f.type))) ||
     m.fns.some((fn) => typeUsesUnknown(fn.ret) || fn.params.some((p) => typeUsesUnknown(p.type))) ||
     m.aliases.some((a) => typeUsesUnknown(a.target))
+  )
+}
+
+function typeUsesJson(t: ElirType): boolean {
+  switch (t.k) {
+    case "name": return t.name === "Json"
+    case "opt": return typeUsesJson(t.t)
+    case "arr": return typeUsesJson(t.t)
+    case "result": return typeUsesJson(t.ok) || typeUsesJson(t.err)
+    case "fn": return typeUsesJson(t.ret) || t.params.some(typeUsesJson)
+  }
+}
+
+function exprHasJsonTag(e: ElirExpr): boolean {
+  if (e.k === "jsonTagIs") return true
+  switch (e.k) {
+    case "prop": return exprHasJsonTag(e.obj)
+    case "call": return e.args.some(exprHasJsonTag)
+    case "find": case "filter": case "every": case "some": case "everyAttach": case "someAttach":
+      return exprHasJsonTag(e.list) || exprHasJsonTag(e.pred)
+    case "map": return exprHasJsonTag(e.list) || exprHasJsonTag(e.body)
+    case "arr": return e.items.some(exprHasJsonTag)
+    case "spreadConcat":
+      return exprHasJsonTag(e.head) || (e.spread2 !== undefined && exprHasJsonTag(e.spread2)) || e.tail.some(exprHasJsonTag)
+    case "obj": return e.fields.some((f) => exprHasJsonTag(f.value))
+    case "objupd": return exprHasJsonTag(e.base) || e.fields.some((f) => exprHasJsonTag(f.value))
+    case "binop": return exprHasJsonTag(e.l) || exprHasJsonTag(e.r)
+    case "ternary": return exprHasJsonTag(e.cond) || exprHasJsonTag(e.then) || exprHasJsonTag(e.else)
+    case "unwrap": case "isSome": case "isNone": case "optProp": return exprHasJsonTag(e.opt)
+    case "getD": return exprHasJsonTag(e.opt) || exprHasJsonTag(e.fallback)
+    case "flatten": case "sortStrings": case "lastD": case "dropLast": return exprHasJsonTag(e.list)
+    case "mathMax": case "mathMin": case "reachLt": return exprHasJsonTag(e.l) || exprHasJsonTag(e.r)
+    default: return false
+  }
+}
+
+function stmtHasJsonTag(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let": return exprHasJsonTag(s.init)
+    case "return": return exprHasJsonTag(s.expr)
+    case "if":
+      return s.branches.some((b) => exprHasJsonTag(b.cond) || b.stmts.some(stmtHasJsonTag)) || s.elseStmts.some(stmtHasJsonTag)
+  }
+}
+
+/** SUB-R-159/160: whether the module references `Json` anywhere — a type
+ * annotation OR a `jsonTagIs` expression node (which references `Json`'s
+ * constructors directly in its match arms regardless of the checked
+ * value's own declared type) — so `inductive Json where ...` is only ever
+ * emitted when actually needed. */
+function moduleUsesJsonType(m: ElirModule): boolean {
+  return (
+    m.ifaces.some((i) => i.fields.some((f) => typeUsesJson(f.type))) ||
+    m.fns.some((fn) => typeUsesJson(fn.ret) || fn.params.some((p) => typeUsesJson(p.type)) || fn.body.some(stmtHasJsonTag)) ||
+    m.aliases.some((a) => typeUsesJson(a.target))
   )
 }
 
@@ -248,6 +305,13 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `${atomic(emitExpr(e.list, sv))}.flatten`
     case "sortStrings":
       return `${atomic(emitExpr(e.list, sv))}.mergeSort (· ≤ ·)`
+    // SUB-R-159: an exhaustive 6-arm match, one boolean literal per Json
+    // variant — always total by construction, never a partial/guessed arm.
+    case "jsonTagIs": {
+      const v = atomic(emitExpr(e.v, sv))
+      const has = (t: string) => (e.tags.includes(t as (typeof e.tags)[number]) ? "true" : "false")
+      return `(match ${v} with\n  | Json.null => ${has("null")}\n  | Json.bool _ => ${has("bool")}\n  | Json.num _ => ${has("num")}\n  | Json.str _ => ${has("str")}\n  | Json.arr _ => ${has("arr")}\n  | Json.obj _ => ${has("obj")})`
+    }
     case "mathMax":
       return `(max ${atomic(emitExpr(e.l, sv))} ${atomic(emitExpr(e.r, sv))})`
     case "mathMin":
@@ -286,6 +350,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
     case "find": case "filter": case "every": case "some": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
     case "flatten": return exprHasSetNew(e.list)
     case "sortStrings": return exprHasSetNew(e.list)
+    case "jsonTagIs": return exprHasSetNew(e.v)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
     case "arr": return e.items.some(exprHasSetNew)
@@ -326,6 +391,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
     case "find": case "filter": case "every": case "some": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
     case "flatten": return exprHasReachLt(e.list)
     case "sortStrings": return exprHasReachLt(e.list)
+    case "jsonTagIs": return exprHasReachLt(e.v)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
     case "arr": return e.items.some(exprHasReachLt)
@@ -491,6 +557,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "every": case "some": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "flatten": return exprContainsCall(e.list, name)
     case "sortStrings": return exprContainsCall(e.list, name)
+    case "jsonTagIs": return exprContainsCall(e.v, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
     case "strSplit": return exprContainsCall(e.str, name) || exprContainsCall(e.sep, name)
@@ -900,6 +967,22 @@ export function emitModule(m: ElirModule): string {
   // only when used, and BEFORE any structure that references it.
   if (moduleUsesUnknownType(m)) {
     out.push(`axiom Unknown : Type`)
+    out.push("")
+  }
+  // SUB-R-159/160: a genuine JSON value domain — real qadi's own
+  // `isPlainObject`/`isObject`/`Array.isArray` narrowing idiom over
+  // `unknown` needs an actual constructible value, not an opaque axiom
+  // (`Unknown` stays for genuinely-opaque, never-inspected payloads like
+  // `hasCustom`'s `params`). Emitted once per module, only when used.
+  if (moduleUsesJsonType(m)) {
+    out.push(`inductive Json where`)
+    out.push(`  | null`)
+    out.push(`  | bool (b : Bool)`)
+    out.push(`  | num (n : Float)`)
+    out.push(`  | str (s : String)`)
+    out.push(`  | arr (xs : List Json)`)
+    out.push(`  | obj (fields : List (String × Json))`)
+    out.push(`  deriving Inhabited`)
     out.push("")
   }
   const svcIface = new Set(m.services.map((s) => s.iface))

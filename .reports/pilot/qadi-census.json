@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T16:35:38.096Z",
+  "generatedAt": "2026-09-24T17:30:10.958Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -136,8 +136,8 @@
     {
       "source": "Decision.ts",
       "declared": 17,
-      "extracted": 4,
-      "refused": 13,
+      "extracted": 5,
+      "refused": 12,
       "reexports": 0,
       "refusals": [
         {
@@ -169,11 +169,6 @@
           "name": "Decision",
           "code": "E011",
           "snippet": "export type Decision = Allow | Deny; /** True when the decision permits the action. */ export const isAllowed = (self: Decision): self is Al"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E014",
-          "snippet": "export const isAllowed = (self: Decision): self is Allow => self._tag === \"Allow\"; /** * A runtime field name is a member of `A`'s keys exac"
         },
         {
           "name": "VariableStatement",
@@ -408,15 +403,10 @@
     {
       "source": "DecodeDepthGuard.ts",
       "declared": 2,
-      "extracted": 0,
-      "refused": 2,
+      "extracted": 1,
+      "refused": 1,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "export const exceedsJsonDepth = (root: unknown, maxDepth: number): boolean => { const stack: Array<{ readonly value: unknow"
-        },
         {
           "name": "VariableStatement",
           "code": "E033",
@@ -832,19 +822,14 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 9,
-      "refused": 8,
+      "extracted": 10,
+      "refused": 7,
       "reexports": 0,
       "refusals": [
         {
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const OMIT: unique symbol = Symbol(\"FieldPath.project.omit\"); /** True for a plain object — arrays excluded, a spec never indexes into one. "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === \"object\" && value !== null && !Array.isArray(va"
         },
         {
           "name": "VariableStatement",
@@ -978,8 +963,8 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 17,
-      "refused": 32,
+      "extracted": 19,
+      "refused": 30,
       "reexports": 0,
       "refusals": [
         {
@@ -1094,18 +1079,8 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "const isObject = (v: unknown): v is Record<string, unknown> => typeof v === \"object\" && v !== null; /** * Reads a dot-path out of a value, r"
-        },
-        {
-          "name": "VariableStatement",
           "code": "E030",
           "snippet": "export const getByPath = (input: unknown, path: string): unknown => { if (path === \"\") return input; let current: unknown = input; let start"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "const lengthOf = (value: unknown): number | undefined => { if (Array.isArray(value)) return value.length; if (typeof value === \"string\") ret"
         },
         {
           "name": "VariableStatement",
@@ -1969,15 +1944,10 @@
     {
       "source": "Simplify.ts",
       "declared": 5,
-      "extracted": 0,
-      "refused": 5,
+      "extracted": 1,
+      "refused": 4,
       "reexports": 0,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E014",
-          "snippet": "const absorbable = ( child: Policy, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): child is Extract<Policy, { _tag: \"AllOf\" | \"Any"
-        },
         {
           "name": "VariableStatement",
           "code": "E020",
@@ -2044,12 +2014,12 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E024",
           "snippet": "const isJsonContainer = (value: unknown): value is object => typeof value === \"object\" && value !== null && !(value instanceof Date); const "
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E020",
           "snippet": "export const isJsonSafe = (value: unknown): boolean => { if (!isJsonContainer("
         },
         {
@@ -2214,10 +2184,10 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 149,
-    "refusedTotal": 366,
+    "extractedTotal": 155,
+    "refusedTotal": 360,
     "reexportsTotal": 39,
-    "extractionRate": 0.269,
+    "extractionRate": 0.2798,
     "codeRanking": [
       {
         "code": "E043",
@@ -2240,16 +2210,16 @@
         "count": 21
       },
       {
-        "code": "E026",
-        "count": 20
-      },
-      {
         "code": "E042",
         "count": 18
       },
       {
+        "code": "E026",
+        "count": 15
+      },
+      {
         "code": "E014",
-        "count": 12
+        "count": 10
       },
       {
         "code": "E033",
@@ -2281,6 +2251,10 @@
       },
       {
         "code": "E023",
+        "count": 1
+      },
+      {
+        "code": "E024",
         "count": 1
       }
     ]

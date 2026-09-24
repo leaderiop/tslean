@@ -15,6 +15,7 @@ import type {
   ElirModule,
   ElirStmt,
   ElirType,
+  JsonTag,
 } from "./elir.ts"
 import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
 import { adapterFor, installedEffectVersion } from "./effect-adapter.ts"
@@ -276,6 +277,109 @@ function resolveOptionalFieldSpread(spreadExprNode: JNode, ctx: Ctx): { name: st
   return { name: fieldName, value: expr(callArgs[0], ctx) }
 }
 
+const ALL_JSON_TAGS: ReadonlyArray<JsonTag> = ["null", "bool", "num", "str", "arr", "obj"]
+
+/** SUB-R-159: structural, recursive recognition of a `typeof`/
+ * `Array.isArray`/`=== null` boolean check, or an `&&`/`!` combination of
+ * them over the SAME subject — qadi's own `isPlainObject`/`isObject` idiom
+ * (`typeof v === "object" && v !== null && !Array.isArray(v)`,
+ * DecodeDepthGuard.ts/FieldPath.ts/Matcher.ts). Returns the checked
+ * subject NODE (compared across `&&` operands by source text — narrow:
+ * only combines checks that are provably about the exact same expression,
+ * never a general boolean algebra) and the SET of `Json` tags selected.
+ * `typeof v === "object"` alone means `{null, arr, obj}` — JS's own typeof
+ * quirk, true for all three — narrowed further by whatever else is ANDed
+ * with it, exactly the way real qadi's own idiom does it. */
+function jsonTagCheck(node: JNode, ctx: Ctx): { v: JNode; tags: Set<JsonTag> } | undefined {
+  if (node.kind === "ParenthesizedExpression") return jsonTagCheck(kids(node)[0], ctx)
+  if (node.kind === "PrefixUnaryExpression") {
+    let inner = lastChild(node)
+    while (inner !== undefined && inner.kind === "ParenthesizedExpression") inner = lastChild(inner)
+    const r = inner === undefined ? undefined : jsonTagCheck(inner, ctx)
+    if (r === undefined) return undefined
+    return { v: r.v, tags: new Set(ALL_JSON_TAGS.filter((t) => !r.tags.has(t))) }
+  }
+  if (node.kind === "CallExpression") {
+    const c = kids(node)
+    const callee = c[0]
+    const calleeParts = callee === undefined ? [] : kids(callee)
+    if (
+      callee?.kind === "PropertyAccessExpression" &&
+      calleeParts[0]?.kind === "Identifier" &&
+      calleeParts[0]?.text === "Array" &&
+      calleeParts[calleeParts.length - 1]?.text === "isArray" &&
+      c.length === 2
+    ) {
+      return { v: c[1], tags: new Set<JsonTag>(["arr"]) }
+    }
+    return undefined
+  }
+  if (node.kind !== "BinaryExpression") return undefined
+  const c = kids(node)
+  const opTok = c.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+  const op = opTok === undefined ? undefined : BINOP_TOKENS[opTok.kind]
+  const same = (a: JNode, b: JNode): boolean => ctx.file.source.slice(a.pos, a.end).trim() === ctx.file.source.slice(b.pos, b.end).trim()
+  if (op === "&&") {
+    const l = jsonTagCheck(c[0], ctx)
+    const r = jsonTagCheck(c[c.length - 1], ctx)
+    if (l === undefined || r === undefined || !same(l.v, r.v)) return undefined
+    return { v: l.v, tags: new Set([...l.tags].filter((t) => r.tags.has(t))) }
+  }
+  if (op === "===" || op === "!==") {
+    const left = c[0]
+    const right = c[c.length - 1]
+    if (left?.kind === "TypeOfExpression" && right?.kind === "StringLiteral") {
+      const subject = kids(left)[0]
+      if (subject === undefined) return undefined
+      const litToTags: Record<string, ReadonlyArray<JsonTag>> = {
+        string: ["str"],
+        number: ["num"],
+        boolean: ["bool"],
+        object: ["null", "arr", "obj"],
+      }
+      const tags = litToTags[right.text ?? ""]
+      if (tags === undefined) return undefined
+      const selected = new Set(tags)
+      return { v: subject, tags: op === "===" ? selected : new Set(ALL_JSON_TAGS.filter((t) => !selected.has(t))) }
+    }
+    if (right?.kind === "NullKeyword" && left !== undefined) {
+      const selected = new Set<JsonTag>(["null"])
+      return { v: left, tags: op === "===" ? selected : new Set(ALL_JSON_TAGS.filter((t) => !selected.has(t))) }
+    }
+  }
+  return undefined
+}
+
+/** SUB-R-160: which of a function's OWN `unknown`-typed parameters its body
+ * actually narrows via `jsonTagCheck` (a `typeof`/`Array.isArray`/`===
+ * null` check whose subject is exactly that bare parameter identifier) —
+ * upgrading only those from the default opaque `Unknown` to the real `Json`
+ * domain. A pure `unknown` passthrough (qadi's own `hasCustom` idiom) never
+ * matches this and stays `Unknown`, preserving its genuinely-unconstrained
+ * meaning (an opaque payload could be ANY value, not just JSON-shaped) —
+ * the same "verified-narrow over generalized-risky" discipline the rest of
+ * this file follows. A whole-tree walk (not just top-level statements),
+ * since the narrowing check can sit inside a nested `if`/`return`. */
+function detectJsonNarrowedParams(bodyNode: JNode, paramNames: ReadonlySet<string>, ctx: Ctx): Set<string> {
+  const found = new Set<string>()
+  function walk(n: JNode): void {
+    const r = jsonTagCheck(n, ctx)
+    if (r !== undefined && r.v.kind === "Identifier" && paramNames.has(r.v.text ?? "")) found.add(r.v.text ?? "")
+    for (const c of kids(n)) walk(c)
+  }
+  walk(bodyNode)
+  return found
+}
+
+/** Rewrites a parameter's `Unknown` type (bare or `Option`-wrapped) to
+ * `Json` — SUB-R-160's other half, applied only to the names
+ * `detectJsonNarrowedParams` found. */
+function jsonRetype(t: ElirType): ElirType {
+  if (t.k === "opt") return { k: "opt", t: jsonRetype(t.t) }
+  if (t.k === "name" && t.name === "Unknown") return { k: "name", name: "Json" }
+  return t
+}
+
 /** SUB-R-142/143: `a.length === b.length && a.every((x, i) => x === b[i])`
  * is list equality; `a.length < b.length && a.every((x, i) => x === b[i])`
  * is strict-prefix — qadi's own `samePath`/`isStrictPrefix` idiom
@@ -457,6 +561,12 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       return { k: "name", name: "Bool" }
     case "UndefinedKeyword":
       return { k: "name", name: "Undefined" }
+    // SUB-R-159: `value is X` (a type-predicate return annotation) — a pure
+    // TS-side narrowing hint with no runtime meaning of its own; the
+    // function itself still just returns a `boolean` (qadi's own
+    // `isPlainObject`/`isObject` idiom, `value is Record<string, unknown>`).
+    case "TypePredicate":
+      return { k: "name", name: "Bool" }
     // SUB-R-158: `unknown` — an opaque, structurally-uninspected value
     // (qadi's own `hasCustom(params?: unknown)` idiom, Policy.ts: the name
     // is resolved by an externally-registered predicate at evaluation
@@ -544,6 +654,11 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return { k: "prop", obj: expr(children[0], ctx), name: fieldName }
     }
     case "CallExpression": {
+      // SUB-R-159: `Array.isArray(v)`, standalone (not part of an `&&`/`!`
+      // combination handled by the BinaryExpression/PrefixUnaryExpression
+      // cases below).
+      const jsonTag = jsonTagCheck(node, ctx)
+      if (jsonTag !== undefined) return { k: "jsonTagIs", v: expr(jsonTag.v, ctx), tags: [...jsonTag.tags] }
       const children = kids(node)
       const callee = children[0]
       if (callee === undefined) fail(ctx, node, "E021", "call without a callee")
@@ -734,6 +849,13 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return expr(kids(node)[0], ctx)
     case "BinaryExpression": {
       const children = kids(node)
+      // SUB-R-159: `typeof v === "..."`, `v === null`/`v !== null`, or an
+      // `&&` combination of these (with each other or with `Array.isArray`)
+      // — checked before the other whole-expression idioms since it can
+      // also compose via `&&` with itself (`typeof v === "object" && v
+      // !== null`).
+      const jsonTag = jsonTagCheck(node, ctx)
+      if (jsonTag !== undefined) return { k: "jsonTagIs", v: expr(jsonTag.v, ctx), tags: [...jsonTag.tags] }
       // SUB-R-142/143: `a.length === b.length && a.every((x,i) => x===b[i])`
       // (list equality) / the `<` sibling (strict prefix) — checked before
       // the generic `&&` fallthrough since neither side alone is meaningful
@@ -770,6 +892,12 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       return { k: "binop", op: BINOP_TOKENS[opToken.kind], l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
     }
     case "PrefixUnaryExpression": {
+      // SUB-R-159: `!Array.isArray(v)` / `!isPlainObject(v)`-shaped negation
+      // of a jsonTagCheck-recognized expression — checked before the
+      // undefined-narrowing negation below (`inner.k === "isSome"`), which
+      // never applies to a `jsonTagIs` result.
+      const jsonTag = jsonTagCheck(node, ctx)
+      if (jsonTag !== undefined) return { k: "jsonTagIs", v: expr(jsonTag.v, ctx), tags: [...jsonTag.tags] }
       const inner = expr(lastChild(node), ctx)
       if (inner.k === "isSome") return { k: "isNone", opt: inner.opt }
       if (inner.k === "isNone") return { k: "isSome", opt: inner.opt }
@@ -1560,7 +1688,7 @@ function extractStatement(
         const arrowKids = kids(init)
         const gtIndex = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
         if (gtIndex < 0) fail(ctx, init, "E034", "arrow function without =>")
-        const params = arrowKids.slice(0, gtIndex)
+        const rawParams = arrowKids.slice(0, gtIndex)
           .filter((p) => p.kind === "Parameter")
           .map((p) => {
             const pName = firstOfKind(p, "Identifier")?.text ?? ""
@@ -1571,6 +1699,14 @@ function extractStatement(
         const retNode = gtIndex >= 1 ? arrowKids[gtIndex - 1] : undefined
         if (retNode === undefined) fail(ctx, init, "E042", "missing return type annotation")
         const bodyNode = arrowKids[gtIndex + 1]
+        // SUB-R-160: upgrade `Unknown`-typed params the body actually
+        // narrows (typeof/Array.isArray/===null) to `Json` — see
+        // detectJsonNarrowedParams's own doc comment for the rationale.
+        const unknownParamNames = new Set(
+          rawParams.filter((p) => (p.type.k === "opt" ? p.type.t : p.type).k === "name" && (p.type.k === "opt" ? p.type.t : p.type).name === "Unknown").map((p) => p.name),
+        )
+        const jsonNarrowed = unknownParamNames.size > 0 && bodyNode !== undefined ? detectJsonNarrowedParams(bodyNode, unknownParamNames, ctx) : new Set<string>()
+        const params = rawParams.map((p) => (jsonNarrowed.has(p.name) ? { name: p.name, type: jsonRetype(p.type) } : p))
         // SUB-R-129: track this function's Option-typed-by-a-named-interface
         // params before lowering the body, so `x?.field` inside it can
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.

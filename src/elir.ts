@@ -25,6 +25,10 @@ export type ElirType =
   | { k: "fn"; params: ReadonlyArray<ElirType>; ret: ElirType }
 export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&" | "||"
 
+/** A `Json` value's variant tag (SUB-R-159/160) — mirrors the Lean
+ * `inductive Json` the emitter generates once per module, only when used. */
+export type JsonTag = "null" | "bool" | "num" | "str" | "arr" | "obj"
+
 export type ElirExpr =
   | { k: "str"; v: string }
   | { k: "num"; v: number }
@@ -140,6 +144,16 @@ export type ElirExpr =
    * pre-pass SUB-R-141 uses) to be `Option Nat`, never a general Nat→Option
    * synthesis. */
   | { k: "someLit"; v: ElirExpr }
+  /** SUB-R-159: structural recognition of a `typeof`/`Array.isArray`/`===
+   * null` boolean check (or an `&&`/`!` combination of them over the SAME
+   * subject) on an `unknown`-typed value — qadi's own `isPlainObject`/
+   * `isObject` idiom (`typeof v === "object" && v !== null &&
+   * !Array.isArray(v)`). `tags` is the SET of `Json` variant tags the check
+   * selects for; `&&` composes as set intersection, `!` as complement —
+   * `typeof v === "object"` alone means {null,arr,obj} (JS's own typeof
+   * quirk: true for all three), narrowed further by whatever else is
+   * ANDed with it. Lowers to an exhaustive 6-arm match against `Json`. */
+  | { k: "jsonTagIs"; v: ElirExpr; tags: ReadonlyArray<JsonTag> }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }
