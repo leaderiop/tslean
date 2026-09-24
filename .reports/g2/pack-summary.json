@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-24T08:32:44.978Z",
+  "generatedAt": "2026-09-24T08:39:21.240Z",
   "criteria": {
     "extraction_success": {
       "threshold": "≥90% supported subset",
@@ -68,6 +68,12 @@
           "gate": "pass",
           "theorems": 12,
           "proven": 12
+        },
+        "policy-trees": {
+          "ok": true,
+          "gate": "pass",
+          "theorems": 6,
+          "proven": 6
         },
         "service-port": {
           "ok": true,
@@ -141,7 +147,7 @@
     },
     "diagnostics": {
       "sample": [
-        "55:28: error: Tactic `rfl` failed: Expected the goal to be a binary relation  [g2-diag-BEjv46/Broken.lean:1 | at: theorem bogus : False := by rfl]"
+        "55:28: error: Tactic `rfl` failed: Expected the goal to be a binary relation  [g2-diag-fN0DR8/Broken.lean:1 | at: theorem bogus : False := by rfl]"
       ],
       "remapped": true
     },
@@ -308,8 +314,8 @@
   "kpis": {
     "extraction": "extraction-dashboard: positive 17/17, negative 19/19 — 0 misfires",
     "invariants": {
-      "declared": 109,
-      "proven": 109
+      "declared": 115,
+      "proven": 115
     },
     "tests": {
       "testsPassed": 49,
@@ -318,12 +324,12 @@
       "ok": true
     },
     "changeControl": {
-      "ccrsRegistered": 99
+      "ccrsRegistered": 100
     },
     "gateWallSeconds": 0
   },
   "inventory": {
-    "proofLegs": 12,
+    "proofLegs": 13,
     "contractArtifacts": 3,
     "rosterPersonas": 100
   }

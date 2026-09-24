@@ -26,15 +26,17 @@ live, regenerable evidence:
   EL-COUNCIL-07-SVC; CCR-EL-043/044/045/046 record the dialect's
   controlled changes).
 
-## Open items (Phase-1 backlog, not §92 gaps)
+## Open items
 
-1. **DP-M13 (partial):** proof-maintenance instrumentation — the CCR
-   Document History is the per-change log; the automated KPI dashboard
-   (KPI-res-03) is not built.
-2. **DP-M14 (open):** documentation set v1 (Getting Started / Supported
-   Effect API / Unsupported Features / Troubleshooting).
+1. ~~DP-M13~~ **CLOSED** (CCR-EL-047): `scripts/maintenance-dashboard.mjs`
+   reconstructs the per-commit proof ledger — 115 theorems over 60 commits,
+   46 CCR events, ZERO breakage events (no landed regression in the
+   repository's history).
+2. ~~DP-M14~~ **CLOSED** (CCR-EL-047): `docs/` v1 — Getting Started,
+   Supported Effect API, Unsupported Features, Troubleshooting.
 3. Scoped provide, effect rows, reification: deferred by design
-   (EL-COUNCIL-07-SVC follow-up register; entry criteria recorded).
+   (EL-COUNCIL-07-SVC follow-up register; entry criteria recorded) — v1
+   roadmap items, not gaps.
 
 ## Verdict
 

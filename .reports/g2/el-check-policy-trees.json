@@ -1,0 +1,71 @@
+{
+  "reportVersion": "el-check/0",
+  "fixture": "fixtures/apps/policy-trees.ts",
+  "generatedNamespace": "EL.PolicyTrees",
+  "irVersion": "elir/0",
+  "proofPath": "proof/Proof/ChainSafety.lean",
+  "invariants": [
+    {
+      "name": "chain_denies_exhausted",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:20"
+    },
+    {
+      "name": "chain_gte_grants",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:25"
+    },
+    {
+      "name": "chain_gte_unsatisfied_defers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:31"
+    },
+    {
+      "name": "chain_lt_unsatisfied_defers",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:38"
+    },
+    {
+      "name": "chain_two_agrees_nested_or",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:46"
+    },
+    {
+      "name": "chain_two_denies",
+      "status": "PROVEN",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "proofSpan": "proof/Proof/ChainSafety.lean:59"
+    }
+  ],
+  "contracts": [],
+  "status": "PROVEN",
+  "gate": "pass",
+  "diagnostics": []
+}

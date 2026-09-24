@@ -1,61 +1,52 @@
 # Getting Started
 
-Verify a business invariant of a small TypeScript/Effect program: extract it
-to an IR, emit core-Lean, and prove a property about it with the Lean kernel.
+Prerequisites (CI runs exactly these — see `.github/workflows/check.yml`):
 
-## Prerequisites
+- Node 24 + pnpm
+- Go ≥ 1.27 and a microsoft/TypeScript checkout (the TS 7 Go parser bridge):
+  `TSC_CHECKOUT="$HOME/TypeScript" sh scripts/build-tsgoparse.sh`
+- elan (Lean) — the toolchain is pinned in `lean-toolchain`
 
-| Tool | Version | Notes |
-| --- | --- | --- |
-| Node.js | ≥ 22 | the pipeline runs on strip-types, no build step |
-| pnpm | latest | workspace + dependency management |
-| Lean | 4.34.0 | via [elan](https://lean-lang.org/lean4/doc/setup.html) — the repo's `lean-toolchain` pin governs automatically |
-| Go | 1.27 | only to build the parser bridge once |
-| microsoft/TypeScript checkout | pinned commit | the TS 7 Go parser lives in its `tsc/` module; default sibling path `../TypeScript` |
+Install: `pnpm install --frozen-lockfile`.
 
-## Setup
+## The loop in one minute
 
 ```sh
-pnpm install
-sh scripts/build-tsgoparse.sh          # builds tools/tsgoparse/tsgoparse
-lean --version                         # elan resolves 4.34.0 from ./lean-toolchain
+node --experimental-strip-types src/cli.ts extract fixtures/apps/payment-service.ts
+node --experimental-strip-types src/cli.ts emit fixtures/golden/payment-service.elir.json
+node --experimental-strip-types src/cli.ts check fixtures/apps/payment-service.ts --proof proof/Proof/PaymentIdempotency.lean
 ```
 
-## The five-minute tour
+`check` = extract → lower → concatenate (generated Lean + optional prelude +
+your proof file) → one `lean` invocation → verdict report on stdout:
 
-```sh
-# 1. Extract a corpus app to ELIR (elir/0) — deterministic, byte-stable
-node --experimental-strip-types src/cli.ts extract fixtures/apps/ledger-service.ts
+- `status: "PROVEN"`, `gate: "pass"` — every theorem holds, axioms audited,
+  exit 0
+- anything else — exit 2 with diagnostics remapped to the offending file and
+  line (generated model / prelude / your proof)
 
-# 2. Emit core-Lean (no Mathlib) — compiles with plain `lean`
-node --experimental-strip-types src/cli.ts emit fixtures/golden/ledger-service.lean > /tmp/Ledger.lean
+## Author a proof
 
-# 3. Prove an invariant over the generated model
-node --experimental-strip-types src/cli.ts check fixtures/apps/ledger-service.ts \
-  --proof proof/Proof/TransferSafety.lean
+Proof files are hand-authored, top-level Lean, opened over the generated
+namespace:
 
-# 4. Generate the verification report (§17 P4 fields)
-node --experimental-strip-types src/cli.ts report fixtures/apps/ledger-service.ts \
-  --proof proof/Proof/TransferSafety.lean --validate --out /tmp/reports
+```lean
+open EL.PaymentService
+
+theorem receipt_is_deterministic
+    (state : PaymentState) (pid : String) (r1 r2 : PaymentOutcome)
+    (h1 : processPayment state pid = r1) (h2 : processPayment state pid = r2) :
+    r1.receipt = r2.receipt := by
+  rw [h1, h2]
 ```
 
-A passing `check` prints an `el-check/0` report: every theorem with its status
-(`PROVEN`) and its exact axiom base (`sorryAx` can never hide — the gate
-rejects it). A failing extraction prints a typed diagnostic (`E0xx`,
-source position) — see [unsupported-features.md](./unsupported-features.md).
+Conventions: `sorry` is a CI error (`sorryAx` fails the axiom audit); shared
+lemmas go in `lean/EffectLean/Core.lean` and ride via `--prelude`; contracts
+and witnesses follow [EL-PROC-03](../spec/process/003-contract-guide.md).
 
-## What is verified
+## The gate
 
-Three corpus programs with 22 proved invariants: payment idempotency (a
-stored key can never double-charge), transfer conservation (totals preserved
-for any n-account ledger, any sequence), authorization (only granted users
-succeed; denial is typed). The assumption register — what the proofs take as
-given — is part of every verification report. See
-`.reports/dpg1/assumption-register.md` for the Phase-0 register.
-
-## Next
-
-- [Supported Effect API](./supported-effect-api.md) — what the dialect accepts
-- [Unsupported Features](./unsupported-features.md) — what is rejected, and why
-- [Troubleshooting](./troubleshooting.md) — diagnostics, sorryAx, proofs that will not close
-- [CLI reference](./cli.md) — every command and flag
+`pnpm check` is the whole definition of done — registries, subset rules,
+CCR chain, the contract gate, 13 Lean proof legs, determinism, and the test
+suite. CI runs this command and nothing else. If your change touches the
+extractor, the emitter, a fixture, or a proof, the chain decides.

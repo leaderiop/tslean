@@ -46,6 +46,7 @@ const LEGS = [
   ["evaluator-kernels", "fixtures/apps/evaluator-kernels.ts", "proof/Proof/EvaluatorKernels.lean", ["lean/EffectLean/Core.lean"]],
   ["decision-fold", "fixtures/apps/decision-fold.ts", "proof/Proof/DecisionFold.lean", ["lean/EffectLean/Core.lean"]],
   ["predicate-agreement", "fixtures/apps/predicate-agreement.ts", "proof/Proof/PredicateAgreement.lean", ["lean/EffectLean/Core.lean"]],
+  ["policy-trees", "fixtures/apps/policy-trees.ts", "proof/Proof/ChainSafety.lean", ["lean/EffectLean/Core.lean"]],
   ["service-port", "fixtures/apps/service-port.ts", "proof/Proof/ServicePort.lean", []],
   ["payment-port", "fixtures/apps/payment-port.ts", "proof/Proof/PaymentPort.lean", []],
 ]

@@ -1,0 +1,642 @@
+{
+  "generatedAt": "2026-09-24T08:37:06.952Z",
+  "totals": {
+    "commits": 60,
+    "theorems": 115,
+    "proofFiles": 13,
+    "ccrEvents": 46,
+    "breakageEvents": [],
+    "meanDeltaPerCommit": 1.92
+  },
+  "commits": [
+    {
+      "hash": "3b667c7",
+      "date": "2026-09-22",
+      "subject": "Baseline: PRD, vision docs, council artifacts 01-07, BDD corpus, roster, process harness",
+      "theorems": 0,
+      "delta": 0,
+      "proofFiles": 0,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "0212a70",
+      "date": "2026-09-22",
+      "subject": "DP-0: spec/ authoring scaffold, 4 machine gates as pnpm check + CI, BDD migration, PRD reconciliation (CCR-EL-001)",
+      "theorems": 0,
+      "delta": 0,
+      "proofFiles": 0,
+      "ccrsAdded": [
+        "CCR-EL-001"
+      ]
+    },
+    {
+      "hash": "5aed314",
+      "date": "2026-09-22",
+      "subject": "DP-0 close-out: BDD layer executes in the merge gate on effect v4 + TS 7 (CCR-EL-002)",
+      "theorems": 0,
+      "delta": 0,
+      "proofFiles": 0,
+      "ccrsAdded": [
+        "CCR-EL-002"
+      ]
+    },
+    {
+      "hash": "a55261b",
+      "date": "2026-09-22",
+      "subject": "Phase 0: first end-to-end proof — payment pipeline extracts, lowers, verifies (CCR-EL-003)",
+      "theorems": 2,
+      "delta": 2,
+      "proofFiles": 1,
+      "ccrsAdded": [
+        "CCR-EL-003"
+      ]
+    },
+    {
+      "hash": "abcbd8d",
+      "date": "2026-09-22",
+      "subject": "DoD: extractor parser gap sharpened with tsgo source evidence",
+      "theorems": 2,
+      "delta": 0,
+      "proofFiles": 1,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "ef03ad8",
+      "date": "2026-09-23",
+      "subject": "Phase 0: extractor parsing moved to the official TS 7 Go parser (CCR-EL-004)",
+      "theorems": 2,
+      "delta": 0,
+      "proofFiles": 1,
+      "ccrsAdded": [
+        "CCR-EL-004"
+      ]
+    },
+    {
+      "hash": "6a0ac2b",
+      "date": "2026-09-23",
+      "subject": "Phase 0: transfer-safety theorems proven; proof gates wired as DoD 6-7 (CCR-EL-005)",
+      "theorems": 4,
+      "delta": 2,
+      "proofFiles": 2,
+      "ccrsAdded": [
+        "CCR-EL-005"
+      ]
+    },
+    {
+      "hash": "2dae283",
+      "date": "2026-09-23",
+      "subject": "Phase 0: S07-class conservation theorem proven for the two-account ledger (CCR-EL-006)",
+      "theorems": 5,
+      "delta": 1,
+      "proofFiles": 2,
+      "ccrsAdded": [
+        "CCR-EL-006"
+      ]
+    },
+    {
+      "hash": "21eee66",
+      "date": "2026-09-23",
+      "subject": "Phase 0: revert unproven S09 draft to design note (sorryAx caught by axiom audit)",
+      "theorems": 5,
+      "delta": 0,
+      "proofFiles": 2,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "74bf4b0",
+      "date": "2026-09-23",
+      "subject": "Fix: CLI proof-check temp dir cleanup; purge leaked el-check dirs (CCR-EL-004 follow-up)",
+      "theorems": 5,
+      "delta": 0,
+      "proofFiles": 2,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "49c0da6",
+      "date": "2026-09-23",
+      "subject": "Phase 0: S09 sequences-of-transfers conservation proven; proof gate hardened (CCR-EL-007)",
+      "theorems": 8,
+      "delta": 3,
+      "proofFiles": 2,
+      "ccrsAdded": [
+        "CCR-EL-007"
+      ]
+    },
+    {
+      "hash": "0dc7744",
+      "date": "2026-09-23",
+      "subject": "Phase 0: Use Case C corpus — E-channel extraction lifted; three authorization theorems gated (CCR-EL-008)",
+      "theorems": 11,
+      "delta": 3,
+      "proofFiles": 3,
+      "ccrsAdded": [
+        "CCR-EL-008"
+      ]
+    },
+    {
+      "hash": "2f24a3b",
+      "date": "2026-09-23",
+      "subject": "Phase 0: general-n accounting lemmas proven; DoD 9 wired (CCR-EL-009)",
+      "theorems": 17,
+      "delta": 6,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-009"
+      ]
+    },
+    {
+      "hash": "4cec531",
+      "date": "2026-09-23",
+      "subject": "Phase 0: transfer_conserves_general proven — DP-G1 conservation obligation closed (CCR-EL-010)",
+      "theorems": 22,
+      "delta": 5,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-010"
+      ]
+    },
+    {
+      "hash": "76bf0ed",
+      "date": "2026-09-23",
+      "subject": "Phase 0: DP-G1 evidence pack assembled; gate-recommendation GO recorded (CCR-EL-011)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-011"
+      ]
+    },
+    {
+      "hash": "2defc1d",
+      "date": "2026-09-23",
+      "subject": "DP-G1 gate decision recorded: GO — §91.14 attested (CCR-EL-012)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-012"
+      ]
+    },
+    {
+      "hash": "5d58d31",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M01: supported-subset v1 as normative checkable rules; DoD 10 wired (CCR-EL-013)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-013"
+      ]
+    },
+    {
+      "hash": "9ba6214",
+      "date": "2026-09-23",
+      "subject": "Phase 1: CI made real — merge gate runs toolchained on every push (CCR-EL-014)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-014"
+      ]
+    },
+    {
+      "hash": "e025ade",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M02: Effect API recognition layer with version-gated adapters (CCR-EL-015)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-015"
+      ]
+    },
+    {
+      "hash": "56789db",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M03: extraction corpus + dashboard; 3 silent-approximation bugs fixed (CCR-EL-016)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-016"
+      ]
+    },
+    {
+      "hash": "11215a7",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M04: Effect IR v1 format specification; DoD 12 wired (CCR-EL-017)",
+      "theorems": 22,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-017"
+      ]
+    },
+    {
+      "hash": "a10c02c",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M05 v0: EffectLean.Core library with gate-enforced unit proofs (CCR-EL-018)",
+      "theorems": 23,
+      "delta": 1,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-018"
+      ]
+    },
+    {
+      "hash": "f8ce63e",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M06: proof ↔ source traceability — el-map/0 + proofSpan; DoD 14 (CCR-EL-019)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-019"
+      ]
+    },
+    {
+      "hash": "0636299",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M08: el-report/0 verification reports — P4-complete; DoD 15 (CCR-EL-020)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-020"
+      ]
+    },
+    {
+      "hash": "42ecb32",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M07+M09: CLI completed (report/map subcommands); external contracts layer (CCR-EL-021, CCR-EL-022)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-021",
+        "CCR-EL-022"
+      ]
+    },
+    {
+      "hash": "ab08d79",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M13+M15: maintenance dashboard; remapped proof-failure diagnostics (CCR-EL-023, CCR-EL-024)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-023",
+        "CCR-EL-024"
+      ]
+    },
+    {
+      "hash": "18ca59e",
+      "date": "2026-09-23",
+      "subject": "Phase 1 DP-M14: documentation set v1 (CCR-EL-025)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-025"
+      ]
+    },
+    {
+      "hash": "acb1890",
+      "date": "2026-09-23",
+      "subject": "Phase 1 closes: Gate G2 evidence pack; §92 11/11 PASS; DP-G2 accepted (CCR-EL-026)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-026"
+      ]
+    },
+    {
+      "hash": "66ab3a2",
+      "date": "2026-09-23",
+      "subject": "Phase 2 entry: Lake workspace + pilot charter template (CCR-EL-027)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-027"
+      ]
+    },
+    {
+      "hash": "9fecf61",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P01+P02: pilot selected — qadi authorization decision engine (CCR-EL-028)",
+      "theorems": 23,
+      "delta": 0,
+      "proofFiles": 4,
+      "ccrsAdded": [
+        "CCR-EL-028"
+      ]
+    },
+    {
+      "hash": "39f04bc",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P03/P04 first tranche: qadi label-lattice kernel extracted; INV-QD-015 proved axiom-free (CCR-EL-029)",
+      "theorems": 26,
+      "delta": 3,
+      "proofFiles": 5,
+      "ccrsAdded": [
+        "CCR-EL-029"
+      ]
+    },
+    {
+      "hash": "cb336e7",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P04: Core gains the find/zero-count converse; proofSpan+axiom audit verified across 15 theorems",
+      "theorems": 26,
+      "delta": 0,
+      "proofFiles": 5,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "ef2c546",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P04 symbolic tranche: INV-QD-015 proven over arbitrary labels (CCR-EL-031)",
+      "theorems": 34,
+      "delta": 8,
+      "proofFiles": 5,
+      "ccrsAdded": [
+        "CCR-EL-030",
+        "CCR-EL-031"
+      ]
+    },
+    {
+      "hash": "e2ab523",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P04 kernels 2+3: INV-QD-007 fail-closed + INV-QD-006 failure-not-denial proven (CCR-EL-032)",
+      "theorems": 40,
+      "delta": 6,
+      "proofFiles": 6,
+      "ccrsAdded": [
+        "CCR-EL-032"
+      ]
+    },
+    {
+      "hash": "5fe616b",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P04 COMPLETE: INV-QD-016 + INV-QD-017 proven; register coverage 5/5, Gate-G3 criterion met (CCR-EL-033)",
+      "theorems": 46,
+      "delta": 6,
+      "proofFiles": 7,
+      "ccrsAdded": [
+        "CCR-EL-033"
+      ]
+    },
+    {
+      "hash": "aab285a",
+      "date": "2026-09-23",
+      "subject": "Phase 2 DP-P05 delivered: differential harness, qadi-real vs corpus-model agreement (CCR-EL-034)",
+      "theorems": 46,
+      "delta": 0,
+      "proofFiles": 7,
+      "ccrsAdded": [
+        "CCR-EL-034"
+      ]
+    },
+    {
+      "hash": "2db64b9",
+      "date": "2026-09-23",
+      "subject": "Phase 2 Gate G3 pack assembled: 9/9 mechanical criteria PASS, pilot MECHANICALLY-READY (CCR-EL-035)",
+      "theorems": 46,
+      "delta": 0,
+      "proofFiles": 7,
+      "ccrsAdded": [
+        "CCR-EL-035"
+      ]
+    },
+    {
+      "hash": "80a4b17",
+      "date": "2026-09-23",
+      "subject": "Phase 2 CLOSED: Gate G3 12/12 PASS — owner attestations recorded, productization GO scoped (CCR-EL-036)",
+      "theorems": 46,
+      "delta": 0,
+      "proofFiles": 7,
+      "ccrsAdded": [
+        "CCR-EL-036"
+      ]
+    },
+    {
+      "hash": "0d52450",
+      "date": "2026-09-23",
+      "subject": "Spiral 2 tranche 1: INV-QD-019 + INV-QD-023 lattice laws; SUB-R-020 .filter; differential join/meet (CCR-EL-037)",
+      "theorems": 62,
+      "delta": 16,
+      "proofFiles": 7,
+      "ccrsAdded": [
+        "CCR-EL-037"
+      ]
+    },
+    {
+      "hash": "d9b6c02",
+      "date": "2026-09-23",
+      "subject": "Differential harness: join/meet agreement with real qadi through the order",
+      "theorems": 62,
+      "delta": 0,
+      "proofFiles": 7,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "50f28c4",
+      "date": "2026-09-23",
+      "subject": "Spiral 2 tranche 2: INV-QD-014 + INV-QD-005 + INV-QD-010 proven (CCR-EL-038)",
+      "theorems": 68,
+      "delta": 6,
+      "proofFiles": 8,
+      "ccrsAdded": [
+        "CCR-EL-038"
+      ]
+    },
+    {
+      "hash": "114e39a",
+      "date": "2026-09-23",
+      "subject": "INV-QD-018 delivered at the fixed shapes: predicate/evaluator agreement, all axiom-free (CCR-EL-039)",
+      "theorems": 72,
+      "delta": 4,
+      "proofFiles": 9,
+      "ccrsAdded": [
+        "CCR-EL-039"
+      ]
+    },
+    {
+      "hash": "67caf59",
+      "date": "2026-09-23",
+      "subject": "INV-QD-018 differential vs real qadi evaluatePredicate; Gte/Lt inversion caught and repaired",
+      "theorems": 72,
+      "delta": 0,
+      "proofFiles": 9,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "95e930d",
+      "date": "2026-09-23",
+      "subject": "INV-QD-021 delivered: node-count correspondence + totality for the explanations (CCR-EL-040)",
+      "theorems": 76,
+      "delta": 4,
+      "proofFiles": 9,
+      "ccrsAdded": [
+        "CCR-EL-040"
+      ]
+    },
+    {
+      "hash": "642a3ce",
+      "date": "2026-09-23",
+      "subject": "ELIR/1 recursion spike: emitter annotates self-recursive defs; gap recorded",
+      "theorems": 76,
+      "delta": 0,
+      "proofFiles": 9,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "372bbb5",
+      "date": "2026-09-24",
+      "subject": "ELIR/1 refinement: recursive tree-walk withdrawn; below-inference gap named (CCR-EL-039 addendum)",
+      "theorems": 76,
+      "delta": 0,
+      "proofFiles": 9,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "f23a80b",
+      "date": "2026-09-24",
+      "subject": "ELIR/1: narrowing emission reverted to ite-form; goldens regenerated",
+      "theorems": 76,
+      "delta": 0,
+      "proofFiles": 9,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "7316e2e",
+      "date": "2026-09-24",
+      "subject": "ELIR/1 landed: recursive corpus dialect with machine-checked Option-nested termination (CCR-EL-041)",
+      "theorems": 82,
+      "delta": 6,
+      "proofFiles": 10,
+      "ccrsAdded": [
+        "CCR-EL-041"
+      ]
+    },
+    {
+      "hash": "f83d2a9",
+      "date": "2026-09-24",
+      "subject": "Decision-level differential landed: corpus decision-fold vs real qadi evaluate (CCR-EL-042)",
+      "theorems": 91,
+      "delta": 9,
+      "proofFiles": 11,
+      "ccrsAdded": [
+        "CCR-EL-042"
+      ]
+    },
+    {
+      "hash": "b512e97",
+      "date": "2026-09-24",
+      "subject": "DecisionFold to 12 theorems: absent-child composition theorems; evalNode.induct discovered (CCR-EL-042 addendum)",
+      "theorems": 94,
+      "delta": 3,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "9fbae7c",
+      "date": "2026-09-24",
+      "subject": "General tree invariants landed: universal monotonicity via evalNode.induct (CCR-EL-042 addendum 2)",
+      "theorems": 96,
+      "delta": 2,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "1051c2f",
+      "date": "2026-09-24",
+      "subject": "DecisionFold to 17 theorems: branch-reordering determinism and AllOf idempotence (CCR-EL-042 addendum 3)",
+      "theorems": 99,
+      "delta": 3,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "f12d09f",
+      "date": "2026-09-24",
+      "subject": "INV-QD-021 string promise closed: per-fragment nonemptiness theorems (CCR-EL-040 superseded)",
+      "theorems": 103,
+      "delta": 4,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "eaa6291",
+      "date": "2026-09-24",
+      "subject": "Level monotone landed: the Option-aware refinement form (CCR-EL-042 addendum 4)",
+      "theorems": 104,
+      "delta": 1,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "3742f67",
+      "date": "2026-09-24",
+      "subject": "EL-COUNCIL-07-SVC: service-port dialect design discussion (R-channel)",
+      "theorems": 104,
+      "delta": 0,
+      "proofFiles": 11,
+      "ccrsAdded": []
+    },
+    {
+      "hash": "503d299",
+      "date": "2026-09-24",
+      "subject": "svc-0 lands: the service-port dialect's first golden (CCR-EL-043)",
+      "theorems": 109,
+      "delta": 5,
+      "proofFiles": 12,
+      "ccrsAdded": [
+        "CCR-EL-043"
+      ]
+    },
+    {
+      "hash": "2dfef2f",
+      "date": "2026-09-24",
+      "subject": "Gateway port golden + CCR-EL-044: the ghost-state discipline",
+      "theorems": 115,
+      "delta": 6,
+      "proofFiles": 13,
+      "ccrsAdded": [
+        "CCR-EL-044"
+      ]
+    },
+    {
+      "hash": "52e57ae",
+      "date": "2026-09-24",
+      "subject": "Spec non-vacuity is a gate: witness rule in effect-lean check (CCR-EL-045)",
+      "theorems": 115,
+      "delta": 0,
+      "proofFiles": 13,
+      "ccrsAdded": [
+        "CCR-EL-045"
+      ]
+    },
+    {
+      "hash": "d8580fb",
+      "date": "2026-09-24",
+      "subject": "Contract gate at CLI level: effect-lean contract (CCR-EL-046, DP-M09)",
+      "theorems": 115,
+      "delta": 0,
+      "proofFiles": 13,
+      "ccrsAdded": [
+        "CCR-EL-046"
+      ]
+    },
+    {
+      "hash": "e51f060",
+      "date": "2026-09-24",
+      "subject": "Gate G2 evidence pack: MVP acceptance review vs §92 (DP-M16)",
+      "theorems": 115,
+      "delta": 0,
+      "proofFiles": 13,
+      "ccrsAdded": []
+    }
+  ]
+}

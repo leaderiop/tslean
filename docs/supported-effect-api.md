@@ -1,48 +1,33 @@
-# Supported Effect API
+# Supported Effect API (effect-4 adapter, version-gated)
 
-The normative rules live in [../spec/subset/002-supported-subset-v1.md](../spec/subset/002-supported-subset-v1.md)
-(MOD-EL-002, 40 checkable rules gate-linked to the extractor's diagnostics).
-This page is the practical summary; the rules document is the contract.
+Recognition is by qualified name through `src/effect-adapter.ts` (DP-M02) —
+nothing else in the toolchain may hardcode an Effect name. Current adapter:
+`effect-4` (Effect `4.x`).
 
-## Effect constructs
+| API | Form | Lowering |
+|---|---|---|
+| `Effect.gen(function* () { … })` | immediate-yield gen bodies | wrapper erased — identity (MOD-EL-001) |
+| `Effect.Effect<T>` | 1-arg type reference | wrapper erased → `T` |
+| `Effect.Effect<T, E>` | 2-arg | `Except E T` (the E channel as a value) |
+| `Effect.Effect<T, E, R>` | 3-arg | same as 2-arg; R is carried structurally by port nodes (CCR-EL-043) |
+| `Effect.fail(e)` | `return yield* Effect.fail(e)` | `Except.error e` |
+| `Context.Service<Iface>("Tag")` | const declaration | svc-0 port: one structure + a module `Ports` record |
+| `yield* Tag` | binding position | `ports.<tag-lower>` (the port value) |
+| `yield* port.op(args)` / `yield* Tag.op(args)` | named port call | match on `Except` — ok-payload narrowed (`x'`), error aborts verbatim |
 
-| Form | Meaning after extraction |
-| --- | --- |
-| `Effect.gen(function* () { … })` with immediate returns | the generator wrapper is erased — the body is the model |
-| `Effect.Effect<A>` | the value type `A` (wrapper erased) |
-| `Effect.Effect<A, E>` | `Except E A` — the error channel becomes a value |
-| `return yield* Effect.fail(e)` | `Except.error e` — the typed failure path |
-| plain `return` in a gen body | `Except.ok`-wrapped success |
+Port operations are TypeScript interface **method signatures**; their
+parameters need explicit types; their declared error channel folds into the
+consuming function's E.
 
-Suspension, fibers, services, and `Layer` are **not** recognized (v1).
+## The TypeScript subset (normative)
 
-## TypeScript constructs
+The supported language surface — literals, records, arrays (find/map/filter
+with single-parameter arrows), string templates, undefined-narrowing, const
+bindings, if/return shapes, top-level arrow functions and object literals —
+is specified normatively in
+[spec/subset/002-supported-subset-v1.md](../spec/subset/002-supported-subset-v1.md)
+(SUB-R-001…, E0xx diagnostics). The IR format is
+[spec/components/002-effect-ir-v1.md](../spec/components/002-effect-ir-v1.md).
 
-- `const` bindings, `if`/`else if`/`else` (block branches), early `return`
-- records: interfaces → Lean structures; object literals incl. shorthand;
-  spread-first updates (`{ ...base, f: v }`)
-- arrays: `ReadonlyArray<T>`, literals, `[...xs, a]` spread-concat
-- `.find(p => …)` and `.map(a => …)` with single-parameter arrows
-- local arrow-function calls; `.length`; template strings (numeric interpolants)
-- operators: `===` `!==` `<` `<=` `>` `>=` `+` `-` `&&`
-- ternaries; `undefined`-narrowing guards (bare-identifier subjects),
-  including the negated form `!(v === undefined)`
-- types: `string`/`number`/`boolean`; `T | undefined`; string-literal unions;
-  `Effect.Effect<A, E>` with a string-literal-union `E`
-- expression-bodied arrows (`=> expr`)
-
-## Recognition and versioning
-
-Recognition is by **qualified name shape** through the adapter layer
-(`src/effect-adapter.ts`): Effect 4.x is governed by the `effect-4` adapter;
-an un-governed Effect major refuses extraction (E050) rather than guessing.
-Minor/patch drift within the major is tolerated and proven harmless per
-commit — the ELIR goldens are the drift detector. See
-[../spec/components/001-effect-adapter-matrix.md](../spec/components/001-effect-adapter-matrix.md).
-
-## The lowering target
-
-Everything lowers to Lean's **core prelude only** — `List`, `String`,
-`Option`, `Except`, `Nat`, structures. No Mathlib. That keeps a check unit a
-single `lean` invocation and the trusted base small (see the assumption
-register, TCB section).
+Anything outside the subset is a **located diagnostic**, never a silently
+wrong lowering: see [Unsupported Features](./unsupported-features.md).

@@ -1,12 +1,12 @@
 # Gate G2 Evidence Pack — MVP Acceptance Review (DP-M16, §92)
 
-> Generated 2026-09-24T08:32:44.978Z by `scripts/g2-pack.mjs` — every number harvested live from the
+> Generated 2026-09-24T08:39:21.240Z by `scripts/g2-pack.mjs` — every number harvested live from the
 > repository + toolchain state; regenerable, never hand-copied (ALCOA+ contemporaneous).
 
 | Verdict | §92 criterion | Evidence |
 |---|---|---|
 | MET | ≥90% extraction success | extraction-dashboard: positive 17/17, negative 19/19 — 0 misfires |
-| MET | ≥90% proof completion (109/109) | rate 100% |
+| MET | ≥90% proof completion (115/115) | rate 100% |
 | MET | deterministic generated output | maps + 12 golden modules byte-identical |
 | MET | source-level diagnostic mapping | remapped sample captured |
 | MET | CI integration | .github/workflows/check.yml on push/PR |
@@ -20,8 +20,8 @@
 ## KPI baselines (§60)
 
 - Extraction success: extraction-dashboard: positive 17/17, negative 19/19 — 0 misfires
-- Invariants: 109/109 PROVEN across 12 proof legs
-- Change control: 99 CCR register entries (every one cited, check-ccr)
+- Invariants: 115/115 PROVEN across 13 proof legs
+- Change control: 100 CCR register entries (every one cited, check-ccr)
 - Proof-maintenance events: recorded per-change in the spec/README Document History (CCR-EL-001…); dashboard automation remains open (DP-M13, partial)
 
 ## Open items (honest scope)

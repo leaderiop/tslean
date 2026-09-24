@@ -1,6 +1,6 @@
 {
   "reportVersion": "el-report/0",
-  "generatedAt": "2026-09-24T08:32:55.865Z",
+  "generatedAt": "2026-09-24T08:39:27.725Z",
   "verifiedProperty": {
     "summary": "PaymentIdempotency — first proof obligation (REQ-EL-001, BDD-S03-class)",
     "proofDoc": "# PaymentIdempotency — first proof obligation (REQ-EL-001, BDD-S03-class)\n\nHand-authored proof over the GENERATED model in `proof/EL/Generated/PaymentService.lean`.\nThe checked unit is the concatenation (Generated ++ this file) — see `effect-lean check`.\nStatement shape follows artifact 04 §6's `one_charge_per_id`: a stored receipt is\nreturned with zero additional charges, for every state and id (universality is the\npoint — this is the machine-checked form of BDD-S02's three example rows)."
@@ -19,7 +19,7 @@
     "effect": "4.0.0-rc.117"
   },
   "revision": {
-    "commit": "d8580fb",
+    "commit": "e51f060",
     "dirty": true
   },
   "invariants": [

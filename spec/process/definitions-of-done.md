@@ -29,6 +29,11 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 5 | `pnpm vitest run` | Acceptance scenarios pass — use-case layer (S01, S02, S06, S08) executes against the reference fixture apps; deferred scenarios report skipped, never silently |
 | 6 | `cli check payment-service --proof PaymentIdempotency.lean` | Proof gate: `no_additional_charge_on_stored` stays PROVEN — any regression (corpus, extractor, emitter, or proof) fails the chain with exit 2 |
 | 7 | `cli check ledger-service --proof TransferSafety.lean` | Proof gate: rejection safety — failed transfers carry the UNCHANGED accounts and the typed error, for all states |
+| 8 | `cli contract payment-port` + `cli contract service-port` | Contract gate (CCR-EL-046): every extracted port covered by an indexed reviewed artifact; ops consistent; witnesses resolve |
+| 9 | `cli check` × 11 further legs (service-port, payment-port, label-lattice, decisions-fail-closed, combining-algorithms, evaluator-kernels, decision-fold, predicate-agreement, policy-trees/ChainSafety, ledger-accounting, + the witness rule inside every leg) | Proof gates for the full corpus incl. the svc-0 port goldens; spec non-vacuity witness audit (CCR-EL-045) |
+| 10 | `lake build EffectLean` | Prelude compiles; shared lemmas type-check |
+| 11 | `check-source-maps` / `check-ir-doc` / `check-subset-rules` / `check-contracts` | Determinism (maps byte-identical), IR-doc bidirectionality, subset-rule bidirectionality, contract-citation integrity |
+| 12 | `extraction-dashboard` + `verification-report --validate` | Extraction success/negative tallies (17/17 + 19/19, 0 misfires); el-report/0 validates with all P4 fields |
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 
@@ -48,6 +53,7 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 | 8 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
 | 9 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
 | 10 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 17 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
 | 11 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
 | 12 | `check-dod-table.mjs` | The DoD table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
 | 13+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
