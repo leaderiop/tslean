@@ -1,5 +1,5 @@
 /-!
-# NumberGuardErasure — INV-PILOT-026 (CCR-EL-078, SUB-R-186)
+# NumberGuardErasure — INV-PILOT-026 (CCR-EL-078/081, SUB-R-186/192)
 
 `Number.isInteger`/`Number.isFinite`/`Number.isNaN` (E020), qadi's own
 `Number.isInteger(permits) && permits > 0` idiom (RetryingLayer.ts/
@@ -38,3 +38,9 @@ theorem isBoundedValue_reduces_to_ge (value bound : Nat) :
 theorem clampDepth_id (depth : Nat) : clampDepth depth = depth := rfl
 
 theorem clampDepth_concrete : clampDepth 5 = 5 := rfl
+
+theorem isInvalidPermits_is_negation (permits : Nat) :
+    isInvalidPermits permits = !isValidPermits permits := rfl
+
+theorem isInvalidPermits_reduces_to_not_positive (permits : Nat) :
+    isInvalidPermits permits = !(permits > 0) := by simp [isInvalidPermits]

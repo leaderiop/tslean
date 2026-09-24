@@ -1,5 +1,5 @@
 /**
- * §93 pilot (CCR-EL-078) — `Number.isInteger`/`Number.isFinite`/
+ * §93 pilot (CCR-EL-078/081) — `Number.isInteger`/`Number.isFinite`/
  * `Number.isNaN` (SUB-R-186, E020), qadi's own `Number.isInteger(permits)
  * && permits > 0` idiom (RetryingLayer.ts/DecisionSinkFeed.ts) and
  * `Gte`/`Lt`'s own `Number.isFinite` Infinity guard (Matcher.ts,
@@ -32,3 +32,12 @@ export const isBoundedValue = (value: number, bound: number): boolean =>
   Number.isFinite(value) && Number.isFinite(bound) && value >= bound
 
 export const clampDepth = (depth: number): number => (Number.isNaN(depth) ? 0 : depth)
+
+/** CCR-EL-081 (SUB-R-192, E025): `!(a && b)` — qadi's own
+ * `!(Number.isInteger(capacity) && capacity > 0)` idiom
+ * (DecisionSinkFeed.ts). A comparison or `&&`/`||` combination is ALWAYS
+ * Bool-typed by construction in this dialect (no numeric/bitwise `&`/`|`
+ * exist at all, and `&&`/`||` only ever combine boolean conditions
+ * throughout the accepted subset) — general negation, not the narrower
+ * undefined-narrowing one `!` was scoped to before. */
+export const isInvalidPermits = (permits: number): boolean => !(Number.isInteger(permits) && permits > 0)

@@ -513,6 +513,13 @@ accessor shape.
    left refusing — genuine regex-pattern interpretation, or a
    fragile one-off special case for this exact pattern, neither of
    which this round attempted.
+   **Extended (CCR-EL-081) — general "!(comparison/&&/||)" negation,
+   E025 4→3, count UNCHANGED (220/554):** sound structurally (no
+   numeric/bitwise `&`/`|` exist in `BINOP_TOKENS`). Fixes the E025
+   gate on `DecisionSinkFeed.ts`'s own declaration, which then
+   progresses to a genuinely different, deeper blocker — the other
+   3 E025 refusals negate a function CALL, left open (needs
+   tracking a local function's own declared return type).
 
 ## Honesty notes
 

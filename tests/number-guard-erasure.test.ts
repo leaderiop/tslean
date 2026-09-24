@@ -11,9 +11,9 @@
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { clampDepth, isBoundedValue, isValidPermits } from "../fixtures/apps/number-guard-erasure.ts"
+import { clampDepth, isBoundedValue, isInvalidPermits, isValidPermits } from "../fixtures/apps/number-guard-erasure.ts"
 
-describe("CCR-EL-078: number-guard-erasure.ts", () => {
+describe("CCR-EL-078/081: number-guard-erasure.ts", () => {
   it("isValidPermits requires a positive value (the integer guard is vacuous on whole-number JS input)", () => {
     expect(isValidPermits(3)).toBe(true)
     expect(isValidPermits(0)).toBe(false)
@@ -27,5 +27,10 @@ describe("CCR-EL-078: number-guard-erasure.ts", () => {
   it("clampDepth passes a non-NaN depth through unchanged", () => {
     expect(clampDepth(5)).toBe(5)
     expect(clampDepth(0)).toBe(0)
+  })
+
+  it("isInvalidPermits negates a compound && condition", () => {
+    expect(isInvalidPermits(3)).toBe(false)
+    expect(isInvalidPermits(0)).toBe(true)
   })
 })

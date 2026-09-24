@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T23:01:50.265Z",
+  "generatedAt": "2026-09-24T23:19:45.167Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -271,7 +271,7 @@
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E025",
+          "code": "E033",
           "snippet": "export const decisionSinkFeed = (options?: { /** Records held for a slow reader before the oldest is dropped. */ readonly capacity?: number;"
         }
       ]
@@ -1646,7 +1646,7 @@
       },
       {
         "code": "E033",
-        "count": 8
+        "count": 9
       },
       {
         "code": "E014",
@@ -1661,10 +1661,6 @@
         "count": 7
       },
       {
-        "code": "E025",
-        "count": 4
-      },
-      {
         "code": "E044",
         "count": 4
       },
@@ -1675,6 +1671,10 @@
       {
         "code": "E030",
         "count": 4
+      },
+      {
+        "code": "E025",
+        "count": 3
       },
       {
         "code": "E023",

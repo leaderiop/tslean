@@ -1901,6 +1901,16 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       // node kind this shape actually needs, not every ElirExpr kind, to
       // keep this fallback from silently accepting something unintended.
       if (inner.k === "jsonObjHasOwn") return { k: "boolNot", v: inner }
+      // CCR-EL-081: `!(a && b)`/`!(a === b)`/… — a comparison or `&&`/`||`
+      // combination is ALWAYS Bool-typed by construction in this dialect
+      // (no numeric/bitwise `&`/`|` exist in `BINOP_TOKENS` at all, and
+      // `&&`/`||` only ever combine boolean conditions throughout the
+      // accepted subset) — qadi's own `!(Number.isInteger(capacity) &&
+      // capacity > 0)` idiom (DecisionSinkFeed.ts). Excludes `+`/`-`
+      // (`BINOP_TOKENS`'s only non-Bool-returning members) explicitly,
+      // the same narrow-whitelist posture the `jsonObjHasOwn` case above
+      // already takes.
+      if (inner.k === "binop" && inner.op !== "+" && inner.op !== "-") return { k: "boolNot", v: inner }
       fail(ctx, node, "E025", 'unary "!" is supported only on undefined-narrowing conditions')
     }
     case "ConditionalExpression": {
