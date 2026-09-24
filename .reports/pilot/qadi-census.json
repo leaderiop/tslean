@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T19:16:08.745Z",
+  "generatedAt": "2026-09-24T19:55:40.275Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -966,46 +966,11 @@
     {
       "source": "Matcher.ts",
       "declared": 49,
-      "extracted": 20,
-      "refused": 29,
+      "extracted": 21,
+      "refused": 9,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 19,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const SubjectRef = Schema.TaggedStruct(\"SubjectRef\", { path: Schema.String }); const SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {});"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const SubjectIdRef = Schema.TaggedStruct(\"SubjectIdRef\", {}); const ResourceRef = Schema.TaggedStruct(\"ResourceRef\", { path: Schema.String }"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, Subjec"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); ex"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); export type ValueRef = typeof Value"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const ValueRef = Schema.Union([ SubjectRef, SubjectIdRef, ResourceRef, ActionRef, LiteralRef, ]); export type ValueRef = typeof Value"
-        },
-        {
-          "name": "ValueRef",
-          "code": "E012",
-          "snippet": "export type ValueRef = typeof ValueRef.Type; /** * References a field of the subject's **attributes** by dot-path. * * Identity is not reach"
-        },
         {
           "name": "Matcher",
           "code": "E011",
@@ -1015,71 +980,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const MatcherRef = Schema.suspend((): Schema.Codec<Matcher> => Matcher); const Eq = Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Eq = Schema.TaggedStruct(\"Eq\", { ref: ValueRef }); const Neq = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Neq = Schema.TaggedStruct(\"Neq\", { ref: ValueRef }); const Dominates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In ="
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Dominates = Schema.TaggedStruct(\"Dominates\", { ref: ValueRef }); const In = Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Un"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const In = Schema.TaggedStruct(\"In\", { values: Schema.Array(Schema.Unknown) }); const Exists = Schema.TaggedStruct(\"Exists\", {}); // `Schema"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Exists = Schema.TaggedStruct(\"Exists\", {}); // `Schema.Finite`, not `Schema.Number`: a decoded policy is untrusted JSON // (§7, ADR-QD"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Gte = Schema.TaggedStruct(\"Gte\", { value: Schema.Finite }); const Lt = Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Cont"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Lt = Schema.TaggedStruct(\"Lt\", { value: Schema.Finite }); const Contains = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown });"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Contains = Schema.TaggedStruct(\"Contains\", { value: Schema.Unknown }); const FieldMatch = Schema.TaggedStruct(\"FieldMatch\", { field: S"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const FieldMatch = Schema.TaggedStruct(\"FieldMatch\", { field: Schema.String, matcher: MatcherRef, }); const SomeMatch = Schema.TaggedStruct("
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, F"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, FieldMatch, SomeMatch, Eve"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Matcher: Schema.Codec<Matcher> = Schema.Union([ Eq, Neq, Dominates, In, Exists, Gte, Lt, Contains, FieldMatch, SomeMatch, Eve"
         },
         {
           "name": "VariableStatement",
@@ -1217,9 +1117,9 @@
       "source": "Policy.ts",
       "declared": 88,
       "extracted": 37,
-      "refused": 40,
+      "refused": 23,
       "reexports": 0,
-      "wiring": 11,
+      "wiring": 28,
       "refusals": [
         {
           "name": "VariableStatement",
@@ -1269,92 +1169,7 @@
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "const HasPermission = Schema.TaggedStruct(\"HasPermission\", { permission: PermissionSchema, fields: Fields, }); const HasRole = Schema.Tagged"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasRole = Schema.TaggedStruct(\"HasRole\", { role: RoleName, fields: Fields }); const HasAttribute = Schema.TaggedStruct(\"HasAttribute\","
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasAttribute = Schema.TaggedStruct(\"HasAttribute\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); const HasResource"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasResourceAttribute = Schema.TaggedStruct(\"HasResourceAttribute\", { attribute: Schema.String, matcher: Matcher, fields: Fields, }); /"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
           "snippet": "const RelationshipDepth = Schema.Int.check( Schema.isBetween({ minimum: 0, maximum: DEFAULT_MAX_DEPTH }), ); const HasRelationship = Schema."
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasRelationship = Schema.TaggedStruct(\"HasRelationship\", { relation: RelationName, depth: Schema.optional(RelationshipDepth), fields: "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasAction = Schema.TaggedStruct(\"HasAction\", { action: ActionName, fields: Fields, }); const HasActed = Schema.TaggedStruct(\"HasActed\""
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasActed = Schema.TaggedStruct(\"HasActed\", { event: EventName, scope: HistoryScope, fields: Fields, }); const HasNotActed = Schema.Tag"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasNotActed = Schema.TaggedStruct(\"HasNotActed\", { event: EventName, scope: HistoryScope, fields: Fields, }); /** * A named, externall"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasCustom = Schema.TaggedStruct(\"HasCustom\", { name: Schema.String, params: Schema.optional(Schema.Unknown), fields: Fields, }); /** *"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const HasSignature = Schema.TaggedStruct(\"HasSignature\", { meaning: Schema.String, signerRole: Schema.optional(Schema.String), scope: Histor"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const AllOf = Schema.TaggedStruct(\"AllOf\", { policies: Schema.Array(PolicyRef), fieldStrategy: FieldStrategy, }); const AnyOf = Schema.Tagge"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const AnyOf = Schema.TaggedStruct(\"AnyOf\", { policies: Schema.Array(PolicyRef), fieldStrategy: FieldStrategy, }); /** Untagged: a rule is a "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Rules = Schema.TaggedStruct(\"Rules\", { rules: Schema.Array(RuleStruct), combining: Combining, }); const Not = Schema.TaggedStruct(\"Not"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "const Not = Schema.TaggedStruct(\"Not\", { policy: PolicyRef }); const Obliged = Schema.TaggedStruct(\"Obliged\", { obligation: Obligation, poli"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Union([ HasPermission, HasRole,"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Union([ HasPermission, HasRole, HasAttribute, HasResourceAttribute, HasRel"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const Policy: Schema.Codec<Policy, PolicyEncoded> = Schema.Union([ HasPermission, HasRole, HasAttribute, HasResourceAttribute, HasRel"
         },
         {
           "name": "VariableStatement",
@@ -1857,24 +1672,14 @@
       "source": "SinkCodec.ts",
       "declared": 19,
       "extracted": 0,
-      "refused": 18,
+      "refused": 16,
       "reexports": 0,
-      "wiring": 1,
+      "wiring": 3,
       "refusals": [
         {
           "name": "VariableStatement",
           "code": "E043",
-          "snippet": "export const EvaluationErrorSchema = Schema.Union([ MissingResource, MissingAction, AttributeResolveError, RelationshipResolveError, Missing"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
           "snippet": "const UNKNOWN_SUBJECT = makeSubjectId(\"<unknown subject: wire version skew>\"); const DecisionSchema = Schema.Struct({ _tag: Schema.Literals("
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const SinkRecordWire = Schema.Union([ Schema.Struct({ _tag: Schema.Literal(\"Decision\"), evaluationId: Schema.String, at: Schema.Numbe"
         },
         {
           "name": "SinkRecordWire",
@@ -2066,19 +1871,19 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 169,
-    "refusedTotal": 328,
+    "extractedTotal": 170,
+    "refusedTotal": 289,
     "reexportsTotal": 39,
-    "wiringTotal": 18,
-    "extractionRate": 0.3051,
+    "wiringTotal": 56,
+    "extractionRate": 0.3069,
     "codeRanking": [
       {
         "code": "E043",
-        "count": 129
+        "count": 91
       },
       {
         "code": "E012",
-        "count": 52
+        "count": 51
       },
       {
         "code": "E044",

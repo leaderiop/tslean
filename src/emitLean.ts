@@ -141,22 +141,40 @@ function typeUsesUnknown(t: ElirType): boolean {
 function moduleUsesUnknownType(m: ElirModule): boolean {
   return (
     m.ifaces.some((i) => i.fields.some((f) => typeUsesUnknown(f.type))) ||
+    m.unions.some((u) => u.variants.some((v) => v.fields.some((f) => typeUsesUnknown(f.type)))) ||
     m.fns.some((fn) => typeUsesUnknown(fn.ret) || fn.params.some((p) => typeUsesUnknown(p.type))) ||
     m.aliases.some((a) => typeUsesUnknown(a.target))
   )
 }
 
-/** CCR-EL-067: whether any `structure` this module emits has a BARE
- * (non-`Option`-wrapped) `Unknown`-typed field — qadi's own
+/** CCR-EL-067/068: whether any `structure`/`inductive` this module emits
+ * has a BARE (non-`Option`-wrapped) `Unknown`-typed field — qadi's own
  * `Obligation.attributes` idiom (`Schema.Record(Schema.String,
- * Schema.Unknown)`, SUB-R-175). `deriving Inhabited` fails for such a
- * structure (an uninterpreted axiom type has no known inhabitant on its
- * own), unlike CCR-EL-061's own `Option Unknown` fields (`Option` is
- * Inhabited via `none` regardless of what it wraps) — so this gates a
- * SEPARATE, additional axiom (below) asserting `Unknown` is nonempty,
- * emitted only when a bare field actually needs it. */
+ * Schema.Unknown)`, SUB-R-175) or `ValueRef.LiteralRef`'s own `value`
+ * field (SUB-R-178). `deriving Inhabited` fails for such a structure (an
+ * uninterpreted axiom type has no known inhabitant on its own), unlike
+ * CCR-EL-061's own `Option Unknown` fields (`Option` is Inhabited via
+ * `none` regardless of what it wraps) — so this gates a SEPARATE,
+ * additional axiom (below) asserting `Unknown` is nonempty, emitted only
+ * when a bare field actually needs it (a proof referencing that variant
+ * needs `Unknown.witness` to construct one, even when the union's OWN
+ * `deriving Inhabited` succeeds some other way — see `emitModule`'s union
+ * loop). */
 function moduleHasBareUnknownField(m: ElirModule): boolean {
-  return m.ifaces.some((i) => i.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown"))
+  return (
+    m.ifaces.some((i) => i.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown")) ||
+    m.unions.some((u) => u.variants.some((v) => v.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown")))
+  )
+}
+
+/** Shared by the struct/union Inhabited fallbacks (CCR-EL-067/068): the
+ * total per-type default a non-matching match arm returns — `none` for
+ * `Option`, the `Unknown` witness for the opaque axiom type, `default`
+ * (Lean's own `Inhabited.default`) for everything else. */
+function defaultForType(t: ElirType): string {
+  if (t.k === "opt") return "none"
+  if (t.k === "name" && t.name === "Unknown") return "Unknown.witness"
+  return "default"
 }
 
 function typeUsesJson(t: ElirType): boolean {
@@ -199,6 +217,32 @@ function stmtHasJsonTag(s: ElirStmt): boolean {
     case "return": return exprHasJsonTag(s.expr)
     case "if":
       return s.branches.some((b) => exprHasJsonTag(b.cond) || b.stmts.some(stmtHasJsonTag)) || s.elseStmts.some(stmtHasJsonTag)
+  }
+}
+
+/** CCR-EL-068: the union's sibling to `exprHasJsonTag` — a SEPARATE walker
+ * (not folded into `exprHasJsonTag`, which `moduleUsesJsonType` also reads
+ * as "references the `Json` type") — used only at the `binop` site below to
+ * decide Bool-level `&&`/`||` vs Lean's Prop-level `∧`/`∨`, for the exact
+ * same reason `jsonTagIs`/`jsonUnwrap` need it (an inline match under an
+ * `&&`/`||` forces a `Decidable` instance search that fails to resolve). */
+function exprHasUnionTag(e: ElirExpr): boolean {
+  if (e.k === "unionTagIs" || e.k === "unionUnwrap") return true
+  switch (e.k) {
+    case "prop": return exprHasUnionTag(e.obj)
+    case "call": return e.args.some(exprHasUnionTag)
+    case "find": case "filter": case "every": case "some": case "everyAttach": case "someAttach":
+      return exprHasUnionTag(e.list) || exprHasUnionTag(e.pred)
+    case "map": return exprHasUnionTag(e.list) || exprHasUnionTag(e.body)
+    case "arr": return e.items.some(exprHasUnionTag)
+    case "obj": return e.fields.some((f) => exprHasUnionTag(f.value))
+    case "objupd": return exprHasUnionTag(e.base) || e.fields.some((f) => exprHasUnionTag(f.value))
+    case "binop": return exprHasUnionTag(e.l) || exprHasUnionTag(e.r)
+    case "ternary": return exprHasUnionTag(e.cond) || exprHasUnionTag(e.then) || exprHasUnionTag(e.else)
+    case "unwrap": case "isSome": case "isNone": case "optProp": return exprHasUnionTag(e.opt)
+    case "getD": return exprHasUnionTag(e.opt) || exprHasUnionTag(e.fallback)
+    case "boolNot": return exprHasUnionTag(e.v)
+    default: return false
   }
 }
 
@@ -270,14 +314,17 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "objupd":
       return `{ ${atomic(emitExpr(e.base, sv))} with ${e.fields.map((f) => `${f.name} := ${emitExpr(f.value, sv)}`).join(", ")} }`
     case "binop": {
-      // SUB-R-162/163: `&&`/`||` normally emit as Lean's Prop-level `∧`/`∨`,
-      // which is fine for the equality-style conditions used elsewhere —
-      // but when either operand contains an inline jsonTagIs/jsonUnwrap
-      // match placed directly under an `if`, `∧`/`∨` force a Decidable
-      // instance search that fails to resolve on the inline match. Using
-      // Lean's Bool-level `&&`/`||` here needs no such resolution.
-      const jsonBool = (e.op === "&&" || e.op === "||") && (exprHasJsonTag(e.l) || exprHasJsonTag(e.r))
-      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? (jsonBool ? "&&" : "∧") : e.op === "||" ? (jsonBool ? "||" : "∨") : e.op
+      // SUB-R-162/163 (CCR-EL-068 extends to unionTagIs/unionUnwrap): `&&`/
+      // `||` normally emit as Lean's Prop-level `∧`/`∨`, which is fine for
+      // the equality-style conditions used elsewhere — but when either
+      // operand contains an inline jsonTagIs/jsonUnwrap/unionTagIs/
+      // unionUnwrap match placed directly under an `if`, `∧`/`∨` force a
+      // Decidable instance search that fails to resolve on the inline
+      // match. Using Lean's Bool-level `&&`/`||` here needs no such
+      // resolution.
+      const boolOps = (e.op === "&&" || e.op === "||") &&
+        (exprHasJsonTag(e.l) || exprHasJsonTag(e.r) || exprHasUnionTag(e.l) || exprHasUnionTag(e.r))
+      const op = e.op === "===" ? "=" : e.op === "!==" ? "≠" : e.op === "&&" ? (boolOps ? "&&" : "∧") : e.op === "||" ? (boolOps ? "||" : "∨") : e.op
       return `(${emitExpr(e.l, sv)} ${op} ${emitExpr(e.r, sv)})`
     }
     case "ternary":
@@ -367,6 +414,34 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${atomic(emitExpr(e.fields, sv))}).lookup ${atomic(emitExpr(e.key, sv))} |>.isSome`
     case "listGetD":
       return `(${atomic(emitExpr(e.list, sv))}).getD ${atomic(emitExpr(e.idx, sv))} ""`
+    // SUB-R-176 (CCR-EL-068): the union's sibling to `jsonTagIs` — a
+    // two-arm match (the target variant vs. everything else) instead of an
+    // exhaustive per-tag enumeration, since (unlike `Json`'s fixed 6
+    // variants) a module's own union shape isn't known to the emitter
+    // ahead of time; `arity` (carried on the node) supplies exactly enough
+    // wildcards to match the target constructor's own arg count.
+    case "unionTagIs": {
+      const v = atomic(emitExpr(e.v, sv))
+      const wildcards = e.arity > 0 ? ` ${Array(e.arity).fill("_").join(" ")}` : ""
+      return `(match ${v} with\n  | ${e.union}.${e.tag}${wildcards} => true\n  | _ => false)`
+    }
+    // SUB-R-177: the union's sibling to `jsonUnwrap` — a total per-field
+    // projection (the non-matching arm returns a safe per-type default,
+    // never reached at runtime given the caller's own tag guard). The
+    // target constructor's OTHER fields (if any) still need a bound name in
+    // the pattern — Lean has no named-argument pattern matching for a
+    // general inductive — so every non-target field binds to `_`.
+    case "unionUnwrap": {
+      const v = atomic(emitExpr(e.v, sv))
+      const pattern = e.fieldNames.map((n) => (n === e.field ? "v_" : "_")).join(" ")
+      return `(match ${v} with\n  | ${e.union}.${e.tag}${pattern !== "" ? ` ${pattern}` : ""} => v_\n  | _ => ${defaultForType(e.fieldType)})`
+    }
+    // SUB-R-178: a tagged variant constructor — `fields` are already
+    // reordered to the variant's OWN declaration order by the extractor.
+    case "unionCons": {
+      const args = e.fields.map((f) => atomic(emitExpr(f, sv))).join(" ")
+      return `${e.union}.${e.tag}${args !== "" ? ` ${args}` : ""}`
+    }
     case "boolNot":
       return `!${atomic(emitExpr(e.v, sv))}`
     case "mathMax":
@@ -1258,12 +1333,27 @@ export function emitModule(m: ElirModule): string {
     // noncomputable instance, one per field, is the alternative.
     if (hasBareUnknown) {
       out.push("")
-      const witness = (t: ElirType): string => (t.k === "opt" ? "none" : t.k === "name" && t.name === "Unknown" ? "Unknown.witness" : "default")
       out.push(`noncomputable instance : Inhabited ${iface.name} :=`)
-      out.push(`  ⟨{ ${iface.fields.map((f) => `${f.name} := ${witness(f.type)}`).join(", ")} }⟩`)
+      out.push(`  ⟨{ ${iface.fields.map((f) => `${f.name} := ${defaultForType(f.type)}`).join(", ")} }⟩`)
     } else {
       out.push("  deriving Inhabited")
     }
+    out.push("")
+  }
+  // CCR-EL-068 (SUB-R-176/177/178): a genuine discriminated union — qadi's
+  // own `ValueRef` idiom (`Schema.Union([…])` over `Schema.TaggedStruct`
+  // variants). Lowers to one Lean `inductive`, one constructor per variant,
+  // each constructor's own fields positional (Lean has no named-argument
+  // pattern matching for a general inductive, unlike an anonymous
+  // structure literal) — `unionTagIs`/`unionUnwrap`/`unionCons` all rely on
+  // this exact declaration order.
+  for (const union of m.unions) {
+    out.push(`inductive ${union.name} where`)
+    for (const v of union.variants) {
+      const args = v.fields.map((f) => `(${f.name} : ${emitType(f.type, aliases)})`).join(" ")
+      out.push(`  | ${v.tag}${args !== "" ? ` ${args}` : ""}`)
+    }
+    out.push(`  deriving Inhabited`)
     out.push("")
   }
   // SUB-R-135: `new Set(...)` lowers to a real, membership-preserving dedup

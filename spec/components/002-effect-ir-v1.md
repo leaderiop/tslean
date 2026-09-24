@@ -36,6 +36,7 @@ document is the format specification for `elir/0`; the type unions in
 | `irVersion` | `"elir/0"` | format tag |
 | `source` | basename of the fixture | provenance for the emitted namespace (`PaymentService`…) |
 | `ifaces` | `ElirIface[]` | named records → Lean `structure` |
+| `unions` | `ElirUnion[]` | discriminated unions (`Schema.Union` of `Schema.TaggedStruct` variants, CCR-EL-068) → Lean `inductive`, one constructor per variant |
 | `aliases` | `ElirAlias[]` | type aliases → `abbrev` (arrays, string unions, option unions) |
 | `vals` | `ElirVal[]` | top-level object-literal constants |
 | `fns` | `ElirFn[]` | arrow functions: params (typed), return type, body statements, `effect` flag (gen wrapper, erased at emit) |
@@ -92,6 +93,9 @@ document is the format specification for `elir/0`; the type unions in
 | `jsonObjGet` | `x[key]` on an identifier guard-narrowed to `obj` (SUB-R-169, CCR-EL-065) | `(fields.lookup key).getD Json.null` — a dynamic key lookup, never-reached default on a miss (the caller already guarded with `Object.hasOwn`) |
 | `jsonObjHasOwn` | `Object.hasOwn(x, key)` on an identifier guard-narrowed to `obj` (SUB-R-168, CCR-EL-065) | `(fields.lookup key).isSome` |
 | `listGetD` | `arr[i]` — general indexing, any index expression (SUB-R-167, CCR-EL-065) | `List.getD arr i ""` — the same String-only default convention `lastD` (SUB-R-145) already established |
+| `unionTagIs` | `x._tag === "Tag"` on a known-union-typed identifier (SUB-R-176, CCR-EL-068) | a two-arm match (target constructor vs. `_`) returning `true`/`false` — the union's sibling to `jsonTagIs`, but over a per-module union shape instead of `Json`'s fixed 6 variants |
+| `unionUnwrap` | a read of a `_tag`-narrowed identifier's OWN field (SUB-R-177, CCR-EL-068) | a total per-field projection — a two-arm match binding the target constructor's field positionally, per-type default (`none`/`Unknown.witness`/`default`) on the non-matching arm |
+| `unionCons` | `{ _tag: "Tag", ...fields }` naming a known union variant (SUB-R-178, CCR-EL-068) | `Union.Tag field1 field2 …` — the literal's own fields reordered to the variant's declaration order |
 | `boolNot` | a general `!x` on a Bool `x` that isn't an undefined-narrowing or `jsonTagCheck` negation (CCR-EL-065, qadi's own `!Object.hasOwn(...)` idiom) | Lean's own `!` |
 | `mathMax` / `mathMin` | `Math.max(l, r)` / `Math.min(l, r)` (SUB-R-138) | `max l r` / `min l r` |
 | `posInf` | `Number.POSITIVE_INFINITY` (SUB-R-141) | `none` (on a reachFields-overridden `Option Nat` field) |

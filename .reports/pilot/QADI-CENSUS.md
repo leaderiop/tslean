@@ -7,11 +7,11 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **169/554 = 30.5%** |
+| Declarations | 100% extract | **170/554 = 30.7%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **328** |
+| Refused (has a diagnostic code) | — | **289** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
-| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067) | — | **18** |
+| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068) | — | **56** |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
 (DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
@@ -300,12 +300,23 @@ accessor shape.
    `typeof X.Type` on a `Schema.Struct({...})` const (SUB-R-175) now
    registers a real interface, field-by-field — `Obligation`, `Signature`.
    Still genuinely NOT generics (no monomorphization, no type parameters
-   anywhere) — a structural field-by-field mapping. The remaining 52
-   splinter into: `Schema.Union`-backed `typeof X.Type` (`ValueRef`,
-   `SinkRecordWire` — needs real sum-type/discriminated-union ELIR
-   modeling, comparable in scope to the JSON value domain itself,
-   CCR-EL-062 — a genuinely new capability, not an incremental extension
-   of the Struct work) and REAL parametric generics
+   anywhere) — a structural field-by-field mapping. **Extended
+   (CCR-EL-068) — the Union-shaped slice landed too, E012 52→51, and this
+   IS a genuinely new ELIR capability (not another widening):**
+   `typeof X.Type` on a `Schema.Union([…])` of `Schema.TaggedStruct`
+   variants (SUB-R-176/177/178) now registers a real discriminated union —
+   a Lean `inductive`, one constructor per variant — `ValueRef`
+   (Matcher.ts). Still no monomorphization or type parameters — a genuine
+   sum type, but a fixed, non-generic one, built the same way the JSON
+   domain (CCR-EL-062) was: a new inductive shape, tag-check/unwrap
+   narrowing (`unionTagIs`/`unionUnwrap`, siblings to `jsonTagIs`/
+   `jsonUnwrap`), and tagged-constructor literals (`unionCons`). The
+   remaining 51 splinter into: `SinkRecordWire` (SinkCodec.ts — embeds
+   `Policy` and the self-recursive `TraceSchema`, materially more complex
+   than `ValueRef`'s flat variants, not a mechanical extension of this
+   round), `Matcher` itself (Matcher.ts — a SELF-RECURSIVE tagged union,
+   `Schema.suspend`-based, a harder shape than anything built so far: sum
+   types AND recursion together), and REAL parametric generics
    (`Permission<TResource,TAction>`, `PermissionGroup`, `InferResource`/
    `InferAction`/`InferKey`, Qadi.ts's `enforce`/`filter`/`guard`
    — true monomorphization, still V1-tier, out of this pilot's scope).

@@ -16,6 +16,7 @@ import type {
   ElirParam,
   ElirStmt,
   ElirType,
+  ElirUnion,
   JsonTag,
 } from "./elir.ts"
 import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
@@ -76,6 +77,16 @@ interface Ctx {
    * a separate snapshot taken before `extends` merging ran was exactly the
    * bug this comment now warns against re-introducing. */
   readonly ifaces: ReadonlyArray<ElirIface>
+  /** The SAME `unions` array the main extraction loop pushes onto, in
+   * source order (CCR-EL-068) — read (never pushed to) by `unionTagCheck`/
+   * the object-literal `unionCons` recognizer to resolve a bare `"Tag"`
+   * string to the union that owns it, and by the field-access unwrap to
+   * resolve a narrowed identifier's own variant field list. Same "read the
+   * live array, not a snapshot" discipline as `ifaces` above — a `type Y =
+   * typeof X.Type` union alias always precedes, in source order, every
+   * function that constructs or dispatches on it (qadi's own idiom), so
+   * this is always populated by the time it's read. */
+  readonly unions: ReadonlyArray<ElirUnion>
   /** MUTABLE: the currently-lowering top-level function's Option-typed
    * parameters, name → the interface name of what they wrap (only params
    * typed `Iface | undefined` are tracked; anything else has no entry).
@@ -111,6 +122,17 @@ interface Ctx {
    * identifier lower to `jsonUnwrap` (a total, default-on-mismatch
    * projection to the tag's own Lean payload type) instead of a bare `var`. */
   jsonNarrowed: Record<string, JsonTag>
+  /** MUTABLE (CCR-EL-068, SUB-R-177): name -> the union/tag a single-tag
+   * `unionTagCheck` guard (`ref._tag === "SubjectRef"`) has just narrowed
+   * that identifier to, scoped to the guard's own then-branch — the
+   * union's sibling to `jsonNarrowed`, same save/restore-around-each-`if`
+   * discipline (and the same per-top-level-declaration RESET, learned from
+   * the exact leak `jsonNarrowed` had before CCR-EL-065's own fix: a thrown
+   * `ExtractError` mid-nested-if unwinds past a save/restore pair, so this
+   * is also reset once per top-level declaration, never relying solely on
+   * balanced save/restore). Reads of a narrowed identifier's OWN field
+   * lower to `unionUnwrap` instead of a bare `prop`. */
+  unionNarrowed: Record<string, { union: string; tag: string }>
 }
 
 /** Pre-pass: index every top-level single-declarator arrow-function const by
@@ -634,6 +656,18 @@ function structSchemaFields(name: string, ctx: Ctx): ReadonlyArray<ElirParam> | 
   const init = topLevelConstInit(name, ctx)
   if (init === undefined || !isStructSchemaExpr(init)) return undefined
   const arg = kids(init).slice(1)[0]
+  return schemaObjectFields(arg, ctx)
+}
+
+/** Shared by `structSchemaFields` and `taggedStructVariant` (CCR-EL-068):
+ * an `ObjectLiteralExpression`'s OWN properties, each mapped via
+ * `schemaFieldType` — `undefined` if `arg` isn't an object literal, OR if
+ * ANY field's schema doesn't resolve (refuses the WHOLE thing rather than
+ * registering a partial shape, the same posture every other rule here
+ * takes). An empty `{}` is a legal zero-field result (a nullary
+ * `Schema.TaggedStruct` variant, qadi's own `SubjectIdRef`/`ActionRef`
+ * idiom, Matcher.ts). */
+function schemaObjectFields(arg: JNode | undefined, ctx: Ctx): ElirParam[] | undefined {
   if (arg?.kind !== "ObjectLiteralExpression") return undefined
   const fields: ElirParam[] = []
   for (const prop of kids(arg)) {
@@ -660,6 +694,104 @@ function topLevelConstInit(name: string, ctx: Ctx): JNode | undefined {
     if (declKids[0]?.kind === "Identifier" && declKids[0].text === name) return lastChild(decl)
   }
   return undefined
+}
+
+/** CCR-EL-068 (E012, generic-type-machinery / Schema.Union slice): whether
+ * `init` is a `Schema.TaggedStruct("Tag", {…})` call — qadi's own ValueRef
+ * variant idiom (Matcher.ts). */
+function isTaggedStructExpr(init: JNode): init is JNode & { kind: "CallExpression" } {
+  if (init.kind !== "CallExpression") return false
+  const callee = kids(init)[0]
+  return (
+    callee?.kind === "PropertyAccessExpression" &&
+    kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+    kids(callee)[kids(callee).length - 1]?.text === "TaggedStruct"
+  )
+}
+
+/** CCR-EL-068: a `Schema.TaggedStruct("Tag", {…})` call's own tag literal
+ * and OWN fields (mapped via `schemaFieldType`, `schemaObjectFields`) —
+ * `undefined` if `init` isn't that shape, the tag isn't a plain string
+ * literal, or any field doesn't resolve. */
+function taggedStructVariant(init: JNode, ctx: Ctx): { tag: string; fields: ReadonlyArray<ElirParam> } | undefined {
+  if (!isTaggedStructExpr(init)) return undefined
+  const args = kids(init).slice(1)
+  const tagNode = args[0]
+  if (tagNode?.kind !== "StringLiteral") return undefined
+  const fields = schemaObjectFields(args[1], ctx)
+  if (fields === undefined) return undefined
+  return { tag: tagNode.text ?? "", fields }
+}
+
+/** CCR-EL-068: whether `init` is a `Schema.Union([…])` call — qadi's own
+ * `ValueRef` idiom. */
+function isSchemaUnionExpr(init: JNode): init is JNode & { kind: "CallExpression" } {
+  if (init.kind !== "CallExpression") return false
+  const callee = kids(init)[0]
+  return (
+    callee?.kind === "PropertyAccessExpression" &&
+    kids(callee)[0]?.kind === "Identifier" && kids(callee)[0].text === "Schema" &&
+    kids(callee)[kids(callee).length - 1]?.text === "Union"
+  )
+}
+
+/** CCR-EL-068: the same-module top-level `const <name> = Schema.Union([…])`'s
+ * OWN variants — every array element must be a bare Identifier referencing
+ * ANOTHER same-module top-level `Schema.TaggedStruct("Tag", {…})` const
+ * (qadi's own idiom: the variants are always separate named consts, never
+ * inlined into the array). `undefined` if `name` isn't such a const, OR if
+ * ANY element doesn't resolve, OR if two variants share a tag — refuses the
+ * WHOLE alias rather than a partial union, same posture as every other rule
+ * here. */
+function unionVariants(name: string, ctx: Ctx): ReadonlyArray<{ tag: string; fields: ReadonlyArray<ElirParam> }> | undefined {
+  const init = topLevelConstInit(name, ctx)
+  if (init === undefined || !isSchemaUnionExpr(init)) return undefined
+  const arrArg = kids(init).slice(1)[0]
+  if (arrArg?.kind !== "ArrayLiteralExpression") return undefined
+  const variants: Array<{ tag: string; fields: ReadonlyArray<ElirParam> }> = []
+  const seen = new Set<string>()
+  for (const el of kids(arrArg)) {
+    if (el.kind !== "Identifier") return undefined
+    const elInit = topLevelConstInit(el.text ?? "", ctx)
+    const variant = elInit === undefined ? undefined : taggedStructVariant(elInit, ctx)
+    if (variant === undefined || seen.has(variant.tag)) return undefined
+    seen.add(variant.tag)
+    variants.push(variant)
+  }
+  return variants.length > 0 ? variants : undefined
+}
+
+/** CCR-EL-068 (SUB-R-176/177): structural recognition of `x._tag ===
+ * "Tag"` (either operand order) where `"Tag"` names a variant of a KNOWN
+ * same-module union — qadi's own `ValueRef` tag-dispatch idiom (a curated
+ * if/else-if reformulation of `Match.type<ValueRef>().pipe(Match.tag(…))`,
+ * which this dialect doesn't parse; same semantics, different surface
+ * syntax, the same "curated reformulation" precedent CCR-EL-064/065 already
+ * established). Returns the checked subject NODE (`x`), the union it
+ * belongs to, and the tag — single-tag equality only, no `&&`/`!`
+ * composition (unlike `jsonTagCheck`'s typeof-based set algebra, a union
+ * tag is one exact string, never a composable set). */
+function unionTagCheck(node: JNode, ctx: Ctx): { v: JNode; union: string; tag: string } | undefined {
+  if (node.kind !== "BinaryExpression") return undefined
+  const c = kids(node)
+  const opTok = c.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+  if (opTok === undefined || BINOP_TOKENS[opTok.kind] !== "===") return undefined
+  const left = c[0]
+  const right = c[c.length - 1]
+  const pair =
+    left?.kind === "PropertyAccessExpression" && right?.kind === "StringLiteral" ? { subj: left, tagNode: right } :
+    right?.kind === "PropertyAccessExpression" && left?.kind === "StringLiteral" ? { subj: right, tagNode: left } :
+    undefined
+  if (pair === undefined) return undefined
+  const subjKids = kids(pair.subj)
+  const fieldName = subjKids[subjKids.length - 1]?.text
+  if (fieldName !== "_tag") return undefined
+  const subject = subjKids[0]
+  const tag = pair.tagNode.text ?? ""
+  if (subject === undefined) return undefined
+  const union = ctx.unions.find((u) => u.variants.some((v) => v.tag === tag))
+  if (union === undefined) return undefined
+  return { v: subject, union: union.name, tag }
 }
 
 /** SUB-R-171 addendum: whether `bodyNode` calls an ALREADY-extracted
@@ -943,6 +1075,29 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       }
       if (nameNode.text === "length") return { k: "len", list: expr(children[0], ctx) }
       const fieldName = nameNode.text ?? ""
+      // SUB-R-177 (CCR-EL-068): a read of a `unionTagCheck`-narrowed
+      // identifier's OWN field — the union's sibling to SUB-R-162's
+      // `jsonUnwrap`. Checked before the `?.` handling below (a narrowed
+      // union var is always read with plain `.`) and before the generic
+      // `prop` fallback.
+      if (children[0]?.kind === "Identifier" && !children.some((c) => c.kind === "QuestionDotToken")) {
+        const narrowed = ctx.unionNarrowed[children[0].text ?? ""]
+        if (narrowed !== undefined && fieldName !== "_tag") {
+          const variant = ctx.unions.find((u) => u.name === narrowed.union)?.variants.find((v) => v.tag === narrowed.tag)
+          const field = variant?.fields.find((f) => f.name === fieldName)
+          if (variant !== undefined && field !== undefined) {
+            return {
+              k: "unionUnwrap",
+              v: expr(children[0], ctx),
+              union: narrowed.union,
+              tag: narrowed.tag,
+              field: fieldName,
+              fieldNames: variant.fields.map((f) => f.name),
+              fieldType: field.type,
+            }
+          }
+        }
+      }
       // SUB-R-129: `x?.field` where `x` is a tracked Option-typed param —
       // bind (flatten) when `field` is itself optional on x's interface,
       // map (wrap) otherwise. Plain `x.field` (no QuestionDotToken) is
@@ -1188,6 +1343,50 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
     case "ObjectLiteralExpression": {
       const children = kids(node)
       const first = children[0]
+      // SUB-R-178 (CCR-EL-068): `{ _tag: "Tag", ...fields }` — a tagged
+      // variant CONSTRUCTOR literal, qadi's own `subject`/`resource`/
+      // `literal` idiom (Matcher.ts). Recognized when the first property is
+      // `_tag: <StringLiteral>` naming a KNOWN same-module union's variant —
+      // checked before the generic object-literal fallback below, the same
+      // "first property special-cases the whole node" precedent SUB-R-127's
+      // spread-first check already establishes.
+      if (
+        first !== undefined && first.kind === "PropertyAssignment" &&
+        kids(first)[0]?.kind === "Identifier" && kids(first)[0]?.text === "_tag" &&
+        lastChild(first)?.kind === "StringLiteral"
+      ) {
+        const tag = lastChild(first)?.text ?? ""
+        const union = ctx.unions.find((u) => u.variants.some((v) => v.tag === tag))
+        const variant = union?.variants.find((v) => v.tag === tag)
+        if (union !== undefined && variant !== undefined) {
+          const provided = new Map<string, ElirExpr>()
+          for (const p of children.slice(1)) {
+            if (p.kind === "ShorthandPropertyAssignment") {
+              const pName = p.text ?? kids(p)[0]?.text ?? ""
+              provided.set(pName, { k: "var", name: pName })
+            } else if (p.kind === "PropertyAssignment") {
+              const pName = kids(p)[0]?.text ?? ""
+              provided.set(pName, expr(lastChild(p), ctx))
+            } else {
+              fail(ctx, p, "E023", `"${tag}" variant literal supports name: value and shorthand only`)
+            }
+          }
+          if (provided.size !== variant.fields.length || variant.fields.some((f) => !provided.has(f.name))) {
+            fail(
+              ctx,
+              node,
+              "E012",
+              `"${tag}" variant literal must provide exactly its own fields (${variant.fields.map((f) => f.name).join(", ") || "none"})`,
+            )
+          }
+          return {
+            k: "unionCons",
+            union: union.name,
+            tag,
+            fields: variant.fields.map((f) => provided.get(f.name)!),
+          }
+        }
+      }
       if (first !== undefined && first.kind === "SpreadAssignment") {
         return {
           k: "objupd",
@@ -1232,6 +1431,15 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       // !== null`).
       const jsonTag = jsonTagCheck(node, ctx)
       if (jsonTag !== undefined) return { k: "jsonTagIs", v: expr(jsonTag.v, ctx), tags: [...jsonTag.tags] }
+      // SUB-R-176 (CCR-EL-068): `x._tag === "Tag"` on a known-union-typed
+      // identifier — checked alongside the jsonTagCheck idiom above, same
+      // "structural, whole-expression recognition before the generic binop
+      // fallthrough" posture.
+      const unionTag = unionTagCheck(node, ctx)
+      if (unionTag !== undefined) {
+        const arity = ctx.unions.find((u) => u.name === unionTag.union)?.variants.find((v) => v.tag === unionTag.tag)?.fields.length ?? 0
+        return { k: "unionTagIs", v: expr(unionTag.v, ctx), union: unionTag.union, tag: unionTag.tag, arity }
+      }
       // SUB-R-142/143: `a.length === b.length && a.every((x,i) => x===b[i])`
       // (list equality) / the `<` sibling (strict prefix) — checked before
       // the generic `&&` fallthrough since neither side alone is meaningful
@@ -1478,6 +1686,12 @@ function stmts(
       // generalization changes nothing for that case).
       const savedNarrowed = ctx.jsonNarrowed
       ctx.jsonNarrowed = { ...savedNarrowed }
+      // CCR-EL-068: `unionNarrowed` gets the SAME save/restore-around-the-
+      // whole-`if` discipline as `jsonNarrowed` above, for the same reason
+      // (a nested `if`'s own condition/body can still see the enclosing
+      // narrowing; a sibling `if` never inherits one it didn't establish).
+      const savedUnionNarrowed = ctx.unionNarrowed
+      ctx.unionNarrowed = { ...savedUnionNarrowed }
       const cRaw = condOf(condNode, ctx)
       const c = { condExpr: narrowedExpr(cRaw.condExpr, narrowed), narrowed: cRaw.narrowed }
       const negatedNarrow = condNode.kind === "PrefixUnaryExpression" && c.narrowed !== undefined
@@ -1490,8 +1704,16 @@ function stmts(
       // narrowed — restored to `savedNarrowed` (not leaked sideways) once
       // this `if` is done.
       for (const { name, tag } of collectJsonNarrowings(condNode, ctx)) ctx.jsonNarrowed[name] = tag
+      // SUB-R-177: a single `x._tag === "Tag"` narrowing (no `&&`-chain
+      // composition — see `unionTagCheck`'s own doc comment) applies to the
+      // THEN branch the same way.
+      const unionTag = unionTagCheck(condNode, ctx)
+      if (unionTag !== undefined && unionTag.v.kind === "Identifier") {
+        ctx.unionNarrowed[unionTag.v.text ?? ""] = { union: unionTag.union, tag: unionTag.tag }
+      }
       const thenStmts = stmts(thenNodes, branchNarrowed === undefined ? narrowed : [...narrowed, branchNarrowed], ctx, svcVars)
       ctx.jsonNarrowed = savedNarrowed
+      ctx.unionNarrowed = savedUnionNarrowed
       const branches: Array<{ cond: ElirExpr; stmts: ElirStmt[] }> = [{ cond: c.condExpr, stmts: thenStmts }]
       const elseNode = ifKids[2]
       let elseStmts: ElirStmt[] = []
@@ -1870,7 +2092,8 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {} }
+  const unions: ElirUnion[] = []
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -1885,12 +2108,13 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   const census: CensusRow[] = []
   for (const statement of kids(file.root)) {
     if (statement.kind === "ImportDeclaration" || statement.kind === "EndOfFile") continue
-    const mark = { i: ifaces.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
+    const mark = { i: ifaces.length, u: unions.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
     try {
-      extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
+      extractStatement(statement, ctx, ifaces, unions, aliases, vals, fns, services)
     } catch (e) {
       if (!(e instanceof ExtractError) || !censusMode) throw e
       ifaces.length = mark.i
+      unions.length = mark.u
       aliases.length = mark.a
       vals.length = mark.v
       fns.length = mark.f
@@ -1899,13 +2123,14 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
       census.push({ kind: statement.kind, name, code: e.code, message: e.message })
     }
   }
-  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, aliases, vals, fns, services, census }
+  return { irVersion: "elir/0", source: fixturePath.split("/").at(-1) ?? fixturePath, ifaces, unions, aliases, vals, fns, services, census }
 }
 
 function extractStatement(
   statement: JNode,
   ctx: Ctx,
   ifaces: ElirIface[],
+  unions: ElirUnion[],
   aliases: Array<{ name: string; target: ElirType }>,
   vals: ElirVal[],
   fns: ElirFn[],
@@ -2077,6 +2302,7 @@ function extractStatement(
         const base = q?.kind === "QualifiedName" ? kids(q)[0] : undefined
         const baseName = base?.kind === "Identifier" ? base.text : undefined
         const structFields = baseName === undefined ? undefined : structSchemaFields(baseName, ctx)
+        const variants = baseName === undefined ? undefined : unionVariants(baseName, ctx)
         if (baseName !== undefined && isStringSchemaConst(baseName, ctx)) {
           aliases.push({ name: nameNode.text ?? "", target: { k: "name", name: "String" } })
         } else if (structFields !== undefined) {
@@ -2086,8 +2312,17 @@ function extractStatement(
           // real interface (every field's own schema resolved via
           // `schemaFieldType`), not another scalar widening.
           ifaces.push({ name: nameNode.text ?? "", fields: structFields })
+        } else if (variants !== undefined) {
+          // SUB-R-176 (CCR-EL-068, E012 generic-type-machinery / Schema.Union
+          // slice): `type Y = typeof X.Type` where `X = Schema.Union([…])`
+          // over `Schema.TaggedStruct` variants — qadi's own `ValueRef`
+          // idiom (Matcher.ts). Registers `Y` as a genuine discriminated
+          // union, not another scalar/struct widening — a real, new ELIR
+          // capability (SUB-R-176/177/178), not an incremental extension of
+          // the Struct work.
+          unions.push({ name: nameNode.text ?? "", variants })
         } else {
-          fail(ctx, typeNode, "E012", `"typeof ${baseName ?? "?"}.Type" only widens when "${baseName ?? "?"}" is a string-shaped Effect Schema (Schema.Literals/Schema.String-rooted) or a Schema.Struct whose OWN fields all resolve — got a shape the dialect doesn't resolve (Schema.Union and nested Schema.Struct/Array fields still refuse)`)
+          fail(ctx, typeNode, "E012", `"typeof ${baseName ?? "?"}.Type" only widens when "${baseName ?? "?"}" is a string-shaped Effect Schema (Schema.Literals/Schema.String-rooted), a Schema.Struct whose OWN fields all resolve, or a Schema.Union of Schema.TaggedStruct variants whose OWN fields all resolve — got a shape the dialect doesn't resolve (nested Schema.Struct/Array fields still refuse)`)
         }
       } else if (
         typeNode.kind === "IntersectionType" &&
@@ -2132,22 +2367,26 @@ function extractStatement(
       const init = lastChild(decl)
       if (nameNode === undefined || init === undefined) return
       const name = nameNode.text ?? ""
-      // SUB-R-174 (CCR-EL-066/067, E012 generic-type-machinery / schema-
+      // SUB-R-174 (CCR-EL-066/067/068, E012 generic-type-machinery / schema-
       // alias slice): a top-level const that exists ONLY to build a
-      // string-shaped or Struct-shaped Effect `Schema` — directly
-      // (`Schema.Literals([...])`, `Schema.Struct({...})`) or as a curried
-      // builder helper (`(tag) => Schema.String.check(...).pipe(...)`,
-      // qadi's own `segmentBrand` idiom) — carries no runtime behavior this
-      // dialect models (there is no `Schema` value domain, and none of the
-      // accepted method-call surface can invoke one); skipped silently,
-      // like a re-export barrel (CCR-EL-049), rather than refused. Sound
-      // regardless of whether a `typeof X.Type` alias elsewhere actually
-      // consumes it structurally: any OTHER attempt to use it as a real
-      // runtime value still fails, honestly, at whatever site tries — this
-      // never manufactures a value where the dialect has none to give.
+      // string-shaped, Struct-shaped, TaggedStruct-shaped, or Union-shaped
+      // Effect `Schema` — directly (`Schema.Literals([...])`,
+      // `Schema.Struct({...})`, `Schema.TaggedStruct("Tag", {...})`,
+      // `Schema.Union([...])`) or as a curried builder helper (`(tag) =>
+      // Schema.String.check(...).pipe(...)`, qadi's own `segmentBrand`
+      // idiom) — carries no runtime behavior this dialect models (there is
+      // no `Schema` value domain, and none of the accepted method-call
+      // surface can invoke one); skipped silently, like a re-export barrel
+      // (CCR-EL-049), rather than refused. Sound regardless of whether a
+      // `typeof X.Type` alias elsewhere actually consumes it structurally:
+      // any OTHER attempt to use it as a real runtime value still fails,
+      // honestly, at whatever site tries — this never manufactures a value
+      // where the dialect has none to give.
       const isSchemaWiring =
         isStringSchemaExpr(init, ctx) ||
         isStructSchemaExpr(init) ||
+        isTaggedStructExpr(init) ||
+        isSchemaUnionExpr(init) ||
         (init.kind === "ArrowFunction" &&
           (() => {
             const arrowKids = kids(init)
@@ -2196,6 +2435,9 @@ function extractStatement(
         // `optionalReceivers`/`setVars` above — closes that leak instead of
         // relying on every throw site to restore correctly by construction.
         ctx.jsonNarrowed = {}
+        // CCR-EL-068: same leak the fix above closed for `jsonNarrowed`,
+        // for the union's own narrowing map.
+        ctx.unionNarrowed = {}
         for (const p of params) {
           if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
         }
@@ -2282,6 +2524,7 @@ function extractStatement(
       // `ctx.jsonNarrowed` must never leak in from whatever was processed
       // before this declaration.
       ctx.jsonNarrowed = {}
+      ctx.unionNarrowed = {}
       const body = bodyOf(bodyNode, ctx)
       if (body.stmts.some(stmtUsesServices) && retType.k !== "result") {
         // svc-0: the Ports E parameter is the function's own error type
@@ -2317,7 +2560,8 @@ export function extractCensus(fixturePath: string): {
   const file = parseViaTsgo(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
-  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {} }
+  const unions: ElirUnion[] = []
+  const ctx: Ctx = { file, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
@@ -2331,26 +2575,27 @@ export function extractCensus(fixturePath: string): {
       census.push({ kind: statement.kind, name: "re-export", verdict: "re-export" })
       continue
     }
-    const mark = { i: ifaces.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
+    const mark = { i: ifaces.length, u: unions.length, a: aliases.length, v: vals.length, f: fns.length, s: services.length }
     try {
-      extractStatement(statement, ctx, ifaces, aliases, vals, fns, services)
+      extractStatement(statement, ctx, ifaces, unions, aliases, vals, fns, services)
       const name = firstOfKind(statement, "Identifier")?.text ?? statement.kind
       // CCR-EL-066: a statement that returns WITHOUT throwing but also
-      // without adding anything to ifaces/aliases/vals/fns/services (SUB-R-174
-      // — a Schema-value const that exists only to back a `typeof X.Type`
-      // type alias, silently skipped since this dialect has no Schema value
-      // domain to give it) produced no verification content — counted
-      // separately from "extracted", the same "wiring, no verdict"
-      // treatment re-export barrels already get (CCR-EL-049), so the
-      // headline extraction rate keeps measuring genuine yield, not
+      // without adding anything to ifaces/unions/aliases/vals/fns/services
+      // (SUB-R-174 — a Schema-value const that exists only to back a
+      // `typeof X.Type` type alias, silently skipped since this dialect has
+      // no Schema value domain to give it) produced no verification content
+      // — counted separately from "extracted", the same "wiring, no
+      // verdict" treatment re-export barrels already get (CCR-EL-049), so
+      // the headline extraction rate keeps measuring genuine yield, not
       // successfully-skipped-and-produced-nothing.
       const producedNothing =
-        ifaces.length === mark.i && aliases.length === mark.a && vals.length === mark.v &&
+        ifaces.length === mark.i && unions.length === mark.u && aliases.length === mark.a && vals.length === mark.v &&
         fns.length === mark.f && services.length === mark.s
       census.push({ kind: statement.kind, name, verdict: producedNothing ? "wiring" : "extracted" })
     } catch (e) {
       if (!(e instanceof ExtractError)) throw e
       ifaces.length = mark.i
+      unions.length = mark.u
       aliases.length = mark.a
       vals.length = mark.v
       fns.length = mark.f

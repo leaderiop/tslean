@@ -206,6 +206,30 @@ export type ElirExpr =
    * more specifically) — qadi's own `!Object.hasOwn(...)` idiom
    * (CCR-EL-065, `getByPath`'s curated reformulation). Lean's own `!`. */
   | { k: "boolNot"; v: ElirExpr }
+  /** SUB-R-176 (CCR-EL-068, E012 generic-type-machinery / Schema.Union
+   * slice): `x._tag === "Tag"` on a known-union-typed identifier — the
+   * union's sibling to `jsonTagIs`, but over a per-MODULE union instead of
+   * the fixed 6-variant `Json` type. `arity` is the target variant's OWN
+   * field count, carried on the node so the emitter needs no external
+   * module context to write the match arm's wildcard pattern
+   * (`Union.Tag _ _ … => true | _ => false`) — every ElirExpr node stays
+   * self-contained (MOD-EL-001), the same reason `jsonTagIs` carries its
+   * own tag set rather than looking `Json`'s shape up elsewhere. */
+  | { k: "unionTagIs"; v: ElirExpr; union: string; tag: string; arity: number }
+  /** SUB-R-177: a guard-narrowed identifier's own variant FIELD — the
+   * union's sibling to `jsonUnwrap`. `fieldNames` is the target variant's
+   * OWN field list in DECLARATION order (so the emitter's positional Lean
+   * pattern binds the right slot); `fieldType` is the projected field's own
+   * type, used only to pick the total per-type default for the match's
+   * non-matching `_ => …` arm (never reached at runtime given the caller's
+   * own tag guard, but still a real, total arm). */
+  | { k: "unionUnwrap"; v: ElirExpr; union: string; tag: string; field: string; fieldNames: ReadonlyArray<string>; fieldType: ElirType }
+  /** SUB-R-178: `{ _tag: "Tag", ...fields }` — a tagged variant
+   * CONSTRUCTOR literal, qadi's own `subject`/`resource`/`literal` idiom
+   * (Matcher.ts). `fields` are already reordered to the variant's
+   * DECLARATION order by the extractor. Lowers to `Union.Tag field1
+   * field2 …`. */
+  | { k: "unionCons"; union: string; tag: string; fields: ElirExpr[] }
 
 export type ElirStmt =
   | { k: "let"; name: string; init: ElirExpr }
@@ -231,6 +255,24 @@ export interface ElirIface {
   readonly fields: ReadonlyArray<ElirParam>
 }
 
+/** CCR-EL-068 (E012, generic-type-machinery / Schema.Union slice): one
+ * variant of a discriminated union — qadi's own `Schema.TaggedStruct("Tag",
+ * {…})` idiom (Matcher.ts's `SubjectRef`/`SubjectIdRef`/…). `fields` are in
+ * DECLARATION order — both the constructor's positional Lean args and
+ * `unionUnwrap`'s pattern-binding position depend on that order. */
+export interface ElirUnionVariant {
+  readonly tag: string
+  readonly fields: ReadonlyArray<ElirParam>
+}
+
+/** A genuine discriminated union / sum type — qadi's own `ValueRef` idiom
+ * (`Schema.Union([SubjectRef, SubjectIdRef, …])`). Lowers to a Lean
+ * `inductive`, one constructor per variant, named after its own `tag`. */
+export interface ElirUnion {
+  readonly name: string
+  readonly variants: ReadonlyArray<ElirUnionVariant>
+}
+
 export interface ElirVal {
   readonly name: string
   readonly type: ElirType
@@ -240,6 +282,7 @@ export interface ElirModule {
   readonly irVersion: "elir/0"
   readonly source: string
   readonly ifaces: ReadonlyArray<ElirIface>
+  readonly unions: ReadonlyArray<ElirUnion>
   readonly aliases: ReadonlyArray<ElirAlias>
   readonly vals: ReadonlyArray<ElirVal>
   readonly fns: ReadonlyArray<ElirFn>
