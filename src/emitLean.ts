@@ -1272,6 +1272,75 @@ function stmtRecArgsSv(stmts: ReadonlyArray<ElirStmt>, name: string, sv: SomeVar
   return out
 }
 
+/** The same-module `ElirIface`/`ElirUnion` name a field/variant-field type
+ * references, unwrapping `Option`/`List` — `undefined` for a scalar
+ * (`String`/`Nat`/`Bool`/`Unknown`) or anything else that isn't itself a
+ * structure/union reference. */
+function referencedTypeName(t: ElirType): string | undefined {
+  if (t.k === "name") return t.name
+  if (t.k === "opt" || t.k === "arr") return referencedTypeName(t.t)
+  return undefined
+}
+
+/** CCR-EL-070 (E012, Rule↔Policy mutual recursion): the reference graph
+ * among a module's own `ElirIface`/`ElirUnion` declarations (service
+ * ifaces excluded — those lower to a `Ports` structure, never a plain
+ * `structure`), and its strongly-connected components (Tarjan-sized
+ * problem, but these graphs are tiny — module-local type systems, not
+ * qadi-scale — so plain mutual-reachability is simpler and just as
+ * correct). Returns only groups of size > 1: a SINGLE self-recursive type
+ * (`ValueRef`, `Json`, `Policy` alone) needs no `mutual` block — Lean
+ * already elaborates a single inductive/structure's own self-reference
+ * natively — this is ONLY for a cycle spanning two or more SEPARATE
+ * declarations (qadi's own `Rule`/`Policy` idiom: `Rule.condition :
+ * Policy`, `Policy`'s `Rules` variant embeds `ReadonlyArray<Rule>`), which
+ * Lean's ordinary top-to-bottom declaration order cannot express — each
+ * would reference a not-yet-declared name. */
+function computeMutualGroups(m: ElirModule): ReadonlyArray<ReadonlyArray<string>> {
+  const svcIface = new Set(m.services.map((s) => s.iface))
+  const nodes = [
+    ...m.ifaces.filter((i) => !svcIface.has(i.name)).map((i) => i.name),
+    ...m.unions.map((u) => u.name),
+  ]
+  const nodeSet = new Set(nodes)
+  const edges = new Map<string, Set<string>>()
+  for (const iface of m.ifaces) {
+    if (svcIface.has(iface.name)) continue
+    edges.set(iface.name, new Set(iface.fields.map((f) => referencedTypeName(f.type)).filter((n): n is string => n !== undefined && nodeSet.has(n))))
+  }
+  for (const union of m.unions) {
+    const refs = new Set<string>()
+    for (const v of union.variants) {
+      for (const f of v.fields) {
+        const n = referencedTypeName(f.type)
+        if (n !== undefined && nodeSet.has(n)) refs.add(n)
+      }
+    }
+    edges.set(union.name, refs)
+  }
+  const reachable = (from: string): Set<string> => {
+    const seen = new Set<string>()
+    const stack = [...(edges.get(from) ?? [])]
+    while (stack.length > 0) {
+      const n = stack.pop()!
+      if (seen.has(n)) continue
+      seen.add(n)
+      for (const next of edges.get(n) ?? []) if (!seen.has(next)) stack.push(next)
+    }
+    return seen
+  }
+  const reach = new Map(nodes.map((n) => [n, reachable(n)] as const))
+  const groups: string[][] = []
+  const placed = new Set<string>()
+  for (const n of nodes) {
+    if (placed.has(n)) continue
+    const group = nodes.filter((other) => other === n || (reach.get(n)!.has(other) && reach.get(other)!.has(n)))
+    for (const g of group) placed.add(g)
+    if (group.length > 1) groups.push(group)
+  }
+  return groups
+}
+
 export function emitModule(m: ElirModule): string {
   const aliases: Record<string, ElirType> = {}
   for (const a of m.aliases) aliases[a.name] = a.target
@@ -1315,8 +1384,13 @@ export function emitModule(m: ElirModule): string {
     out.push("")
   }
   const svcIface = new Set(m.services.map((s) => s.iface))
+  // CCR-EL-070: types spanning a genuine cross-declaration mutual-recursion
+  // cycle (qadi's own `Rule`/`Policy` idiom) emit inside a `mutual … end`
+  // block instead, below — excluded from the ordinary per-type loops here.
+  const mutualGroups = computeMutualGroups(m)
+  const inMutualGroup = new Set(mutualGroups.flat())
   for (const iface of m.ifaces) {
-    if (svcIface.has(iface.name)) continue // emitted as a svc-0 port structure below
+    if (svcIface.has(iface.name) || inMutualGroup.has(iface.name)) continue // emitted as a svc-0 port structure, or in the mutual block, below
     const hasBareUnknown = iface.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown")
     out.push(`structure ${iface.name} where`)
     for (const f of iface.fields) {
@@ -1348,12 +1422,60 @@ export function emitModule(m: ElirModule): string {
   // structure literal) — `unionTagIs`/`unionUnwrap`/`unionCons` all rely on
   // this exact declaration order.
   for (const union of m.unions) {
+    if (inMutualGroup.has(union.name)) continue // emitted in the mutual block below
     out.push(`inductive ${union.name} where`)
     for (const v of union.variants) {
       const args = v.fields.map((f) => `(${f.name} : ${emitType(f.type, aliases)})`).join(" ")
       out.push(`  | ${v.tag}${args !== "" ? ` ${args}` : ""}`)
     }
     out.push(`  deriving Inhabited`)
+    out.push("")
+  }
+  // CCR-EL-070 (E012, Rule↔Policy mutual recursion): a genuine cycle
+  // spanning two or more SEPARATE `structure`/`inductive` declarations —
+  // Lean's ordinary top-to-bottom order can't express it (each would
+  // reference a not-yet-declared name), so the whole group goes inside one
+  // `mutual … end` block, unions first then structures (verified against
+  // the real compiler: `deriving Inhabited` INLINE inside the block fails
+  // even for the member that doesn't itself need it — Lean's derive
+  // handler can't see a mutual sibling's instance mid-block — so instead
+  // EVERY member derives via a separate `deriving instance Inhabited for
+  // <Name>` command AFTER the block closes, unions first: a union in this
+  // shape (qadi's own `Policy`) always has at least one variant that
+  // doesn't touch the struct side (`HasPermission`, …), so its OWN
+  // Inhabited instance resolves without the struct's; the struct side
+  // (`Rule`) then derives against the NOW-available union instance. A
+  // member needing CCR-EL-067's own bare-Unknown noncomputable-instance
+  // treatment inside a mutual group is out of scope (not the demonstrated
+  // need) and throws rather than silently emitting something unverified.
+  for (const group of mutualGroups) {
+    const groupIfaces = m.ifaces.filter((i) => group.includes(i.name))
+    const groupUnions = m.unions.filter((u) => group.includes(u.name))
+    const bareUnknownMember = groupIfaces.find((i) => i.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown"))
+    if (bareUnknownMember !== undefined) {
+      throw new Error(`emit: mutual-recursion group [${group.join(", ")}] includes "${bareUnknownMember.name}", which has a bare Unknown field — unsupported combination (CCR-EL-070 scope)`)
+    }
+    out.push(`mutual`)
+    for (const union of groupUnions) {
+      out.push(`inductive ${union.name} where`)
+      for (const v of union.variants) {
+        const args = v.fields.map((f) => `(${f.name} : ${emitType(f.type, aliases)})`).join(" ")
+        out.push(`  | ${v.tag}${args !== "" ? ` ${args}` : ""}`)
+      }
+      out.push("")
+    }
+    for (const iface of groupIfaces) {
+      out.push(`structure ${iface.name} where`)
+      for (const f of iface.fields) {
+        const def = f.type.k === "opt" ? " := none" : ""
+        out.push(`  ${f.name} : ${emitType(f.type, aliases)}${def}`)
+      }
+      out.push("")
+    }
+    out.push(`end`)
+    out.push("")
+    for (const union of groupUnions) out.push(`deriving instance Inhabited for ${union.name}`)
+    for (const iface of groupIfaces) out.push(`deriving instance Inhabited for ${iface.name}`)
     out.push("")
   }
   // SUB-R-135: `new Set(...)` lowers to a real, membership-preserving dedup

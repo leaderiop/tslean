@@ -305,6 +305,16 @@ accessor shape.
    embeds `Policy` and the self-recursive `TraceSchema`, its OWN harder
    shape), and several smaller, unrelated interface-level E014 cases
    (`Trace`, `DecisionCacheShape`, `DecisionSinkShape`) not yet surveyed.
+   **Extended (CCR-EL-070) — the `Rule`↔`Policy` MUTUAL-recursion gap
+   closed:** `Rule.condition: Policy` plus `Policy`'s own `Rules` variant
+   embedding `ReadonlyArray<Rule>` is a genuine cycle spanning TWO separate
+   declarations (an interface and a union), which Lean's ordinary
+   declaration order can't express on its own — closed via a new emitter-
+   side `mutual … end` grouping (no new SOURCE-level rule; both
+   declarations already extracted individually). Not census-visible —
+   `extractCensus` never compiles Lean, so this closes a LATENT Lean-
+   compile gap the per-file census count couldn't see, rather than
+   unlocking new declarations.
 4. **Generic type machinery (E012, 65).** The deep item — type-level
    abstractions have no ELIR meaning; extracting generics means
    monomorphizing at the call sites the dialect can see. V1-tier.
