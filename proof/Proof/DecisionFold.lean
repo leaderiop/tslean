@@ -88,3 +88,89 @@ theorem evalNode_anyOf_absent_left_defers (r : Option PNode) (k : String) (p ro 
     (lv : Option Nat) :
     evalNode (some (PNode.mk "anyOf" k 0 none r)) p ro lv = evalNode r p ro lv := by
   simp [evalNode]
+
+/-- **General permission monotonicity** (the first general tree invariant —
+universal over ALL policy trees, proved by the auto-generated WF-recursion
+induction `evalNode.induct`): growing the permission set never flips a grant
+to a deny. Corollary of the leaf-level membership test and the composite
+conjunction/disjunction decision-equations. -/
+theorem evalNode_permission_monotone (t : Option PNode) (p1 p2 : List String) (ro : List String) (lv : Option Nat)
+    (hsub : ∀ k : String, k ∈ p1 → k ∈ p2)
+    (h : evalNode t p1 ro lv = true) :
+    evalNode t p2 ro lv = true := by
+  refine evalNode.induct (motive := fun t p ro lv =>
+      (∀ k : String, k ∈ p → k ∈ p2) → evalNode t p ro lv = true → evalNode t p2 ro lv = true)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ t p1 ro lv hsub h
+  · intro p ro lv hsub' h'
+    simp only [evalNode] at h' ⊢
+    exact h'
+  · simp_all [evalNode]
+  · simp_all [evalNode]
+  · intro t' p ro lv hn1 htag _hit hhit hsub h
+    simp only [evalNode, hn1, htag, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · simp_all [evalNode]
+  · intro t' p ro lv hn1 hn2 htag hisnone hsub h
+    simp only [evalNode, hn1, hn2, htag, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · intro t' p ro lv hn1 hn2 htag hisnone hsub h
+    simp only [evalNode, hn1, hn2, htag, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · intro t' p ro lv hn1 hn2 hn3 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    exact ⟨ihL hsub h.1, ihR hsub h.2⟩
+  · intro t' p ro lv hn1 hn2 hn3 hn4 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, hn4, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    cases h with
+    | inl hh => exact Or.inl (ihL hsub hh)
+    | inr hh => exact Or.inr (ihR hsub hh)
+  · intro t' p ro lv hn1 hn2 hn3 hn4 hn5 hsub h
+    simp [evalNode, hn1, hn2, hn3, hn4, hn5] at h ⊢
+
+/-- **General role monotonicity** — the mirror over the role spine: growing
+the role set never flips a grant to a deny, for every tree. -/
+theorem evalNode_role_monotone (t : Option PNode) (p : List String) (r1 r2 : List String) (lv : Option Nat)
+    (hsub : ∀ k : String, k ∈ r1 → k ∈ r2)
+    (h : evalNode t p r1 lv = true) :
+    evalNode t p r2 lv = true := by
+  refine evalNode.induct (motive := fun t _ r lv =>
+      (∀ k : String, k ∈ r → k ∈ r2) → evalNode t p r lv = true → evalNode t p r2 lv = true)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ t p r1 lv hsub h
+  · intro _p r lv hsub' h'
+    simp only [evalNode] at h' ⊢
+    exact h'
+  · simp_all [evalNode]
+  · simp_all [evalNode]
+  · intro t' p r lv hn1 htag _hit hhit hsub h
+    have hnp : ¬("role" = "permission") := by decide
+    have htr : ("role" = "role") = true := by decide
+    simp only [evalNode, hnp, htag, htr, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    exact hsub t'.key h
+  · simp_all [evalNode]
+  · intro t' p r lv hn1 hn2 htag hisnone hsub h
+    have hl : ¬("levelGte" = "permission") := by decide
+    have hl2 : ¬("levelGte" = "role") := by decide
+    have hlg : ("levelGte" = "levelGte") = true := by decide
+    simp only [evalNode, hn1, hn2, htag, hl, hl2, hlg, hisnone, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · intro t' p r lv hn1 hn2 htag hisnone hsub h
+    have hl : ¬("levelGte" = "permission") := by decide
+    have hl2 : ¬("levelGte" = "role") := by decide
+    have hlg : ("levelGte" = "levelGte") = true := by decide
+    simp only [evalNode, hn1, hn2, htag, hl, hl2, hlg, hisnone, if_true, if_false, reduceIte] at h ⊢
+    exact h
+  · intro t' p r lv hn1 hn2 hn3 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    exact ⟨ihL hsub h.1, ihR hsub h.2⟩
+  · intro t' p r lv hn1 hn2 hn3 hn4 htag ihL ihR hsub h
+    simp only [evalNode, hn1, hn2, hn3, hn4, htag, if_true, if_false, reduceIte] at h ⊢
+    simp at h ⊢
+    cases h with
+    | inl hh => exact Or.inl (ihL hsub hh)
+    | inr hh => exact Or.inr (ihR hsub hh)
+  · intro t' p r lv hn1 hn2 hn3 hn4 hn5 hsub h
+    simp [evalNode, hn1, hn2, hn3, hn4, hn5] at h ⊢
