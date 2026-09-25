@@ -24,6 +24,13 @@ export interface EffectAdapter {
     /** The tag constructor — an svc-0 port declaration (CCR-EL-043).
      * Effect 4 names it `Context.Service` (function-style key or two-stage class). */
     readonly genericTag: string
+    /** A concrete-implementation Layer constructor (CCR-EL-087) — binds a
+     * literal value to a registered tag. Never itself verified (svc-0's
+     * Ports structure is abstract/uninterpreted, so no proof this dialect
+     * emits can depend on any ONE concrete instantiation of it); recognized
+     * only to know when a top-level declaration is pure DI wiring, the same
+     * role `Schema.*`-only wiring already plays. */
+    readonly layerSucceed: string
   }
 }
 
@@ -36,6 +43,7 @@ const ADAPTERS: readonly EffectAdapter[] = [
       effectType: "Effect.Effect",
       fail: "Effect.fail",
       genericTag: "Context.Service",
+      layerSucceed: "Layer.succeed",
     },
   },
 ]

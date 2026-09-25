@@ -2596,6 +2596,50 @@ function tagDeclOf(statement: JNode, ctx: Ctx): { tag: string; iface: string } |
   return { tag, iface: ifaceName }
 }
 
+/** CCR-EL-087 (E043 Layer-wiring slice): recognize a bare `Layer.succeed(Tag,
+ * value)` call, returning the tag's own identifier text. Used to detect DI
+ * wiring — a concrete Layer never needs verification, since svc-0's Ports
+ * structure is abstract everywhere a proof references it (see the
+ * `layerSucceed` adapter field's own doc comment). Returns undefined for any
+ * other call shape (including a non-Identifier first argument), so a
+ * deviating call still falls through to the ordinary refusal path. */
+function layerSucceedTagOf(node: JNode, ctx: Ctx): string | undefined {
+  if (node.kind !== "CallExpression") return undefined
+  const callKids = kids(node)
+  const callee = callKids[0]
+  if (callee === undefined || qualifiedText(callee, ctx) !== ctx.adapter.api.layerSucceed) return undefined
+  const tagArg = callKids[1]
+  if (tagArg === undefined || tagArg.kind !== "Identifier") return undefined
+  return tagArg.text ?? ""
+}
+
+/** CCR-EL-087: the SAME wiring recognition as `layerSucceedTagOf`, extended
+ * onto a `(...) => Layer.Layer<...>` builder — qadi's own
+ * `signatureHistoryFromSignatures`/`decisionHistoryFromEvents`/… idiom
+ * (a function that builds arbitrary local state, often a `Map`, then hands
+ * back `Layer.succeed(Tag, {...})` as its LAST statement). None of that
+ * local state is ever verification-relevant for the same reason the bare
+ * form isn't, so the whole function body is skipped, not just its final
+ * return — deliberately NOT attempting to lower the (possibly dialect-
+ * exceeding, e.g. Map-building or function-valued-field) statements before
+ * it. A concise (expression-bodied) arrow is checked directly; a block-
+ * bodied arrow is checked only at its OWN last statement — a Layer builder
+ * with a Layer.succeed return buried earlier/mid-body still refuses
+ * honestly, rather than this guessing which branch is "the real one". */
+function layerSucceedWiringArrowOf(node: JNode, ctx: Ctx): string | undefined {
+  if (node.kind !== "ArrowFunction") return undefined
+  const arrowKids = kids(node)
+  const gtIdx = arrowKids.findIndex((c) => c.kind === "EqualsGreaterThanToken")
+  const body = gtIdx >= 0 ? arrowKids[gtIdx + 1] : undefined
+  if (body === undefined) return undefined
+  if (body.kind !== "Block") return layerSucceedTagOf(body, ctx)
+  const bodyStmts = kids(body)
+  const last = bodyStmts[bodyStmts.length - 1]
+  if (last === undefined || last.kind !== "ReturnStatement") return undefined
+  const retExpr = lastChild(last)
+  return retExpr === undefined ? undefined : layerSucceedTagOf(retExpr, ctx)
+}
+
 /** svc-0 class-form (CCR-EL-057): recognize
  * `class X extends Context.Service<X, Shape>()("tag") { … }` — Effect 4's
  * real service-class shape (qadi's own, used everywhere in core), a second
@@ -4308,6 +4352,18 @@ function extractStatement(
             return body !== undefined && schemaChainIsString(body)
           })())
       if (isSchemaWiring) return
+      // CCR-EL-087 (SUB-R-203, E043 Layer-wiring slice): a top-level
+      // `Layer.succeed(Tag, {...})` (bare or behind a builder arrow) that
+      // instantiates an ALREADY-REGISTERED same-module service tag — real
+      // qadi's own `SignatureHistoryNone`/`signatureHistoryFromSignatures`
+      // idiom (SignatureHistory.ts), and the same shape `CurrentSubject.ts`/
+      // `AttributeResolver.ts`/`DecisionHistory.ts`/`CustomPredicate.ts`/
+      // `EvaluationId.ts`/`RelationshipResolver.ts` all repeat. Gated on the
+      // tag being registered (not any bare `Layer.succeed(...)` call) so
+      // this never silently swallows an unrelated call that merely happens
+      // to share the name.
+      const layerTag = layerSucceedTagOf(init, ctx) ?? layerSucceedWiringArrowOf(init, ctx)
+      if (layerTag !== undefined && services.some((s) => s.tag === layerTag)) return
       if (init.kind === "ArrowFunction") {
         // TS-go arrow shape: [Parameter..., returnType, =>, body]
         const arrowKids = kids(init)

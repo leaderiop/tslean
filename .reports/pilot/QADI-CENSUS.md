@@ -9,9 +9,9 @@
 |---|---|---|
 | Declarations | 100% extract | **226/554 = 40.8%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **235** |
+| Refused (has a diagnostic code) | — | **221** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
-| Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
+| Schema-const/Layer-succeed wiring (module wiring, no verdict — CCR-EL-066/067/068/069/087) | — | **68** |
 
 **CCR-EL-062 (the dialect's first real JSON value domain)**: `isPlainObject`
 (DecodeDepthGuard.ts, FieldPath.ts) and other `typeof`/`Array.isArray`-narrowed
@@ -648,6 +648,39 @@ accessor shape.
    `groupByHead`, needing a `ReadonlyMap`-typed interface field this
    dialect doesn't emit, plus a mutable cursor-indexed frame-stack
    walk far beyond this round's scope) remain open.
+   **Extended (CCR-EL-087) — `Layer.succeed(Tag, value)` DI wiring now
+   recognized corpus-wide, refused 233→221, wiring 56→68 (extracted
+   unchanged, 226/554 = 40.8%):** a foundational capability, not
+   another while-loop/mutable-state resynthesis — investigating
+   `SignatureHistory.ts`'s own `signatureHistoryFromSignatures` for
+   CCR-EL-086 surfaced that ANY top-level `Layer.succeed(...)`
+   construction refused hard (E043), blocking whole files. A new
+   recognizer (`layerSucceedTagOf`/`layerSucceedWiringArrowOf`)
+   matches the bare call form AND a builder-arrow form (arbitrary
+   local state, e.g. a `Map`-building loop, before its own LAST-
+   statement return) and skips the whole declaration silently as
+   wiring — gated on the tag being an already-registered same-module
+   service, so an unrelated call sharing the shape still refuses
+   honestly. Sound unconditionally, not just "sound so far": svc-0's
+   `Ports` record is abstract in every proof that references it
+   (universally quantified), so no proof this dialect emits can EVER
+   depend on which concrete Layer a caller picked. The idiom repeats
+   near-verbatim across `CurrentSubject.ts`/`AttributeResolver.ts`/
+   `DecisionHistory.ts`/`CustomPredicate.ts`/`EvaluationId.ts`/
+   `RelationshipResolver.ts` — the corpus-wide refused/wiring delta
+   (12 declarations) is almost entirely THOSE files, not just
+   `SignatureHistory.ts`'s own two. `SignatureHistory.ts` itself is
+   now fully clean (0 refused, was 0 before too — its own gap was
+   purely in `signatureHistoryFromSignatures`, now wiring). New golden
+   fixture `signature-history.ts` (byte-faithful port/shape and BOTH
+   Layer constructions, plus a new `signatureCount` consumer) +
+   `proof/Proof/SignatureHistory.lean` (3 theorems, all PROVEN, clean
+   `propext`-only axioms). `permissionProvenance`, the
+   `Policy.ts`/`Simplify.ts`/`Explanation.ts` memoized tree walks, and
+   `makeFrame`/`project` remain the hardest still-open members of this
+   subsystem — none of them touched by this round, which was scoped
+   to the separate DI-wiring gap this session's own investigation
+   surfaced.
 
 ## Honesty notes
 

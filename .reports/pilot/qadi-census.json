@@ -1,26 +1,16 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-25T08:22:45.047Z",
+  "generatedAt": "2026-09-25T08:45:27.111Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
       "source": "AttributeResolver.ts",
       "declared": 7,
       "extracted": 2,
-      "refused": 5,
+      "refused": 3,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 2,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const AttributeResolverNone: Layer.Layer<AttributeResolver> = Layer.succeed( AttributeResolver, { name: \"AttributeResolverNone\", reso"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const attributeResolverFromRecord = ( table: Readonly<Record<string, unknown>>, ): Layer.Layer<AttributeResolver> => Layer.succeed(At"
-        },
         {
           "name": "VariableStatement",
           "code": "E012",
@@ -87,40 +77,19 @@
       "source": "CurrentSubject.ts",
       "declared": 3,
       "extracted": 1,
-      "refused": 2,
+      "refused": 0,
       "reexports": 0,
-      "wiring": 0,
-      "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const currentSubjectLayer = (subject: AuthSubject): Layer.Layer<CurrentSubject> => Layer.succeed(CurrentSubject, subject); /** * An u"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const CurrentSubjectAnonymous: Layer.Layer<CurrentSubject> = Layer.succeed( CurrentSubject, anonymous, );"
-        }
-      ]
+      "wiring": 2,
+      "refusals": []
     },
     {
       "source": "CustomPredicate.ts",
       "declared": 6,
       "extracted": 2,
-      "refused": 4,
+      "refused": 2,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 2,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const CustomPredicateNone: Layer.Layer<CustomPredicate> = Layer.succeed(CustomPredicate, { name: \"CustomPredicateNone\", evaluate: () "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E012",
-          "snippet": "export const customPredicateFromRecord = ( table: Readonly< Record< string, ( subject: AuthSubject, resource: Resource | undefined, para"
-        },
         {
           "name": "VariableStatement",
           "code": "E012",
@@ -222,21 +191,10 @@
       "source": "DecisionHistory.ts",
       "declared": 10,
       "extracted": 8,
-      "refused": 2,
+      "refused": 0,
       "reexports": 0,
-      "wiring": 0,
-      "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const DecisionHistoryUnknown: Layer.Layer<DecisionHistory> = Layer.succeed( DecisionHistory, { name: \"DecisionHistoryUnknown\", hasAct"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const decisionHistoryFromEvents = ( events: ReadonlyArray<ActedEventInput>, ): Layer.Layer<DecisionHistory> => { const keyed = HashSe"
-        }
-      ]
+      "wiring": 2,
+      "refusals": []
     },
     {
       "source": "DecisionRecord.ts",
@@ -1209,20 +1167,10 @@
       "source": "RelationshipResolver.ts",
       "declared": 11,
       "extracted": 6,
-      "refused": 5,
+      "refused": 3,
       "reexports": 0,
-      "wiring": 0,
+      "wiring": 2,
       "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const RelationshipResolverNever: Layer.Layer<RelationshipResolver> = Layer.succeed( RelationshipResolver, { name: \"RelationshipResolv"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E020",
-          "snippet": "export const relationshipResolverFromEdges = ( edges: ReadonlyArray<RelationshipEdgeInput>, ): Layer.Layer<RelationshipResolver> => { const "
-        },
         {
           "name": "VariableStatement",
           "code": "E012",
@@ -1338,21 +1286,10 @@
       "source": "SignatureHistory.ts",
       "declared": 6,
       "extracted": 4,
-      "refused": 2,
+      "refused": 0,
       "reexports": 0,
-      "wiring": 0,
-      "refusals": [
-        {
-          "name": "VariableStatement",
-          "code": "E043",
-          "snippet": "export const SignatureHistoryNone: Layer.Layer<SignatureHistory> = Layer.succeed( SignatureHistory, { name: \"SignatureHistoryNone\", signatur"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E052",
-          "snippet": "export const signatureHistoryFromSignatures = ( signatures: ReadonlyArray<SignatureInput>, ): Layer.Layer<SignatureHistory> => { const group"
-        }
-      ]
+      "wiring": 2,
+      "refusals": []
     },
     {
       "source": "Simplify.ts",
@@ -1588,22 +1525,22 @@
     "modules": 42,
     "declaredTotal": 554,
     "extractedTotal": 226,
-    "refusedTotal": 233,
+    "refusedTotal": 221,
     "reexportsTotal": 39,
-    "wiringTotal": 56,
+    "wiringTotal": 68,
     "extractionRate": 0.4079,
     "codeRanking": [
       {
         "code": "E043",
-        "count": 91
+        "count": 85
       },
       {
         "code": "E012",
-        "count": 40
+        "count": 39
       },
       {
         "code": "E020",
-        "count": 25
+        "count": 21
       },
       {
         "code": "E026",
@@ -1626,15 +1563,15 @@
         "count": 7
       },
       {
-        "code": "E052",
-        "count": 5
-      },
-      {
         "code": "E044",
         "count": 4
       },
       {
         "code": "E021",
+        "count": 4
+      },
+      {
+        "code": "E052",
         "count": 4
       },
       {
