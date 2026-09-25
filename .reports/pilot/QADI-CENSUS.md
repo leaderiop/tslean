@@ -7,7 +7,7 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **225/554 = 40.6%** |
+| Declarations | 100% extract | **226/554 = 40.8%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
 | Refused (has a diagnostic code) | — | **235** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
@@ -620,6 +620,34 @@ accessor shape.
    memoized tree walks (same "observable memoization" difficulty, at
    larger scale) remain the hardest still-open members of this
    subsystem.
+   **Extended (CCR-EL-086) — real qadi's `groupByHead`
+   (`FieldPath.ts`, non-exported there) now ALSO extracts directly,
+   225→226/554 (40.6%→40.8%):** a genuinely DIFFERENT shape from
+   every prior round in this subsystem — not a `while`-loop/DFS
+   idiom at all, and not resynthesized into an already-proven form:
+   a plain `new Map`, filled by a for-of loop's own get-or-insert-
+   then-push accumulation, grouping each tail by its own head
+   (`tail[0]`) and its own remaining segments (`tail.slice(1)`). A
+   new narrow structural recognizer (`groupByHeadWalk`) matches this
+   EXACT idiom and resynthesizes it directly to a genuinely NEW Lean
+   primitive (`groupByFirst`/`groupByFirstGo`/`mapUpsertAppend`, a
+   new `strMap` ElirType and `groupByFirst` ElirExpr) — the same
+   "emitter-internal, never produced from ordinary syntax" posture
+   CCR-EL-059's `everyAttach`/`someAttach` already take, since no
+   earlier curated fixture ever established what a pure Map-grouping
+   idiom lowers to. `mapUpsertAppend` threads a single accumulator
+   LEFT TO RIGHT, matching a real `Map`'s own insertion-ordered
+   iteration exactly: a new key is appended at the end, a repeated
+   key's own values accumulate in first-encountered order.
+   Monomorphic to `List (List String)`-valued groups — the ONE
+   instantiation this recognizer was built for, not general
+   polymorphic Map support (the same "narrow, exact idiom" posture
+   `dedupStrings`/`sortStrings` already take). `permissionProvenance`,
+   the `Policy.ts`/`Simplify.ts`/`Explanation.ts` memoized tree
+   walks, and `makeFrame`/`project` (`FieldPath.ts`'s own consumer of
+   `groupByHead`, needing a `ReadonlyMap`-typed interface field this
+   dialect doesn't emit, plus a mutable cursor-indexed frame-stack
+   walk far beyond this round's scope) remain open.
 
 ## Honesty notes
 

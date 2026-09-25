@@ -53,6 +53,7 @@ document is the format specification for `elir/0`; the type unions in
 | `arr` | `{ t }` | `ReadonlyArray<T>`, `T[]` | `List T` |
 | `result` | `{ ok, err }` | `Effect.Effect<A, E>` | `Except E A` (CCR-EL-008) |
 | `fn` | `{ params, ret }` | svc-0 port-op signature: `op(a: A): Effect.Effect<R>` | structure field `A → Except E R` (CCR-EL-043) |
+| `strMap` | `{ v }` | `ReadonlyMap<string, V>` (SUB-R-202, CCR-EL-086) — String-keyed only, the same key-domain restriction `new Set(...)` already takes | `List (String × V)`, an insertion-ordered association list (core Lean has no hash map) |
 
 ### 3.2 Expressions (`ElirExpr`)
 
@@ -84,6 +85,7 @@ document is the format specification for `elir/0`; the type unions in
 | `flatten` | `xs.flat()` (SUB-R-149) | `List.flatten` — combined with `.map` over a same-interface list field, the unbounded-fan-out recursion shape (CCR-EL-055) |
 | `everyAttach` / `someAttach` | emitter-internal rewrite of `every`/`some`, never produced from source directly (CCR-EL-059) | `xs.attach.all/any (fun p => …)` — `List.attach` carries the membership proof inside the element's own subtype, closing the direct-recursion-inside-`.every()`/`.some()` termination gap CCR-EL-056 left open (real qadi's own `dispatchPredicate` And/Or idiom, Predicate.ts) |
 | `sortStrings` | `xs.sort()` (SUB-R-156) | `List.mergeSort xs (· ≤ ·)` — JS's default lexicographic string sort |
+| `groupByFirst` | emitter-internal rewrite of a whole-function-body `new Map` + for-of get-or-insert-then-push grouping idiom, never produced from source directly (SUB-R-202, CCR-EL-086, real qadi's own `groupByHead` idiom, `FieldPath.ts`) | `groupByFirst xs` — a dedicated per-module helper (`groupByFirst`/`groupByFirstGo`/`mapUpsertAppend`), threading a single accumulator LEFT TO RIGHT so a new key is appended at the end and a repeated key's own values accumulate in first-encountered order, matching a real `Map`'s own insertion-ordered iteration; monomorphic to `List (List String)`-valued groups, the one instantiation this recognizer produces |
 | `jsonTagIs` | `typeof v === "..."` / `Array.isArray(v)` / `v === null`, or an `&&`/`!` combination of them (CCR-EL-062) | an exhaustive 6-arm match against `Json`'s variant tags — the intersection/complement of what each operand selects for |
 | `jsonUnwrap` | a read of a `jsonTagCheck`-guarded identifier inside its single-tag `if`-then branch (SUB-R-162, CCR-EL-063) | a total 6-arm match extracting that variant's own payload (`List Json`, `String`, …), with a never-reached-at-runtime default arm kept for totality |
 | `jsonListContains` | `arr.includes(x)` on an identifier guard-narrowed to `arr` (SUB-R-163, CCR-EL-063) | `List.contains` (needs `deriving BEq` on `Json`) |

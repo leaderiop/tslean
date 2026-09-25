@@ -3813,6 +3813,173 @@ function synthPlainForOfSetFold(fnName: string, paramName: string, elemIfaceName
   ])
 }
 
+/** CCR-EL-086 (E052/E026, SUB-R-202): real qadi's `groupByHead` idiom
+ * (`FieldPath.ts`, non-exported): `new Map`, filled by a for-of loop's own
+ * get-or-insert-then-push accumulation, grouping each tail (a `List
+ * String`) by its own head, mapping to its own remaining tail. A genuinely
+ * different shape from every other recognizer in this file: no self-
+ * recursion, no `Set`, and the target Lean representation is a NEW
+ * primitive (`groupByFirst`, elir.ts/emitLean.ts) rather than a resynthesis
+ * into an already-proven form, since no earlier curated fixture ever
+ * established what a pure Map-grouping idiom lowers to.
+ *
+ * Returns a complete `ElirFn` directly — bypassing the synthesized-JNode-
+ * plus-`extractStatement`-recursion technique every other recognizer in
+ * this file uses — because no combination of ALREADY-supported node-level
+ * operators (`.map()`/`.filter()`/`.reduce()` is not even in the v0
+ * dialect) expresses "group by head, drop the head from each", so there is
+ * no existing emission path to route through; `groupByFirst` is instead a
+ * dedicated ElirExpr primitive the emitter renders directly (the same
+ * "emitter-internal, never produced from ordinary syntax" posture
+ * CCR-EL-059's `everyAttach`/`someAttach` already take). */
+function groupByHeadWalk(
+  fnName: string,
+  paramName: string,
+  bodyNode: JNode,
+  retNode: JNode,
+  ctx: Ctx,
+): ElirFn | undefined {
+  // Return type: `ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>>`
+  // — the ONE instantiation this recognizer (and its Lean `groupByFirst`
+  // helper) ever produces. Any other value shape stays refused.
+  if (retNode.kind !== "TypeReference") return undefined
+  const retKids = kids(retNode)
+  if (retKids[0]?.text !== "ReadonlyMap") return undefined
+  const retArgs = retKids.slice(1)
+  if (retArgs.length !== 2 || retArgs[0]?.kind !== "StringKeyword") return undefined
+  const valueType = typeOf(retArgs[1], ctx)
+  if (valueType.k !== "arr" || valueType.t.k !== "arr" || valueType.t.t.k !== "name" || valueType.t.t.name !== "String") return undefined
+
+  if (bodyNode.kind !== "Block") return undefined
+  const top = kids(bodyNode)
+  if (top.length !== 3) return undefined
+  const [mapStmt, forOf, retStmt] = top
+  if (mapStmt.kind !== "VariableStatement" || forOf.kind !== "ForOfStatement" || retStmt.kind !== "ReturnStatement") return undefined
+
+  // `const <mapVar> = new Map<string, Array<ReadonlyArray<string>>>();`
+  const mapDecl = firstOfKind(firstOfKind(mapStmt, "VariableDeclarationList") ?? mapStmt, "VariableDeclaration")
+  const mapNameNode = mapDecl === undefined ? undefined : kids(mapDecl)[0]
+  if (mapNameNode?.kind !== "Identifier") return undefined
+  const mapVar = mapNameNode.text ?? ""
+  const mapInit = mapDecl === undefined ? undefined : lastChild(mapDecl)
+  if (mapInit?.kind !== "NewExpression") return undefined
+  const mapInitKids = kids(mapInit)
+  // callee + 2 type args, 0 value args — the return-type check above
+  // already pins the exact shape those type args must resolve to.
+  if (mapInitKids[0]?.text !== "Map" || mapInitKids.length !== 3) return undefined
+
+  // `for (const <itemVar> of <paramName>) { … }`
+  const fk = kids(forOf)
+  if (fk.length !== 3) return undefined
+  const [declList, iterable, bodyStmt] = fk
+  if (declList.kind !== "VariableDeclarationList") return undefined
+  const decl = firstOfKind(declList, "VariableDeclaration")
+  const itemVar = decl === undefined ? undefined : firstOfKind(decl, "Identifier")?.text
+  if (itemVar === undefined) return undefined
+  if (iterable?.kind !== "Identifier" || iterable.text !== paramName) return undefined
+
+  const stmts = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  if (stmts.length !== 5) return undefined
+  const [headStmt, guardStmt, restStmt, existingStmt, ifStmt] = stmts
+
+  // `const <headVar> = <itemVar>[0];`
+  if (headStmt.kind !== "VariableStatement") return undefined
+  const headDecl = firstOfKind(firstOfKind(headStmt, "VariableDeclarationList") ?? headStmt, "VariableDeclaration")
+  const headNameNode = headDecl === undefined ? undefined : kids(headDecl)[0]
+  if (headNameNode?.kind !== "Identifier") return undefined
+  const headVar = headNameNode.text ?? ""
+  const headInit = headDecl === undefined ? undefined : lastChild(headDecl)
+  if (headInit?.kind !== "ElementAccessExpression") return undefined
+  const headInitKids = kids(headInit)
+  if (headInitKids[0]?.kind !== "Identifier" || headInitKids[0].text !== itemVar) return undefined
+  if (headInitKids[1]?.kind !== "NumericLiteral" || headInitKids[1].text !== "0") return undefined
+
+  // `if (<headVar> === undefined) continue;`
+  if (guardStmt.kind !== "IfStatement") return undefined
+  const gk = kids(guardStmt)
+  if (gk.length !== 2 || gk[1]?.kind !== "ContinueStatement") return undefined
+  const gc = gk[0]
+  if (gc?.kind !== "BinaryExpression") return undefined
+  const gck = kids(gc)
+  if (gck.length !== 3 || gck[0]?.text !== headVar || gck[1]?.kind !== "EqualsEqualsEqualsToken" || gck[2]?.text !== "undefined") return undefined
+
+  // `const <restVar> = <itemVar>.slice(1);`
+  if (restStmt.kind !== "VariableStatement") return undefined
+  const rDecl = firstOfKind(firstOfKind(restStmt, "VariableDeclarationList") ?? restStmt, "VariableDeclaration")
+  const restNameNode = rDecl === undefined ? undefined : kids(rDecl)[0]
+  if (restNameNode?.kind !== "Identifier") return undefined
+  const restVar = restNameNode.text ?? ""
+  const restInit = rDecl === undefined ? undefined : lastChild(rDecl)
+  if (restInit?.kind !== "CallExpression") return undefined
+  const restInitKids = kids(restInit)
+  if (restInitKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const restCallee = kids(restInitKids[0])
+  if (restCallee[0]?.text !== itemVar || restCallee[1]?.text !== "slice") return undefined
+  if (restInitKids.length !== 2 || restInitKids[1]?.kind !== "NumericLiteral" || restInitKids[1].text !== "1") return undefined
+
+  // `const existing = <mapVar>.get(<headVar>);`
+  if (existingStmt.kind !== "VariableStatement") return undefined
+  const eDecl = firstOfKind(firstOfKind(existingStmt, "VariableDeclarationList") ?? existingStmt, "VariableDeclaration")
+  const existingNameNode = eDecl === undefined ? undefined : kids(eDecl)[0]
+  if (existingNameNode?.kind !== "Identifier") return undefined
+  const existingVar = existingNameNode.text ?? ""
+  const existingInit = eDecl === undefined ? undefined : lastChild(eDecl)
+  if (existingInit?.kind !== "CallExpression") return undefined
+  const existingInitKids = kids(existingInit)
+  if (existingInitKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const existingCallee = kids(existingInitKids[0])
+  if (existingCallee[0]?.text !== mapVar || existingCallee[1]?.text !== "get") return undefined
+  if (existingInitKids.length !== 2 || existingInitKids[1]?.kind !== "Identifier" || existingInitKids[1].text !== headVar) return undefined
+
+  // `if (existing === undefined) <mapVar>.set(<headVar>, [<restVar>]); else existing.push(<restVar>);`
+  if (ifStmt.kind !== "IfStatement") return undefined
+  const ik = kids(ifStmt)
+  if (ik.length !== 3) return undefined
+  const [ifCond, thenStmt, elseStmt] = ik
+  if (ifCond?.kind !== "BinaryExpression") return undefined
+  const ick = kids(ifCond)
+  if (ick.length !== 3 || ick[0]?.text !== existingVar || ick[1]?.kind !== "EqualsEqualsEqualsToken" || ick[2]?.text !== "undefined") return undefined
+
+  const thenStmts = thenStmt.kind === "Block" ? kids(thenStmt) : [thenStmt]
+  if (thenStmts.length !== 1 || thenStmts[0].kind !== "ExpressionStatement") return undefined
+  const setCall = kids(thenStmts[0])[0]
+  if (setCall?.kind !== "CallExpression") return undefined
+  const setCallKids = kids(setCall)
+  if (setCallKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const setCallee = kids(setCallKids[0])
+  if (setCallee[0]?.text !== mapVar || setCallee[1]?.text !== "set") return undefined
+  if (setCallKids.length !== 3 || setCallKids[1]?.kind !== "Identifier" || setCallKids[1].text !== headVar) return undefined
+  if (setCallKids[2]?.kind !== "ArrayLiteralExpression") return undefined
+  const setArrItems = kids(setCallKids[2])
+  if (setArrItems.length !== 1 || setArrItems[0].kind !== "Identifier" || setArrItems[0].text !== restVar) return undefined
+
+  if (elseStmt === undefined) return undefined
+  const elseStmts = elseStmt.kind === "Block" ? kids(elseStmt) : [elseStmt]
+  if (elseStmts.length !== 1 || elseStmts[0].kind !== "ExpressionStatement") return undefined
+  const pushCall = kids(elseStmts[0])[0]
+  if (pushCall?.kind !== "CallExpression") return undefined
+  const pushCallKids = kids(pushCall)
+  if (pushCallKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const pushCallee = kids(pushCallKids[0])
+  if (pushCallee[0]?.text !== existingVar || pushCallee[1]?.text !== "push") return undefined
+  if (pushCallKids.length !== 2 || pushCallKids[1]?.kind !== "Identifier" || pushCallKids[1].text !== restVar) return undefined
+
+  // `return <mapVar>;`
+  const retExpr = kids(retStmt)[0]
+  if (retExpr?.kind !== "Identifier" || retExpr.text !== mapVar) return undefined
+
+  const tailType: ElirType = { k: "arr", t: { k: "name", name: "String" } }
+  return {
+    name: fnName,
+    params: [{ name: paramName, type: { k: "arr", t: tailType } }],
+    // `valueType` (verified above) is already `List (List String)` — each
+    // key's own GROUP of rests, not a single rest.
+    ret: { k: "strMap", v: valueType },
+    effect: false,
+    body: [{ k: "return", expr: { k: "groupByFirst", list: { k: "var", name: paramName } } }],
+  }
+}
+
 function extractStatement(
   statement: JNode,
   ctx: Ctx,
@@ -4200,6 +4367,21 @@ function extractStatement(
             const synthStmt = plainForOfSetFold(name, rawParams[0].name, elemIfaceName, bodyNode, fns, statement, ctx)
             if (synthStmt !== undefined) {
               extractStatement(synthStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+              return
+            }
+          }
+        }
+        // CCR-EL-086 (E052/E026, SUB-R-202): real qadi's `groupByHead`
+        // idiom (`FieldPath.ts`) — a `ReadonlyArray<ReadonlyArray<string>>`
+        // parameter grouped by each element's own head via `new Map`. See
+        // `groupByHeadWalk`'s own doc comment.
+        if (bodyNode !== undefined && retNode !== undefined && rawParams.length === 1) {
+          const p0Type = rawParams[0].type
+          const isNestedStringArray = p0Type.k === "arr" && p0Type.t.k === "arr" && p0Type.t.t.k === "name" && p0Type.t.t.name === "String"
+          if (isNestedStringArray) {
+            const fn = groupByHeadWalk(name, rawParams[0].name, bodyNode, retNode, ctx)
+            if (fn !== undefined) {
+              fns.push(fn)
               return
             }
           }

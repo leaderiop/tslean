@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-25T08:01:41.018Z",
+  "generatedAt": "2026-09-25T08:22:45.047Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -648,8 +648,8 @@
     {
       "source": "FieldPath.ts",
       "declared": 17,
-      "extracted": 10,
-      "refused": 7,
+      "extracted": 11,
+      "refused": 6,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -657,11 +657,6 @@
           "name": "VariableStatement",
           "code": "E043",
           "snippet": "const OMIT: unique symbol = Symbol(\"FieldPath.project.omit\"); /** True for a plain object — arrays excluded, a spec never indexes into one. "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E052",
-          "snippet": "const groupByHead = ( tails: ReadonlyArray<ReadonlyArray<string>>, ): ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>> => { const g"
         },
         {
           "name": "VariableStatement",
@@ -1592,11 +1587,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 225,
-    "refusedTotal": 234,
+    "extractedTotal": 226,
+    "refusedTotal": 233,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.4061,
+    "extractionRate": 0.4079,
     "codeRanking": [
       {
         "code": "E043",
@@ -1632,7 +1627,7 @@
       },
       {
         "code": "E052",
-        "count": 6
+        "count": 5
       },
       {
         "code": "E044",

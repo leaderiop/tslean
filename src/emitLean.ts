@@ -93,6 +93,8 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.list)
     case "sortStrings":
       return exprUsesSvc(e.list)
+    case "groupByFirst":
+      return exprUsesSvc(e.list)
     case "jsonTagIs":
       return exprUsesSvc(e.v)
     case "mathMax":
@@ -131,6 +133,7 @@ function typeUsesUnknown(t: ElirType): boolean {
     case "arr": return typeUsesUnknown(t.t)
     case "result": return typeUsesUnknown(t.ok) || typeUsesUnknown(t.err)
     case "fn": return typeUsesUnknown(t.ret) || t.params.some(typeUsesUnknown)
+    case "strMap": return typeUsesUnknown(t.v)
   }
 }
 
@@ -184,6 +187,7 @@ function typeUsesJson(t: ElirType): boolean {
     case "arr": return typeUsesJson(t.t)
     case "result": return typeUsesJson(t.ok) || typeUsesJson(t.err)
     case "fn": return typeUsesJson(t.ret) || t.params.some(typeUsesJson)
+    case "strMap": return typeUsesJson(t.v)
   }
 }
 
@@ -205,7 +209,7 @@ function exprHasJsonTag(e: ElirExpr): boolean {
     case "ternary": return exprHasJsonTag(e.cond) || exprHasJsonTag(e.then) || exprHasJsonTag(e.else)
     case "unwrap": case "isSome": case "isNone": case "optProp": return exprHasJsonTag(e.opt)
     case "getD": return exprHasJsonTag(e.opt) || exprHasJsonTag(e.fallback)
-    case "flatten": case "sortStrings": case "lastD": case "dropLast": return exprHasJsonTag(e.list)
+    case "flatten": case "sortStrings": case "lastD": case "dropLast": case "groupByFirst": return exprHasJsonTag(e.list)
     case "mathMax": case "mathMin": case "reachLt": return exprHasJsonTag(e.l) || exprHasJsonTag(e.r)
     default: return false
   }
@@ -283,6 +287,11 @@ export function emitType(t: ElirType, aliases: Record<string, ElirType> = {}): s
     // fixed.
     case "fn":
       return `${t.params.map((p) => atomic(emitType(p, aliases))).join(" → ")}${t.params.length > 0 ? " → " : ""}${atomic(emitType(t.ret, aliases))}`
+    // CCR-EL-086 (SUB-R-202): `ReadonlyMap<string, V>` — a String-keyed
+    // insertion-ordered association list, never a real hash map (core Lean
+    // has none, and this dialect never needs O(1) lookup).
+    case "strMap":
+      return `List (String × ${atomic(emitType(t.v, aliases))})`
   }
 }
 
@@ -383,6 +392,10 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `${atomic(emitExpr(e.list, sv))}.flatten`
     case "sortStrings":
       return `${atomic(emitExpr(e.list, sv))}.mergeSort (· ≤ ·)`
+    // CCR-EL-086 (SUB-R-202): emitter-internal, never produced from
+    // ordinary syntax — see elir.ts's own doc comment on this kind.
+    case "groupByFirst":
+      return `groupByFirst ${atomic(emitExpr(e.list, sv))}`
     // SUB-R-159: an exhaustive 6-arm match, one boolean literal per Json
     // variant — always total by construction, never a partial/guessed arm.
     case "jsonTagIs": {
@@ -492,6 +505,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
     case "find": case "filter": case "every": case "some": return exprHasSetNew(e.list) || exprHasSetNew(e.pred)
     case "flatten": return exprHasSetNew(e.list)
     case "sortStrings": return exprHasSetNew(e.list)
+    case "groupByFirst": return exprHasSetNew(e.list)
     case "jsonTagIs": return exprHasSetNew(e.v)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
@@ -523,6 +537,48 @@ function stmtHasSetNew(s: ElirStmt): boolean {
   }
 }
 
+/** Recursive presence check for `groupByFirst` (CCR-EL-086, SUB-R-202) —
+ * same purpose as exprHasSetNew: emit the `groupByFirst`/`mapUpsertAppend`
+ * helpers once per module, only when used. */
+function exprHasGroupByFirst(e: ElirExpr): boolean {
+  if (e.k === "groupByFirst") return true
+  switch (e.k) {
+    case "call": return e.args.some(exprHasGroupByFirst)
+    case "prop": return exprHasGroupByFirst(e.obj)
+    case "find": case "filter": case "every": case "some": return exprHasGroupByFirst(e.list) || exprHasGroupByFirst(e.pred)
+    case "flatten": case "sortStrings": return exprHasGroupByFirst(e.list)
+    case "jsonTagIs": return exprHasGroupByFirst(e.v)
+    case "map": return exprHasGroupByFirst(e.list) || exprHasGroupByFirst(e.body)
+    case "optmap": return exprHasGroupByFirst(e.opt) || exprHasGroupByFirst(e.body)
+    case "arr": return e.items.some(exprHasGroupByFirst)
+    case "spreadConcat":
+      return exprHasGroupByFirst(e.head) || (e.spread2 !== undefined && exprHasGroupByFirst(e.spread2)) || e.tail.some(exprHasGroupByFirst)
+    case "obj": return e.fields.some((f) => exprHasGroupByFirst(f.value))
+    case "objupd": return exprHasGroupByFirst(e.base) || e.fields.some((f) => exprHasGroupByFirst(f.value))
+    case "binop": return exprHasGroupByFirst(e.l) || exprHasGroupByFirst(e.r)
+    case "ternary": return exprHasGroupByFirst(e.cond) || exprHasGroupByFirst(e.then) || exprHasGroupByFirst(e.else)
+    case "len": return exprHasGroupByFirst(e.list)
+    case "isSome": case "isNone": case "unwrap": case "optProp": return exprHasGroupByFirst(e.opt)
+    case "getD": return exprHasGroupByFirst(e.opt) || exprHasGroupByFirst(e.fallback)
+    case "concatStr": return e.parts.some(exprHasGroupByFirst)
+    case "setNew": return exprHasGroupByFirst(e.items)
+    case "setHas": return exprHasGroupByFirst(e.set) || exprHasGroupByFirst(e.elem)
+    case "mathMax": case "mathMin": return exprHasGroupByFirst(e.l) || exprHasGroupByFirst(e.r)
+    case "fail": return exprHasGroupByFirst(e.err)
+    case "portCall": return e.args.some(exprHasGroupByFirst)
+    default: return false
+  }
+}
+
+function stmtHasGroupByFirst(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let": return exprHasGroupByFirst(s.init)
+    case "return": return exprHasGroupByFirst(s.expr)
+    case "if":
+      return s.branches.some((b) => exprHasGroupByFirst(b.cond) || b.stmts.some(stmtHasGroupByFirst)) || s.elseStmts.some(stmtHasGroupByFirst)
+  }
+}
+
 /** Recursive presence check for `reachLt` (SUB-R-141) — same purpose as
  * exprHasSetNew: emit the `reachLt` helper once per module, only when used. */
 function exprHasReachLt(e: ElirExpr): boolean {
@@ -533,6 +589,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
     case "find": case "filter": case "every": case "some": return exprHasReachLt(e.list) || exprHasReachLt(e.pred)
     case "flatten": return exprHasReachLt(e.list)
     case "sortStrings": return exprHasReachLt(e.list)
+    case "groupByFirst": return exprHasReachLt(e.list)
     case "jsonTagIs": return exprHasReachLt(e.v)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
@@ -699,6 +756,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "every": case "some": return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "flatten": return exprContainsCall(e.list, name)
     case "sortStrings": return exprContainsCall(e.list, name)
+    case "groupByFirst": return exprContainsCall(e.list, name)
     case "jsonTagIs": return exprContainsCall(e.v, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
@@ -1540,6 +1598,34 @@ export function emitModule(m: ElirModule): string {
     out.push(`def dedupStrings : List String → List String`)
     out.push(`  | [] => []`)
     out.push(`  | x :: xs => if x ∈ xs then dedupStrings xs else x :: dedupStrings xs`)
+    out.push("")
+  }
+  // CCR-EL-086 (SUB-R-202): `groupByFirst` — real qadi's own `groupByHead`
+  // idiom (`FieldPath.ts`), resynthesized. Monomorphic to `List (List
+  // String)`-valued groups, the ONE instantiation `groupByHeadWalk`'s own
+  // narrow structural recognizer ever produces — the same "narrow, exact
+  // idiom" posture `dedupStrings`/`sortStrings` already take, not a
+  // general-purpose polymorphic Map. `mapUpsertAppend` threads a single
+  // accumulator LEFT TO RIGHT through the input list (`groupByFirstGo`),
+  // matching a real `Map`'s own insertion-ordered iteration exactly: a new
+  // key is appended at the END of the association list (never reordered
+  // once inserted), and a repeated key's own values accumulate in
+  // first-encountered order — the same order `groups.set`/`existing.push`
+  // produce. Emitted once per module, only when the module actually uses
+  // this idiom.
+  if (m.fns.some((fn) => fn.body.some(stmtHasGroupByFirst)) || m.vals.some((v) => exprHasGroupByFirst(v.init))) {
+    out.push(`def mapUpsertAppend (acc : List (String × List (List String))) (key : String) (value : List String) : List (String × List (List String)) :=`)
+    out.push(`  match acc with`)
+    out.push(`  | [] => [(key, [value])]`)
+    out.push(`  | (k, vs) :: rest => if k = key then (k, vs ++ [value]) :: rest else (k, vs) :: mapUpsertAppend rest key value`)
+    out.push("")
+    out.push(`def groupByFirstGo (acc : List (String × List (List String))) : List (List String) → List (String × List (List String))`)
+    out.push(`  | [] => acc`)
+    out.push(`  | [] :: rest => groupByFirstGo acc rest`)
+    out.push(`  | (h :: t) :: rest => groupByFirstGo (mapUpsertAppend acc h t) rest`)
+    out.push("")
+    out.push(`def groupByFirst (tails : List (List String)) : List (String × List (List String)) :=`)
+    out.push(`  groupByFirstGo [] tails`)
     out.push("")
   }
   // SUB-R-141: `Option Nat` has no core-Lean `<` — `none` is unbounded, so

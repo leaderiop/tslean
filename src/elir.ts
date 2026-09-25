@@ -23,6 +23,13 @@ export type ElirType =
   // type — the structure field lowers to `params → Except E ret` (the op's
   // errors are values of the consuming program's E channel).
   | { k: "fn"; params: ReadonlyArray<ElirType>; ret: ElirType }
+  // CCR-EL-086 (SUB-R-202): `ReadonlyMap<string, V>` — String-keyed only,
+  // the same "the dialect's only recognized key domain" posture SUB-R-135's
+  // `new Set(...)` already takes for its own element type. Lean: an
+  // insertion-ordered association list, `List (String × V)` — never a real
+  // hash map, since core Lean has none and this dialect never needs O(1)
+  // lookup, only the observable grouping/ordering behavior.
+  | { k: "strMap"; v: ElirType }
 export type Binop = "===" | "!==" | "<=" | ">=" | "<" | ">" | "+" | "-" | "&&" | "||"
 
 /** A `Json` value's variant tag (SUB-R-159/160) — mirrors the Lean
@@ -112,6 +119,20 @@ export type ElirExpr =
    * JS default lexicographic string sort). Lean: `List.mergeSort xs (· ≤
    * ·)`, matching JS's default string ordering. */
   | { k: "sortStrings"; list: ElirExpr }
+  /** CCR-EL-086 (SUB-R-202): a narrow, EMITTER-INTERNAL primitive, never
+   * produced from ordinary expression syntax — a whole-function-body
+   * structural recognizer (`groupByHeadWalk`, `src/extract.ts`) resynthesizes
+   * qadi's own `groupByHead` idiom (`FieldPath.ts`: an explicit `new Map`,
+   * filled by a for-of loop's own get-or-insert-then-push accumulation,
+   * grouping each `List String` element `list` by its OWN head, mapping to
+   * its own tail) directly into this node, the same posture CCR-EL-059's
+   * `everyAttach`/`someAttach` already take for an emitter-internal rewrite.
+   * `list` is a `List (List String)`-valued expr; Lean: `groupByFirst`, a
+   * per-module helper emitted only when used (mirrors `dedupStrings`'s own
+   * "emit once, only if used" convention). A tail that is itself `[]`
+   * (empty — no head to group by) is DROPPED, never grouped under some
+   * placeholder key — `groupByHead`'s own real behavior. */
+  | { k: "groupByFirst"; list: ElirExpr }
   /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }
