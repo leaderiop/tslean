@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-24T23:50:16.531Z",
+  "generatedAt": "2026-09-25T00:14:15.954Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -41,8 +41,8 @@
     {
       "source": "AuthSubject.ts",
       "declared": 5,
-      "extracted": 0,
-      "refused": 5,
+      "extracted": 1,
+      "refused": 4,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -58,13 +58,8 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E033",
           "snippet": "export const fromRoles = (config: { readonly id: string; readonly roles: ReadonlyArray<Role>; readonly permissions?: ReadonlyArray<Permissio"
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E052",
-          "snippet": "export const anonymous: AuthSubject = { id: makeSubjectId(\"anonymous\"), roles: new Set(), permissions: new Set(), attributes: {}, }; /** * A"
         },
         {
           "name": "VariableStatement",
@@ -331,7 +326,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E051",
+          "code": "E033",
           "snippet": "export const decisionSinkRing = (options: { readonly environment: string; /** How many records to keep. Defaults to `DEFAULT_RING_CAPACITY`."
         }
       ]
@@ -1287,35 +1282,30 @@
     {
       "source": "Role.ts",
       "declared": 9,
-      "extracted": 3,
-      "refused": 6,
+      "extracted": 4,
+      "refused": 5,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
         {
           "name": "VariableStatement",
-          "code": "E051",
+          "code": "E012",
           "snippet": "export const role = <const TName extends string>(config: { readonly name: TName; readonly permissions?: ReadonlyArray<Permission>; readonly "
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E033",
           "snippet": "export const flattenPermissions = (self: Role): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); const seen = new Set<"
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E033",
           "snippet": "export const permissionProvenance = (self: Role): ReadonlyArray<PermissionGrant> => { const grants: Array<PermissionGrant> = []; const seen "
         },
         {
           "name": "VariableStatement",
-          "code": "E026",
+          "code": "E033",
           "snippet": "export const flattenAll = (roles: ReadonlyArray<Role>): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); for (const r "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E026",
-          "snippet": "export const roleNames = (self: Role): ReadonlySet<string> => { const names = new Set<string>(); const seen = new Set<Role>(); const stack: "
         },
         {
           "name": "VariableStatement",
@@ -1612,11 +1602,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 221,
-    "refusedTotal": 238,
+    "extractedTotal": 223,
+    "refusedTotal": 236,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.3989,
+    "extractionRate": 0.4025,
     "codeRanking": [
       {
         "code": "E043",
@@ -1624,7 +1614,7 @@
       },
       {
         "code": "E012",
-        "count": 39
+        "count": 40
       },
       {
         "code": "E020",
@@ -1632,27 +1622,27 @@
       },
       {
         "code": "E026",
-        "count": 18
+        "count": 13
+      },
+      {
+        "code": "E033",
+        "count": 13
       },
       {
         "code": "E011",
         "count": 11
       },
       {
-        "code": "E033",
-        "count": 8
-      },
-      {
         "code": "E014",
         "count": 8
       },
       {
-        "code": "E052",
+        "code": "E042",
         "count": 7
       },
       {
-        "code": "E042",
-        "count": 7
+        "code": "E052",
+        "count": 6
       },
       {
         "code": "E044",
@@ -1672,10 +1662,6 @@
       },
       {
         "code": "E023",
-        "count": 2
-      },
-      {
-        "code": "E051",
         "count": 2
       },
       {

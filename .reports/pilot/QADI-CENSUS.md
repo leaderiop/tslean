@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **221/554 = 39.9%** |
+| Declarations | 100% extract | **223/554 = 40.3%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **238** |
+| Refused (has a diagnostic code) | — | **236** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -552,6 +552,37 @@ accessor shape.
    `Policy.ts`/`Simplify.ts`/`Explanation.ts`'s genuine memoization
    (observably changing which of several equal-cost paths a diamond
    reports, not just performance), are harder still and stay open.
+   **Extended (CCR-EL-083) — real qadi's `roleNames` (`Role.ts`) now
+   extracts directly, 221→223/554 (39.9%→40.3%):** the second member
+   of the while-loop/mutable-state subsystem, and confirms the
+   reasoning above empirically — `roleNames`'s `seen` Set is
+   PROVABLY unnecessary (a plain unmemoized recursion over `Role`'s
+   own `inherits` field, resynthesized into CCR-EL-055's already-
+   proven `role-permissions.ts` form), no identity-vs-structural-
+   equality decision needed. Unblocking `Role.ts` itself needed four
+   separate fixes: `x.field ?? fallback` on a required param's own
+   optional field (SUB-R-194); a real pre-existing bug where `new
+   Set<T>()`'s explicit type argument was miscounted as a value
+   argument, both fixed and extended to recognize an EMPTY typed Set
+   (SUB-R-195); `ReadonlySet<T>` plus cross-module template-literal-
+   type-alias widening for `PermissionKey` (SUB-R-196/197); and a
+   real LATENT soundness gap — an interface's own string-constrained
+   generic type parameter (`Role<TName extends string = string>`)
+   left an UNRESOLVED type name in the generated Lean, invisible to
+   the census since the interface's own extraction still "succeeded"
+   (SUB-R-199) — found only while verifying `roleNames`'s own
+   resynthesis reads a genuinely String-typed field. A same-family
+   fix also unblocked one unrelated declaration in `AuthSubject.ts`.
+   `flattenPermissions` (`current.permissions`'s own for-of fan-out
+   calling the CROSS-MODULE `permissionKey` function) needs a
+   genuinely different, harder capability — cross-module FUNCTION
+   resynthesis, not just type/const resolution as CCR-EL-080 built —
+   and stays refused, left for a following round; so does
+   `permissionProvenance` (nested local `interface PathLink`
+   declaration, plus its harder ordered-list semantics) and
+   `flattenAll` (a plain for-of + `Set.add()` accumulator over a
+   function call's own result, a materially different, more general
+   capability than either recognizer built so far).
 
 ## Honesty notes
 

@@ -99,6 +99,18 @@ interface Ctx {
    * Reset per top-level function — the dialect has no nested function
    * declarations, so this never needs to nest or be restored (SUB-R-129). */
   optionalReceivers: Record<string, string>
+  /** MUTABLE: the currently-lowering top-level function's SAME-MODULE-
+   * INTERFACE-typed parameters (both plain and Option-wrapped — a superset
+   * of `optionalReceivers` above, which only tracks the Option-wrapped
+   * subset), name → the interface name. CCR-EL-083 (SUB-R-194): lets `x.field
+   * ?? fallback` (a REQUIRED param whose OWN field is optional — qadi's own
+   * `config.permissions ?? []` idiom, `Role.ts`) resolve identically to
+   * `x?.field ?? fallback` (SUB-R-132) once `field` is confirmed optional on
+   * `x`'s interface: the field's own static type is already `Option T`
+   * regardless of which accessor syntax read it, so a plain `prop` node is
+   * just as valid a `getD` receiver as an `optProp` one. Reset per
+   * top-level function, same discipline as `optionalReceivers`. */
+  paramIfaces: Record<string, string>
   /** MUTABLE: names of the currently-lowering function's local consts
    * initialized by `new Set(...)` (SUB-R-135/136) — the only way `.has()`
    * is recognized as Set membership rather than falling through to E020.
@@ -639,6 +651,44 @@ function isStringSchemaConstAcrossImport(name: string, ctx: Ctx): boolean {
     foreignFileCache.set(resolved, foreignFile)
   }
   return isStringSchemaConst(name, { ...ctx, file: foreignFile, filePath: resolved })
+}
+
+/** CCR-EL-083 (E012, cross-module template-literal-type-alias slice): the
+ * BODY of `name`'s own top-level `TypeAliasDeclaration` in `file`, if any —
+ * `firstOfKind` only checks DIRECT children, so this correctly finds the
+ * alias's own name `Identifier` (always a direct child, before any
+ * `TypeParameter` siblings whose OWN nested identifiers would otherwise be
+ * mistaken for it). */
+function typeAliasNamed(name: string, file: ParsedFile): JNode | undefined {
+  for (const statement of kids(file.root)) {
+    if (statement.kind !== "TypeAliasDeclaration") continue
+    if (firstOfKind(statement, "Identifier")?.text === name) return lastChild(statement)
+  }
+  return undefined
+}
+
+/** CCR-EL-083 (E012): whether `name` is a `TemplateLiteralType` alias
+ * (qadi's own `PermissionKey<TResource, TAction> = \`${TResource}:${TAction}\``
+ * idiom, Permission.ts) — a template literal type is ALWAYS a plain runtime
+ * string, unconditionally, whatever its own type parameters resolve to
+ * (the SAME "erase generics that don't affect runtime shape" reasoning
+ * `Readonly<T>`/brand-intersection widening already use) — sound to widen
+ * to `String` without resolving those parameters at all. */
+function isTemplateLiteralAliasAcrossImport(name: string, ctx: Ctx): boolean {
+  if (typeAliasNamed(name, ctx.file)?.kind === "TemplateLiteralType") return true
+  const specifier = importSourceOf(name, ctx)
+  if (specifier === undefined) return false
+  const resolved = resolvePath(dirname(ctx.filePath), specifier)
+  let foreignFile = foreignFileCache.get(resolved)
+  if (foreignFile === undefined) {
+    try {
+      foreignFile = parseViaTsgo(resolved)
+    } catch {
+      return false
+    }
+    foreignFileCache.set(resolved, foreignFile)
+  }
+  return typeAliasNamed(name, foreignFile)?.kind === "TemplateLiteralType"
 }
 
 /** CCR-EL-067 (E012, generic-type-machinery / Struct-alias slice): whether
@@ -1274,6 +1324,25 @@ function typeOf(node: JNode, ctx: Ctx): ElirType {
       if (name === "Record" && args.length === 2 && args[0]?.kind === "StringKeyword" && args[1]?.kind === "UnknownKeyword") {
         return { k: "name", name: "Unknown" }
       }
+      // CCR-EL-083 (SUB-R-196): `ReadonlySet<T>` — qadi's own
+      // `flattenPermissions`/`roleNames` return-type idiom (Role.ts).
+      // SUB-R-135's own `dedupStrings`-based `setNew` representation is
+      // String-only, so this is sound ONLY when `T` itself resolves to
+      // `String` (directly, or via the template-literal-alias widening
+      // below) — any other element type genuinely can't be represented by
+      // this dialect's Set encoding and stays refused rather than guessed.
+      if (name === "ReadonlySet" && args.length === 1) {
+        const inner = typeOf(args[0], ctx)
+        if (inner.k === "name" && inner.name === "String") return { k: "arr", t: inner }
+        fail(ctx, node, "E012", '"ReadonlySet<T>" is only in the v0 dialect when T is String-shaped (SUB-R-135\'s dedupStrings Set representation is String-only)')
+      }
+      // CCR-EL-083 (SUB-R-197): a template-literal-type alias — same-module
+      // or ONE cross-module import hop (qadi's own `PermissionKey`,
+      // Permission.ts, imported bare into Role.ts) — widens to `String`
+      // unconditionally; see `isTemplateLiteralAliasAcrossImport`'s own doc
+      // comment for why this is sound regardless of the alias's own type
+      // parameters or how many/few are supplied at this reference site.
+      if (isTemplateLiteralAliasAcrossImport(name, ctx)) return { k: "name", name: "String" }
       if (args.length === 0) return { k: "name", name }
       fail(ctx, node, "E012", `generic type "${name}" is not in the v0 dialect`)
     }
@@ -1707,13 +1776,25 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
     }
     case "NewExpression": {
       // SUB-R-135: `new Set(arr)` is the dialect's only recognized `new`.
+      // CCR-EL-083 fix: an explicit generic type argument (`new
+      // Set<PermissionKey>()`) appears as an ORDINARY positional child
+      // between the callee and any real value argument (tsgo's own AST
+      // shape — verified directly) — TYPE_KINDS-filtered out here so it's
+      // never mistaken for a value argument (a real, pre-existing bug: it
+      // used to fall straight through to `expr()` and fail there with a
+      // confusing "expression kind TypeReference…" message instead of this
+      // constructor's own E052). SUB-R-195: zero value args (`new
+      // Set<T>()`, no seed array — qadi's own `flattenPermissions`/
+      // `roleNames` idiom, Role.ts) is sound as an EMPTY set — identical to
+      // `new Set([])`, since `setNew`'s own semantics are "dedup this
+      // array's elements" and an empty array dedups to empty.
       const children = kids(node)
       const callee = children[0]
-      const args = children.slice(1)
-      if (callee === undefined || callee.kind !== "Identifier" || callee.text !== "Set" || args.length !== 1) {
+      const args = children.slice(1).filter((c) => !TYPE_KINDS.includes(c.kind))
+      if (callee === undefined || callee.kind !== "Identifier" || callee.text !== "Set" || args.length > 1) {
         fail(ctx, node, "E052", `"new ${callee?.text ?? "?"}(...)" is not in the v0 dialect (only "new Set(arr)")`)
       }
-      return { k: "setNew", items: expr(args[0], ctx) }
+      return { k: "setNew", items: args.length === 0 ? { k: "arr", items: [] } : expr(args[0], ctx) }
     }
     case "ArrayLiteralExpression": {
       const children = kids(node)
@@ -1857,14 +1938,33 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
       // (the array-indexing inside `.every` has no standalone lowering).
       const lengthEvery = recognizeLengthEveryIdiom(node, ctx)
       if (lengthEvery !== undefined) return lengthEvery
-      // `a ?? b` (SUB-R-132): only when `a` is provably Option-typed at the
-      // ELIR level (an `optProp` — x?.field) — Lean's `.getD` needs an
-      // actual Option receiver, and without general type inference this
+      // `a ?? b` (SUB-R-132, extended CCR-EL-083/SUB-R-194): only when `a`
+      // is provably Option-typed at the ELIR level — Lean's `.getD` needs
+      // an actual Option receiver, and without general type inference this
       // dialect can't otherwise tell a plain value from an optional one.
+      // Two shapes qualify: an `optProp` (`x?.field`, `x` itself Option-
+      // typed) or a plain `prop` (`x.field`, no `?.`) whose `field` is
+      // itself declared optional on `x`'s tracked same-module interface
+      // (`ctx.paramIfaces`) — qadi's own `config.permissions ?? []` idiom
+      // (`Role.ts`): `config` is a REQUIRED param, only its OWN field is
+      // optional, so the field read's static type is already `Option T`
+      // regardless of which accessor syntax read it.
       if (children.some((c) => c.kind === "QuestionQuestionToken")) {
         const lhs = expr(children[0], ctx)
-        if (lhs.k !== "optProp") {
-          fail(ctx, node, "E051", '`??` is only supported with an `x?.field` left-hand side (SUB-R-132) — its Option-typedness is otherwise not determinable in the v0 dialect')
+        const lhsNode = children[0]
+        const isPlainOptionField =
+          lhs.k === "prop" &&
+          lhsNode.kind === "PropertyAccessExpression" &&
+          !kids(lhsNode).some((c) => c.kind === "QuestionDotToken") &&
+          kids(lhsNode)[0]?.kind === "Identifier" &&
+          (() => {
+            const recvName = kids(lhsNode)[0]?.text ?? ""
+            const ifaceName = ctx.paramIfaces[recvName]
+            const field = ifaceName === undefined ? undefined : ctx.ifaces.find((i) => i.name === ifaceName)?.fields.find((f) => f.name === lhs.name)
+            return field !== undefined && field.type.k === "opt"
+          })()
+        if (lhs.k !== "optProp" && !isPlainOptionField) {
+          fail(ctx, node, "E051", '`??` is only supported with an `x?.field` left-hand side (SUB-R-132), or `x.field` where `field` is declared optional on `x`\'s tracked same-module interface (SUB-R-194) — its Option-typedness is otherwise not determinable in the v0 dialect')
         }
         return { k: "getD", opt: lhs, fallback: expr(lastChild(node), ctx) }
       }
@@ -2700,7 +2800,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -3138,6 +3238,247 @@ function synthJsonDepthWalk(fnName: string, rootParamName: string, maxDepthParam
   return { helperStmt, wrapperStmt }
 }
 
+/** CCR-EL-083 (E033, SUB-R-198): real qadi's `roleNames` idiom (`Role.ts`)
+ * — an iterative DFS over a SELF-REFERENTIAL same-module interface
+ * (`Role.inherits: ReadonlyArray<Role>`), with an explicit array-backed
+ * stack AND an identity-keyed `seen` Set, guarding against re-visiting a
+ * diamond-shared parent.
+ *
+ * Unlike {@link iterativeJsonDepthWalk}'s idiom, the `seen` Set here is
+ * PROVABLY UNNECESSARY for correctness (only for performance): the result
+ * accumulates into a `Set` (via `SUB-R-135`'s `dedupStrings`), and `Set`
+ * union/insertion is idempotent — revisiting an already-seen node through a
+ * second path contributes exactly the same elements again, which a dedup
+ * absorbs for free. A plain, UNMEMOIZED structural recursion over `Role`'s
+ * own recursive `inherits` field is therefore behaviorally identical to the
+ * iterative walk for any FINITE DAG (real qadi's own module doc: "the
+ * inheritance graph is a DAG by construction"), which is exactly the
+ * curated reformulation `fixtures/apps/role-permissions.ts` (CCR-EL-055)
+ * already proves sound and compiling — `self.inherits.map(recFn).flat()`,
+ * `detectListRecursion`'s own already-built emission template (`src/
+ * emitLean.ts`, "Role.ts's `flattenPermissions`/`roleNames` shape").
+ *
+ * Only the SINGLE-FIELD accumulate shape (`<result>.add(<current>.<field>)`
+ * — `roleNames`'s own idiom) is recognized this round; `flattenPermissions`'s
+ * sibling shape (`for (const p of current.permissions) keys.add(permissionKey(p))`,
+ * a FOR-OF fan-out calling a CROSS-MODULE function per element) needs a
+ * genuinely different, harder capability (cross-module function
+ * resynthesis, not just cross-module type/const resolution) and stays
+ * refused. */
+function iterativeRoleSetWalk(
+  fnName: string,
+  selfParamName: string,
+  ifaceName: string,
+  recField: string,
+  bodyNode: JNode,
+  statement: JNode,
+  ctx: Ctx,
+): { helperStmt: JNode; wrapperStmt: JNode } | undefined {
+  if (bodyNode.kind !== "Block") return undefined
+  const top = kids(bodyNode)
+  if (top.length !== 5) return undefined
+  const [resultStmt, seenStmt, stackStmt, whileStmt, retStmt] = top
+  if (
+    resultStmt.kind !== "VariableStatement" || seenStmt.kind !== "VariableStatement" ||
+    stackStmt.kind !== "VariableStatement" || whileStmt.kind !== "WhileStatement" || retStmt.kind !== "ReturnStatement"
+  ) return undefined
+
+  // `const <resultVar> = new Set<string>();` — a bare `NewExpression`, zero
+  // value args, ONE type arg resolving to String (StringKeyword directly,
+  // or a template-literal alias — SUB-R-197 — same as `ReadonlySet<T>`'s
+  // own element-type gate above).
+  const resultDecl = firstOfKind(firstOfKind(resultStmt, "VariableDeclarationList") ?? resultStmt, "VariableDeclaration")
+  const resultNameNode = resultDecl === undefined ? undefined : kids(resultDecl)[0]
+  if (resultNameNode?.kind !== "Identifier") return undefined
+  const resultVar = resultNameNode.text ?? ""
+  const resultInit = resultDecl === undefined ? undefined : lastChild(resultDecl)
+  if (resultInit?.kind !== "NewExpression") return undefined
+  const resultInitKids = kids(resultInit)
+  if (resultInitKids[0]?.text !== "Set" || resultInitKids.length !== 2) return undefined
+  const resultElemNode = resultInitKids[1]
+  const resultElemIsString =
+    resultElemNode.kind === "StringKeyword" ||
+    (resultElemNode.kind === "TypeReference" && isTemplateLiteralAliasAcrossImport(firstOfKind(resultElemNode, "Identifier")?.text ?? "", ctx))
+  if (!resultElemIsString) return undefined
+
+  // `const <seenVar> = new Set<Role>();`
+  const seenDecl = firstOfKind(firstOfKind(seenStmt, "VariableDeclarationList") ?? seenStmt, "VariableDeclaration")
+  const seenNameNode = seenDecl === undefined ? undefined : kids(seenDecl)[0]
+  if (seenNameNode?.kind !== "Identifier") return undefined
+  const seenVar = seenNameNode.text ?? ""
+  const seenInit = seenDecl === undefined ? undefined : lastChild(seenDecl)
+  if (seenInit?.kind !== "NewExpression") return undefined
+  const seenInitKids = kids(seenInit)
+  if (seenInitKids[0]?.text !== "Set" || seenInitKids.length !== 2) return undefined
+  const seenElem = seenInitKids[1]
+  if (seenElem.kind !== "TypeReference" || firstOfKind(seenElem, "Identifier")?.text !== ifaceName) return undefined
+
+  // `const <stackVar>: Array<Role> = [<selfParamName>];`
+  const stackDecl = firstOfKind(firstOfKind(stackStmt, "VariableDeclarationList") ?? stackStmt, "VariableDeclaration")
+  const stackNameNode = stackDecl === undefined ? undefined : kids(stackDecl)[0]
+  if (stackNameNode?.kind !== "Identifier") return undefined
+  const stackVar = stackNameNode.text ?? ""
+  const stackDeclKids = stackDecl === undefined ? [] : kids(stackDecl)
+  const stackTypeNode = stackDeclKids.find((k) => k.kind === "TypeReference")
+  if (stackTypeNode === undefined || firstOfKind(stackTypeNode, "Identifier")?.text !== "Array") return undefined
+  const stackElemType = kids(stackTypeNode).find((k) => k.kind === "TypeReference")
+  if (stackElemType === undefined || firstOfKind(stackElemType, "Identifier")?.text !== ifaceName) return undefined
+  const stackInit = stackDecl === undefined ? undefined : lastChild(stackDecl)
+  if (stackInit?.kind !== "ArrayLiteralExpression") return undefined
+  const stackInitItems = kids(stackInit)
+  if (stackInitItems.length !== 1 || stackInitItems[0].kind !== "Identifier" || stackInitItems[0].text !== selfParamName) return undefined
+
+  // `while (<stackVar>.length > 0) { … }`
+  const whileKids = kids(whileStmt)
+  const whileCond = whileKids[0]
+  const whileBody = whileKids[1]
+  if (whileCond?.kind !== "BinaryExpression" || whileBody?.kind !== "Block") return undefined
+  const wc = kids(whileCond)
+  if (wc.length !== 3 || wc[1]?.kind !== "GreaterThanToken" || wc[2]?.kind !== "NumericLiteral" || wc[2].text !== "0") return undefined
+  if (wc[0]?.kind !== "PropertyAccessExpression") return undefined
+  const wcKids = kids(wc[0])
+  if (wcKids[0]?.text !== stackVar || wcKids[1]?.text !== "length") return undefined
+
+  const bodyStmts = kids(whileBody)
+  if (bodyStmts.length !== 6) return undefined
+  const [popStmt, undefGuard, seenGuard, seenAdd, resultAdd, pushForOf] = bodyStmts
+
+  // `const <curVar> = <stackVar>.pop();`
+  if (popStmt.kind !== "VariableStatement") return undefined
+  const popDecl = firstOfKind(firstOfKind(popStmt, "VariableDeclarationList") ?? popStmt, "VariableDeclaration")
+  const curNameNode = popDecl === undefined ? undefined : kids(popDecl)[0]
+  if (curNameNode?.kind !== "Identifier") return undefined
+  const curVar = curNameNode.text ?? ""
+  const popInit = popDecl === undefined ? undefined : lastChild(popDecl)
+  if (popInit?.kind !== "CallExpression") return undefined
+  const popInitKids = kids(popInit)
+  if (popInitKids.length !== 1 || popInitKids[0].kind !== "PropertyAccessExpression") return undefined
+  const popCallee = kids(popInitKids[0])
+  if (popCallee[0]?.text !== stackVar || popCallee[1]?.text !== "pop") return undefined
+
+  // `if (<curVar> === undefined) continue;`
+  if (undefGuard.kind !== "IfStatement") return undefined
+  const ugKids = kids(undefGuard)
+  if (ugKids.length !== 2 || ugKids[1]?.kind !== "ContinueStatement") return undefined
+  const ugCond = ugKids[0]
+  if (ugCond?.kind !== "BinaryExpression") return undefined
+  const ugc = kids(ugCond)
+  if (ugc.length !== 3 || ugc[0]?.text !== curVar || ugc[1]?.kind !== "EqualsEqualsEqualsToken" || ugc[2]?.text !== "undefined") return undefined
+
+  // `if (<seenVar>.has(<curVar>)) continue;`
+  if (seenGuard.kind !== "IfStatement") return undefined
+  const sgKids = kids(seenGuard)
+  if (sgKids.length !== 2 || sgKids[1]?.kind !== "ContinueStatement") return undefined
+  const sgCond = sgKids[0]
+  if (sgCond?.kind !== "CallExpression") return undefined
+  const sgCondKids = kids(sgCond)
+  if (sgCondKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const sgCallee = kids(sgCondKids[0])
+  if (sgCallee[0]?.text !== seenVar || sgCallee[1]?.text !== "has") return undefined
+  if (sgCondKids[1]?.kind !== "Identifier" || sgCondKids[1].text !== curVar) return undefined
+
+  // `<seenVar>.add(<curVar>);`
+  if (seenAdd.kind !== "ExpressionStatement") return undefined
+  const seenAddCall = kids(seenAdd)[0]
+  if (seenAddCall?.kind !== "CallExpression") return undefined
+  const seenAddKids = kids(seenAddCall)
+  if (seenAddKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const seenAddCallee = kids(seenAddKids[0])
+  if (seenAddCallee[0]?.text !== seenVar || seenAddCallee[1]?.text !== "add") return undefined
+  if (seenAddKids[1]?.kind !== "Identifier" || seenAddKids[1].text !== curVar) return undefined
+
+  // `<resultVar>.add(<curVar>.<addedField>);` — the ONLY accumulate shape
+  // this round recognizes (see this function's own doc comment).
+  if (resultAdd.kind !== "ExpressionStatement") return undefined
+  const resultAddCall = kids(resultAdd)[0]
+  if (resultAddCall?.kind !== "CallExpression") return undefined
+  const resultAddKids = kids(resultAddCall)
+  if (resultAddKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const resultAddCallee = kids(resultAddKids[0])
+  if (resultAddCallee[0]?.text !== resultVar || resultAddCallee[1]?.text !== "add") return undefined
+  if (resultAddKids[1]?.kind !== "PropertyAccessExpression") return undefined
+  const addedFieldKids = kids(resultAddKids[1])
+  if (addedFieldKids[0]?.text !== curVar) return undefined
+  const addedField = addedFieldKids[1]?.text ?? ""
+  if (addedField === "") return undefined
+  const iface = ctx.ifaces.find((i) => i.name === ifaceName)
+  const fieldType = iface?.fields.find((f) => f.name === addedField)?.type
+  if (fieldType === undefined || fieldType.k !== "name" || fieldType.name !== "String") return undefined
+
+  // `for (const <parentVar> of <curVar>.<recField>) <stackVar>.push(<parentVar>);`
+  if (pushForOf.kind !== "ForOfStatement") return undefined
+  const pfKids = kids(pushForOf)
+  if (pfKids.length !== 3) return undefined
+  const [pfDeclList, pfIterable, pfBodyStmt] = pfKids
+  if (pfDeclList.kind !== "VariableDeclarationList") return undefined
+  const pfDecl = firstOfKind(pfDeclList, "VariableDeclaration")
+  const parentVar = pfDecl === undefined ? undefined : firstOfKind(pfDecl, "Identifier")?.text
+  if (parentVar === undefined) return undefined
+  if (pfIterable?.kind !== "PropertyAccessExpression") return undefined
+  const pfIterableKids = kids(pfIterable)
+  if (pfIterableKids[0]?.text !== curVar || pfIterableKids[1]?.text !== recField) return undefined
+  const pfStmts = pfBodyStmt.kind === "Block" ? kids(pfBodyStmt) : [pfBodyStmt]
+  if (pfStmts.length !== 1 || pfStmts[0].kind !== "ExpressionStatement") return undefined
+  const pushCall = kids(pfStmts[0])[0]
+  if (pushCall?.kind !== "CallExpression") return undefined
+  const pushCallKids = kids(pushCall)
+  if (pushCallKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const pushCallee = kids(pushCallKids[0])
+  if (pushCallee[0]?.text !== stackVar || pushCallee[1]?.text !== "push") return undefined
+  if (pushCallKids[1]?.kind !== "Identifier" || pushCallKids[1].text !== parentVar) return undefined
+
+  // `return <resultVar>;`
+  const retExpr = kids(retStmt)[0]
+  if (retExpr?.kind !== "Identifier" || retExpr.text !== resultVar) return undefined
+
+  return synthRoleSetWalk(fnName, selfParamName, ifaceName, recField, addedField, statement)
+}
+
+/** Builds the two synthetic statements {@link iterativeRoleSetWalk}
+ * resolves to — matching `fixtures/apps/role-permissions.ts`'s already-
+ * proven `roleNames`/`flattenPermissions` shape node for node (CCR-EL-055):
+ * `self.<recField>.map((r) => <helper>(r)).flat()`, spread-concatenated
+ * with `self.<addedField>`, `detectListRecursion`'s own established
+ * emission template (`src/emitLean.ts`). */
+function synthRoleSetWalk(fnName: string, selfParamName: string, ifaceName: string, recField: string, addedField: string, at: JNode): { helperStmt: JNode; wrapperStmt: JNode } {
+  const helperName = `${fnName}Rec`
+  const id = (text: string) => synN("Identifier", at, undefined, text)
+  const pae = (obj: JNode, prop: string) => synN("PropertyAccessExpression", at, [obj, id(prop)])
+  const call = (callee: JNode, args: ReadonlyArray<JNode>) => synN("CallExpression", at, [callee, ...args])
+  const gt = synN("EqualsGreaterThanToken", at)
+
+  const fromParents = call(
+    pae(call(pae(pae(id("self"), recField), "map"), [synN("ArrowFunction", at, [synN("Parameter", at, [id("r")]), gt, call(id(helperName), [id("r")])])]), "flat"),
+    [],
+  )
+  const helperBody = synN("Block", at, [
+    synN("VariableStatement", at, [synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id("fromParents"), fromParents])])]),
+    synN("ReturnStatement", at, [synN("ArrayLiteralExpression", at, [synN("SpreadElement", at, [id("fromParents")]), pae(id("self"), addedField)])]),
+  ])
+  const helperArrow = synN("ArrowFunction", at, [
+    synN("Parameter", at, [id("self"), synN("TypeReference", at, [id(ifaceName)])]),
+    synN("TypeReference", at, [id("ReadonlyArray"), synN("StringKeyword", at)]),
+    gt,
+    helperBody,
+  ])
+  const helperStmt = synN("VariableStatement", at, [
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(helperName), helperArrow])]),
+  ])
+
+  const wrapperArrow = synN("ArrowFunction", at, [
+    synN("Parameter", at, [id(selfParamName), synN("TypeReference", at, [id(ifaceName)])]),
+    synN("TypeReference", at, [id("ReadonlySet"), synN("StringKeyword", at)]),
+    gt,
+    synN("NewExpression", at, [id("Set"), call(id(helperName), [id(selfParamName)])]),
+  ])
+  const wrapperStmt = synN("VariableStatement", at, [
+    synN("ExportKeyword", at),
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(fnName), wrapperArrow])]),
+  ])
+
+  return { helperStmt, wrapperStmt }
+}
+
 function extractStatement(
   statement: JNode,
   ctx: Ctx,
@@ -3213,6 +3554,25 @@ function extractStatement(
           return base.fields
         },
       )
+      // CCR-EL-083 (SUB-R-199): an interface's OWN generic type parameter
+      // constrained `extends string` (qadi's own `Role<TName extends
+      // string = string>` idiom — `name: TName`) is ALWAYS a runtime
+      // string, whatever it's instantiated to at any call site — the SAME
+      // "erase generics that don't affect runtime shape" reasoning
+      // `Readonly<T>`/brand-intersection/template-literal-alias widening
+      // already use. Without this, a field typed by such a parameter
+      // extracted with the UNRESOLVED parameter name itself as its type
+      // (`{k:"name", name:"TName"}`) — a real, LATENT soundness gap (the
+      // interface's own extraction "succeeds" but references an undefined
+      // Lean type `TName`), found while building CCR-EL-083's own
+      // `roleNames` resynthesis (which reads `Role.name`'s field type to
+      // verify it's String-shaped, and it wasn't).
+      const stringTypeParams = new Set(
+        kids(statement)
+          .filter((c) => c.kind === "TypeParameter")
+          .filter((tp) => kids(tp)[1]?.kind === "StringKeyword")
+          .map((tp) => firstOfKind(tp, "Identifier")?.text ?? ""),
+      )
       ifaces.push({
         name: nameNode.text ?? "",
         fields: inheritedFields.concat(kids(statement)
@@ -3263,6 +3623,7 @@ function extractStatement(
               return { name, type: { k: "fn", params: paramTypes, ret: ret.k === "result" ? ret.ok : ret } }
             }
             let memberType = typeOf(typeNode, ctx)
+            if (memberType.k === "name" && stringTypeParams.has(memberType.name)) memberType = { k: "name", name: "String" }
             // SUB-R-141: a `number` field this module ever compares against
             // `Number.POSITIVE_INFINITY` (recorded by the reachFields
             // pre-pass) means what qadi's own FieldPath.ts doc comment says:
@@ -3475,6 +3836,24 @@ function extractStatement(
             return
           }
         }
+        // CCR-EL-083 (SUB-R-198): same posture as CCR-EL-082 above, for
+        // real qadi's OTHER iterative-stack idiom — `roleNames` (Role.ts):
+        // an identity-keyed-`seen`-Set DFS over a self-referential
+        // interface. See `iterativeRoleSetWalk`'s own doc comment.
+        if (bodyNode !== undefined && rawParams.length === 1) {
+          const p0Type = rawParams[0].type
+          const p0IfaceName = p0Type.k === "name" ? p0Type.name : undefined
+          const p0Iface = p0IfaceName === undefined ? undefined : ifaces.find((i) => i.name === p0IfaceName)
+          const recField = p0Iface?.fields.find((f) => f.type.k === "arr" && f.type.t.k === "name" && f.type.t.name === p0Iface.name)
+          if (p0IfaceName !== undefined && recField !== undefined) {
+            const walk = iterativeRoleSetWalk(name, rawParams[0].name, p0IfaceName, recField.name, bodyNode, statement, ctx)
+            if (walk !== undefined) {
+              extractStatement(walk.helperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+              extractStatement(walk.wrapperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+              return
+            }
+          }
+        }
         // SUB-R-160: upgrade `Unknown`-typed params the body actually
         // narrows (typeof/Array.isArray/===null) to `Json` — see
         // detectJsonNarrowedParams's own doc comment for the rationale.
@@ -3489,6 +3868,7 @@ function extractStatement(
         // params before lowering the body, so `x?.field` inside it can
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.
         ctx.optionalReceivers = {}
+        ctx.paramIfaces = {}
         ctx.setVars = {}
         // CCR-EL-065 fix: `ctx.jsonNarrowed` is a MUTABLE, save/restored
         // field (SUB-R-162) — save/restore keeps it balanced across a
@@ -3504,6 +3884,11 @@ function extractStatement(
         ctx.unionNarrowed = {}
         for (const p of params) {
           if (p.type.k === "opt" && p.type.t.k === "name") ctx.optionalReceivers[p.name] = p.type.t.name
+          // CCR-EL-083 (SUB-R-194): a superset of the loop above — ALSO
+          // tracks a plain (non-Option) same-module-interface-typed param,
+          // so `x.field ?? fallback` can resolve `field`'s own optionality.
+          const inner = p.type.k === "opt" ? p.type.t : p.type
+          if (inner.k === "name" && ctx.ifaces.some((i) => i.name === inner.name)) ctx.paramIfaces[p.name] = inner.name
         }
         const body = bodyOf(bodyNode, ctx)
         // SUB-R-171 (CCR-EL-065): a SELF-RECURSIVE function whose own first
@@ -3626,7 +4011,7 @@ export function extractCensus(fixturePath: string): {
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []
