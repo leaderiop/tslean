@@ -3680,6 +3680,139 @@ function synthRoleForOfSetWalk(
   return { helperStmt, wrapperStmt }
 }
 
+/** CCR-EL-085 (E033): real qadi's `flattenAll` idiom (`Role.ts`) — a PLAIN
+ * nested for-of, no `while`, no explicit stack, no `seen` Set at all:
+ * `for (const r of roles) for (const k of flattenPermissions(r))
+ * keys.add(k)`. Unlike {@link iterativeRoleSetWalk}'s idiom (an iterative
+ * DFS over a SELF-referential interface), this fans out over an ORDINARY
+ * array parameter and folds each element through an ALREADY-EXTRACTED
+ * same-module function's own result (verified against `fns` — never
+ * assumed from the call site's identifier alone: it must take exactly one
+ * param of the array's own element-interface type and return a String-
+ * shaped `ReadonlySet`, i.e. `{k:"arr", t:{k:"name", name:"String"}}`).
+ * Resynthesizes to `new Set(<param>.map((r) => <calledFn>(r)).flat())` —
+ * the SAME `.map()/.flat()` emission template {@link synthRoleSetWalk}'s
+ * own helper body already uses — needing no separate recursive helper or
+ * termination proof at all, since `List.map` over a finite, non-recursive
+ * parameter is total by construction; no self-recursion is introduced. */
+function plainForOfSetFold(
+  fnName: string,
+  paramName: string,
+  elemIfaceName: string,
+  bodyNode: JNode,
+  fns: ReadonlyArray<ElirFn>,
+  statement: JNode,
+  ctx: Ctx,
+): JNode | undefined {
+  if (bodyNode.kind !== "Block") return undefined
+  const top = kids(bodyNode)
+  if (top.length !== 3) return undefined
+  const [resultStmt, outerForOf, retStmt] = top
+  if (resultStmt.kind !== "VariableStatement" || outerForOf.kind !== "ForOfStatement" || retStmt.kind !== "ReturnStatement") return undefined
+
+  // `const <resultVar>: Set<T> = new Set<T>();` — a bare `NewExpression`,
+  // zero value args, ONE type arg resolving to String (directly, or via a
+  // template-literal alias — SUB-R-197), same gate `iterativeRoleSetWalk`
+  // already uses for its own `resultVar`.
+  const resultDecl = firstOfKind(firstOfKind(resultStmt, "VariableDeclarationList") ?? resultStmt, "VariableDeclaration")
+  const resultNameNode = resultDecl === undefined ? undefined : kids(resultDecl)[0]
+  if (resultNameNode?.kind !== "Identifier") return undefined
+  const resultVar = resultNameNode.text ?? ""
+  const resultInit = resultDecl === undefined ? undefined : lastChild(resultDecl)
+  if (resultInit?.kind !== "NewExpression") return undefined
+  const resultInitKids = kids(resultInit)
+  if (resultInitKids[0]?.text !== "Set" || resultInitKids.length !== 2) return undefined
+  const resultElemNode = resultInitKids[1]
+  const resultElemIsString =
+    resultElemNode.kind === "StringKeyword" ||
+    (resultElemNode.kind === "TypeReference" && isTemplateLiteralAliasAcrossImport(firstOfKind(resultElemNode, "Identifier")?.text ?? "", ctx))
+  if (!resultElemIsString) return undefined
+
+  // `for (const <outerVar> of <paramName>) <inner>` — the iterable must be
+  // the function's own array parameter, bare (no property access).
+  const ofk = kids(outerForOf)
+  if (ofk.length !== 3) return undefined
+  const [declList, iterable, bodyStmt] = ofk
+  if (declList.kind !== "VariableDeclarationList") return undefined
+  const outerDecl = firstOfKind(declList, "VariableDeclaration")
+  const outerVar = outerDecl === undefined ? undefined : firstOfKind(outerDecl, "Identifier")?.text
+  if (outerVar === undefined) return undefined
+  if (iterable?.kind !== "Identifier" || iterable.text !== paramName) return undefined
+
+  const innerStmts = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  if (innerStmts.length !== 1 || innerStmts[0].kind !== "ForOfStatement") return undefined
+  const innerForOf = innerStmts[0]
+
+  // `for (const <innerVar> of <calledFn>(<outerVar>)) <resultVar>.add(<innerVar>);`
+  const ifk = kids(innerForOf)
+  if (ifk.length !== 3) return undefined
+  const [innerDeclList, innerIterable, innerBodyStmt] = ifk
+  if (innerDeclList.kind !== "VariableDeclarationList") return undefined
+  const innerDecl = firstOfKind(innerDeclList, "VariableDeclaration")
+  const innerVar = innerDecl === undefined ? undefined : firstOfKind(innerDecl, "Identifier")?.text
+  if (innerVar === undefined) return undefined
+  if (innerIterable?.kind !== "CallExpression") return undefined
+  const innerIterableKids = kids(innerIterable)
+  if (innerIterableKids[0]?.kind !== "Identifier" || innerIterableKids.length !== 2) return undefined
+  const calledFn = innerIterableKids[0].text ?? ""
+  if (innerIterableKids[1]?.kind !== "Identifier" || innerIterableKids[1].text !== outerVar) return undefined
+
+  const innerBodyStmts = innerBodyStmt.kind === "Block" ? kids(innerBodyStmt) : [innerBodyStmt]
+  if (innerBodyStmts.length !== 1 || innerBodyStmts[0].kind !== "ExpressionStatement") return undefined
+  const addCall = kids(innerBodyStmts[0])[0]
+  if (addCall?.kind !== "CallExpression") return undefined
+  const addCallKids = kids(addCall)
+  if (addCallKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const addCallee = kids(addCallKids[0])
+  if (addCallee[0]?.text !== resultVar || addCallee[1]?.text !== "add") return undefined
+  if (addCallKids[1]?.kind !== "Identifier" || addCallKids[1].text !== innerVar) return undefined
+
+  // `return <resultVar>;`
+  const retExpr = kids(retStmt)[0]
+  if (retExpr?.kind !== "Identifier" || retExpr.text !== resultVar) return undefined
+
+  // Verify `calledFn` is an ALREADY-EXTRACTED same-module function (source
+  // order: `flattenAll` follows `flattenPermissions` in real `Role.ts`,
+  // so it is already in `fns` by the time this runs) taking exactly the
+  // outer element interface and returning a String-shaped `ReadonlySet` —
+  // structurally, never assumed from the call site's identifier alone.
+  const calledFnEntry = fns.find((f) => f.name === calledFn)
+  if (calledFnEntry === undefined || calledFnEntry.params.length !== 1) return undefined
+  const paramType = calledFnEntry.params[0].type
+  if (paramType.k !== "name" || paramType.name !== elemIfaceName) return undefined
+  const retType = calledFnEntry.ret
+  if (retType.k !== "arr" || retType.t.k !== "name" || retType.t.name !== "String") return undefined
+
+  return synthPlainForOfSetFold(fnName, paramName, elemIfaceName, calledFn, statement)
+}
+
+/** Builds the single synthetic statement {@link plainForOfSetFold} resolves
+ * to: `new Set(<paramName>.map((r) => <calledFn>(r)).flat())` — no
+ * separate recursive helper, unlike {@link synthRoleSetWalk}/{@link
+ * synthRoleForOfSetWalk}, since folding a finite array parameter through
+ * another function's own result needs no termination proof of its own. */
+function synthPlainForOfSetFold(fnName: string, paramName: string, elemIfaceName: string, calledFn: string, at: JNode): JNode {
+  const id = (text: string) => synN("Identifier", at, undefined, text)
+  const pae = (obj: JNode, prop: string) => synN("PropertyAccessExpression", at, [obj, id(prop)])
+  const call = (callee: JNode, args: ReadonlyArray<JNode>) => synN("CallExpression", at, [callee, ...args])
+  const gt = synN("EqualsGreaterThanToken", at)
+
+  const mapped = call(
+    pae(call(pae(id(paramName), "map"), [synN("ArrowFunction", at, [synN("Parameter", at, [id("r")]), gt, call(id(calledFn), [id("r")])])]), "flat"),
+    [],
+  )
+  const wrapperArrow = synN("ArrowFunction", at, [
+    synN("Parameter", at, [id(paramName), synN("TypeReference", at, [id("ReadonlyArray"), synN("TypeReference", at, [id(elemIfaceName)])])]),
+    synN("TypeReference", at, [id("ReadonlySet"), synN("StringKeyword", at)]),
+    gt,
+    synN("NewExpression", at, [id("Set"), mapped]),
+  ])
+  return synN("VariableStatement", at, [
+    synN("ExportKeyword", at),
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(fnName), wrapperArrow])]),
+  ])
+}
+
 function extractStatement(
   statement: JNode,
   ctx: Ctx,
@@ -4051,6 +4184,22 @@ function extractStatement(
             if (walk !== undefined) {
               extractStatement(walk.helperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
               extractStatement(walk.wrapperStmt, ctx, ifaces, unions, aliases, vals, fns, services)
+              return
+            }
+          }
+        }
+        // CCR-EL-085 (E033): real qadi's OTHER `Role.ts` idiom —
+        // `flattenAll`: a PLAIN nested for-of over an ordinary array
+        // parameter (no `while`, no stack, no `seen` Set at all), folding
+        // through an already-extracted same-module function's own result.
+        // See `plainForOfSetFold`'s own doc comment.
+        if (bodyNode !== undefined && rawParams.length === 1) {
+          const p0Type = rawParams[0].type
+          const elemIfaceName = p0Type.k === "arr" && p0Type.t.k === "name" ? p0Type.t.name : undefined
+          if (elemIfaceName !== undefined) {
+            const synthStmt = plainForOfSetFold(name, rawParams[0].name, elemIfaceName, bodyNode, fns, statement, ctx)
+            if (synthStmt !== undefined) {
+              extractStatement(synthStmt, ctx, ifaces, unions, aliases, vals, fns, services)
               return
             }
           }

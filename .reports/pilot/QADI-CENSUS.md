@@ -7,7 +7,7 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **224/554 = 40.4%** |
+| Declarations | 100% extract | **225/554 = 40.6%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
 | Refused (has a diagnostic code) | — | **235** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
@@ -597,6 +597,29 @@ accessor shape.
    accumulator over a function call's own result, a materially
    different, more general capability than either recognizer built
    so far) both still stay refused.
+   **Extended (CCR-EL-085) — real qadi's `flattenAll` (`Role.ts`)
+   now ALSO extracts directly, 224→225/554 (40.4%→40.6%):** a
+   genuinely DIFFERENT shape from CCR-EL-083/084's identity-Set DFS
+   siblings — a PLAIN nested for-of over an ORDINARY array
+   parameter, no `while`, no explicit stack, no `seen` Set at all:
+   `for (const r of roles) for (const k of flattenPermissions(r))
+   keys.add(k)`. A new narrow structural recognizer
+   (`plainForOfSetFold`) matches this idiom and resynthesizes it to
+   `new Set(roles.map((r) => flattenPermissions(r)).flat())` — the
+   SAME `.map()/.flat()` emission template the DFS recognizers
+   already use — ONLY after verifying, against `flattenPermissions`'s
+   OWN already-extracted signature (never assumed from the call
+   site's identifier alone), that it takes exactly the array's own
+   element-interface type and returns a String-shaped `ReadonlySet`.
+   Needs no separate recursive helper or termination proof at all:
+   folding a finite array through another same-module function's own
+   result is total by construction. `permissionProvenance` (nested
+   local `interface PathLink` declaration, plus its harder ordered-
+   list "first path wins" semantics — memoization IS observable
+   there, unlike here) and `Policy.ts`/`Simplify.ts`/`Explanation.ts`'s
+   memoized tree walks (same "observable memoization" difficulty, at
+   larger scale) remain the hardest still-open members of this
+   subsystem.
 
 ## Honesty notes
 

@@ -1,11 +1,11 @@
 /**
- * §93 pilot (CCR-EL-083, extended CCR-EL-084) — real qadi's OWN
- * `roleNames`/`flattenPermissions` (`Role.ts`), copied byte-faithful
- * (their own doc comments included, unedited) rather than curated, same
- * convention as CCR-EL-082's `iterative-json-depth-guard.ts`: SUB-R-198's
- * whole point is that this EXACT iterative-stack-plus-identity-Set idiom
- * now extracts directly, where `role-permissions.ts` (CCR-EL-055) needed a
- * hand-written recursive reformulation instead. See
+ * §93 pilot (CCR-EL-083, extended CCR-EL-084, CCR-EL-085) — real qadi's OWN
+ * `roleNames`/`flattenPermissions`/`flattenAll` (`Role.ts`), copied byte-
+ * faithful (their own doc comments included, unedited) rather than curated,
+ * same convention as CCR-EL-082's `iterative-json-depth-guard.ts`:
+ * SUB-R-198's whole point is that this EXACT iterative-stack-plus-identity-
+ * Set idiom now extracts directly, where `role-permissions.ts` (CCR-EL-055)
+ * needed a hand-written recursive reformulation instead. See
  * `iterativeRoleSetWalk`'s own doc comment (`src/extract.ts`) for how: a
  * narrow structural recognizer matches this idiom exactly and resynthesizes
  * it as that SAME already-proven recursive form (`self.inherits.map(rec)
@@ -25,6 +25,19 @@
  * `permissionKeyInlineOf`'s own doc comment for the exact, narrow shape
  * verified before inlining (never assumed from the imported name alone).
  *
+ * `flattenAll` (CCR-EL-085) is a genuinely DIFFERENT shape from either
+ * above: a PLAIN nested for-of over an ORDINARY array parameter (`roles`),
+ * no `while`, no explicit stack, no `seen` Set at all — folding each
+ * element through `flattenPermissions`'s OWN result, a SAME-MODULE function
+ * this dialect has already extracted by the time `flattenAll` is reached
+ * (source order). See `plainForOfSetFold`'s own doc comment for the exact
+ * shape verified (structurally, against `flattenPermissions`'s own already-
+ * extracted signature — never assumed from the call site's identifier
+ * alone) before resynthesizing to `new Set(roles.map((r) =>
+ * flattenPermissions(r)).flat())` — no separate recursive helper or
+ * termination proof needed, since folding a finite array through another
+ * function's own result is total by construction.
+ *
  * `Permission` below is declared LOCALLY (not imported from
  * `./permission-support.ts`, unlike real qadi's own `Role.ts`) — a real,
  * separate, PRE-EXISTING gap this round's own investigation surfaced but
@@ -35,7 +48,7 @@
  * `Permission` for exactly this reason, invisible to the census (which
  * never compiles Lean) the same way CCR-EL-074's `Trace`/`Allow`/`Deny`
  * latent gap was. Left for a following round; not something THIS round's
- * own target capability (cross-module FUNCTION inlining) needs solved.
+ * own target capability (plain array-fold resynthesis) needs solved.
  */
 import { permissionKey, type PermissionKey } from "./permission-support.ts"
 
@@ -86,6 +99,13 @@ export const flattenPermissions = (self: Role): ReadonlySet<PermissionKey> => {
     for (const parent of current.inherits) stack.push(parent);
   }
 
+  return keys;
+};
+
+/** All permission keys granted by any of the given roles. */
+export const flattenAll = (roles: ReadonlyArray<Role>): ReadonlySet<PermissionKey> => {
+  const keys = new Set<PermissionKey>();
+  for (const r of roles) for (const k of flattenPermissions(r)) keys.add(k);
   return keys;
 };
 

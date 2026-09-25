@@ -1,6 +1,6 @@
 /-!
 # IterativeRoleNames — INV-PILOT-030/031 (CCR-EL-083, extended CCR-EL-084,
-SUB-R-198/199/200)
+CCR-EL-085, SUB-R-198/199/200/201)
 
 `roleNames`/`roleNamesRec` — real qadi's OWN `roleNames` (`Role.ts`), copied
 byte-faithful this time (unlike `RolePermissions.lean`'s CCR-EL-055 curated
@@ -21,6 +21,15 @@ cross-module-call sibling: `current.permissions`'s own for-of fan-out calls
 `permissionKey` (`Permission.ts`) per element — INLINED at the call site
 (`permissionKeyInlineOf`, `src/extract.ts`), never a cross-module Lean
 reference, since this dialect emits one self-contained module per fixture.
+
+`flattenAll` (CCR-EL-085) is a genuinely DIFFERENT shape from either
+above: a PLAIN nested for-of over an ORDINARY array parameter, no `while`,
+no stack, no `seen` Set at all — folding each element through
+`flattenPermissions`'s OWN already-extracted result
+(`plainForOfSetFold`, `src/extract.ts`). No separate `Rec` helper: `roles.map
+(fun r => flattenPermissions r)).flatten` needs no termination proof of its
+own, since `List.map` over a finite, non-recursive parameter is total by
+construction.
 -/
 
 open EL.IterativeRoleNames
@@ -147,6 +156,35 @@ theorem flatten_two_level_witness :
   unfold flattenPermissions flattenPermissionsRec flattenPermissionsRec
   decide
 
+/-- `flattenAll` on no roles at all grants nothing. -/
+theorem flattenAll_nil : flattenAll [] = [] := by
+  unfold flattenAll
+  simp [dedupStrings]
+
+/-- The load-bearing promise at `flattenAll`'s own exported entry point:
+every permission key ANY one of the given roles grants (transitively,
+through `flattenPermissions`) survives into the union over the whole
+list — over an arbitrary list of roles, not just the two-role witness
+below. -/
+theorem flattenAll_mem_of_role (roles : List Role) (r : Role) (hr : r ∈ roles)
+    (key : String) (hkey : key ∈ flattenPermissions r) : key ∈ flattenAll roles := by
+  unfold flattenAll
+  apply (mem_dedupStrings _ _).mpr
+  simp only [List.mem_flatten, List.mem_map]
+  exact ⟨flattenPermissions r, ⟨r, hr, rfl⟩, hkey⟩
+
+/-- A concrete two-role witness: two SIBLING roles (neither inheriting from
+the other), each granting a distinct permission, both surviving into
+`flattenAll`'s own union — the actual "any of the given roles" promise
+`flattenAll`'s own doc comment makes, computed through two full calls to
+`flattenPermissions`, not just rewritten symbolically. -/
+theorem flattenAll_two_role_witness :
+    let a : Role := Role.mk "a" [Permission.mk "doc" "read"] []
+    let b : Role := Role.mk "b" [Permission.mk "doc" "write"] []
+    flattenAll [a, b] = ["doc:read", "doc:write"] := by
+  unfold flattenAll flattenPermissions flattenPermissionsRec flattenPermissionsRec
+  decide
+
 #print axioms mem_dedupStrings
 #print axioms names_rec_self_mem
 #print axioms names_rec_inherits_parent
@@ -158,3 +196,6 @@ theorem flatten_two_level_witness :
 #print axioms flatten_own_mem
 #print axioms flatten_inherits_parent
 #print axioms flatten_two_level_witness
+#print axioms flattenAll_nil
+#print axioms flattenAll_mem_of_role
+#print axioms flattenAll_two_role_witness

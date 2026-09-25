@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-25T00:26:47.838Z",
+  "generatedAt": "2026-09-25T08:01:41.018Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -1282,8 +1282,8 @@
     {
       "source": "Role.ts",
       "declared": 9,
-      "extracted": 5,
-      "refused": 4,
+      "extracted": 6,
+      "refused": 3,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -1296,11 +1296,6 @@
           "name": "VariableStatement",
           "code": "E033",
           "snippet": "export const permissionProvenance = (self: Role): ReadonlyArray<PermissionGrant> => { const grants: Array<PermissionGrant> = []; const seen "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E033",
-          "snippet": "export const flattenAll = (roles: ReadonlyArray<Role>): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); for (const r "
         },
         {
           "name": "VariableStatement",
@@ -1597,11 +1592,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 224,
-    "refusedTotal": 235,
+    "extractedTotal": 225,
+    "refusedTotal": 234,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.4043,
+    "extractionRate": 0.4061,
     "codeRanking": [
       {
         "code": "E043",
@@ -1621,7 +1616,7 @@
       },
       {
         "code": "E033",
-        "count": 12
+        "count": 11
       },
       {
         "code": "E011",

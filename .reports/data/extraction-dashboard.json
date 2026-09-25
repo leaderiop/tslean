@@ -1,6 +1,6 @@
 {
   "dashboardVersion": "extraction-dashboard/0",
-  "generatedAt": "2026-09-25T00:27:30.506Z",
+  "generatedAt": "2026-09-25T08:02:22.476Z",
   "positive": {
     "files": 32,
     "extracted": 32,
@@ -9,8 +9,8 @@
     "compiledRate": 1
   },
   "negative": {
-    "files": 28,
-    "correctRejections": 28,
+    "files": 29,
+    "correctRejections": 29,
     "rate": 1
   },
   "coverageNote": "E019/E021/E041 are defensive paths not reachable via valid authored TS; E034 is a defensive fallthrough since expression bodies are accepted (SUB-R-019); E050 is the project-level version gate (no fixture can express it).",
