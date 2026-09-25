@@ -7,9 +7,9 @@
 
 | Measure | Curated corpus (`fixtures/apps/`) | Real qadi core (`qadi/packages/core/src/`) |
 |---|---|---|
-| Declarations | 100% extract | **223/554 = 40.3%** |
+| Declarations | 100% extract | **224/554 = 40.4%** |
 | Modules | 14 fixtures, all verify | 42 modules, 0 verify whole |
-| Refused (has a diagnostic code) | — | **236** |
+| Refused (has a diagnostic code) | — | **235** |
 | Re-export barrels (module wiring, no verdict) | — | **39** (all in `index.ts`) |
 | Schema-const wiring (module wiring, no verdict — CCR-EL-066/067/068/069) | — | **56** |
 
@@ -573,16 +573,30 @@ accessor shape.
    (SUB-R-199) — found only while verifying `roleNames`'s own
    resynthesis reads a genuinely String-typed field. A same-family
    fix also unblocked one unrelated declaration in `AuthSubject.ts`.
-   `flattenPermissions` (`current.permissions`'s own for-of fan-out
-   calling the CROSS-MODULE `permissionKey` function) needs a
-   genuinely different, harder capability — cross-module FUNCTION
-   resynthesis, not just type/const resolution as CCR-EL-080 built —
-   and stays refused, left for a following round; so does
-   `permissionProvenance` (nested local `interface PathLink`
-   declaration, plus its harder ordered-list semantics) and
-   `flattenAll` (a plain for-of + `Set.add()` accumulator over a
-   function call's own result, a materially different, more general
-   capability than either recognizer built so far).
+   **Extended (CCR-EL-084) — real qadi's `flattenPermissions`
+   (`Role.ts`) now ALSO extracts directly, 223→224/554 (40.3%→
+   40.4%):** the for-of/cross-module-call sibling of CCR-EL-083's
+   `roleNames` — `current.permissions`'s own for-of fan-out calls
+   the CROSS-MODULE `permissionKey` function (`Permission.ts`) per
+   element. Rather than a cross-module Lean reference (this per-
+   fixture, single-module dialect has nowhere to put one),
+   `permissionKey`'s own body is INLINED at the call site — but
+   ONLY after verifying, structurally, that its ENTIRE body is
+   DIRECTLY a two-span template literal joining exactly its own
+   param's own two fields; any other function body stays refused
+   rather than guessed at. Surfaced, but did NOT fix, a separate
+   real latent gap this round's own fixture-building ran into: this
+   dialect still has no mechanism to emit a CROSS-MODULE
+   INTERFACE's own structure into the importing module's generated
+   Lean (only cross-module consts/type-aliases/functions) — real
+   `Role.ts`'s own generated Lean would reference an undefined
+   `Permission` for the same reason, invisible to the census, left
+   for a following round. `permissionProvenance` (nested local
+   `interface PathLink` declaration, plus its harder ordered-list
+   semantics) and `flattenAll` (a plain for-of + `Set.add()`
+   accumulator over a function call's own result, a materially
+   different, more general capability than either recognizer built
+   so far) both still stay refused.
 
 ## Honesty notes
 

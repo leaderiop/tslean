@@ -1,5 +1,6 @@
 /-!
-# IterativeRoleNames — INV-PILOT-030 (CCR-EL-083, SUB-R-198/199)
+# IterativeRoleNames — INV-PILOT-030/031 (CCR-EL-083, extended CCR-EL-084,
+SUB-R-198/199/200)
 
 `roleNames`/`roleNamesRec` — real qadi's OWN `roleNames` (`Role.ts`), copied
 byte-faithful this time (unlike `RolePermissions.lean`'s CCR-EL-055 curated
@@ -14,6 +15,12 @@ capability, which stays unbuilt.
 wraps it with `dedupStrings` (SUB-R-135) — the exact boundary the real
 function's `Set`-typed return draws. `mem_dedupStrings` below lifts every
 `roleNamesRec` membership fact up to `roleNames` itself.
+
+`flattenPermissions`/`flattenPermissionsRec` (CCR-EL-084) is the FOR-OF/
+cross-module-call sibling: `current.permissions`'s own for-of fan-out calls
+`permissionKey` (`Permission.ts`) per element — INLINED at the call site
+(`permissionKeyInlineOf`, `src/extract.ts`), never a cross-module Lean
+reference, since this dialect emits one self-contained module per fixture.
 -/
 
 open EL.IterativeRoleNames
@@ -84,9 +91,70 @@ theorem three_level_witness :
   unfold roleNames roleNamesRec roleNamesRec roleNamesRec
   simp [dedupStrings]
 
+/-- A leaf role's flattened permission set is exactly its own permissions,
+formatted as keys. -/
+theorem flatten_rec_leaf (name : String) (permissions : List Permission) :
+    flattenPermissionsRec (Role.mk name permissions []) =
+      permissions.map (fun p => toString p.resource ++ ":" ++ toString p.action) := by
+  unfold flattenPermissionsRec
+  simp
+
+/-- A role always grants every permission it owns directly — inheritance
+can only add, never hide, an own grant. -/
+theorem flatten_rec_own_mem (self : Role) (p : Permission) (h : p ∈ self.permissions) :
+    (toString p.resource ++ ":" ++ toString p.action) ∈ flattenPermissionsRec self := by
+  cases self with
+  | mk name permissions inherits =>
+    unfold flattenPermissionsRec
+    simp only [List.mem_append, List.mem_map]
+    exact Or.inl ⟨p, h, rfl⟩
+
+/-- Every permission key a DIRECT parent grants (transitively) is granted
+by the child too — the actual inheritance promise `Role.ts` exists to
+keep, over an arbitrary number of parents. -/
+theorem flatten_rec_inherits_parent (self : Role) (parent : Role)
+    (hp : parent ∈ self.inherits) (key : String) (hkey : key ∈ flattenPermissionsRec parent) :
+    key ∈ flattenPermissionsRec self := by
+  cases self with
+  | mk name permissions inherits =>
+    unfold flattenPermissionsRec
+    simp only [List.mem_append, List.mem_flatten, List.mem_map]
+    exact Or.inr ⟨flattenPermissionsRec parent, ⟨parent, hp, rfl⟩, hkey⟩
+
+/-- The load-bearing corollary at the exported entry point: a role always
+grants every permission it owns directly, through the `dedupStrings`
+boundary. -/
+theorem flatten_own_mem (self : Role) (p : Permission) (h : p ∈ self.permissions) :
+    (toString p.resource ++ ":" ++ toString p.action) ∈ flattenPermissions self := by
+  unfold flattenPermissions
+  exact (mem_dedupStrings _ _).mpr (flatten_rec_own_mem self p h)
+
+/-- The load-bearing corollary at the exported entry point: every DIRECT
+parent's own granted permissions survive into the child's
+`flattenPermissions` too. -/
+theorem flatten_inherits_parent (self : Role) (parent : Role)
+    (hp : parent ∈ self.inherits) (key : String) (hkey : key ∈ flattenPermissions parent) :
+    key ∈ flattenPermissions self := by
+  unfold flattenPermissions at hkey ⊢
+  exact (mem_dedupStrings _ _).mpr (flatten_rec_inherits_parent self parent hp key ((mem_dedupStrings _ _).mp hkey))
+
+/-- A concrete two-level witness: `parent -> child`, each contributing its
+own permission, both surviving into the deduped result. -/
+theorem flatten_two_level_witness :
+    let parent : Role := Role.mk "manager" [Permission.mk "doc" "approve"] []
+    let child : Role := Role.mk "clerk" [Permission.mk "doc" "read"] [parent]
+    flattenPermissions child = ["doc:read", "doc:approve"] := by
+  unfold flattenPermissions flattenPermissionsRec flattenPermissionsRec
+  decide
+
 #print axioms mem_dedupStrings
 #print axioms names_rec_self_mem
 #print axioms names_rec_inherits_parent
 #print axioms names_self_mem
 #print axioms names_inherits_parent
 #print axioms three_level_witness
+#print axioms flatten_rec_own_mem
+#print axioms flatten_rec_inherits_parent
+#print axioms flatten_own_mem
+#print axioms flatten_inherits_parent
+#print axioms flatten_two_level_witness

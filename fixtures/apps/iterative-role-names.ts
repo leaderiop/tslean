@@ -1,10 +1,11 @@
 /**
- * §93 pilot (CCR-EL-083) — real qadi's OWN `roleNames` (`Role.ts`), copied
- * byte-faithful (its own doc comment included, unedited) rather than
- * curated, same convention as CCR-EL-082's `iterative-json-depth-guard.ts`:
- * SUB-R-198's whole point is that this EXACT iterative-stack-plus-identity-
- * Set idiom now extracts directly, where `role-permissions.ts` (CCR-EL-055)
- * needed a hand-written recursive reformulation instead. See
+ * §93 pilot (CCR-EL-083, extended CCR-EL-084) — real qadi's OWN
+ * `roleNames`/`flattenPermissions` (`Role.ts`), copied byte-faithful
+ * (their own doc comments included, unedited) rather than curated, same
+ * convention as CCR-EL-082's `iterative-json-depth-guard.ts`: SUB-R-198's
+ * whole point is that this EXACT iterative-stack-plus-identity-Set idiom
+ * now extracts directly, where `role-permissions.ts` (CCR-EL-055) needed a
+ * hand-written recursive reformulation instead. See
  * `iterativeRoleSetWalk`'s own doc comment (`src/extract.ts`) for how: a
  * narrow structural recognizer matches this idiom exactly and resynthesizes
  * it as that SAME already-proven recursive form (`self.inherits.map(rec)
@@ -14,22 +15,33 @@
  * counted node via a second path contributes nothing new) — never a new
  * `while`/mutable-stack capability, which stays unbuilt.
  *
- * `Permission` below is a NOT-byte-faithful, minimal same-shape stand-in
- * for the real cross-module `Permission` (`Permission.ts`) — `roleNames`
- * itself never reads `Role.permissions` at all, but `Role`'s own
- * declaration (copied byte-faithful) still needs SOME same-module type
- * there for the generated Lean to reference. `flattenPermissions` (the
- * sibling that DOES read `permissions`, via a for-of fan-out into a
- * CROSS-MODULE `permissionKey` call) needs a genuinely different, harder
- * capability and is NOT included here — see `iterativeRoleSetWalk`'s own
- * doc comment.
+ * `flattenPermissions` (CCR-EL-084) is the FOR-OF/cross-module-call
+ * sibling: `current.permissions`'s own for-of fan-out calls `permissionKey`
+ * (imported from `./permission-support.ts`, byte-faithful to real qadi's
+ * `Permission.ts`, mirroring real `Role.ts`'s own cross-module import) per
+ * element. `permissionKey`'s call NEVER appears in the generated Lean —
+ * INLINED at the call site instead (this per-fixture, single-module dialect
+ * has nowhere else to put a cross-module function) — see
+ * `permissionKeyInlineOf`'s own doc comment for the exact, narrow shape
+ * verified before inlining (never assumed from the imported name alone).
+ *
+ * `Permission` below is declared LOCALLY (not imported from
+ * `./permission-support.ts`, unlike real qadi's own `Role.ts`) — a real,
+ * separate, PRE-EXISTING gap this round's own investigation surfaced but
+ * does not fix: this dialect has no mechanism yet to emit a CROSS-MODULE
+ * INTERFACE's own structure into the importing module's generated Lean
+ * (only cross-module CONSTS/TYPE-ALIASES/FUNCTIONS, per CCR-EL-080/084) —
+ * real `Role.ts`'s own generated Lean would reference an undefined
+ * `Permission` for exactly this reason, invisible to the census (which
+ * never compiles Lean) the same way CCR-EL-074's `Trace`/`Allow`/`Deny`
+ * latent gap was. Left for a following round; not something THIS round's
+ * own target capability (cross-module FUNCTION inlining) needs solved.
  */
-export interface Permission<
-  TResource extends string = string,
-  TAction extends string = string,
-> {
-  readonly resource: TResource;
-  readonly action: TAction;
+import { permissionKey, type PermissionKey } from "./permission-support.ts"
+
+export interface Permission {
+  readonly resource: string;
+  readonly action: string;
 }
 
 export interface Role<TName extends string = string> {
@@ -37,6 +49,45 @@ export interface Role<TName extends string = string> {
   readonly permissions: ReadonlyArray<Permission>;
   readonly inherits: ReadonlyArray<Role>;
 }
+
+/**
+ * All permission keys granted by a role, including inherited ones.
+ *
+ * Depth-first with a visited set, so a diamond (two parents sharing a
+ * grandparent) is walked once rather than exponentially.
+ *
+ * **The visited set is keyed on identity, not on `name`.** Two distinct `Role`
+ * objects that happen to share a `name` are not the same role — a by-value
+ * graph has no registry forbidding it, unlike the name-indexed catalogues
+ * {@link resolveRoleGraph} resolves. Keying on `name` treated the second one as
+ * already visited and silently dropped its permissions from the result; keying
+ * on the object itself still collapses a true diamond (the same reference
+ * reached by two paths) while visiting two same-named-but-distinct roles
+ * separately, as their differing permissions require.
+ *
+ * **Iterative, with an explicit stack.** The result is a `Set`, so the order
+ * roles are visited in is not observable — only which ones are, which the
+ * identity-keyed `seen` set still governs exactly as a recursive walk would.
+ * A direct recursion here overflows the native call stack on a long
+ * inheritance chain; an explicit array does not, since it lives on the heap
+ * rather than growing a call frame per level. (Ticket 86.)
+ */
+export const flattenPermissions = (self: Role): ReadonlySet<PermissionKey> => {
+  const keys = new Set<PermissionKey>();
+  const seen = new Set<Role>();
+  const stack: Array<Role> = [self];
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) continue;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const p of current.permissions) keys.add(permissionKey(p));
+    for (const parent of current.inherits) stack.push(parent);
+  }
+
+  return keys;
+};
 
 /**
  * The transitive set of role names a role stands for, including its own.

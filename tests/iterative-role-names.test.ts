@@ -1,15 +1,15 @@
 /**
- * §93 pilot (CCR-EL-083) — standalone behavioral check of
- * fixtures/apps/iterative-role-names.ts's `roleNames`: a byte-faithful copy
- * of real qadi's own `roleNames` (Role.ts), not a differential test against
- * it — there is only one mechanism here, so there is nothing to
- * differentially compare against (unlike role-permissions.ts's CCR-EL-055
- * curated reformulation).
+ * §93 pilot (CCR-EL-083, extended CCR-EL-084) — standalone behavioral check
+ * of fixtures/apps/iterative-role-names.ts's `roleNames`/
+ * `flattenPermissions`: byte-faithful copies of real qadi's own functions
+ * (Role.ts), not differential tests against them — there is only one
+ * mechanism here, so there is nothing to differentially compare against
+ * (unlike role-permissions.ts's CCR-EL-055 curated reformulation).
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { roleNames } from "../fixtures/apps/iterative-role-names.ts"
+import { flattenPermissions, roleNames } from "../fixtures/apps/iterative-role-names.ts"
 
 describe("CCR-EL-083: iterative-role-names.ts's roleNames", () => {
   it("a leaf role names only itself", () => {
@@ -38,5 +38,31 @@ describe("CCR-EL-083: iterative-role-names.ts's roleNames", () => {
     const p3 = { name: "p3", permissions: [], inherits: [] }
     const child = { name: "child", permissions: [], inherits: [p1, p2, p3] }
     expect(roleNames(child)).toEqual(new Set(["p1", "p2", "p3", "child"]))
+  })
+})
+
+describe("CCR-EL-084: iterative-role-names.ts's flattenPermissions", () => {
+  it("a leaf role grants exactly its own permissions", () => {
+    const leaf = { name: "admin", permissions: [{ resource: "doc", action: "read" }], inherits: [] }
+    expect(flattenPermissions(leaf)).toEqual(new Set(["doc:read"]))
+  })
+
+  it("a child inherits a parent's permissions, formatted via the inlined permissionKey", () => {
+    const parent = { name: "manager", permissions: [{ resource: "doc", action: "approve" }], inherits: [] }
+    const child = { name: "clerk", permissions: [{ resource: "doc", action: "read" }], inherits: [parent] }
+    expect(flattenPermissions(child)).toEqual(new Set(["doc:read", "doc:approve"]))
+  })
+
+  it("a diamond (two paths to the same grandparent) dedups to one entry", () => {
+    const grandparent = { name: "base", permissions: [{ resource: "doc", action: "audit" }], inherits: [] }
+    const parentA = { name: "a", permissions: [], inherits: [grandparent] }
+    const parentB = { name: "b", permissions: [], inherits: [grandparent] }
+    const child = { name: "child", permissions: [], inherits: [parentA, parentB] }
+    expect(flattenPermissions(child)).toEqual(new Set(["doc:audit"]))
+  })
+
+  it("multiple permissions on one role all contribute", () => {
+    const self = { name: "admin", permissions: [{ resource: "doc", action: "read" }, { resource: "doc", action: "write" }], inherits: [] }
+    expect(flattenPermissions(self)).toEqual(new Set(["doc:read", "doc:write"]))
   })
 })

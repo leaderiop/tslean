@@ -1,6 +1,6 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-25T00:14:15.954Z",
+  "generatedAt": "2026-09-25T00:26:47.838Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -1282,8 +1282,8 @@
     {
       "source": "Role.ts",
       "declared": 9,
-      "extracted": 4,
-      "refused": 5,
+      "extracted": 5,
+      "refused": 4,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -1291,11 +1291,6 @@
           "name": "VariableStatement",
           "code": "E012",
           "snippet": "export const role = <const TName extends string>(config: { readonly name: TName; readonly permissions?: ReadonlyArray<Permission>; readonly "
-        },
-        {
-          "name": "VariableStatement",
-          "code": "E033",
-          "snippet": "export const flattenPermissions = (self: Role): ReadonlySet<PermissionKey> => { const keys = new Set<PermissionKey>(); const seen = new Set<"
         },
         {
           "name": "VariableStatement",
@@ -1602,11 +1597,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 223,
-    "refusedTotal": 236,
+    "extractedTotal": 224,
+    "refusedTotal": 235,
     "reexportsTotal": 39,
     "wiringTotal": 56,
-    "extractionRate": 0.4025,
+    "extractionRate": 0.4043,
     "codeRanking": [
       {
         "code": "E043",
@@ -1626,7 +1621,7 @@
       },
       {
         "code": "E033",
-        "count": 13
+        "count": 12
       },
       {
         "code": "E011",

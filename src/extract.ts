@@ -3387,24 +3387,6 @@ function iterativeRoleSetWalk(
   if (seenAddCallee[0]?.text !== seenVar || seenAddCallee[1]?.text !== "add") return undefined
   if (seenAddKids[1]?.kind !== "Identifier" || seenAddKids[1].text !== curVar) return undefined
 
-  // `<resultVar>.add(<curVar>.<addedField>);` — the ONLY accumulate shape
-  // this round recognizes (see this function's own doc comment).
-  if (resultAdd.kind !== "ExpressionStatement") return undefined
-  const resultAddCall = kids(resultAdd)[0]
-  if (resultAddCall?.kind !== "CallExpression") return undefined
-  const resultAddKids = kids(resultAddCall)
-  if (resultAddKids[0]?.kind !== "PropertyAccessExpression") return undefined
-  const resultAddCallee = kids(resultAddKids[0])
-  if (resultAddCallee[0]?.text !== resultVar || resultAddCallee[1]?.text !== "add") return undefined
-  if (resultAddKids[1]?.kind !== "PropertyAccessExpression") return undefined
-  const addedFieldKids = kids(resultAddKids[1])
-  if (addedFieldKids[0]?.text !== curVar) return undefined
-  const addedField = addedFieldKids[1]?.text ?? ""
-  if (addedField === "") return undefined
-  const iface = ctx.ifaces.find((i) => i.name === ifaceName)
-  const fieldType = iface?.fields.find((f) => f.name === addedField)?.type
-  if (fieldType === undefined || fieldType.k !== "name" || fieldType.name !== "String") return undefined
-
   // `for (const <parentVar> of <curVar>.<recField>) <stackVar>.push(<parentVar>);`
   if (pushForOf.kind !== "ForOfStatement") return undefined
   const pfKids = kids(pushForOf)
@@ -3431,7 +3413,160 @@ function iterativeRoleSetWalk(
   const retExpr = kids(retStmt)[0]
   if (retExpr?.kind !== "Identifier" || retExpr.text !== resultVar) return undefined
 
-  return synthRoleSetWalk(fnName, selfParamName, ifaceName, recField, addedField, statement)
+  // Two accumulate shapes: `<resultVar>.add(<curVar>.<addedField>)` — a
+  // single String-typed field (`roleNames`'s own idiom) — or a FOR-OF
+  // fan-out over another field, calling an INLINABLE cross-module function
+  // per element (`flattenPermissions`'s own idiom, CCR-EL-083 extension —
+  // see `matchForOfCrossModuleAccumulate`'s own doc comment).
+  const singleField = matchSingleFieldAccumulate(resultAdd, resultVar, curVar, ifaceName, ctx)
+  if (singleField !== undefined) {
+    return synthRoleSetWalk(fnName, selfParamName, ifaceName, recField, singleField, statement)
+  }
+  const forOfAccum = matchForOfCrossModuleAccumulate(resultAdd, resultVar, curVar, ifaceName, ctx)
+  if (forOfAccum !== undefined) {
+    return synthRoleForOfSetWalk(fnName, selfParamName, ifaceName, recField, forOfAccum, statement)
+  }
+  return undefined
+}
+
+/** `<resultVar>.add(<curVar>.<field>)` where `field` is a String-typed
+ * member of `ifaceName`'s own interface — `roleNames`'s own accumulate
+ * shape. Returns `field`'s name, or `undefined` on any mismatch. */
+function matchSingleFieldAccumulate(stmt: JNode, resultVar: string, curVar: string, ifaceName: string, ctx: Ctx): string | undefined {
+  if (stmt.kind !== "ExpressionStatement") return undefined
+  const call = kids(stmt)[0]
+  if (call?.kind !== "CallExpression") return undefined
+  const callKids = kids(call)
+  if (callKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const callee = kids(callKids[0])
+  if (callee[0]?.text !== resultVar || callee[1]?.text !== "add") return undefined
+  if (callKids[1]?.kind !== "PropertyAccessExpression") return undefined
+  const fieldKids = kids(callKids[1])
+  if (fieldKids[0]?.text !== curVar) return undefined
+  const field = fieldKids[1]?.text ?? ""
+  if (field === "") return undefined
+  const iface = ctx.ifaces.find((i) => i.name === ifaceName)
+  const fieldType = iface?.fields.find((f) => f.name === field)?.type
+  return fieldType !== undefined && fieldType.k === "name" && fieldType.name === "String" ? field : undefined
+}
+
+/** `for (const <elemVar> of <curVar>.<listField>) <resultVar>.add(<crossModuleFn>(<elemVar>));`
+ * — `flattenPermissions`'s own idiom (CCR-EL-083 extension): a FOR-OF
+ * fan-out over another array-typed field, calling a CROSS-MODULE function
+ * per element (`permissionKey`, `Permission.ts`). Only recognized when
+ * that function is INLINABLE — see {@link permissionKeyInlineOf}'s own
+ * doc comment for the exact, narrow shape verified (never assumed from the
+ * call site's identifier alone). Returns everything {@link
+ * synthRoleForOfSetWalk} needs to re-derive the inlined body, or
+ * `undefined` on any mismatch. */
+function matchForOfCrossModuleAccumulate(
+  stmt: JNode,
+  resultVar: string,
+  curVar: string,
+  ifaceName: string,
+  ctx: Ctx,
+): { listField: string; resourceField: string; actionField: string } | undefined {
+  if (stmt.kind !== "ForOfStatement") return undefined
+  const sk = kids(stmt)
+  if (sk.length !== 3) return undefined
+  const [declList, iterable, bodyStmt] = sk
+  if (declList.kind !== "VariableDeclarationList") return undefined
+  const decl = firstOfKind(declList, "VariableDeclaration")
+  const elemVar = decl === undefined ? undefined : firstOfKind(decl, "Identifier")?.text
+  if (elemVar === undefined) return undefined
+  if (iterable?.kind !== "PropertyAccessExpression") return undefined
+  const iterableKids = kids(iterable)
+  if (iterableKids[0]?.text !== curVar) return undefined
+  const listField = iterableKids[1]?.text ?? ""
+  if (listField === "") return undefined
+  const stmts = bodyStmt.kind === "Block" ? kids(bodyStmt) : [bodyStmt]
+  if (stmts.length !== 1 || stmts[0].kind !== "ExpressionStatement") return undefined
+  const addCall = kids(stmts[0])[0]
+  if (addCall?.kind !== "CallExpression") return undefined
+  const addCallKids = kids(addCall)
+  if (addCallKids[0]?.kind !== "PropertyAccessExpression") return undefined
+  const addCallee = kids(addCallKids[0])
+  if (addCallee[0]?.text !== resultVar || addCallee[1]?.text !== "add") return undefined
+  if (addCallKids[1]?.kind !== "CallExpression") return undefined
+  const innerCallKids = kids(addCallKids[1])
+  if (innerCallKids[0]?.kind !== "Identifier" || innerCallKids.length !== 2) return undefined
+  const fnName = innerCallKids[0].text ?? ""
+  if (innerCallKids[1]?.kind !== "Identifier" || innerCallKids[1].text !== elemVar) return undefined
+  const inline = permissionKeyInlineOf(fnName, ctx)
+  if (inline === undefined) return undefined
+  // Verify `listField` (e.g. `permissions`) is an array of EXACTLY the
+  // cross-module type name `permissionKeyInlineOf` already verified the
+  // inlined function's own param expects (`Permission` — itself CROSS-
+  // MODULE too, imported the same way `permissionKey` is, so this compares
+  // type NAMES rather than looking the interface up in `ctx.ifaces`, which
+  // never holds a cross-module type at all — the same "never validate a
+  // referenced name's existence" posture `typeOf`'s own bare-`TypeReference`
+  // fallback already takes, narrowed here to an exact name match against a
+  // structurally-verified expectation, not a guess).
+  const iface = ctx.ifaces.find((i) => i.name === ifaceName)
+  const listFieldType = iface?.fields.find((f) => f.name === listField)?.type
+  if (listFieldType === undefined || listFieldType.k !== "arr" || listFieldType.t.k !== "name") return undefined
+  if (listFieldType.t.name !== inline.paramTypeName) return undefined
+  return { listField, resourceField: inline.resourceField, actionField: inline.actionField }
+}
+
+/** CCR-EL-083 (SUB-R-200): whether `name` is a cross-module function whose
+ * ENTIRE body is DIRECTLY (never wrapped in a `Block`) a two-span
+ * `TemplateExpression` joining exactly its own single param's own two
+ * fields — real qadi's own `permissionKey` idiom (`Permission.ts`:
+ * `(self) => \`${self.resource}:${self.action}\``). Verified structurally
+ * (never assumed from the imported name alone): this is the ONE shape
+ * narrow enough to INLINE at every call site (no separate cross-module
+ * Lean `def` this per-fixture, single-module dialect could reference) —
+ * any function whose body is anything else (a call, a conditional, more
+ * than two template spans) stays refused rather than guessed at. */
+function permissionKeyInlineOf(name: string, ctx: Ctx): { paramTypeName: string; resourceField: string; actionField: string } | undefined {
+  const specifier = importSourceOf(name, ctx)
+  if (specifier === undefined) return undefined
+  const resolved = resolvePath(dirname(ctx.filePath), specifier)
+  let foreignFile = foreignFileCache.get(resolved)
+  if (foreignFile === undefined) {
+    try {
+      foreignFile = parseViaTsgo(resolved)
+    } catch {
+      return undefined
+    }
+    foreignFileCache.set(resolved, foreignFile)
+  }
+  for (const statement of kids(foreignFile.root)) {
+    if (statement.kind !== "VariableStatement") continue
+    const list = firstOfKind(statement, "VariableDeclarationList")
+    const decl = list === undefined ? undefined : firstOfKind(list, "VariableDeclaration")
+    if (decl === undefined) continue
+    const nameNode = kids(decl)[0]
+    if (nameNode?.kind !== "Identifier" || nameNode.text !== name) continue
+    const init = lastChild(decl)
+    if (init?.kind !== "ArrowFunction") return undefined
+    const ak = kids(init)
+    const params = ak.filter((k) => k.kind === "Parameter")
+    if (params.length !== 1) return undefined
+    const paramName = firstOfKind(params[0], "Identifier")?.text
+    if (paramName === undefined) return undefined
+    const paramTypeNode = kids(params[0]).find((k) => k.kind === "TypeReference")
+    const paramTypeName = paramTypeNode === undefined ? undefined : firstOfKind(paramTypeNode, "Identifier")?.text
+    if (paramTypeName === undefined) return undefined
+    const gtIdx = ak.findIndex((k) => k.kind === "EqualsGreaterThanToken")
+    const body = gtIdx >= 0 ? ak[gtIdx + 1] : undefined
+    if (body?.kind !== "TemplateExpression") return undefined
+    const bk = kids(body)
+    if (bk.length !== 3 || bk[0]?.kind !== "TemplateHead" || bk[1]?.kind !== "TemplateSpan" || bk[2]?.kind !== "TemplateSpan") return undefined
+    const span1 = kids(bk[1])
+    const span2 = kids(bk[2])
+    if (span1[0]?.kind !== "PropertyAccessExpression" || span1[1]?.kind !== "TemplateMiddle") return undefined
+    if (span2[0]?.kind !== "PropertyAccessExpression" || span2[1]?.kind !== "TemplateTail") return undefined
+    const f1 = kids(span1[0])
+    const f2 = kids(span2[0])
+    if (f1[0]?.text !== paramName || f2[0]?.text !== paramName) return undefined
+    const resourceField = f1[1]?.text ?? ""
+    const actionField = f2[1]?.text ?? ""
+    return resourceField === "" || actionField === "" ? undefined : { paramTypeName, resourceField, actionField }
+  }
+  return undefined
 }
 
 /** Builds the two synthetic statements {@link iterativeRoleSetWalk}
@@ -3454,6 +3589,72 @@ function synthRoleSetWalk(fnName: string, selfParamName: string, ifaceName: stri
   const helperBody = synN("Block", at, [
     synN("VariableStatement", at, [synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id("fromParents"), fromParents])])]),
     synN("ReturnStatement", at, [synN("ArrayLiteralExpression", at, [synN("SpreadElement", at, [id("fromParents")]), pae(id("self"), addedField)])]),
+  ])
+  const helperArrow = synN("ArrowFunction", at, [
+    synN("Parameter", at, [id("self"), synN("TypeReference", at, [id(ifaceName)])]),
+    synN("TypeReference", at, [id("ReadonlyArray"), synN("StringKeyword", at)]),
+    gt,
+    helperBody,
+  ])
+  const helperStmt = synN("VariableStatement", at, [
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(helperName), helperArrow])]),
+  ])
+
+  const wrapperArrow = synN("ArrowFunction", at, [
+    synN("Parameter", at, [id(selfParamName), synN("TypeReference", at, [id(ifaceName)])]),
+    synN("TypeReference", at, [id("ReadonlySet"), synN("StringKeyword", at)]),
+    gt,
+    synN("NewExpression", at, [id("Set"), call(id(helperName), [id(selfParamName)])]),
+  ])
+  const wrapperStmt = synN("VariableStatement", at, [
+    synN("ExportKeyword", at),
+    synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id(fnName), wrapperArrow])]),
+  ])
+
+  return { helperStmt, wrapperStmt }
+}
+
+/** The FOR-OF/cross-module-call sibling of {@link synthRoleSetWalk}
+ * (CCR-EL-083 extension) — `flattenPermissions`'s own idiom: an extra
+ * `own` `let`, mapping `self.<listField>` through the INLINED cross-module
+ * function's own template-literal body (`\`${p.<resourceField>}:${p.<actionField>}\``,
+ * never a call to the cross-module function itself — this per-fixture,
+ * single-module dialect has nowhere else to put it), then spread-
+ * concatenated with the recursive `fromParents` — matching `fixtures/apps/
+ * role-permissions.ts`'s own `[...self.perms, ...inherited]` order
+ * exactly, the SAME already-proven `detectListRecursion` emission
+ * template. */
+function synthRoleForOfSetWalk(
+  fnName: string,
+  selfParamName: string,
+  ifaceName: string,
+  recField: string,
+  accum: { listField: string; resourceField: string; actionField: string },
+  at: JNode,
+): { helperStmt: JNode; wrapperStmt: JNode } {
+  const helperName = `${fnName}Rec`
+  const id = (text: string) => synN("Identifier", at, undefined, text)
+  const pae = (obj: JNode, prop: string) => synN("PropertyAccessExpression", at, [obj, id(prop)])
+  const call = (callee: JNode, args: ReadonlyArray<JNode>) => synN("CallExpression", at, [callee, ...args])
+  const gt = synN("EqualsGreaterThanToken", at)
+
+  const template = synN("TemplateExpression", at, [
+    synN("TemplateHead", at),
+    synN("TemplateSpan", at, [pae(id("p"), accum.resourceField), synN("TemplateMiddle", at, undefined, ":")]),
+    synN("TemplateSpan", at, [pae(id("p"), accum.actionField), synN("TemplateTail", at)]),
+  ])
+  const ownMap = call(
+    pae(pae(id("self"), accum.listField), "map"),
+    [synN("ArrowFunction", at, [synN("Parameter", at, [id("p")]), gt, template])],
+  )
+  const fromParents = call(
+    pae(call(pae(pae(id("self"), recField), "map"), [synN("ArrowFunction", at, [synN("Parameter", at, [id("r")]), gt, call(id(helperName), [id("r")])])]), "flat"),
+    [],
+  )
+  const helperBody = synN("Block", at, [
+    synN("VariableStatement", at, [synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id("own"), ownMap])])]),
+    synN("VariableStatement", at, [synN("VariableDeclarationList", at, [synN("VariableDeclaration", at, [id("fromParents"), fromParents])])]),
+    synN("ReturnStatement", at, [synN("ArrayLiteralExpression", at, [synN("SpreadElement", at, [id("own")]), synN("SpreadElement", at, [id("fromParents")])])]),
   ])
   const helperArrow = synN("ArrowFunction", at, [
     synN("Parameter", at, [id("self"), synN("TypeReference", at, [id(ifaceName)])]),
