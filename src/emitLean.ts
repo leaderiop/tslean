@@ -95,6 +95,8 @@ function exprUsesSvc(e: ElirExpr): boolean {
       return exprUsesSvc(e.list)
     case "groupByFirst":
       return exprUsesSvc(e.list)
+    case "soleOr":
+      return exprUsesSvc(e.list) || exprUsesSvc(e.fallback)
     case "jsonTagIs":
       return exprUsesSvc(e.v)
     case "mathMax":
@@ -210,6 +212,7 @@ function exprHasJsonTag(e: ElirExpr): boolean {
     case "unwrap": case "isSome": case "isNone": case "optProp": return exprHasJsonTag(e.opt)
     case "getD": return exprHasJsonTag(e.opt) || exprHasJsonTag(e.fallback)
     case "flatten": case "sortStrings": case "lastD": case "dropLast": case "groupByFirst": return exprHasJsonTag(e.list)
+    case "soleOr": return exprHasJsonTag(e.list) || exprHasJsonTag(e.fallback)
     case "mathMax": case "mathMin": case "reachLt": return exprHasJsonTag(e.l) || exprHasJsonTag(e.r)
     default: return false
   }
@@ -319,6 +322,20 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `(${emitExpr(e.list, sv)}).find? (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "map":
       return `(${emitExpr(e.list, sv)}).map (fun ${leanId(e.param)} => ${emitExpr(e.body, sv)})`
+    // CCR-EL-088 (SUB-R-205): emitter-internal — see elir.ts's own doc
+    // comment on this kind for why `.attach` is needed here. `e.list` is
+    // ascribed explicitly (never left to plain inference) whenever it's a
+    // `unionUnwrap` (the ONLY shape this rewrite ever targets) — its own
+    // `fieldType` is already known structurally, and without an explicit
+    // ascription here Lean cannot resolve `p`'s own type at this depth
+    // (verified by hand against the real compiler: the surrounding
+    // `_ => default` branch's own `Inhabited` search needs a concrete
+    // expected type from SOMEWHERE, and nothing else in this expression
+    // supplies one before `.attach.map`'s own callback is elaborated).
+    case "mapAttach": {
+      const list = e.list.k === "unionUnwrap" ? `((${emitExpr(e.list, sv)}) : ${emitType(e.list.fieldType)})` : emitExpr(e.list, sv)
+      return `(${list}).attach.map (fun p => ${emitExpr(e.body, { ...sv, [e.param]: "p.1" })})`
+    }
     case "filter":
       return `(${emitExpr(e.list, sv)}).filter (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "arr":
@@ -396,6 +413,11 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     // ordinary syntax — see elir.ts's own doc comment on this kind.
     case "groupByFirst":
       return `groupByFirst ${atomic(emitExpr(e.list, sv))}`
+    // CCR-EL-088 (SUB-R-204): a total one-element-list pattern match — no
+    // default value needed (unlike `lastD`), so this works for ANY element
+    // type, not just String.
+    case "soleOr":
+      return `(match ${emitExpr(e.list, sv)} with | [only] => only | _ => ${emitExpr(e.fallback, sv)})`
     // SUB-R-159: an exhaustive 6-arm match, one boolean literal per Json
     // variant — always total by construction, never a partial/guessed arm.
     case "jsonTagIs": {
@@ -506,6 +528,7 @@ function exprHasSetNew(e: ElirExpr): boolean {
     case "flatten": return exprHasSetNew(e.list)
     case "sortStrings": return exprHasSetNew(e.list)
     case "groupByFirst": return exprHasSetNew(e.list)
+    case "soleOr": return exprHasSetNew(e.list) || exprHasSetNew(e.fallback)
     case "jsonTagIs": return exprHasSetNew(e.v)
     case "map": return exprHasSetNew(e.list) || exprHasSetNew(e.body)
     case "optmap": return exprHasSetNew(e.opt) || exprHasSetNew(e.body)
@@ -590,6 +613,7 @@ function exprHasReachLt(e: ElirExpr): boolean {
     case "flatten": return exprHasReachLt(e.list)
     case "sortStrings": return exprHasReachLt(e.list)
     case "groupByFirst": return exprHasReachLt(e.list)
+    case "soleOr": return exprHasReachLt(e.list) || exprHasReachLt(e.fallback)
     case "jsonTagIs": return exprHasReachLt(e.v)
     case "map": return exprHasReachLt(e.list) || exprHasReachLt(e.body)
     case "optmap": return exprHasReachLt(e.opt) || exprHasReachLt(e.body)
@@ -757,6 +781,7 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
     case "flatten": return exprContainsCall(e.list, name)
     case "sortStrings": return exprContainsCall(e.list, name)
     case "groupByFirst": return exprContainsCall(e.list, name)
+    case "soleOr": return exprContainsCall(e.list, name) || exprContainsCall(e.fallback, name)
     case "jsonTagIs": return exprContainsCall(e.v, name)
     case "mathMax": case "mathMin": case "reachLt": return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
     case "strictPrefix": return exprContainsCall(e.shorter, name) || exprContainsCall(e.longer, name)
@@ -1051,13 +1076,128 @@ function detectUnionFieldRecursion(fn: ElirFn, m: ElirModule): boolean {
   return fn.params.length === 1 && p0 !== undefined && p0.type.k === "name" && m.unions.some((u) => u.name === p0.type.name)
 }
 
+/** CCR-EL-088 (SUB-R-205): whether `body` (a `map` node's own callback
+ * body) recurses back into `fnName`, and if so, on what shape of argument —
+ * the bound var itself (`direct`), or a field projection of it (`fields`,
+ * real qadi's own `Simplify.ts` `Rules` idiom: `simplify(rule.condition)`).
+ * `undefined` when `body` doesn't recurse into `fnName` at all — an
+ * ordinary `map` this rewrite leaves untouched. */
+function mapRecursionShape(body: ElirExpr, fnName: string, boundVar: string): { direct: boolean; fields: Set<string> } | undefined {
+  if (!exprContainsCall(body, fnName)) return undefined
+  const fields = new Set<string>()
+  let direct = false
+  function walk(e: ElirExpr): void {
+    if (e.k === "call" && e.fn === fnName) {
+      for (const a of e.args) {
+        if (a.k === "var" && a.name === boundVar) direct = true
+        else if (a.k === "prop" && a.obj.k === "var" && a.obj.name === boundVar) fields.add(a.name)
+      }
+    }
+    switch (e.k) {
+      case "call": e.args.forEach(walk); return
+      case "prop": walk(e.obj); return
+      case "map": case "mapAttach": walk(e.list); walk(e.body); return
+      case "obj": e.fields.forEach((f) => walk(f.value)); return
+      case "objupd": walk(e.base); e.fields.forEach((f) => walk(f.value)); return
+      case "unionCons": e.fields.forEach(walk); return
+      case "arr": case "items": e.items.forEach(walk); return
+      case "binop": walk(e.l); walk(e.r); return
+      case "ternary": walk(e.cond); walk(e.then); walk(e.else); return
+      case "soleOr": walk(e.list); walk(e.fallback); return
+      default: return
+    }
+  }
+  walk(body)
+  return { direct, fields }
+}
+
+/** CCR-EL-088 (SUB-R-205): rewrites EVERY `map` call site inside `stmts`
+ * whose own body recurses into `fnName` (per `mapRecursionShape`) to its
+ * `mapAttach` equivalent — see elir.ts's own doc comment on that kind for
+ * why. Collects, across every rewritten site, whether ANY of them recurses
+ * on the bound var directly and which field names (if any) a recursion
+ * goes through one projection deep — `emitUnionRecursiveDef` uses this to
+ * generate exactly the `decreasing_by` alternatives this function's own
+ * recursion shapes actually need, no more. */
+function rewriteMapAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string): { body: ElirStmt[]; direct: boolean; fields: Set<string> } {
+  let direct = false
+  const fields = new Set<string>()
+  function rwExpr(e: ElirExpr): ElirExpr {
+    if (e.k === "map") {
+      const shape = mapRecursionShape(e.body, fnName, e.param)
+      const list = rwExpr(e.list)
+      if (shape !== undefined) {
+        direct = direct || shape.direct
+        for (const f of shape.fields) fields.add(f)
+        return { k: "mapAttach", list, param: e.param, body: e.body }
+      }
+      return { ...e, list, body: rwExpr(e.body) }
+    }
+    switch (e.k) {
+      case "call": return { ...e, args: e.args.map(rwExpr) }
+      case "prop": return { ...e, obj: rwExpr(e.obj) }
+      case "obj": return { ...e, fields: e.fields.map((f) => ({ ...f, value: rwExpr(f.value) })) }
+      case "objupd": return { ...e, base: rwExpr(e.base), fields: e.fields.map((f) => ({ ...f, value: rwExpr(f.value) })) }
+      case "unionCons": return { ...e, fields: e.fields.map(rwExpr) }
+      case "arr": return { ...e, items: e.items.map(rwExpr) }
+      case "binop": return { ...e, l: rwExpr(e.l), r: rwExpr(e.r) }
+      case "ternary": return { ...e, cond: rwExpr(e.cond), then: rwExpr(e.then), else: rwExpr(e.else) }
+      case "soleOr": return { ...e, list: rwExpr(e.list), fallback: rwExpr(e.fallback) }
+      default: return e
+    }
+  }
+  function rwStmt(s: ElirStmt): ElirStmt {
+    switch (s.k) {
+      case "let": return { ...s, init: rwExpr(s.init) }
+      case "return": return { ...s, expr: rwExpr(s.expr) }
+      case "if":
+        return {
+          ...s,
+          branches: s.branches.map((b) => ({ ...b, cond: rwExpr(b.cond), stmts: b.stmts.map(rwStmt) })),
+          elseStmts: s.elseStmts.map(rwStmt),
+        }
+      default: return s
+    }
+  }
+  return { body: stmts.map(rwStmt), direct, fields }
+}
+
 function emitUnionRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, res: boolean): string[] {
   const name = leanId(fn.name)
   const p0 = fn.params[0]
   const p0n = leanId(p0.name)
+  const { body: rewrittenBody, direct, fields } = rewriteMapAttach(fn.body, fn.name)
+  // CCR-EL-088 (SUB-R-205): a UNION self-recursive function that ALSO
+  // recurses through a `.map()` over one of its own case-split fields
+  // (real qadi's own `Simplify.ts` idiom, curated in CCR-EL-088's own
+  // `simplify` fixture) — the plain `simp <;> omega` alternative below has
+  // no fact linking a `.map()`-bound element's own `sizeOf` to the list
+  // it came from, so it needs the SAME `List.sizeOf_lt_of_mem`-based
+  // alternative `emitListRecursiveDef` already uses for the single-
+  // interface case, generalized here to a per-branch union case-split
+  // (`simp_wf` alone, unlike that template, does NOT surface an automatic
+  // membership hypothesis at this depth — `p.2`, from the `.attach`
+  // rewrite above, supplies it explicitly instead; spiked and verified by
+  // hand against the real compiler before this template was written). One
+  // alternative per distinct recursion SHAPE this function's own body
+  // actually uses — never a same-shaped alternative for shapes it doesn't
+  // have, so an existing union-only-direct-recursion function's emitted
+  // Lean is BYTE-IDENTICAL to before this addition. */
+  const listAlts: string[] = []
+  if (direct) {
+    listAlts.push(`    | (simp_wf; have hmem := List.sizeOf_lt_of_mem p.2; simp only [] at hmem; omega)`)
+  }
+  for (const f of fields) {
+    const lf = leanId(f)
+    listAlts.push(
+      `    | (simp_wf; have hmem := List.sizeOf_lt_of_mem p.2; simp only [] at hmem;`,
+      `       have hf : sizeOf p.1.${lf} ≤ sizeOf p.1 := by cases p.1; simp; omega`,
+      `       omega)`,
+    )
+  }
   return [
     `def ${name} (${p0n} : ${emitType(p0.type, aliases)}) : ${emitType(fn.ret, aliases)} :=`,
-    `  ${emitStmts(fn.body, {}, 0, res)}`,
+    `  ${emitStmts(rewrittenBody, {}, 0, res)}`,
     `termination_by ${p0n}`,
     `decreasing_by`,
     // `simp_all`/bare `simp` on the WHOLE (hypotheses + goal) blows Lean's
@@ -1072,7 +1212,9 @@ function emitUnionRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, re
     // reduction; only the ONE genuinely-possible case per goal falls
     // through to `simp <;> omega` (unfolds `sizeOf` on the isolated goal,
     // no hypotheses in the search at all) — scales to any number of tags.
-    `  all_goals (cases ${p0n} <;> first | contradiction | (simp <;> omega))`,
+    ...(listAlts.length === 0
+      ? [`  all_goals (cases ${p0n} <;> first | contradiction | (simp <;> omega))`]
+      : [`  all_goals (`, `    cases ${p0n} <;>`, `    first`, `    | contradiction`, `    | (simp <;> omega)`, ...listAlts, `  )`]),
   ]
 }
 

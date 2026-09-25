@@ -681,6 +681,49 @@ accessor shape.
    subsystem — none of them touched by this round, which was scoped
    to the separate DI-wiring gap this session's own investigation
    surfaced.
+   **Extended (CCR-EL-088) — real qadi's `Simplify.ts`'s `simplify`,
+   the hardest remaining member of this subsystem, now has a curated
+   recursive reformulation (real corpus census unchanged, 226/554 =
+   40.8% — `Simplify.ts` itself stays E030-refused, the same
+   "curated, not literal" treatment CCR-EL-064's `json-depth-guard.ts`
+   already established):** the reference-identity memo table real
+   qadi's own explicit-stack walk uses turned out to be provably
+   irrelevant to the RESULT — `rebuild` (real qadi's own per-tag
+   rewrite) is a pure function of a node and its already-simplified
+   children, so a plain, UNMEMOIZED structural recursion computes the
+   identical value, PROVEN via a 9-row differential test against the
+   real, unmodified `simplify` (including a genuine reference-sharing
+   input, the one case a memoized and unmemoized walk could in
+   principle disagree — and provably never do). Two real extraction
+   gaps surfaced and worked around, not papered over: a ternary's own
+   condition doesn't propagate union-tag narrowing into its OWN
+   branches (only if/switch statements do), and object-spread-update
+   doesn't lower for a union-typed value at all (Lean's `{x with
+   f:=v}` needs a `structure`, not an `inductive`) — reformulated
+   using named helper functions and full `unionCons`-style literal
+   reconstruction instead of either. New narrow capability `soleOr`
+   (SUB-R-204): `arr.length === 1 ? arr[0] : fallback` lowers to a
+   TOTAL one-element-list Lean pattern match, generic in the element
+   type (unlike `lastD`, needs no default value at all). The genuinely
+   hard part, found only by actually generating and compiling the
+   Lean: the auto-generated termination proof had NO template for a
+   self-recursive UNION function that ALSO recurses through `.map()`
+   over one of its own list-typed fields (SUB-R-205) — closing it
+   needed real Lean tactic engineering in the emitter itself, not just
+   another extraction recognizer: `emitUnionRecursiveDef`'s own
+   `decreasing_by` now rewrites each such `.map()` site to a new
+   emitter-internal `mapAttach` (`list.attach.map`, carrying its own
+   membership proof INLINE, the same "why `.attach`" reasoning
+   `everyAttach`/`someAttach` already document) and gains one extra
+   `first`-alternative per distinct recursion shape actually present —
+   spiked and verified by hand against the real compiler before being
+   wired into the generator, with every PRE-EXISTING union-recursive
+   function's own emitted Lean staying byte-identical (no list-
+   recursion site, no rewrite, no extra alternative). New fixture
+   `simplify-policy.ts` + `proof/Proof/SimplifyPolicy.lean` (5
+   theorems, all PROVEN, clean `propext`/`Quot.sound` axioms only).
+   `permissionProvenance` and `makeFrame`/`project` remain the last two
+   open members of this subsystem.
 
 ## Honesty notes
 

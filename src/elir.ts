@@ -47,6 +47,20 @@ export type ElirExpr =
   | { k: "call"; fn: string; args: ElirExpr[] }
   | { k: "find"; list: ElirExpr; param: string; pred: ElirExpr }
   | { k: "map"; list: ElirExpr; param: string; body: ElirExpr }
+  /** CCR-EL-088 (SUB-R-205): emitter-internal, never produced from ordinary
+   * syntax — `emitUnionRecursiveDef`'s own rewrite pass (src/emitLean.ts)
+   * substitutes this for a `map` node ONLY when the node's own body
+   * recurses back into the enclosing self-recursive union function, real
+   * qadi's own `Simplify.ts` idiom (a curated reformulation, CCR-EL-088's
+   * `simplify` fixture): `list.map((p) => body)` -> `list.attach.map (fun p
+   * => body[p -> p.1])`, carrying a membership proof `p.2` the decreasing-
+   * by proof needs INLINE, the same "why `.attach`" reasoning CCR-EL-059's
+   * `everyAttach`/`someAttach` already document for `.every()`/`.some()`
+   * (list.attach's proof travels WITH the bound element regardless of how
+   * deep the recursion site sits inside a union's own tag-dispatch chain;
+   * asking Lean to reconstruct it after the fact does not reliably work at
+   * that depth — verified by hand against the real compiler). */
+  | { k: "mapAttach"; list: ElirExpr; param: string; body: ElirExpr }
   | { k: "filter"; list: ElirExpr; param: string; pred: ElirExpr }
   | { k: "arr"; items: ElirExpr[] }
   | { k: "spreadConcat"; head: ElirExpr; tail: ElirExpr[]; spread2?: ElirExpr }
@@ -133,6 +147,19 @@ export type ElirExpr =
    * (empty — no head to group by) is DROPPED, never grouped under some
    * placeholder key — `groupByHead`'s own real behavior. */
   | { k: "groupByFirst"; list: ElirExpr }
+  /** CCR-EL-088 (SUB-R-204): `arr.length === 1 ? arr[0] : fallback` —
+   * qadi's own `Simplify.ts` collapse-a-single-child idiom (`AllOf`/`AnyOf`
+   * rebuild, curated reformulation), recognized as ONE whole ternary shape
+   * (structurally verifying `arr` is the SAME identifier on both sides),
+   * never freestanding `arr[0]` or `arr.length === 1` alone — the same
+   * "recognize the combo, not either half" posture SUB-R-142/143's
+   * `a.length === b.length && a.every(...)` idiom already takes. Generic in
+   * `arr`'s own element type (unlike `lastD`, which is String-only because
+   * its Lean lowering needs a monoid-like default): a one-element LIST
+   * PATTERN MATCH needs no default at all, so this works for ANY element
+   * type, including a same-module recursive union like `Policy`. Lean:
+   * `match arr with | [only] => only | _ => fallback`. */
+  | { k: "soleOr"; list: ElirExpr; fallback: ElirExpr }
   /** `Math.max(l, r)` / `Math.min(l, r)`, exactly two args (SUB-R-138) —
    * Lean: the polymorphic `max`/`min` (Nat's `Max`/`Min` instances, core). */
   | { k: "mathMax"; l: ElirExpr; r: ElirExpr }

@@ -1196,6 +1196,34 @@ function recognizeLengthEveryIdiom(node: JNode, ctx: Ctx): ElirExpr | undefined 
   return { k: "strictPrefix", shorter: expr(aObj, ctx), longer: expr(bObj, ctx) }
 }
 
+/** SUB-R-204 (CCR-EL-088): the WHOLE `arr.length === 1 ? arr[0] : …`
+ * ternary — `condNode` is the ternary's own condition, `thenNode` its own
+ * `whenTrue` branch. Returns `arr`'s own lowered `ElirExpr` (the caller
+ * wraps it in `soleOr` with the ternary's `whenFalse` branch) when both
+ * sides structurally agree on the SAME identifier; `undefined` on any
+ * deviation, falling through to the generic ternary. */
+function soleOrCheck(condNode: JNode, thenNode: JNode, ctx: Ctx): ElirExpr | undefined {
+  if (condNode.kind !== "BinaryExpression") return undefined
+  const condKids = kids(condNode)
+  const opTok = condKids.find((x) => BINOP_TOKENS[x.kind] !== undefined)
+  if (opTok === undefined || BINOP_TOKENS[opTok.kind] !== "===") return undefined
+  const lenOperand = condKids[0]
+  const oneLit = condKids[condKids.length - 1]
+  if (lenOperand === undefined || lenOperand.kind !== "PropertyAccessExpression") return undefined
+  const lenKids = kids(lenOperand)
+  if (lenKids[lenKids.length - 1]?.text !== "length") return undefined
+  const arrNode = lenKids[0]
+  if (arrNode === undefined || arrNode.kind !== "Identifier") return undefined
+  if (oneLit === undefined || oneLit.kind !== "NumericLiteral" || oneLit.text !== "1") return undefined
+  if (thenNode.kind !== "ElementAccessExpression") return undefined
+  const thenKids = kids(thenNode)
+  const idxReceiver = thenKids[0]
+  const idxExpr = thenKids[thenKids.length - 1]
+  if (idxReceiver === undefined || idxReceiver.kind !== "Identifier" || idxReceiver.text !== arrNode.text) return undefined
+  if (idxExpr === undefined || idxExpr.kind !== "NumericLiteral" || idxExpr.text !== "0") return undefined
+  return expr(arrNode, ctx)
+}
+
 function fail(ctx: Ctx, node: JNode, code: string, message: string): never {
   const { line, column } = lineColOf(ctx.file, node.pos)
   throw new ExtractError(code, line, column, message)
@@ -2015,6 +2043,13 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
     }
     case "ConditionalExpression": {
       const meaningful = kids(node).filter((c) => !c.kind.endsWith("Token"))
+      // SUB-R-204 (CCR-EL-088): `arr.length === 1 ? arr[0] : fallback` — the
+      // WHOLE ternary, checked before the generic fallback below since
+      // neither `arr.length === 1` nor `arr[0]` is meaningful alone (the
+      // same "combo, not either half" posture the length/every idiom
+      // above already takes).
+      const sole = soleOrCheck(meaningful[0], meaningful[1], ctx)
+      if (sole !== undefined) return { k: "soleOr", list: sole, fallback: expr(meaningful[2], ctx) }
       return { k: "ternary", cond: expr(meaningful[0], ctx), then: expr(meaningful[1], ctx), else: expr(meaningful[2], ctx) }
     }
     case "TemplateExpression": {
