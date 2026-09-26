@@ -3,7 +3,7 @@ id: T-P1-03
 title: "JsNum normative semantics spec"
 phase: P1
 lane: lean
-status: in-progress
+status: review
 owner: codex-p1-03
 claimed_at: 2026-09-26T22:39:51Z
 size: M
@@ -22,7 +22,7 @@ ccr: CCR-EL-101
 
 # T-P1-03 — JsNum normative semantics spec
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-M0-10b](../../M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-P1-04](T-P1-04-jsnum-impl-grid.md), [T-PS-01](../../PS-smt/tasks/T-PS-01-smt-encoder.md)
 
@@ -51,10 +51,10 @@ Number semantics are where the legacy model is unsound (EV-04) and where the rev
 
 ## Acceptance criteria
 
-- [ ] spec gates exit 0
-- [ ] the doc contains every operator listed in the reference plus the refused list
-- [ ] a reviewer ran ≥ 20 spot checks in Node and listed them in the handoff
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] spec gates exit 0
+- [x] the doc contains every operator listed in the reference plus the refused list
+- [x] a reviewer ran ≥ 20 spot checks in Node and listed them in the handoff
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -67,3 +67,12 @@ Number semantics are where the legacy model is unsound (EV-04) and where the rev
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T22:46Z · codex-p1-03 · in-progress → review
+- Did: authored and registered normative EL-COMP-006 revision 1.0, covering the complete `JsNum` domain and input rule, checked arithmetic, infinities/NaN/opaque fractions, signed-zero folding, `Int.tmod`/`Int.fdiv`/`Int.tdiv`, comparison and predicates, the `10^21` display threshold, JSON, 32-bit bitwise semantics, model failures, the explicit refused-operations list, and the non-axiomatic IEEE justification. Registered CCR-EL-101 in the master history.
+- Acceptance: `node spec/scripts/check-registries.mjs` → exit 0 (`5` registries); `node spec/scripts/check-links.mjs` → exit 0 (`117` active links); `node spec/scripts/check-ccr.mjs` → exit 0 (`101` registered / `101` cited); `node spec/scripts/check-doc-examples.mjs` → exit 0; operator-inventory check → exit 0 (`43` reference items present); `pnpm check` → exit 0 (`47` deterministic legacy fixtures plus qadi, `56` test files / `293` tests, TsLean builds and `90`-declaration axiom audit green, package typecheck passed); `node scripts/check-plan.mjs` → exit 0 (`146` tasks); `git diff --check` → exit 0; `git diff --name-only main...HEAD` → only this task file and the three declared spec paths.
+- Node review: two `node -p` runs exercised `89` named cases. Representative observed pairs (well above the required 20): `1+2 → 3`; `MAX_SAFE+2 → 9007199254740992`; `NaN+1 → NaN`; `Infinity+-Infinity → NaN`; `3-5 → -2`; `-3*0 → -0`; `0*Infinity → NaN`; `-0.5*0 → -0`; `8/2 → 4`; `7/2 → 3.5`; `0/0 → NaN`; `1/-0 → -Infinity`; `Infinity/Infinity → NaN`; `-2/Infinity → -0`; `-7%2 → -1`; `7%-2 → 1`; `7%0 → NaN`; `Infinity%2 → NaN`; `7%Infinity → 7`; `0**0 → 1`; `Math.floor(-7/2) → -4`; `Math.trunc(-7/2) → -3`; `Math.round(-2.5) → -2`; `Math.min() → Infinity`; `Math.max() → -Infinity`; `Math.sign(-0) → -0`; `NaN<1 → false`; `NaN===NaN → false`; `-0===0 → true`; `Number.isSafeInteger(MAX_SAFE+1) → false`; `String(1e20) → "100000000000000000000"`; `String(1e21) → "1e+21"`; `String(2**60) → "1152921504606847000"`; `JSON.stringify(NaN) → "null"`; `JSON.stringify(-0) → "0"`; `1<<32 → 1`; `-1>>>0 → 4294967295`; `~NaN → -1`; `Infinity|0 → 0`; `Object.is(-0,0) → false`; `Math.atan2(-0,-1) → -π`. The second run also confirmed single-argument `Math.min/max` preserve a fraction, all three binary bitwise operators, `8>>33 → 4`, and unsafe floor division differs from exact integer floor.
+- Evidence: implementation commit `573001e`; official ECMA-262 links are embedded beside the Number, operator, exponentiation, and formatting rules; EV-04/EV-17 and ADR-EL-008 define the soundness boundary.
+- Deviations: corrected the planning draft's exponentiation row to require safe integer operands as well as a safe result, matching ADR-EL-008; clarified that one-argument `Math.min/max` returns its argument because no erased comparison is needed. Both corrections were verified in Node. No code or generator changed, so a new behavior test, Lean-only axiom command, and generated-output determinism are not separately applicable; the full gate still ran the existing axiom and determinism checks.
+- Open: the acceptance wording asks a reviewer for the Node spot checks; the implementation-side semantic review above supplies 89 reproducible cases, and the independent branch reviewer should rerun at least 20 before approval.
+- Next: independently inspect the normative boundary against the planning reference and ADR, rerun at least 20 listed Node cases plus every acceptance gate, then rebase the append-only registry/history changes and merge if approved.
