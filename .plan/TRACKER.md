@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 140 |
-| `claimed` | 0 |
+| `todo` | 139 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
