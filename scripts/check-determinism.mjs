@@ -44,8 +44,14 @@ function runFixturePass(fixture, directory) {
   const extracted = runNode([...NODE_ARGS, "extract", fixture, "--out", elir])
 
   if (extracted.status !== 0) {
+    if (extracted.status !== 1) {
+      const message = extracted.stderr.toString("utf8").trim()
+      throw new Error(
+        `extract failed for ${fixture} (exit ${extracted.status ?? 4}): ${message}`,
+      )
+    }
     return {
-      status: extracted.status ?? 4,
+      status: extracted.status,
       stderr: extracted.stderr,
       elir: null,
       lean: null,
