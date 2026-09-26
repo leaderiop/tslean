@@ -3,7 +3,7 @@ id: T-P0-01
 title: "TSIR v0 schema package and normative spec"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: codex-root
 claimed_at: 2026-09-26T08:08:29Z
 size: L
@@ -24,7 +24,7 @@ ccr: CCR-EL-095
 
 # T-P0-01 — TSIR v0 schema package and normative spec
 
-> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** L · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-M0-11](../../M0-stabilize/tasks/T-M0-11-workspace-skeleton.md), [T-M0-10a](../../M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-P4-01](../../P4-drt/tasks/T-P4-01-value-encoding.md)
 
@@ -88,3 +88,11 @@ TSIR is the contract between the front-end and every consumer: translator, DRT, 
 - Deviations: task-status/handoff edits add this task file to the declared implementation paths as required by PROTOCOL §§6–7; no product-scope deviation.
 - Open: none.
 - Next: independent reviewer re-runs the acceptance commands and checks the contract against the TSIR outline; T-P0-02 can consume the exported schema and ids after merge.
+
+### 2026-09-26T08:25Z · review-p0-01 · review → in-progress
+- Decision: changes requested. The recursive node families, separate `t:`/`v:` id prefixes, program-level dependency versions, version-free origins, canonical/hash behavior, exhaustive sample/spec inventory, normative version policy, registry, CCR-EL-095, and declared scope otherwise match the task.
+- Acceptance rerun under Node 22.22.0: `pnpm vitest run packages/tsir` → 2 files / 7 tests passed; `pnpm typecheck:packages` → exit 0; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → 5 registries / 104 links / 95 CCRs passed; `node scripts/check-plan.mjs` → 146 tasks valid; `pnpm check` → 53 files / 261 tests passed; two generator runs retained SHA-256 `7e3de1567d3907be0c6371cced94db9e850e5b85d1aed8afbaa1c612ec11234c`.
+- Finding:
+  - [ ] Enforce the `<relpath>` segment of `TypeId` and `DeclId`. The current regexes accept `t:/abs.ts#X`, `t:../src/x.ts#X`, `v:/abs.ts#f`, and `v:../src/x.ts#f`, contradicting the deliverables and EL-COMP-005 §1–2. Reuse the `RelPath` rules (non-empty, repository-relative, `/` separators, no `..` segment or drive prefix) and add negative decoder tests covering absolute, traversal, backslash, and drive-prefixed embedded paths for both id spaces.
+- Evidence: direct `Schema.decodeUnknownSync(TypeId/DeclId)` probes returned all four invalid ids unchanged.
+- Open: the finding above blocks approval. / Next: fix the id codecs and negative tests, rerun every acceptance command, and return the task to `review`.
