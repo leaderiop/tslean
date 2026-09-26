@@ -3,7 +3,7 @@ id: T-M0-04
 title: "Fixture type-validity gate (ratcheting baseline)"
 phase: M0
 lane: legacy
-status: in-progress
+status: review
 owner: codex-root
 claimed_at: 2026-09-26T08:57:00Z
 size: M
@@ -27,7 +27,7 @@ ccr: CCR-EL-098
 
 # T-M0-04 — Fixture type-validity gate (ratcheting baseline)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** legacy · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** legacy · **Priority:** normal
 > **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md)
 > **Unblocks:** [T-M0-05](T-M0-05-fix-ill-typed-fixtures.md), [T-P0-03](../../P0-front-end/tasks/T-P0-03-project-loader.md)
 
@@ -65,12 +65,12 @@ ccr: CCR-EL-098
 
 ## Acceptance criteria
 
-- [ ] `node scripts/check-fixture-types.mjs` exits 0 on `main` with the 10-entry baseline
-- [ ] Temporarily adding `const x: number = "s"` to a copy of a fixture under `fixtures/apps/` makes the script exit 1 (describe the experiment in the handoff; revert it)
-- [ ] Removing one baseline entry makes it exit 1 (a stale-entry check, tested by the unit test)
-- [ ] `pnpm vitest run tests/check-fixture-types.test.ts` passes
-- [ ] `node spec/scripts/check-ccr.mjs && node spec/scripts/check-links.mjs` exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/check-fixture-types.mjs` exits 0 on `main` with the 10-entry baseline
+- [x] Temporarily adding `const x: number = "s"` to a copy of a fixture under `fixtures/apps/` makes the script exit 1 (describe the experiment in the handoff; revert it)
+- [x] Removing one baseline entry makes it exit 1 (a stale-entry check, tested by the unit test)
+- [x] `pnpm vitest run tests/check-fixture-types.test.ts` passes
+- [x] `node spec/scripts/check-ccr.mjs && node spec/scripts/check-links.mjs` exit 0
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -86,3 +86,11 @@ ccr: CCR-EL-098
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T09:01Z · codex-root · in-progress → review
+- Did: added the strict NodeNext fixture tsconfig, the 10-pair shrinking baseline covering EV-05's 12 diagnostics in 10 files, a deterministic parser/ratchet CLI, static check-step 12, five focused parser/ratchet tests, DoD gate 14, and CCR-EL-098 documentation. `--report` emits counts only; diagnostics outside `fixtures/apps/` are configuration failures.
+- Acceptance: `node scripts/check-fixture-types.mjs` → exit 0, 12 diagnostics / 10 files / 10 matching pairs; `node scripts/check-fixture-types.mjs --report` → 12 diagnostics, 10 pairs, 0 new/stale/outside; temporary `fixtures/apps/__type-gate-probe.ts` with `const __fixtureTypeGateProbe: number = "s"` → exit 1 with TS2322, then removed; focused Vitest → 1 file / 5 tests including new-error, stale-entry and outside-path failures; registries → 5 OK; links → 116 OK; CCR → 98 registered / 98 cited; plan → 146 tasks valid; Node 22.22.0 `pnpm check` → exit 0, 55 files / 286 tests and package typecheck passed.
+- Evidence: implementation commit `5fb5001`; `fixtures/type-baseline.json`; the mutation output identified `fixtures/apps/__type-gate-probe.ts:35:7 TS2322` and the clean rerun restored 12 diagnostics in 10 files.
+- Deviations: the gate is registered through the append-only `12-fixture-types.mjs` extension point delivered by T-M0-13, rather than editing `scripts/run-check.mjs`; this follows this task's updated instruction 5 and keeps the fixed runner unchanged.
+- Open: none. No Lean or generated outputs changed; repeated gate/report runs were deterministic and the diff is confined to declared paths plus this task file.
+- Next: an independent reviewer should rerun every command and both failure experiments from a fresh worktree, inspect parser/ratchet behavior, then merge or request changes.
