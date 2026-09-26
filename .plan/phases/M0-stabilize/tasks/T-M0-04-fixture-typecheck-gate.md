@@ -3,7 +3,7 @@ id: T-M0-04
 title: "Fixture type-validity gate (ratcheting baseline)"
 phase: M0
 lane: legacy
-status: in-progress
+status: review
 owner: codex-root
 claimed_at: 2026-09-26T08:57:00Z
 size: M
@@ -27,7 +27,7 @@ ccr: CCR-EL-098
 
 # T-M0-04 — Fixture type-validity gate (ratcheting baseline)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** legacy · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** legacy · **Priority:** normal
 > **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md)
 > **Unblocks:** [T-M0-05](T-M0-05-fix-ill-typed-fixtures.md), [T-P0-03](../../P0-front-end/tasks/T-P0-03-project-loader.md)
 
@@ -100,3 +100,11 @@ ccr: CCR-EL-098
 - Acceptance: pinned Node 22.22.0 clean gate → 12 diagnostics / 10 files / exact 10-pair baseline; raw `tsc` → TS2322 ×10, TS2345 ×1, TS7053 ×1; focused Vitest → 1 file / 5 tests; registries → 5 OK; CCR → 98 registered / 98 cited; links → 116 OK; plan → 146 tasks valid; temporary copied-fixture TS2322 probe → exit 1 and cleanup; temporary extra stale baseline pair → exit 1 and cleanup; real `run-check.mjs` probe stopped at check-step 12 before the fixed legacy chain; full `pnpm check` → exit 0, 55 files / 286 tests, package typecheck passed.
 - Finding: [ ] Reject an unsuccessful `tsc` invocation when its diagnostics are not matched by the located-line parser, and cover this with a regression test. Reproduction: temporarily remove `fixtures/tsconfig.json`, replace the baseline with `[]`, then run `node scripts/check-fixture-types.mjs`; TypeScript emits unlocated `error TS5058`, `parseTscOutput` returns `[]`, and the gate prints `0 diagnostics in 0 files; baseline matches` with exit 0. T-M0-05 is designed to empty the baseline, so a missing/unreadable config or another unlocated compiler failure would then make `pnpm check` false-green. Preserve the current expected nonzero `tsc` status for baselined fixture diagnostics while explicitly failing unparsed compiler/configuration failures.
 - Open: one blocking false-green above. No implementation files were changed by the reviewer; all temporary mutations were restored, including the generated extraction dashboard.
+
+### 2026-09-26T11:09Z · codex-root · in-progress → review
+- Did: fixed the reviewer's false-green by classifying unlocated `error TSNNNN:` lines as compiler failures and failing any nonzero compiler result with neither located nor unlocated parseable diagnostics. Added a regression that feeds the exact TS5058 missing-config shape with an empty baseline and requires a failed assessment.
+- Acceptance: focused Vitest → 1 file / 6 tests passed; normal `--report` → 12 diagnostics, 10 pairs, 0 new/stale/outside/compiler failures; the reviewer's exact temporary missing-`fixtures/tsconfig.json` plus empty-baseline experiment → TS5058 printed and exit 1, with both files restored; Node 22.22.0 `pnpm check` → exit 0, 55 files / 287 tests and package typecheck passed.
+- Evidence: fix commit `de16dc6`; `assessFixtureTypeCheck` returns `passed: false` for the TS5058 regression and for silent nonzero compiler exits.
+- Deviations: none.
+- Open: none; generated dashboard restored and worktree clean apart from this handoff.
+- Next: the independent reviewer should recheck the fail-closed fix and approve or request further changes.
