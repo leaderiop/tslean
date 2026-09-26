@@ -1,5 +1,5 @@
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { format, refuse } from "../src/diagnostics.ts"
@@ -34,8 +34,9 @@ describe("front-end diagnostics", () => {
     const repoRoot = mkdtempSync("/tmp/tsl-front-")
     tempDirectories.push(repoRoot)
     const source = "// em—dash → 😀\n  /* em—dash → 😀 */ const target = 1\n"
-    const sourcePath = `${repoRoot}/input.ts`
+    const sourcePath = `${repoRoot}/src/input.ts`
     const configPath = `${repoRoot}/tsconfig.json`
+    mkdirSync(`${repoRoot}/src`)
     writeFileSync(sourcePath, source, "utf8")
     writeFileSync(configPath, JSON.stringify({ compilerOptions: { strict: true }, files: [sourcePath] }), "utf8")
 
@@ -52,7 +53,7 @@ describe("front-end diagnostics", () => {
       const lineStart = source.lastIndexOf("\n", expectedStart) + 1
 
       expect(span).toEqual({
-        file: "input.ts",
+        file: "src/input.ts",
         start: expectedStart,
         end: expectedStart + "target".length,
         line: 2,
@@ -62,9 +63,9 @@ describe("front-end diagnostics", () => {
       expect(target.pos).toBeLessThan(span.start)
       expect(skipTrivia(source, target.pos)).toBe(span.start)
 
-      const diagnostic = refuse("TSL-E004", target, sf, "target is not included")
+      const diagnostic = refuse("TSL-E004", target, sf, "target is not included", repoRoot)
       expect(format(diagnostic)).toBe(
-        "input.ts:2:28: TSL-E004 File outside the project: target is not included",
+        "src/input.ts:2:28: TSL-E004 File outside the project: target is not included",
       )
     } finally {
       api.close()

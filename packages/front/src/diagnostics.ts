@@ -28,19 +28,13 @@ export const CODES = {
 
 export type DiagnosticCode = keyof typeof CODES
 
-function containingDirectory(fileName: string): string {
-  const file = fileName.replaceAll("\\", "/")
-  const separator = file.lastIndexOf("/")
-  return separator === -1 ? "." : file.slice(0, separator)
-}
-
 /** Build an error-category refusal using the centrally registered code text. */
 export function refuse(
   code: DiagnosticCode,
   node: Node,
   sf: SourceFile,
   detail: string,
-  repoRoot: string = containingDirectory(sf.fileName),
+  repoRoot: string,
 ): Diagnostic {
   const registered = CODES[code]
   return {
