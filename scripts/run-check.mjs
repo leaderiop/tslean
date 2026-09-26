@@ -29,6 +29,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 
 const HOME = process.env.HOME ?? ""
 const LAKE = path.join(HOME, ".elan/bin/lake")
@@ -130,6 +131,55 @@ function discoverTail() {
 }
 
 // ---------------------------------------------------------------------------
+// CHECK_STEPS — append-only extension modules
+// ---------------------------------------------------------------------------
+
+const CHECK_STEPS_DIR = path.join("scripts", "check-steps")
+const CHECK_STEP_NAME = /^(\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.mjs$/
+const CHECK_STEP_BANDS = [
+  [10, 19],
+  [40, 49],
+  [50, 59],
+  [60, 69],
+  [70, 79],
+  [80, 89],
+  [90, 99],
+]
+
+async function discoverCheckSteps() {
+  const moduleNames = readdirSync(CHECK_STEPS_DIR)
+    .filter((name) => name.endsWith(".mjs"))
+    .sort()
+
+  const steps = []
+  for (const file of moduleNames) {
+    const match = CHECK_STEP_NAME.exec(file)
+    if (match === null) {
+      throw new Error(`check-steps: invalid module name ${file}; expected NN-<slug>.mjs`)
+    }
+    const number = Number(match[1])
+    if (!CHECK_STEP_BANDS.some(([first, last]) => number >= first && number <= last)) {
+      throw new Error(`check-steps: ${file} is outside the documented numeric bands`)
+    }
+
+    const modulePath = path.resolve(CHECK_STEPS_DIR, file)
+    const step = await import(pathToFileURL(modulePath).href)
+    if (typeof step.title !== "string" || step.title.length === 0 || typeof step.run !== "function") {
+      throw new Error(`check-steps: ${file} must export a non-empty title and a run() function`)
+    }
+
+    steps.push({ file, number, title: step.title, run: step.run })
+  }
+  return steps
+}
+
+async function runCheckStep(step) {
+  console.log(`> check-step ${step.file}: ${step.title}`)
+  const status = await step.run()
+  if (typeof status === "number" && status !== 0) process.exit(status)
+}
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
@@ -165,7 +215,12 @@ function runStep(step) {
   }
 }
 
+const checkSteps = await discoverCheckSteps()
+console.log(`check-steps: ${checkSteps.length} modules`)
+
+for (const step of checkSteps.filter((step) => step.number >= 10 && step.number <= 19)) await runCheckStep(step)
 for (const file of STATIC_PRE) run("node", [file])
 for (const step of EARLY_STEPS) runStep(step)
 for (const step of discoverTail()) runStep(step)
 run("pnpm", ["vitest", "run"])
+for (const step of checkSteps.filter((step) => step.number < 10 || step.number > 19)) await runCheckStep(step)
