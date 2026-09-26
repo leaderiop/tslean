@@ -3,7 +3,7 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: codex-root
 claimed_at: 2026-09-26T08:36:10Z
 size: S
@@ -26,7 +26,7 @@ ccr: CCR-EL-097
 
 # T-P0-02 — Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-01](T-P0-01-tsir-schema.md)
 > **Unblocks:** [T-P0-03](T-P0-03-project-loader.md)
 
@@ -82,3 +82,11 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 - Deviations: none.
 - Open: none. No Lean files or generators changed, so the Lean-axiom and generator byte-identity checks are not applicable; the full gate still revalidated the existing Lean and deterministic report checks.
 - Next: an independent reviewer should verify that `tsapi.ts` remains the only `typescript/unstable/*` import site, inspect the path containment and first-token semantics, rerun the focused test plus the Node 22.22.0 full gate, and then merge under the main lock if satisfied.
+
+### 2026-09-26T08:51Z · codex-review-root · review → in-progress
+- Did: independently inspected the complete diff from a fresh detached worktree and reran the focused diagnostics test, all specification gates, plan lint, the unstable-TypeScript-import boundary check, and the full Node 22.22.0 repository gate.
+- Acceptance: focused Vitest → 1 file / 1 test passed; registries → 5 OK; links → 116 OK; CCR → 97 registered / 97 cited; plan → 146 tasks valid; full `pnpm check` → 54 files / 281 tests and package typecheck passed; `typescript/unstable/*` imports occur only in `packages/front/src/tsapi.ts`.
+- Evidence: `refuse(code, node, sf, detail)` defaults `repoRoot` to `containingDirectory(sf.fileName)`, so an absolute source `/repo/src/input.ts` produces `input.ts` instead of the required repository-relative `src/input.ts`.
+- Deviations: none.
+- Open: [ ] require or otherwise propagate the actual repository root into `refuse`; [ ] extend the real TS 7 temp-project regression to place the source below a nested directory and assert the preserved `src/input.ts` path; [ ] rerun focused, specification, plan and full Node 22.22.0 gates.
+- Next: return the corrected branch to review; the reviewer will recheck the focused fix and full gate before approval.
