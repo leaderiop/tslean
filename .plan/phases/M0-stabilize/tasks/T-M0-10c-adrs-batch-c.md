@@ -80,3 +80,11 @@ They complete the normative record so every P2–P7 task can cite a decision ins
 - Deviations: none; the append-only rebase retained CCR-EL-095 as revision 1.100 and placed CCR-EL-096 at revision 1.101.
 - Open: none.
 - Next: an independent reviewer must rerun every acceptance command and the full Node 22.22.0 gate, verify the exact realm assumptions and claim-level table, then merge or request changes.
+
+### 2026-09-26T08:43Z · codex-root · review → approved
+- Did: independently reviewed all six ADRs, their index entries and CCR registration; verified ADR-EL-012's realm assumptions, ADR-EL-015's five claim levels and ADR-EL-017's exact conditional status against the source documents.
+- Acceptance: fresh and post-rebase Node 22.22.0 `pnpm check` runs both exited 0 with 53 test files / 280 tests and package typecheck passing; registries reported 5 valid registries, links reported 116 active links, CCR reported 96 registered / 96 cited, plan lint reported 146 valid tasks, and `git diff --check main...HEAD` exited 0.
+- Evidence: implementation head `7872654`; clean task scope containing the six ADRs, decision index, specification changelog and task handoff only.
+- Deviations: none.
+- Open: none.
+- Next: merge the approved branch under the main lock, mark T-M0-10c done and regenerate the tracker.
