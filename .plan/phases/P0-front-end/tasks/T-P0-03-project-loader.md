@@ -97,3 +97,10 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 - Evidence: implementation commit `5222ed9`; fixture loader test observed the current 12 diagnostics in 10 files and matched every unique file/TS-code pair in `fixtures/type-baseline.json`; normal and exceptional lifecycle tests each observed exactly one `API.close()` call.
 - Deviations: added `spec/README.md` to `touches` because PROTOCOL §8 requires every normative spec change to register its reserved CCR there; the file is append-only and may need conflict-preserving renumbering during review rebase.
 - Open: none. Generated dashboard and untracked Lean build outputs were restored/removed after the full gate. Next: an independent reviewer should rebase, preserve concurrent append-only spec history, rerun every acceptance command, and review the callback lifetime boundary before approval.
+
+### 2026-09-26T16:09Z · codex-review-p0-03 · review → approved
+- Did: independently reviewed the callback-scoped API boundary, diagnostic category partitioning, located refusals, strict/recommended-option handling, source-file filtering, timings, normative diagnostic contract, and all six focused tests. `program`/`checker` work occurs while the API is live; `withApi` closes exactly once in `finally` after both normal return and callback throw.
+- Acceptance: `pnpm vitest run packages/front/test/project.test.ts` → 1 file / 6 tests passed; unstable-import grep → every match is in `packages/front/src/tsapi.ts`; qadi core probe → 42 source files, 0 errors, 0 advisory; registry/link/CCR gates → 5 registries, 116 links, 100 registered/cited; `node scripts/check-plan.mjs` → 146 tasks valid; `git diff --check` → exit 0; `pnpm check` → exit 0 (47 deterministic fixtures plus qadi, 56 test files / 293 tests, TsLean builds and 4-file/90-declaration axiom audit clean, package typecheck passed).
+- Scope: the diff contains exactly this task file and its five declared implementation/spec paths. CCR-EL-100 remains unique after rebase; append-only spec history required no renumbering.
+- Findings: none.
+- Open: none. Approved for final full-gate rerun and fast-forward merge.
