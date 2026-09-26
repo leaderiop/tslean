@@ -87,3 +87,11 @@ Six ADRs (001 idiom freeze, 002 workspace layout, 003 TS 7 checker front-end, 00
 - Deviations: none.
 - Open: T-M0-13 reserved CCR-EL-091 and concurrently appends to `spec/README.md`. On rebase, retain both Change History entries and bump the master revision/date once for the combined head, per PROTOCOL §8.
 - Next: a different agent must re-run every acceptance command and `pnpm check`, inspect each ADR against T-5/CC-P3, rebase onto `main`, and resolve the append-only Change History as described above.
+
+### 2026-09-26T07:22Z · codex-r · review → approved
+- Did: independently reviewed the complete branch diff and all six ADRs against the catalogue, template T-5, and CC-P3. Confirmed exact decision-sentence titles, contiguous ADR-EL-001 through ADR-EL-006 registration, `Proposed` status, CCR-EL-092 citations, required context/decision/alternatives/consequences sections, and three reasoned alternatives per ADR. Confirmed scope is limited to the declared ADR batch, decision index, master change history, and task record; no Proposed ADR is used as evidence of shipped behavior.
+- Acceptance: fresh review worktree: `node spec/scripts/check-registries.mjs` → exit 0 (`5 registries OK`); `node spec/scripts/check-links.mjs` → exit 0 (`96 active links OK`); `node spec/scripts/check-ccr.mjs` → exit 0 (`91 registered, 91 cited`); explicit structural checks across all six ADRs → exit 0; `git diff --check main...HEAD` → exit 0; `pnpm check` → exit 0 (45 test files, 244 tests passed).
+- Evidence: reviewed implementation commit `c3ea391c08dae71cca43f78d9f26cddf464ef5e8`; six exact-title `Proposed` entries in `spec/decisions/index.yaml`; CCR-EL-092 in every ADR header and `spec/README.md`.
+- Deviations: none.
+- Open: rebase must retain concurrent CCR-EL-091 and CCR-EL-092 append-only history entries, with the master revision/date advanced once for the combined head.
+- Next: rebase onto current `main`, resolve the concurrent master-history append, rerun all acceptance checks and `pnpm check`, then fast-forward merge under the main mutex and close the task/tracker records.
