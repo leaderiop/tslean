@@ -1,3 +1,5 @@
+import TsLean.Result
+
 /-!
 The root module for the TsLean foundational library.
 

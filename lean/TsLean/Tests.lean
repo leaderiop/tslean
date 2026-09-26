@@ -1,3 +1,5 @@
+import TsLean.Tests.Result
+
 /-!
 Import-only aggregator for TsLean test modules.
 
