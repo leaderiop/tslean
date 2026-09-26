@@ -3,7 +3,7 @@ id: T-M0-10a
 title: "Author ADR-EL-001…006 (Proposed)"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-b
 claimed_at: 2026-09-26T09:13:28+02:00
 size: M
@@ -27,7 +27,7 @@ ccr: CCR-EL-092
 
 # T-M0-10a — Author ADR-EL-001…006 (Proposed)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-10b](T-M0-10b-adrs-batch-b.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-P0-01](../../P0-front-end/tasks/T-P0-01-tsir-schema.md)
 
@@ -61,11 +61,11 @@ Six ADRs (001 idiom freeze, 002 workspace layout, 003 TS 7 checker front-end, 00
 
 ## Acceptance criteria
 
-- [ ] `node spec/scripts/check-registries.mjs` exits 0
-- [ ] `node spec/scripts/check-links.mjs` exits 0
-- [ ] `node spec/scripts/check-ccr.mjs` exits 0
-- [ ] every new ADR has `Status: Proposed` and at least two alternatives
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node spec/scripts/check-registries.mjs` exits 0
+- [x] `node spec/scripts/check-links.mjs` exits 0
+- [x] `node spec/scripts/check-ccr.mjs` exits 0
+- [x] every new ADR has `Status: Proposed` and at least two alternatives
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -79,3 +79,11 @@ Six ADRs (001 idiom freeze, 002 workspace layout, 003 TS 7 checker front-end, 00
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:18Z · codex-b · in-progress → review
+- Did: authored ADR-EL-001 through ADR-EL-006 as Proposed using the catalogue's exact decision sentences; each records evidence-backed context, a concrete decision, three rejected alternatives, and positive/negative/trade-off consequences. Added six contiguous `spec/decisions/index.yaml` entries and CCR-EL-092 to the master Change History, with a citation in every ADR header.
+- Acceptance: `node spec/scripts/check-registries.mjs` → exit 0 (`5 registries OK`); `node spec/scripts/check-links.mjs` → exit 0 (`96 active links OK`); `node spec/scripts/check-ccr.mjs` → exit 0 (`91 registered, 91 cited`); structural shell/Node check over `spec/decisions/00[1-6]-*.md` and `index.yaml` → exit 0 (six contiguous ADR IDs, all `Status: Proposed`, all cite CCR-EL-092, each has 3 alternatives); `pnpm check` → exit 0 (45 test files, 244 tests passed); `git diff --name-only main...HEAD` → only the six declared ADR files, `spec/decisions/index.yaml`, `spec/README.md`, and this task file. `node scripts/check-plan.mjs` is not applicable because T-M0-12 remains `todo` and the script does not exist. No Lean or generated code changed, so the Lean-axiom and generator-determinism clauses are not applicable; Proposed ADRs add no user-visible behavior requiring a regression test.
+- Evidence: implementation commit `c3ea391c08dae71cca43f78d9f26cddf464ef5e8`; CCR-EL-092 in `spec/README.md`; ADR source links resolve to the plan and research evidence.
+- Deviations: none.
+- Open: T-M0-13 reserved CCR-EL-091 and concurrently appends to `spec/README.md`. On rebase, retain both Change History entries and bump the master revision/date once for the combined head, per PROTOCOL §8.
+- Next: a different agent must re-run every acceptance command and `pnpm check`, inspect each ADR against T-5/CC-P3, rebase onto `main`, and resolve the append-only Change History as described above.
