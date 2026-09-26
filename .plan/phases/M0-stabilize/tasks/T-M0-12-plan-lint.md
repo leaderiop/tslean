@@ -3,9 +3,9 @@ id: T-M0-12
 title: "Plan lint and tracker generator"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-b
+claimed_at: 2026-09-26T09:32:19+02:00
 size: M
 priority: normal
 depends_on: [T-M0-01, T-M0-13]
@@ -22,7 +22,7 @@ evidence: []
 
 # T-M0-12 — Plan lint and tracker generator
 
-> **Status:** `todo` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md), [T-M0-13](T-M0-13-check-steps.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md)
 
