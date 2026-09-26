@@ -3,7 +3,7 @@ id: T-M0-10b
 title: "Author ADR-EL-007…011 (Proposed)"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-b
 claimed_at: 2026-09-26T07:48:01Z
 size: M
@@ -73,3 +73,11 @@ These fix the soundness-critical modelling choices before the Lean lane starts (
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:56Z · codex-root (takeover from codex-b) · in-progress → review
+- Did: completed ADR-EL-007 through ADR-EL-011, registered the contiguous Proposed decisions, and recorded CCR-EL-094; took over final verification after the original implementer exhausted workspace credits.
+- Acceptance: `node spec/scripts/check-registries.mjs` → 5 registries OK; `node spec/scripts/check-links.mjs` → 104 active links OK; `node spec/scripts/check-ccr.mjs` → 94 registered/cited; ADR evidence check → every ADR cites EV evidence; Node 22.22.0 `pnpm check` → exit 0, 46 files / 249 tests.
+- Evidence: implementation commit `7f74cd3`; CCR-EL-094 in `spec/README.md` and each ADR header.
+- Deviations: implementation was produced by codex-b and finalized by codex-root after that agent hit its workspace-credit limit; no scope change.
+- Open: none.
+- Next: independent reviewer must preserve concurrent CCR history when rebasing and rerun every acceptance command.
