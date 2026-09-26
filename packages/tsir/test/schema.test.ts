@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs"
+import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
+  DeclId,
+  TypeId,
   TsirProgram,
   contentHash,
   decodeTsirProgram,
@@ -60,6 +63,15 @@ function collectSchemaK(ast: AstNode, result = new Set<string>(), seen = new Wea
 
 const schemaK = collectSchemaK(TsirProgram.ast)
 
+const invalidEmbeddedPaths = [
+  "/abs.ts",
+  "../src/x.ts",
+  "src/../x.ts",
+  "src\\x.ts",
+  "C:/src/x.ts",
+  "c:/src/x.ts",
+] as const
+
 describe("TSIR v0 schema", () => {
   it("round-trips an exhaustive sample through decode and encode", () => {
     const decoded = decodeTsirProgram(sampleUnknown)
@@ -77,6 +89,30 @@ describe("TSIR v0 schema", () => {
 
   it("covers every schema k literal in the committed sample", () => {
     expect([...collectK(sampleUnknown)].sort()).toEqual([...schemaK].sort())
+  })
+
+  it.each(invalidEmbeddedPaths)("rejects non-relative TypeId path %s", (path) => {
+    expect(() => Schema.decodeUnknownSync(TypeId)(`t:${path}#X`)).toThrow()
+  })
+
+  it.each(invalidEmbeddedPaths)("rejects non-relative DeclId path %s", (path) => {
+    expect(() => Schema.decodeUnknownSync(DeclId)(`v:${path}#f`)).toThrow()
+  })
+
+  it.each([
+    [TypeId, "t:#X"],
+    [TypeId, "t:src/x.ts#"],
+    [TypeId, "t:src/x.ts#X#extra"],
+    [DeclId, "v:#f"],
+    [DeclId, "v:src/x.ts#"],
+    [DeclId, "v:src/x.ts#f#extra"],
+  ] as const)("rejects malformed path id %s", (schema, candidate) => {
+    expect(() => Schema.decodeUnknownSync(schema)(candidate)).toThrow()
+  })
+
+  it("accepts nested repository-relative paths in both id spaces", () => {
+    expect(Schema.decodeUnknownSync(TypeId)("t:packages/front/src/file.ts#Thing")).toBe("t:packages/front/src/file.ts#Thing")
+    expect(Schema.decodeUnknownSync(DeclId)("v:packages/front/src/file.ts#thing")).toBe("v:packages/front/src/file.ts#thing")
   })
 })
 

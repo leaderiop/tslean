@@ -13,12 +13,25 @@ export type LibModelId = `lib:${string}` | `pkg:${string}`
 const declaredString = <A extends string>(is: (value: string) => boolean, title: string): Schema.Codec<A> =>
   Schema.declare<A>((value): value is A => typeof value === "string" && is(value), { title })
 
+const isRelPath = (value: string): boolean =>
+  value.length > 0 &&
+  !value.startsWith("/") &&
+  !value.includes("\\") &&
+  !/^[A-Za-z]:/.test(value) &&
+  !value.split("/").includes("..")
+
 export const RelPath: Schema.Codec<RelPath> = declaredString(
-  (value) => value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/^[A-Za-z]:/.test(value) && !value.split("/").includes(".."),
+  isRelPath,
   "repository-relative path",
 )
-export const TypeId: Schema.Codec<TypeId> = declaredString((value) => /^t:.+#[^#]+$/.test(value), "TSIR type id")
-export const DeclId: Schema.Codec<DeclId> = declaredString((value) => /^v:.+#[^#]+$/.test(value), "TSIR value declaration id")
+const isPathId = (value: string, prefix: "t:" | "v:"): boolean => {
+  if (!value.startsWith(prefix)) return false
+  const separator = value.indexOf("#", prefix.length)
+  if (separator < 0 || value.indexOf("#", separator + 1) >= 0) return false
+  return isRelPath(value.slice(prefix.length, separator)) && value.slice(separator + 1).length > 0
+}
+export const TypeId: Schema.Codec<TypeId> = declaredString((value) => isPathId(value, "t:"), "TSIR type id")
+export const DeclId: Schema.Codec<DeclId> = declaredString((value) => isPathId(value, "v:"), "TSIR value declaration id")
 export const LocalId: Schema.Codec<LocalId> = declaredString((value) => /^l:.+$/.test(value), "TSIR local id")
 export const ExternalId: Schema.Codec<ExternalId> = declaredString((value) => /^x:.+$/.test(value), "TSIR external id")
 export const AssumptionId: Schema.Codec<AssumptionId> = declaredString((value) => /^a:.+$/.test(value), "TSIR assumption id")

@@ -47,6 +47,11 @@ same source spelling:
 - `LibModelId` is `<origin-kind>:<package-or-lib>/<module>#<export>[.<member>]`,
   where the origin kind is `lib` or `pkg`.
 
+The embedded module in `TypeId` and `DeclId` obeys exactly the `RelPath` rules
+from §1: it is non-empty and repository-relative, uses `/`, contains no `..`
+segment or backslash, and has no absolute or drive prefix. The `#` separator
+occurs exactly once, and its declaration name is non-empty.
+
 An `Origin` is one of local `{ module, name }`, package
 `{ pkg, module, export }`, or ES-library `{ name }`. It deliberately contains
 no package version. <!-- k:local --> <!-- k:package --> <!-- k:lib -->
