@@ -3,9 +3,9 @@ id: T-P0-03
 title: "TS 7 API adapter and project loader with the type-validity gate"
 phase: P0
 lane: front
-status: review
-owner: codex-p0-03
-claimed_at: 2026-09-26T10:55:30Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: critical-path
 depends_on: [T-P0-02, T-M0-04]
@@ -24,7 +24,7 @@ ccr: CCR-EL-100
 
 # T-P0-03 — TS 7 API adapter and project loader with the type-validity gate
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-M0-04](../../M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md)
 > **Unblocks:** [T-P0-04](T-P0-04-origin-registry.md)
 
