@@ -3,7 +3,7 @@ id: T-M0-11
 title: "pnpm workspace skeleton for the new packages"
 phase: M0
 lane: front
-status: in-progress
+status: review
 owner: codex-a
 claimed_at: 2026-09-26T07:47:35Z
 size: M
@@ -85,3 +85,11 @@ The new pipeline is built beside the legacy one (strangler fig, ARCHITECTURE §5
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:57Z · codex-root (takeover from codex-a) · in-progress → review
+- Did: added the six-package pnpm workspace, strict include-based package typecheck, dependency boundaries, package smoke tests, and the `60-typecheck-packages` check step; took over final verification after the original implementer exhausted workspace credits.
+- Acceptance: Node 22.22.0 `pnpm typecheck:packages` → exit 0; `pnpm vitest run packages` → 6 smoke tests passed; TypeScript import boundary grep → no imports outside `packages/front`; injected `const x: number = "s"` → typecheck failed with TS2322 and was reverted; workspace import resolution → `@ts-lean/tsir` loaded; full `pnpm check` → exit 0, 52 files / 255 tests.
+- Evidence: implementation commit `c35c6b9`; check step `scripts/check-steps/60-typecheck-packages.mjs`.
+- Deviations: implementation was produced by codex-a and finalized by codex-root after that agent hit its workspace-credit limit; no scope change.
+- Open: none.
+- Next: independent reviewer must rebase current main, rerun the injected-error check and full Node 22.22.0 gate, then merge only if the package graph and scope remain exact.
