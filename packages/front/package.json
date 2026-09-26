@@ -1,0 +1,13 @@
+{
+  "name": "@ts-lean/front",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ts-lean/tsir": "workspace:*",
+    "typescript": "7.0.2"
+  }
+}

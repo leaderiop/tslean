@@ -6,7 +6,8 @@
   "packageManager": "pnpm@10.26.1",
   "scripts": {
     "check": "node scripts/run-check.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:packages": "tsc -p packages/tsconfig.json"
   },
   "devDependencies": {
     "@effect-cucumber/gherkin": "^0.10.1",

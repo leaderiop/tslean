@@ -37,6 +37,57 @@ importers:
         specifier: ^5.0.1
         version: 5.0.1(@types/node@26.6.2)(vite@8.3.0(@types/node@26.6.2))
 
+  packages/cli:
+    dependencies:
+      '@ts-lean/drt':
+        specifier: workspace:*
+        version: link:../drt
+      '@ts-lean/front':
+        specifier: workspace:*
+        version: link:../front
+      '@ts-lean/smt':
+        specifier: workspace:*
+        version: link:../smt
+      '@ts-lean/translate':
+        specifier: workspace:*
+        version: link:../translate
+      '@ts-lean/tsir':
+        specifier: workspace:*
+        version: link:../tsir
+
+  packages/drt:
+    dependencies:
+      '@ts-lean/tsir':
+        specifier: workspace:*
+        version: link:../tsir
+
+  packages/front:
+    dependencies:
+      '@ts-lean/tsir':
+        specifier: workspace:*
+        version: link:../tsir
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  packages/smt:
+    dependencies:
+      '@ts-lean/tsir':
+        specifier: workspace:*
+        version: link:../tsir
+
+  packages/translate:
+    dependencies:
+      '@ts-lean/tsir':
+        specifier: workspace:*
+        version: link:../tsir
+
+  packages/tsir:
+    dependencies:
+      effect:
+        specifier: 4.0.0-rc.117
+        version: 4.0.0-rc.117
+
 packages:
 
   '@cucumber/cucumber-expressions@20.1.0':
