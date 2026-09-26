@@ -3,9 +3,9 @@ id: T-P1-02
 title: "JsResult carrier, JsFault, ModelError"
 phase: P1
 lane: lean
-status: review
-owner: codex-p1-02
-claimed_at: 2026-09-26T11:19:51Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-P1-01]
@@ -22,7 +22,7 @@ evidence: [EV-07, EV-21, EV-22]
 
 # T-P1-02 — JsResult carrier, JsFault, ModelError
 
-> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-P1-01](T-P1-01-lake-setup.md)
 > **Unblocks:** [T-P1-04](T-P1-04-jsnum-impl-grid.md), [T-P2-01](../../P2-translator/tasks/T-P2-01-translator-skeleton.md)
 
