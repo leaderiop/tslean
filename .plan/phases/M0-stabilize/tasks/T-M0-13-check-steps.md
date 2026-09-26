@@ -3,7 +3,7 @@ id: T-M0-13
 title: "Modular check runner: auto-discovered check steps"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-a
 claimed_at: 2026-09-26T07:13:23Z
 size: M
@@ -23,7 +23,7 @@ ccr: CCR-EL-091
 
 # T-M0-13 — Modular check runner: auto-discovered check steps
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-04](T-M0-04-fixture-typecheck-gate.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-M0-12](T-M0-12-plan-lint.md), [T-P1-01](../../P1-lean-core/tasks/T-P1-01-lake-setup.md), [T-M0-15](T-M0-15-idiom-freeze-ratchet.md), [T-M0-16](T-M0-16-planned-gates.md)
 
@@ -52,9 +52,9 @@ Review B4: 12 tasks edited `scripts/run-check.mjs`, which made parallel lanes mu
 
 ## Acceptance criteria
 
-- [ ] `pnpm check` exits 0, with output identical to before plus a 'check-steps: 0 modules' line
-- [ ] a scratch module `scripts/check-steps/99-scratch.mjs` that exits 1 makes `pnpm check` fail (describe it; delete it)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0, with output identical to before plus a 'check-steps: 0 modules' line
+- [x] a scratch module `scripts/check-steps/99-scratch.mjs` that exits 1 makes `pnpm check` fail (describe it; delete it)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -67,3 +67,12 @@ Review B4: 12 tasks edited `scripts/run-check.mjs`, which made parallel lanes mu
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:22Z · codex-a · in-progress → review
+
+- Did: added strict, numerically ordered discovery for `scripts/check-steps/NN-slug.mjs`; ran static-band modules before the unchanged legacy chain and all other bands after it; documented the module contract, ordering bands, idempotence rule, and CCR-EL-091 process/spec updates.
+- Acceptance: the zero-module `pnpm check` path exits 0 and adds `check-steps: 0 modules`; a temporary `99-scratch.mjs` returning 1 ran after the legacy chain and made `pnpm check` exit 1, then was deleted; the final clean-branch `pnpm check` exits 0.
+- Evidence: implementation commit `4840f52`; final `pnpm check` passed 45 test files / 244 tests; `check-registries` reports 5 registries OK, `check-links` reports 83 active links OK, `check-ccr` reports 91 registered and 91 cited; `git diff --check` and the declared-touch scope check pass.
+- Deviations: none.
+- Open: `scripts/check-plan.mjs` is introduced by downstream task T-M0-12, so that future gate is not applicable to this task's branch.
+- Next: reviewer validates the discovery contract, ordering split, scratch failure propagation, and CCR/spec entries; implementer must not self-review or merge.
