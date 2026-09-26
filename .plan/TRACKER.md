@@ -6,9 +6,9 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 141 |
+| `todo` | 140 |
 | `claimed` | 0 |
-| `in-progress` | 0 |
+| `in-progress` | 1 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
@@ -36,7 +36,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-10b](phases/M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md) | Author ADR-EL-007…011 (Proposed) | process | M |  | T-M0-10a |  | `todo` | — |
 | [T-M0-10c](phases/M0-stabilize/tasks/T-M0-10c-adrs-batch-c.md) | Author ADR-EL-012…017 (Proposed) | process | M |  | T-M0-10b |  | `todo` | — |
 | [T-M0-11](phases/M0-stabilize/tasks/T-M0-11-workspace-skeleton.md) | pnpm workspace skeleton for the new packages | front | M | ★ | T-M0-02, T-M0-13, T-M0-10a |  | `todo` | — |
-| [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `claimed` | codex-b |
+| [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `in-progress` | codex-b |
 | [T-M0-13](phases/M0-stabilize/tasks/T-M0-13-check-steps.md) | Modular check runner: auto-discovered check steps | process | M | ★ | T-M0-01 |  | `done` | — |
 | [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `todo` | — |
 | [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `todo` | — |
