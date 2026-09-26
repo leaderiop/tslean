@@ -73,3 +73,10 @@ All TSL KPIs are measured against this baseline (KPI-GATES). qadi is a live sibl
 - Deviations: none.
 - Open: none.
 - Next: reviewer should re-run the canonical baseline assertions and `pnpm check`; T-M0-02, T-M0-06, T-M0-09, T-M0-10a, T-M0-12, T-M0-13, and T-M0-15 can use this frozen baseline after approval.
+
+### 2026-09-26T07:09Z · codex-r · review → approved
+- Decision: approved. The report matches the task deliverable, resolved H-2 decision, declared `touches`, and scope constraints.
+- Acceptance: independently recomputed the baseline SHA/log, `CCR-EL-090`, 47 visible fixture files, 46 proof files, qadi SHA `dd4d247987903b4fb1fb49d13e8a30df9fef646d`, complete sorted inventories, and census values 226/554 at 0.4079 → `baseline acceptance: pass`; `git diff --check main...HEAD` → exit 0; `git diff --name-only main...HEAD` → only this task file and `.plan/reports/M0-baseline.md`; `pnpm check` → exit 0 (45 test files, 244 tests passed).
+- Definition of Done: `node scripts/check-plan.mjs` is not applicable because T-M0-12 has not landed. No `spec/`, Lean, generated output, or user-visible behavior changed, so CCR, Lean hygiene, generator determinism, and regression-test clauses are not applicable.
+- Open: none.
+- Next: rebase onto `main`, rerun `pnpm check`, merge under `.git/tsl-main.lock`, mark the task done, and update TRACKER.
