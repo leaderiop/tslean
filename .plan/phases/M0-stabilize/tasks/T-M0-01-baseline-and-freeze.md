@@ -3,9 +3,9 @@ id: T-M0-01
 title: "Record the baseline (SHA, CCR mark, corpus, qadi SHA)"
 phase: M0
 lane: process
-status: review
-owner: codex-a
-claimed_at: 2026-09-26T07:03:13Z
+status: done
+owner: null
+claimed_at: null
 size: S
 priority: critical-path
 depends_on: [T-M0-00]
@@ -19,7 +19,7 @@ evidence: [EV-03]
 
 # T-M0-01 — Record the baseline (SHA, CCR mark, corpus, qadi SHA)
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** process · **Priority:** critical-path
 > **Depends on:** [T-M0-00](T-M0-00-human-kickoff.md)
 > **Unblocks:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-06](T-M0-06-declare-number-assumption.md), [T-M0-07](T-M0-07-fix-utf16-sort.md), [T-M0-08](T-M0-08-audit-object-identity.md), [T-M0-09](T-M0-09-determinism-gate.md), [T-M0-10a](T-M0-10a-adrs-batch-a.md), [T-M0-12](T-M0-12-plan-lint.md), [T-M0-13](T-M0-13-check-steps.md), [T-M0-15](T-M0-15-idiom-freeze-ratchet.md)
 
