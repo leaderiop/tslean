@@ -3,7 +3,7 @@ id: T-P1-02
 title: "JsResult carrier, JsFault, ModelError"
 phase: P1
 lane: lean
-status: in-progress
+status: review
 owner: codex-p1-02
 claimed_at: 2026-09-26T11:19:51Z
 size: M
@@ -22,7 +22,7 @@ evidence: [EV-07, EV-21, EV-22]
 
 # T-P1-02 — JsResult carrier, JsFault, ModelError
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-P1-01](T-P1-01-lake-setup.md)
 > **Unblocks:** [T-P1-04](T-P1-04-jsnum-impl-grid.md), [T-P2-01](../../P2-translator/tasks/T-P2-01-translator-skeleton.md)
 
@@ -52,10 +52,10 @@ The carrier is the one decision everything else builds on (ADR-EL-007). EV-07 an
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLean` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLean` exits 0
-- [ ] the tests in `Tests/Result.lean` pass (they're `#guard`s, so the build fails otherwise)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLean` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLean` exits 0
+- [x] the tests in `Tests/Result.lean` pass (they're `#guard`s, so the build fails otherwise)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -68,3 +68,11 @@ The carrier is the one decision everything else builds on (ADR-EL-007). EV-07 an
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T15:54Z · codex-p1-02 · in-progress → review
+- Did: added `TsLean.Result` with the `ExceptT (JsFault ε) Option` carrier, catchable `thrown` versus uncatchable `model` faults, `ModelError`, the required `DecidableEq (Except ε α)` and divergent `Inhabited (JsResult ε α)` instances, observation/predicate helpers, and simp lemmas for pure, throws, model failures, bind, and catch behavior. Added an imported guard suite covering fault distinction, catch soundness, a non-tail `partial_fixpoint`, explicit divergence, the opaque-external inhabitant, `isOk`, and `neverFails`.
+- Acceptance: `~/.elan/bin/lake build TsLean` → exit 0 (`4` jobs); `~/.elan/bin/lake build TsLean.Tests` → exit 0 (`4` jobs, all `#guard`s passed); `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (`4` source files, `90` declarations, clean); `pnpm check` → exit 0 (`47` deterministic legacy fixtures plus qadi, `55` test files / `287` tests, TsLean library/tests and axiom gate green, package typecheck passed); `node scripts/check-plan.mjs` → exit 0 (`146` tasks valid); `git diff --check` → exit 0; `git diff --name-only main...HEAD` → this task file plus exactly the four declared deliverable paths.
+- Evidence: implementation commit `1845954`; the test module builds the required non-tail recursive `countDown` to `some (.ok 3)`, constructs divergence directly as `ExceptT.mk none`, and proves by guards that `tryCatch` handles `.thrown` but preserves `.model`.
+- Deviations: none. No spec files or generators changed, so CCR/spec gates and generated-output determinism are not applicable; repeated Lean builds were green and produce no committed output.
+- Open: none.
+- Next: an independent reviewer should inspect the carrier/fault semantics and instance scope, rerun every acceptance command from a fresh checkout, then rebase and merge if approved.
