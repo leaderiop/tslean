@@ -3,9 +3,9 @@ id: T-M0-13
 title: "Modular check runner: auto-discovered check steps"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-a
+claimed_at: 2026-09-26T07:13:23Z
 size: M
 priority: critical-path
 depends_on: [T-M0-01]
@@ -18,6 +18,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
+ccr: CCR-EL-091
 ---
 
 # T-M0-13 — Modular check runner: auto-discovered check steps
