@@ -3,7 +3,7 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: codex-root
 claimed_at: 2026-09-26T08:36:10Z
 size: S

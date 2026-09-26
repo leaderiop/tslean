@@ -17,3 +17,6 @@ entries:
   - id: "EL-COMP-005"
     file: "005-tsir-v0.md"
     title: "TypeScript Intermediate Representation v0 (tsir/0)"
+  - id: "EL-COMP-008"
+    file: "008-tsl-diagnostics.md"
+    title: "TSL diagnostic registry"
