@@ -3,7 +3,7 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: codex-root
 claimed_at: 2026-09-26T08:36:10Z
 size: S
@@ -48,7 +48,7 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 
 - `tsapi.ts` (the **only** module importing `typescript/unstable/*`): created here, with just what spans and the test need (`API`, `SyntaxKind`, `skipTrivia`); T-P0-03 extends it (review I8)
 - `span.ts`: `spanOf(node, sf, repoRoot)` using `node.getStart(sf)`, `node.end`, `sf.getLineAndCharacterOfPosition`
-- `diagnostics.ts`: a `CODES` const object (code → {block, title, hint}); `refuse(code, node, sf, detail)` returns a Diagnostic; `format(d)`
+- `diagnostics.ts`: a `CODES` const object (code → {block, title, hint}); `refuse(code, node, sf, detail, repoRoot)` returns a Diagnostic; `format(d)`
 - `spec/components/008-tsl-diagnostics.md`: registry table (code, block, meaning, example, fix hint), initially the loader codes E001–E010; registered + CCR
 - tests: an emoji/em-dash before a node still gives the right column (EV-09 case)
 
@@ -90,3 +90,11 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 - Deviations: none.
 - Open: [ ] require or otherwise propagate the actual repository root into `refuse`; [ ] extend the real TS 7 temp-project regression to place the source below a nested directory and assert the preserved `src/input.ts` path; [ ] rerun focused, specification, plan and full Node 22.22.0 gates.
 - Next: return the corrected branch to review; the reviewer will recheck the focused fix and full gate before approval.
+
+### 2026-09-26T08:54Z · codex-root · in-progress → review
+- Did: removed the source-directory inference fallback and made the actual repository root a required `refuse` argument. The real TS 7 regression now creates and loads nested `src/input.ts`, passes the temp repository root explicitly, and asserts both the `SourceSpan.file` value and formatted diagnostic preserve the exact `src/input.ts` path.
+- Acceptance: `pnpm vitest run packages/front/test/diagnostics.test.ts` → exit 0, 1 file / 1 test; `pnpm typecheck:packages` → exit 0; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, 5 registries / 116 links / 97 CCRs; `node scripts/check-plan.mjs` → exit 0, 146 tasks; `PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" pnpm check` → exit 0, Node 22.22.0, 54 test files / 281 tests.
+- Evidence: fix commit `4249f3b`; `packages/front/test/diagnostics.test.ts` asserts `src/input.ts` at both span and formatter boundaries.
+- Deviations: the helper now takes the required `repoRoot` as a fifth argument, superseding the original four-argument shorthand because that shorthand cannot preserve repository-relative directory context for absolute TypeScript source paths.
+- Open: none.
+- Next: an independent reviewer should confirm the required argument has no fallback, rerun the nested-path focused regression and full Node 22.22.0 gate, then merge under the main lock if satisfied.
