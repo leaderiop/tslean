@@ -3,7 +3,7 @@ id: T-P1-01
 title: "Lake libraries, test harness and the axiom gate"
 phase: P1
 lane: lean
-status: in-progress
+status: review
 owner: codex-p1-01
 claimed_at: 2026-09-26T10:37:33Z
 size: S
@@ -24,7 +24,7 @@ evidence: []
 
 # T-P1-01 — Lake libraries, test harness and the axiom gate
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** lean · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-M0-02](../../M0-stabilize/tasks/T-M0-02-pin-toolchains.md), [T-M0-13](../../M0-stabilize/tasks/T-M0-13-check-steps.md), [T-M0-10b](../../M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-P1-02](T-P1-02-jsresult.md)
 
@@ -58,10 +58,10 @@ TSL-S5 (0 axioms) is a hard gate from the first commit (KPI-19). The library mus
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLean` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLean` exits 0
-- [ ] adding a `theorem bad : False := sorry` in a scratch copy makes the check exit 1 (describe it in the handoff)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLean` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLean` exits 0
+- [x] adding a `theorem bad : False := sorry` in a scratch copy makes the check exit 1 (describe it in the handoff)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -74,3 +74,9 @@ TSL-S5 (0 axioms) is a hard gate from the first commit (KPI-19). The library mus
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T10:45Z · codex-p1-01 · in-progress → review
+- Did: added the `TsLean` Lake library, root and import-only test aggregators, build/test check steps, and a generic library axiom audit. The audit discovers declarations from the Lean environment, runs `#print axioms`, permits only `propext`, `Classical.choice`, and `Quot.sound`, and lexes sources so forbidden tokens in nested/line comments do not false-positive.
+- Acceptance: `~/.elan/bin/lake build TsLean` → exit 0; `~/.elan/bin/lake build TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (`2 source files, 0 declarations, clean`); temporary `theorem bad : False := sorry` probe → audit exit 1 at `lean/TsLean.lean:9`; `node scripts/check-lean-axioms.mjs EffectLean` → exit 0 (`2 source files, 16 declarations, clean`), exercising non-empty declaration and allowed-axiom parsing; `pnpm check` → exit 0 (`54` test files, `281` tests); `node scripts/check-plan.mjs` → exit 0 (`146 tasks valid`); `git diff --check` → exit 0.
+- Evidence: commit `eae05d4`; `git diff --stat main...HEAD` lists only the task file plus its six declared deliverable paths. No spec file changed, no CCR was required, and there is no persistent generator output to compare.
+- Open: none. / Next: a different agent reviews and merges; on completion T-P1-02 becomes eligible.
