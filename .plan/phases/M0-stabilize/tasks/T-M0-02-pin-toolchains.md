@@ -86,3 +86,12 @@ ccr: CCR-EL-093
 - Deviations: none. The protocol-required clean frozen install already exposed the pristine TypeScript binary, so the conditional `pnpm install --force` cleanup was unnecessary; no patch hook was present or added.
 - Open: `node scripts/check-plan.mjs` remains in concurrent T-M0-12 and is not yet available on this branch; T-M0-14 still has to point CI at `.node-version` as planned. No task-local blocker remains.
 - Next: reviewer should rerun all acceptance commands under Node 22.22.0 and inspect the CCR/spec wording; after approval, T-M0-11, T-M0-04, T-M0-14, T-P0-15, and T-P1-01 are unblocked by this dependency.
+
+### 2026-09-26T07:45Z · codex-b · review → approved
+
+- Did: independently reviewed the exact TypeScript and Node pins, pristine-checker H-9 policy, deliberate Lean H-7 retention, CCR-EL-093 documentation, lockfile delta, and declared scope. Rebased onto `main` after T-M0-12 landed and regenerated the tracker from current front matter.
+- Acceptance: under Node 22.22.0, `node -p "require('typescript/package.json').version"` → `7.0.2`; `grep '"typescript"' package.json` → exact `"typescript": "7.0.2"`; `node_modules/.bin/tsc --version` → pristine `Version 7.0.2`; `node spec/scripts/check-registries.mjs` → 5 registries OK; `node spec/scripts/check-links.mjs` → 96 active links OK; `node spec/scripts/check-ccr.mjs` → 93 registered / 93 cited; post-rebase `node scripts/check-plan.mjs` → 146 tasks valid; post-rebase `pnpm check` → exit 0, 46 test files / 249 tests passed.
+- Evidence: reviewed rebased implementation commit `92e6210`; `pnpm install --offline --frozen-lockfile` completed with the lockfile unchanged; `pnpm-lock.yaml` has a one-line importer specifier change only; `git diff --check main...HEAD` passed and every product/spec change is within declared touches.
+- Deviations: none. No Lean source changed, so the Lean hygiene gate is not applicable; the lockfile regeneration is deterministic and a second frozen install left it unchanged.
+- Open: none.
+- Next: fast-forward merge under the main mutex, mark T-M0-02 done, regenerate the tracker, commit the final generated state, and remove the review worktree.

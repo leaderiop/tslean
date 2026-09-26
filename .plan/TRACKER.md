@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 139 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
-| `review` | 0 |
+| `review` | 1 |
 | `done` | 6 |
 | `dropped` | 0 |
 | **total** | **146** |
@@ -24,7 +24,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 |---|---|---|---|---|---|---|---|---|
 | [T-M0-00](phases/M0-stabilize/tasks/T-M0-00-human-kickoff.md) | Human kickoff: commit the plan, resolve H-1/H-2/H-8/H-9, pin qadi | process | S | ★ | — | H-2 | `done` | — |
 | [T-M0-01](phases/M0-stabilize/tasks/T-M0-01-baseline-and-freeze.md) | Record the baseline (SHA, CCR mark, corpus, qadi SHA) | process | S | ★ | T-M0-00 |  | `done` | — |
-| [T-M0-02](phases/M0-stabilize/tasks/T-M0-02-pin-toolchains.md) | Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy | process | S |  | T-M0-01 | H-9 | `claimed` | codex-a |
+| [T-M0-02](phases/M0-stabilize/tasks/T-M0-02-pin-toolchains.md) | Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy | process | S |  | T-M0-01 | H-9 | `review` | codex-a |
 | [T-M0-03](phases/M0-stabilize/tasks/T-M0-03-license.md) | Add the repository LICENSE | process | S |  | T-M0-00 | H-1 | `done` | — |
 | [T-M0-04](phases/M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md) | Fixture type-validity gate (ratcheting baseline) | legacy | M |  | T-M0-02, T-M0-13 |  | `todo` | — |
 | [T-M0-05](phases/M0-stabilize/tasks/T-M0-05-fix-ill-typed-fixtures.md) | Make every fixture type-valid (empty the baseline) | legacy | L |  | T-M0-04 |  | `todo` | — |
