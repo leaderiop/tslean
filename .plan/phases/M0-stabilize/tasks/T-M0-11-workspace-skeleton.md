@@ -3,9 +3,9 @@ id: T-M0-11
 title: "pnpm workspace skeleton for the new packages"
 phase: M0
 lane: front
-status: review
-owner: codex-a
-claimed_at: 2026-09-26T07:47:35Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: critical-path
 depends_on: [T-M0-02, T-M0-13, T-M0-10a]
@@ -29,7 +29,7 @@ evidence: []
 
 # T-M0-11 — pnpm workspace skeleton for the new packages
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md), [T-M0-10a](T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P0-01](../../P0-front-end/tasks/T-P0-01-tsir-schema.md)
 
