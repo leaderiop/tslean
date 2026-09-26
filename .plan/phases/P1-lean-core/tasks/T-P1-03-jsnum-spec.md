@@ -3,9 +3,9 @@ id: T-P1-03
 title: "JsNum normative semantics spec"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-p1-03
+claimed_at: 2026-09-26T22:39:51Z
 size: M
 priority: normal
 depends_on: [T-M0-10b]
@@ -17,11 +17,12 @@ touches:
 kpis: []
 adrs: [ADR-EL-008]
 evidence: [EV-04, EV-17]
+ccr: CCR-EL-101
 ---
 
 # T-P1-03 — JsNum normative semantics spec
 
-> **Status:** `todo` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-M0-10b](../../M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-P1-04](T-P1-04-jsnum-impl-grid.md), [T-PS-01](../../PS-smt/tasks/T-PS-01-smt-encoder.md)
 
