@@ -108,3 +108,9 @@ ccr: CCR-EL-098
 - Deviations: none.
 - Open: none; generated dashboard restored and worktree clean apart from this handoff.
 - Next: the independent reviewer should recheck the fail-closed fix and approve or request further changes.
+
+### 2026-09-26T11:13Z · review_m0_04 · review → approved
+- Did: independently re-reviewed fix `de16dc6` and handoff `1966da3` from a new detached worktree. The fix is confined to the fixture gate, its focused tests, and this task log; `assessFixtureTypeCheck` now distinguishes expected located fixture diagnostics from unlocated compiler failures while preserving exact file/code ratcheting.
+- Acceptance: Node 22.22.0 focused Vitest → 1 file / 6 tests; clean gate and `--report` → 12 diagnostics / 10 pairs / 0 new, stale, outside, or compiler failures; exact missing-`fixtures/tsconfig.json` plus empty-baseline reproduction → unlocated TS5058 reported and exit 1; synthetic silent nonzero compiler result → failed assessment; registries → 5 OK; CCR → 98 registered / 98 cited; links → 116 OK; plan → 146 tasks valid; full `pnpm check` → exit 0, 55 files / 287 tests and package typecheck passed.
+- Evidence: the previously blocking false-green is closed; all temporary mutations were restored, and only the known generated extraction dashboard changed in the detached worktree before cleanup.
+- Open: none. Approved for rebase, post-rebase full gate, and merge under PROTOCOL §9.
