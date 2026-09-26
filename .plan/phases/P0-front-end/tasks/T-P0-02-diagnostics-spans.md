@@ -98,3 +98,11 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 - Deviations: the helper now takes the required `repoRoot` as a fifth argument, superseding the original four-argument shorthand because that shorthand cannot preserve repository-relative directory context for absolute TypeScript source paths.
 - Open: none.
 - Next: an independent reviewer should confirm the required argument has no fallback, rerun the nested-path focused regression and full Node 22.22.0 gate, then merge under the main lock if satisfied.
+
+### 2026-09-26T08:55Z · codex-review-root · review → approved
+- Did: independently re-reviewed the corrected implementation from a fresh detached worktree; confirmed `repoRoot` is required with no inference fallback and the TS 7 regression preserves nested `src/input.ts` through both span creation and formatting.
+- Acceptance: focused Vitest → 1 file / 1 test passed; registries → 5 OK; links → 116 OK; CCR → 97 registered / 97 cited; plan → 146 tasks valid; full Node 22.22.0 `pnpm check` → exit 0 with 54 files / 281 tests and package typecheck passing; `git diff --check main...HEAD` → exit 0.
+- Evidence: corrected implementation commit `4249f3b`; review-ready head `295b505`; complete diff remains within the declared task paths.
+- Deviations: accepted the documented five-argument helper because an explicit repository root is necessary to satisfy the normative path contract for absolute TypeScript source paths.
+- Open: none.
+- Next: merge under the main lock, mark T-P0-02 done, regenerate the tracker, then proceed to T-M0-04 before T-P0-03.
