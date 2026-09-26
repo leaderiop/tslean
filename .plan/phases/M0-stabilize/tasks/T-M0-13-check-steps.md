@@ -3,9 +3,9 @@ id: T-M0-13
 title: "Modular check runner: auto-discovered check steps"
 phase: M0
 lane: process
-status: review
-owner: codex-a
-claimed_at: 2026-09-26T07:13:23Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: critical-path
 depends_on: [T-M0-01]
@@ -23,7 +23,7 @@ ccr: CCR-EL-091
 
 # T-M0-13 — Modular check runner: auto-discovered check steps
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** critical-path
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-04](T-M0-04-fixture-typecheck-gate.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-M0-12](T-M0-12-plan-lint.md), [T-P1-01](../../P1-lean-core/tasks/T-P1-01-lake-setup.md), [T-M0-15](T-M0-15-idiom-freeze-ratchet.md), [T-M0-16](T-M0-16-planned-gates.md)
 
