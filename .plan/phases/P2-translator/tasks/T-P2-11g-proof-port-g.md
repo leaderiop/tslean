@@ -1,0 +1,70 @@
+---
+id: T-P2-11g
+title: "Proof port: JsonPredicates"
+phase: P2
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: normal
+depends_on: [T-P2-13, T-P1-10]
+human_gate: null
+touches:
+  - "proof/TsLeanProofs/JsonPredicates.lean"
+  - ".plan/reports/P2-proof-port/T-P2-11g.md"
+kpis: [TSL-E3, TSL-S2]
+adrs: [ADR-EL-011]
+evidence: [EV-04, EV-11]
+---
+
+# T-P2-11g — Proof port: JsonPredicates
+
+> **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** normal
+> **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
+> **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
+
+## Goal
+
+Each legacy theorem in **JsonPredicates** (24 theorems) has a counterpart in `proof/TsLeanProofs/<Name>.lean` over the generated `TsLeanCorpus` model, proved through `TsLean.Spec`, **or** is documented as obsolete in `.plan/reports/P2-proof-port/T-P2-11g.md` with the reason and (for Nat artefacts) the divergence witness.
+
+## Why
+
+The pilot's evidence must survive the model change. Re-proving over JsNum/JsString/JsResult is also the real test that the new model is usable (R-6, R-11). Theorems that silently relied on Nat saturation or code-point order were about a different program (EV-04, EV-11); finding them is a feature.
+
+## Read first
+
+- the legacy proofs: `proof/Proof/<Name>.lean` for JsonPredicates
+- the generated modules in `lean/TsLeanCorpus/`
+- `lean/TsLean/Spec.lean` (facade) and `Examples/`
+- `fixtures/apps/*.ts` sources of those modules
+
+## Deliverables
+
+- `proof/TsLeanProofs/<Name>.lean` for JsonPredicates (filling the stubs; same theorem names where the statement survives)
+- `.plan/reports/P2-proof-port/T-P2-11g.md`: legacy theorem → new theorem | restated (how) | obsolete (why, witness)
+
+## Instructions
+
+1. Restate each theorem over the new types. Typical changes: the function result is `JsResult` (state `run = some (.ok v)` or a triple via the facade); numbers are `JsNum` (add `isSafeInt` preconditions where the legacy Nat hid them); strings are `JsString`.
+2. Record obsolete theorems honestly, with the witness input and the TS vs legacy-model outputs.
+
+## Acceptance criteria
+
+- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [ ] every theorem of JsonPredicates is listed in the report file
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Don't weaken a theorem into triviality to make it pass (e.g. adding an unsatisfiable precondition). The reviewer checks that preconditions are satisfiable (give a witness).
+- Use only the facade. A proof that needs raw `mvcgen` means the facade is missing a lemma: add it to `TsLean.Spec` in the same change and note it.
+
+## Out of scope
+
+- Effect-based proofs (P5)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

@@ -1,0 +1,123 @@
+# KPI gates per phase
+
+> **Doc ID:** TSL-PLAN-GATES · **Version:** 1.0 · **Date:** 2026-09-26 · KPI definitions and baselines: [.research/09-kpis.md](../.research/09-kpis.md) · Evidence: [EVIDENCE-LOG](../.research/evidence/EVIDENCE-LOG.md)
+
+A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the values into `reports/<phase>-exit.md` with the command and commit SHA, and **fails the exit** if a **hard** row misses. A missed **soft** row is recorded with a remediation task.
+
+## Baseline (M0), re-measured by T-M0-EXIT
+
+| KPI | Baseline (research) | Measurement |
+|---|---|---|
+| TSL-S1 type-valid inputs | 37/47 = 78.7 % (EV-05) | `node scripts/check-fixture-types.mjs --report` |
+| TSL-C1 real-code extraction | 226/554 = 40.8 % (EV-03) | `node scripts/qadi-census.mjs` (legacy) |
+| TSL-C2 whole-module rate | 8/42 = 19 % | same census |
+| TSL-M1 gain per change | +0.75 declarations per commit (EV-03) | git-log replay (method in EV-03) |
+| TSL-M2 idiom share | ≈ 20 % | line ranges in `src/extract.ts` (EV-02) |
+| TSL-M3 front-end fragility | 436 (EV-02) | `grep -c` trio (EV-02) |
+| TSL-M4 out-of-lockfile deps | 3 | manual audit |
+| TSL-S5 axioms | 0 | `#print axioms` audit |
+| TSL-P1 front-end time (47 fixtures) | 376 ms syntax-only (EV-06) | bench script |
+| TSL-P2 scaling | ≈ 59 ms/kLOC with full typing (EV-19) | bench on qadi core |
+
+## M0 exit (T-M0-EXIT)
+
+| # | KPI / check | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | Fixture typecheck gate live | runs in `pnpm check`; baseline allowlist ≤ 10 and shrinking | hard | `node scripts/check-fixture-types.mjs` |
+| 2 | TSL-S6 determinism gate live | 100 % byte-identical double run | hard | `node scripts/check-determinism.mjs` |
+| 3 | Live soundness gaps | sort order fixed (EV-11); `===` audited; number model declared as an assumption | hard | tasks T-M0-06/07/08 done |
+| 4 | Workspace skeleton | `pnpm test` runs package smoke tests; package typecheck passes | hard | `pnpm check` |
+| 5 | ADR-EL-001…017 | authored with status Proposed; registries/links/ccr green | hard | `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` |
+| 6 | Plan lint | tracker regenerates identically | hard | `node scripts/check-plan.mjs` |
+
+## P0 exit (T-P0-EXIT): front-end
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | TSL-S1 | the corpus extracts with 0 error-category diagnostics (exit code ≠ 2), **and** a planted ill-typed file makes `extract` exit 2 with TSL-E001 (so the gate is tested, not assumed) | hard | `pnpm ts-lean extract --project fixtures/tsconfig.json` + the BDD scenario in T-P0-16 |
+| 1b | TSL-S4 | 0 undeclared assumptions (independent lint) | hard | step `73-assumptions.mjs` (T-P0-20) |
+| 1c | TSL-S5 | 0 axioms/sorry in anything Lean the phase produced | hard | `node scripts/check-lean-axioms.mjs TsLean` (if built) |
+| 1d | TSL-C4 | construct-coverage table exists and matches `SyntaxKind` | hard | `pnpm vitest run packages/front/test/construct-coverage.test.ts` |
+| 2 | TSL-M3 | 0 positional child reads / string kind comparisons / name-text matches in `packages/front` | hard | `node scripts/check-front-hygiene.mjs` (T-P0-EXIT adds it) |
+| 3 | TSL-M4 | 0 out-of-lockfile deps locally **and in CI** (Go/TypeScript clone removed from `.github/workflows/check.yml` by T-P0-15; the TypeScript patch per H-9) | hard | `pnpm check` with Go absent from `PATH` + workflow review |
+| 4 | TSL-S6 | 100 % determinism for TSIR | hard | `node scripts/check-determinism.mjs --tsir` |
+| 5 | Parity | every legacy-accepted fixture is accepted, or refused with a justified entry | hard | `reports/P0-parity.md` complete |
+| 6 | TSL-P1 | ≤ 250 ms for 47 fixtures, with types | hard (09: must be green) | `node scripts/bench-front.mjs` |
+| 7 | TSL-P2 | recorded for qadi core (≈ 59 ms/kLOC baseline) | soft | `node scripts/tsl-census.mjs --bench` |
+| 8 | TSL-C1 (front-end only) | ≥ the baseline 40.8 % of qadi declarations (at the pinned qadi SHA) produce valid TSIR | hard (09: must be green) | `node scripts/tsl-census.mjs` |
+| 9 | TSL-C3 baseline | generality census recorded **if** H-4 is resolved (else recorded as pending) | soft | `node scripts/tsl-census.mjs --corpus generality` |
+
+## P1 exit (T-P1-EXIT): Lean library
+
+| # | Check | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | `lake build TsLean` + `lake build TsLean.Tests` | green, in `pnpm check` (steps 50–51) | hard | `~/.elan/bin/lake build TsLean TsLean.Tests` |
+| 2 | Node-derived grids (JsNum, JsString, Array) | 100 % agreement | hard | `node scripts/gen-lean-grids.mjs --check && ~/.elan/bin/lake build TsLean.Tests` |
+| 3 | TSL-S5 | 0 `axiom`/`sorry`; only standard axioms | hard | `node scripts/check-lean-axioms.mjs TsLean` |
+| 3b | TSL-S7 / TSL-E1 baselines | grid sizes and VC auto-discharge baseline recorded | soft | exit report |
+| 4 | Facade proofs | ≥ 3 example theorems proved using only `TsLean.Spec` (loop, early return, `partial_fixpoint` while-loop) | hard | `~/.elan/bin/lake build TsLean.Examples` |
+| 5 | TSL-E4 | experimental Lean features listed (`mvcgen`) and isolated behind the facade | hard | reviewer check |
+| 6 | Canary | Lean RC canary script runs | soft | `sh scripts/lean-canary.sh` |
+
+## P2 exit (T-P2-EXIT): translator
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | TSL-S2 | 0 open divergence classes (the Nat model is gone from the new pipeline) | hard | `reports/P2-exit.md` divergence table |
+| 2 | TSL-M2 | 0 % idiom-specific code in `packages/*` | hard | the idiom-name ban in `check-front-hygiene` (corpus/qadi function names) + review |
+| 3 | TSL-E2 | 100 % hand-written proofs compile unchanged after a no-op regeneration | hard | `node scripts/check-regeneration.mjs` |
+| 4 | Corpus build | `lake build TsLeanCorpus TsLeanProofs` green | hard | lake |
+| 5 | Non-Effect proof port | every non-Effect legacy theorem ported or documented obsolete | hard | `reports/P2-proof-port.md` |
+| 6 | TSL-C1 (end to end) | ≥ 60 % of qadi declarations extract **and** translate **and** typecheck in Lean | hard (09: must be green; human waiver only) | `node scripts/tsl-census.mjs --translate` |
+| 7 | TSL-M1 | ≥ +5 declarations per capability commit (rolling 8) | hard (09: must be green; human waiver only) | census replay |
+| 8 | TSL-C3 | ≥ 30 % of the generality corpus | soft | census `--corpus generality` |
+| 9 | TSL-E6 | kernel-checked SMT share measured | soft | exit report |
+| 10 | TSL-S6 | Lean output determinism | hard | step `78-lean-determinism.mjs` |
+
+## P3 exit: ownership
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | Alias corpus | every `fixtures/ownership/negative/*` refused with its expected `TSL-E3xx` code | hard | `pnpm vitest run packages/front/test/ownership` |
+| 2 | TSL-C5 | refusal precision ≥ 95 % on a sample of 50 real refusals | soft | `reports/P3-refusal-sample.md` |
+| 3 | Realm assumptions | present in every report | hard | report schema check |
+
+## P4 exit: DRT
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | TSL-S3 | 0 divergences per ≥ 10⁶ cases over the corpus (nightly config) | hard | `pnpm ts-lean drt --profile nightly` |
+| 2 | Harness mutation score | 100 % of the seeded translator bugs detected (list in T-P4-07) | hard | `node scripts/drt-mutation.mjs` |
+| 3 | TSL-S7 | ≥ 98 % of the curated test262 subset | soft | `node scripts/test262-subset.mjs` |
+| 4 | TSL-P4 | ≥ 10⁴ cases/s per core recorded | soft | `pnpm ts-lean drt --bench` |
+| 5 | TSL-C1 | ≥ 70 % | soft | census |
+| 6 | TSL-C3 | ≥ 45 % | soft | census `--corpus generality` |
+
+## PS exit: SMT
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | TSL-S8 | 0 unconfirmed counterexamples in reports | hard | `node scripts/check-report-claims.mjs` |
+| 2 | TSL-E5 | median < 1 s from false property to confirmed counterexample on the seeded-bug set (T-P4-07's list) | soft | `pnpm ts-lean analyze --bench` (T-PS-08) |
+| 3 | TSL-C6 | BOUNDED result for ≥ 80 % of corpus functions | soft | `.reports/tsl/smt/analyze.json` (T-PS-08) |
+
+## P5 exit: adapters
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | Effect proof port | every Effect-based legacy theorem re-proved | hard | `reports/P5-proof-port.md` |
+| 2 | TSL-C1 | ≥ 75 % | soft | census |
+| 3 | TSL-S7 | ≥ 98 % | soft | test262 subset |
+
+## P6 exit: generality
+
+| # | KPI | Target | Hard? | Command |
+|---|---|---|---|---|
+| 1 | TSL-C3 | ≥ 60 % of the generality corpus (09: the P6 exit criterion) | hard | `node scripts/tsl-census.mjs --corpus generality` |
+| 2 | TSL-C1 | ≥ 80 % | soft | census |
+| 3 | Demo properties | ≥ 3 PROVEN properties per generality library | hard | report |
+| 4 | TSL-S3 | 0 divergences per ≥ 10⁷ nightly cases | soft | nightly record (T-P4-08) |
+
+## P7 exit: cutover
+
+The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-01) is 100 % done, all gates run on `ts-lean`, legacy is deleted, and H-3 is resolved.

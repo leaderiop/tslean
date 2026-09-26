@@ -1,0 +1,87 @@
+---
+id: T-M0-11
+title: "pnpm workspace skeleton for the new packages"
+phase: M0
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-M0-02, T-M0-13, T-M0-10a]
+human_gate: null
+touches:
+  - "pnpm-workspace.yaml"
+  - "package.json"
+  - "pnpm-lock.yaml"
+  - "tsconfig.base.json"
+  - "packages/*/package.json"
+  - "packages/*/tsconfig.json"
+  - "packages/*/src/index.ts"
+  - "packages/*/test/smoke.test.ts"
+  - "packages/tsconfig.json"
+  - "vitest.config.ts"
+  - "scripts/check-steps/60-typecheck-packages.mjs"
+kpis: [TSL-M4]
+adrs: [ADR-EL-002, ADR-EL-004]
+evidence: []
+---
+
+# T-M0-11 — pnpm workspace skeleton for the new packages
+
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md), [T-M0-10a](T-M0-10a-adrs-batch-a.md)
+> **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P0-01](../../P0-front-end/tasks/T-P0-01-tsir-schema.md)
+
+## Goal
+
+Six empty packages (`tsir`, `front`, `translate`, `drt`, `smt`, `cli`) exist as a pnpm workspace. Their smoke tests run in `pnpm test`, they type-check with TS 7 under the strict/erasable config, and legacy `pnpm check` is unaffected.
+
+## Why
+
+The new pipeline is built beside the legacy one (strangler fig, ARCHITECTURE §5). The package boundaries enforce the Charon-style split and keep TypeScript API churn contained (ADR-EL-004, ADR-EL-002). This is on the critical path into P0.
+
+## Read first
+
+- [ARCHITECTURE §2–§3](../../../ARCHITECTURE.md)
+- [CONVENTIONS §1–§2](../../../CONVENTIONS.md)
+- `vitest.config.ts`
+- `scripts/run-check.mjs`
+
+## Deliverables
+
+- `pnpm-workspace.yaml` (`packages: ["packages/*"]`)
+- `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit`, `module`/`moduleResolution: nodenext`, **`target: esnext`** (review B7: `effect`'s `.d.ts` needs esnext lib types)
+- per package: `package.json` (`@ts-lean/<name>`, `private: true`, `type: module`, `exports: {".": "./src/index.ts"}`, deps via `workspace:*` following ARCHITECTURE §3), `tsconfig.json` extending the base, `src/index.ts` exporting a `VERSION` constant, `test/smoke.test.ts`
+- `packages/tsconfig.json` as an **include-based** config (`extends: ../tsconfig.base.json`, `include: ["*/src/**/*.ts", "*/test/**/*.ts"]`) and a root script `typecheck:packages` = `tsc -p packages/tsconfig.json`. **Not** a `files: []` + `references` solution file: `tsc -p` on one exits 0 even when a package has type errors (verified, review B6)
+- `vitest.config.ts` include extended with `packages/*/test/**/*.test.ts`
+- a check-step module running `typecheck:packages`
+
+## Instructions
+
+1. Create the files. Keep `effect` as the only runtime dependency of `@ts-lean/tsir`, and `typescript` only in `@ts-lean/front` (a workspace dependency on the root-installed 7.0.2).
+2. Run `pnpm install`. Confirm `node -e "import('@ts-lean/tsir').then(m => console.log(m.VERSION))"` works from `packages/cli` (workspace resolution).
+3. Run `pnpm test` (smoke tests plus all legacy tests) and `pnpm typecheck:packages`.
+4. Add check-step `60-typecheck-packages.mjs`.
+
+## Acceptance criteria
+
+- [ ] `pnpm typecheck:packages` exits 0
+- [ ] `pnpm vitest run packages` → 6 smoke tests pass
+- [ ] `pnpm check` exits 0 (legacy intact)
+- [ ] `grep -rn "from \"typescript" packages --include=*.ts | grep -v packages/front` is empty
+- [ ] injecting `const x: number = "s"` into a package source makes `pnpm typecheck:packages` exit non-zero (describe it; revert)
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- `erasableSyntaxOnly` forbids `enum`, `namespace` and parameter properties. Node type stripping would fail on them at runtime anyway.
+- The vitest config uses `isolate: false` and `fileParallelism: false`. Package tests must not leak global state.
+
+## Out of scope
+
+- Any real implementation (P0…)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

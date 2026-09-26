@@ -1,0 +1,220 @@
+# Tracker
+
+> **Generated view.** The source of truth is each task's front matter (PROTOCOL §2). Regenerate with `node scripts/check-plan.mjs --write` once T-M0-12 lands; until then, update rows by hand in the same commit as the front-matter change.
+
+## Summary
+
+| Status | Count |
+|---|---|
+| `todo` | 145 |
+| `claimed` | 0 |
+| `in-progress` | 0 |
+| `blocked` | 0 |
+| `needs-human` | 0 |
+| `review` | 0 |
+| `done` | 1 |
+| `dropped` | 0 |
+| **total** | **146** |
+
+Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+
+## M0 — Stabilize & prepare
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-M0-00](phases/M0-stabilize/tasks/T-M0-00-human-kickoff.md) | Human kickoff: commit the plan, resolve H-1/H-2/H-8/H-9, pin qadi | process | S | ★ | — | H-2 | `done` | — |
+| [T-M0-01](phases/M0-stabilize/tasks/T-M0-01-baseline-and-freeze.md) | Record the baseline (SHA, CCR mark, corpus, qadi SHA) | process | S | ★ | T-M0-00 |  | `todo` | — |
+| [T-M0-02](phases/M0-stabilize/tasks/T-M0-02-pin-toolchains.md) | Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy | process | S |  | T-M0-01 | H-9 | `todo` | — |
+| [T-M0-03](phases/M0-stabilize/tasks/T-M0-03-license.md) | Add the repository LICENSE | process | S |  | T-M0-00 | H-1 | `todo` | — |
+| [T-M0-04](phases/M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md) | Fixture type-validity gate (ratcheting baseline) | legacy | M |  | T-M0-02, T-M0-13 |  | `todo` | — |
+| [T-M0-05](phases/M0-stabilize/tasks/T-M0-05-fix-ill-typed-fixtures.md) | Make every fixture type-valid (empty the baseline) | legacy | L |  | T-M0-04 |  | `todo` | — |
+| [T-M0-06](phases/M0-stabilize/tasks/T-M0-06-declare-number-assumption.md) | Declare the Nat number model as an explicit assumption | legacy | S |  | T-M0-01 |  | `todo` | — |
+| [T-M0-07](phases/M0-stabilize/tasks/T-M0-07-fix-utf16-sort.md) | Fix string sort order (UTF-16) in the legacy emitter | legacy | M |  | T-M0-01, T-M0-05, T-M0-06 |  | `todo` | — |
+| [T-M0-08](phases/M0-stabilize/tasks/T-M0-08-audit-object-identity.md) | Audit `===` on object-typed operands in the legacy subset | legacy | M |  | T-M0-01, T-M0-07 |  | `todo` | — |
+| [T-M0-09](phases/M0-stabilize/tasks/T-M0-09-determinism-gate.md) | Determinism double-run gate | process | M |  | T-M0-01 |  | `todo` | — |
+| [T-M0-10a](phases/M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md) | Author ADR-EL-001…006 (Proposed) | process | M |  | T-M0-01 |  | `todo` | — |
+| [T-M0-10b](phases/M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md) | Author ADR-EL-007…011 (Proposed) | process | M |  | T-M0-10a |  | `todo` | — |
+| [T-M0-10c](phases/M0-stabilize/tasks/T-M0-10c-adrs-batch-c.md) | Author ADR-EL-012…017 (Proposed) | process | M |  | T-M0-10b |  | `todo` | — |
+| [T-M0-11](phases/M0-stabilize/tasks/T-M0-11-workspace-skeleton.md) | pnpm workspace skeleton for the new packages | front | M | ★ | T-M0-02, T-M0-13, T-M0-10a |  | `todo` | — |
+| [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `todo` | — |
+| [T-M0-13](phases/M0-stabilize/tasks/T-M0-13-check-steps.md) | Modular check runner: auto-discovered check steps | process | M | ★ | T-M0-01 |  | `todo` | — |
+| [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `todo` | — |
+| [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `todo` | — |
+| [T-M0-16](phases/M0-stabilize/tasks/T-M0-16-planned-gates.md) | Re-trigger the DoD planned gates for the new packages | process | S |  | T-M0-13 |  | `todo` | — |
+| [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `todo` | — |
+
+## P0 — Front-end on the TS 7 checker → TSIR v0
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P0-01](phases/P0-front-end/tasks/T-P0-01-tsir-schema.md) | TSIR v0 schema package and normative spec | front | L | ★ | T-M0-11, T-M0-10a |  | `todo` | — |
+| [T-P0-02](phases/P0-front-end/tasks/T-P0-02-diagnostics-spans.md) | Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry | front | S | ★ | T-P0-01 |  | `todo` | — |
+| [T-P0-03](phases/P0-front-end/tasks/T-P0-03-project-loader.md) | TS 7 API adapter and project loader with the type-validity gate | front | M | ★ | T-P0-02, T-M0-04 |  | `todo` | — |
+| [T-P0-04](phases/P0-front-end/tasks/T-P0-04-origin-registry.md) | Declaration-origin resolver and library model registry | front | M | ★ | T-P0-03 |  | `todo` | — |
+| [T-P0-05](phases/P0-front-end/tasks/T-P0-05-type-mapper.md) | Type mapper: checker types → TsirType | front | L | ★ | T-P0-04 |  | `todo` | — |
+| [T-P0-06](phases/P0-front-end/tasks/T-P0-06-lower-expressions.md) | Lowering: expressions | front | L | ★ | T-P0-05 |  | `todo` | — |
+| [T-P0-07](phases/P0-front-end/tasks/T-P0-07-lower-statements.md) | Lowering: statements and control flow | front | L | ★ | T-P0-06 |  | `todo` | — |
+| [T-P0-08](phases/P0-front-end/tasks/T-P0-08-lower-functions-modules.md) | Lowering: functions, modules, constants and externals | front | M | ★ | T-P0-07 |  | `todo` | — |
+| [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `todo` | — |
+| [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `todo` | — |
+| [T-P0-11](phases/P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md) | TSIR serializer, content hash and determinism gate | front | S | ★ | T-P0-08, T-M0-09 |  | `todo` | — |
+| [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `todo` | — |
+| [T-P0-13](phases/P0-front-end/tasks/T-P0-13-census-v2.md) | Census v2 and front-end benchmarks | front | M |  | T-P0-12, T-P0-19 |  | `todo` | — |
+| [T-P0-14](phases/P0-front-end/tasks/T-P0-14-corpus-parity.md) | Corpus TSIR goldens and the parity report | front | M |  | T-P0-12, T-P0-09, T-P0-19 |  | `todo` | — |
+| [T-P0-15](phases/P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md) | Move the legacy parse bridge onto the TS 7 API; retire tsgoparse | legacy | L |  | T-M0-02, T-M0-14 |  | `todo` | — |
+| [T-P0-16](phases/P0-front-end/tasks/T-P0-16-bdd-extract.md) | BDD scenarios for `ts-lean extract` | front | S |  | T-P0-12 |  | `todo` | — |
+| [T-P0-17](phases/P0-front-end/tasks/T-P0-17-ts-canary.md) | TypeScript 7.x canary | front | S |  | T-P0-14 |  | `todo` | — |
+| [T-P0-18](phases/P0-front-end/tasks/T-P0-18-thrown-types.md) | Thrown-type unions, catch policy and built-in throws | front | M |  | T-P0-07, T-P0-10 |  | `todo` | — |
+| [T-P0-19](phases/P0-front-end/tasks/T-P0-19-monomorphization.md) | Generic monomorphization | front | M |  | T-P0-08, T-P0-18 |  | `todo` | — |
+| [T-P0-20](phases/P0-front-end/tasks/T-P0-20-assumption-lint.md) | Assumption-completeness lint (TSL-S4) | front | S |  | T-P0-10 |  | `todo` | — |
+| [T-P0-21](phases/P0-front-end/tasks/T-P0-21-construct-coverage.md) | Construct-coverage table (TSL-C4) | front | M |  | T-P0-08 |  | `todo` | — |
+| [T-P0-22](phases/P0-front-end/tasks/T-P0-22-p0-normative.md) | Normative layer for P0 ADRs (behaviours, invariants, traceability) | front | M |  | T-P0-14, T-P0-16 |  | `todo` | — |
+| [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `todo` | — |
+
+## P1 — TsLean Lean library
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P1-01](phases/P1-lean-core/tasks/T-P1-01-lake-setup.md) | Lake libraries, test harness and the axiom gate | lean | S |  | T-M0-02, T-M0-13, T-M0-10b |  | `todo` | — |
+| [T-P1-02](phases/P1-lean-core/tasks/T-P1-02-jsresult.md) | JsResult carrier, JsFault, ModelError | lean | M |  | T-P1-01 |  | `todo` | — |
+| [T-P1-03](phases/P1-lean-core/tasks/T-P1-03-jsnum-spec.md) | JsNum normative semantics spec | lean | M |  | T-M0-10b |  | `todo` | — |
+| [T-P1-04](phases/P1-lean-core/tasks/T-P1-04-jsnum-impl-grid.md) | JsNum implementation and Node-derived grid tests | lean | L |  | T-P1-02, T-P1-03 |  | `todo` | — |
+| [T-P1-05](phases/P1-lean-core/tasks/T-P1-05-number-justification.md) | Number-model justification and boundary evidence (TCB note) | lean | S |  | T-P1-04 |  | `todo` | — |
+| [T-P1-06](phases/P1-lean-core/tasks/T-P1-06-jsstring.md) | JsString (UTF-16) implementation, spec and grids | lean | L |  | T-P1-04 |  | `todo` | — |
+| [T-P1-07](phases/P1-lean-core/tasks/T-P1-07-array-builtins.md) | Array built-ins with spec and monotonicity lemmas | lean | L |  | T-P1-04 |  | `todo` | — |
+| [T-P1-08](phases/P1-lean-core/tasks/T-P1-08-map-set-math-object.md) | Map, Set, Math and Object built-ins | lean | M |  | T-P1-06 |  | `todo` | — |
+| [T-P1-09](phases/P1-lean-core/tasks/T-P1-09-spec-facade.md) | `TsLean.Spec` VC facade and example proofs | lean | M |  | T-P1-07 |  | `todo` | — |
+| [T-P1-10](phases/P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md) | Reasoning about `partial_fixpoint` loops (termination and correctness) | lean | L |  | T-P1-09 |  | `todo` | — |
+| [T-P1-11](phases/P1-lean-core/tasks/T-P1-11-lean-canary.md) | Lean canary and toolchain upgrade policy | lean | S |  | T-P1-09 |  | `todo` | — |
+| [T-P1-12](phases/P1-lean-core/tasks/T-P1-12-p1-normative.md) | Normative layer for P1 ADRs | lean | S |  | T-P1-06, T-P1-08, T-P1-09 |  | `todo` | — |
+| [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `todo` | — |
+
+## P2 — Translator TSIR → Lean + non-Effect proof port
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P2-01](phases/P2-translator/tasks/T-P2-01-translator-skeleton.md) | Translator skeleton: IR loader and the LeanDoc AST + printer | translate | M | ★ | T-P0-11, T-P1-02 |  | `todo` | — |
+| [T-P2-02](phases/P2-translator/tasks/T-P2-02-names-layout.md) | Name mangling and generated file layout | translate | S | ★ | T-P2-01 |  | `todo` | — |
+| [T-P2-03](phases/P2-translator/tasks/T-P2-03-emit-types.md) | Type emission | translate | M | ★ | T-P2-02, T-P1-08 |  | `todo` | — |
+| [T-P2-04](phases/P2-translator/tasks/T-P2-04-emit-expressions.md) | Expression emission | translate | L | ★ | T-P2-03, T-P1-07 |  | `todo` | — |
+| [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `todo` | — |
+| [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `todo` | — |
+| [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `todo` | — |
+| [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
+| [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `todo` | — |
+| [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |
+| [T-P2-11a](phases/P2-translator/tasks/T-P2-11a-proof-port-a.md) | Proof port: LabelLattice | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11c](phases/P2-translator/tasks/T-P2-11c-proof-port-c.md) | Proof port: DecisionFold, PredicateAgreement | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11d](phases/P2-translator/tasks/T-P2-11d-proof-port-d.md) | Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11f](phases/P2-translator/tasks/T-P2-11f-proof-port-f.md) | Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11g](phases/P2-translator/tasks/T-P2-11g-proof-port-g.md) | Proof port: JsonPredicates | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11i](phases/P2-translator/tasks/T-P2-11i-proof-port-i.md) | Proof port: MatcherEval, MatcherRefs, FieldPathShape | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11j](phases/P2-translator/tasks/T-P2-11j-proof-port-j.md) | Proof port: PredicateTree | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11k](phases/P2-translator/tasks/T-P2-11k-proof-port-k.md) | Proof port: GroupByHead, IterativeRoleNames | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11l](phases/P2-translator/tasks/T-P2-11l-proof-port-l.md) | Proof port: RecordUnknownWidening, NumberGuardErasure | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11m](phases/P2-translator/tasks/T-P2-11m-proof-port-m.md) | Proof port: FieldPathProject, PermissionProvenance (if landed by H-2) | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-12](phases/P2-translator/tasks/T-P2-12-census-e2e-bdd.md) | End-to-end census and BDD scenarios for translate/verify | translate | M |  | T-P2-10, T-P0-13 |  | `todo` | — |
+| [T-P2-13](phases/P2-translator/tasks/T-P2-13-proofs-scaffold.md) | TsLeanProofs scaffold and proof gates | translate | M |  | T-P2-09, T-P2-07 |  | `todo` | — |
+| [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `todo` | — |
+| [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
+| [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
+
+## P3 — Tier-1 ownership, identity and exactness
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P3-01](phases/P3-ownership/tasks/T-P3-01-ownership-spec.md) | Ownership & identity semantics spec | front | M |  | T-P0-10, T-M0-10c, T-P0-EXIT |  | `todo` | — |
+| [T-P3-02](phases/P3-ownership/tasks/T-P3-02-local-mutation.md) | Local mutation analysis and the live-iteration rule | front | L |  | T-P3-01, T-P0-07 |  | `todo` | — |
+| [T-P3-03](phases/P3-ownership/tasks/T-P3-03-identity-rule.md) | Identity restrictions: primitives only | front | M |  | T-P3-01 |  | `todo` | — |
+| [T-P3-04](phases/P3-ownership/tasks/T-P3-04-exactness.md) | Exactness analysis for reflective operations | front | M |  | T-P3-01 |  | `todo` | — |
+| [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `todo` | — |
+| [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `todo` | — |
+| [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `todo` | — |
+| [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02 |  | `todo` | — |
+| [T-P3-09](phases/P3-ownership/tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S |  | T-P3-07 |  | `todo` | — |
+| [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT |  | `todo` | — |
+
+## P4 — Differential random testing (translation validation)
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P4-01](phases/P4-drt/tasks/T-P4-01-value-encoding.md) | tsl-value/0 canonical value encoding (TS and Lean) | drt | L |  | T-P0-01, T-P1-06, T-P1-08 |  | `todo` | — |
+| [T-P4-02](phases/P4-drt/tasks/T-P4-02-lean-oracle.md) | Lean oracle generation | drt | L | ★ | T-P4-01, T-P2-09 |  | `todo` | — |
+| [T-P4-03](phases/P4-drt/tasks/T-P4-03-arbitraries.md) | Arbitrary deriver: TSIR types → fast-check | drt | L |  | T-P4-01 |  | `todo` | — |
+| [T-P4-04](phases/P4-drt/tasks/T-P4-04-ts-runner.md) | TS runner: call the real module, capture results and post-state | drt | M |  | T-P4-01 |  | `todo` | — |
+| [T-P4-05](phases/P4-drt/tasks/T-P4-05-drt-gate.md) | Comparator, classification, shrinking and the `ts-lean drt` gate | drt | L | ★ | T-P4-02, T-P4-03, T-P4-04 |  | `todo` | — |
+| [T-P4-06](phases/P4-drt/tasks/T-P4-06-test262-subset.md) | Curated test262 subset for the built-in models | drt | M |  | T-P4-05, T-M0-03 | H-1 | `todo` | — |
+| [T-P4-07](phases/P4-drt/tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M |  | T-P4-05 |  | `todo` | — |
+| [T-P4-08](phases/P4-drt/tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M |  | T-P4-05, T-P0-17, T-P1-11, T-M0-14 | H-10 | `todo` | — |
+| [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `todo` | — |
+| [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |  | `todo` | — |
+
+## PS — SMT Analyzer (Z3): counterexamples and bounded checks
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-PS-01](phases/PS-smt/tasks/T-PS-01-smt-encoder.md) | Z3 dependency and the TSIR → SMT encoder (pure, bounded subset) | smt | L |  | T-P0-11, T-P1-03 |  | `todo` | — |
+| [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `todo` | — |
+| [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `todo` | — |
+| [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `todo` | — |
+| [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `todo` | — |
+| [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `todo` | — |
+| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-P2-10, T-P4-05 |  | `todo` | — |
+| [T-PS-08](phases/PS-smt/tasks/T-PS-08-analyze-cli.md) | `ts-lean analyze` CLI, bench and analyze report | smt | M |  | T-PS-04, T-PS-05 |  | `todo` | — |
+| [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
+| [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-P4-07, T-P2-EXIT |  | `todo` | — |
+
+## P5 — Library adapters (Effect, Promise, JSON, Schema)
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P5-01](phases/P5-adapters/tasks/T-P5-01-effect-adapter-spec.md) | Effect adapter semantics spec | adapters | M |  | T-P2-06, T-M0-10c |  | `todo` | — |
+| [T-P5-02](phases/P5-adapters/tasks/T-P5-02-effect-adapter-front.md) | Effect adapter in the front-end (registry and lowering) | adapters | L |  | T-P5-01, T-P0-09 |  | `todo` | — |
+| [T-P5-03a](phases/P5-adapters/tasks/T-P5-03a-effect-lean-model.md) | `TsLean.Lib.Effect` Lean model and spec lemmas | adapters | L |  | T-P5-01, T-P1-09 |  | `todo` | — |
+| [T-P5-03b](phases/P5-adapters/tasks/T-P5-03b-effect-translate.md) | Translator Effect adapter and corpus regeneration | adapters | M |  | T-P5-02, T-P5-03a, T-P2-09, T-P3-08 |  | `todo` | — |
+| [T-P5-03c](phases/P5-adapters/tasks/T-P5-03c-effect-drt.md) | DRT support for Effect functions | adapters | M |  | T-P5-02, T-P4-05 |  | `todo` | — |
+| [T-P5-04a](phases/P5-adapters/tasks/T-P5-04a-effect-proof-port-a.md) | Effect proof port: ClassServicePort, ServicePort, PaymentPort, SignatureHistory | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04b](phases/P5-adapters/tasks/T-P5-04b-effect-proof-port-b.md) | Effect proof port: PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04c](phases/P5-adapters/tasks/T-P5-04c-effect-proof-port-c.md) | Effect proof port: LedgerAccounting, TransferSafety | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04d](phases/P5-adapters/tasks/T-P5-04d-effect-proof-port-d.md) | Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening | adapters | M |  | T-P5-03b |  | `todo` | — |
+| [T-P5-04e](phases/P5-adapters/tasks/T-P5-04e-effect-proof-port-e.md) | Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion | adapters | L |  | T-P5-03b |  | `todo` | — |
+| [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `todo` | — |
+| [T-P5-06](phases/P5-adapters/tasks/T-P5-06-json-adapter.md) | JSON adapter | adapters | M |  | T-P1-08, T-P3-04, T-P4-05, T-P2-10 |  | `todo` | — |
+| [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `todo` | — |
+| [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `todo` | — |
+| [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
+
+## P6 — Generality corpus
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `todo` | — |
+| [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `todo` | — |
+| [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
+| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
+| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c |  | `todo` | — |
+
+## P7 — Cutover, legacy deletion, rename
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P7-01](phases/P7-cutover/tasks/T-P7-01-cutover-readiness.md) | Cutover readiness review | process | S | ★ | T-M0-EXIT, T-P0-EXIT, T-P1-EXIT, T-P2-EXIT, T-P3-EXIT, T-P4-EXIT, T-PS-EXIT, T-P5-EXIT, T-P6-EXIT, T-P4-08 |  | `todo` | — |
+| [T-P7-02](phases/P7-cutover/tasks/T-P7-02-repoint-gates.md) | Re-point DoD gates to `ts-lean`; retire legacy gates | process | M | ★ | T-P7-01 |  | `todo` | — |
+| [T-P7-03](phases/P7-cutover/tasks/T-P7-03-delete-legacy.md) | Delete the legacy pipeline and withdraw legacy specs | legacy | M | ★ | T-P7-02 |  | `todo` | — |
+| [T-P7-04](phases/P7-cutover/tasks/T-P7-04-rename.md) | Rename to ts-lean and amend the PRD scope (H-3) | process | L | ★ | T-P7-03 | H-3 | `todo` | — |
+| [T-P7-05](phases/P7-cutover/tasks/T-P7-05-docs.md) | Documentation set for ts-lean | process | M | ★ | T-P7-03, T-P7-04 |  | `todo` | — |
+| [T-P7-06](phases/P7-cutover/tasks/T-P7-06-p706-normative.md) | Normative layer for ADR-EL-017 | process | S |  | T-P7-04 |  | `todo` | — |
+| [T-P7-EXIT](phases/P7-cutover/tasks/T-P7-EXIT-p7-exit.md) | P7 exit: cutover complete | process | S | ★ | T-P7-04, T-P7-05, T-P7-06 |  | `todo` | — |
+
+## P8 — Tier-2 heap model (research track)
+
+| ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
+|---|---|---|---|---|---|---|---|---|
+| [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
+| [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
+| [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |

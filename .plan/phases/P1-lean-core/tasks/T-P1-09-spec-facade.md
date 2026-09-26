@@ -1,0 +1,72 @@
+---
+id: T-P1-09
+title: "`TsLean.Spec` VC facade and example proofs"
+phase: P1
+lane: lean
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P1-07]
+human_gate: null
+touches:
+  - "lean/TsLean/Spec.lean"
+  - "lean/TsLean/Examples.lean"
+  - "lean/TsLean/Examples/*.lean"
+  - "lean/TsLean.lean"
+  - "scripts/check-steps/52-lake-tslean-examples.mjs"
+kpis: [TSL-E1, TSL-E4]
+adrs: [ADR-EL-011]
+evidence: [EV-12, EV-21, EV-22]
+---
+
+# T-P1-09 — `TsLean.Spec` VC facade and example proofs
+
+> **Status:** `todo` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Depends on:** [T-P1-07](T-P1-07-array-builtins.md)
+> **Unblocks:** [T-P1-10](T-P1-10-fixpoint-reasoning.md), [T-P1-11](T-P1-11-lean-canary.md), [T-PS-06](../../PS-smt/tasks/T-PS-06-lean-smt-eval.md), [T-P1-12](T-P1-12-p1-normative.md), [T-P5-03a](../../P5-adapters/tasks/T-P5-03a-effect-lean-model.md)
+
+## Goal
+
+User proofs use one stable surface: `tsl_vcgen` (today a macro around `mvcgen` + `mleave` + `simp_all` + `grind` with the TsLean spec lemma set), `@[tsl_spec]` registration, and triple notation re-exports. Three example theorems are proved using only the facade: (1) a checked-sum loop (EV-22), (2) a `for…of` with early `return`, (3) a function with `throwJs` on invalid input and its no-fail spec under a precondition.
+
+## Why
+
+`mvcgen` is experimental in 4.34, and the `Std.Do` proof mode was deprecated on 2026-09-24 in favour of `Std.WP`/`vcgen` (EV-12, EV-21, R-1). User proofs must not break when Lean moves (ADR-EL-011).
+
+## Read first
+
+- [EV-22 full proof](../../../../.research/evidence/EVIDENCE-LOG.md)
+- [Lean carrier notes](../../../reference/LEAN-carrier-notes.md)
+- Lean reference: the mvcgen tactic (https://lean-lang.org/doc/reference/latest/The--mvcgen--tactic/)
+
+## Deliverables
+
+- `Spec.lean` (the facade + docs saying what's stable and what's internal)
+- `Examples/Loop.lean`, `Examples/EarlyReturn.lean`, `Examples/Throw.lean` aggregated by `lean/TsLean/Examples.lean` and built by step `52-lake-tslean-examples.mjs` (`lake build TsLean.Examples`)
+- a documented migration note: what `tsl_vcgen` will expand to once `Std.WP` ships
+
+## Instructions
+
+1. Start from the EV-22 file. Replace the carrier with `JsResult` and the checked add with `JsNum.add`.
+2. The facade tactic must fail loudly (not silently leave goals), so users see where manual help is needed.
+
+## Acceptance criteria
+
+- [ ] `lake build` of the examples exits 0
+- [ ] `grep -rn "mvcgen" lean/TsLean/Examples` is empty (examples use the facade only)
+- [ ] `node scripts/check-lean-axioms.mjs TsLean` exits 0
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- The `mvcgen` experimental warning is expected. Don't suppress it globally. Record it for TSL-E4.
+
+## Out of scope
+
+- The Std.WP migration itself (triggered by the toolchain upgrade)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

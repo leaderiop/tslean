@@ -1,0 +1,87 @@
+---
+id: T-M0-04
+title: "Fixture type-validity gate (ratcheting baseline)"
+phase: M0
+lane: legacy
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-M0-02, T-M0-13]
+human_gate: null
+touches:
+  - "fixtures/tsconfig.json"
+  - "fixtures/type-baseline.json"
+  - "scripts/check-fixture-types.mjs"
+  - "tests/check-fixture-types.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
+  - "fixtures/README.md"
+  - "scripts/check-steps/12-fixture-types.mjs"
+kpis: [TSL-S1]
+adrs: []
+evidence: [EV-05, EV-20]
+---
+
+# T-M0-04 — Fixture type-validity gate (ratcheting baseline)
+
+> **Status:** `todo` · **Size:** M · **Lane:** legacy · **Priority:** normal
+> **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md)
+> **Unblocks:** [T-M0-05](T-M0-05-fix-ill-typed-fixtures.md), [T-P0-03](../../P0-front-end/tasks/T-P0-03-project-loader.md)
+
+## Goal
+
+`pnpm check` fails if any fixture under `fixtures/apps/` has a TypeScript **error-category** diagnostic that isn't in a shrinking baseline allowlist, and it also fails if an allowlisted error no longer occurs (a ratchet).
+
+## Why
+
+10 of 47 fixtures fail `tsc --strict`, including wrong Effect error channels and an unsatisfied service requirement, yet they extract and carry proofs (EV-05). The new pipeline refuses ill-typed input (ADR-EL-006), so the corpus must become type-valid. A ratchet stops new cases while T-M0-05 fixes the old ones. (Related: ADR-EL-006, type-valid input only.)
+
+## Read first
+
+- [EV-05](../../../../.research/evidence/EVIDENCE-LOG.md)
+- [EV-20](../../../../.research/evidence/EVIDENCE-LOG.md) (plugin diagnostics are advisory)
+- `scripts/run-check.mjs` (STATIC_PRE list)
+- `.harness/20-appendices/templates.md` T-15, T-16
+
+## Deliverables
+
+- `fixtures/tsconfig.json`: **`target: esnext`** (without it, `tsc` reports 3 errors inside `effect`'s own `.d.ts`: `AsyncDisposable`, `Symbol.asyncDispose`; review B7), `strict: true`, `module`/`moduleResolution: nodenext`, `allowImportingTsExtensions: true`, `noEmit: true`, `types: []`, `include: ["apps/**/*.ts"]`
+- `scripts/check-fixture-types.mjs`: runs `node_modules/.bin/tsc -p fixtures/tsconfig.json --noEmit --pretty false`, parses `file(line,col): error TSnnnn: …`, and compares by `(file, code)` against `fixtures/type-baseline.json` (`[{file, code, reason}]`). Fails on a new error, fails on a stale baseline entry, prints a summary. `--report` prints counts only.
+- `fixtures/type-baseline.json` with the 10 current files and one-line reasons (from EV-05)
+- the gate added to STATIC_PRE in `scripts/run-check.mjs`
+- a new DoD merge-gate row + CCR row; a vitest test for the output parser (`tests/check-fixture-types.test.ts`)
+
+## Instructions
+
+1. Create `fixtures/tsconfig.json` as specified. Run `node_modules/.bin/tsc -p fixtures/tsconfig.json --noEmit --pretty false`: expect **12 errors in 10 files** (2322 ×10, 2345, 7053; verified 2026-09-26). Errors in any path outside `fixtures/apps/` are a config bug; the script must fail on them, never baseline them.
+2. Write the script. Use only `node:` built-ins. Parse with a regex anchored at line start: `^(.+?)\((\d+),(\d+)\): error TS(\d+): (.*)$`. Paths are repo-relative, `/` separators. The script is deterministic (sort before printing).
+3. Write the baseline file, sorted by file then code.
+4. Unit-test the parser and the ratchet logic on synthetic input (a new error → fail; a stale entry → fail; equal → pass).
+5. Register it as check-step module `12-fixture-types.mjs` (static band, fail-fast). Add a DoD table row: `node scripts/check-fixture-types.mjs` | every fixture type-checks under `fixtures/tsconfig.json`, or is in the shrinking baseline.
+6. Add a CCR row describing the defect class (fixtures that don't type-check were verified) and the new gate.
+
+## Acceptance criteria
+
+- [ ] `node scripts/check-fixture-types.mjs` exits 0 on `main` with the 10-entry baseline
+- [ ] Temporarily adding `const x: number = "s"` to a copy of a fixture under `fixtures/apps/` makes the script exit 1 (describe the experiment in the handoff; revert it)
+- [ ] Removing one baseline entry makes it exit 1 (a stale-entry check, tested by the unit test)
+- [ ] `pnpm vitest run tests/check-fixture-types.test.ts` passes
+- [ ] `node spec/scripts/check-ccr.mjs && node spec/scripts/check-links.mjs` exit 0
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Gate on **error** diagnostics only. Plugin suggestions (codes 377xxx) aren't type errors (EV-20). With `tsc` they don't appear; with the API they do.
+- Don't include `fixtures/corpus/negative` in the tsconfig: those files are deliberately unsupported (not ill-typed), and some may not type-check by design.
+- `tsc` from TS 7 is a native binary via `node_modules/.bin/tsc`. Don't call `npx tsc` (it may resolve a different version).
+
+## Out of scope
+
+- Fixing the 10 fixtures (T-M0-05)
+- Stricter flags (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`): recorded later by T-P0-03
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

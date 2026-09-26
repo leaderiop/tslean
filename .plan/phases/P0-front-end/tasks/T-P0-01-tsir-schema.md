@@ -1,0 +1,81 @@
+---
+id: T-P0-01
+title: "TSIR v0 schema package and normative spec"
+phase: P0
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-M0-11, T-M0-10a]
+human_gate: null
+touches:
+  - "packages/tsir/src/**"
+  - "packages/tsir/test/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/index.yaml"
+  - "spec/README.md"
+kpis: [TSL-S6]
+adrs: [ADR-EL-004]
+evidence: [EV-06]
+---
+
+# T-P0-01 — TSIR v0 schema package and normative spec
+
+> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** critical-path
+> **Depends on:** [T-M0-11](../../M0-stabilize/tasks/T-M0-11-workspace-skeleton.md), [T-M0-10a](../../M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md)
+> **Unblocks:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-P4-01](../../P4-drt/tasks/T-P4-01-value-encoding.md)
+
+## Goal
+
+`@ts-lean/tsir` defines TSIR v0 with Effect Schema: every node kind in the outline, plus decode/validate, canonical JSON (sorted keys, trailing newline) and a `contentHash`. `spec/components/005-tsir-v0.md` is the normative description.
+
+## Why
+
+TSIR is the contract between the front-end and every consumer: translator, DRT, SMT (ADR-EL-004, the Charon lesson). Defining it once, as a schema, gives validation at package boundaries and later DRT arbitraries for free.
+
+## Read first
+
+- [reference/TSIR-v0-outline.md](../../../reference/TSIR-v0-outline.md)
+- `src/elir.ts` (the `k`-tag convention; what ELIR could and couldn't express)
+- `node_modules/effect/dist/Schema.d.ts` (Effect 4 RC API: `Struct`, `Union`, `Literal`/`Literals`, `suspend`, `decodeUnknownSync`, `encodeSync`)
+- `spec/components/002-effect-ir-v1.md` (the doc style to follow)
+
+## Deliverables
+
+- `packages/tsir/src/schema.ts`: Schemas + TS types for TsirProgram, TsirModule, TsirFunction, TsirTypeDecl, TsirType, TsirStmt, TsirExpr, EffectSummary, Assumption, Diagnostic, SourceSpan, Origin, LibModelId
+- **Separate id spaces** for types and values: `TypeId = t:<relpath>#<name>` and `DeclId = v:<relpath>#<name>`. TS lets a type and a value share a name, and the corpus does it 6 times (`RoleName`, `Combining`, `ValueRef`, `Obligation`, `Signature`; review B13).
+- Program-level `dependencies: {pkg → version}` map. `Origin` inside nodes carries **no version** (otherwise every dependency bump churns every golden; review I10).
+- `packages/tsir/src/canonical.ts`: `toCanonicalJson(value)` (recursively sorted keys, 2-space, `\n`), `contentHash(program)` (sha256 hex of the canonical JSON without `contentHash`)
+- `packages/tsir/src/index.ts` exports; `SCHEMA_VERSION = "tsir/0"`
+- tests: a round-trip (decode∘encode = id) on a hand-written sample program covering every node kind; malformed inputs rejected with a path in the error; canonical JSON stable under key-order permutation
+- `spec/components/005-tsir-v0.md` (Document Control header, one section per node family, version policy: additive changes bump the minor `tsir/0.x`, breaking changes bump to `tsir/1`) registered in `spec/components/index.yaml`, plus a CCR row
+
+## Instructions
+
+1. Transcribe the outline into Effect Schema. Recursive types (`TsirExpr`, `TsirStmt`, `TsirType`) use `Schema.suspend`. Keep every field `readonly`.
+2. Write a `sample.tsir.json` in `packages/tsir/test/` that uses every `k` at least once. The round-trip test asserts decode→encode→canonical equals the input's canonical form.
+3. Implement canonical JSON without dependencies (`JSON.stringify` with a sorted-key replacer, which must also sort nested objects). Use `node:crypto` `createHash('sha256')`.
+4. Write the spec doc from the schema (not the other way round) and keep the two in sync: the doc lists every `k` and every refusal policy from the outline.
+
+## Acceptance criteria
+
+- [ ] `pnpm vitest run packages/tsir` passes (round-trip, negative, canonical tests)
+- [ ] `pnpm typecheck:packages` exits 0
+- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [ ] the spec lists all node kinds: a test compares the set of `k` literals in the schema with the headings in the doc
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Effect 4 is a release candidate (`4.0.0-rc.117`). Check the exact Schema API names in `node_modules/effect/dist/Schema.d.ts` before writing code (e.g. `Schema.Literals` exists in this version, per the repo's fixtures).
+- Don't encode absolute paths or timestamps anywhere in the schema.
+
+## Out of scope
+
+- Producing TSIR from TypeScript (T-P0-06…)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

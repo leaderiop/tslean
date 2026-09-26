@@ -1,0 +1,191 @@
+# Agent working protocol (binding)
+
+> **Doc ID:** TSL-PLAN-PROTOCOL · **Version:** 1.0 · **Date:** 2026-09-26
+>
+> Any agent (or human) contributing to the ts-lean plan follows this protocol. It exists so that several agents can work in parallel **without** double work, broken `main`, silent scope changes, or unverifiable "done" claims. When this protocol and a task file disagree, **this protocol wins**. When this protocol and the repo's own process ([`.harness/`](../.harness/README.md), [`spec/process/definitions-of-done.md`](../spec/process/definitions-of-done.md)) disagree, **the repo process wins**, and you report the conflict in your handoff entry.
+
+---
+
+## 1. Roles
+
+| Role | Who | May | May not |
+|---|---|---|---|
+| **Implementer** | any agent that claims a task | change files listed in the task's `touches` (plus its own task file, `TRACKER.md` and the spec registers the task names) | decide anything in [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md); edit `PRD.md`; delete legacy code before P7; push to a remote |
+| **Reviewer** | a *different* agent than the implementer | re-run acceptance, request changes, approve, merge | approve their own work |
+| **Human owner** | the repository owner | resolve human gates (H-*), approve PRD/ADR/licensing/rename decisions, push, allocate staffing | — |
+
+## 2. Source of truth and the tracker
+
+- **The task file's YAML front matter is the source of truth** for status, owner and dependencies.
+- [`TRACKER.md`](TRACKER.md) is a **generated view**. Once T-M0-12 lands, regenerate it with `node scripts/check-plan.mjs --write`. Until then, edit the matching TRACKER row by hand in the same commit as the front-matter change.
+- Task IDs are **permanent**. Never renumber, never reuse. New tasks take the next free number in their phase (e.g. `T-P0-23`). Dropped tasks keep their file, with `status: dropped` and a reason in the handoff log.
+
+### Front-matter schema
+
+```yaml
+---
+id: T-P0-04                 # T-<phase>-<NN>, unique, equals the filename prefix
+title: "Declaration-origin resolver and library model registry"
+phase: P0                   # M0 | P0 | P1 | P2 | P3 | P4 | PS | P5 | P6 | P7 | P8
+lane: front                 # process | front | lean | translate | drt | smt | adapters | evidence | legacy
+status: todo                # see §4
+owner: null                 # agent/session id while claimed … review
+claimed_at: null            # ISO date-time when claimed
+size: M                     # S ≤ ½ day · M 1–2 days · L 3–5 days (split anything bigger)
+priority: critical-path     # critical-path | normal
+depends_on: [T-P0-03]       # all must be `done` before claiming
+human_gate: null            # H-n if a human decision is required first
+touches:                    # every path the task is expected to create/modify (globs allowed)
+  - packages/front/src/origin.ts
+kpis: [TSL-M3]              # KPIs this task moves (see KPI-GATES.md / .research/09-kpis.md)
+adrs: [ADR-EL-005]          # ADRs this task implements
+evidence: [EV-18]           # evidence-log entries that justify it
+ccr: null                   # CCR-EL-NNN reserved in the claim commit if the task will change spec/ (§8)
+---
+```
+
+## 3. Picking a task (eligibility)
+
+A task is **eligible** when **all** of these hold:
+
+1. `status: todo`;
+2. every id in `depends_on` has `status: done`;
+3. `human_gate` is `null` or the gate is marked **Resolved** in [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md);
+4. none of its `touches` paths overlaps a `touches` path of any task currently `claimed` / `in-progress` / `review`. Overlap is allowed only for the **append-only files** listed in §8, which are merged by rebasing.
+
+Among eligible tasks, prefer: (a) `priority: critical-path`, then (b) the lowest phase, then (c) the lane you already worked in (context reuse).
+
+## 4. Status machine
+
+```text
+            claim                start work               acceptance met
+  todo ───────────────► claimed ───────────► in-progress ───────────────► review
+   ▲  ▲                    │                   │    ▲                      │   │
+   │  │  release/stale     │                   │    │ changes requested    │   │ approved
+   │  └────────────────────┘                   │    └──────────────────────┘   ▼
+   │                                           │                              done
+   │     unblocked            blocked (reason) │
+   └──────────────────── blocked ◄─────────────┘
+                                                    needs-human: waiting on H-n
+                                                    dropped: never done (reason logged)
+```
+
+| Status | Meaning | Required fields |
+|---|---|---|
+| `todo` | Not started | — |
+| `claimed` | Reserved by an owner, work not yet begun | `owner`, `claimed_at` |
+| `in-progress` | Being implemented on a branch | `owner` |
+| `blocked` | Can't proceed; the reason and the unblocking condition are in the handoff log | `owner` (keeps it) |
+| `needs-human` | Waiting on a human gate (`human_gate: H-n`) | `human_gate` |
+| `review` | Implementer believes all acceptance criteria are met; waiting for a reviewer | `owner` |
+| `done` | Reviewed, merged into `main`, acceptance re-verified by the reviewer | — |
+| `dropped` | Won't be done; the reason is logged; dependents are re-planned | — |
+
+## 5. Claiming (the lock)
+
+Git on `main` is the lock. In the **primary checkout** (not a worktree):
+
+```sh
+until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # atomic mutex for ANY mutation of main
+git switch main
+grep -q '^status: todo$' <task-file> || { rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
+# edit ONLY <task-file>: status: claimed, owner, claimed_at, and ccr: <next free CCR-EL-NNN> if it will touch spec/
+node scripts/check-plan.mjs --write      # regenerates TRACKER (by hand until T-M0-12 lands)
+git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md
+git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
+rmdir .git/tsl-main.lock
+```
+
+- Commit **explicit paths only** (`git commit -- <paths>`). Never `git add .plan/`, which would stage another agent's half-made edits (review B2).
+- The lock `.git/tsl-main.lock` also protects **every** other mutation of `main`: merges, status flips, TRACKER regeneration. Hold it for seconds, not minutes.
+- `TRACKER.md` is edited **only on `main`** (claim/merge/status commits), never on task branches.
+- **Stale claims:** re-claimable only if the task branch `tsl/<id>-*` has had **no commit** for `max(48 h, 2 × size)` (S = ½ d, M = 2 d, L = 5 d), checked with `git log -1 --format=%ct tsl/<id>-*`, or if no branch exists 48 h after `claimed_at`. Append a handoff entry `stale-claim released by <id>` on `main` first.
+- Claim **one task at a time** per agent, unless a task says it must be paired with another.
+
+## 6. Doing the work
+
+1. Create an isolated worktree and branch named after the task:
+
+   ```sh
+   git worktree add ../tsl-T-P0-04 -b tsl/T-P0-04-origin-registry main
+   cd ../tsl-T-P0-04
+   pnpm install --offline --frozen-lockfile     # each worktree needs its own node_modules
+   ~/.elan/bin/lake build                        # and its own .lake build (first build is slow)
+   ```
+
+   **Never run `pnpm check` in the primary checkout.** It rewrites tracked files (e.g. `.reports/data/extraction-dashboard.json`), which dirties `main` and blocks claims. Run it in your worktree.
+
+2. Set `status: in-progress` in the task file on your branch. It's merged later.
+3. Follow the task's **Instructions**. Stay inside `touches`. If you must touch another path, first check §3 rule 4 against in-progress tasks, then add the path to `touches` and say why in the handoff log.
+4. Commit early and often, with messages `T-P0-04: <imperative summary>`.
+5. If you discover missing work, **don't silently expand scope**. Create a new task file (next free id in the phase, `status: todo`), add it to TRACKER, add it to your `depends_on` if it blocks you, and log it.
+
+## 7. Definition of Done for a task
+
+A task may move to `review` only when **all** of the following are true, **and** the handoff entry records the command and the result for each:
+
+- [ ] every **Acceptance criteria** checkbox in the task file is ticked, and each has a command/result line in the handoff entry;
+- [ ] `pnpm check` exits 0 on the branch (the full repo gate: legacy and new);
+- [ ] `node scripts/check-plan.mjs` exits 0 (once T-M0-12 has landed);
+- [ ] if any file under `spec/` changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, and a **CCR-EL row** was added (§8);
+- [ ] new user-visible behaviour has a test that fails if it regresses (repo DoD: "done when a test would fail if the behaviour regressed");
+- [ ] no files changed outside `touches` (check with `git diff --stat main...HEAD`);
+- [ ] no `axiom`, `sorry`, `admit`, `native_decide` in Lean library, generated or proof code: `node scripts/check-lean-axioms.mjs <Lib>` exits 0 (from T-P1-01 on; it ignores comments, unlike a plain grep);
+- [ ] deterministic outputs: re-running the task's generator twice produces byte-identical files;
+- [ ] the handoff entry is appended (template: [templates/HANDOFF-ENTRY.md](templates/HANDOFF-ENTRY.md)).
+
+## 8. Registers, numbering and append-only files
+
+| Register | Rule |
+|---|---|
+| **CCR-EL-NNN** | **Reserve** the next free number **in the claim commit** (front-matter `ccr:`): the max of `grep -o "CCR-EL-[0-9]*" spec/README.md` and every `ccr:` already reserved in task files, plus 1. `check-plan.mjs` rejects duplicates. **Placement:** prepend an entry `<rev> (<date>): CCR-EL-NNN — <forensic narrative>` to the **Change History** cell of `spec/README.md`'s Document Control and bump its Revision (that's where CCRs live since CCR-EL-043). `check-ccr` also requires a **citation outside `spec/README.md`** in spec/, .harness/ or PRD.md: cite the CCR in the Change History of at least one other spec doc you touch. A task that changes no normative spec doc needs **no** CCR. On a rebase conflict in that cell, keep both entries in merge order and re-bump the revision. |
+| **ADR-EL-NNN** (`spec/decisions/`) | Numbers are pre-assigned in [decisions/README.md](decisions/README.md) and authored in T-M0-10a/b/c. Status moves **Proposed → Accepted** only in the phase-exit task named in that catalogue. |
+| **Diagnostic codes `TSL-E###`** | Allocated in blocks per lane ([CONVENTIONS §5](CONVENTIONS.md#5-diagnostics-refusal-codes)). Add a row to `spec/components/008-tsl-diagnostics.md` in the same change. |
+| **Evidence `EV-NN`** | New evidence goes to `.reports/tsl/` plus a row in the phase exit report. `.research/` is **read-only** for implementers. |
+| **Fixtures** | Every new fixture gets a provenance row in `fixtures/README.md` (harness template T-16). |
+
+**Append-only files** (exempt from the §3.4 overlap rule; on a rebase conflict keep **both** additions and renumber **your** entry): the `spec/README.md` Change History cell · `spec/*/index.yaml` registries · `spec/components/008-tsl-diagnostics.md` code table (codes pre-allocated per block) · `spec/traceability.md` rows · `fixtures/README.md` provenance rows · the import blocks of `lean/TsLean.lean`, `lean/TsLean/Tests.lean`, `lean/TsLean/Examples.lean`, `proof/TsLeanProofs.lean` · `[[lean_lib]]`/`[[lean_exe]]` stanzas in `lakefile.toml` (append a new stanza; never edit another's) · `packages/front/src/registry/<area>.ts` (one file per area, auto-loaded) · `packages/cli/src/commands/<name>.ts` (auto-loaded) · `scripts/check-steps/NN-<slug>.mjs` (one module per gate, auto-discovered) · `scripts/grids/<area>.mjs` · `THIRD_PARTY_NOTICES.md` entries · new DoD merge-gate rows (numbered from **14** upward, CC-P7).
+
+## 9. Review and merge
+
+1. The implementer sets `status: review` and pushes nothing. The branch stays local; the reviewer uses the same machine or clone.
+2. A **different** agent reviews:
+   - re-runs **every** acceptance command from a clean checkout of the branch;
+   - reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*;
+   - checks §7.
+3. Outcome, written as a handoff entry by the reviewer:
+   - **Approved:** rebase onto `main`, re-run `pnpm check`, merge with `git merge --ff-only` (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done`, regenerate TRACKER, remove the worktree.
+   - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
+4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task.
+
+## 10. Blocked, human gates, and escalation
+
+- **Blocked by another task:** set `blocked`, name the blocker id and the unblocking condition.
+- **Blocked by a decision:** set `needs-human` with `human_gate: H-n`, write your recommendation under that gate in DECISIONS-NEEDED.md, then pick another task.
+- **The plan is wrong** (an instruction is impossible, or contradicts reality or evidence): don't improvise a different architecture. Record the finding with its evidence in the handoff log, propose the correction as a new task (or an ADR change), and mark your task `blocked`.
+
+## 11. Safety rules (non-negotiable)
+
+1. Don't modify files that belong to another in-flight task (§3.4), and don't touch uncommitted changes you didn't make (e.g. legacy work in progress by another session).
+2. Don't edit `PRD.md`, choose a license, rename the product, or pick the generality corpus. These are human gates.
+3. Legacy pipeline (`src/`, `tools/tsgoparse/`, `proof/Proof/`, `fixtures/golden/*.elir.json|.lean|.map.json`, `lean/EffectLean/`): change it **only** in tasks whose `lane: legacy` or whose `touches` lists those paths explicitly. Delete it only in P7.
+4. Never weaken a gate to get green. If a gate is wrong, open a task to fix the gate, with evidence.
+5. No network-dependent tests; no timestamps or randomness in committed outputs (seeded randomness only, with the seed recorded).
+6. Never `git push`, `git reset --hard`, `git clean -fd`, `git branch -D` or force-push without explicit human instruction.
+7. Keep secrets out of the repo, logs and handoff entries.
+
+## 12. Handoff log format
+
+Append at the bottom of the task file ([template](templates/HANDOFF-ENTRY.md)):
+
+```markdown
+### 2026-10-02T14:10Z · agent-7 · in-progress → review
+- Did: origin resolver + 9 tests; registry keys `pkg:effect/Effect#gen`.
+- Acceptance: `pnpm vitest run packages/front/test/origin.test.ts` → 9 passed; `pnpm check` → exit 0.
+- Evidence: .reports/tsl/origin-probe.json
+- Open: none. / Next: T-P0-05 can use `resolveOrigin()`.
+```
+
+## 13. Phase exits
+
+Each phase ends with an **exit task** (`T-<phase>-EXIT`, the last id in the phase). It measures the phase's KPI gates ([KPI-GATES.md](KPI-GATES.md)), writes `reports/<phase>-exit.md` from the [template](templates/PHASE-EXIT-REPORT.md), flips the ADRs listed for that phase from **Proposed** to **Accepted**, and adds the CCR row. A **hard** row can be waived only by the human owner, with the reason recorded in the exit report and in DECISIONS-NEEDED's resolution log. A phase is **closed** only when its exit task is `done`. Work in the next phase may start earlier, as long as each task's own `depends_on` are done.

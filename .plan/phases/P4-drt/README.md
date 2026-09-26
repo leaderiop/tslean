@@ -1,0 +1,31 @@
+# P4 — Differential random testing (translation validation)
+
+> **Goal:** for every translated function, the **real TypeScript** (run in Node) and the **generated Lean** (a native oracle built with `lake`) agree on randomly generated inputs, compared through a canonical value encoding that preserves −0, NaN, ±∞, `undefined` vs missing, lone surrogates and object identity. A divergence is a translator bug and blocks the gate. Lean `fail`/`div` results are classified as out-of-model, not as divergences.
+>
+> **Why:** the front-end, the ownership analysis and the built-in models are home-made and unverified (PRD §57 TCB). DRT is how Cedar validates its Rust engine against its Lean model (21 bugs found; `.research/05`, arXiv 2407.01688), pointed here at the translator itself (ADR-EL-014).
+
+## Entry criteria
+T-P2-09 (corpus Lean), T-P1-06/08 (built-ins), T-P0-01 (TSIR).
+
+## Note on T-P4-08
+T-P4-08 (nightly CI and the 7-night record) intentionally feeds **T-P7-01** (cutover), not T-P4-EXIT: it needs H-10 and a week of calendar time, which shouldn't hold up P5.
+
+## Exit gate
+[KPI-GATES › P4 exit](../../KPI-GATES.md#p4-exit-drt).
+
+## Tasks
+
+(Status lives in each task file and in [TRACKER](../../TRACKER.md); this table is static.)
+
+| ID | Task | Lane | Size | Priority | Depends on |
+|---|---|---|---|---|---|
+| [T-P4-01](tasks/T-P4-01-value-encoding.md) | tsl-value/0 canonical value encoding (TS and Lean) | drt | L | normal | T-P0-01, T-P1-06, T-P1-08 |
+| [T-P4-02](tasks/T-P4-02-lean-oracle.md) | Lean oracle generation | drt | L | critical-path | T-P4-01, T-P2-09 |
+| [T-P4-03](tasks/T-P4-03-arbitraries.md) | Arbitrary deriver: TSIR types → fast-check | drt | L | normal | T-P4-01 |
+| [T-P4-04](tasks/T-P4-04-ts-runner.md) | TS runner: call the real module, capture results and post-state | drt | M | normal | T-P4-01 |
+| [T-P4-05](tasks/T-P4-05-drt-gate.md) | Comparator, classification, shrinking and the `ts-lean drt` gate | drt | L | critical-path | T-P4-02, T-P4-03, T-P4-04 |
+| [T-P4-06](tasks/T-P4-06-test262-subset.md) | Curated test262 subset for the built-in models | drt | M | normal | T-P4-05, T-M0-03 |
+| [T-P4-07](tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M | normal | T-P4-05 |
+| [T-P4-08](tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M | normal | T-P4-05, T-P0-17, T-P1-11, T-M0-14 |
+| [T-P4-09](tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S | normal | T-P4-07 |
+| [T-P4-EXIT](tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S | normal | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |

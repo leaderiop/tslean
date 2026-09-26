@@ -1,0 +1,64 @@
+---
+id: T-PS-EXIT
+title: "PS exit: SMT gates, ADR-EL-015 Accepted"
+phase: PS
+lane: smt
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-PS-06, T-PS-08, T-PS-09, T-P4-07, T-P2-EXIT]
+human_gate: null
+touches:
+  - ".plan/reports/PS-exit.md"
+  - "spec/decisions/015-*.md"
+  - "spec/decisions/index.yaml"
+  - "spec/README.md"
+kpis: [TSL-S8, TSL-E5, TSL-C6]
+adrs: [ADR-EL-015]
+evidence: []
+---
+
+# T-PS-EXIT — PS exit: SMT gates, ADR-EL-015 Accepted
+
+> **Status:** `todo` · **Size:** S · **Lane:** smt · **Priority:** normal
+> **Depends on:** [T-PS-06](T-PS-06-lean-smt-eval.md), [T-PS-08](T-PS-08-analyze-cli.md), [T-PS-09](T-PS-09-ps09-normative.md), [T-P4-07](../../P4-drt/tasks/T-P4-07-drt-mutation.md), [T-P2-EXIT](../../P2-translator/tasks/T-P2-EXIT-p2-exit.md)
+> **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
+
+## Goal
+
+The PS gates pass (TSL-S8 = 0; TSL-E5 median measured on a seeded-bug set; BOUNDED coverage recorded), and ADR-EL-015 is Accepted.
+
+## Why
+
+PROTOCOL §13.
+
+## Read first
+
+- [KPI-GATES › PS exit](../../../KPI-GATES.md)
+
+## Deliverables
+
+- the report + ADR flip + a CCR row
+
+## Instructions
+
+1. Seeded-bug set: reuse the DRT mutation list (T-P4-07) as false properties, and time to the confirmed counterexample.
+
+## Acceptance criteria
+
+- [ ] every hard PS row ✅
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- —
+
+## Out of scope
+
+- —
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

@@ -1,0 +1,68 @@
+---
+id: T-P2-EXIT
+title: "P2 exit: gates, proof-port report, ADRs Accepted"
+phase: P2
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT]
+human_gate: null
+touches:
+  - ".plan/reports/P2-exit.md"
+  - ".plan/reports/P2-proof-port/README.md"
+  - "spec/decisions/010-*.md"
+  - "spec/decisions/013-*.md"
+  - "spec/decisions/index.yaml"
+  - "spec/README.md"
+kpis: [TSL-S2, TSL-M2, TSL-E2, TSL-C1, TSL-M1]
+adrs: [ADR-EL-010, ADR-EL-013]
+evidence: []
+---
+
+# T-P2-EXIT — P2 exit: gates, proof-port report, ADRs Accepted
+
+> **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** normal
+> **Depends on:** [T-P2-11a](T-P2-11a-proof-port-a.md), [T-P2-11b](T-P2-11b-proof-port-b.md), [T-P2-11c](T-P2-11c-proof-port-c.md), [T-P2-11d](T-P2-11d-proof-port-d.md), [T-P2-11e](T-P2-11e-proof-port-e.md), [T-P2-11f](T-P2-11f-proof-port-f.md), [T-P2-11g](T-P2-11g-proof-port-g.md), [T-P2-11h](T-P2-11h-proof-port-h.md), [T-P2-11i](T-P2-11i-proof-port-i.md), [T-P2-11j](T-P2-11j-proof-port-j.md), [T-P2-11k](T-P2-11k-proof-port-k.md), [T-P2-11l](T-P2-11l-proof-port-l.md), [T-P2-11m](T-P2-11m-proof-port-m.md), [T-P2-12](T-P2-12-census-e2e-bdd.md), [T-P2-14](T-P2-14-lean-determinism.md), [T-P2-16](T-P2-16-mutation-gate.md), [T-P2-17](T-P2-17-p217-normative.md), [T-P0-EXIT](../../P0-front-end/tasks/T-P0-EXIT-p0-exit.md), [T-P1-EXIT](../../P1-lean-core/tasks/T-P1-EXIT-p1-exit.md)
+> **Unblocks:** [T-P3-EXIT](../../P3-ownership/tasks/T-P3-EXIT-p3-exit.md), [T-P4-EXIT](../../P4-drt/tasks/T-P4-EXIT-p4-exit.md), [T-PS-EXIT](../../PS-smt/tasks/T-PS-EXIT-ps-exit.md), [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
+
+## Goal
+
+P2 gates pass (TSL-S2 = 0, TSL-M2 = 0 %, TSL-E2 = 100 %, corpus + proofs build, non-Effect port complete), and ADR-EL-010 and ADR-EL-013 are Accepted.
+
+## Why
+
+PROTOCOL §13.
+
+## Read first
+
+- [KPI-GATES › P2 exit](../../../KPI-GATES.md)
+
+## Deliverables
+
+- `reports/P2-exit.md`
+- a consolidated `reports/P2-proof-port.md`
+- ADR flips + a CCR row
+
+## Instructions
+
+1. The divergence table (TSL-S2): list every known divergence class from `.research` (Nat saturation, code-point order, fractional inputs…) and show each is closed in the new pipeline (grid test, test name).
+
+## Acceptance criteria
+
+- [ ] every hard P2 row ✅
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- The legacy pipeline is still live. Its known gaps stay declared (T-M0-06) until P7.
+
+## Out of scope
+
+- P3+
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

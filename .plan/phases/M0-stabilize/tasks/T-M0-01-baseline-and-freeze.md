@@ -1,0 +1,67 @@
+---
+id: T-M0-01
+title: "Record the baseline (SHA, CCR mark, corpus, qadi SHA)"
+phase: M0
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: [T-M0-00]
+human_gate: null
+touches:
+  - ".plan/reports/M0-baseline.md"
+kpis: []
+adrs: []
+evidence: [EV-03]
+---
+
+# T-M0-01 — Record the baseline (SHA, CCR mark, corpus, qadi SHA)
+
+> **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** critical-path
+> **Depends on:** [T-M0-00](T-M0-00-human-kickoff.md)
+> **Unblocks:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-06](T-M0-06-declare-number-assumption.md), [T-M0-07](T-M0-07-fix-utf16-sort.md), [T-M0-08](T-M0-08-audit-object-identity.md), [T-M0-09](T-M0-09-determinism-gate.md), [T-M0-10a](T-M0-10a-adrs-batch-a.md), [T-M0-12](T-M0-12-plan-lint.md), [T-M0-13](T-M0-13-check-steps.md), [T-M0-15](T-M0-15-idiom-freeze-ratchet.md)
+
+## Goal
+
+`.plan/reports/M0-baseline.md` records the baseline commit SHA, the CCR-EL high-water mark, the corpus inventory, the legacy census headline, and the **qadi checkout SHA** that every later census comparison uses.
+
+## Why
+
+All TSL KPIs are measured against this baseline (KPI-GATES). qadi is a live sibling repo (HEAD `dd4d247` at review time), so comparisons are meaningless unless its SHA is pinned (review I12).
+
+## Read first
+
+- `git status --short` output
+- [08-review §2 P-11](../../../../.research/08-review.md)
+- [RISKS R-3](../../../RISKS.md)
+- [DECISIONS-NEEDED H-2](../../../DECISIONS-NEEDED.md)
+
+## Deliverables
+
+- `.plan/reports/M0-baseline.md` with: the baseline SHA, `git log -1`, the CCR-EL high-water mark, the list of legacy fixtures/proofs, the human's H-2 decision and date
+
+## Instructions
+
+1. Confirm `git status --short` on `main` is empty. If it isn't, stop and ask (PROTOCOL §11).
+2. Record: `git rev-parse HEAD`; the highest `CCR-EL-NNN` in `spec/README.md`; `ls fixtures/apps | wc -l`; `ls proof/Proof | wc -l`; the qadi census summary (`.reports/pilot/qadi-census.json`); `git -C ../qadi rev-parse HEAD`.
+3. Write `.plan/reports/M0-baseline.md` (canonical numbers, with the command next to each).
+
+## Acceptance criteria
+
+- [ ] `.plan/reports/M0-baseline.md` names the baseline SHA, the CCR high-water mark and the qadi SHA
+- [ ] `git status --short` on `main` was empty when measured (pasted)
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Never commit or stash someone else's uncommitted work (PROTOCOL §11).
+
+## Out of scope
+
+- Deciding H-2 (T-M0-00)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
