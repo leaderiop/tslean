@@ -3,9 +3,9 @@ id: T-P1-01
 title: "Lake libraries, test harness and the axiom gate"
 phase: P1
 lane: lean
-status: review
-owner: codex-p1-01
-claimed_at: 2026-09-26T10:37:33Z
+status: done
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-M0-02, T-M0-13, T-M0-10b]
@@ -24,7 +24,7 @@ evidence: []
 
 # T-P1-01 — Lake libraries, test harness and the axiom gate
 
-> **Status:** `review` · **Size:** S · **Lane:** lean · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-M0-02](../../M0-stabilize/tasks/T-M0-02-pin-toolchains.md), [T-M0-13](../../M0-stabilize/tasks/T-M0-13-check-steps.md), [T-M0-10b](../../M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-P1-02](T-P1-02-jsresult.md)
 
