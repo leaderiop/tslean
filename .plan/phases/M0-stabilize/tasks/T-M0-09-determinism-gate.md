@@ -3,9 +3,9 @@ id: T-M0-09
 title: "Determinism double-run gate"
 phase: M0
 lane: process
-status: review
-owner: codex-implement-m0-09
-claimed_at: 2026-09-26T10:39:18Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-M0-01]
@@ -24,7 +24,7 @@ ccr: CCR-EL-099
 
 # T-M0-09 — Determinism double-run gate
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P0-11](../../P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md)
 
@@ -85,3 +85,8 @@ A non-deterministic extraction count happened once (leaked mutable context, comm
 - Acceptance: `node scripts/check-determinism.mjs` → exit 0, 47 fixtures passed two-process byte comparison, including one deterministic refusal, plus qadi census byte-identical at 63,929 bytes; `node scripts/check-determinism.mjs --tsir` → exit 0 with the reserved T-P0-11 message; `QADI_SRC=/private/tmp/tsl-review-no-qadi node scripts/check-determinism.mjs` → exit 0 and printed `qadi census: skipped (no checkout)`; temporary uncommitted emitter PID injection → exit 1 on `authorization-service.ts` Lean at byte offset 22, then removed with a clean diff; `pnpm check` → exit 0 (`55` test files, `287` tests, package typecheck passed); spec registry/link/CCR checks → exit 0 (`5` registries, `116` links, `99` CCRs); `node scripts/check-plan.mjs` → exit 0 (`146 tasks valid`); `git diff --check` → exit 0.
 - Findings: none. The extractor and emitter passes are distinct Node processes, artifact/refusal bytes fail on the first offset, infrastructure exits fail closed, temp output is removed, default qadi evidence is not overwritten, and the reproducible timestamp override is confined to the double-run subprocesses.
 - Decision: approved. Next: rebase onto current `main`, rerun `pnpm check`, fast-forward merge under the main mutex, mark the task `done`, regenerate TRACKER, and remove the task/review worktrees.
+
+### 2026-09-26T11:08Z · codex-p1-01 · approved → done
+- Merged: fast-forwarded the rebased task branch into `main` at `a06d9de`; implementation commits are `37f3b2e`, `b712fb3`, and `734f987`, with independent approval in `a06d9de`.
+- Re-verification: post-rebase `pnpm check` → exit 0 on the exact merged head: 47 legacy fixtures and the qadi census were byte-identical across separate processes; 55 test files / 287 tests passed; TsLean library/tests and the axiom audit passed; package typecheck passed. `node scripts/check-plan.mjs --write` regenerated the tracker after this status transition.
+- Result: all acceptance criteria remain satisfied on `main`; task closed with no open findings.
