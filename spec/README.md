@@ -8,8 +8,9 @@
 > | Revision       | 1.1 |
 > | Effective Date | 2026-09-26 |
 > | Status         | Effective |
-> | Revision       | 1.103 |
+> | Revision       | 1.104 |
 > | Classification | Functional Specification — Master Index |
+> | Change History | 1.104 (2026-09-26): CCR-EL-099 — The merge gate now exposes legacy extractor/emitter nondeterminism by running every fixture twice in isolated Node processes and comparing ELIR and Lean byte-for-byte; qadi census output is checked the same way when its checkout is available. |
 > | Change History | 1.103 (2026-09-26): CCR-EL-098 — The fixture corpus gains a strict TypeScript validity gate with an explicit shrinking baseline: new file/code error pairs, stale allowances, and diagnostics outside `fixtures/apps/` block `pnpm check`; the current 12 diagnostics in 10 files are recorded as debt for T-M0-05. |
 > | Change History | 1.102 (2026-09-26): CCR-EL-097 — EL-COMP-008 establishes the central `TSL-E###` allocation registry, reserves loader codes E001–E010, allocates E001–E004, and fixes the native TypeScript source-span and human-readable formatting contracts. |
 > | Change History | 1.101 (2026-09-26): CCR-EL-096 — ADR-EL-012 through ADR-EL-017 enter the decision record as Proposed: Tier-1 ownership and explicit realm assumptions, generated/External/Proof file separation, `tsl-value/0` differential validation, five precise report claim levels with untrusted Z3, Effect as a library adapter, and the product rename conditional on H-3. Normative behavior and acceptance remain deferred to their planned phase layers and exit gates. |

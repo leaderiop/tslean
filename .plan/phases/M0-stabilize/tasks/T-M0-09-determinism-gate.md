@@ -3,7 +3,7 @@ id: T-M0-09
 title: "Determinism double-run gate"
 phase: M0
 lane: process
-status: claimed
+status: in-progress
 owner: codex-implement-m0-09
 claimed_at: 2026-09-26T10:39:18Z
 size: M

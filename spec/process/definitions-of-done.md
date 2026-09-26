@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.85 |
+> | Revision       | 1.86 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.86 (2026-09-26): CCR-EL-099 -- The merge gate runs every legacy fixture through extraction and Lean emission twice in separate processes, compares both outputs byte-for-byte, and reports the first differing byte. The qadi census joins the same gate when a checkout is available; its tracked default output remains unchanged, while `--out` and `SOURCE_DATE_EPOCH` support isolated reproducible runs. |
 > | Change History | 1.85 (2026-09-26): CCR-EL-098 -- Fixture type validity becomes a fail-fast merge gate. The pristine TypeScript 7 compiler checks every `fixtures/apps` source under strict NodeNext settings; only the shrinking, exact file/code baseline may remain, and both new errors and stale allowances fail. |
 > | Change History | 1.84 (2026-09-26): CCR-EL-093 -- Toolchain verification pins TypeScript exactly to 7.0.2, Node to 22.22.0, and Lean to 4.34.0. The verification path uses the pristine TypeScript package binary; the `@effect/tsgo` patch is excluded and its Effect diagnostics remain an optional, separate lint. |
 > | Change History | 1.83 (2026-09-26): CCR-EL-091 -- `pnpm check` gains an append-only check-step extension point. Modules named `scripts/check-steps/NN-<slug>.mjs` export `{ title, run() }`; band 10--19 runs before the unchanged legacy chain and all other bands run afterward in numeric order. A failing module fails the whole gate. |
@@ -39,6 +40,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 12 | `extraction-dashboard` + `verification-report --validate` | Extraction success/negative tallies (17/17 + 19/19, 0 misfires); el-report/0 validates with all P4 fields |
 | 13 | `cli check permission-key --proof PermissionKey.lean` | §93 pilot proof gate: permission_key_injective — colon-free segments never collide on the lookup key (CCR-EL-048; the census on the real qadi Permission.ts lives in .reports/pilot/) |
 | 14 | `node scripts/check-fixture-types.mjs` | Every fixture type-checks under `fixtures/tsconfig.json`, or is in the shrinking file/code baseline; new errors and stale baseline entries fail (CCR-EL-098) |
+| 15 | `node scripts/check-determinism.mjs` | Every legacy fixture extracts and emits twice in separate Node processes with byte-identical ELIR and Lean; deterministic refusals are compared by exit status and diagnostic. If qadi is checked out, its census JSON is also byte-identical (CCR-EL-099). |
 
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 

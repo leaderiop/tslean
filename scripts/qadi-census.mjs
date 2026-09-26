@@ -14,7 +14,27 @@ import fs from "node:fs"
 import { extractCensus } from "../src/extract.ts"
 
 const SRC = process.env.QADI_SRC ?? "../qadi/packages/core/src"
-const OUT = ".reports/pilot"
+const args = process.argv.slice(2)
+let OUT = ".reports/pilot"
+for (let index = 0; index < args.length; index++) {
+  if (args[index] !== "--out" || args[index + 1] === undefined) {
+    console.error("usage: node scripts/qadi-census.mjs [--out <dir>]")
+    process.exit(4)
+  }
+  OUT = args[index + 1]
+  index++
+}
+
+const sourceDateEpoch = process.env.SOURCE_DATE_EPOCH
+const sourceDateSeconds = sourceDateEpoch === undefined ? undefined : Number(sourceDateEpoch)
+if (sourceDateSeconds !== undefined && !Number.isFinite(sourceDateSeconds)) {
+  console.error("qadi-census: SOURCE_DATE_EPOCH must be a Unix timestamp")
+  process.exit(4)
+}
+const generatedAt =
+  sourceDateSeconds === undefined
+    ? new Date().toISOString()
+    : new Date(sourceDateSeconds * 1000).toISOString()
 
 const files = fs
   .readdirSync(SRC)
@@ -77,7 +97,7 @@ for (const f of files) {
 const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1])
 const out = {
   censusVersion: "el-census/0",
-  generatedAt: new Date().toISOString(),
+  generatedAt,
   source: SRC,
   modules,
   summary: {
