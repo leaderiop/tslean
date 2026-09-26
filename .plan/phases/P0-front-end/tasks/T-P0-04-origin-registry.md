@@ -3,9 +3,9 @@ id: T-P0-04
 title: "Declaration-origin resolver and library model registry"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-p0-04
+claimed_at: 2026-09-26T22:44:26Z
 size: M
 priority: critical-path
 depends_on: [T-P0-03]
