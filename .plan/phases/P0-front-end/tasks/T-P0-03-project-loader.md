@@ -3,7 +3,7 @@ id: T-P0-03
 title: "TS 7 API adapter and project loader with the type-validity gate"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: codex-p0-03
 claimed_at: 2026-09-26T10:55:30Z
 size: M
@@ -24,7 +24,7 @@ ccr: CCR-EL-100
 
 # T-P0-03 — TS 7 API adapter and project loader with the type-validity gate
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-M0-04](../../M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md)
 > **Unblocks:** [T-P0-04](T-P0-04-origin-registry.md)
 
@@ -58,10 +58,10 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/front/test/project.test.ts` passes
-- [ ] `grep -rn "typescript/unstable" packages --include=*.ts` lists only `packages/front/src/tsapi.ts`
-- [ ] a script run against `../qadi/packages/core/tsconfig.src.json` (if present) reports `errors: 0` and records the advisory count (20 on the **patched** TypeScript with qadi's plugin, EV-20; possibly 0 on a pristine binary; review I4). The count is informative, not a pass condition
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm vitest run packages/front/test/project.test.ts` passes
+- [x] `grep -rn "typescript/unstable" packages --include=*.ts` lists only `packages/front/src/tsapi.ts`
+- [x] a script run against `../qadi/packages/core/tsconfig.src.json` (if present) reports `errors: 0` and records the advisory count (20 on the **patched** TypeScript with qadi's plugin, EV-20; possibly 0 on a pristine binary; review I4). The count is informative, not a pass condition
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -90,3 +90,10 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 - Rationale: an explicitly disposable session preserves live handles but makes cleanup caller-owned and therefore cannot satisfy the plan's guaranteed-close invariant. Callback scope satisfies both live-handle access and deterministic cleanup.
 - Acceptance evidence: `node --experimental-strip-types --input-type=module -e <open fixture project; close API; checker.getTypeAtLocation(node)>` → `Error: SyncRpcChannel is closed` (expected); `node scripts/check-plan.mjs --write && node scripts/check-plan.mjs` → 146 tasks valid.
 - Open: implementation may resume after rebasing `tsl/T-P0-03-project-loader` onto this plan correction; do not reintroduce `loadProject` returning API-backed handles or a caller-disposed session.
+
+### 2026-09-26T16:05Z · codex-p0-03 · in-progress → review
+- Did: implemented synchronous callback-scoped `withProject<A>` on the sole `withApi` boundary; categorized native diagnostics by `DiagnosticCategory`; converted TypeScript errors to located `TSL-E001` refusals; enforced `strict` with `TSL-E002`; recorded both recommended compiler options as deterministic assumptions; filtered default/external libraries; captured open/diagnostic timings; and documented the lifecycle/category contract under CCR-EL-100. Added six focused tests, including live checker use inside the callback and API closure after both return and throw.
+- Acceptance: focused Vitest → 1 file / 6 tests; exact unstable-import grep → only `packages/front/src/tsapi.ts`; local qadi core probe → 42 source files, 0 errors, 0 advisory on the pristine TypeScript binary, open 54.1 ms / diagnostics 115.0 ms; registries → 5 OK; links → 116 OK; CCR → 100 registered / 100 cited; plan → 146 tasks valid; pinned Node 22.22.0 `pnpm check` → exit 0, fixture baseline matched, legacy determinism passed, 56 test files / 293 tests, TsLean and TsLean.Tests built, axiom audit clean, package typecheck passed.
+- Evidence: implementation commit `5222ed9`; fixture loader test observed the current 12 diagnostics in 10 files and matched every unique file/TS-code pair in `fixtures/type-baseline.json`; normal and exceptional lifecycle tests each observed exactly one `API.close()` call.
+- Deviations: added `spec/README.md` to `touches` because PROTOCOL §8 requires every normative spec change to register its reserved CCR there; the file is append-only and may need conflict-preserving renumbering during review rebase.
+- Open: none. Generated dashboard and untracked Lean build outputs were restored/removed after the full gate. Next: an independent reviewer should rebase, preserve concurrent append-only spec history, rerun every acceptance command, and review the callback lifetime boundary before approval.
