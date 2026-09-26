@@ -3,3 +3,7 @@ name = "effect-lean"
 [[lean_lib]]
 name = "EffectLean"
 srcDir = "lean"
+
+[[lean_lib]]
+name = "TsLean"
+srcDir = "lean"
