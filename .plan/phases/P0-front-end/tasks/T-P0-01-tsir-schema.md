@@ -3,7 +3,7 @@ id: T-P0-01
 title: "TSIR v0 schema package and normative spec"
 phase: P0
 lane: front
-status: review
+status: done
 owner: codex-root
 claimed_at: 2026-09-26T08:08:29Z
 size: L
@@ -24,7 +24,7 @@ ccr: CCR-EL-095
 
 # T-P0-01 — TSIR v0 schema package and normative spec
 
-> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** L · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-M0-11](../../M0-stabilize/tasks/T-M0-11-workspace-skeleton.md), [T-M0-10a](../../M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-P4-01](../../P4-drt/tasks/T-P4-01-value-encoding.md)
 
