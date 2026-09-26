@@ -3,7 +3,7 @@ id: T-M0-09
 title: "Determinism double-run gate"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-implement-m0-09
 claimed_at: 2026-09-26T10:39:18Z
 size: M
@@ -56,9 +56,9 @@ A non-deterministic extraction count happened once (leaked mutable context, comm
 
 ## Acceptance criteria
 
-- [ ] `node scripts/check-determinism.mjs` exits 0 on `main`
-- [ ] Injecting nondeterminism (e.g. temporarily adding `Date.now()` to an emitted comment on a scratch branch) makes it exit 1. Describe it in the handoff; don't commit it
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/check-determinism.mjs` exits 0 on `main`
+- [x] Injecting nondeterminism (e.g. temporarily adding `Date.now()` to an emitted comment on a scratch branch) makes it exit 1. Describe it in the handoff; don't commit it
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -71,3 +71,11 @@ A non-deterministic extraction count happened once (leaked mutable context, comm
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T10:47Z · codex-implement-m0-09 · in-progress → review
+- Did: added `scripts/check-determinism.mjs`, which extracts and emits all 47 legacy fixtures twice through fresh Node processes, compares ELIR/Lean bytes and deterministic refusal diagnostics, reports the first differing byte, cleans its temp tree, and conditionally double-runs qadi; added the reserved no-op `--tsir` mode; added qadi `--out <dir>` plus standard `SOURCE_DATE_EPOCH` reproducibility while preserving its default output; wired check-step 14; added DoD gate 15 and CCR-EL-099. During rebase, preserved CCR-EL-098 / DoD 14 and bumped the documents to revisions 1.104 / 1.86.
+- Acceptance: `node scripts/check-determinism.mjs` → exit 0; 47 fixtures byte-identical (46 extract+emit, `permission-support.ts` deterministic refusal), qadi census byte-identical at 63,929 bytes. `node scripts/check-determinism.mjs --tsir` → exit 0, reports not yet implemented for T-P0-11. Temporary uncommitted `Date.now()` emitter-comment injection → exit 1 on the first fixture, `authorization-service.ts` Lean first differed at byte offset 34; injection removed before commit. `pnpm check` → exit 0; 55 test files / 287 tests passed, package typecheck passed. `node scripts/check-plan.mjs` → exit 0, 146 tasks valid. `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; 5 registries, 116 links, 99 CCRs registered/cited. `git diff --check` → exit 0. `git diff --name-only main...HEAD` → only the five declared deliverable paths plus this task file; no files outside `touches`. Deterministic-output requirement is the gate's two-process byte comparison itself. Lean axiom check: not applicable (no Lean files changed).
+- Evidence: commits `ae0c277` (gate, qadi isolation, DoD/CCR) and `b46a153` (fail closed on extractor infrastructure errors); fault-injection transcript observed locally and described above.
+- Deviations: the full gate's first sandboxed attempt reached the proof chain then failed because the sandbox denied the legacy CLI's existing worktree-relative `mkdtemp`; rerunning the identical command with worktree write access exited 0. No product or architectural deviation.
+- Open: none.
+- Next: reviewer should rerun acceptance from the rebased branch, inspect the qadi `SOURCE_DATE_EPOCH` handling and deterministic-refusal path, then approve/merge; T-P0-11 extends `--tsir`.
