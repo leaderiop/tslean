@@ -29,7 +29,7 @@ evidence: []
 
 # T-M0-11 — pnpm workspace skeleton for the new packages
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md), [T-M0-10a](T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P0-01](../../P0-front-end/tasks/T-P0-01-tsir-schema.md)
 
@@ -66,12 +66,12 @@ The new pipeline is built beside the legacy one (strangler fig, ARCHITECTURE §5
 
 ## Acceptance criteria
 
-- [ ] `pnpm typecheck:packages` exits 0
-- [ ] `pnpm vitest run packages` → 6 smoke tests pass
-- [ ] `pnpm check` exits 0 (legacy intact)
-- [ ] `grep -rn "from \"typescript" packages --include=*.ts | grep -v packages/front` is empty
-- [ ] injecting `const x: number = "s"` into a package source makes `pnpm typecheck:packages` exit non-zero (describe it; revert)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm typecheck:packages` exits 0
+- [x] `pnpm vitest run packages` → 6 smoke tests pass
+- [x] `pnpm check` exits 0 (legacy intact)
+- [x] `grep -rn "from \"typescript" packages --include=*.ts | grep -v packages/front` is empty
+- [x] injecting `const x: number = "s"` into a package source makes `pnpm typecheck:packages` exit non-zero (describe it; revert)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -93,3 +93,11 @@ The new pipeline is built beside the legacy one (strangler fig, ARCHITECTURE §5
 - Deviations: implementation was produced by codex-a and finalized by codex-root after that agent hit its workspace-credit limit; no scope change.
 - Open: none.
 - Next: independent reviewer must rebase current main, rerun the injected-error check and full Node 22.22.0 gate, then merge only if the package graph and scope remain exact.
+
+### 2026-09-26T08:05Z · codex-r · review → approved
+- Did: independently rebased onto main `905b8b5` and reviewed the exact six-package workspace graph, package metadata/exports/configs, strict include-based aggregate config, root scripts, Vitest inclusion, append-only typecheck step, workspace import resolution, and TypeScript import boundary. Corrected the task record's stale visible status and unticked acceptance boxes after independently satisfying them.
+- Acceptance: fresh review worktree under Node 22.22.0: `pnpm typecheck:packages` → exit 0; `pnpm vitest run packages` → 6 files / 6 smoke tests passed; exact graph/config assertion over all six package manifests/configs → exit 0; CLI-workspace `import('@ts-lean/tsir')` → `0.0.0`; TypeScript import boundary search outside `packages/front` → empty; injected `const reviewTypecheckCanary: number = "s"` in `packages/tsir/src/index.ts` → typecheck exited 1 with TS2322, then reverted and clean typecheck passed; `node scripts/check-plan.mjs` → 146 tasks valid; `git diff --check main...HEAD` → exit 0; full `pnpm check` → 52 test files / 255 tests passed and the `60-typecheck-packages` step passed.
+- Evidence: reviewed rebased implementation commit `bdbabf4`; package graph is tsir→effect, front→tsir/typescript, translate/drt/smt→tsir, cli→front/translate/drt/smt/tsir; aggregate config includes every package source/test file.
+- Deviations: none.
+- Open: none.
+- Next: fast-forward merge under the main mutex, mark T-M0-11 done, regenerate the tracker, commit, and remove the task/review worktrees.
