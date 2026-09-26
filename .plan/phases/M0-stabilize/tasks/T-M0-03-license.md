@@ -73,3 +73,10 @@ There is no LICENSE file and no `license` field (08 P-10). That blocks the packa
 - Deviations: the task asks for a human-specified copyright line, but H-1 specifies only Apache-2.0 and no copyright holder/year. The canonical license text was therefore added without inventing a project-specific notice; its Appendix retains Apache's canonical placeholder verbatim.
 - Open: none.
 - Next: a different agent must re-run all acceptance commands and `pnpm check`, then approve or request changes under PROTOCOL §9.
+
+### 2026-09-26T02:44Z · codex-r · review → approved
+- Decision: approved. The implementation matches resolved gate H-1, the task's deliverables, `touches`, pitfalls, and out-of-scope constraints.
+- Acceptance: `test -f LICENSE` → exit 0; `node -p "require('./package.json').license"` → `Apache-2.0`; `cmp -s LICENSE /private/tmp/T-M0-03-review-Apache-2.0.txt` → exit 0 after downloading the official Apache source (both SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`); `git diff --check main...HEAD` → exit 0; `git diff --name-only main...HEAD` → only `LICENSE`, `package.json`, and this task file; `pnpm check` → exit 0 (45 test files, 244 tests passed).
+- Definition of Done: `node scripts/check-plan.mjs` is not applicable because T-M0-12 is still `todo` and the script does not exist. No `spec/`, Lean, generated output, or user-visible behavior changed, so CCR, Lean hygiene, generator determinism, and regression-test clauses are not applicable.
+- Open: none.
+- Next: rebase onto `main`, rerun `pnpm check`, merge under `.git/tsl-main.lock`, mark the task done, and update TRACKER.
