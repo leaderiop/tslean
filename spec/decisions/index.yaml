@@ -46,3 +46,27 @@ entries:
     file: "011-tslean-spec-facade.md"
     title: "Proofs reach verification-condition generation only through the `TsLean.Spec` facade"
     status: Proposed
+  - id: "ADR-EL-012"
+    file: "012-tier1-ownership.md"
+    title: "Tier-1 ownership: functional translation only under proven uniqueness; identity operations on primitives only; reflective operations require exactness; realm assumptions are declared"
+    status: Proposed
+  - id: "ADR-EL-013"
+    file: "013-generated-external-proof-files.md"
+    title: "Generated, External and Proof files are separate; regeneration never overwrites hand-written files; no `axiom` in generated or library code"
+    status: Proposed
+  - id: "ADR-EL-014"
+    file: "014-differential-random-testing-gate.md"
+    title: "Differential random testing with the `tsl-value/0` encoding is the translation-validation gate"
+    status: Proposed
+  - id: "ADR-EL-015"
+    file: "015-claim-levels-and-untrusted-z3.md"
+    title: "Z3 is an untrusted analyzer; reports distinguish PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED; kernel-checked SMT comes only through reconstructed proofs"
+    status: Proposed
+  - id: "ADR-EL-016"
+    file: "016-effect-library-adapter.md"
+    title: "Effect is a library adapter, not part of the core"
+    status: Proposed
+  - id: "ADR-EL-017"
+    file: "017-rename-ts-lean.md"
+    title: "The product is renamed ts-lean and its scope is any TypeScript project"
+    status: Proposed — conditional on H-3
