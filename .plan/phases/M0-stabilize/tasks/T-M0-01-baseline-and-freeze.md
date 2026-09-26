@@ -3,9 +3,9 @@ id: T-M0-01
 title: "Record the baseline (SHA, CCR mark, corpus, qadi SHA)"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-a
+claimed_at: 2026-09-26T07:03:13Z
 size: S
 priority: critical-path
 depends_on: [T-M0-00]
