@@ -3,9 +3,9 @@ id: T-M0-10c
 title: "Author ADR-EL-012…017 (Proposed)"
 phase: M0
 lane: process
-status: review
-owner: codex-r
-claimed_at: 2026-09-26T08:08Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-M0-10b]
@@ -27,7 +27,7 @@ ccr: CCR-EL-096
 
 # T-M0-10c — Author ADR-EL-012…017 (Proposed)
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-10b](T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P3-01](../../P3-ownership/tasks/T-P3-01-ownership-spec.md), [T-P5-01](../../P5-adapters/tasks/T-P5-01-effect-adapter-spec.md)
 
