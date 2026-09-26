@@ -3,9 +3,9 @@ id: T-P0-01
 title: "TSIR v0 schema package and normative spec"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-root
+claimed_at: 2026-09-26T08:08:29Z
 size: L
 priority: critical-path
 depends_on: [T-M0-11, T-M0-10a]
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-S6]
 adrs: [ADR-EL-004]
 evidence: [EV-06]
+ccr: CCR-EL-095
 ---
 
 # T-P0-01 — TSIR v0 schema package and normative spec
