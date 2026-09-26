@@ -3,9 +3,9 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-root
+claimed_at: 2026-09-26T08:36:10Z
 size: S
 priority: critical-path
 depends_on: [T-P0-01]
@@ -21,6 +21,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-006]
 evidence: [EV-09]
+ccr: CCR-EL-097
 ---
 
 # T-P0-02 — Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry
