@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/test/project.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-S1, TSL-P2]
 adrs: [ADR-EL-003, ADR-EL-006]
 evidence: [EV-19, EV-20]

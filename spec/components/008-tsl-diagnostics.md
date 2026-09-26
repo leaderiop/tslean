@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-26): CCR-EL-100 enforces the TypeScript category boundary: error-category diagnostics emit `TSL-E001`, missing `strict` emits `TSL-E002`, and non-error plugin diagnostics remain advisory. Recommended compiler options are recorded as assumptions rather than refusals. |
 > | Change History | 1.0 (2026-09-26): Loader diagnostic block, source-span contract, and stable text format established by CCR-EL-097. |
 
 This document is the allocation authority for `TSL-E###` diagnostics. A code
@@ -30,6 +31,16 @@ Messages state what was refused and why. The registered fix hint tells the
 author what valid input to write instead. Error-category diagnostics prevent
 the affected input from being lowered; advisory diagnostics remain evidence
 and do not change the verification verdict, as required by ADR-EL-006.
+
+The project loader MUST classify native TypeScript diagnostics by
+`DiagnosticCategory`, not by numeric-code range. Each native error becomes a
+`TSL-E001` refusal retaining its TypeScript code and located file span. Warnings,
+messages, suggestions, and language-service plugin diagnostics are advisory.
+`strict` is required and its absence emits `TSL-E002` at the project config;
+missing `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` is recorded
+as a `compilerOption` assumption. API-backed checker and program handles are
+valid only inside the synchronous project callback; the loader closes their
+native process on both normal and exceptional callback exits.
 
 ## Loader block (`TSL-E001`–`TSL-E010`)
 
