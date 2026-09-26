@@ -6,13 +6,13 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 145 |
+| `todo` | 144 |
 | `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 1 |
+| `done` | 2 |
 | `dropped` | 0 |
 | **total** | **146** |
 
