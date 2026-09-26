@@ -3,7 +3,7 @@ id: T-M0-03
 title: "Add the repository LICENSE"
 phase: M0
 lane: process
-status: claimed
+status: in-progress
 owner: codex-b
 claimed_at: 2026-09-26T05:00:00+02:00
 size: S
@@ -20,7 +20,7 @@ evidence: []
 
 # T-M0-03 — Add the repository LICENSE
 
-> **Status:** `claimed` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-1** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-1** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** [T-M0-00](T-M0-00-human-kickoff.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md), [T-P4-06](../../P4-drt/tasks/T-P4-06-test262-subset.md), [T-P6-01](../../P6-generality/tasks/T-P6-01-generality-select.md)
 
