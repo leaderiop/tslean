@@ -3,9 +3,9 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: review
-owner: codex-root
-claimed_at: 2026-09-26T08:36:10Z
+status: done
+owner: null
+claimed_at: null
 size: S
 priority: critical-path
 depends_on: [T-P0-01]
@@ -26,7 +26,7 @@ ccr: CCR-EL-097
 
 # T-P0-02 — Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-01](T-P0-01-tsir-schema.md)
 > **Unblocks:** [T-P0-03](T-P0-03-project-loader.md)
 

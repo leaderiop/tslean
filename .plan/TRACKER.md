@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 134 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 11 |
+| `done` | 12 |
 | `dropped` | 0 |
 | **total** | **146** |
 
@@ -48,7 +48,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
 | [T-P0-01](phases/P0-front-end/tasks/T-P0-01-tsir-schema.md) | TSIR v0 schema package and normative spec | front | L | ★ | T-M0-11, T-M0-10a |  | `done` | codex-root |
-| [T-P0-02](phases/P0-front-end/tasks/T-P0-02-diagnostics-spans.md) | Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry | front | S | ★ | T-P0-01 |  | `claimed` | codex-root |
+| [T-P0-02](phases/P0-front-end/tasks/T-P0-02-diagnostics-spans.md) | Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry | front | S | ★ | T-P0-01 |  | `done` | — |
 | [T-P0-03](phases/P0-front-end/tasks/T-P0-03-project-loader.md) | TS 7 API adapter and project loader with the type-validity gate | front | M | ★ | T-P0-02, T-M0-04 |  | `todo` | — |
 | [T-P0-04](phases/P0-front-end/tasks/T-P0-04-origin-registry.md) | Declaration-origin resolver and library model registry | front | M | ★ | T-P0-03 |  | `todo` | — |
 | [T-P0-05](phases/P0-front-end/tasks/T-P0-05-type-mapper.md) | Type mapper: checker types → TsirType | front | L | ★ | T-P0-04 |  | `todo` | — |
