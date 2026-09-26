@@ -1,0 +1,224 @@
+import { Schema } from "effect"
+
+export const SCHEMA_VERSION = "tsir/0" as const
+
+export type RelPath = string
+export type TypeId = `t:${string}#${string}`
+export type DeclId = `v:${string}#${string}`
+export type LocalId = `l:${string}`
+export type ExternalId = `x:${string}`
+export type AssumptionId = `a:${string}`
+export type LibModelId = `lib:${string}` | `pkg:${string}`
+
+const declaredString = <A extends string>(is: (value: string) => boolean, title: string): Schema.Codec<A> =>
+  Schema.declare<A>((value): value is A => typeof value === "string" && is(value), { title })
+
+export const RelPath: Schema.Codec<RelPath> = declaredString(
+  (value) => value.length > 0 && !value.startsWith("/") && !value.includes("\\") && !/^[A-Za-z]:/.test(value) && !value.split("/").includes(".."),
+  "repository-relative path",
+)
+export const TypeId: Schema.Codec<TypeId> = declaredString((value) => /^t:.+#[^#]+$/.test(value), "TSIR type id")
+export const DeclId: Schema.Codec<DeclId> = declaredString((value) => /^v:.+#[^#]+$/.test(value), "TSIR value declaration id")
+export const LocalId: Schema.Codec<LocalId> = declaredString((value) => /^l:.+$/.test(value), "TSIR local id")
+export const ExternalId: Schema.Codec<ExternalId> = declaredString((value) => /^x:.+$/.test(value), "TSIR external id")
+export const AssumptionId: Schema.Codec<AssumptionId> = declaredString((value) => /^a:.+$/.test(value), "TSIR assumption id")
+export const LibModelId: Schema.Codec<LibModelId> = declaredString(
+  (value) => /^(?:lib|pkg):[^/]+\/.+#[^#]+$/.test(value),
+  "TSIR library model id",
+)
+
+const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+const JsonLiteral = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])
+const Nullable = <S extends Schema.Constraint>(schema: S) => Schema.NullOr(schema)
+
+export interface SourceSpan {
+  readonly file: RelPath
+  readonly start: number
+  readonly end: number
+  readonly line: number
+  readonly column: number
+}
+export const SourceSpan: Schema.Codec<SourceSpan> = Schema.Struct({ file: RelPath, start: NonNegativeInt, end: NonNegativeInt, line: PositiveInt, column: PositiveInt })
+
+export type Origin =
+  | { readonly k: "local"; readonly module: RelPath; readonly name: string }
+  | { readonly k: "package"; readonly pkg: string; readonly module: string; readonly export: string }
+  | { readonly k: "lib"; readonly name: string }
+export const Origin: Schema.Codec<Origin> = Schema.Union([
+  Schema.Struct({ k: Schema.Literal("local"), module: RelPath, name: Schema.String }),
+  Schema.Struct({ k: Schema.Literal("package"), pkg: Schema.String, module: Schema.String, export: Schema.String }),
+  Schema.Struct({ k: Schema.Literal("lib"), name: Schema.String }),
+])
+
+export type TsirType =
+  | { readonly k: "num" | "bigint" | "str" | "bool" | "undef" | "null" | "void" }
+  | { readonly k: "lit"; readonly value: string | number | boolean }
+  | { readonly k: "ref"; readonly decl: TypeId }
+  | { readonly k: "array"; readonly elem: TsirType; readonly readonly: boolean }
+  | { readonly k: "tuple"; readonly elems: ReadonlyArray<TsirType>; readonly readonly: boolean }
+  | { readonly k: "option"; readonly some: TsirType; readonly none: "undef" | "null" | "both" }
+  | { readonly k: "map"; readonly key: TsirType; readonly value: TsirType }
+  | { readonly k: "set"; readonly elem: TsirType }
+  | { readonly k: "fn"; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
+  | { readonly k: "lib"; readonly model: LibModelId; readonly args: ReadonlyArray<TsirType> }
+  | { readonly k: "opaque"; readonly origin: Origin }
+export const TsirType: Schema.Codec<TsirType> = Schema.suspend((): Schema.Codec<TsirType> => TsirTypeUnion)
+const TsirTypeUnion: Schema.Codec<TsirType> = Schema.Union([
+  ...(["num", "bigint", "str", "bool", "undef", "null", "void"] as const).map((k) => Schema.Struct({ k: Schema.Literal(k) })),
+  Schema.Struct({ k: Schema.Literal("lit"), value: Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]) }),
+  Schema.Struct({ k: Schema.Literal("ref"), decl: TypeId }),
+  Schema.Struct({ k: Schema.Literal("array"), elem: TsirType, readonly: Schema.Boolean }),
+  Schema.Struct({ k: Schema.Literal("tuple"), elems: Schema.Array(TsirType), readonly: Schema.Boolean }),
+  Schema.Struct({ k: Schema.Literal("option"), some: TsirType, none: Schema.Literals(["undef", "null", "both"]) }),
+  Schema.Struct({ k: Schema.Literal("map"), key: TsirType, value: TsirType }),
+  Schema.Struct({ k: Schema.Literal("set"), elem: TsirType }),
+  Schema.Struct({ k: Schema.Literal("fn"), params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType) }),
+  Schema.Struct({ k: Schema.Literal("lib"), model: LibModelId, args: Schema.Array(TsirType) }),
+  Schema.Struct({ k: Schema.Literal("opaque"), origin: Origin }),
+])
+
+export interface EffectSummary { readonly throws: boolean; readonly mutatesParams: ReadonlyArray<LocalId>; readonly mutatesCaptures: boolean; readonly async: boolean; readonly libEffects: ReadonlyArray<LibModelId> }
+export const EffectSummary: Schema.Codec<EffectSummary> = Schema.Struct({ throws: Schema.Boolean, mutatesParams: Schema.Array(LocalId), mutatesCaptures: Schema.Boolean, async: Schema.Boolean, libEffects: Schema.Array(LibModelId) })
+export interface Assumption { readonly id: AssumptionId; readonly k: "cast" | "nonNull" | "any" | "tsIgnore" | "external" | "numberInput" | "realm" | "compilerOption"; readonly span: SourceSpan; readonly note: string }
+export const Assumption: Schema.Codec<Assumption> = Schema.Struct({ id: AssumptionId, k: Schema.Literals(["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption"]), span: SourceSpan, note: Schema.String })
+export interface Diagnostic { readonly code: `TSL-E${string}`; readonly category: "error" | "advisory"; readonly message: string; readonly span: SourceSpan; readonly hint?: string }
+const DiagnosticCode = declaredString<`TSL-E${string}`>((value) => /^TSL-E\d{3}$/.test(value), "TSIR diagnostic code")
+export const Diagnostic: Schema.Codec<Diagnostic> = Schema.Struct({ code: DiagnosticCode, category: Schema.Literals(["error", "advisory"]), message: Schema.String, span: SourceSpan, hint: Schema.optionalKey(Schema.String) })
+export interface OwnershipFacts { readonly ownedLocals: ReadonlyArray<LocalId>; readonly borrowedLocals: ReadonlyArray<LocalId>; readonly escapingLocals: ReadonlyArray<LocalId> }
+export const OwnershipFacts: Schema.Codec<OwnershipFacts> = Schema.Struct({ ownedLocals: Schema.Array(LocalId), borrowedLocals: Schema.Array(LocalId), escapingLocals: Schema.Array(LocalId) })
+export interface TsirParam { readonly id: LocalId; readonly name: string; readonly type: TsirType }
+export const TsirParam: Schema.Codec<TsirParam> = Schema.Struct({ id: LocalId, name: Schema.String, type: TsirType })
+
+export type Place =
+  | { readonly k: "local"; readonly local: LocalId }
+  | { readonly k: "field"; readonly base: Place; readonly name: string }
+  | { readonly k: "index"; readonly base: Place; readonly index: TsirExpr }
+export const Place: Schema.Codec<Place> = Schema.suspend((): Schema.Codec<Place> => Schema.Union([
+  Schema.Struct({ k: Schema.Literal("local"), local: LocalId }),
+  Schema.Struct({ k: Schema.Literal("field"), base: Place, name: Schema.String }),
+  Schema.Struct({ k: Schema.Literal("index"), base: Place, index: TsirExpr }),
+]))
+
+interface ExprMeta { readonly type: TsirType; readonly span: SourceSpan }
+export type NumOp = "add" | "sub" | "mul" | "div" | "mod" | "neg" | "lt" | "le" | "gt" | "ge" | "eq" | "ne" | "floorDiv"
+export interface ExprField { readonly name: string; readonly value: TsirExpr }
+export type ArrayItem = { readonly k: "item" | "spread"; readonly value: TsirExpr }
+export type TsirExpr =
+  | ({ readonly k: "lit"; readonly value: string | number | boolean | null | { readonly bigint: string } } & ExprMeta)
+  | ({ readonly k: "libConst"; readonly model: LibModelId } & ExprMeta)
+  | ({ readonly k: "var"; readonly ref: LocalId | DeclId } & ExprMeta)
+  | ({ readonly k: "field"; readonly obj: TsirExpr; readonly name: string; readonly optionalChain: boolean } & ExprMeta)
+  | ({ readonly k: "index"; readonly arr: TsirExpr; readonly index: TsirExpr } & ExprMeta)
+  | ({ readonly k: "call"; readonly callee: DeclId | LocalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "libCall"; readonly model: LibModelId; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "extCall"; readonly ext: ExternalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "num"; readonly op: NumOp; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "strConcat"; readonly parts: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "eq"; readonly strict: true; readonly negate: boolean; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
+  | ({ readonly k: "logic"; readonly op: "and" | "or" | "nullish"; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
+  | ({ readonly k: "not"; readonly arg: TsirExpr } & ExprMeta)
+  | ({ readonly k: "cond"; readonly test: TsirExpr; readonly then: TsirExpr; readonly else: TsirExpr } & ExprMeta)
+  | ({ readonly k: "object"; readonly decl: TypeId; readonly fields: ReadonlyArray<ExprField> } & ExprMeta)
+  | ({ readonly k: "spreadUpdate"; readonly base: TsirExpr; readonly fields: ReadonlyArray<ExprField> } & ExprMeta)
+  | ({ readonly k: "array"; readonly items: ReadonlyArray<ArrayItem> } & ExprMeta)
+  | ({ readonly k: "lambda"; readonly params: ReadonlyArray<TsirParam>; readonly body: ReadonlyArray<TsirStmt> | TsirExpr; readonly captures: ReadonlyArray<LocalId> } & ExprMeta)
+  | ({ readonly k: "typeTest"; readonly op: "typeof" | "isArray" | "tagEq" | "isUndef" | "isNull"; readonly arg: TsirExpr; readonly value: string | null } & ExprMeta)
+  | ({ readonly k: "assumeCast"; readonly arg: TsirExpr; readonly to: TsirType; readonly assumption: AssumptionId } & ExprMeta)
+  | ({ readonly k: "yieldStar"; readonly arg: TsirExpr } & ExprMeta)
+
+const ExprMetaFields = { type: TsirType, span: SourceSpan } as const
+const ExprField: Schema.Codec<ExprField> = Schema.Struct({ name: Schema.String, value: Schema.suspend(() => TsirExpr) })
+const ArrayItem: Schema.Codec<ArrayItem> = Schema.Union([
+  Schema.Struct({ k: Schema.Literal("item"), value: Schema.suspend(() => TsirExpr) }),
+  Schema.Struct({ k: Schema.Literal("spread"), value: Schema.suspend(() => TsirExpr) }),
+])
+export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<TsirExpr> => Schema.Union([
+  Schema.Struct({ k: Schema.Literal("lit"), value: Schema.Union([JsonLiteral, Schema.Struct({ bigint: Schema.String })]), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("libConst"), model: LibModelId, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("var"), ref: Schema.Union([LocalId, DeclId]), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("field"), obj: TsirExpr, name: Schema.String, optionalChain: Schema.Boolean, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("index"), arr: TsirExpr, index: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("eq"), strict: Schema.Literal(true), negate: Schema.Boolean, l: TsirExpr, r: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("logic"), op: Schema.Literals(["and", "or", "nullish"]), l: TsirExpr, r: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("not"), arg: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("cond"), test: TsirExpr, then: TsirExpr, else: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("object"), decl: TypeId, fields: Schema.Array(ExprField), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("spreadUpdate"), base: TsirExpr, fields: Schema.Array(ExprField), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("array"), items: Schema.Array(ArrayItem), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("lambda"), params: Schema.Array(TsirParam), body: Schema.Union([Schema.Array(TsirStmt), TsirExpr]), captures: Schema.Array(LocalId), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExpr, value: Nullable(Schema.String), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("assumeCast"), arg: TsirExpr, to: TsirType, assumption: AssumptionId, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("yieldStar"), arg: TsirExpr, ...ExprMetaFields }),
+]))
+
+export type CaseMatch = { readonly k: "literal"; readonly values: ReadonlyArray<string | number | boolean | null> }
+const CaseMatch: Schema.Codec<CaseMatch> = Schema.Struct({ k: Schema.Literal("literal"), values: Schema.Array(JsonLiteral) })
+export interface SwitchCase { readonly match: CaseMatch; readonly body: ReadonlyArray<TsirStmt>; readonly fallsThrough: false }
+const SwitchCase: Schema.Codec<SwitchCase> = Schema.Struct({ match: CaseMatch, body: Schema.Array(Schema.suspend(() => TsirStmt)), fallsThrough: Schema.Literal(false) })
+export type TsirStmt =
+  | { readonly k: "let"; readonly id: LocalId; readonly name: string; readonly type: TsirType; readonly mutable: boolean; readonly init: TsirExpr | null }
+  | { readonly k: "assign"; readonly target: Place; readonly value: TsirExpr }
+  | { readonly k: "expr"; readonly expr: TsirExpr }
+  | { readonly k: "if"; readonly cond: TsirExpr; readonly then: ReadonlyArray<TsirStmt>; readonly else: ReadonlyArray<TsirStmt> }
+  | { readonly k: "switch"; readonly scrutinee: TsirExpr; readonly cases: ReadonlyArray<SwitchCase>; readonly default: ReadonlyArray<TsirStmt> | null }
+  | { readonly k: "forOf"; readonly binding: LocalId; readonly iterable: TsirExpr; readonly body: ReadonlyArray<TsirStmt>; readonly label: string | null }
+  | { readonly k: "loop"; readonly kind: "while" | "doWhile" | "for"; readonly init: ReadonlyArray<TsirStmt>; readonly cond: TsirExpr | null; readonly update: ReadonlyArray<TsirStmt>; readonly body: ReadonlyArray<TsirStmt>; readonly label: string | null }
+  | { readonly k: "break" | "continue"; readonly label: string | null }
+  | { readonly k: "return"; readonly value: TsirExpr | null }
+  | { readonly k: "throw"; readonly value: TsirExpr }
+  | { readonly k: "try"; readonly body: ReadonlyArray<TsirStmt>; readonly catchBinding: LocalId | null; readonly handler: ReadonlyArray<TsirStmt> | null; readonly finalizer: ReadonlyArray<TsirStmt> | null }
+  | { readonly k: "genBlock"; readonly lib: LibModelId; readonly body: ReadonlyArray<TsirStmt> }
+export const TsirStmt: Schema.Codec<TsirStmt> = Schema.suspend((): Schema.Codec<TsirStmt> => Schema.Union([
+  Schema.Struct({ k: Schema.Literal("let"), id: LocalId, name: Schema.String, type: TsirType, mutable: Schema.Boolean, init: Nullable(TsirExpr) }),
+  Schema.Struct({ k: Schema.Literal("assign"), target: Place, value: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("expr"), expr: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("if"), cond: TsirExpr, then: Schema.Array(TsirStmt), else: Schema.Array(TsirStmt) }),
+  Schema.Struct({ k: Schema.Literal("switch"), scrutinee: TsirExpr, cases: Schema.Array(SwitchCase), default: Nullable(Schema.Array(TsirStmt)) }),
+  Schema.Struct({ k: Schema.Literal("forOf"), binding: LocalId, iterable: TsirExpr, body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("loop"), kind: Schema.Literals(["while", "doWhile", "for"]), init: Schema.Array(TsirStmt), cond: Nullable(TsirExpr), update: Schema.Array(TsirStmt), body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("break"), label: Nullable(Schema.String) }), Schema.Struct({ k: Schema.Literal("continue"), label: Nullable(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("return"), value: Nullable(TsirExpr) }), Schema.Struct({ k: Schema.Literal("throw"), value: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("try"), body: Schema.Array(TsirStmt), catchBinding: Nullable(LocalId), handler: Nullable(Schema.Array(TsirStmt)), finalizer: Nullable(Schema.Array(TsirStmt)) }),
+  Schema.Struct({ k: Schema.Literal("genBlock"), lib: LibModelId, body: Schema.Array(TsirStmt) }),
+]))
+
+export interface TsirField { readonly name: string; readonly type: TsirType; readonly optional: boolean }
+const TsirField: Schema.Codec<TsirField> = Schema.Struct({ name: Schema.String, type: TsirType, optional: Schema.Boolean })
+export interface TsirVariant { readonly tag: string; readonly record: TypeId }
+const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.String, record: TypeId })
+export type TsirTypeDecl =
+  | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean }
+  | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
+  | { readonly k: "enum"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<string> }
+  | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
+export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
+  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean }),
+  Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant) }),
+  Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("alias"), id: TypeId, name: Schema.String, target: TsirType }),
+])
+export interface TsirSpecs { readonly requires: ReadonlyArray<TsirExpr>; readonly ensures: ReadonlyArray<TsirExpr> }
+const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Array(TsirExpr), ensures: Schema.Array(TsirExpr) })
+export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null }
+export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs) })
+export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
+export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExpr, span: SourceSpan })
+export interface TsirExternal { readonly id: ExternalId; readonly origin: Origin; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
+export const TsirExternal: Schema.Codec<TsirExternal> = Schema.Struct({ id: ExternalId, origin: Origin, params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType) })
+export interface TsirModule { readonly path: RelPath; readonly types: ReadonlyArray<TsirTypeDecl>; readonly functions: ReadonlyArray<TsirFunction>; readonly constants: ReadonlyArray<TsirConst>; readonly externals: ReadonlyArray<TsirExternal>; readonly assumptions: ReadonlyArray<Assumption> }
+export const TsirModule: Schema.Codec<TsirModule> = Schema.Struct({ path: RelPath, types: Schema.Array(TsirTypeDecl), functions: Schema.Array(TsirFunction), constants: Schema.Array(TsirConst), externals: Schema.Array(TsirExternal), assumptions: Schema.Array(Assumption) })
+export type CompilerOptionValue = string | number | boolean | null
+export interface ProjectInfo { readonly tsconfig: RelPath; readonly compilerOptions: Readonly<Record<string, CompilerOptionValue>>; readonly typescriptVersion: string }
+const CompilerOptionValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])
+export const ProjectInfo: Schema.Codec<ProjectInfo> = Schema.Struct({ tsconfig: RelPath, compilerOptions: Schema.Record(Schema.String, CompilerOptionValue), typescriptVersion: Schema.String })
+export interface TsirProgram { readonly schemaVersion: typeof SCHEMA_VERSION; readonly project: ProjectInfo; readonly dependencies: Readonly<Record<string, string>>; readonly modules: ReadonlyArray<TsirModule>; readonly diagnostics: ReadonlyArray<Diagnostic>; readonly contentHash: string }
+const Sha256 = declaredString((value) => /^[0-9a-f]{64}$/.test(value), "lowercase SHA-256 digest")
+export const TsirProgram: Schema.Codec<TsirProgram> = Schema.Struct({ schemaVersion: Schema.Literal(SCHEMA_VERSION), project: ProjectInfo, dependencies: Schema.Record(Schema.String, Schema.String), modules: Schema.Array(TsirModule), diagnostics: Schema.Array(Diagnostic), contentHash: Sha256 })
+export const decodeTsirProgram = Schema.decodeUnknownSync(TsirProgram)
+export const encodeTsirProgram = Schema.encodeSync(TsirProgram)

@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+
+import {
+  TsirProgram,
+  contentHash,
+  decodeTsirProgram,
+  encodeTsirProgram,
+  toCanonicalJson,
+  withContentHash,
+} from "../src/index.ts"
+
+const sampleText = readFileSync(new URL("sample.tsir.json", import.meta.url), "utf8")
+const sampleUnknown: unknown = JSON.parse(sampleText)
+
+function collectK(value: unknown, result = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const item of value) collectK(item, result)
+  } else if (value !== null && typeof value === "object") {
+    const object = value as Readonly<Record<string, unknown>>
+    if (typeof object.k === "string") result.add(object.k)
+    for (const child of Object.values(object)) collectK(child, result)
+  }
+  return result
+}
+
+interface AstNode {
+  readonly _tag?: string
+  readonly literal?: unknown
+  readonly propertySignatures?: ReadonlyArray<{ readonly name: PropertyKey; readonly type: AstNode }>
+  readonly indexSignatures?: ReadonlyArray<{ readonly parameter: AstNode; readonly type: AstNode }>
+  readonly types?: ReadonlyArray<AstNode>
+  readonly elements?: ReadonlyArray<AstNode | { readonly type: AstNode }>
+  readonly rest?: ReadonlyArray<AstNode>
+  readonly thunk?: () => AstNode
+}
+
+function collectLiteralAst(ast: AstNode, result: Set<string>): void {
+  if (ast._tag === "Literal" && typeof ast.literal === "string") result.add(ast.literal)
+  for (const member of ast.types ?? []) collectLiteralAst(member, result)
+}
+
+function collectSchemaK(ast: AstNode, result = new Set<string>(), seen = new WeakSet<object>()): Set<string> {
+  if (seen.has(ast)) return result
+  seen.add(ast)
+  if (ast._tag === "Suspend" && ast.thunk !== undefined) collectSchemaK(ast.thunk(), result, seen)
+  for (const property of ast.propertySignatures ?? []) {
+    if (property.name === "k") collectLiteralAst(property.type, result)
+    collectSchemaK(property.type, result, seen)
+  }
+  for (const index of ast.indexSignatures ?? []) {
+    collectSchemaK(index.parameter, result, seen)
+    collectSchemaK(index.type, result, seen)
+  }
+  for (const member of ast.types ?? []) collectSchemaK(member, result, seen)
+  for (const element of ast.elements ?? []) collectSchemaK("type" in element ? element.type : element, result, seen)
+  for (const member of ast.rest ?? []) collectSchemaK(member, result, seen)
+  return result
+}
+
+const schemaK = collectSchemaK(TsirProgram.ast)
+
+describe("TSIR v0 schema", () => {
+  it("round-trips an exhaustive sample through decode and encode", () => {
+    const decoded = decodeTsirProgram(sampleUnknown)
+    expect(toCanonicalJson(encodeTsirProgram(decoded))).toBe(toCanonicalJson(sampleUnknown))
+    expect(contentHash(decoded)).toBe(decoded.contentHash)
+  })
+
+  it("rejects malformed input with a structural path", () => {
+    const malformed = structuredClone(sampleUnknown) as {
+      modules: Array<{ functions: Array<{ params: Array<{ id: string }> }> }>
+    }
+    malformed.modules[0]!.functions[0]!.params[0]!.id = "not-a-local-id"
+    expect(() => decodeTsirProgram(malformed)).toThrow(/modules.*\[0\].*functions.*\[0\].*params.*\[0\].*id/s)
+  })
+
+  it("covers every schema k literal in the committed sample", () => {
+    expect([...collectK(sampleUnknown)].sort()).toEqual([...schemaK].sort())
+  })
+})
+
+describe("canonical TSIR JSON", () => {
+  it("sorts keys recursively, preserves arrays, and ends in one newline", () => {
+    const left = { z: { y: 2, x: 1 }, a: [{ d: 4, c: 3 }] }
+    const right = { a: [{ c: 3, d: 4 }], z: { x: 1, y: 2 } }
+    expect(toCanonicalJson(left)).toBe(toCanonicalJson(right))
+    expect(toCanonicalJson(left)).toBe('{\n  "a": [\n    {\n      "c": 3,\n      "d": 4\n    }\n  ],\n  "z": {\n    "x": 1,\n    "y": 2\n  }\n}\n')
+  })
+
+  it("hashes the canonical program without its contentHash", () => {
+    const decoded = decodeTsirProgram(sampleUnknown)
+    expect(contentHash({ ...decoded, contentHash: "f".repeat(64) })).toBe(decoded.contentHash)
+    const { contentHash: _ignored, ...unhashed } = decoded
+    expect(withContentHash(unhashed)).toEqual(decoded)
+  })
+})
+
+describe("TSIR v0 normative inventory", () => {
+  it("lists every schema k literal in the normative spec", () => {
+    const spec = readFileSync(new URL("../../../spec/components/005-tsir-v0.md", import.meta.url), "utf8")
+    const documented = new Set([...spec.matchAll(/<!-- k:([^ ]+) -->/g)].map((match) => match[1]))
+    expect([...documented].sort()).toEqual([...schemaK].sort())
+  })
+})

@@ -3,7 +3,7 @@ id: T-P0-01
 title: "TSIR v0 schema package and normative spec"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: codex-root
 claimed_at: 2026-09-26T08:08:29Z
 size: L
@@ -24,7 +24,7 @@ ccr: CCR-EL-095
 
 # T-P0-01 — TSIR v0 schema package and normative spec
 
-> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** critical-path
+> **Status:** `review` · **Size:** L · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-M0-11](../../M0-stabilize/tasks/T-M0-11-workspace-skeleton.md), [T-M0-10a](../../M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-P4-01](../../P4-drt/tasks/T-P4-01-value-encoding.md)
 
@@ -62,11 +62,11 @@ TSIR is the contract between the front-end and every consumer: translator, DRT, 
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/tsir` passes (round-trip, negative, canonical tests)
-- [ ] `pnpm typecheck:packages` exits 0
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] the spec lists all node kinds: a test compares the set of `k` literals in the schema with the headings in the doc
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm vitest run packages/tsir` passes (round-trip, negative, canonical tests)
+- [x] `pnpm typecheck:packages` exits 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] the spec lists all node kinds: a test compares the set of `k` literals in the schema with the headings in the doc
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -80,3 +80,11 @@ TSIR is the contract between the front-end and every consumer: translator, DRT, 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T08:19Z · codex-root/p0_01_tsir · claimed → review
+- Did: implemented the complete recursive `tsir/0` Effect Schema contract, typed ids/paths, boundary decode/encode, canonical JSON and SHA-256 content hashing; added an exhaustive deterministic sample/generator, schema-derived node-inventory and malformed-path tests, normative EL-COMP-005, registry entry, and CCR-EL-095.
+- Acceptance: `pnpm vitest run packages/tsir` → 2 files / 7 tests passed; `pnpm typecheck:packages` → exit 0; `node spec/scripts/check-registries.mjs` → 5 registries OK; `node spec/scripts/check-links.mjs` → 104 active links OK; `node spec/scripts/check-ccr.mjs` → 95 registered / 95 cited; schema/spec `k` inventory test → passed; `pnpm check` → 53 files / 261 tests passed and all proof/package gates passed; `node scripts/check-plan.mjs` → 146 tasks valid.
+- Evidence: `packages/tsir/test/sample.tsir.json`; two consecutive generator runs retained SHA-256 `7e3de1567d3907be0c6371cced94db9e850e5b85d1aed8afbaa1c612ec11234c`.
+- Deviations: task-status/handoff edits add this task file to the declared implementation paths as required by PROTOCOL §§6–7; no product-scope deviation.
+- Open: none.
+- Next: independent reviewer re-runs the acceptance commands and checks the contract against the TSIR outline; T-P0-02 can consume the exported schema and ids after merge.

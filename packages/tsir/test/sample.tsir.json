@@ -1,0 +1,1707 @@
+{
+  "contentHash": "0b1364497f26dbca322aed53c844c02bccfca139d443b0d3752260e462a277f5",
+  "dependencies": {
+    "effect": "4.0.0-rc.117"
+  },
+  "diagnostics": [
+    {
+      "category": "advisory",
+      "code": "TSL-E200",
+      "hint": "sample hint",
+      "message": "sample diagnostic",
+      "span": {
+        "column": 1,
+        "end": 1,
+        "file": "src/sample.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "modules": [
+    {
+      "assumptions": [
+        {
+          "id": "a:cast",
+          "k": "cast",
+          "note": "cast sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:nonNull",
+          "k": "nonNull",
+          "note": "nonNull sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:any",
+          "k": "any",
+          "note": "any sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:tsIgnore",
+          "k": "tsIgnore",
+          "note": "tsIgnore sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:external",
+          "k": "external",
+          "note": "external sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:numberInput",
+          "k": "numberInput",
+          "note": "numberInput sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:realm",
+          "k": "realm",
+          "note": "realm sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:compilerOption",
+          "k": "compilerOption",
+          "note": "compilerOption sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        }
+      ],
+      "constants": [
+        {
+          "exported": true,
+          "id": "v:src/sample.ts#answer",
+          "name": "answer",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          },
+          "type": {
+            "k": "num"
+          },
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 1,
+              "end": 1,
+              "file": "src/sample.ts",
+              "line": 1,
+              "start": 0
+            },
+            "type": {
+              "k": "num"
+            },
+            "value": 42
+          }
+        }
+      ],
+      "externals": [
+        {
+          "id": "x:local",
+          "origin": {
+            "k": "local",
+            "module": "src/other.ts",
+            "name": "localFn"
+          },
+          "params": [],
+          "result": {
+            "k": "num"
+          },
+          "throws": null
+        },
+        {
+          "id": "x:package",
+          "origin": {
+            "export": "fn",
+            "k": "package",
+            "module": "api",
+            "pkg": "pkg"
+          },
+          "params": [],
+          "result": {
+            "k": "num"
+          },
+          "throws": null
+        },
+        {
+          "id": "x:external",
+          "origin": {
+            "k": "lib",
+            "name": "Date"
+          },
+          "params": [],
+          "result": {
+            "k": "num"
+          },
+          "throws": null
+        }
+      ],
+      "functions": [
+        {
+          "body": [
+            {
+              "id": "l:x",
+              "init": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 1
+              },
+              "k": "let",
+              "mutable": true,
+              "name": "x",
+              "type": {
+                "k": "num"
+              }
+            },
+            {
+              "k": "assign",
+              "target": {
+                "k": "local",
+                "local": "l:x"
+              },
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 2
+              }
+            },
+            {
+              "k": "assign",
+              "target": {
+                "base": {
+                  "k": "local",
+                  "local": "l:obj"
+                },
+                "k": "field",
+                "name": "value"
+              },
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 2
+              }
+            },
+            {
+              "k": "assign",
+              "target": {
+                "base": {
+                  "k": "local",
+                  "local": "l:arr"
+                },
+                "index": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  },
+                  "value": 0
+                },
+                "k": "index"
+              },
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 2
+              }
+            },
+            {
+              "expr": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 1
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "libConst",
+                "model": "lib:es/Math#PI",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "var",
+                "ref": "l:x",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "field",
+                "name": "value",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:obj",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "decl": "t:src/sample.ts#Rec",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "arr": {
+                  "items": [
+                    {
+                      "k": "item",
+                      "value": {
+                        "k": "lit",
+                        "span": {
+                          "column": 1,
+                          "end": 1,
+                          "file": "src/sample.ts",
+                          "line": 1,
+                          "start": 0
+                        },
+                        "type": {
+                          "k": "num"
+                        },
+                        "value": 1
+                      }
+                    },
+                    {
+                      "k": "spread",
+                      "value": {
+                        "items": [],
+                        "k": "array",
+                        "span": {
+                          "column": 1,
+                          "end": 1,
+                          "file": "src/sample.ts",
+                          "line": 1,
+                          "start": 0
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "num"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "num"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "index": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  },
+                  "value": 0
+                },
+                "k": "index",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    },
+                    "value": 1
+                  }
+                ],
+                "callee": "v:src/sample.ts#sample",
+                "k": "call",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/Math#floor",
+                "receiver": null,
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "args": [],
+                "ext": "x:external",
+                "k": "extCall",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    },
+                    "value": 1
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    },
+                    "value": 2
+                  }
+                ],
+                "k": "num",
+                "op": "add",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "strConcat",
+                "parts": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "str"
+                    },
+                    "value": "a"
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "str"
+                    },
+                    "value": "b"
+                  }
+                ],
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "eq",
+                "l": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "str"
+                  },
+                  "value": "a"
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "str"
+                  },
+                  "value": "b"
+                },
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "logic",
+                "l": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": true
+                },
+                "op": "and",
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": false
+                },
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "arg": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": true
+                },
+                "k": "not",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "else": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  },
+                  "value": 0
+                },
+                "k": "cond",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "test": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "bool"
+                  },
+                  "value": true
+                },
+                "then": {
+                  "k": "lit",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  },
+                  "value": 1
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "decl": "t:src/sample.ts#Rec",
+                "fields": [
+                  {
+                    "name": "value",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "k": "num"
+                      },
+                      "value": 1
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "decl": "t:src/sample.ts#Rec",
+                  "k": "ref"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "base": {
+                  "k": "var",
+                  "ref": "l:obj",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "decl": "t:src/sample.ts#Rec",
+                    "k": "ref"
+                  }
+                },
+                "fields": [
+                  {
+                    "name": "value",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "k": "num"
+                      },
+                      "value": 2
+                    }
+                  }
+                ],
+                "k": "spreadUpdate",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "decl": "t:src/sample.ts#Rec",
+                  "k": "ref"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "k": "num"
+                      },
+                      "value": 1
+                    }
+                  },
+                  {
+                    "k": "spread",
+                    "value": {
+                      "items": [],
+                      "k": "array",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "num"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "elem": {
+                    "k": "num"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "body": {
+                  "k": "var",
+                  "ref": "l:p",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "captures": [
+                  "l:x"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:p",
+                    "name": "p",
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "result": {
+                    "k": "num"
+                  },
+                  "throws": null
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:x",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "number"
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:x",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "assumption": "a:cast",
+                "k": "assumeCast",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "to": {
+                  "k": "num"
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:x",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "k": "yieldStar",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "cond": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": true
+              },
+              "else": [
+                {
+                  "k": "break",
+                  "label": "outer"
+                }
+              ],
+              "k": "if",
+              "then": [
+                {
+                  "k": "continue",
+                  "label": null
+                }
+              ]
+            },
+            {
+              "cases": [
+                {
+                  "body": [
+                    {
+                      "k": "break",
+                      "label": null
+                    }
+                  ],
+                  "fallsThrough": false,
+                  "match": {
+                    "k": "literal",
+                    "values": [
+                      0,
+                      1
+                    ]
+                  }
+                }
+              ],
+              "default": [],
+              "k": "switch",
+              "scrutinee": {
+                "k": "var",
+                "ref": "l:x",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            },
+            {
+              "binding": "l:item",
+              "body": [],
+              "iterable": {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "k": "num"
+                      },
+                      "value": 1
+                    }
+                  },
+                  {
+                    "k": "spread",
+                    "value": {
+                      "items": [],
+                      "k": "array",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "num"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "elem": {
+                    "k": "num"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "k": "forOf",
+              "label": null
+            },
+            {
+              "body": [],
+              "cond": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": false
+              },
+              "init": [],
+              "k": "loop",
+              "kind": "while",
+              "label": "outer",
+              "update": []
+            },
+            {
+              "body": [],
+              "cond": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": false
+              },
+              "init": [],
+              "k": "loop",
+              "kind": "doWhile",
+              "label": null,
+              "update": []
+            },
+            {
+              "body": [],
+              "cond": null,
+              "init": [],
+              "k": "loop",
+              "kind": "for",
+              "label": null,
+              "update": []
+            },
+            {
+              "k": "throw",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": "error"
+              }
+            },
+            {
+              "body": [],
+              "catchBinding": "l:error",
+              "finalizer": [],
+              "handler": [],
+              "k": "try"
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    },
+                    "value": 1
+                  }
+                }
+              ],
+              "k": "genBlock",
+              "lib": "pkg:effect/Effect#gen"
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                },
+                "value": 1
+              }
+            }
+          ],
+          "effects": {
+            "async": false,
+            "libEffects": [
+              "pkg:effect/Effect#gen"
+            ],
+            "mutatesCaptures": false,
+            "mutatesParams": [
+              "l:input"
+            ],
+            "throws": true
+          },
+          "exported": true,
+          "id": "v:src/sample.ts#sample",
+          "name": "sample",
+          "ownership": {
+            "borrowedLocals": [
+              "l:input"
+            ],
+            "escapingLocals": [],
+            "ownedLocals": [
+              "l:x"
+            ]
+          },
+          "params": [
+            {
+              "id": "l:input",
+              "name": "input",
+              "type": {
+                "k": "num"
+              }
+            }
+          ],
+          "result": {
+            "k": "num"
+          },
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          },
+          "specs": {
+            "ensures": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": true
+              }
+            ],
+            "requires": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": true
+              }
+            ]
+          },
+          "throws": {
+            "k": "str"
+          },
+          "typeParams": []
+        }
+      ],
+      "path": "src/sample.ts",
+      "types": [
+        {
+          "exact": true,
+          "fields": [
+            {
+              "name": "value",
+              "optional": false,
+              "type": {
+                "k": "num"
+              }
+            }
+          ],
+          "id": "t:src/sample.ts#Rec",
+          "k": "record",
+          "name": "Rec"
+        },
+        {
+          "exact": true,
+          "fields": [
+            {
+              "name": "tag",
+              "optional": false,
+              "type": {
+                "k": "str"
+              }
+            }
+          ],
+          "id": "t:src/sample.ts#Alt",
+          "k": "record",
+          "name": "Alt"
+        },
+        {
+          "id": "t:src/sample.ts#Choice",
+          "k": "union",
+          "name": "Choice",
+          "tagField": "tag",
+          "variants": [
+            {
+              "record": "t:src/sample.ts#Alt",
+              "tag": "alt"
+            }
+          ]
+        },
+        {
+          "id": "t:src/sample.ts#Color",
+          "k": "enum",
+          "members": [
+            "red",
+            "blue"
+          ],
+          "name": "Color"
+        },
+        {
+          "id": "t:src/sample.ts#T0",
+          "k": "alias",
+          "name": "T0",
+          "target": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T1",
+          "k": "alias",
+          "name": "T1",
+          "target": {
+            "k": "bigint"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T2",
+          "k": "alias",
+          "name": "T2",
+          "target": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T3",
+          "k": "alias",
+          "name": "T3",
+          "target": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T4",
+          "k": "alias",
+          "name": "T4",
+          "target": {
+            "k": "undef"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T5",
+          "k": "alias",
+          "name": "T5",
+          "target": {
+            "k": "null"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T6",
+          "k": "alias",
+          "name": "T6",
+          "target": {
+            "k": "void"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T7",
+          "k": "alias",
+          "name": "T7",
+          "target": {
+            "k": "lit",
+            "value": "fixed"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T8",
+          "k": "alias",
+          "name": "T8",
+          "target": {
+            "decl": "t:src/sample.ts#Rec",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T9",
+          "k": "alias",
+          "name": "T9",
+          "target": {
+            "elem": {
+              "k": "num"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T10",
+          "k": "alias",
+          "name": "T10",
+          "target": {
+            "elems": [
+              {
+                "k": "num"
+              },
+              {
+                "k": "str"
+              }
+            ],
+            "k": "tuple",
+            "readonly": true
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T11",
+          "k": "alias",
+          "name": "T11",
+          "target": {
+            "k": "option",
+            "none": "both",
+            "some": {
+              "k": "str"
+            }
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T12",
+          "k": "alias",
+          "name": "T12",
+          "target": {
+            "k": "map",
+            "key": {
+              "k": "str"
+            },
+            "value": {
+              "k": "num"
+            }
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T13",
+          "k": "alias",
+          "name": "T13",
+          "target": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T14",
+          "k": "alias",
+          "name": "T14",
+          "target": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "num"
+              }
+            ],
+            "result": {
+              "k": "bool"
+            },
+            "throws": null
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T15",
+          "k": "alias",
+          "name": "T15",
+          "target": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "k": "str"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        },
+        {
+          "id": "t:src/sample.ts#T16",
+          "k": "alias",
+          "name": "T16",
+          "target": {
+            "k": "opaque",
+            "origin": {
+              "export": "Opaque",
+              "k": "package",
+              "module": "api",
+              "pkg": "opaque-pkg"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "project": {
+    "compilerOptions": {
+      "strict": true,
+      "target": "ESNext"
+    },
+    "tsconfig": "tsconfig.json",
+    "typescriptVersion": "7.0.2"
+  },
+  "schemaVersion": "tsir/0"
+}

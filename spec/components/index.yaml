@@ -14,3 +14,6 @@ entries:
   - id: "EL-COMP-004"
     file: "004-source-maps.md"
     title: "Source maps: proof ↔ source traceability (DP-M06)"
+  - id: "EL-COMP-005"
+    file: "005-tsir-v0.md"
+    title: "TypeScript Intermediate Representation v0 (tsir/0)"

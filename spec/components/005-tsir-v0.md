@@ -1,0 +1,195 @@
+# EL-COMP-005 — TypeScript Intermediate Representation v0 (`tsir/0`)
+
+> **Document Control**
+>
+> | Property | Value |
+> | --- | --- |
+> | Document ID | EL-COMP-005 |
+> | Revision | 1.0 |
+> | Effective Date | 2026-09-26 |
+> | Status | Effective — normative component specification |
+> | Author | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-26): TSIR v0 contract, Effect Schema boundary, canonical serialization, and refusal policy established by CCR-EL-095. |
+
+This document defines the normative JSON contract exchanged by `@ts-lean/front`,
+`@ts-lean/translate`, DRT, and SMT analysis. The executable validator is
+`packages/tsir/src/schema.ts`. A document is TSIR v0 only when it decodes with
+that schema and obeys the ordering and semantic constraints below.
+
+## 1. Envelope and deterministic encoding
+
+A `TsirProgram` has these required fields:
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `schemaVersion` | `"tsir/0"` | Consumers refuse every other version. |
+| `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
+| `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
+| `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
+| `diagnostics` | `Diagnostic[]` | Located refusals and advisories. |
+| `contentHash` | 64 lowercase hex characters | SHA-256 of canonical JSON for the envelope with this field omitted. |
+
+Canonical JSON recursively sorts object keys, preserves array order, uses two
+spaces for indentation, and ends with exactly one LF. Paths are non-empty,
+repository-relative, use `/`, contain no `..` segment, and never encode a host
+drive or absolute prefix. Producers MUST NOT encode timestamps or absolute
+paths. `dependencies`, compiler-option maps, and all other maps serialize as
+ordinary JSON objects and therefore receive the same recursive key sorting.
+
+## 2. Identity, spans, origins, and modules
+
+Type and value identities are disjoint even when TypeScript gives them the
+same source spelling:
+
+- `TypeId` is `t:<relative-module>#<name>`.
+- `DeclId` is `v:<relative-module>#<name>`.
+- `LocalId`, `ExternalId`, and `AssumptionId` begin with `l:`, `x:`, and `a:`.
+- `LibModelId` is `<origin-kind>:<package-or-lib>/<module>#<export>[.<member>]`,
+  where the origin kind is `lib` or `pkg`.
+
+An `Origin` is one of local `{ module, name }`, package
+`{ pkg, module, export }`, or ES-library `{ name }`. It deliberately contains
+no package version. <!-- k:local --> <!-- k:package --> <!-- k:lib -->
+
+A `SourceSpan` is `{ file, start, end, line, column }`. Offsets are UTF-16 code
+units; `start` and `end` are non-negative integers; line and column are
+one-based positive integers.
+
+A module contains `path`, `types`, `functions`, `constants`, `externals`, and
+`assumptions`. A function contains an empty `typeParams` tuple in v0,
+checker-resolved parameters and result/throw types, an effect summary,
+ownership facts or `null`, structured statements, a span, and optional
+requires/ensures expressions. A constant has a value expression. An external
+has a stable origin and signature. Every data field and collection is readonly.
+
+## 3. Type declarations
+
+| `k` | Required payload | Meaning |
+| --- | --- | --- |
+| `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`. <!-- k:record --> |
+| `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. <!-- k:union --> |
+| `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
+| `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
+
+## 4. Types
+
+| `k` | Payload | Meaning |
+| --- | --- | --- |
+| `num` | — | JavaScript number. <!-- k:num --> |
+| `bigint` | — | JavaScript bigint. <!-- k:bigint --> |
+| `str` | — | String. <!-- k:str --> |
+| `bool` | — | Boolean. <!-- k:bool --> |
+| `undef` | — | Undefined. <!-- k:undef --> |
+| `null` | — | Null. <!-- k:null --> |
+| `void` | — | Void result. <!-- k:void --> |
+| `lit` | `value` | One finite number, string, or boolean literal. <!-- k:lit --> |
+| `ref` | `decl: TypeId` | Named type. <!-- k:ref --> |
+| `array` | `elem`, `readonly` | Homogeneous array. <!-- k:array --> |
+| `tuple` | `elems`, `readonly` | Fixed tuple. <!-- k:tuple --> |
+| `option` | `some`, `none` | `T` plus undefined, null, or both. <!-- k:option --> |
+| `map` | `key`, `value` | Map whose key is primitive under ADR-EL-012. <!-- k:map --> |
+| `set` | `elem` | Set. <!-- k:set --> |
+| `fn` | `params`, `result`, `throws` | Callable type with explicit thrown type. <!-- k:fn --> |
+| `lib` | `model`, `args` | Registered library/adaptor type. |
+| `opaque` | `origin` | External shape that downstream code MUST NOT inspect. <!-- k:opaque --> |
+
+The front-end refuses, with a diagnostic and no partial declaration, `any`,
+non-discriminated non-literal unions, unrepresentable index signatures
+(`Record<string,V>` is the `map` exception), unreduced conditional or mapped
+types, `symbol`, class inheritance, and intersections that are not record
+merges.
+
+## 5. Statements and places
+
+| `k` | Required payload | Meaning |
+| --- | --- | --- |
+| `let` | `id`, `name`, `type`, `mutable`, `init` | Local declaration. <!-- k:let --> |
+| `assign` | `target`, `value` | Assignment to a place. <!-- k:assign --> |
+| `expr` | `expr` | Expression statement. <!-- k:expr --> |
+| `if` | `cond`, `then`, `else` | Structured branch. <!-- k:if --> |
+| `switch` | `scrutinee`, `cases`, `default` | Non-fall-through switch. <!-- k:switch --> |
+| `forOf` | `binding`, `iterable`, `body`, `label` | Structured `for…of`. <!-- k:forOf --> |
+| `loop` | `kind`, `init`, `cond`, `update`, `body`, `label` | While, do-while, or classic for loop. <!-- k:loop --> |
+| `break` | `label` | Break. <!-- k:break --> |
+| `continue` | `label` | Continue. <!-- k:continue --> |
+| `return` | `value` | Return, with `null` for no expression. <!-- k:return --> |
+| `throw` | `value` | Throw. <!-- k:throw --> |
+| `try` | `body`, `catchBinding`, `handler`, `finalizer` | Structured try/catch/finally. <!-- k:try --> |
+| `genBlock` | `lib`, `body` | Generator body owned by a registered adapter. <!-- k:genBlock --> |
+
+A place is a local, a field over another place, or an index over another place.
+<!-- k:field --> <!-- k:index -->
+Switch matches have `k: "literal"` and one or more grouped JSON literal values.
+<!-- k:literal --> Fall-through MUST be `false`; non-empty fall-through is
+refused. Empty-case grouping is represented by multiple values in one match.
+Compound assignment and increment/decrement are desugared to `assign` and a
+numeric expression before serialization.
+
+## 6. Expressions
+
+Every expression carries `type: TsirType` from the checker and a `span`.
+
+| `k` | Required payload | Meaning |
+| --- | --- | --- |
+| `lit` | `value` | JSON literal or `{ bigint: decimalString }`. |
+| `libConst` | `model` | Registered constant such as `NaN`. <!-- k:libConst --> |
+| `var` | `ref` | Resolved local or value declaration. <!-- k:var --> |
+| `field` | `obj`, `name`, `optionalChain` | Field access. |
+| `index` | `arr`, `index` | Indexed access. |
+| `call` | `callee`, `args` | Resolved user/local call. <!-- k:call --> |
+| `libCall` | `model`, `receiver`, `args` | Registered built-in/adaptor call. <!-- k:libCall --> |
+| `extCall` | `ext`, `args` | Opaque external call. <!-- k:extCall --> |
+| `num` | `op`, `args` | Typed numeric operation. |
+| `strConcat` | `parts` | String concatenation/template. <!-- k:strConcat --> |
+| `eq` | `strict: true`, `negate`, `l`, `r` | Strict equality on non-numeric primitives. <!-- k:eq --> |
+| `logic` | `op`, `l`, `r` | Short-circuit `and`, `or`, or `nullish`. <!-- k:logic --> |
+| `not` | `arg` | Boolean negation. <!-- k:not --> |
+| `cond` | `test`, `then`, `else` | Conditional expression. <!-- k:cond --> |
+| `object` | `decl`, `fields` | Record construction in declaration order. <!-- k:object --> |
+| `spreadUpdate` | `base`, `fields` | Record update. <!-- k:spreadUpdate --> |
+| `array` | `items` | Array construction. |
+| `lambda` | `params`, `body`, `captures` | Resolved lambda. <!-- k:lambda --> |
+| `typeTest` | `op`, `arg`, `value` | Type/narrowing test. <!-- k:typeTest --> |
+| `assumeCast` | `arg`, `to`, `assumption` | Cast/non-null assertion linked to an assumption. <!-- k:assumeCast --> |
+| `yieldStar` | `arg` | Adapter-owned generator yield. <!-- k:yieldStar --> |
+
+Array items are `item` or `spread`. <!-- k:item --> <!-- k:spread -->
+Numeric operations are `add`, `sub`, `mul`, `div`, `mod`, `neg`, comparisons,
+numeric `eq`/`ne`, and `floorDiv`. The checker-selected operand types decide
+whether `+` becomes numeric `num/add` or `strConcat`; implicit coercion is
+refused. Numeric strict equality uses numeric `eq`/`ne` so JavaScript NaN
+semantics remain explicit. General `eq` is limited to non-numeric primitives.
+Array indexing produces an option unless a tuple index is a known in-range
+literal.
+
+## 7. Effects, assumptions, diagnostics, and models
+
+`EffectSummary` records `throws`, mutated parameter ids, capture mutation,
+async execution, and sorted library-effect ids. An assumption has an id, span,
+note, and one of the following kinds: `cast`, `nonNull`, `any`, `tsIgnore`,
+`external`, `numberInput`, `realm`, or `compilerOption`.
+<!-- k:cast --> <!-- k:nonNull --> <!-- k:any --> <!-- k:tsIgnore -->
+<!-- k:external --> <!-- k:numberInput --> <!-- k:realm --> <!-- k:compilerOption -->
+
+A diagnostic is `{ code, category, message, span, hint? }`. Codes match
+`TSL-E###`; category is `error` or `advisory`. Unsupported constructs MUST
+produce a located diagnostic and MUST cause their enclosing declaration to be
+omitted rather than partially represented.
+
+Library model ids are stable registry keys, for example
+`lib:es/Array#prototype.map`, `lib:es/Math#floor`, and
+`pkg:effect/Effect#gen`. <!-- k:lib --> Resolution uses declaration origins,
+never source spelling alone.
+
+## 8. Version policy
+
+`tsir/0` identifies this breaking-version family. Backward-compatible additive
+changes use a minor spelling such as `tsir/0.1` and require consumers to state
+their accepted range. Removing a node, changing the meaning or required shape
+of a field, or changing canonical encoding produces `tsir/1` and an explicit
+migration or refusal. Consumers never silently reinterpret an unknown version.
+
+The schema, this inventory, and `packages/tsir/test/sample.tsir.json` form one
+change unit. The TSIR test suite compares the complete set of `k` literals in
+the exhaustive sample with the marker set in this document, so either side
+drifting fails the merge gate.
