@@ -3,9 +3,9 @@ id: T-M0-10a
 title: "Author ADR-EL-001…006 (Proposed)"
 phase: M0
 lane: process
-status: review
-owner: codex-b
-claimed_at: 2026-09-26T09:13:28+02:00
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-M0-01]
@@ -27,7 +27,7 @@ ccr: CCR-EL-092
 
 # T-M0-10a — Author ADR-EL-001…006 (Proposed)
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-10b](T-M0-10b-adrs-batch-b.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-P0-01](../../P0-front-end/tasks/T-P0-01-tsir-schema.md)
 
