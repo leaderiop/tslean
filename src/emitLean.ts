@@ -336,6 +336,14 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       const list = e.list.k === "unionUnwrap" ? `((${emitExpr(e.list, sv)}) : ${emitType(e.list.fieldType)})` : emitExpr(e.list, sv)
       return `(${list}).attach.map (fun p => ${emitExpr(e.body, { ...sv, [e.param]: "p.1" })})`
     }
+    // SUB-R-206 (CCR-EL-089): `e.body` is a statement LIST (the reducer's
+    // own `let`+`return` chain), reusing `emitStmts` exactly as a whole
+    // function body would — `res` is hardcoded false since a `.reduce()`
+    // callback is always a plain synchronous value, never Effect/Result-
+    // wrapped. `.attach` carries the membership proof `p.2` the decreasing
+    // goal needs, same reason `mapAttach` needs it.
+    case "foldAttach":
+      return `(${emitExpr(e.list, sv)}).attach.foldl (fun ${leanId(e.accParam)} p =>\n  ${emitStmts(e.body, { ...sv, [e.elemParam]: "p.1" }, 0, false)}) (${emitExpr(e.init, sv)})`
     case "filter":
       return `(${emitExpr(e.list, sv)}).filter (fun ${leanId(e.param)} => ${emitExpr(e.pred, sv)})`
     case "arr":
@@ -457,6 +465,29 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
       return `((${atomic(emitExpr(e.fields, sv))}).lookup ${atomic(emitExpr(e.key, sv))}).getD Json.null`
     case "jsonObjHasOwn":
       return `(${atomic(emitExpr(e.fields, sv))}).lookup ${atomic(emitExpr(e.key, sv))} |>.isSome`
+    case "pair":
+      return `(${emitExpr(e.l, sv)}, ${emitExpr(e.r, sv)})`
+    case "strMapGet":
+      return `(${atomic(emitExpr(e.map, sv))}).lookup ${atomic(emitExpr(e.key, sv))}`
+    case "jsonObjCons":
+      return `Json.obj ${atomic(emitExpr(e.fields, sv))}`
+    // CCR-EL-090 (SUB-R-209): base (non-attach) form — `p` is a plain
+    // element of `List (String × Json)` here, not a `.attach`-wrapped
+    // subtype, so `.1`/`.2` reach the key/value directly. `res` is
+    // hardcoded false for the same reason `foldAttach`'s own reducer
+    // body is: a `.filterMap()` callback is always a plain synchronous
+    // value, never Effect/Result-wrapped.
+    case "filterMap":
+      return `(${emitExpr(e.list, sv)}).filterMap (fun p => ${emitStmts(e.body, { ...sv, [e.keyParam]: "p.1", [e.valParam]: "p.2" }, 0, false)})`
+    // CCR-EL-090 (SUB-R-209): emitter-internal — see elir.ts's own doc
+    // comment on this kind for why `.attach` is needed here, and why the
+    // explicit ascription below is needed whenever `e.list` is a
+    // `jsonUnwrap` (mirroring `mapAttach`'s own identical reasoning for
+    // `unionUnwrap`).
+    case "jsonObjFilterMapAttach": {
+      const list = e.list.k === "jsonUnwrap" ? `((${emitExpr(e.list, sv)}) : List (String × Json))` : emitExpr(e.list, sv)
+      return `(${list}).attach.filterMap (fun p => ${emitStmts(e.body, { ...sv, [e.keyParam]: "p.1.1", [e.valParam]: "p.1.2" }, 0, false)})`
+    }
     case "listGetD":
       return `(${atomic(emitExpr(e.list, sv))}).getD ${atomic(emitExpr(e.idx, sv))} ""`
     // SUB-R-176 (CCR-EL-068): the union's sibling to `jsonTagIs` — a
@@ -762,6 +793,16 @@ function exprContainsCall(e: ElirExpr, name: string): boolean {
       return exprContainsCall(e.list, name) || exprContainsCall(e.pred, name)
     case "map":
       return exprContainsCall(e.list, name) || exprContainsCall(e.body, name)
+    case "foldAttach":
+      return exprContainsCall(e.list, name) || exprContainsCall(e.init, name) || e.body.some((s) => stmtContainsCall(s, name))
+    case "filterMap":
+      return exprContainsCall(e.list, name) || e.body.some((s) => stmtContainsCall(s, name))
+    case "pair":
+      return exprContainsCall(e.l, name) || exprContainsCall(e.r, name)
+    case "strMapGet":
+      return exprContainsCall(e.map, name) || exprContainsCall(e.key, name)
+    case "jsonObjCons":
+      return exprContainsCall(e.fields, name)
     case "arr": case "items": return e.items.some((i) => exprContainsCall(i, name))
     case "spreadConcat":
       return exprContainsCall(e.head, name) ||
@@ -918,6 +959,152 @@ function detectListRecursion(
   return { iface, recField: recField.name }
 }
 
+/** SUB-R-207 (CCR-EL-089): whether `stmts` contains a `setHas` node whose
+ * own `elem` is exactly `p0Name` (the enclosing function's own first/
+ * recursive parameter) — real qadi's own `seen.has(role)`-shaped identity-
+ * membership guard (`permissionProvenance`'s own `seen.some((r) => r ===
+ * role)`, recognized as `setHas` by `someAsSetHas`, src/extract.ts, since
+ * it IS exactly `.has()`'s own functional-list equivalent). This is the
+ * ONLY reason this dialect ever needs a same-module interface's own
+ * equality instance — narrowly scoped to this exact trigger rather than
+ * general same-module-interface-equality detection, matching this
+ * dialect's "narrow over generalized-risky" discipline; walks exactly the
+ * node kinds `visit`'s own body actually uses, the same bounded-by-need
+ * posture `findRecMapParam` already documents. */
+function findSelfSetHas(stmts: ReadonlyArray<ElirStmt>, p0Name: string): boolean {
+  function walkExpr(e: ElirExpr): boolean {
+    switch (e.k) {
+      case "setHas":
+        if (e.elem.k === "var" && e.elem.name === p0Name) return true
+        return walkExpr(e.set) || walkExpr(e.elem)
+      case "foldAttach": return walkExpr(e.list) || walkExpr(e.init) || e.body.some(walkStmt)
+      case "prop": return walkExpr(e.obj)
+      case "binop": return walkExpr(e.l) || walkExpr(e.r)
+      default: return false
+    }
+  }
+  function walkStmt(s: ElirStmt): boolean {
+    switch (s.k) {
+      case "let": return walkExpr(s.init)
+      case "return": return walkExpr(s.expr)
+      case "if":
+        return s.branches.some((b) => walkExpr(b.cond) || b.stmts.some(walkStmt)) || s.elseStmts.some(walkStmt)
+    }
+  }
+  return stmts.some(walkStmt)
+}
+
+/** SUB-R-207: whether `iface` is self-referential through a `List` of its
+ * own type (the same structural gate `detectListRecursion` uses) — this is
+ * exactly the shape `deriving DecidableEq`/`deriving BEq` FAILS to derive
+ * (confirmed by hand against the real compiler: even the minimal
+ * `structure Foo where xs : List Foo deriving DecidableEq` repro fails the
+ * same way, Lean 4.34.0, no mathlib), so it needs the hand-written
+ * `<iface>Eq` function below instead of a `deriving` clause. */
+function ifaceSelfReferencesViaList(iface: ElirIface): { recField: string } | undefined {
+  const f = iface.fields.find((f) => f.type.k === "arr" && f.type.t.k === "name" && f.type.t.name === iface.name)
+  return f === undefined ? undefined : { recField: f.name }
+}
+
+/** SUB-R-207: whether module `m` contains a self-recursive function whose
+ * first parameter is `iface` and whose own body needs `iface`'s equality
+ * (`findSelfSetHas`). */
+function moduleNeedsIfaceEq(iface: ElirIface, m: ElirModule): boolean {
+  return m.fns.some((fn) => {
+    const p0 = fn.params[0]
+    return p0 !== undefined && p0.type.k === "name" && p0.type.name === iface.name && findSelfSetHas(fn.body, p0.name)
+  })
+}
+
+/** SUB-R-207: same-module interfaces needing the hand-written recursive
+ * `<iface>Eq` function (self-referential through `List`, `deriving`
+ * cannot produce this — see `ifaceSelfReferencesViaList`'s own doc
+ * comment). Throws (rather than silently emitting something wrong) if a
+ * hand-eq'd interface's own recursive field points at ANOTHER interface
+ * that is ITSELF self-referential — a doubly-nested shape out of this
+ * round's scope (CCR-EL-089), never silently guessed at. */
+function ifacesNeedingHandWrittenEq(m: ElirModule): ReadonlySet<string> {
+  const out = new Set<string>()
+  for (const iface of m.ifaces) {
+    if (!moduleNeedsIfaceEq(iface, m)) continue
+    if (ifaceSelfReferencesViaList(iface) === undefined) continue // handled by ifacesNeedingPlainBEq instead
+    out.add(iface.name)
+  }
+  return out
+}
+
+/** SUB-R-207: same-module interfaces that need a plain `deriving BEq`
+ * (never a hand-written function) because they are either (a) directly
+ * compared for equality without being self-referential, or (b) a FIELD
+ * TYPE of a hand-eq'd interface's own recursive field's element type
+ * (real qadi's own `Role.permissions : List Permission` — `roleEq`
+ * compares `a.permissions == b.permissions` directly, needing `BEq
+ * Permission`). Throws if such a field type is ITSELF self-referential
+ * (a doubly-nested shape this round doesn't build — see
+ * `ifacesNeedingHandWrittenEq`'s own doc comment). */
+function ifacesNeedingPlainBEq(m: ElirModule, handWritten: ReadonlySet<string>): ReadonlySet<string> {
+  const out = new Set<string>()
+  for (const iface of m.ifaces) {
+    if (!handWritten.has(iface.name) && moduleNeedsIfaceEq(iface, m)) out.add(iface.name)
+  }
+  for (const name of handWritten) {
+    const iface = m.ifaces.find((i) => i.name === name)
+    if (iface === undefined) continue
+    for (const f of iface.fields) {
+      const t = f.type.k === "arr" ? f.type.t : f.type
+      if (t.k !== "name" || t.name === name) continue
+      const other = m.ifaces.find((i) => i.name === t.name)
+      if (other === undefined) continue
+      if (ifaceSelfReferencesViaList(other) !== undefined) {
+        throw new Error(
+          `emit: ${name}'s own recursive field references "${other.name}", which is ITSELF self-referential — a doubly-nested equality shape not built yet (CCR-EL-089's own hand-written-eq template only covers one level)`,
+        )
+      }
+      out.add(other.name)
+    }
+  }
+  return out
+}
+
+/** SUB-R-207: the hand-written `<iface>Eq` function + `instance : BEq
+ * <iface>` for a self-referential-through-List interface — same
+ * `.zip.attach`-based decreasing_by recipe as `foldAttach`'s own,
+ * generalized to a PAIRWISE list comparison (`List.of_mem_zip` recovers
+ * membership in the ORIGINAL list from membership in the zip) rather than
+ * a single-list fold — spiked and verified by hand against the real
+ * compiler before this template was written (CCR-EL-089). */
+function emitIfaceEq(iface: ElirIface, recField: string): string[] {
+  const name = iface.name
+  const fnName = leanId(`${name.charAt(0).toLowerCase()}${name.slice(1)}Eq`)
+  const fields = iface.fields.map((f) => leanId(f.name))
+  const rf = leanId(recField)
+  const conj = iface.fields
+    .map((f) =>
+      f.name === recField
+        ? `(a.${rf}.zip b.${rf}).attach.all (fun p => ${fnName} p.1.1 p.1.2)`
+        : `a.${leanId(f.name)} == b.${leanId(f.name)}`,
+    )
+    .join(" &&\n  ")
+  return [
+    `def ${fnName} (a b : ${name}) : Bool :=`,
+    `  ${conj}`,
+    `termination_by sizeOf a`,
+    `decreasing_by`,
+    `  all_goals (`,
+    `    simp_wf`,
+    `    have hmemz : p.1 ∈ a.${rf}.zip b.${rf} := p.2`,
+    `    have hmem1 : p.1.1 ∈ a.${rf} := (List.of_mem_zip hmemz).1`,
+    `    have hmem : sizeOf p.1.1 < sizeOf a.${rf} := List.sizeOf_lt_of_mem hmem1`,
+    `    have hlink : sizeOf a.${rf} ≤ sizeOf a := by`,
+    `      cases a with`,
+    `      | mk ${fields.join(" ")} => simp`,
+    `    omega)`,
+    ``,
+    `instance : BEq ${name} := ⟨${fnName}⟩`,
+    ``,
+  ]
+}
+
 /** Self-recursive fn over an unbounded-fan-out list field (SUB-R-149,
  * CCR-EL-054 addendum) — Role.ts's `flattenPermissions`/`roleNames` shape.
  * No leading guard: the top-level parameter is never `Option`-wrapped, so
@@ -957,6 +1144,71 @@ function findRecMapParam(stmts: ReadonlyArray<ElirStmt>, fnName: string, recFiel
     }
   }
   function walkStmt(s: ElirStmt): string | undefined {
+    switch (s.k) {
+      case "let": return walkExpr(s.init)
+      case "return": return walkExpr(s.expr)
+      case "if":
+        for (const b of s.branches) {
+          const c = walkExpr(b.cond)
+          if (c !== undefined) return c
+          for (const x of b.stmts) {
+            const r = walkStmt(x)
+            if (r !== undefined) return r
+          }
+        }
+        for (const x of s.elseStmts) {
+          const r = walkStmt(x)
+          if (r !== undefined) return r
+        }
+        return undefined
+      default: return undefined
+    }
+  }
+  for (const s of stmts) {
+    const r = walkStmt(s)
+    if (r !== undefined) return r
+  }
+  return undefined
+}
+
+/** SUB-R-206 (CCR-EL-089): finds a `foldAttach` node over `self.<recField>`
+ * whose own reducer body recurses into `fnName` — real qadi's own
+ * `permissionProvenance` sequential-fold-with-backtrack idiom (a curated
+ * reformulation, CCR-EL-089's `permission-provenance` fixture). Unlike
+ * `findRecMapParam` (which locates a `.map()` site to REWRITE into
+ * `mapAttach` at emit time), the extractor's own `foldAttachCheck`
+ * recognizer (src/extract.ts) already produces `foldAttach` directly from
+ * `.reduce()` syntax — there is no intermediate node to rewrite here, only
+ * to CONFIRM genuinely recurses (the same "detect the genuine shape, don't
+ * assume it from the structural gate alone" posture CCR-EL-088's own
+ * `mapRecursionShape` documents). Returns the reducer's own accumulator/
+ * element parameter names — the emitted `decreasing_by` needs neither by
+ * name (unlike `findRecMapParam`'s map-callback binder), but returning
+ * them lets the caller emit a clear "unreachable" error otherwise. */
+function findRecFoldSite(stmts: ReadonlyArray<ElirStmt>, fnName: string, recField: string): { accParam: string; elemParam: string } | undefined {
+  function walkExpr(e: ElirExpr): { accParam: string; elemParam: string } | undefined {
+    switch (e.k) {
+      case "foldAttach": {
+        if (e.list.k === "prop" && e.list.name === recField && e.body.some((s) => stmtContainsCall(s, fnName))) {
+          return { accParam: e.accParam, elemParam: e.elemParam }
+        }
+        return walkExpr(e.list) ?? walkExpr(e.init)
+      }
+      case "flatten": case "map": return walkExpr(e.list)
+      case "prop": return walkExpr(e.obj)
+      case "call": for (const a of e.args) { const r = walkExpr(a); if (r !== undefined) return r } return undefined
+      case "arr": case "items": for (const i of e.items) { const r = walkExpr(i); if (r !== undefined) return r } return undefined
+      case "spreadConcat": {
+        const h = walkExpr(e.head)
+        if (h !== undefined) return h
+        if (e.spread2 !== undefined) { const s = walkExpr(e.spread2); if (s !== undefined) return s }
+        for (const t of e.tail) { const r = walkExpr(t); if (r !== undefined) return r }
+        return undefined
+      }
+      default: return undefined
+    }
+  }
+  function walkStmt(s: ElirStmt): { accParam: string; elemParam: string } | undefined {
     switch (s.k) {
       case "let": return walkExpr(s.init)
       case "return": return walkExpr(s.expr)
@@ -1235,11 +1487,23 @@ function isDirectRecJsonObj(e: ElirExpr, fnName: string): e is Extract<ElirExpr,
   return pred.k === "call" && pred.fn === fnName && pred.args[0]?.k === "var" && pred.args[0].name === e.param
 }
 
+/** CCR-EL-090 (SUB-R-209): direct-recursive `filterMap` over a narrowed
+ * `obj`'s own `jsonUnwrap`'d fields — real qadi's `FieldPath.ts` `project`
+ * curated-reformulation idiom (self-recursion confirmed at EMIT time
+ * exactly like `mapRecursionShape`/`isDirectRecEverySome` — the extractor
+ * itself only checks the structural shape, never whether the body
+ * genuinely recurses). */
+function isDirectRecJsonFilterMap(e: ElirExpr, fnName: string): e is Extract<ElirExpr, { k: "filterMap" }> {
+  return e.k === "filterMap" && e.list.k === "jsonUnwrap" && e.list.tag === "obj" && e.body.some((s) => stmtContainsCall(s, fnName))
+}
+
 /** Rebuilds `stmts`, rewriting EVERY direct-recursive `.some()` site over
  * a narrowed `arr`/`obj` Json variant into its `someAttach`/
- * `jsonObjSomeAttach` equivalent (CCR-EL-064) — the same "why `.attach`"
- * rationale as `rewriteEverySomeAttach` (CCR-EL-059), applied to the `Json`
- * domain's own two fan-out variants instead of a user interface's field. */
+ * `jsonObjSomeAttach` equivalent (CCR-EL-064), and every direct-recursive
+ * `filterMap` site into `jsonObjFilterMapAttach` (CCR-EL-090) — the same
+ * "why `.attach`" rationale as `rewriteEverySomeAttach` (CCR-EL-059),
+ * applied to the `Json` domain's own fan-out variants instead of a user
+ * interface's field. */
 function rewriteJsonRecAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string): { body: ElirStmt[]; rewroteAny: boolean } {
   let rewroteAny = false
   function rwExpr(e: ElirExpr): ElirExpr {
@@ -1250,6 +1514,10 @@ function rewriteJsonRecAttach(stmts: ReadonlyArray<ElirStmt>, fnName: string): {
     if (isDirectRecJsonObj(e, fnName)) {
       rewroteAny = true
       return { k: "jsonObjSomeAttach", fields: e.list.fields, param: e.param, pred: e.pred }
+    }
+    if (isDirectRecJsonFilterMap(e, fnName)) {
+      rewroteAny = true
+      return { k: "jsonObjFilterMapAttach", list: e.list, keyParam: e.keyParam, valParam: e.valParam, body: e.body }
     }
     switch (e.k) {
       case "map": return { ...e, list: rwExpr(e.list), body: rwExpr(e.body) }
@@ -1379,7 +1647,7 @@ function emitJsonRecursiveDef(fn: ElirFn, aliases: Record<string, ElirType>, res
   const { body: rewrittenBody, rewroteAny } = rewriteJsonRecAttach(fn.body, fn.name)
   if (!rewroteAny) {
     throw new Error(
-      `emit: ${fn.name} self-recurses over Json but no direct ".some((p) => ${fn.name}(p, ...))" call site was found over a guard-narrowed "arr"/"obj" variant — the Json-recursion template needs one of these exact shapes`,
+      `emit: ${fn.name} self-recurses over Json but no direct ".some((p) => ${fn.name}(p, ...))" call site over a guard-narrowed "arr"/"obj" variant, nor a recursive "filterMap" over an "obj" variant, was found — the Json-recursion template needs one of these exact shapes`,
     )
   }
   return [
@@ -1425,6 +1693,28 @@ function emitListRecursiveDef(
       `    omega)`,
     ]
   }
+  // SUB-R-206 (CCR-EL-089): a `.reduce()`-over-recField site the extractor
+  // already produced as `foldAttach` directly (unlike the map/every/some
+  // branches, nothing to rewrite here — only to confirm). Same
+  // `.attach`-membership-proof decreasing_by recipe as the every/some
+  // branch below (spiked and verified by hand against the real compiler
+  // before this template was written, CCR-EL-089).
+  const foldSite = findRecFoldSite(fn.body, fn.name, recField)
+  if (foldSite !== undefined) {
+    return [
+      `def ${name} (${p0n} : ${emitType(p0.type, aliases)})${restParams.length > 0 ? ` ${restParams}` : ""} : ${emitType(fn.ret, aliases)} :=`,
+      `  ${emitStmts(fn.body, {}, 0, res)}`,
+      `termination_by sizeOf ${p0n}`,
+      `decreasing_by`,
+      `  all_goals (`,
+      `    simp_wf`,
+      `    have hmem : sizeOf p.1 < sizeOf ${p0n}.${recField} := List.sizeOf_lt_of_mem p.2`,
+      `    have hlink : sizeOf ${p0n}.${recField} ≤ sizeOf ${p0n} := by`,
+      `      cases ${p0n} with`,
+      `      | mk ${fields.join(" ")} => simp`,
+      `    omega)`,
+    ]
+  }
   // CCR-EL-059: direct recursion inside .every()/.some() over recField,
   // no .map() first — the harder shape CCR-EL-056 left open. Rewrite EVERY
   // matching call site (And/Or/Negate each contribute their own) to its
@@ -1434,7 +1724,7 @@ function emitListRecursiveDef(
   const { body: rewrittenBody, rewroteAny } = rewriteEverySomeAttach(fn.body, fn.name, recField)
   if (!rewroteAny) {
     throw new Error(
-      `emit: ${fn.name} recurses over "${recField}" but no ".${recField}.map((p) => ${fn.name}(p))" or direct ".${recField}.every/some((p) => ${fn.name}(p, ...))" call site was found — the list-recursion template needs one of these exact shapes`,
+      `emit: ${fn.name} recurses over "${recField}" but no ".${recField}.map((p) => ${fn.name}(p))", direct ".${recField}.every/some((p) => ${fn.name}(p, ...))", or ".${recField}.reduce(...)" call site was found — the list-recursion template needs one of these exact shapes`,
     )
   }
   return [
@@ -1643,6 +1933,10 @@ export function emitModule(m: ElirModule): string {
   // block instead, below — excluded from the ordinary per-type loops here.
   const mutualGroups = computeMutualGroups(m)
   const inMutualGroup = new Set(mutualGroups.flat())
+  // SUB-R-207 (CCR-EL-089): computed ONCE over the whole module, ahead of
+  // the per-interface loop below — see each function's own doc comment.
+  const handWrittenEq = ifacesNeedingHandWrittenEq(m)
+  const plainBEq = ifacesNeedingPlainBEq(m, handWrittenEq)
   for (const iface of m.ifaces) {
     if (svcIface.has(iface.name) || inMutualGroup.has(iface.name)) continue // emitted as a svc-0 port structure, or in the mutual block, below
     const hasBareUnknown = iface.fields.some((f) => f.type.k === "name" && f.type.name === "Unknown")
@@ -1663,10 +1957,21 @@ export function emitModule(m: ElirModule): string {
       out.push("")
       out.push(`noncomputable instance : Inhabited ${iface.name} :=`)
       out.push(`  ⟨{ ${iface.fields.map((f) => `${leanId(f.name)} := ${defaultForType(f.type)}`).join(", ")} }⟩`)
+    } else if (plainBEq.has(iface.name)) {
+      out.push("  deriving Inhabited, BEq")
     } else {
       out.push("  deriving Inhabited")
     }
     out.push("")
+    // SUB-R-207 (CCR-EL-089): a self-referential-through-List interface
+    // (`ifaceSelfReferencesViaList`) needs the hand-written recursive
+    // equality function instead — `deriving`/`BEq` cannot produce it (see
+    // `ifaceSelfReferencesViaList`'s own doc comment).
+    if (handWrittenEq.has(iface.name)) {
+      const rec = ifaceSelfReferencesViaList(iface)
+      if (rec === undefined) throw new Error(`emit: "${iface.name}" was marked as needing a hand-written equality function but is not self-referential through List — internal inconsistency`)
+      out.push(...emitIfaceEq(iface, rec.recField))
+    }
   }
   // CCR-EL-068 (SUB-R-176/177/178): a genuine discriminated union — qadi's
   // own `ValueRef` idiom (`Schema.Union([…])` over `Schema.TaggedStruct`

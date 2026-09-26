@@ -725,6 +725,129 @@ accessor shape.
    `permissionProvenance` and `makeFrame`/`project` remain the last two
    open members of this subsystem.
 
+   **Extended (CCR-EL-089) — real qadi's `Role.ts`'s
+   `permissionProvenance`, the first of the last two open members of
+   this subsystem, now has a curated recursive reformulation (real
+   corpus census unchanged — `permissionProvenance` itself stays
+   E033-refused, the same "curated, not literal" treatment
+   `Simplify.ts`'s own `simplify` already established):** unlike its
+   Set-returning siblings (`flattenPermissions`/`roleNames`/`flattenAll`,
+   all closed CCR-EL-083..085), this function's identity-keyed
+   `seen: Set<Role>` guard is OBSERVABLE, not just a performance
+   optimization — a role's grants are recorded the FIRST time it's
+   reached via whichever inheritance path got there first, so simply
+   dropping the guard (the trick that closed its siblings) would
+   double-report a genuinely shared diamond subtree, a realistic shape
+   real qadi's own `Role.ts` doc comments discuss directly. Resolved
+   instead by threading `seen` as a plain, PURELY FUNCTIONAL accumulator
+   compared via ordinary structural equality — faithful not by
+   convenient approximation but by a provable DOMAIN argument:
+   `resolveRoleGraph` (the only sanctioned constructor of a CONNECTED
+   `Role` graph in the real app) rejects a `DuplicateRoleDefinition`,
+   and since `Role.name` is part of the value's own structure,
+   structural equality (the only equality Lean's inductive-tree
+   representation has) therefore provably COINCIDES with JS reference
+   identity for any graph `resolveRoleGraph` actually produces — the one
+   case where they could diverge (two structurally-identical-but-
+   distinct `Role` objects) requires two roles sharing a name, which
+   `resolveRoleGraph` already forbids. This is a DOMAIN argument about
+   the LEAN TRANSLATION specifically, not something the differential
+   test can check empirically: that test runs the curated TypeScript
+   source directly as JavaScript, where `===` is ALREADY reference
+   equality, byte-identical to real qadi's own — confirmed by the
+   differential test's own deliberately-adversarial case (two
+   independently-constructed, structurally-identical-but-JS-distinct
+   `Role` objects, bypassing `resolveRoleGraph`), which shows the TWO
+   IMPLEMENTATIONS AGREE even there. The divergence the domain argument
+   addresses exists only between Lean's necessarily-structural `roleEq`
+   and JS reference identity — a gap no JS-level test can observe, since
+   Lean cannot even construct the "distinct-but-equal" input JS
+   reference identity would distinguish; documented in both the
+   fixture's own doc comment and the differential test's closing note,
+   not hidden.
+   New capability `foldAttach` (SUB-R-206): a SEQUENTIAL accumulator
+   fold over a self-referential interface's own list field
+   (`self.inherits.reduce((state, parent) => {...}, init)`), genuinely
+   different from CCR-EL-088's `mapAttach` (independent per-element
+   recursion, merged after the fact) — visits each parent in order,
+   threading the PREVIOUS parent's own updated `seen`/`grants` into the
+   next; `emitListRecursiveDef` gains a third branch reusing the SAME
+   `.attach`-membership-proof `decreasing_by` recipe the `.every()`/
+   `.some()` branch already has, no new tactic engineering needed. New
+   capability (SUB-R-207), found only once the fixture's own `seen.some
+   ((r) => r === role)` guard needed compiling: `deriving DecidableEq`/
+   `deriving BEq` FAILS for a structure self-referential through `List`
+   — confirmed by hand against the real compiler (even the minimal
+   `structure Foo where xs : List Foo deriving DecidableEq` repro fails
+   the same way, Lean 4.34.0, no mathlib) — so the emitter now generates
+   a hand-written, well-founded-recursive `<iface>Eq` function instead
+   (the SAME `.zip.attach`-membership-proof recipe as `foldAttach`'s
+   own, generalized to a PAIRWISE list comparison via
+   `List.of_mem_zip`), wired in via a manual `instance : BEq <iface>`
+   — never a `deriving` clause for this shape. `seen.some((r) => r ===
+   role)` itself is recognized as structurally IDENTICAL to `.has()`,
+   reusing `setHas`'s own `List.contains` emission rather than
+   inventing a separate one. `PathLink` (real qadi's own local
+   singly-linked-list helper, built purely to avoid O(n²) path-array-
+   copying) turned out to be avoidable entirely — the reformulation
+   threads the flattened path directly as a `ReadonlyArray<string>`
+   accumulator instead, sidestepping BOTH the performance optimization
+   AND a separate, real extraction gap real qadi's own version would
+   have hit (a nested LOCAL interface declaration, which this dialect's
+   interface registration doesn't reach). New fixture
+   `permission-provenance.ts` + `proof/Proof/PermissionProvenance.lean`
+   (14 theorems, all PROVEN, clean `propext`/`Classical.choice`/
+   `Quot.sound` axioms only — the shared-diamond-absorption and
+   repeated-parent-dedup theorems are the real "point" of this proof
+   file, mirroring `simplify_allof_flattens_nested`'s own role in
+   `SimplifyPolicy.lean`). `makeFrame`/`project` (`FieldPath.ts`) remain
+   the LAST open member of this subsystem.
+
+   **Extended (CCR-EL-090) — real qadi's `FieldPath.ts`'s
+   `makeFrame`/`projectAt`/`project`, the LAST open member of this
+   subsystem, now has a curated recursive reformulation (real corpus
+   census unchanged — `makeFrame`/`projectAt`/`project` stay refused, the
+   same "curated, not literal" treatment established throughout this
+   subsystem):** the mutable-stack walk itself was structurally close to
+   `exceedsJsonDepth`'s own already-reformulated frame stack (CCR-EL-064);
+   the two real gaps were a `ReadonlyMap`-typed STRUCT FIELD (avoided
+   entirely by never building a persistent `Frame` at all, recursing
+   directly on `(value, tails)` instead — a real, meaningful scope
+   reduction from what this census originally assumed) and `project`
+   CONSTRUCTING new `unknown`-shaped output, conflicting with the opaque
+   `Unknown` axiom (SUB-R-184) — resolved by narrowing this curated
+   fixture's own domain onto the already-modeled, already-constructible
+   `Json` ADT, validated against every real call site of `project`
+   (`Qadi.ts`/`hooks.ts` via `Decision.ts`) and qadi's own test suite: all
+   real usage is JSON-representable. General "constructible arbitrary
+   Unknown" was explicitly rejected as unnecessary and unsound. New
+   capability `strMapGet` (SUB-R-208): the `strMap` sibling to
+   `jsonObjGet`, returning a genuine `Option V` (real qadi's own control
+   flow branches on the miss, unlike `jsonObjGet`'s defaulted-away case).
+   New capability (SUB-R-209): `filterMap`/`jsonObjFilterMapAttach`/
+   `pair`/`jsonObjCons` — the dialect's first-ever `Json` VALUE
+   CONSTRUCTION (every prior `jsonObj*` primitive was read-only),
+   recognized from real qadi's own `Object.entries(x).map(...).filter(
+   ...)`/`Object.fromEntries(...)` idiom; the EXISTING
+   `emitJsonRecursiveDef` `.attach`-membership-proof `decreasing_by`
+   recipe needed NO changes at all for this new recursive shape (spiked
+   and verified by hand against the real compiler first). ONE property is
+   honestly NOT claimed: real qadi's `projectAt` is deliberately
+   stack-recursion-free, regression-tested to 20,000 levels of nesting
+   ("issue #66") — the curated `projectRec` reintroduces real call-stack
+   recursion, a genuine, documented divergence rather than a silently
+   dropped one; the differential test's own grid stays well under any
+   practical stack limit and excludes the deep-nesting regression cases
+   explicitly. New fixture `field-path-project.ts` +
+   `proof/Proof/FieldPathProject.lean` (1 theorem, PROVEN, clean
+   `propext`/`Classical.choice`/`Quot.sound` axioms — full behavioral
+   equivalence left to a 13-case differential test, matching
+   `SimplifyPolicy.lean`/`PermissionProvenance.lean`'s own division of
+   labor, here for goals compounding `Json`-fan-out recursion with
+   `strMap`'s own well-founded recursion simultaneously). **This closes
+   the while-loop/mutable-state subsystem this pilot has been working
+   through since CCR-EL-082 — no open members remain.**
+
 ## Honesty notes
 
 - Declaration counts are a **refinement-start heuristic**, not a

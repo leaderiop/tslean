@@ -116,6 +116,20 @@ interface Ctx {
    * is recognized as Set membership rather than falling through to E020.
    * Reset per top-level function, same discipline as optionalReceivers. */
   setVars: Record<string, true>
+  /** MUTABLE: same-module function names already known (from THEIR OWN
+   * extraction, earlier in source order) to return a `strMap` value
+   * (SUB-R-202, CCR-EL-086's `groupByHeadWalk`) — populated once, at
+   * that function's own extraction site, never reset (module-wide, not
+   * per-function, since it's a fact about the FUNCTION's signature, not
+   * the calling context). Read by CCR-EL-090's own `const deeper =
+   * groupByHead(...)` tracking below. */
+  strMapFns: Set<string>
+  /** MUTABLE: the currently-lowering function's local consts known to
+   * hold a `strMap` value (because their own initializer was a call to a
+   * `ctx.strMapFns`-registered function) — CCR-EL-090 (SUB-R-208), the
+   * `strMap` sibling to `setVars` above, same reset-per-top-level-
+   * function discipline. */
+  strMapVars: Record<string, true>
   /** MUTABLE (populated during interface extraction, read by class-form
    * service accessors, CCR-EL-057): iface name -> op name -> the op's FULL,
    * unstripped return type (`Except E R` as `{k:"result", ok, err}` when
@@ -1135,6 +1149,184 @@ function jsonRetype(t: ElirType): ElirType {
   return t
 }
 
+/** SUB-R-206 (CCR-EL-089): whether `bodyExpr` is exactly `<paramName> ===
+ * <other>` (or `<other> === <paramName>`) — a `.some()` callback body
+ * structurally IDENTICAL to `setHas`'s own `.has()` shape (real qadi's own
+ * `seen.has(role)`-as-a-functional-list idiom). Returns `undefined` for
+ * anything else — a compound predicate, a different comparison operator,
+ * or a comparison not involving the bound param at all — which falls
+ * through to the ordinary `some` node. */
+function someAsSetHas(bodyExpr: JNode, paramName: string, list: ElirExpr, ctx: Ctx): ElirExpr | undefined {
+  if (bodyExpr.kind !== "BinaryExpression") return undefined
+  const bkids = kids(bodyExpr)
+  if (!bkids.some((c) => c.kind === "EqualsEqualsEqualsToken")) return undefined
+  const operands = bkids.filter((c) => c.kind !== "EqualsEqualsEqualsToken")
+  if (operands.length !== 2) return undefined
+  const [a, b] = operands
+  if (a === undefined || b === undefined) return undefined
+  if (a.kind === "Identifier" && a.text === paramName) return { k: "setHas", set: list, elem: expr(b, ctx) }
+  if (b.kind === "Identifier" && b.text === paramName) return { k: "setHas", set: list, elem: expr(a, ctx) }
+  return undefined
+}
+
+/** SUB-R-206 (CCR-EL-089): whether a `.reduce(reducerNode, initNode)` call
+ * on `receiverNode` matches real qadi's own `Role.ts`
+ * `permissionProvenance` sequential-fold-with-backtrack idiom (a curated
+ * reformulation) — narrowly gated, in order:
+ *
+ * 1. `receiverNode` is `<X>.<field>` where `<X>` is an identifier whose
+ *    same-module interface type is already tracked (`ctx.paramIfaces`,
+ *    populated per top-level function — SUB-R-194), and `<field>` is that
+ *    SAME interface's own self-referential `ReadonlyArray<Self>` field —
+ *    exactly `detectListRecursion`'s own gate (src/emitLean.ts), applied
+ *    here at extraction time instead.
+ * 2. `reducerNode` is a 2-parameter arrow function with a BLOCK body (not
+ *    a single expression — every OTHER higher-order-function recognizer in
+ *    this file requires a single expression; the block's own statements
+ *    route through the already-generic `stmts()`, the SAME function used
+ *    for whole function bodies).
+ * 3. `initNode` is an object literal with at least two fields (an
+ *    accumulator STARTING as a record, never a bare number/string) — this,
+ *    combined with gate 1's receiver requirement, is already enough to
+ *    leave `fixtures/corpus/negative/E020-unsupported-method.ts`'s own
+ *    plain-number `.reduce()` untouched (its receiver is a bare parameter,
+ *    never a same-module-interface field access, so it never reaches this
+ *    function at all).
+ *
+ * Whether the reducer's own body actually recurses back into the enclosing
+ * function is NOT checked here — confirmed at EMIT time instead
+ * (`findRecFoldSite`, src/emitLean.ts), the same "detect the genuine
+ * shape, don't assume it from the structural gate alone" posture CCR-EL-
+ * 088's own `mapRecursionShape`/`rewriteMapAttach` already take for
+ * `.map()`. */
+function foldAttachCheck(
+  receiverNode: JNode | undefined,
+  reducerNode: JNode | undefined,
+  initNode: JNode | undefined,
+  ctx: Ctx,
+): ElirExpr | undefined {
+  if (receiverNode === undefined || reducerNode === undefined || initNode === undefined) return undefined
+  if (receiverNode.kind !== "PropertyAccessExpression") return undefined
+  const rk = kids(receiverNode)
+  const base = rk[0]
+  const field = rk[rk.length - 1]
+  if (base === undefined || field === undefined || base.kind !== "Identifier") return undefined
+  const baseIface = ctx.paramIfaces[base.text ?? ""]
+  if (baseIface === undefined) return undefined
+  const iface = ctx.ifaces.find((i) => i.name === baseIface)
+  const recField = iface?.fields.find(
+    (f) => f.name === field.text && f.type.k === "arr" && f.type.t.k === "name" && f.type.t.name === baseIface,
+  )
+  if (recField === undefined) return undefined
+  if (reducerNode.kind !== "ArrowFunction") return undefined
+  const params = kids(reducerNode).filter((p) => p.kind === "Parameter")
+  if (params.length !== 2) return undefined
+  const accParam = firstOfKind(params[0], "Identifier")?.text
+  const elemParam = firstOfKind(params[1], "Identifier")?.text
+  if (accParam === undefined || elemParam === undefined) return undefined
+  const bodyNode = lastChild(reducerNode)
+  if (bodyNode === undefined || bodyNode.kind !== "Block") return undefined
+  if (initNode.kind !== "ObjectLiteralExpression" || kids(initNode).length < 2) return undefined
+  const body = stmts(kids(bodyNode), [], ctx)
+  return { k: "foldAttach", list: expr(receiverNode, ctx), accParam, elemParam, init: expr(initNode, ctx), body }
+}
+
+/** CCR-EL-090 (SUB-R-209): post-processes a `filterMap` callback's own
+ * extracted RETURN statements into `Option (String × Json)`-shaped
+ * values — `undefined` stays `none`; a 2-element array literal (real
+ * qadi's own `[key, value]` idiom, written that way because TS has no
+ * tuple-construction syntax distinct from an array literal) becomes a
+ * `pair`, wrapped `someLit`-style; anything else (defensive — no branch
+ * in this round's own fixture takes this path) is wrapped `someLit` as
+ * given. Needed because Lean's own `α → Option α` coercion (confirmed
+ * empirically: a plain top-level function body's own `if`/`match`
+ * branches DO get this for free, `getByPathAt`'s own `return current`)
+ * does NOT reach inside a `.filterMap()` callback's own lambda body. */
+function wrapFilterMapReturns(stmts: ReadonlyArray<ElirStmt>): ElirStmt[] {
+  function wrapExpr(e: ElirExpr): ElirExpr {
+    if (e.k === "none") return e
+    // A `cond ? thenBranch : elseBranch` return (real qadi's own
+    // `starOne ? [key, …] : undefined` idiom) needs EACH branch wrapped
+    // on its own — the ternary itself is not an Option-shaped value to
+    // wrap wholesale.
+    if (e.k === "ternary") return { ...e, then: wrapExpr(e.then), else: wrapExpr(e.else) }
+    if (e.k === "arr" && e.items.length === 2) {
+      return { k: "someLit", v: { k: "pair", l: e.items[0], r: e.items[1] } }
+    }
+    return { k: "someLit", v: e }
+  }
+  function wrapStmt(s: ElirStmt): ElirStmt {
+    switch (s.k) {
+      case "return": return { k: "return", expr: wrapExpr(s.expr) }
+      case "let": return s
+      case "if":
+        return {
+          ...s,
+          branches: s.branches.map((b) => ({ ...b, stmts: b.stmts.map(wrapStmt) })),
+          elseStmts: s.elseStmts.map(wrapStmt),
+        }
+    }
+  }
+  return stmts.map(wrapStmt)
+}
+
+/** CCR-EL-090 (SUB-R-209): whether `entriesCallNode.map(arrowNode)` matches
+ * real qadi's own `FieldPath.ts` `project` curated-reformulation's
+ * fields-first reconstruction idiom — narrowly gated, in order:
+ *
+ * 1. `entriesCallNode` is EXACTLY `Object.entries(x)`, where `x` is a
+ *    guard-narrowed `obj`-tag identifier (`ctx.jsonNarrowed`) — never a
+ *    standalone `Object.entries(...)` recognized on its own.
+ * 2. `arrowNode` is a single-parameter arrow whose OWN parameter is a
+ *    2-element ARRAY-DESTRUCTURING pattern (`([key, child]) => …`) with a
+ *    BLOCK body (routed through the same generic `stmts()` every function
+ *    body and `foldAttach`'s own reducer already use).
+ *
+ * Self-recursion (does the body call back into the enclosing function) is
+ * NOT checked here — confirmed at EMIT time instead
+ * (`isDirectRecJsonFilterMap`, src/emitLean.ts), the same posture
+ * `foldAttachCheck`/CCR-EL-088's own `mapRecursionShape` already take. */
+function filterMapCheck(entriesCallNode: JNode, arrowNode: JNode | undefined, ctx: Ctx): ElirExpr | undefined {
+  const ekids = kids(entriesCallNode)
+  const callee = ekids[0]
+  if (callee === undefined || callee.kind !== "PropertyAccessExpression") return undefined
+  const ck = kids(callee)
+  if (ck[0]?.kind !== "Identifier" || ck[0].text !== "Object") return undefined
+  if (ck[ck.length - 1]?.text !== "entries") return undefined
+  const entriesArgs = ekids.slice(1)
+  if (entriesArgs.length !== 1) return undefined
+  const xNode = entriesArgs[0]
+  const xName = xNode?.kind === "Identifier" ? xNode.text : undefined
+  if (xName === undefined || ctx.jsonNarrowed[xName] !== "obj") return undefined
+
+  if (arrowNode === undefined || arrowNode.kind !== "ArrowFunction") return undefined
+  const params = kids(arrowNode).filter((p) => p.kind === "Parameter")
+  if (params.length !== 1) return undefined
+  const pattern = kids(params[0]).find((c) => c.kind === "ArrayBindingPattern")
+  if (pattern === undefined) return undefined
+  const elems = kids(pattern).filter((c) => c.kind === "BindingElement")
+  if (elems.length !== 2) return undefined
+  const keyParam = firstOfKind(elems[0], "Identifier")?.text
+  const valParam = firstOfKind(elems[1], "Identifier")?.text
+  if (keyParam === undefined || valParam === undefined) return undefined
+
+  const bodyNode = lastChild(arrowNode)
+  if (bodyNode === undefined || bodyNode.kind !== "Block") return undefined
+  const body = wrapFilterMapReturns(stmts(kids(bodyNode), [], ctx))
+  // `xNode` is a `ctx.jsonNarrowed`-tracked identifier, so `expr(xNode,
+  // ctx)` ALREADY produces the unwrapped `jsonUnwrap` payload directly
+  // (the same auto-unwrap every other obj-narrowed read in this file
+  // relies on) — wrapping it in a SECOND `jsonUnwrap` here would nest two
+  // matches and fail to typecheck.
+  return {
+    k: "filterMap",
+    list: expr(xNode, ctx),
+    keyParam,
+    valParam,
+    body,
+  }
+}
+
 /** SUB-R-142/143: `a.length === b.length && a.every((x, i) => x === b[i])`
  * is list equality; `a.length < b.length && a.every((x, i) => x === b[i])`
  * is strict-prefix — qadi's own `samePath`/`isStrictPrefix` idiom
@@ -1675,6 +1867,47 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         ) {
           return { k: "setHas", set: expr(receiverNode, ctx), elem: expr(args[0], ctx) }
         }
+        // SUB-R-208 (CCR-EL-090): `.get(key)` on a const tracked as strMap
+        // (a call to an already-known strMap-returning function, e.g.
+        // `groupByHead`). Sibling to `.has()` above.
+        if (
+          receiverNode?.kind === "Identifier" &&
+          ctx.strMapVars[receiverNode.text ?? ""] === true &&
+          methodName === "get" &&
+          args.length === 1
+        ) {
+          return { k: "strMapGet", map: expr(receiverNode, ctx), key: expr(args[0], ctx) }
+        }
+        // SUB-R-209 (CCR-EL-090): `Object.fromEntries(<list>)` — real
+        // qadi's own `FieldPath.ts` `project` curated-reformulation's
+        // final reconstruction step.
+        if (receiverNode?.kind === "Identifier" && receiverNode.text === "Object" && methodName === "fromEntries" && args.length === 1) {
+          return { k: "jsonObjCons", fields: expr(args[0], ctx) }
+        }
+        // SUB-R-209 (CCR-EL-090): `Object.entries(x).map(([a, b]) =>
+        // body).filter((e) => e !== undefined)` — the WHOLE combined
+        // shape, on a guard-narrowed `obj`-tag identifier `x`. The
+        // trailing `.filter()` is REQUIRED (not just structurally
+        // tolerated) — real qadi's own `unknown` domain has no
+        // `filterMap`, so the curated fixture's own TS source, run
+        // directly as JavaScript, needs it for real (a bare `.map()`
+        // alone would leave `undefined` holes a plain JS `Object.
+        // fromEntries` cannot iterate) — this recognizer folds the
+        // filter away, since `filterMap`'s own Lean semantics already
+        // drop every `none`. See `filterMapCheck`'s own doc comment for
+        // the exact narrow gate.
+        if (methodName === "filter" && receiverNode?.kind === "CallExpression") {
+          const filterKids = kids(receiverNode)
+          const mapReceiver = filterKids[0]
+          const mapArrow = filterKids[1]
+          if (mapReceiver?.kind === "PropertyAccessExpression") {
+            const mk = kids(mapReceiver)
+            if (mk[mk.length - 1]?.text === "map" && mk[0]?.kind === "CallExpression") {
+              const fm = filterMapCheck(mk[0], mapArrow, ctx)
+              if (fm !== undefined) return fm
+            }
+          }
+        }
         // SUB-R-144: `str.split(sep)` — qadi's own parseFieldPath idiom.
         if (methodName === "split" && args.length === 1) {
           return { k: "strSplit", str: expr(receiverNode, ctx), sep: expr(args[0], ctx) }
@@ -1722,6 +1955,21 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
         if (methodName === "sort" && args.length === 0) {
           return { k: "sortStrings", list: expr(receiverNode, ctx) }
         }
+        // SUB-R-206 (CCR-EL-089): `self.<recField>.reduce((acc, elem) => {
+        // … }, init)` — real qadi's own Role.ts `permissionProvenance`
+        // sequential-fold-with-backtrack idiom (a curated reformulation).
+        // See `foldAttachCheck`'s own doc comment for the exact narrow
+        // structural gate — self-recursion itself is confirmed at EMIT
+        // time (src/emitLean.ts's `findRecFoldSite`), the same "detect the
+        // genuine shape, don't assume it from the structural gate alone"
+        // posture CCR-EL-088's own `mapAttach` rewrite takes. Anything not
+        // matching this exact shape (including qadi's own plain-number
+        // `.reduce()`, `fixtures/corpus/negative/E020-unsupported-method.ts`)
+        // falls through to the generic E020 refusal below.
+        if (methodName === "reduce" && args.length === 2) {
+          const fold = foldAttachCheck(receiverNode, args[0], args[1], ctx)
+          if (fold !== undefined) return fold
+        }
         const list = expr(receiverNode, ctx)
         const arrow = children[1]
         if (
@@ -1739,7 +1987,19 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           if (methodName === "find") return { k: "find", list, param: paramName, pred: expr(bodyExpr, ctx) }
           if (methodName === "filter") return { k: "filter", list, param: paramName, pred: expr(bodyExpr, ctx) }
           if (methodName === "every") return { k: "every", list, param: paramName, pred: expr(bodyExpr, ctx) }
-          if (methodName === "some") return { k: "some", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          if (methodName === "some") {
+            // SUB-R-206 (CCR-EL-089): `xs.some((x) => x === y)` — real
+            // qadi's own `seen.has(role)`-shaped identity-membership guard
+            // (`permissionProvenance`'s own `seen.some((r) => r ===
+            // role)`), structurally IDENTICAL to `setHas`'s own `.has()`
+            // shape — reuses that same node/emission (`List.contains`)
+            // rather than inventing a separate one. Only a bare `x === y`
+            // comparison qualifies; any other predicate falls through to
+            // the ordinary `some` node below.
+            const setHasEquiv = someAsSetHas(bodyExpr, paramName, list, ctx)
+            if (setHasEquiv !== undefined) return setHasEquiv
+            return { k: "some", list, param: paramName, pred: expr(bodyExpr, ctx) }
+          }
           return { k: "map", list, param: paramName, body: expr(bodyExpr, ctx) }
         }
         fail(ctx, node, "E020", `method ".${methodName}()" is not in the v0 dialect (only .find/.map/.filter/.every/.some with a single-parameter arrow)`)
@@ -2215,6 +2475,10 @@ function stmts(
       // SUB-R-135: a const initialized by `new Set(...)` is tracked so a
       // later `.has()` on it resolves as Set membership (SUB-R-136).
       if (initExpr.k === "setNew") ctx.setVars[nameNode.text ?? ""] = true
+      // CCR-EL-090 (SUB-R-208): a const initialized by a call to an
+      // already-known strMap-returning same-module function (SUB-R-202)
+      // is tracked so a later `.get()` on it resolves as strMap lookup.
+      if (initExpr.k === "call" && ctx.strMapFns.has(initExpr.fn)) ctx.strMapVars[nameNode.text ?? ""] = true
       out.push({ k: "let", name: nameNode.text ?? "", init: narrowedExpr(initExpr, narrowed) })
       continue
     }
@@ -2879,7 +3143,7 @@ export function extractModule(fixturePath: string, censusMode = false): ElirModu
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, strMapFns: new Set(), strMapVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   for (const statement of kids(file.root)) {
     const decl = tagDeclOf(statement, ctx) ?? classServiceDeclOf(statement, ctx)
     if (decl !== undefined) tags[decl.tag] = decl.iface
@@ -4473,6 +4737,7 @@ function extractStatement(
             const fn = groupByHeadWalk(name, rawParams[0].name, bodyNode, retNode, ctx)
             if (fn !== undefined) {
               fns.push(fn)
+              ctx.strMapFns.add(name)
               return
             }
           }
@@ -4593,6 +4858,7 @@ function extractStatement(
       }
       const retType = resolveReturnType(retNode, fnName, ctx, ifaces)
       ctx.setVars = {}
+      ctx.strMapVars = {}
       // CCR-EL-065 fix: see the arrow-const path's own comment on this —
       // `ctx.jsonNarrowed` must never leak in from whatever was processed
       // before this declaration.
@@ -4634,7 +4900,7 @@ export function extractCensus(fixturePath: string): {
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
-  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
+  const ctx: Ctx = { file, filePath: fixturePath, adapter, tags, helpers: indexHelpers(file), reachFields: indexReachFields(file.root), ifaces, unions, optionalReceivers: {}, paramIfaces: {}, setVars: {}, strMapFns: new Set(), strMapVars: {}, svcOpRet: {}, jsonNarrowed: {}, unionNarrowed: {} }
   const census: CensusRow[] = []
   const aliases: Array<{ name: string; target: ElirType }> = []
   const vals: ElirVal[] = []

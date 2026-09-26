@@ -61,6 +61,33 @@ export type ElirExpr =
    * asking Lean to reconstruct it after the fact does not reliably work at
    * that depth — verified by hand against the real compiler). */
   | { k: "mapAttach"; list: ElirExpr; param: string; body: ElirExpr }
+  /** SUB-R-206 (CCR-EL-089): a self-recursive interface-list-recursion
+   * function's own `self.<recField>.reduce((acc, p) => …, init)`, where the
+   * reducer body recurses back into the enclosing function — real qadi's
+   * own `Role.ts` `permissionProvenance` DFS-with-backtrack idiom (a
+   * curated reformulation, CCR-EL-089's `permission-provenance` fixture).
+   * Sibling to `mapAttach`, but threading an ACCUMULATOR sequentially
+   * left-to-right through the list (visit element 1, fold its own result
+   * into the state BEFORE visiting element 2) rather than each element
+   * processed independently and merged after the fact — real qadi's own
+   * `seen`/`grants` state, order- and dedup-sensitive, cannot be dropped
+   * or reordered the way `mapAttach`'s per-element recursion can. `body` is
+   * a statement LIST (not a single expression) because the reducer needs
+   * its own intermediate `let` (binding the recursive call's own result
+   * before folding it into the accumulator) — unlike every other
+   * higher-order-function ElirExpr in this file, which are all single
+   * expressions. Emitter-internal only for the SAME reason `mapAttach` is:
+   * `emitListRecursiveDef`'s own rewrite pass substitutes this for a
+   * `.reduce()` call only once the reducer is confirmed to recurse back
+   * into the enclosing function — never produced by the extractor's own
+   * `.reduce()` recognizer directly (see `foldAttachCheck`'s doc comment,
+   * src/extract.ts, for the narrow structural gate that recognizes the
+   * call site at all; self-recursion detection is deferred to emit time,
+   * mirroring `mapAttach`). Lowers to `list.attach.foldl (fun acc p =>
+   * body[elemParam -> p.1]) init` — carrying `.attach`'s membership proof
+   * `p.2` inline, the same reason `mapAttach`/`everyAttach`/`someAttach`
+   * need it (verified by hand against the real compiler, CCR-EL-089). */
+  | { k: "foldAttach"; list: ElirExpr; accParam: string; elemParam: string; init: ElirExpr; body: ElirStmt[] }
   | { k: "filter"; list: ElirExpr; param: string; pred: ElirExpr }
   | { k: "arr"; items: ElirExpr[] }
   | { k: "spreadConcat"; head: ElirExpr; tail: ElirExpr[]; spread2?: ElirExpr }
@@ -244,6 +271,74 @@ export type ElirExpr =
   /** SUB-R-168: `Object.hasOwn(x, key)` on a guard-narrowed `obj`-tag
    * identifier — the same idiom's existence check. */
   | { k: "jsonObjHasOwn"; fields: ElirExpr; key: ElirExpr }
+  /** CCR-EL-090: a plain `(a, b)` tuple literal — real qadi's own
+   * `FieldPath.ts` `project` curated reformulation, needing to build one
+   * `(key, value)` entry at a time before reconstructing a `Json.obj`.
+   * Trivial: Lean's own anonymous-constructor syntax. Only ever produced
+   * by `filterMap`'s own return-value post-processing (see that kind's
+   * doc comment) — never by ordinary array-literal extraction, which
+   * keeps lowering `[a, b]` to `arr` (a LIST) everywhere else. */
+  | { k: "pair"; l: ElirExpr; r: ElirExpr }
+  /** CCR-EL-090 (SUB-R-208): `deeper.get(key)` on a `strMap`-typed local
+   * (SUB-R-202's `ReadonlyMap<string, V>`, CCR-EL-086) — real qadi's own
+   * `FieldPath.ts` `frame.deeper.get(key)` idiom, a curated
+   * reformulation. Sibling to `jsonObjGet`, but returning the genuine
+   * `Option V` rather than defaulting away the miss case: real qadi's own
+   * control flow branches explicitly on `childTails === undefined`, so
+   * (unlike `jsonObjGet`, where a miss never happens at runtime given the
+   * caller's own guard) the miss case IS observable here and must stay an
+   * `Option`, composing with the dialect's existing `isSome`/`isNone`/
+   * `unwrap`/`optProp`/`getD` machinery. */
+  | { k: "strMapGet"; map: ElirExpr; key: ElirExpr }
+  /** CCR-EL-090 (SUB-R-209): `Object.fromEntries(<list>)` — real qadi's
+   * own `FieldPath.ts` `project` curated reformulation's final
+   * reconstruction step, wrapping a computed `List (String × Json)` as a
+   * `Json.obj` value. The `Json`-inductive analog of the existing
+   * `unionCons` (which does the same for a per-module union tag) —
+   * `Json`'s `obj` tag is fixed (never module-specific), so this needs no
+   * tag/arity fields of its own. */
+  | { k: "jsonObjCons"; fields: ElirExpr }
+  /** CCR-EL-090 (SUB-R-209): `Object.entries(x).map(([a, b]) => body)` on
+   * a guard-narrowed `obj`-tag identifier `x` — the WHOLE combined shape,
+   * structurally recognized as ONE idiom (never freestanding
+   * `Object.entries(x)` alone, mirroring SUB-R-142/143's/`soleOr`'s own
+   * "whole combo" precedent) — real qadi's own `FieldPath.ts` `project`
+   * curated reformulation's own fields-first reconstruction. `list` is
+   * `x`'s own `jsonUnwrap`'d `List (String × Json)` payload (`Object.
+   * entries` never becomes a standalone primitive: `Json.obj`'s own
+   * payload representation already IS exactly this, so recognizing the
+   * combo directly onto it needs no new intermediate machinery). `body`
+   * is a statement LIST (the callback's own `let`+multi-branch-`return`
+   * chain, extracted through the same generic `stmts()` every function
+   * body and `foldAttach`'s own reducer already use) whose own RETURN
+   * expressions have ALREADY been post-processed (by the extractor's own
+   * recognizer, not a separate rewrite pass) into `Option (String ×
+   * Json)`-shaped values — `undefined` stays `none`; anything else is
+   * wrapped `someLit`-style, needed because Lean's own `α → Option α`
+   * coercion (confirmed empirically: a plain top-level function body's
+   * own `if`/`match` branches DO get this for free) does NOT reach inside
+   * a `.filterMap()` callback's own lambda body, verified by hand against
+   * the real compiler before this template was written. Emitter-internal
+   * self-recursion detection mirrors `foldAttach`'s own (see
+   * `jsonObjFilterMapAttach`'s doc comment, `src/emitLean.ts`) — extracted
+   * unconditionally as `filterMap` here; rewritten to the `.attach` form
+   * ONLY once a recursive call is confirmed at emit time. */
+  | { k: "filterMap"; list: ElirExpr; keyParam: string; valParam: string; body: ElirStmt[] }
+  /** CCR-EL-090 (SUB-R-209): emitter-internal rewrite of `filterMap`,
+   * never produced from source directly — `emitJsonRecursiveDef`'s own
+   * rewrite pass (alongside its existing `someAttach`/`jsonObjSomeAttach`
+   * detection) substitutes this for a `filterMap` node ONLY when its own
+   * body recurses back into the enclosing self-recursive `Json` function
+   * (real qadi's own `FieldPath.ts` `project`'s fields-first
+   * reconstruction, CCR-EL-090's `field-path-project` fixture). Lowers to
+   * `fields.attach.filterMap (fun p => body[a -> p.1.1, b -> p.1.2])` —
+   * `.attach` carries the membership proof `p.2` the decreasing goal
+   * needs, the exact same recipe `jsonObjSomeAttach`'s own doc comment
+   * documents, spiked and verified by hand against the real compiler
+   * (the existing `emitJsonRecursiveDef` decreasing_by tactic needed NO
+   * changes at all — this is the SAME `.attach`-membership-proof shape,
+   * just fed through `List.filterMap` instead of `List.any`). */
+  | { k: "jsonObjFilterMapAttach"; list: ElirExpr; keyParam: string; valParam: string; body: ElirStmt[] }
   /** SUB-R-167: `arr[i]` — general (non-`arr.length-1`) indexing, a `""`
    * default (never reached at runtime given the caller's own bounds
    * guard) — the same String-only default convention `lastD` (SUB-R-145)
