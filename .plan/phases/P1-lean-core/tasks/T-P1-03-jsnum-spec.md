@@ -3,7 +3,7 @@ id: T-P1-03
 title: "JsNum normative semantics spec"
 phase: P1
 lane: lean
-status: claimed
+status: in-progress
 owner: codex-p1-03
 claimed_at: 2026-09-26T22:39:51Z
 size: M
@@ -22,7 +22,7 @@ ccr: CCR-EL-101
 
 # T-P1-03 — JsNum normative semantics spec
 
-> **Status:** `claimed` · **Size:** M · **Lane:** lean · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** lean · **Priority:** normal
 > **Depends on:** [T-M0-10b](../../M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md)
 > **Unblocks:** [T-P1-04](T-P1-04-jsnum-impl-grid.md), [T-PS-01](../../PS-smt/tasks/T-PS-01-smt-encoder.md)
 

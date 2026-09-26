@@ -6,10 +6,11 @@
 > | -------------- | ----- |
 > | Document ID    | EL-00 |
 > | Revision       | 1.1 |
-> | Effective Date | 2026-09-26 |
+> | Effective Date | 2026-09-27 |
 > | Status         | Effective |
-> | Revision       | 1.105 |
+> | Revision       | 1.106 |
 > | Classification | Functional Specification — Master Index |
+> | Change History | 1.106 (2026-09-27): CCR-EL-101 — EL-COMP-006 establishes the normative `JsNum` domain, full numeric input boundary, operator-by-operator checked semantics, signed-zero folding boundary, explicit model failures and refusals, truncated/floor/truncating division rules, base-10 display threshold, and bitwise wrap contract. |
 > | Change History | 1.105 (2026-09-26): CCR-EL-100 — The callback-scoped TypeScript 7 project loader enforces type-valid input by diagnostic category, keeps plugin suggestions advisory, requires `strict`, records missing recommended compiler options as assumptions, filters project-owned source files, and closes the native API process on every callback exit. |
 > | Change History | 1.104 (2026-09-26): CCR-EL-099 — The merge gate now exposes legacy extractor/emitter nondeterminism by running every fixture twice in isolated Node processes and comparing ELIR and Lean byte-for-byte; qadi census output is checked the same way when its checkout is available. |
 > | Change History | 1.103 (2026-09-26): CCR-EL-098 — The fixture corpus gains a strict TypeScript validity gate with an explicit shrinking baseline: new file/code error pairs, stale allowances, and diagnostics outside `fixtures/apps/` block `pnpm check`; the current 12 diagnostics in 10 files are recorded as debt for T-M0-05. |
