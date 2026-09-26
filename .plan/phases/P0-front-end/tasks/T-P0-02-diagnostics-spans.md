@@ -3,7 +3,7 @@ id: T-P0-02
 title: "Diagnostics, spans, the TS-API adapter stub and the TSL-E code registry"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: codex-root
 claimed_at: 2026-09-26T08:36:10Z
 size: S
@@ -59,9 +59,9 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/front/test/diagnostics.test.ts` passes
-- [ ] the spec gates exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm vitest run packages/front/test/diagnostics.test.ts` passes
+- [x] the spec gates exit 0
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -74,3 +74,11 @@ Every later front-end task emits refusals. A shared helper keeps codes unique (C
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T08:47Z · codex-root · in-progress → review
+- Did: added the sole TypeScript unstable-API adapter; native UTF-16, first-token, repository-relative span conversion; the central E001–E004 loader-code registry with refusal construction and stable formatting; EL-COMP-008 with E001–E010 allocations; and a real TS 7 temp-project regression covering emoji, an em dash, leading trivia, offsets, line, column, and formatted output. Rebased after CCR-EL-096 and preserved master history order as CCR-EL-096 then CCR-EL-097 at revision 1.102.
+- Acceptance: `pnpm vitest run packages/front/test/diagnostics.test.ts` → exit 0, 1 file / 1 test; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, 5 registries / 116 links / 97 CCRs; `node scripts/check-plan.mjs` → exit 0, 146 tasks; `pnpm typecheck:packages` → exit 0; `PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" pnpm check` → exit 0, Node 22.22.0, 54 test files / 281 tests.
+- Evidence: implementation commit `24d4852`; `packages/front/test/diagnostics.test.ts`; `spec/components/008-tsl-diagnostics.md`.
+- Deviations: none.
+- Open: none. No Lean files or generators changed, so the Lean-axiom and generator byte-identity checks are not applicable; the full gate still revalidated the existing Lean and deterministic report checks.
+- Next: an independent reviewer should verify that `tsapi.ts` remains the only `typescript/unstable/*` import site, inspect the path containment and first-token semantics, rerun the focused test plus the Node 22.22.0 full gate, and then merge under the main lock if satisfied.

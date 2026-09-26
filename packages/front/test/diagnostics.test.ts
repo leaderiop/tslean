@@ -33,7 +33,7 @@ describe("front-end diagnostics", () => {
   it("reports UTF-16 offsets and one-based columns after Unicode text and trivia", () => {
     const repoRoot = mkdtempSync("/tmp/tsl-front-")
     tempDirectories.push(repoRoot)
-    const source = "const prefix = 0\n  /* em—dash → 😀 */ const target = 1\n"
+    const source = "// em—dash → 😀\n  /* em—dash → 😀 */ const target = 1\n"
     const sourcePath = `${repoRoot}/input.ts`
     const configPath = `${repoRoot}/tsconfig.json`
     writeFileSync(sourcePath, source, "utf8")
