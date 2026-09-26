@@ -3,9 +3,9 @@ id: T-M0-04
 title: "Fixture type-validity gate (ratcheting baseline)"
 phase: M0
 lane: legacy
-status: review
-owner: codex-root
-claimed_at: 2026-09-26T08:57:00Z
+status: done
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-M0-02, T-M0-13]
@@ -27,7 +27,7 @@ ccr: CCR-EL-098
 
 # T-M0-04 — Fixture type-validity gate (ratcheting baseline)
 
-> **Status:** `review` · **Size:** M · **Lane:** legacy · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** legacy · **Priority:** normal
 > **Depends on:** [T-M0-02](T-M0-02-pin-toolchains.md), [T-M0-13](T-M0-13-check-steps.md)
 > **Unblocks:** [T-M0-05](T-M0-05-fix-ill-typed-fixtures.md), [T-P0-03](../../P0-front-end/tasks/T-P0-03-project-loader.md)
 
