@@ -3,7 +3,7 @@ id: T-P0-03
 title: "TS 7 API adapter and project loader with the type-validity gate"
 phase: P0
 lane: front
-status: claimed
+status: blocked
 owner: codex-p0-03
 claimed_at: 2026-09-26T10:55:30Z
 size: M
@@ -23,7 +23,7 @@ ccr: CCR-EL-100
 
 # T-P0-03 — TS 7 API adapter and project loader with the type-validity gate
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `blocked` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-M0-04](../../M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md)
 > **Unblocks:** [T-P0-04](T-P0-04-origin-registry.md)
 
@@ -73,3 +73,10 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T11:00Z · codex-p0-03 · in-progress → blocked
+- Did: built a minimal loader spike matching the stated return shape, with `withApi(... finally api.close())`, fixture/error/advisory/strict-option tests, and timings. The focused suite passed 5/5 before the lifetime probe.
+- Evidence: after `const p = loadProject(...)` returned, invoking `p.checker.getTypeAtLocation(node)` failed immediately with `SyncRpcChannel is closed`. The TS 7 `Program`/`Checker` objects are RPC proxies owned by the `API`; closing the API before returning makes the mandated `{ program, checker, ... }` result unusable for T-P0-04 and later lowering tasks.
+- Blocker: the task simultaneously requires `loadProject` to return live `program`/`checker` handles and to always close the API process before returning. Both cannot hold for the synchronous TypeScript 7 API.
+- Recommendation: amend the contract to callback-scoped `withProject(input, use)` (recommended), passing `{ program, checker, ... }` to `use` while the API is live and closing it in `finally`; alternatively return an explicitly disposable session and move the close obligation to the caller. The former preserves the stated always-close invariant.
+- Open: requires plan-owner confirmation of the lifetime contract. No implementation or normative spec changes are retained; only this blocked-state evidence remains on the task branch.
