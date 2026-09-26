@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { compareFixtureErrors, parseTscOutput } from "../scripts/check-fixture-types.mjs"
+import { assessFixtureTypeCheck, compareFixtureErrors, parseTscOutput } from "../scripts/check-fixture-types.mjs"
 
 const baseline = [
   { file: "fixtures/apps/a.ts", code: "TS2322", reason: "intentional fixture debt" },
@@ -62,5 +62,19 @@ describe("fixture type-validity gate", () => {
     const result = compareFixtureErrors([outside], [])
     expect(result.outside).toEqual([outside])
     expect(result.added).toEqual([outside])
+  })
+
+  it("fails closed on an unlocated compiler error even with an empty baseline", () => {
+    const result = assessFixtureTypeCheck({
+      output: "error TS5058: The specified path does not exist: 'fixtures/tsconfig.json'.\n",
+      status: 1,
+      baseline: [],
+      root: "/repo",
+    })
+    expect(result.errors).toEqual([])
+    expect(result.compilerFailures).toEqual([
+      "error TS5058: The specified path does not exist: 'fixtures/tsconfig.json'.",
+    ])
+    expect(result.passed).toBe(false)
   })
 })
