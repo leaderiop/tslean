@@ -3,9 +3,9 @@ id: T-M0-05
 title: "Make every fixture type-valid (empty the baseline)"
 phase: M0
 lane: legacy
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-m0-05
+claimed_at: 2026-09-26T22:41:34Z
 size: L
 priority: normal
 depends_on: [T-M0-04]
@@ -22,11 +22,12 @@ touches:
 kpis: [TSL-S1]
 adrs: []
 evidence: [EV-05]
+ccr: CCR-EL-102
 ---
 
 # T-M0-05 — Make every fixture type-valid (empty the baseline)
 
-> **Status:** `todo` · **Size:** L · **Lane:** legacy · **Priority:** normal
+> **Status:** `claimed` · **Size:** L · **Lane:** legacy · **Priority:** normal
 > **Depends on:** [T-M0-04](T-M0-04-fixture-typecheck-gate.md)
 > **Unblocks:** [T-M0-07](T-M0-07-fix-utf16-sort.md), [T-M0-EXIT](T-M0-EXIT-m0-exit.md)
 
