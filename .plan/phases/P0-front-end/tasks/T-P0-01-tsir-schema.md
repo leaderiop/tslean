@@ -104,3 +104,9 @@ TSIR is the contract between the front-end and every consumer: translator, DRT, 
 - Deviations: none.
 - Open: none.
 - Next: independent reviewer verifies the finding and approves or requests further changes.
+
+### 2026-09-26T08:34Z · review-p0-01 · review → approved
+- Decision: approved. The corrected codecs enforce the normative embedded `RelPath` rules for both disjoint id spaces; the full recursive schema, program-level dependency versions, version-free origins, canonical/hash contract, exhaustive `k` inventory, malformed-path diagnostics, version policy, registry entry, CCR-EL-095, and change scope satisfy the task.
+- Acceptance under Node 22.22.0: direct decoder matrix → absolute, leading/interior traversal, backslash, drive-prefixed, empty, and duplicate-`#` ids rejected while nested relative ids decoded; `pnpm vitest run packages/tsir` → 2 files / 26 tests passed; `pnpm typecheck:packages` → exit 0; registry/link/CCR checks → 5 registries / 104 links / 95 CCRs passed; `node scripts/check-plan.mjs` → 146 tasks valid; two generator runs retained SHA-256 `7e3de1567d3907be0c6371cced94db9e850e5b85d1aed8afbaa1c612ec11234c`.
+- Post-rebase: rebased onto `main` at `1c91962`, preserving the active T-M0-10c claim and CCR-EL-095 ordering; `pnpm check` → 53 files / 280 tests passed. Plan lint emitted only the expected append-only `spec/README.md` overlap warning for active T-M0-10c.
+- Open: none. / Next: merge under the main mutex, mark T-P0-01 done, regenerate TRACKER, and unblock T-P0-02 and T-P4-01.
