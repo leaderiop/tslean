@@ -3,9 +3,9 @@ id: T-M0-09
 title: "Determinism double-run gate"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-implement-m0-09
+claimed_at: 2026-09-26T10:39:18Z
 size: M
 priority: normal
 depends_on: [T-M0-01]
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-S6]
 adrs: []
 evidence: [EV-03]
+ccr: CCR-EL-099
 ---
 
 # T-M0-09 — Determinism double-run gate
