@@ -1,4 +1,28 @@
 kind: decisions
 package: effect-lean
 infix: EL
-entries: []
+entries:
+  - id: "ADR-EL-001"
+    file: "001-grow-by-constructs-not-idioms.md"
+    title: "The extractor grows by language constructs, never by project-specific idioms; idiom rounds are frozen"
+    status: Proposed
+  - id: "ADR-EL-002"
+    file: "002-workspace-package-layout.md"
+    title: "The code base is a pnpm workspace of `tsir`/`front`/`translate`/`drt`/`smt`/`cli` packages plus the `TsLean`/`TsLeanCorpus`/`TsLeanProofs` Lean libraries"
+    status: Proposed
+  - id: "ADR-EL-003"
+    file: "003-ts7-checker-front-end.md"
+    title: "The front-end uses the TypeScript 7 checker API behind a single adapter module; tsgoparse is retired"
+    status: Proposed
+  - id: "ADR-EL-004"
+    file: "004-tsir-versioned-contract.md"
+    title: "TSIR is a versioned JSON contract, defined with Effect Schema in its own package, between separately evolving front-end and translator"
+    status: Proposed
+  - id: "ADR-EL-005"
+    file: "005-recognize-by-declaration-origin.md"
+    title: "Library constructs are recognized by declaration origin, never by name text"
+    status: Proposed
+  - id: "ADR-EL-006"
+    file: "006-type-valid-input-only.md"
+    title: "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required"
+    status: Proposed
