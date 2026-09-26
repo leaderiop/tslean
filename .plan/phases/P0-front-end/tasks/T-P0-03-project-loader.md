@@ -3,9 +3,9 @@ id: T-P0-03
 title: "TS 7 API adapter and project loader with the type-validity gate"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-p0-03
+claimed_at: 2026-09-26T10:55:30Z
 size: M
 priority: critical-path
 depends_on: [T-P0-02, T-M0-04]
@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-S1, TSL-P2]
 adrs: [ADR-EL-003, ADR-EL-006]
 evidence: [EV-19, EV-20]
+ccr: CCR-EL-100
 ---
 
 # T-P0-03 — TS 7 API adapter and project loader with the type-validity gate
