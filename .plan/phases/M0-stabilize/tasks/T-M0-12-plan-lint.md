@@ -3,7 +3,7 @@ id: T-M0-12
 title: "Plan lint and tracker generator"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-b
 claimed_at: 2026-09-26T09:32:19+02:00
 size: M
@@ -22,7 +22,7 @@ evidence: []
 
 # T-M0-12 — Plan lint and tracker generator
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md), [T-M0-13](T-M0-13-check-steps.md)
 > **Unblocks:** [T-M0-EXIT](T-M0-EXIT-m0-exit.md)
 
@@ -53,10 +53,10 @@ With several agents working in parallel, the tracker is a contention point (R-12
 
 ## Acceptance criteria
 
-- [ ] `node scripts/check-plan.mjs` exits 0 on `main`
-- [ ] `node scripts/check-plan.mjs --write && git diff --exit-code .plan/TRACKER.md` exits 0
-- [ ] `pnpm vitest run tests/check-plan.test.ts` passes
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/check-plan.mjs` exits 0 on `main`
+- [x] `node scripts/check-plan.mjs --write && git diff --exit-code .plan/TRACKER.md` exits 0
+- [x] `pnpm vitest run tests/check-plan.test.ts` passes
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -69,3 +69,11 @@ With several agents working in parallel, the tracker is a contention point (R-12
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:38Z · codex-b · in-progress → review
+- Did: added `scripts/check-plan.mjs` for YAML schema, dependency, CCR reservation and active-touch validation; added deterministic tracker rendering, the `10-plan-lint.mjs` static check step, and five focused tests.
+- Acceptance: `node scripts/check-plan.mjs` → exit 0, 146 tasks valid; `node scripts/check-plan.mjs --write && git diff --exit-code .plan/TRACKER.md` → exit 0; `pnpm vitest run tests/check-plan.test.ts` → 1 file / 5 tests passed; `pnpm check` → exit 0, 46 files / 249 tests passed; two consecutive `--write` runs plus `cmp` → exit 0; `git diff --stat main...HEAD` → only the five declared touch paths.
+- Evidence: implementation commit `9aae6df`; `.plan/TRACKER.md` is the generated baseline.
+- Deviations: none.
+- Open: none.
+- Next: reviewer should regenerate `.plan/TRACKER.md` after rebasing onto current `main`, then rerun all four acceptance commands before merge.
