@@ -3,9 +3,9 @@ id: T-M0-02
 title: "Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-a
+claimed_at: 2026-09-26T07:32:44Z
 size: S
 priority: normal
 depends_on: [T-M0-01]
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-M4]
 adrs: []
 evidence: [EV-12, EV-21]
+ccr: CCR-EL-093
 ---
 
 # T-M0-02 — Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy
