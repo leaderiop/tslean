@@ -3,7 +3,7 @@ id: T-M0-02
 title: "Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy"
 phase: M0
 lane: process
-status: in-progress
+status: review
 owner: codex-a
 claimed_at: 2026-09-26T07:32:44Z
 size: S
@@ -24,7 +24,7 @@ ccr: CCR-EL-093
 
 # T-M0-02 — Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-9** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-9** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-04](T-M0-04-fixture-typecheck-gate.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-P0-15](../../P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md), [T-P1-01](../../P1-lean-core/tasks/T-P1-01-lake-setup.md), [T-M0-14](T-M0-14-ci-alignment.md)
 
@@ -59,11 +59,11 @@ ccr: CCR-EL-093
 
 ## Acceptance criteria
 
-- [ ] `node -p "require('typescript/package.json').version"` prints `7.0.2`
-- [ ] `grep '"typescript"' package.json` shows `"7.0.2"` with no caret
-- [ ] `node spec/scripts/check-ccr.mjs` exits 0
-- [ ] `node_modules/.bin/tsc --version` matches the H-9 decision, and the DoD note says which
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node -p "require('typescript/package.json').version"` prints `7.0.2`
+- [x] `grep '"typescript"' package.json` shows `"7.0.2"` with no caret
+- [x] `node spec/scripts/check-ccr.mjs` exits 0
+- [x] `node_modules/.bin/tsc --version` matches the H-9 decision, and the DoD note says which
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -77,3 +77,12 @@ ccr: CCR-EL-093
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-26T07:36Z · codex-a · in-progress → review
+
+- Did: pinned `typescript` exactly to `7.0.2` in `package.json` and the lockfile importer; added `.node-version` with H-8's `22.22.0`; recorded the H-9 pristine-checker policy and deliberate Lean `4.34.0` retention in EL-PROC-02 revision 1.84 and the master CCR register as CCR-EL-093.
+- Acceptance: under Node 22.22.0, `node -p "require('typescript/package.json').version"` → `7.0.2`, `grep '"typescript"' package.json` → `"typescript": "7.0.2"`, and `node_modules/.bin/tsc --version` → pristine `Version 7.0.2`; `pnpm install --offline --frozen-lockfile` → lockfile up to date; `node spec/scripts/check-ccr.mjs` → 93 registered / 93 cited; `PATH="$HOME/.nvm/versions/node/v22.22.0/bin:$PATH" pnpm check` → exit 0, 45 test files / 244 tests passed.
+- Evidence: implementation commit `ea9ed01`; `git diff` showed the lockfile changed only the TypeScript importer specifier from `^7.0.2` to `7.0.2`; `check-registries` → 5 registries OK; `check-links` → 96 active links OK; `git diff --check main...HEAD` and declared-touch scope check passed.
+- Deviations: none. The protocol-required clean frozen install already exposed the pristine TypeScript binary, so the conditional `pnpm install --force` cleanup was unnecessary; no patch hook was present or added.
+- Open: `node scripts/check-plan.mjs` remains in concurrent T-M0-12 and is not yet available on this branch; T-M0-14 still has to point CI at `.node-version` as planned. No task-local blocker remains.
+- Next: reviewer should rerun all acceptance commands under Node 22.22.0 and inspect the CCR/spec wording; after approval, T-M0-11, T-M0-04, T-M0-14, T-P0-15, and T-P1-01 are unblocked by this dependency.
