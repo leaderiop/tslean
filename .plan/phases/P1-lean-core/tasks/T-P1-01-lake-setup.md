@@ -80,3 +80,11 @@ TSL-S5 (0 axioms) is a hard gate from the first commit (KPI-19). The library mus
 - Acceptance: `~/.elan/bin/lake build TsLean` → exit 0; `~/.elan/bin/lake build TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (`2 source files, 0 declarations, clean`); temporary `theorem bad : False := sorry` probe → audit exit 1 at `lean/TsLean.lean:9`; `node scripts/check-lean-axioms.mjs EffectLean` → exit 0 (`2 source files, 16 declarations, clean`), exercising non-empty declaration and allowed-axiom parsing; `pnpm check` → exit 0 (`54` test files, `281` tests); `node scripts/check-plan.mjs` → exit 0 (`146 tasks valid`); `git diff --check` → exit 0.
 - Evidence: commit `eae05d4`; `git diff --stat main...HEAD` lists only the task file plus its six declared deliverable paths. No spec file changed, no CCR was required, and there is no persistent generator output to compare.
 - Open: none. / Next: a different agent reviews and merges; on completion T-P1-02 becomes eligible.
+
+### 2026-09-26T10:57Z · codex-implement-m0-09 · review → approved
+- Did: independently reviewed the complete diff against deliverables, out-of-scope constraints, Lean conventions, and PROTOCOL §7/§9 from a fresh detached worktree; confirmed `EffectLean` is untouched and all changed paths are declared.
+- Acceptance: `~/.elan/bin/lake build TsLean` and `~/.elan/bin/lake build TsLean.Tests` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (`2 source files, 0 declarations, clean`); `node scripts/check-lean-axioms.mjs EffectLean` → exit 0 (`2 source files, 16 declarations, clean`), exercising declaration enumeration and allowed-axiom parsing; temporary uncommitted `theorem bad : False := sorry` → exit 1 with `lean/TsLean.lean:7: forbidden Lean token "sorry"`, then removed; `pnpm check` → exit 0 (`54` test files, `281` tests, both TsLean check steps and package typecheck green); `node scripts/check-plan.mjs` → exit 0 (`146 tasks valid`); `git diff --check` → exit 0; `git diff --name-only main...HEAD` → task file plus exactly the six declared deliverable paths.
+- Evidence: reviewed implementation commits `eae05d4` and `6122a53`; fresh review worktree command results above.
+- Deviations: none.
+- Open: none.
+- Next: approved for safe rebase, final full gate, and merge; T-P1-02 becomes eligible after the `done` status commit.
