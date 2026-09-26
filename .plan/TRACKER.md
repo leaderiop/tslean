@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 133 |
-| `claimed` | 1 |
+| `todo` | 132 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -75,7 +75,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-P1-01](phases/P1-lean-core/tasks/T-P1-01-lake-setup.md) | Lake libraries, test harness and the axiom gate | lean | S |  | T-M0-02, T-M0-13, T-M0-10b |  | `todo` | — |
+| [T-P1-01](phases/P1-lean-core/tasks/T-P1-01-lake-setup.md) | Lake libraries, test harness and the axiom gate | lean | S |  | T-M0-02, T-M0-13, T-M0-10b |  | `claimed` | codex-p1-01 |
 | [T-P1-02](phases/P1-lean-core/tasks/T-P1-02-jsresult.md) | JsResult carrier, JsFault, ModelError | lean | M |  | T-P1-01 |  | `todo` | — |
 | [T-P1-03](phases/P1-lean-core/tasks/T-P1-03-jsnum-spec.md) | JsNum normative semantics spec | lean | M |  | T-M0-10b |  | `todo` | — |
 | [T-P1-04](phases/P1-lean-core/tasks/T-P1-04-jsnum-impl-grid.md) | JsNum implementation and Node-derived grid tests | lean | L |  | T-P1-02, T-P1-03 |  | `todo` | — |
