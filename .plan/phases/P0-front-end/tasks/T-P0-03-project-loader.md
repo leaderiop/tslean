@@ -3,7 +3,7 @@ id: T-P0-03
 title: "TS 7 API adapter and project loader with the type-validity gate"
 phase: P0
 lane: front
-status: blocked
+status: in-progress
 owner: codex-p0-03
 claimed_at: 2026-09-26T10:55:30Z
 size: M
@@ -23,13 +23,13 @@ ccr: CCR-EL-100
 
 # T-P0-03 — TS 7 API adapter and project loader with the type-validity gate
 
-> **Status:** `blocked` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-P0-02](T-P0-02-diagnostics-spans.md), [T-M0-04](../../M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md)
 > **Unblocks:** [T-P0-04](T-P0-04-origin-registry.md)
 
 ## Goal
 
-`loadProject({ tsconfig, repoRoot })` opens the program through the only TS-API adapter, partitions diagnostics into **errors** (refuse the file with `TSL-E001`) and **advisory** (recorded), checks required and recommended compiler options, lists the project's own source files, and always closes the API process.
+`withProject({ tsconfig, repoRoot }, use)` opens the program through the only TS-API adapter, partitions diagnostics into **errors** (refuse the file with `TSL-E001`) and **advisory** (recorded), checks required and recommended compiler options, lists the project's own source files, invokes `use` while the API-backed handles are live, and always closes the API process after `use` returns or throws.
 
 ## Why
 
@@ -44,8 +44,8 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 ## Deliverables
 
 - `tsapi.ts`: re-exports only what the front-end uses (`API`, `DiagnosticCategory`, `SyntaxKind`, `SymbolFlags`, `TypeFlags`, `skipTrivia`) plus a `withApi(cwd, fn)` helper that closes in `finally`
-- `project.ts`: `loadProject` returning `{ program, checker, sourceFiles, errors, advisory, options, assumptions }`. Required options: `strict: true` (else `TSL-E002`, refuse the project). Recommended options: `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (if absent, record an `Assumption{k:'compilerOption'}`)
-- tests: the fixtures project loads and reports **exactly** the errors listed in `fixtures/type-baseline.json` (empty once T-M0-05 lands; no dependency on it); a temp project with a type error gives TSL-E001 for that file only; a synthetic advisory diagnostic (a fake object fed to the partition function) is classified as advisory; the API process is closed even when the callback throws
+- `project.ts`: `withProject<T>(input, use: (loaded: LoadedProject) => T): T`, where `LoadedProject` is `{ program, checker, sourceFiles, errors, advisory, options, assumptions, timings }`. The callback is synchronous; `program`, `checker`, AST nodes, symbols and types are API-backed handles valid only during `use` and must not escape it. Required options: `strict: true` (else `TSL-E002`, refuse the project). Recommended options: `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (if absent, record an `Assumption{k:'compilerOption'}`)
+- tests: the fixtures project loads and reports **exactly** the errors listed in `fixtures/type-baseline.json` (empty once T-M0-05 lands; no dependency on it); a temp project with a type error gives TSL-E001 for that file only; a synthetic advisory diagnostic (a fake object fed to the partition function) is classified as advisory; checker operations succeed inside `use`; the API process is closed after normal return and when the callback throws
 
 ## Instructions
 
@@ -53,6 +53,7 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 2. Implement the partition as a pure function `partitionDiagnostics(diags)` so it can be unit-tested without the API.
 3. Filter source files: exclude `program.isSourceFileFromExternalLibrary(sf)` and `isSourceFileDefaultLibrary(sf)`.
 4. Record timings (program open, diagnostics) in the result, for the census benchmark (T-P0-13).
+5. Implement `withProject` in terms of `withApi`: open the snapshot and construct `LoadedProject`, call `use(loaded)`, and close the API in `finally`. Do not return a disposable session: caller-owned disposal cannot guarantee cleanup, and closing before return invalidates every RPC-backed handle.
 
 ## Acceptance criteria
 
@@ -64,6 +65,7 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 ## Pitfalls
 
 - Forgetting `api.close()` leaves Node hanging, and the vitest run times out.
+- Returning `LoadedProject` (or any handle reachable from it) from `use` creates a dead proxy after cleanup. All checker/program work, including later origin and lowering calls, stays inside the callback.
 - `declarations[].path` and some file names come back lower-cased on macOS (EV-18). Never use them for output paths; map them back through `program.getSourceFileNames()`.
 
 ## Out of scope
@@ -80,3 +82,10 @@ ADR-EL-006: only type-valid input is verified. EV-20 shows the gate must use the
 - Blocker: the task simultaneously requires `loadProject` to return live `program`/`checker` handles and to always close the API process before returning. Both cannot hold for the synchronous TypeScript 7 API.
 - Recommendation: amend the contract to callback-scoped `withProject(input, use)` (recommended), passing `{ program, checker, ... }` to `use` while the API is live and closing it in `finally`; alternatively return an explicitly disposable session and move the close obligation to the caller. The former preserves the stated always-close invariant.
 - Open: requires plan-owner confirmation of the lifetime contract. No implementation or normative spec changes are retained; only this blocked-state evidence remains on the task branch.
+
+### 2026-09-26T11:20Z · codex-review-p0-03 · blocked → in-progress
+- Did: independently audited the synchronous TS 7 API declarations and reproduced the lifetime failure: a checker call succeeds only while its owning `API` is open and throws `Error: SyncRpcChannel is closed` immediately after `api.close()`.
+- Decision: corrected the contract to synchronous `withProject<T>(input, use: (loaded: LoadedProject) => T): T`. `use` receives live `program`/`checker` handles; `withProject` returns the callback result and closes the API in `finally` after normal return or throw. API-backed handles must not escape the callback.
+- Rationale: an explicitly disposable session preserves live handles but makes cleanup caller-owned and therefore cannot satisfy the plan's guaranteed-close invariant. Callback scope satisfies both live-handle access and deterministic cleanup.
+- Acceptance evidence: `node --experimental-strip-types --input-type=module -e <open fixture project; close API; checker.getTypeAtLocation(node)>` → `Error: SyncRpcChannel is closed` (expected); `node scripts/check-plan.mjs --write && node scripts/check-plan.mjs` → 146 tasks valid.
+- Open: implementation may resume after rebasing `tsl/T-P0-03-project-loader` onto this plan correction; do not reintroduce `loadProject` returning API-backed handles or a caller-disposed session.
