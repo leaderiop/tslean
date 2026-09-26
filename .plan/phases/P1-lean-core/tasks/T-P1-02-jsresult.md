@@ -76,3 +76,10 @@ The carrier is the one decision everything else builds on (ADR-EL-007). EV-07 an
 - Deviations: none. No spec files or generators changed, so CCR/spec gates and generated-output determinism are not applicable; repeated Lean builds were green and produce no committed output.
 - Open: none.
 - Next: an independent reviewer should inspect the carrier/fault semantics and instance scope, rerun every acceptance command from a fresh checkout, then rebase and merge if approved.
+
+### 2026-09-26T16:02Z · codex-review-p1-02 · review → approved
+- Did: independently inspected the `ExceptT (JsFault ε) Option` carrier, fault/catch semantics, global `DecidableEq (Except ε α)` implementation, divergent inhabitant, simp lemmas, non-tail `partial_fixpoint`, and imported guard coverage. The implementation matches ADR-EL-007 and the carrier notes; model failures cannot be caught and divergence remains distinct from faults.
+- Acceptance: `~/.elan/bin/lake build TsLean` → exit 0 (`4` jobs); `~/.elan/bin/lake build TsLean.Tests` → exit 0 (`4` jobs, all guards passed); `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (`4` source files, `90` declarations, clean); `node scripts/check-plan.mjs` → exit 0 (`146` tasks valid); `git diff --check` → exit 0; `pnpm check` → exit 0 (`47` deterministic fixtures plus qadi, `55` test files / `287` tests, TsLean builds/axiom audit and package typecheck passed).
+- Scope: `git diff --name-only main...HEAD` contains only this task file and the four declared Lean deliverable paths; no spec, generated, or out-of-scope files changed.
+- Findings: none.
+- Open: none. Approved for rebase, final full-gate rerun, and fast-forward merge.
