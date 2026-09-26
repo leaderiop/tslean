@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 137 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 7 |
+| `done` | 8 |
 | `dropped` | 0 |
 | **total** | **146** |
 
@@ -33,7 +33,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-08](phases/M0-stabilize/tasks/T-M0-08-audit-object-identity.md) | Audit `===` on object-typed operands in the legacy subset | legacy | M |  | T-M0-01, T-M0-07 |  | `todo` | — |
 | [T-M0-09](phases/M0-stabilize/tasks/T-M0-09-determinism-gate.md) | Determinism double-run gate | process | M |  | T-M0-01 |  | `todo` | — |
 | [T-M0-10a](phases/M0-stabilize/tasks/T-M0-10a-adrs-batch-a.md) | Author ADR-EL-001…006 (Proposed) | process | M |  | T-M0-01 |  | `done` | — |
-| [T-M0-10b](phases/M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md) | Author ADR-EL-007…011 (Proposed) | process | M |  | T-M0-10a |  | `claimed` | codex-b |
+| [T-M0-10b](phases/M0-stabilize/tasks/T-M0-10b-adrs-batch-b.md) | Author ADR-EL-007…011 (Proposed) | process | M |  | T-M0-10a |  | `done` | — |
 | [T-M0-10c](phases/M0-stabilize/tasks/T-M0-10c-adrs-batch-c.md) | Author ADR-EL-012…017 (Proposed) | process | M |  | T-M0-10b |  | `todo` | — |
 | [T-M0-11](phases/M0-stabilize/tasks/T-M0-11-workspace-skeleton.md) | pnpm workspace skeleton for the new packages | front | M | ★ | T-M0-02, T-M0-13, T-M0-10a |  | `claimed` | codex-a |
 | [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `done` | — |
