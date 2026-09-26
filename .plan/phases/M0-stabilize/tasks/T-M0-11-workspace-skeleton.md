@@ -3,9 +3,9 @@ id: T-M0-11
 title: "pnpm workspace skeleton for the new packages"
 phase: M0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: codex-a
+claimed_at: 2026-09-26T07:47:35Z
 size: M
 priority: critical-path
 depends_on: [T-M0-02, T-M0-13, T-M0-10a]
