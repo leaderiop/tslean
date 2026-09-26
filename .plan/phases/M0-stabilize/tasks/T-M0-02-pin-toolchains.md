@@ -3,7 +3,7 @@ id: T-M0-02
 title: "Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy"
 phase: M0
 lane: process
-status: claimed
+status: in-progress
 owner: codex-a
 claimed_at: 2026-09-26T07:32:44Z
 size: S
@@ -24,7 +24,7 @@ ccr: CCR-EL-093
 
 # T-M0-02 — Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy
 
-> **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-9** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal · Human gate: **H-9** ([DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** [T-M0-01](T-M0-01-baseline-and-freeze.md)
 > **Unblocks:** [T-M0-04](T-M0-04-fixture-typecheck-gate.md), [T-M0-11](T-M0-11-workspace-skeleton.md), [T-P0-15](../../P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md), [T-P1-01](../../P1-lean-core/tasks/T-P1-01-lake-setup.md), [T-M0-14](T-M0-14-ci-alignment.md)
 
