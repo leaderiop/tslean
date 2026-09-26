@@ -26,3 +26,23 @@ entries:
     file: "006-type-valid-input-only.md"
     title: "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required"
     status: Proposed
+  - id: "ADR-EL-007"
+    file: "007-jsresult-carrier.md"
+    title: "Translated code lives in `JsResult ε α := ExceptT (JsFault ε) Option α`; recursion and general loops use `partial_fixpoint`"
+    status: Proposed
+  - id: "ADR-EL-008"
+    file: "008-jsnum-checked-safe-integers.md"
+    title: "JS numbers are `JsNum = int | frac | nan | posInf | negInf` with checked safe-integer arithmetic; −0 folds into 0 and sign-observing operations are refused"
+    status: Proposed
+  - id: "ADR-EL-009"
+    file: "009-jsstring-utf16-code-units.md"
+    title: "JS strings are sequences of UTF-16 code units"
+    status: Proposed
+  - id: "ADR-EL-010"
+    file: "010-loop-lowering.md"
+    title: "`for…of` over finite collections becomes Lean `for`; other loops become `partial_fixpoint` definitions; early exit across nested loops is refused"
+    status: Proposed
+  - id: "ADR-EL-011"
+    file: "011-tslean-spec-facade.md"
+    title: "Proofs reach verification-condition generation only through the `TsLean.Spec` facade"
+    status: Proposed

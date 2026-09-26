@@ -8,8 +8,9 @@
 > | Revision       | 1.1 |
 > | Effective Date | 2026-09-26 |
 > | Status         | Effective |
-> | Revision       | 1.98 |
+> | Revision       | 1.99 |
 > | Classification | Functional Specification — Master Index |
+> | Change History | 1.99 (2026-09-26): CCR-EL-094 — ADR-EL-007 through ADR-EL-011 enter the decision record as Proposed before implementation: the `JsResult` carrier, checked `JsNum` domain, UTF-16 `JsString`, loop-lowering policy, and `TsLean.Spec` VC-generation facade. The records preserve explicit failure/divergence and refusal boundaries, cite the verified Lean and runtime evidence, and defer normative behavior and acceptance to their planned P1/P2 layers and exit gates. |
 > | Change History | 1.98 (2026-09-26): CCR-EL-093 — EL-PROC-02 revision 1.84 records the verification toolchain: exact TypeScript 7.0.2 using its pristine package binary, Node 22.22.0 via `.node-version`, and deliberate Lean 4.34.0 retention until the release that ships `Std.WP`. The `@effect/tsgo` patch is excluded from verification; its Effect diagnostics remain an optional separate lint. |
 > | Change History | 1.97 (2026-09-26): CCR-EL-092 — ADR-EL-001 through ADR-EL-006 enter the decision record as Proposed before implementation: the legacy idiom-growth freeze, workspace/package boundaries, the isolated TypeScript 7 checker front-end, the versioned TSIR contract, declaration-origin library recognition, and the strict type-valid-input gate. The batch records the architecture and its rejected alternatives without claiming shipped behavior; phase normative-layer tasks and exit gates must supply behavior, invariant, scenario, and acceptance evidence before any status becomes Accepted. |
 > | Change History | 1.96 (2026-09-26): CCR-EL-091 — the `pnpm check` runner now auto-discovers append-only `scripts/check-steps/NN-<slug>.mjs` modules. Static steps run before the unchanged legacy chain; all other bands run afterward in numeric order. The contract, bands, failure propagation, and tracked-output prohibition are normative in EL-PROC-02 revision 1.83. |
