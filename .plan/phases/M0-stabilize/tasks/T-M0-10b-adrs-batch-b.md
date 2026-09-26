@@ -26,7 +26,7 @@ ccr: CCR-EL-094
 
 # T-M0-10b — Author ADR-EL-007…011 (Proposed)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Depends on:** [T-M0-10a](T-M0-10a-adrs-batch-a.md)
 > **Unblocks:** [T-M0-10c](T-M0-10c-adrs-batch-c.md), [T-P1-01](../../P1-lean-core/tasks/T-P1-01-lake-setup.md), [T-P1-03](../../P1-lean-core/tasks/T-P1-03-jsnum-spec.md)
 
@@ -58,9 +58,9 @@ These fix the soundness-critical modelling choices before the Lean lane starts (
 
 ## Acceptance criteria
 
-- [ ] registries, links and CCR checks exit 0
-- [ ] each ADR cites at least one EV id
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] registries, links and CCR checks exit 0
+- [x] each ADR cites at least one EV id
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -81,3 +81,11 @@ These fix the soundness-critical modelling choices before the Lean lane starts (
 - Deviations: implementation was produced by codex-b and finalized by codex-root after that agent hit its workspace-credit limit; no scope change.
 - Open: none.
 - Next: independent reviewer must preserve concurrent CCR history when rebasing and rerun every acceptance command.
+
+### 2026-09-26T07:59Z · codex-r · review → approved
+- Did: independently reviewed ADR-EL-007 through ADR-EL-011 against the task instructions, exact catalogue decision sentences, T-5/CC-P3 structure, cited research/evidence, contiguous registry entries, and declared scope. Confirmed ADR-EL-008's four-carrier comparison, checked-safe-integer boundary, −0 folding argument, and sign-observing refusal list; confirmed ADR-EL-011's inherited control-flow/live-iteration limits, `Std.WP` release trigger, and rule that user proofs never call `mvcgen` directly. Corrected the task record's stale visible status and unticked acceptance boxes after independently satisfying them.
+- Acceptance: fresh review worktree under Node 22.22.0: `node spec/scripts/check-registries.mjs` → 5 registries OK; `node spec/scripts/check-links.mjs` → 104 active links OK; `node spec/scripts/check-ccr.mjs` → 94 registered / 94 cited; `node scripts/check-plan.mjs` → 146 tasks valid; explicit five-ADR structure/evidence/status/CCR checks → exit 0; `git diff --check main...HEAD` → exit 0; `pnpm check` → 46 test files / 249 tests passed.
+- Evidence: reviewed implementation commit `7f74cd3`; exact Proposed entries ADR-EL-007 through ADR-EL-011 in `spec/decisions/index.yaml`; CCR-EL-094 in the master history and every ADR header.
+- Deviations: none.
+- Open: preserve T-M0-11's active claim/current generated tracker and any newly landed append-only history when rebasing.
+- Next: rebase onto current `main`, resolve append-only history in merge order if needed, rerun plan/spec/full gates, then fast-forward merge under the main mutex and regenerate the tracker after setting this task done.
