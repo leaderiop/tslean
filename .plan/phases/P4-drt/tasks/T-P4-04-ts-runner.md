@@ -3,7 +3,7 @@ id: T-P4-04
 title: "TS runner: call the real module, capture results and post-state"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T06:07:02Z
 size: M
