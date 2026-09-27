@@ -1,0 +1,164 @@
+import { Worker } from "node:worker_threads"
+import { isAbsolute, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+import { decodeValue, encodeValue } from "@ts-lean/tsir"
+import type { TslValue, TsirType, ValueTypeContext } from "@ts-lean/tsir"
+
+/** A differential-testing call request: import the real TypeScript module
+ * (Node type stripping), invoke `exportName` with `args`, and capture the
+ * outcome plus the post-state of the arguments.
+ *
+ * `args` are plain JS values (already decoded); they must be structured-clone
+ * compatible — the model produces no functions, so captured values are. The
+ * worker hands back the argument values it actually passed to the callee, so
+ * mutations of owned parameters are visible as post-state. */
+export interface TsRunRequest {
+  /** Path to the user's `.ts` module (absolute, or relative to the cwd). */
+  readonly modulePath: string
+  readonly exportName: string
+  readonly args: readonly unknown[]
+  /** Type guidance used to encode results, post-state and thrown values as
+   * tsl-value; `null`/absent encodes structurally. */
+  readonly argTypes?: readonly (TsirType | null)[]
+  readonly resultType?: TsirType | null
+  readonly thrownType?: TsirType | null
+  readonly ctx?: ValueTypeContext
+  /** Per-call timeout (default 5000 ms): a call exceeding it terminates the
+   * worker and reports `timeout`. */
+  readonly timeoutMs?: number
+}
+
+/** The captured outcome. `postArgs` are the arguments re-encoded after the
+ * call — for backward functions the callee's mutation of an owned parameter
+ * shows up here. A `{shared}` envelope captured for T-PS-04 replay decodes
+ * through the same `decodeArgs` entry point. */
+export type TsRunOutcome =
+  | { readonly status: "ok"; readonly result: TslValue; readonly postArgs: readonly TslValue[] }
+  | { readonly status: "thrown"; readonly thrown: TslValue; readonly postArgs: readonly TslValue[] }
+  | { readonly status: "timeout"; readonly timeoutMs: number }
+  | { readonly status: "error"; readonly message: string }
+
+const DEFAULT_TIMEOUT_MS = 5000
+
+/** Eval-worker bootstrap: runs as CommonJS, so `require` is available; the
+ * user module is imported by absolute file URL and type stripping applies by
+ * extension. Errors (including import failures) come back as `done` messages
+ * with `ok: false`; `args` echoes the possibly-mutated argument values. */
+const WORKER_SOURCE = `
+// The user module specifier is only known at call time (DRT imports arbitrary
+// captured modules), so a dynamic import is required here by design.
+const { workerData, parentPort } = require("node:worker_threads")
+async function main() {
+  try {
+    const mod = await import(workerData.moduleUrl)
+    const fn = mod[workerData.exportName]
+    if (typeof fn !== "function") {
+      parentPort.postMessage({
+        kind: "error",
+        message: "tsl-value: export " + JSON.stringify(workerData.exportName) + " is not a function",
+      })
+      return
+    }
+    const raw = await fn(...workerData.args)
+    parentPort.postMessage({ kind: "done", ok: true, value: raw, args: workerData.args })
+  } catch (thrown) {
+    parentPort.postMessage({ kind: "done", ok: false, value: thrown, args: workerData.args })
+  }
+}
+main()
+`
+
+interface RawMessage {
+  readonly kind: "done" | "error"
+  readonly ok?: boolean
+  readonly value?: unknown
+  readonly args?: readonly unknown[]
+  readonly message?: string
+}
+
+function encodeThrown(thrown: unknown, thrownType: TsirType | null | undefined, ctx?: ValueTypeContext): TslValue {
+  if (thrown instanceof Error) {
+    // Error objects carry no enumerable model state; the message is the
+    // observable content (EL-COMP-009 §5 strings).
+    return { k: "str", value: thrown.message }
+  }
+  return encodeValue(thrown, thrownType ?? null, ctx)
+}
+
+/** Call the real module export in a fresh worker thread and capture the
+ * outcome and argument post-state as tsl-value.
+ *
+ * Every call gets a fresh worker, so module-level state resets between calls:
+ * two calls of the same function each observe the module's initial state.
+ * The corpus MUST NOT rely on module-level state — flagged as an assumption
+ * for DRT reports (ADR-EL-014). */
+export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
+  const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const moduleUrl = pathToFileURL(
+    isAbsolute(request.modulePath) ? request.modulePath : resolve(request.modulePath),
+  ).href
+  const worker = new Worker(WORKER_SOURCE, {
+    eval: true,
+    workerData: { moduleUrl, exportName: request.exportName, args: [...request.args] },
+  })
+
+  return new Promise<TsRunOutcome>((resolveOutcome) => {
+    let settled = false
+    const finish = (outcome: TsRunOutcome): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      void worker.terminate()
+      resolveOutcome(outcome)
+    }
+    const timer = setTimeout(() => {
+      finish({ status: "timeout", timeoutMs })
+    }, timeoutMs)
+    worker.on("message", (payload: unknown) => {
+      if (settled) return
+      const raw = payload as RawMessage
+      settled = true
+      clearTimeout(timer)
+      void worker.terminate()
+      if (raw.kind === "error") {
+        resolveOutcome({ status: "error", message: raw.message ?? "unknown runner error" })
+        return
+      }
+      const postArgs = request.args.map((_, i) =>
+        encodeValue(raw.args?.[i], request.argTypes?.[i] ?? null, request.ctx),
+      )
+      if (raw.ok) {
+        resolveOutcome({
+          status: "ok",
+          result: encodeValue(raw.value, request.resultType ?? null, request.ctx),
+          postArgs,
+        })
+        return
+      }
+      resolveOutcome({
+        status: "thrown",
+        thrown: encodeThrown(raw.value, request.thrownType, request.ctx),
+        postArgs,
+      })
+    })
+    worker.on("error", (payload: unknown) => {
+      finish({ status: "error", message: (payload as Error).message })
+    })
+    worker.on("exit", (payload: unknown) => {
+      const code = payload as number
+      if (!settled && code !== 0) {
+        finish({ status: "error", message: `tsl-value: runner worker exited with code ${code}` })
+      }
+    })
+  })
+}
+
+/** Decode tsl-value arguments for a call — the entry point T-PS-04 uses to
+ * replay a captured counterexample through `runTs`. */
+export function decodeArgs(
+  args: readonly TslValue[],
+  types: readonly (TsirType | null)[],
+  ctx?: ValueTypeContext,
+): unknown[] {
+  return args.map((arg, i) => decodeValue(arg, types[i] ?? null, ctx))
+}
