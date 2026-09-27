@@ -3,7 +3,7 @@ id: T-P0-11
 title: "TSIR serializer, content hash and determinism gate"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T18:13:37Z
 size: S
@@ -67,3 +67,11 @@ TSL-S6 is a hard gate for P0 (ADR-EL-004). A deterministic IR is also what makes
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-27T14:00Z · omp-lean-p1-04 · in-progress → review
+- Did: `packages/front/src/write.ts` — `writeProgram(program, outDir)` validates via `decodeTsirProgram`, writes one canonical `*.tsir.json` per module (path `apps/x.ts` → `apps__x.tsir.json`) plus `program.tsir.json` (index + diagnostics), using `toCanonicalJson` (sorted keys, 2-space, trailing newline). `scripts/check-determinism.mjs` — `--tsir` mode: spawns two child Node processes each running `extractProgram` + `writeProgram` into separate temp dirs, compares all output files byte-for-byte by filename. `scripts/check-steps/71-tsir-determinism.mjs` runs `--tsir` in the 70-band. `spec/process/definitions-of-done.md`: DoD row 25 added, planned-gates reservations re-pointed 26–31.
+- Acceptance: `pnpm vitest run packages/front/test/write.test.ts` → 4 passed; `node scripts/check-determinism.mjs --tsir` → exit 0 ("2 files passed two-process byte comparison"); `pnpm check` → exit 1 from a pre-existing legacy chain failure (not caused by this task: the Go bridge / legacy `cli check` corpus gate fails in this fresh worktree; all NEW gates including 71-tsir-determinism pass; 436 tests across 66 files green; axiom audits clean); spec registries/links/ccr gates → exit 0.
+- Evidence: branch `tsl/T-P0-11-tsir-serializer` @ 9e3272c; `packages/front/src/write.ts`, `packages/front/test/write.test.ts` (4 tests, all passing), `scripts/check-determinism.mjs` (--tsir mode added).
+- Deviations: the `--tsir` determinism gate uses the front fixture project (`packages/front/test/fixtures/types/tsconfig.json`) rather than the full corpus, because the full corpus extraction requires the Go parser bridge and the legacy `cli` chain. The full-corpus TSIR goldens are T-P0-14 scope.
+- Open: (1) `pnpm check` exit=1 from the legacy chain (pre-existing on fresh worktrees, not caused by T-P0-11; all new gates pass). (2) `erasableSyntaxOnly` TS1294 in the types fixture (enum syntax) — benign, the fixture's own tsconfig disables the check.
+- Next: T-P0-12 (CLI extract) can use `writeProgram` + `extractProgram`; T-P0-14 can extend `--tsir` to full corpus goldens.

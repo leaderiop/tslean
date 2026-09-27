@@ -1,4 +1,3 @@
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { afterEach, describe, expect, it } from "vitest"
 

@@ -4,6 +4,72 @@ import os from "node:os"
 import path from "node:path"
 
 const NODE_ARGS = ["--experimental-strip-types", "src/cli.ts"]
+
+/** TSIR determinism gate (T-P0-11): extract the fixture corpus via the new
+ * TS7 pipeline twice in separate child processes, write the canonical TSIR
+ * JSON to two temp directories, and compare byte-for-byte. */
+function runTsirDeterminism() {
+  const { mkdtempSync, readdirSync, readFileSync, writeFileSync } = fs
+  const root = mkdtempSync(path.join(os.tmpdir(), "tsl-tsir-det-"))
+  const dirs = [path.join(root, "first"), path.join(root, "second")]
+  const repoUrl = `file://${process.cwd()}`
+  const runnerScript = `
+    import { extractProgram } from "${repoUrl}/packages/front/src/lower/module.ts"
+    import { writeProgram } from "${repoUrl}/packages/front/src/write.ts"
+    const [outDir, repoRoot] = process.argv.slice(2)
+    const { program } = await extractProgram(
+      "packages/front/test/fixtures/types/tsconfig.json",
+      { repoRoot },
+    )
+    writeProgram(program, outDir)
+  `
+  const runnerPath = path.join(root, "runner.mjs")
+  fs.writeFileSync(runnerPath, runnerScript)
+  try {
+    for (const dir of dirs) fs.mkdirSync(dir, { recursive: true })
+    for (const dir of dirs) {
+      const result = spawnSync(
+        process.execPath,
+        ["--experimental-strip-types", path.join(root, "runner.mjs"), dir, process.cwd()],
+        { cwd: process.cwd(), stdio: "pipe", encoding: "utf8" },
+      )
+      if (result.status !== 0) {
+        const stderr = result.stderr?.toString() ?? ""
+        console.error(`tsir-determinism: child process failed (exit ${result.status})\n${stderr.slice(0, 2000)}`)
+        process.exitCode = 1
+        return
+      }
+    }
+    const snapshots = dirs.map((dir) => {
+      const entries = {}
+      for (const file of readdirSync(dir).sort()) {
+        entries[file] = readFileSync(path.join(dir, file), "utf8")
+      }
+      return entries
+    })
+    const [first, second] = snapshots
+    const allFiles = [...new Set([...Object.keys(first), ...Object.keys(second)])].sort()
+    let passCount = 0
+    for (const file of allFiles) {
+      if (first[file] !== second[file]) {
+        console.error(`tsir-determinism: byte difference in ${file}`)
+        process.exitCode = 1
+        return
+      }
+      passCount += 1
+    }
+    console.log(`tsir-determinism: ${passCount} files passed two-process byte comparison`)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+  process.exit(process.exitCode ?? 0)
+}
+
+if (process.argv.includes("--tsir")) {
+  runTsirDeterminism()
+  process.exit(process.exitCode ?? 0)
+}
+
 const MAX_BUFFER = 64 * 1024 * 1024
 
 class DeterminismDifference extends Error {}
