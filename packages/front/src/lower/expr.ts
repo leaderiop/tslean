@@ -1,0 +1,666 @@
+import type {
+  ArrayItem,
+  Diagnostic,
+  ExprField,
+  ExternalId,
+  LocalId,
+  SourceSpan,
+  TsirExpr,
+  TsirType,
+  TypeId,
+} from "@ts-lean/tsir"
+import { SyntaxKind, TypeFlags } from "../tsapi.ts"
+import type { Node } from "../tsapi.ts"
+import { resolveOrigin } from "../origin.ts"
+import { mapType, type CheckerType } from "../types.ts"
+import { spanOf } from "../span.ts"
+import { freshAssumption, refuseExpr, type LowerContext } from "./context.ts"
+
+/** The result of lowering one expression: a typed TSIR expression, or the
+ * recorded refusal diagnostic (also pushed into the context's sink). */
+export type Lowered = TsirExpr | Diagnostic
+
+function isDiagnostic(value: Lowered): value is Diagnostic {
+  return "code" in value
+}
+
+/** Map the checker type at a node through the shared type mapper. */
+function typeAt(ctx: LowerContext, node: Node): TsirType {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
+  return mapType(ctx.types, type, node, 0) as TsirType
+}
+
+function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
+  return spanOf(node, ctx.sf, ctx.repoRoot)
+}
+
+const LIB_CONSTS = new Map<string, string>([
+  ["NaN", "lib:es/NaN"],
+  ["Infinity", "lib:es/Infinity"],
+  ["undefined", "lib:es/undefined"],
+  ["Number.NaN", "lib:es/Number#NaN"],
+  ["Number.POSITIVE_INFINITY", "lib:es/Number#POSITIVE_INFINITY"],
+  ["Number.NEGATIVE_INFINITY", "lib:es/Number#NEGATIVE_INFINITY"],
+  ["Number.MAX_SAFE_INTEGER", "lib:es/Number#MAX_SAFE_INTEGER"],
+  ["Number.MIN_SAFE_INTEGER", "lib:es/Number#MIN_SAFE_INTEGER"],
+  ["Number.EPSILON", "lib:es/Number#EPSILON"],
+  ["Math.PI", "lib:es/Math#PI"],
+  ["Math.E", "lib:es/Math#E"],
+])
+
+function isNumType(type: TsirType): boolean {
+  // Number literal types (e.g. the type of `2`) are numeric operands.
+  return type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+}
+function isStrType(type: TsirType): boolean {
+  // String literal types are string operands for `+`.
+  return type.k === "str" || (type.k === "lit" && typeof type.value === "string")
+}
+
+/** Lower one expression node to a typed TSIR expression, or record and
+ * return a refusal diagnostic. Compound assignments and `++`/`--` are
+ * refused here; the statement lowering desugars them through
+ * `desugarCompoundAssignment`. */
+export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
+  switch (node.kind) {
+    case SyntaxKind.StringLiteral:
+      return lit(ctx, node, (node as unknown as { text: string }).text)
+    case SyntaxKind.NumericLiteral:
+      return lit(ctx, node, Number((node as unknown as { text: string }).text))
+    case SyntaxKind.BigIntLiteral:
+      return bigintLit(ctx, node)
+    case SyntaxKind.TrueKeyword:
+      return lit(ctx, node, true)
+    case SyntaxKind.FalseKeyword:
+      return lit(ctx, node, false)
+    case SyntaxKind.NullKeyword:
+      return lit(ctx, node, null)
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return lit(ctx, node, (node as unknown as { text: string }).text)
+    case SyntaxKind.TemplateExpression:
+      return lowerTemplate(ctx, node)
+    case SyntaxKind.Identifier:
+      return lowerIdentifier(ctx, node)
+    case SyntaxKind.PropertyAccessExpression:
+      return lowerPropertyAccess(ctx, node)
+    case SyntaxKind.ElementAccessExpression:
+      return lowerElementAccess(ctx, node)
+    case SyntaxKind.CallExpression:
+    case SyntaxKind.NewExpression:
+      return lowerCall(ctx, node)
+    case SyntaxKind.BinaryExpression:
+      return lowerBinary(ctx, node)
+    case SyntaxKind.PrefixUnaryExpression:
+      return lowerPrefixUnary(ctx, node)
+    case SyntaxKind.PostfixUnaryExpression:
+      return refuseExpr(ctx, "TSL-E215", node, "postfix update desugars at statement level")
+    case SyntaxKind.ConditionalExpression:
+      return lowerConditional(ctx, node)
+    case 211: // SyntaxKind.ObjectLiteralExpression (runtime value; the unstable declaration disagrees)
+      return lowerObjectLiteral(ctx, node)
+    case SyntaxKind.ArrayLiteralExpression:
+      return lowerArrayLiteral(ctx, node)
+    case SyntaxKind.ArrowFunction:
+    case SyntaxKind.FunctionExpression:
+      return lowerLambda(ctx, node)
+    case SyntaxKind.AsExpression:
+      return lowerAsCast(ctx, node)
+    case SyntaxKind.NonNullExpression:
+      return lowerNonNull(ctx, node)
+    case SyntaxKind.SatisfiesExpression:
+      // `satisfies` is erased: it only checks, never converts.
+      return lowerExpr(ctx, childOf(node, 0))
+    case SyntaxKind.ParenthesizedExpression:
+      return lowerExpr(ctx, childOf(node, 0))
+    case SyntaxKind.TypeOfExpression: {
+      const operand = lowerExpr(ctx, childOf(node, 0))
+      if (isDiagnostic(operand)) return operand
+      const type = typeAt(ctx, node)
+      return { k: "typeTest", op: "typeof", arg: operand, value: null, type, span: ctxSpan(ctx, node) }
+    }
+    case 216: // SyntaxKind.TaggedTemplate — present at runtime, not in the static declarations
+    case SyntaxKind.TaggedTemplateExpression:
+      return refuseExpr(ctx, "TSL-E206", node, "tagged template literal")
+    case SyntaxKind.VoidExpression:
+    case 115: // SyntaxKind.VoidKeyword — the keyword token kind, not the expression
+      return refuseExpr(ctx, "TSL-E203", node, "void operator")
+    case SyntaxKind.ThisKeyword:
+      return refuseExpr(ctx, "TSL-E211", node, "`this` outside a method")
+    case SyntaxKind.SuperKeyword:
+      return refuseExpr(ctx, "TSL-E211", node, "`super` outside a method")
+    case SyntaxKind.RegularExpressionLiteral:
+      return refuseExpr(ctx, "TSL-E208", node, "regular expression literal")
+    default:
+      return refuseExpr(ctx, "TSL-E214", node, `unsupported expression form (SyntaxKind ${node.kind})`)
+  }
+}
+
+/** Children in source order; the RPC AST exposes them through forEachChild. */
+function childOf(node: Node, index: number): Node {
+  const kids: Node[] = []
+  node.forEachChild(function visit(child) {
+    kids.push(child)
+  })
+  const kid = kids[index]
+  if (kid === undefined) throw new Error(`lower: expected child ${index} of SyntaxKind ${node.kind}`)
+  return kid
+}
+
+function lit(ctx: LowerContext, node: Node, value: string | number | boolean | null): Lowered {
+  const type = typeAt(ctx, node)
+  return { k: "lit", value, type, span: ctxSpan(ctx, node) }
+}
+
+function bigintLit(ctx: LowerContext, node: Node): Lowered {
+  const text = (node as unknown as { text: string }).text
+  const type = typeAt(ctx, node)
+  return { k: "lit", value: { bigint: text.replace(/n$/, "") }, type, span: ctxSpan(ctx, node) }
+}
+
+function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
+  const text = (node as unknown as { text?: string }).text ?? ""
+  if (text === "eval") return refuseExpr(ctx, "TSL-E209", node, "eval")
+  if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
+  const local = ctx.scope.get(text)
+  if (local !== undefined) {
+    const type = typeAt(ctx, node)
+    return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
+  }
+  const model = LIB_CONSTS.get(text)
+  if (model !== undefined) return libConst(ctx, node, model)
+  const declId = ctx.declNames.get(text)
+  if (declId !== undefined) {
+    const type = typeAt(ctx, node)
+    return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
+  }
+  return refuseExpr(ctx, "TSL-E213", node, `identifier ${text} does not resolve to a local or a collected declaration`)
+}
+
+function libConst(ctx: LowerContext, node: Node, model: string): Lowered {
+  const type = typeAt(ctx, node)
+  return { k: "libConst", model: model as never, type, span: ctxSpan(ctx, node) }
+}
+
+function qualifiedText(node: Node): string | undefined {
+  const view = node as unknown as {
+    text?: string
+    expression?: Node
+    name?: Node
+  }
+  if (view.text !== undefined) return view.text
+  if (view.expression !== undefined && view.name !== undefined) {
+    const base = qualifiedText(view.expression)
+    const prop = qualifiedText(view.name)
+    if (base !== undefined && prop !== undefined) return `${base}.${prop}`
+  }
+  return undefined
+}
+
+function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
+  const qualified = qualifiedText(node)
+  if (qualified !== undefined) {
+    const model = LIB_CONSTS.get(qualified)
+    if (model !== undefined) return libConst(ctx, node, model)
+  }
+  const view = node as unknown as { expression: Node; name: Node; questionDotToken?: unknown }
+  const optionalChain = view.questionDotToken !== undefined
+  const obj = lowerExpr(ctx, view.expression)
+  if (isDiagnostic(obj)) return obj
+  const name = (view.name as unknown as { text: string }).text
+  const type = typeAt(ctx, node)
+  return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+}
+
+function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { expression: Node; argumentExpression: Node }
+  const arr = lowerExpr(ctx, view.expression)
+  if (isDiagnostic(arr)) return arr
+  const index = lowerExpr(ctx, view.argumentExpression)
+  if (isDiagnostic(index)) return index
+  const type = typeAt(ctx, node)
+  return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+/** Array.isArray(x) lowers to a typeTest; every other call resolves through
+ * the callee origin: a collected user function → `call`, a registry hit →
+ * `libCall`, an external package/library symbol → `extCall`. */
+function lowerCall(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { expression: Node; arguments: readonly Node[] }
+  const callee = view.expression
+  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const qualified = qualifiedText(callee)
+    if (qualified === "Array.isArray") {
+      const arg = view.arguments[0]
+      if (arg === undefined) return refuseExpr(ctx, "TSL-E214", node, "Array.isArray without an argument")
+      const inner = lowerExpr(ctx, arg)
+      if (isDiagnostic(inner)) return inner
+      const type = typeAt(ctx, node)
+      return { k: "typeTest", op: "isArray", arg: inner, value: null, type, span: ctxSpan(ctx, node) }
+    }
+    if (qualified === "Object.is") {
+      return refuseExpr(ctx, "TSL-E207", node, "Object.is")
+    }
+  }
+
+  const args: TsirExpr[] = []
+  for (const arg of view.arguments) {
+    const lowered = lowerExpr(ctx, arg)
+    if (isDiagnostic(lowered)) return lowered
+    args.push(lowered)
+  }
+
+  const calleeText = (callee as unknown as { text?: string }).text ?? ""
+  if (calleeText === "eval") {
+    return refuseExpr(ctx, "TSL-E209", callee, "eval")
+  }
+
+  if (node.kind === SyntaxKind.NewExpression) {
+    const target = qualifiedText(callee)
+    if (target === "Map" || target === "Set") {
+      const type = typeAt(ctx, node)
+      return {
+        k: "libCall",
+        model: `lib:es/${target}#constructor` as never,
+        receiver: null,
+        args,
+        type,
+        span: ctxSpan(ctx, node),
+      }
+    }
+    return refuseExpr(ctx, "TSL-E205", node, `new ${target ?? "<unresolved>"}`)
+  }
+
+  const origin = resolveOrigin(ctx.checker, ctx.program, callee)
+  if (origin !== undefined) {
+    // eval is a library symbol; it refuses instead of becoming an external.
+    if (origin.k === "lib" && origin.name === "eval") {
+      return refuseExpr(ctx, "TSL-E209", callee, "eval")
+    }
+    const model = ctx.registry.lookup(origin)
+    if (model !== undefined) {
+      let receiver: TsirExpr | null = null
+      if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+        const lowered = lowerExpr(ctx, (callee as unknown as { expression: Node }).expression)
+        if (isDiagnostic(lowered)) return lowered
+        receiver = lowered
+      }
+      const type = typeAt(ctx, node)
+      return { k: "libCall", model, receiver, args, type, span: ctxSpan(ctx, node) }
+    }
+    if (origin.k === "package" || origin.k === "lib") {
+      const type = typeAt(ctx, node)
+      const name =
+        origin.k === "package"
+          ? `${origin.pkg}/${origin.module}#${origin.export}`
+          : origin.name
+      return { k: "extCall", ext: `x:${name}` as ExternalId, args, type, span: ctxSpan(ctx, node) }
+    }
+  }
+
+  // User functions: the callee names a collected declaration or a local.
+  if (callee.kind === SyntaxKind.Identifier) {
+    const text = (callee as unknown as { text: string }).text
+    const declId = ctx.declNames.get(text)
+    if (declId !== undefined) {
+      const type = typeAt(ctx, node)
+      return { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) }
+    }
+    const local = ctx.scope.get(text)
+    if (local !== undefined) {
+      const type = typeAt(ctx, node)
+      return { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) }
+    }
+  }
+  return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
+ * comparisons become `num` relations; strict equality keeps operand types
+ * (primitive restrictions are P3's). Loose equality refuses. */
+function lowerBinary(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as {
+    operatorToken: { kind: SyntaxKind }
+    left: Node
+    right: Node
+  }
+  const operator = view.operatorToken.kind
+  const left = view.left
+  const right = view.right
+
+  if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsToken) {
+    return refuseExpr(ctx, "TSL-E200", node, "loose equality")
+  }
+  if (operator === SyntaxKind.InKeyword) {
+    return refuseExpr(ctx, "TSL-E201", node, "`in` operator")
+  }
+  if (operator === SyntaxKind.CommaToken) {
+    return refuseExpr(ctx, "TSL-E204", node, "comma operator")
+  }
+
+  const l = lowerExpr(ctx, left)
+  if (isDiagnostic(l)) return l
+  const r = lowerExpr(ctx, right)
+  if (isDiagnostic(r)) return r
+  const type = typeAt(ctx, node)
+
+  if (operator === SyntaxKind.PlusToken) {
+    if (isNumType(l.type) && isNumType(r.type)) {
+      return { k: "num", op: "add", args: [l, r], type, span: ctxSpan(ctx, node) }
+    }
+    if (isStrType(l.type) || isStrType(r.type)) {
+      return { k: "strConcat", parts: [l, r], type, span: ctxSpan(ctx, node) }
+    }
+    return refuseExpr(ctx, "TSL-E212", node, "`+` operands are neither both numeric nor string-involved")
+  }
+  if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.AsteriskToken ||
+      operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken ||
+      operator === SyntaxKind.AsteriskAsteriskToken) {
+    if (!isNumType(l.type) || !isNumType(r.type)) {
+      return refuseExpr(ctx, "TSL-E212", node, "arithmetic on non-numeric operands")
+    }
+    const op =
+      operator === SyntaxKind.MinusToken ? "sub" :
+      operator === SyntaxKind.AsteriskToken ? "mul" :
+      operator === SyntaxKind.SlashToken ? "div" :
+      operator === SyntaxKind.PercentToken ? "mod" : "floorDiv"
+    return { k: "num", op, args: [l, r], type, span: ctxSpan(ctx, node) }
+  }
+  if (operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
+      operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken) {
+    if (!isNumType(l.type) || !isNumType(r.type)) {
+      return refuseExpr(ctx, "TSL-E212", node, "relational comparison on non-numeric operands")
+    }
+    const op =
+      operator === SyntaxKind.LessThanToken ? "lt" :
+      operator === SyntaxKind.LessThanEqualsToken ? "le" :
+      operator === SyntaxKind.GreaterThanToken ? "gt" : "ge"
+    return { k: "num", op, args: [l, r], type, span: ctxSpan(ctx, node) }
+  }
+  if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
+    const negate = operator === SyntaxKind.ExclamationEqualsEqualsToken
+    const typeTest = typeTestFromComparison(l, r, negate)
+    if (typeTest !== undefined) return typeTest
+    if (isNumType(l.type) && isNumType(r.type)) {
+      return { k: "num", op: negate ? "ne" : "eq", args: [l, r], type, span: ctxSpan(ctx, node) }
+    }
+    return { k: "eq", strict: true, negate, l, r, type, span: ctxSpan(ctx, node) }
+  }
+  if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken ||
+      operator === SyntaxKind.QuestionQuestionToken) {
+    const op =
+      operator === SyntaxKind.AmpersandAmpersandToken ? "and" :
+      operator === SyntaxKind.BarBarToken ? "or" : "nullish"
+    return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
+  }
+  if (operator === SyntaxKind.EqualsToken || operator === SyntaxKind.PlusEqualsToken ||
+      operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
+      operator === SyntaxKind.SlashEqualsToken || operator === SyntaxKind.PercentEqualsToken) {
+    return refuseExpr(ctx, "TSL-E215", node, "assignment desugars at statement level")
+  }
+  return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
+}
+
+/** `typeof x === "number"` and `x._tag === "…"` become typeTest nodes;
+ * negated comparisons wrap the test in `not`. */
+function typeTestFromComparison(
+  l: TsirExpr,
+  r: TsirExpr,
+  negate: boolean,
+): TsirExpr | undefined {
+  const literalText = (expr: TsirExpr): string | undefined =>
+    expr.k === "lit" && typeof expr.value === "string" ? expr.value : undefined
+
+  if (l.k === "typeTest" && l.op === "typeof" && r.k === "lit" && typeof r.value === "string") {
+    const test: TsirExpr = { k: "typeTest", op: "typeof", arg: l.arg, value: r.value, type: { k: "bool" }, span: r.span }
+    return negate ? { k: "not", arg: test, type: { k: "bool" }, span: r.span } : test
+  }
+  if (r.k === "typeTest" && r.op === "typeof" && l.k === "lit" && typeof l.value === "string") {
+    const test: TsirExpr = { k: "typeTest", op: "typeof", arg: r.arg, value: l.value, type: { k: "bool" }, span: l.span }
+    return negate ? { k: "not", arg: test, type: { k: "bool" }, span: l.span } : test
+  }
+  const tagOf = (expr: TsirExpr): TsirExpr | undefined =>
+    expr.k === "field" && expr.name === "_tag" ? expr.obj : undefined
+  const lTag = tagOf(l)
+  const rValue = literalText(r)
+  if (lTag !== undefined && rValue !== undefined) {
+    const test: TsirExpr = { k: "typeTest", op: "tagEq", arg: lTag, value: rValue, type: { k: "bool" }, span: r.span }
+    return negate ? { k: "not", arg: test, type: { k: "bool" }, span: r.span } : test
+  }
+  const rTag = tagOf(r)
+  const lValue = literalText(l)
+  if (rTag !== undefined && lValue !== undefined) {
+    const test: TsirExpr = { k: "typeTest", op: "tagEq", arg: rTag, value: lValue, type: { k: "bool" }, span: l.span }
+    return negate ? { k: "not", arg: test, type: { k: "bool" }, span: l.span } : test
+  }
+  return undefined
+}
+
+function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { operator: SyntaxKind; operand: Node }
+  if (view.operator === SyntaxKind.MinusToken) {
+    const operand = lowerExpr(ctx, view.operand)
+    if (isDiagnostic(operand)) return operand
+    const type = typeAt(ctx, node)
+    return { k: "num", op: "neg", args: [operand], type, span: ctxSpan(ctx, node) }
+  }
+  if (view.operator === SyntaxKind.ExclamationToken) {
+    const operand = lowerExpr(ctx, view.operand)
+    if (isDiagnostic(operand)) return operand
+    const type = typeAt(ctx, node)
+    return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
+  }
+  if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {
+    return refuseExpr(ctx, "TSL-E215", node, "prefix update desugars at statement level")
+  }
+  if (view.operator === SyntaxKind.VoidKeyword) {
+    return refuseExpr(ctx, "TSL-E203", node, "void operator")
+  }
+  if (view.operator === SyntaxKind.TildeToken) {
+    return refuseExpr(ctx, "TSL-E214", node, "bitwise not")
+  }
+  return refuseExpr(ctx, "TSL-E214", node, `unsupported unary operator (SyntaxKind ${view.operator})`)
+}
+
+function lowerConditional(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { condition: Node; whenTrue: Node; whenFalse: Node }
+  const test = lowerExpr(ctx, view.condition)
+  if (isDiagnostic(test)) return test
+  const thenBranch = lowerExpr(ctx, view.whenTrue)
+  if (isDiagnostic(thenBranch)) return thenBranch
+  const elseBranch = lowerExpr(ctx, view.whenFalse)
+  if (isDiagnostic(elseBranch)) return elseBranch
+  const type = typeAt(ctx, node)
+  return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
+}
+
+function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { properties: readonly Node[] }
+  const fields: ExprField[] = []
+  let spreadBase: TsirExpr | undefined
+  for (const property of view.properties) {
+    // 305 is the runtime SpreadAssignment kind (object spread).
+    if (property.kind === SyntaxKind.SpreadElement || property.kind === 305) {
+      const expression = (property as unknown as { expression: Node }).expression
+      const lowered = lowerExpr(ctx, expression)
+      if (isDiagnostic(lowered)) return lowered
+      spreadBase = lowered
+      continue
+    }
+    // tsgo property views do not expose `.name`/`.initializer` reliably; the
+    // meaningful children are the property name and the value expression.
+    const kids: Node[] = []
+    property.forEachChild(function visitChild(child: Node) {
+      kids.push(child)
+    })
+    if (property.kind !== 303 || kids.length < 2) {
+      continue // tokens and non-property elements are skipped
+    }
+    const nameNode = kids[0]!
+    const init = kids[kids.length - 1]!
+    const value = lowerExpr(ctx, init)
+    if (isDiagnostic(value)) return value
+    fields.push({ name: propertyNameText(nameNode), value })
+  }
+  const type = typeAt(ctx, node)
+  if (spreadBase !== undefined) {
+    return { k: "spreadUpdate", base: spreadBase, fields, type, span: ctxSpan(ctx, node) }
+  }
+  const decl = (type as unknown as { readonly decl?: TypeId }).decl
+  if (decl === undefined) {
+    return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
+  }
+  return { k: "object", decl, fields, type, span: ctxSpan(ctx, node) }
+}
+
+function propertyNameText(nameNode: Node): string {
+  const direct = (nameNode as unknown as { text?: string }).text
+  if (direct !== undefined) return direct
+  const inner = (nameNode as unknown as { expression?: { text?: string } }).expression
+  return inner?.text ?? nameNode.getText()
+}
+
+function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { elements: readonly Node[] }
+  const items: ArrayItem[] = []
+  for (const element of view.elements) {
+    if (element.kind === SyntaxKind.SpreadElement) {
+      const expression = (element as unknown as { expression: Node }).expression
+      const lowered = lowerExpr(ctx, expression)
+      if (isDiagnostic(lowered)) return lowered
+      items.push({ k: "spread", value: lowered })
+      continue
+    }
+    const lowered = lowerExpr(ctx, element)
+    if (isDiagnostic(lowered)) return lowered
+    items.push({ k: "item", value: lowered })
+  }
+  const type = typeAt(ctx, node)
+  return { k: "array", items, type, span: ctxSpan(ctx, node) }
+}
+
+function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as {
+    head: { text: string }
+    templateSpans: readonly {
+      expression: Node
+      literal: { text: string }
+    }[]
+  }
+  const parts: TsirExpr[] = []
+  if (view.head.text !== "") {
+    parts.push({ k: "lit", value: view.head.text, type: { k: "str" }, span: ctxSpan(ctx, node) })
+  }
+  for (const templateSpan of view.templateSpans) {
+    // Numeric interpolations convert with the JS String() rules (the JsNum
+    // conversion, including its fail cases): the raw expression feeds
+    // strConcat and the translator applies the JsNum conversion.
+    const lowered = lowerExpr(ctx, templateSpan.expression)
+    if (isDiagnostic(lowered)) return lowered
+    parts.push(lowered)
+    if (templateSpan.literal.text !== "") {
+      parts.push({ k: "lit", value: templateSpan.literal.text, type: { k: "str" }, span: ctxSpan(ctx, node) })
+    }
+  }
+  const type = typeAt(ctx, node)
+  return { k: "strConcat", parts, type, span: ctxSpan(ctx, node) }
+}
+
+/** Lambdas lower with expression bodies (block bodies lower through the
+ * statement lowering in P0-07, which wraps the same node). Captures are the
+ * lambda's free identifiers that resolve to enclosing locals. */
+function lowerLambda(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as {
+    parameters: readonly { name: Node; type?: Node }[]
+    body: Node
+  }
+  if (view.body.kind === SyntaxKind.Block) {
+    return refuseExpr(ctx, "TSL-E214", node, "block-bodied lambda lowers at statement level (P0-07)")
+  }
+  const outerScope = new Map(ctx.scope)
+  const params: { id: LocalId; name: string; type: TsirType }[] = []
+  for (const parameter of view.parameters) {
+    const name = propertyNameText(parameter.name)
+    const id: LocalId = `l:${name}`
+    ctx.scope.set(name, id)
+    const declared = ctx.checker.getTypeAtLocation([parameter.name])[0]
+    const paramType = (declared === undefined
+      ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
+      : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
+    params.push({ id, name, type: paramType })
+  }
+  const body = lowerExpr(ctx, view.body)
+  // Restore the outer scope: lambdas do not leak parameters.
+  ctx.scope.clear()
+  for (const [key, value] of outerScope) ctx.scope.set(key, value)
+
+  if (isDiagnostic(body)) return body
+
+  const captures: LocalId[] = []
+  collectCaptures(view.body, ctx, captures)
+
+  const type = typeAt(ctx, node)
+  return { k: "lambda", params, body, captures, type, span: ctxSpan(ctx, node) }
+}
+
+function collectCaptures(node: Node, ctx: LowerContext, captures: LocalId[]): void {
+  const referenced = new Set<string>()
+  node.forEachChild(function visit(child: Node) {
+    if (child.kind === SyntaxKind.Identifier) {
+      const text = (child as unknown as { text: string }).text
+      if (text !== "" && ctx.scope.has(text)) referenced.add(text)
+    }
+    child.forEachChild(visit)
+  })
+  for (const text of referenced) {
+    const id = ctx.scope.get(text)
+    if (id !== undefined && !captures.includes(id)) captures.push(id)
+  }
+}
+
+function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { expression: Node; type: Node }
+  const inner = lowerExpr(ctx, view.expression)
+  if (isDiagnostic(inner)) return inner
+  const declaredCast = ctx.checker.getTypeAtLocation([view.type])[0]
+  if (declaredCast === undefined) {
+    return refuseExpr(ctx, "TSL-E214", view.type, "cast target has no checker type")
+  }
+  const mapped = mapType(ctx.types, declaredCast, view.type, 0) as TsirType
+  const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")
+  return { k: "assumeCast", arg: inner, to: mapped, assumption, type: mapped, span: ctxSpan(ctx, node) }
+}
+
+function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
+  const view = node as unknown as { expression: Node }
+  const inner = lowerExpr(ctx, view.expression)
+  if (isDiagnostic(inner)) return inner
+  const assumption = freshAssumption(ctx, node, "nonNull", "`!` non-null assertion recorded for TSL-S4")
+  const mapped = mapType(ctx.types, typeAtHandle(ctx, node), node, 0) as TsirType
+  return {
+    k: "assumeCast",
+    arg: inner,
+    to: mapped,
+    assumption,
+    type: mapped,
+    span: ctxSpan(ctx, node),
+  }
+}
+
+function typeAtHandle(ctx: LowerContext, node: Node): CheckerType {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
+  return type
+}
+
+/** Desugar `x += e` / `x -= e` into the assign value and the numeric
+ * operation, for the statement lowering (P0-07) to assemble. */
+export function desugarCompoundAssignment(
+  operator: SyntaxKind,
+  value: TsirExpr,
+): { readonly op: "add" | "sub"; readonly value: TsirExpr } {
+  return {
+    op: operator === SyntaxKind.PlusEqualsToken ? "add" : "sub",
+    value,
+  }
+}

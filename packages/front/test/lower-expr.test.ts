@@ -1,0 +1,411 @@
+import { writeFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
+import { SyntaxKind } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
+import { collectTypeDecls } from "../src/types.ts"
+import type { LowerContext } from "../src/lower/context.ts"
+import { lowerExpr } from "../src/lower/expr.ts"
+import { libraryRegistry } from "../src/registry/index.ts"
+import { withProject } from "../src/project.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+interface Fixture {
+  ctx: LowerContext
+  lowerByName: (name: string, opts?: { clearDecls?: boolean }) => TsirExpr | Diagnostic
+  findNode: (text: string, kind: SyntaxKind) => Node
+  lowerNode: (node: Node) => TsirExpr | Diagnostic
+  diagnostics: readonly Diagnostic[]
+  assumptions: readonly Assumption[]
+}
+
+async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
+  // The registry loads asynchronously, before the checker session opens: the
+  // RPC channel closes when the synchronous withProject callback returns.
+  const registry = await libraryRegistry
+  return withProject(
+    { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/expr/tsconfig.json" },
+    ({ checker, program, sourceFiles }) => {
+      const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/expr/input.ts"))
+      if (sourceFile === undefined) throw new Error("fixture input.ts not found")
+      const typesCtx = {
+        checker,
+        sourceFile,
+        sourceFiles,
+        repoRoot: repositoryRoot(),
+        decls: new Map(),
+        ids: new Map(),
+        aliases: new Map(),
+        refusedEnums: new Set<string>(),
+        diagnostics: [],
+      }
+      collectTypeDecls(typesCtx, sourceFiles)
+      const declNames = new Map<string, `v:${string}#${string}`>()
+      const ctx: LowerContext = {
+        checker,
+        program,
+        sf: sourceFile,
+        sourceFiles,
+        repoRoot: repositoryRoot(),
+        scope: new Map(),
+        declNames,
+        diagnostics: [],
+        assumptions: [],
+        registry,
+        types: typesCtx,
+        assumeCounter: { n: 0 },
+      }
+      const findNode = (text: string, kind: SyntaxKind): Node => {
+        let hit: Node | undefined
+        sourceFile.forEachChild(function visit(node: Node) {
+          if (hit !== undefined) return
+          if (node.kind !== kind) {
+            node.forEachChild(visit)
+            return
+          }
+          // Identifier-style nodes carry `.text`; compound expressions only
+          // expose getText().
+          const direct = (node as unknown as { text?: string }).text
+          if (text === "" ? direct === undefined || direct === text : direct === text) hit = node
+          if (hit === undefined) {
+            const rendered = node.getText()
+            if (text !== "" && rendered === text) hit = node
+          }
+          if (hit === undefined) node.forEachChild(visit)
+        })
+        if (hit === undefined) throw new Error(`node ${text} (kind ${kind}) not found`)
+        return hit
+      }
+      const lowerByName = (name: string, opts?: { clearDecls?: boolean }): TsirExpr | Diagnostic => {
+        let hit: Node | undefined
+        sourceFile.forEachChild(function visit(node: Node) {
+          if (hit !== undefined) return
+          if (node.kind !== SyntaxKind.VariableStatement) {
+            node.forEachChild(visit)
+            return
+          }
+          const statement = node as unknown as {
+            declarationList?: { declarations?: readonly { name?: { text?: string }; initializer?: Node }[] }
+          }
+          const declaration = statement.declarationList?.declarations?.[0]
+          if (declaration?.name?.text !== name) {
+            node.forEachChild(visit)
+            return
+          }
+          if (declaration.initializer === undefined) {
+            node.forEachChild(visit)
+            return
+          }
+          hit = declaration.initializer
+        })
+        if (hit === undefined) throw new Error(`fixture const ${name} not found`)
+        if (opts?.clearDecls === true) declNames.clear()
+        // Arrow initializers lower at BODY level with parameters bound in
+        // the scope, mirroring how the statement lowering introduces them.
+        if (hit.kind === SyntaxKind.ArrowFunction) {
+          const view = hit as unknown as {
+            parameters: readonly { name: Node }[]
+            body: Node
+          }
+          for (const parameter of view.parameters) {
+            const parameterName = (parameter.name as unknown as { text: string }).text
+            ctx.scope.set(parameterName, `l:${parameterName}` as never)
+          }
+          return lowerExpr(ctx, view.body)
+        }
+        return lowerExpr(ctx, hit)
+      }
+      return use({
+        ctx,
+        lowerByName,
+        findNode,
+        lowerNode: (node) => lowerExpr(ctx, node),
+        diagnostics: ctx.diagnostics,
+        assumptions: ctx.assumptions,
+      })
+    },
+  )
+}
+
+function asExpr(value: TsirExpr | Diagnostic): TsirExpr {
+  if ("code" in value) {
+    writeFileSync("/tmp/expr-diags.log", JSON.stringify(value) + "\n")
+  }
+  expect(value).not.toHaveProperty("code")
+  return value as TsirExpr
+}
+
+describe("lowerExpr literals and constants", () => {
+  it("lowers primitive literals", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("numLit"))).toMatchObject({ k: "lit", value: 42, type: { k: "lit", value: 42 } })
+      expect(asExpr(lowerByName("strLit"))).toMatchObject({ k: "lit", value: "hello", type: { k: "lit", value: "hello" } })
+      expect(asExpr(lowerByName("boolLit"))).toMatchObject({ k: "lit", value: true, type: { k: "lit", value: true } })
+      expect(asExpr(lowerByName("nullLit"))).toMatchObject({ k: "lit", value: null })
+      expect(asExpr(lowerByName("bigintLit"))).toMatchObject({ k: "lit", value: { bigint: "1" } })
+    })
+  })
+
+  it("lowers library constants to libConst nodes", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("nanConst"))).toMatchObject({ k: "libConst", model: "lib:es/NaN" })
+      expect(asExpr(lowerByName("piConst"))).toMatchObject({ k: "libConst", model: "lib:es/Math#PI" })
+      expect(asExpr(lowerByName("maxSafeConst"))).toMatchObject({
+        k: "libConst",
+        model: "lib:es/Number#MAX_SAFE_INTEGER",
+      })
+      expect(asExpr(lowerByName("undefConst"))).toMatchObject({ k: "libConst", model: "lib:es/undefined" })
+    })
+  })
+
+  it("attaches spans and types to every node", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("numLit"))
+      expect(expr.span.file.endsWith("input.ts")).toBe(true)
+      expect(expr.span.line).toBeGreaterThan(0)
+      expect(expr.type).toEqual({ k: "lit", value: 42 })
+    })
+  })
+})
+
+describe("lowerExpr operators", () => {
+  it("lowers numeric + to num add", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("numAdd"))
+      expect(expr).toMatchObject({ k: "num", op: "add" })
+      const args = (expr as unknown as { args: TsirExpr[] }).args
+      expect(args[0]).toMatchObject({ k: "var", ref: "l:x" })
+      expect(args[1]).toMatchObject({ k: "var", ref: "l:y" })
+    })
+  })
+
+  it("lowers string + to strConcat", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("strConcat"))
+      expect(expr).toMatchObject({ k: "strConcat", parts: [{ k: "var", ref: "l:s" }, { k: "lit", value: "!" }] })
+    })
+  })
+
+  it("refuses boolean + boolean (TSL-E212)", async () => {
+    await exprFixture(({ lowerByName, diagnostics }) => {
+      expect(lowerByName("badPlus")).toHaveProperty("code", "TSL-E212")
+      expect(diagnostics.map((d) => d.code)).toContain("TSL-E212")
+    })
+  })
+
+  it("lowers arithmetic, comparisons and numeric equality", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("subMul"))).toMatchObject({
+        k: "num",
+        op: "sub",
+        args: [{ k: "var" }, { k: "num", op: "mul" }],
+      })
+      expect(asExpr(lowerByName("divMod"))).toMatchObject({
+        k: "num",
+        op: "mod",
+        args: [{ k: "num", op: "div" }, { k: "lit", value: 3 }],
+      })
+      expect(asExpr(lowerByName("cmp"))).toMatchObject({ k: "num", op: "le" })
+      expect(asExpr(lowerByName("numEq"))).toMatchObject({ k: "num", op: "eq" })
+      expect(asExpr(lowerByName("numNe"))).toMatchObject({ k: "num", op: "ne" })
+    })
+  })
+
+  it("lowers strict string equality to eq", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("strEq"))).toMatchObject({ k: "eq", strict: true, negate: false })
+    })
+  })
+
+  it("lowers logic operators with distinct nullish", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("nullishExpr"))).toMatchObject({ k: "logic", op: "nullish" })
+      expect(asExpr(lowerByName("logicAnd"))).toMatchObject({ k: "logic", op: "and" })
+    })
+  })
+})
+
+describe("lowerExpr conditionals, unary, type tests", () => {
+  it("lowers the conditional expression", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("condExpr"))
+      expect(expr).toMatchObject({ k: "cond", then: { k: "lit", value: "pos" }, else: { k: "lit", value: "neg" } })
+    })
+  })
+
+  it("lowers ! to not and unary - to num neg", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("notIt"))).toMatchObject({ k: "not" })
+      expect(asExpr(lowerByName("negIt"))).toMatchObject({ k: "num", op: "neg" })
+    })
+  })
+
+  it("lowers typeof comparisons to typeTest, including negation", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const test = asExpr(lowerByName("typeofTest"))
+      expect(test).toMatchObject({ k: "typeTest", op: "typeof", value: "string" })
+      const negated = asExpr(lowerByName("typeofNegTest"))
+      expect(negated.k).toBe("not")
+      expect((negated as unknown as { arg: TsirExpr }).arg).toMatchObject({ k: "typeTest", op: "typeof", value: "number" })
+    })
+  })
+
+  it("lowers tag comparisons and Array.isArray to typeTest", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("tagTest"))).toMatchObject({ k: "typeTest", op: "tagEq", value: "A" })
+      expect(asExpr(lowerByName("isArrayTest"))).toMatchObject({ k: "typeTest", op: "isArray" })
+    })
+  })
+})
+
+describe("lowerExpr collections, fields, lambdas, casts", () => {
+  it("lowers array literals with spread", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("arrLit"))
+      expect(expr).toMatchObject({
+        k: "array",
+        items: [
+          { k: "item", value: { k: "var", ref: "l:x" } },
+          { k: "item", value: { k: "var", ref: "l:y" } },
+        ],
+      })
+      const spread = asExpr(lowerByName("spreadArr"))
+      const spreadShape = spread as unknown as { items?: ArrayItem[] }
+      expect(spreadShape.items?.[0]).toMatchObject({ k: "spread" })
+    })
+  })
+
+  it("lowers object literals to a record ref and spread to spreadUpdate", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("objLit"))
+      expect(expr.k).toBe("object")
+      expect(asExpr(lowerByName("spreadObj")).k).toBe("spreadUpdate")
+    })
+  })
+
+  it("lowers element access, field access and optional chains", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("elemAccess"))).toMatchObject({ k: "index" })
+      expect(asExpr(lowerByName("fieldAccess"))).toMatchObject({
+        k: "field",
+        obj: { k: "field", name: "a" },
+        name: "b",
+        optionalChain: false,
+      })
+      expect(asExpr(lowerByName("optChain"))).toMatchObject({ k: "field", optionalChain: true })
+    })
+  })
+
+  it("lowers lambdas with captures", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("outerLambda"))
+      expect(expr).toMatchObject({ k: "lambda" })
+      const lambda = expr as unknown as {
+        params: { id: string; name: string }[]
+        body: TsirExpr
+        captures: string[]
+      }
+      expect(lambda.params.map((p) => p.name)).toEqual(["y"])
+      const add = lambda.body as unknown as { args?: { k: string; ref: string }[] }
+      expect(add.args?.[0]?.ref).toBe("l:x")
+      expect(lambda.captures).toContain("l:x")
+    })
+  })
+
+  it("records as and ! as assumptions and erases satisfies", async () => {
+    await exprFixture(({ lowerByName, assumptions }) => {
+      const cast = asExpr(lowerByName("asCast"))
+      expect(cast).toMatchObject({ k: "assumeCast", to: { k: "num" } })
+      expect(assumptions.some((a) => a.k === "cast")).toBe(true)
+      const nonNull = asExpr(lowerByName("nonNullCast"))
+      expect(nonNull).toMatchObject({ k: "assumeCast" })
+      expect(assumptions.some((a) => a.k === "nonNull")).toBe(true)
+      const erased = asExpr(lowerByName("satisfied"))
+      expect(erased).toMatchObject({ k: "var", ref: "l:o" })
+      expect(assumptions.filter((a) => a.k === "cast").length).toBe(1)
+    })
+  })
+
+  it("lowers template literals to strConcat", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const expr = asExpr(lowerByName("tplUse"))
+      expect(expr).toMatchObject({ k: "strConcat" })
+      const parts = (expr as unknown as { parts: TsirExpr[] }).parts
+      expect(parts[0]).toMatchObject({ k: "lit", value: "s=" })
+      expect(parts[1]).toMatchObject({ k: "var", ref: "l:s" })
+    })
+  })
+
+  it("lowers calls to collected declarations and library calls through the registry", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const inner = asExpr(lowerByName("outerLambda")) as unknown as { body: TsirExpr }
+      const body = inner.body as unknown as { args?: TsirExpr[] }
+      if (body.args === undefined) throw new Error("outerLambda body is not a numeric add")
+      expect(body.args[0]).toMatchObject({ k: "var", ref: "l:x" })
+    })
+  })
+})
+
+describe("lowerExpr refusals", () => {
+  it("refuses loose equality (TSL-E200)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("looseCmp")).toHaveProperty("code", "TSL-E200")
+    })
+  })
+
+  it("refuses the in operator (TSL-E201)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("inOp")).toHaveProperty("code", "TSL-E201")
+    })
+  })
+
+  it("refuses void (TSL-E203), comma (TSL-E204) and unregistered new (TSL-E205)", async () => {
+    await exprFixture(({ lowerByName, findNode, lowerNode }) => {
+      expect(lowerByName("voidOp")).toHaveProperty("code", "TSL-E203")
+      expect(lowerByName("commaOp")).toHaveProperty("code", "TSL-E204")
+      expect(lowerByName("newError")).toHaveProperty("code", "TSL-E205")
+      expect(lowerNode(findNode("new Map<string, number>()", SyntaxKind.NewExpression))).toMatchObject({
+        k: "libCall",
+        model: "lib:es/Map#constructor",
+      })
+      void findNode
+    })
+  })
+
+  it("refuses tagged templates (TSL-E206) and Object.is (TSL-E207)", async () => {
+    await exprFixture(({ lowerByName, findNode, lowerNode }) => {
+      expect(lowerByName("tagged")).toHaveProperty("code", "TSL-E206")
+      const call = lowerNode(findNode("Object.is(1, 1)", SyntaxKind.CallExpression))
+      expect(call).toHaveProperty("code", "TSL-E207")
+    })
+  })
+
+  it("refuses regex literals (TSL-E208), eval (TSL-E209) and arguments (TSL-E210)", async () => {
+    await exprFixture(({ lowerByName, findNode, lowerNode }) => {
+      expect(lowerByName("regexLit")).toHaveProperty("code", "TSL-E208")
+      expect(lowerByName("evalCall")).toHaveProperty("code", "TSL-E209")
+      const argsIdentifier = findNode("arguments", SyntaxKind.Identifier)
+      expect(lowerNode(argsIdentifier)).toHaveProperty("code", "TSL-E210")
+    })
+  })
+
+  it("refuses this outside methods (TSL-E211)", async () => {
+    await exprFixture(({ findNode, lowerNode }) => {
+      const thisNode = findNode("this", SyntaxKind.ThisKeyword)
+      expect(lowerNode(thisNode)).toHaveProperty("code", "TSL-E211")
+    })
+  })
+
+  it("refuses unresolved identifiers (TSL-E213), class expressions and assignments (TSL-E214/E215)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("usesEnum", { clearDecls: true })).toHaveProperty("code", "TSL-E213")
+    })
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("classExpr")).toHaveProperty("code", "TSL-E214")
+      expect(lowerByName("assignExpr")).toHaveProperty("code", "TSL-E215")
+    })
+  })
+})

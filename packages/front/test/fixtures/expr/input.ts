@@ -1,0 +1,69 @@
+import { Schema } from "effect"
+
+export const numLit = 42
+export const strLit = "hello"
+export const boolLit = true
+export const nullLit = null
+export const bigintLit = 1n
+export const nanConst = NaN
+export const piConst = Math.PI
+export const maxSafeConst = Number.MAX_SAFE_INTEGER
+export const undefConst = undefined
+
+export const numAdd = (x: number, y: number): number => x + y
+export const strConcat = (s: string) => s + "!"
+export const badPlus = (b: boolean, c: boolean) => b + c
+export const subMul = (x: number, y: number) => x - y * 2
+export const divMod = (x: number, y: number) => (x / y) % 3
+export const cmp = (x: number, y: number) => x <= y
+export const numEq = (x: number, y: number) => x === y
+export const numNe = (x: number, y: number) => x !== y
+export const strEq = (a: string, b: string) => a === b
+export const condExpr = (n: number) => (n > 0 ? "pos" : "neg")
+export const notIt = (b: boolean) => !b
+export const negIt = (n: number) => -n
+export const nullishExpr = (o?: number) => o ?? 0
+export const logicAnd = (b: boolean) => b && true
+
+export const typeofTest = (x: unknown) => typeof x === "string"
+export const typeofNegTest = (x: unknown) => typeof x !== "number"
+export const tagTest = (x: { _tag: string }) => x._tag === "A"
+export const isArrayTest = (x: unknown) => Array.isArray(x)
+
+export const arrLit = (x: number, y: number) => [x, y]
+export const spreadArr = (xs: number[], y: number) => [...xs, y]
+export const objLit = (x: number) => ({ v: x, w: "k" })
+export const spreadObj = (o: { a: number }) => ({ ...o, b: 2 })
+export const elemAccess = (xs: string[], i: number) => xs[i]
+export const fieldAccess = (o: { a: { b: number } }) => o.a.b
+export const optChain = (o: { b: number } | undefined) => o?.b
+export const outerLambda = (x: number) => (y: number) => x + y
+export const asCast = (x: unknown) => x as number
+export const nonNullCast = (x?: number) => x!
+export const satisfied = (o: { a: number }) => o satisfies { a: number }
+export const tplUse = (s: string, n: number) => `s=${s} n=${n}`
+export const parenExpr = (x: number) => (x + 1) * 2
+
+export const looseCmp = (a: unknown, b: unknown) => a == b
+export const inOp = (o: Record<string, number>) => "a" in o
+export const voidOp = (x: number) => void x
+export const commaOp = (x: number) => (x, 2)
+export const newError = new Error("boom")
+export const regexLit = /ab+c/
+export const evalCall = eval("1 + 1")
+export const tag = (parts: TemplateStringsArray) => parts[0]
+export const tagged = (x: string) => tag`v${x}`
+
+export enum Color2 {
+  Red = "red",
+}
+export const usesEnum = (c: Color2) => c === Color2.Red
+
+export const classExpr = class {}
+export const assignExpr = (x: number) => (x = 3)
+export const methodOwner = { m() { return this } }
+export function argsFn(): unknown {
+  return arguments
+}
+export const objIs = Object.is(1, 1)
+export const simpleMap = new Map<string, number>()

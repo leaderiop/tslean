@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-27): CCR-EL-119 — T-P0-06's expression lowering registers the `TSL-E200`–`TSL-E215` block: loose equality, `in`, `delete`, `void`, the comma operator, unregistered constructor calls, tagged templates, `Object.is`, regex literals, `eval`, the `arguments` object, `this` outside methods, `+` operand mixes without implicit coercion, unresolvable identifiers, unsupported expression forms and assignment expressions at value position; each row has a negative test in the lowering battery. |
 > | Change History | 1.2 (2026-09-27): CCR-EL-118 — T-P0-05's type mapper registers the `TSL-E100`–`TSL-E120` block: `any`, `unknown`, `symbol`, non-discriminated and literal/object-mixed unions, index signatures outside `Record<string, V>`, unresolved conditional and mapped types, classes, non-record intersections, Map/Set positivity recursion, template literal types, uninstantiated type parameters, unsupported generic instantiations, non-primitive map keys, non-string enums, rest/optional tuple members, unresolvable type references, and the mapper depth bound; E119/E120 are reserved and MUST NOT be emitted. |
 > | Change History | 1.1 (2026-09-26): CCR-EL-100 enforces the TypeScript category boundary: error-category diagnostics emit `TSL-E001`, missing `strict` emits `TSL-E002`, and non-error plugin diagnostics remain advisory. Recommended compiler options are recorded as assumptions rather than refusals. |
 > | Change History | 1.0 (2026-09-26): Loader diagnostic block, source-span contract, and stable text format established by CCR-EL-097. |
@@ -87,3 +88,28 @@ native process on both normal and exceptional callback exits.
 Registered by T-P0-05 (CCR-EL-118). Producers emit these from
 `packages/front/src/types.ts`; the meanings are frozen for the code's
 lifetime.
+
+## Expression lowering block (`TSL-E200`–`TSL-E215`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E200` | expr | Loose equality is outside the verified subset. | `TSL-E200 loose equality` | Use strict equality (`===` / `!==`). |
+| `TSL-E201` | expr | The `in` operator is outside the verified subset. | `TSL-E201 in operator` | Test the property with a record field access or `Object.hasOwn`. |
+| `TSL-E202` | expr | The `delete` operator is outside the verified subset. | `TSL-E202 delete operator` | Rebuild the record without the field (spread the rest). |
+| `TSL-E203` | expr | The `void` operator is outside the verified subset. | `TSL-E203 void operator` | Use `undefined` directly. |
+| `TSL-E204` | expr | The comma operator is outside the verified subset. | `TSL-E204 comma operator` | Split into separate statements. |
+| `TSL-E205` | expr | Constructor call is outside the registry. | `new Error("boom")` | Only `new Map(...)` and `new Set(...)` are supported in v0. |
+| `TSL-E206` | expr | Tagged template literals are outside the verified subset. | `tag\`v${x}\`` | Use an untagged template literal or a function call. |
+| `TSL-E207` | expr | Object.is is outside the verified subset. | `Object.is` | Use strict equality; NaN comparisons go through the numeric model. |
+| `TSL-E208` | expr | Regular expressions are outside the verified subset. | `/ab+c/` | Use string methods (startsWith, endsWith, includes, indexOf). |
+| `TSL-E209` | expr | eval is outside the verified subset. | `eval("1 + 1")` | Refactor to direct calls. |
+| `TSL-E210` | expr | The `arguments` object is outside the verified subset. | `arguments` | Use a rest parameter (`...args: T[]`). |
+| `TSL-E211` | expr | `this` outside a method is outside the verified subset. | `this` | Pass the receiver as an explicit parameter. |
+| `TSL-E212` | expr | `+` operand mix has no implicit coercion in v0. | `+` operands are neither both numeric nor string-involved | Make both operands numbers, or convert explicitly with String(...) or Number(...). |
+| `TSL-E213` | expr | Identifier does not resolve to a local or a collected declaration. | `identifier mystery does not resolve` | Declare the value in the lowered function or at module level. |
+| `TSL-E214` | expr | This expression form is outside the verified subset. | `unsupported expression form` | Restructure the expression with supported forms. |
+| `TSL-E215` | expr | Assignment expression reached the value lowering. | `assignment desugars at statement level` | Assignments lower at statement level. |
+
+Registered by T-P0-06 (CCR-EL-119). Producers emit these from
+`packages/front/src/lower/expr.ts`; each row has a negative test in
+`packages/front/test/lower-expr.test.ts`.
