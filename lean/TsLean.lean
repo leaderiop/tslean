@@ -7,6 +7,7 @@ import TsLean.Map
 import TsLean.Set
 import TsLean.Math
 import TsLean.Object
+import TsLean.Fixpoint
 
 /-!
 The root module for the TsLean foundational library.
