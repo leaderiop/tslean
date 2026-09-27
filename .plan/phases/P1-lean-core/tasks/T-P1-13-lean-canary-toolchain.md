@@ -3,9 +3,9 @@ id: T-P1-13
 title: "Fix Lean RC canary toolchain name (RC build fails: invalid toolchain name)"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T09:15Z
 size: S
 priority: normal
 depends_on: [T-P1-EXIT]
