@@ -3,9 +3,9 @@ id: T-P1-07
 title: "Array built-ins with spec and monotonicity lemmas"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-07
+claimed_at: 2026-09-27T02:21:00Z
 size: L
 priority: normal
 depends_on: [T-P1-04]
@@ -22,6 +22,7 @@ touches:
 kpis: [TSL-S7]
 adrs: [ADR-EL-009, ADR-EL-012]
 evidence: []
+ccr: CCR-EL-104
 ---
 
 # T-P1-07 — Array built-ins with spec and monotonicity lemmas
