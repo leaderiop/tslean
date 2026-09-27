@@ -20,7 +20,7 @@ import type {
   ElirUnionVariant,
   JsonTag,
 } from "./elir.ts"
-import { lineColOf, parseViaTsgo, type JNode, type ParsedFile } from "./parseTree.ts"
+import { lineColOf, parseFixture, type JNode, type ParsedFile } from "./parseTree.ts"
 import { adapterFor, installedEffectVersion } from "./effect-adapter.ts"
 import { dirname, resolve as resolvePath } from "node:path"
 
@@ -720,7 +720,7 @@ function isStringSchemaConstAcrossImport(name: string, ctx: Ctx): boolean {
   let foreignFile = foreignFileCache.get(resolved)
   if (foreignFile === undefined) {
     try {
-      foreignFile = parseViaTsgo(resolved)
+      foreignFile = parseFixture(resolved)
     } catch {
       return false
     }
@@ -758,7 +758,7 @@ function isTemplateLiteralAliasAcrossImport(name: string, ctx: Ctx): boolean {
   let foreignFile = foreignFileCache.get(resolved)
   if (foreignFile === undefined) {
     try {
-      foreignFile = parseViaTsgo(resolved)
+      foreignFile = parseFixture(resolved)
     } catch {
       return false
     }
@@ -3227,7 +3227,7 @@ function classAccessorFnOf(member: JNode, ctx: Ctx, className: string, iface: st
 
 export function extractModule(fixturePath: string, censusMode = false): ElirModule {
   const adapter = adapterFor(installedEffectVersion())
-  const file = parseViaTsgo(fixturePath)
+  const file = parseFixture(fixturePath)
   // svc-0 pre-pass: the tag table must exist before bodies are lowered, so a
   // `yield* Tag` anywhere in the module resolves regardless of source order.
   const tags: Record<string, string> = {}
@@ -3960,7 +3960,7 @@ function permissionKeyInlineOf(name: string, ctx: Ctx): { paramTypeName: string;
   let foreignFile = foreignFileCache.get(resolved)
   if (foreignFile === undefined) {
     try {
-      foreignFile = parseViaTsgo(resolved)
+      foreignFile = parseFixture(resolved)
     } catch {
       return undefined
     }
@@ -4995,7 +4995,7 @@ export function extractCensus(fixturePath: string): {
   summary: { declared: number; extracted: number; refused: number; reexports: number; wiring: number }
 } {
   const adapter = adapterFor(installedEffectVersion())
-  const file = parseViaTsgo(fixturePath)
+  const file = parseFixture(fixturePath)
   const tags: Record<string, string> = {}
   const ifaces: ElirIface[] = []
   const unions: ElirUnion[] = []
@@ -5084,7 +5084,7 @@ function qualifiedText(node: JNode, ctx: Ctx): string {
 /** Source-span map for a fixture (DP-M06): every top-level definition's
  * name → its span in the source, for proof↔source traceability. */
 export function extractSpans(fixturePath: string): unknown {
-  const file = parseViaTsgo(fixturePath)
+  const file = parseFixture(fixturePath)
   const spans: Record<string, { startLine: number; startCol: number; endLine: number; endCol: number }> = {}
   const spanOf = (node: JNode) => {
     const s = lineColOf(file, node.pos)
