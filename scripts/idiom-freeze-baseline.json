@@ -1,0 +1,65 @@
+{
+  "adr": "ADR-EL-001",
+  "frozenAtCommit": "abe2d6f",
+  "note": "Idiom-freeze ratchet baseline. ADR-EL-001 froze idiom rounds at commit abe2d6f (H-2): the legacy pipeline must not grow past these measures. Soundness fixes (T-M0-06/07/08) may change the numbers - they update this file in the same commit, with a reason in the commit message; every adjustment since the freeze is recorded under 'adjustments'. The diagnostic-code extraction ignores U+E0NN-style Unicode code-point references in comments.",
+  "measures": {
+    "subsetRuleCount": {
+      "file": "spec/subset/002-supported-subset-v1.md",
+      "max": 129
+    },
+    "extractLines": {
+      "file": "src/extract.ts",
+      "max": 5108
+    },
+    "diagnosticCodes": {
+      "scope": "src/**/*.ts",
+      "allowed": [
+        "E011",
+        "E012",
+        "E013",
+        "E014",
+        "E019",
+        "E020",
+        "E021",
+        "E022",
+        "E023",
+        "E024",
+        "E025",
+        "E026",
+        "E027",
+        "E030",
+        "E031",
+        "E033",
+        "E034",
+        "E035",
+        "E040",
+        "E041",
+        "E042",
+        "E043",
+        "E044",
+        "E045",
+        "E046",
+        "E047",
+        "E048",
+        "E049",
+        "E050",
+        "E051",
+        "E052",
+        "E053"
+      ]
+    }
+  },
+  "adjustments": [
+    {
+      "task": "T-M0-08",
+      "commit": "2b6c134",
+      "ccr": "CCR-EL-112",
+      "reason": "Soundness fix: object-typed identity compares now refuse with the typed diagnostic E027 instead of being accepted unsoundly; the refusal work also grew src/extract.ts and added one subset rule row.",
+      "from": {
+        "subsetRuleCount": 128,
+        "extractLines": 5009,
+        "diagnosticCodes": 31
+      }
+    }
+  ]
+}

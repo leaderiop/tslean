@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.87 |
+> | Revision       | 1.88 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.88 (2026-09-27): CCR-EL-113 -- The idiom-freeze ratchet enters the merge gate as DoD 16: `scripts/check-steps/13-idiom-freeze.mjs` fails when the legacy SUB-R rule count, the `src/extract.ts` line count, or the set of legacy `E0NN` diagnostic codes grows past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f per ADR-EL-001 and H-2; T-M0-08's E027 soundness fix is the first recorded adjustment). Soundness fixes raise the baseline in the same commit, with a reason in the commit message. |
 > | Change History | 1.87 (2026-09-27): CCR-EL-107 -- The Lean canary and upgrade policy enters the DoD: `scripts/lean-canary.sh` builds `TsLean` and `TsLean.Examples` on a candidate toolchain inside a temp copy with its own `lean-toolchain` (the repository pin is never modified), reporting pass/fail with a deprecation-warning count and `skipped (offline)` when the install cannot be fetched; the verification pin stays at Lean 4.34.0 per H-7 and moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration.
 > | Change History | 1.86 (2026-09-26): CCR-EL-099 -- The merge gate runs every legacy fixture through extraction and Lean emission twice in separate processes, compares both outputs byte-for-byte, and reports the first differing byte. The qadi census joins the same gate when a checkout is available; its tracked default output remains unchanged, while `--out` and `SOURCE_DATE_EPOCH` support isolated reproducible runs. |
 > | Change History | 1.85 (2026-09-26): CCR-EL-098 -- Fixture type validity becomes a fail-fast merge gate. The pristine TypeScript 7 compiler checks every `fixtures/apps` source under strict NodeNext settings; only the shrinking, exact file/code baseline may remain, and both new errors and stale allowances fail. |
@@ -42,6 +43,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 13 | `cli check permission-key --proof PermissionKey.lean` | §93 pilot proof gate: permission_key_injective — colon-free segments never collide on the lookup key (CCR-EL-048; the census on the real qadi Permission.ts lives in .reports/pilot/) |
 | 14 | `node scripts/check-fixture-types.mjs` | Every fixture type-checks under `fixtures/tsconfig.json`; the debt baseline is empty, and any new diagnostic fails (CCR-EL-098, CCR-EL-102) |
 | 15 | `node scripts/check-determinism.mjs` | Every legacy fixture extracts and emits twice in separate Node processes with byte-identical ELIR and Lean; deterministic refusals are compared by exit status and diagnostic. If qadi is checked out, its census JSON is also byte-identical (CCR-EL-099). |
+| 16 | `node scripts/check-steps/13-idiom-freeze.mjs` | Idiom-freeze ratchet (ADR-EL-001): the legacy SUB-R rule count, the `src/extract.ts` line count, and the `E0NN` diagnostic-code set under `src/` cannot grow past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f; adjustments recorded with reasons, e.g. T-M0-08's E027 soundness fix) (CCR-EL-113). |
 
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 
