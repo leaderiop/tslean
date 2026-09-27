@@ -1,0 +1,178 @@
+{
+  "format": "tsl-value/0",
+  "cases": [
+    {
+      "name": "int_positive",
+      "json": {
+        "int": "5"
+      }
+    },
+    {
+      "name": "int_negative",
+      "json": {
+        "int": "-42"
+      }
+    },
+    {
+      "name": "int_beyond_safe_range",
+      "json": {
+        "int": "1180591620717411303424"
+      }
+    },
+    {
+      "name": "neg_zero",
+      "json": {
+        "negZero": true
+      }
+    },
+    {
+      "name": "frac",
+      "json": {
+        "frac": ""
+      }
+    },
+    {
+      "name": "nan",
+      "json": "NaN"
+    },
+    {
+      "name": "pos_inf",
+      "json": "+Inf"
+    },
+    {
+      "name": "neg_inf",
+      "json": "-Inf"
+    },
+    {
+      "name": "bool_true",
+      "json": true
+    },
+    {
+      "name": "undef",
+      "json": {
+        "undef": true
+      }
+    },
+    {
+      "name": "str_plain",
+      "json": "tsl-value"
+    },
+    {
+      "name": "str_unicode",
+      "json": "a😀b — héllo"
+    },
+    {
+      "name": "utf16_lone_surrogate",
+      "json": {
+        "utf16": [
+          55296,
+          65
+        ]
+      }
+    },
+    {
+      "name": "arr_nested",
+      "json": {
+        "arr": [
+          {
+            "int": "1"
+          },
+          "NaN",
+          {
+            "arr": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "rec_ordered",
+      "json": {
+        "rec": [
+          [
+            "id",
+            {
+              "int": "7"
+            }
+          ],
+          [
+            "name",
+            "ann"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "map_ordered",
+      "json": {
+        "map": [
+          [
+            {
+              "int": "1"
+            },
+            "one"
+          ],
+          [
+            "a",
+            {
+              "int": "2"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "set_ordered",
+      "json": {
+        "set": [
+          {
+            "int": "1"
+          },
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "variant_tagged",
+      "json": {
+        "variant": [
+          "some",
+          {
+            "int": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "shared_slots",
+      "json": {
+        "shared": {
+          "slots": [
+            {
+              "int": "9"
+            },
+            {
+              "rec": [
+                [
+                  "v",
+                  {
+                    "ref": 0
+                  }
+                ]
+              ]
+            }
+          ],
+          "root": {
+            "arr": [
+              {
+                "ref": 0
+              },
+              {
+                "ref": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

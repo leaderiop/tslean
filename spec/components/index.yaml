@@ -32,3 +32,6 @@ entries:
   - id: "EL-COMP-015"
     file: "015-jscollections-semantics.md"
     title: "Map, Set, Math and exact-record Object semantics"
+  - id: "EL-COMP-009"
+    file: "009-drt-encoding.md"
+    title: "tsl-value/0 canonical value encoding"
