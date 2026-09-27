@@ -3,7 +3,7 @@ id: T-M0-06
 title: "Declare the Nat number model as an explicit assumption"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T05:16:28Z
 size: S
