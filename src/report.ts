@@ -137,6 +137,16 @@ export const validateReport = (report: ElReport, fixture: string): boolean => {
   if (!Array.isArray(report.assumptions) || report.assumptions.length === 0) {
     problems.push("no declared assumptions — a proof without declared assumptions is not acceptable (P4)")
   }
+  // The number → Nat erasure is a declared assumption, not a silent model
+  // (SUB-R-018, CCR-EL-110): whenever the verified golden actually lowers
+  // number to Nat, the report must carry ASM-NUM-NAT or the claim's scope
+  // is understated (EV-04). Golden presence is the truth, not the source,
+  // so the gate cannot be dodged by comment text in the fixture.
+  const stem = path.basename(fixture).replace(/\.ts$/, "")
+  const modelIsNat = fs.readFileSync(`fixtures/golden/${stem}.lean`, "utf8").includes("Nat")
+  if (modelIsNat && !report.assumptions.some((a) => a.id === "ASM-NUM-NAT")) {
+    problems.push("number → Nat model in play without a declared ASM-NUM-NAT assumption (SUB-R-018, CCR-EL-110)")
+  }
   for (const h of ["elirSha256", "leanSha256"] as const) {
     if (typeof report.model[h] !== "string" || report.model[h].length !== 64) problems.push(`model.${h} missing`)
   }
@@ -155,8 +165,12 @@ export const runForAllLegs = (outDir?: string): { fixture: string; report: ElRep
   ]
   return LEGS.map(([fixture, proof]) => {
     const report = buildReport(fixture, proof)
+    const stem = path.basename(fixture).replace(/\.ts$/, "")
+    // The validation output must show what each report declares: ASM-NUM-NAT's
+    // presence on Nat-modelled legs — and its deliberate absence on number-free
+    // ones — stays observable instead of buried in the JSON (DoD 15 review).
+    console.log(`  ${stem}: assumptions ${report.assumptions.map((a) => a.id).join(", ")}`)
     if (outDir !== undefined) {
-      const stem = path.basename(fixture).replace(/\.ts$/, "")
       fs.mkdirSync(outDir, { recursive: true })
       fs.writeFileSync(path.join(outDir, `${stem}.report.json`), JSON.stringify(report, null, 2) + "\n")
     }

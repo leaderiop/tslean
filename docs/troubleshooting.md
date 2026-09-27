@@ -32,6 +32,20 @@ Each code has a rule row in
 bound via `yield* Tag` and is not a tag itself. `E046`/`E047` are svc-0 port
 form rules (see [Supported Effect API](./supported-effect-api.md)).
 
+## "Why does my subtraction theorem hold?" — the `number` → `Nat` model
+
+Because `number` lowers to Lean `Nat` (SUB-R-018) and `Nat` subtraction
+saturates at 0: the model can never go negative, so conservation and
+non-negativity theorems hold where real TypeScript overdrafts (EV-04: the
+same ledger transfer yields −2 in TS, 0 in the model). Fractions, `NaN`
+and `Infinity` are outside the model entirely — theorems over `Nat` say
+nothing about them. Every verification report whose fixture uses
+`number` declares this as the `ASM-NUM-NAT` assumption (CCR-EL-110); the
+checked replacement is the JsNum model (P1/P2). If `pnpm check` fails
+with "without a declared ASM-NUM-NAT assumption", the fixture's
+`fixtures/assumptions/<stem>.json` lost its entry — restore the entry
+rather than weakening the gate.
+
 ## `lake build EffectLean` fails
 
 The prelude (`lean/EffectLean/Core.lean`) is shared by `--prelude` legs.

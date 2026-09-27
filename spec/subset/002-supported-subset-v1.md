@@ -5,10 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-SUBSET-002 |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (MOD series) |
 > | Author         | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-27): CCR-EL-110 — the R-1 number → Nat type rule is declared as the explicit assumption ASM-NUM-NAT: fractions, NaN and Infinity are outside the model and Nat subtraction saturates at 0 (EV-04), so every theorem over Nat is scoped to the declared model; each verification report whose fixture lowers number to Nat carries the declaration, the report validator fails a Nat-modelled leg that omits it, and the checked replacement is the JsNum model (P1/P2). |
 > | Change History | 1.0 (2026-09-23): DP-M01 — normative checkable-rules form; supersedes the v0 corpus record (EL-SUBSET-001) as the subset's normative surface; rule↔diagnostic bidirectional consistency is gate-enforced (DoD 10, CCR-EL-013). |
 
 **Normativity** (per [../process/requirement-id-scheme.md](../process/requirement-id-scheme.md) §MOD): this record asserts no verified behaviour by itself; it becomes normative surface by the `BEH`/`INV`/`REQ` identifiers that already cite it (REQ-EL-001..003 scenarios extract under these rules). "Checkable" means: the rejection rules below are keyed 1:1 to diagnostics the extractor actually raises, and DoD 10 fails the merge if the two drift apart in either direction.
@@ -115,7 +116,7 @@ Enforcement truth: `src/extract.ts`. Every `fail(ctx, …, "E0xx", …)` in that
 | SUB-R-019 | expression-bodied arrows \`=> expr\` | the body IS the returned expression — validated against R-1/R-2 like any expression |
 | SUB-R-020 | `arr.filter((x) => pred)` (single-parameter arrow) | `List.filter` (CCR-EL-037 — demanded by INV-QD-023's meet/intersection) |
 | SUB-R-021 | top-level `const x = <literal-or-array>` (string/number/boolean literals, array of records) | `def x : String / Nat / Bool / List T := …` (CCR-EL-038 — INV-QD-014's unwired-default value and INV-QD-010's code table) |
-| SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated |
+| SUB-R-018 | types: `string`→`String`, `number`→`Nat`, `boolean`→`Bool`; interface → `structure`; `ReadonlyArray<T>`/`T[]` → `List T`; `T \| undefined` → `Option T`; string-literal unions and single string-literal aliases → `String` | as stated — with the `number`→`Nat` erasure DECLARED as the explicit assumption ASM-NUM-NAT (CCR-EL-110): a Lean `Nat` cannot represent fractions, `NaN` or `Infinity`, and `Nat` subtraction saturates at 0 (EV-04: the same ledger transfer yields −2 in TS, 0 in the model), so every theorem over `Nat` is scoped to that model, every verification report whose fixture lowers `number` carries the declaration, and the checked-arithmetic replacement is the JsNum model (P1/P2) |
 
 ## R-2 Rejected forms (each = a typed source-level diagnostic; fail-closed, never a silent model)
 

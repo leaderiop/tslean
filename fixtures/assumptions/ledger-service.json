@@ -16,6 +16,11 @@
       "id": "LED-A3",
       "statement": "A rejected transfer is a structural no-op: outcome accounts identical to input",
       "source": "reject lemmas + transfer_two_rejected"
+    },
+    {
+      "id": "ASM-NUM-NAT",
+      "statement": "TS number is modelled as Lean Nat (non-negative integers only): subtraction saturates at 0, and fractions, NaN and Infinity are outside the model; on EV-04's ledger input TS yields -2 where the model yields 0",
+      "source": "dialect-wide number -> Nat erasure (SUB-R-018; CCR-EL-110); declared, not discharged, until the checked JsNum model (P1/P2)"
     }
   ]
 }

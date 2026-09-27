@@ -25,6 +25,23 @@ this guide is the tour.
 | generic type references other than `Effect.Effect`/arrays | E012 |
 | missing parameter/return annotations | E042 |
 
+## Numbers — `number` is `Nat` (declared assumption)
+
+`number` is not refused, but it is not modelled exactly either: every
+`number` lowers to Lean `Nat` (SUB-R-018). That erasure is a **declared
+assumption**, `ASM-NUM-NAT` (CCR-EL-110), carried by every verification
+report whose fixture uses `number` — an honest scope statement, not a
+silent approximation:
+
+| Accepted | Lowers to | Limit (EV-04) |
+|---|---|---|
+| `number` fields, parameters, returns | `Nat` | non-negative integers only; subtraction saturates at 0 — TS can overdraw an account to −2 where the model yields 0 |
+| fractions, `NaN`, `±Infinity` | outside the model | no `Nat` value represents them; every theorem over `Nat` silently excludes these inputs |
+
+`Number.isInteger`/`isFinite`/`isNaN` guards lower to constants for the
+same reason (see `proof/Proof/NumberGuardErasure.lean`). The
+checked-arithmetic replacement is the JsNum model (P1/P2).
+
 ## Effect surface (svc-0 boundary)
 
 | Refused | Diagnostic |

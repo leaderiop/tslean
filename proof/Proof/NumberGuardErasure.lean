@@ -18,6 +18,15 @@ ever answer otherwise. `isValidPermits_reduces_to_positivity` and
 provably contributes nothing beyond the arithmetic comparison it guards,
 for any `Nat`-typed input.
 
+That convention is now a DECLARED assumption, not a silent one: every
+verification report whose fixture lowers `number` to `Nat` carries the
+`ASM-NUM-NAT` assumption (SUB-R-018, CCR-EL-110) — non-negative integers
+only, saturating subtraction, no fractions / `NaN` / `Infinity` (EV-04).
+These theorems are therefore claims about the Nat MODEL, not about JS
+`Number` semantics: their scope is exactly the model the assumption
+declares, and they are vacuous about any input that model cannot
+represent.
+
 `isValidPermits`/`isBoundedValue`/`clampDepth` are SYNTHETIC demos, not
 byte-faithful to a specific real qadi function. Nothing here is
 recursive, so every proof is plain `rfl` or `simp`.
