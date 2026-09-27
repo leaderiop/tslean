@@ -3,9 +3,9 @@ id: T-P1-10
 title: "Reasoning about `partial_fixpoint` loops (termination and correctness)"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T08:05:31Z
 size: L
 priority: normal
 depends_on: [T-P1-09]
