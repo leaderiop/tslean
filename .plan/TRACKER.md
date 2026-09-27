@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 126 |
-| `claimed` | 2 |
+| `todo` | 125 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -38,7 +38,7 @@ Sizes: S = 40, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-11](phases/M0-stabilize/tasks/T-M0-11-workspace-skeleton.md) | pnpm workspace skeleton for the new packages | front | M | ★ | T-M0-02, T-M0-13, T-M0-10a |  | `done` | — |
 | [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `done` | — |
 | [T-M0-13](phases/M0-stabilize/tasks/T-M0-13-check-steps.md) | Modular check runner: auto-discovered check steps | process | M | ★ | T-M0-01 |  | `done` | — |
-| [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `todo` | — |
+| [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `claimed` | omp-proc-m0-14 |
 | [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `todo` | — |
 | [T-M0-16](phases/M0-stabilize/tasks/T-M0-16-planned-gates.md) | Re-trigger the DoD planned gates for the new packages | process | S |  | T-M0-13 |  | `todo` | — |
 | [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `todo` | — |
