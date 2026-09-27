@@ -2,6 +2,7 @@
   "irVersion": "elir/0",
   "source": "decisions-fail-closed.ts",
   "ifaces": [],
+  "unions": [],
   "aliases": [
     {
       "name": "Decision",
@@ -18,7 +19,19 @@
       }
     }
   ],
-  "vals": [],
+  "vals": [
+    {
+      "name": "attributeStoreOutage",
+      "type": {
+        "k": "name",
+        "name": "String"
+      },
+      "init": {
+        "k": "str",
+        "v": "AttributeStoreOutage"
+      }
+    }
+  ],
   "fns": [
     {
       "name": "evaluate",
@@ -172,8 +185,8 @@
                   "expr": {
                     "k": "fail",
                     "err": {
-                      "k": "str",
-                      "v": "AttributeStoreOutage"
+                      "k": "var",
+                      "name": "attributeStoreOutage"
                     }
                   }
                 }
@@ -192,5 +205,6 @@
       ]
     }
   ],
-  "services": []
+  "services": [],
+  "census": []
 }

@@ -5,6 +5,9 @@ abbrev Decision := String
 
 abbrev EvalError := String
 
+def attributeStoreOutage : String :=
+  "AttributeStoreOutage"
+
 def evaluate (role : String) : String :=
   if (role = "admin") then
   "Allow"
@@ -20,7 +23,7 @@ def resolverAnonymous (subject : String) : String :=
 -- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)
 def resolveAttribute (subject : String) (outage : Bool) : Except String String :=
   if outage then
-  Except.error ("AttributeStoreOutage")
+  Except.error attributeStoreOutage
 else
   Except.ok ("Unknown")
 

@@ -79,7 +79,9 @@ export const signatureHistoryFromSignatures = (
  * port's own contract, never a concrete Layer (CCR-EL-043's parametric
  * discipline, unaffected by which Layer construction this file also
  * carries). */
-export const signatureCount = (query: SignatureQuery): Effect.Effect<number, string> =>
+export const signatureCount = (
+  query: SignatureQuery,
+): Effect.Effect<number, string, SignatureHistory> =>
   Effect.gen(function* () {
     const signatures = yield* SignatureHistory.signaturesFor(query)
     return signatures.length

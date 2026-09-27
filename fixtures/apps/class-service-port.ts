@@ -26,7 +26,7 @@ export class Directory extends Context.Service<Directory, DirectoryShape>()("qad
   static readonly findUser = (id: string) => Directory.use((r) => r.findUser(id))
 }
 
-export const lookupName = (id: string): Effect.Effect<string, string> =>
+export const lookupName = (id: string): Effect.Effect<string, string, Directory> =>
   Effect.gen(function* () {
     const user = yield* Directory.findUser(id)
     return user.name

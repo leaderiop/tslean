@@ -58,15 +58,15 @@ def stubPorts : Ports String := { database := stubDatabase, audit := stubAudit }
 
 theorem activate_stub_u1 :
     activate stubPorts "u1" = Except.ok { id := "u1", name := "Ada", active := true } := by
-  simp [activate, stubPorts, stubDatabase, stubAudit]
+  simp [activate, inactiveUser, stubPorts, stubDatabase, stubAudit]
 
 theorem activate_stub_u2_inactive :
     activate stubPorts "u2" = Except.error "InactiveUser" := by
-  simp [activate, stubPorts, stubDatabase, stubAudit]
+  simp [activate, inactiveUser, stubPorts, stubDatabase, stubAudit]
 
 theorem activate_stub_unknown_inactive :
     activate stubPorts "zz" = Except.error "InactiveUser" := by
-  simp [activate, stubPorts, stubDatabase, stubAudit]
+  simp [activate, inactiveUser, stubPorts, stubDatabase, stubAudit]
 
 /-- The stub satisfies the contract — the instantiation lemma (Verus
 discipline): discharging it separately never touches the generic proof. -/

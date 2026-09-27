@@ -1,0 +1,42 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "signature-history.ts",
+  "spans": {
+    "SignatureQuery": {
+      "startLine": 24,
+      "startCol": 1,
+      "endLine": 27,
+      "endCol": 1
+    },
+    "SignatureHistoryShape": {
+      "startLine": 29,
+      "startCol": 1,
+      "endLine": 34,
+      "endCol": 1
+    },
+    "SignatureHistoryNone": {
+      "startLine": 45,
+      "startCol": 1,
+      "endLine": 48,
+      "endCol": 1
+    },
+    "SignatureInput": {
+      "startLine": 50,
+      "startCol": 1,
+      "endLine": 54,
+      "endCol": 1
+    },
+    "signatureHistoryFromSignatures": {
+      "startLine": 59,
+      "startCol": 1,
+      "endLine": 76,
+      "endCol": 1
+    },
+    "signatureCount": {
+      "startLine": 82,
+      "startCol": 1,
+      "endLine": 88,
+      "endCol": 4
+    }
+  }
+}

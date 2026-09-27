@@ -1,0 +1,78 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "policy-relationship-signature.ts",
+  "spans": {
+    "FieldOptions": {
+      "startLine": 36,
+      "startCol": 1,
+      "endLine": 38,
+      "endCol": 1
+    },
+    "RelationshipPolicy": {
+      "startLine": 40,
+      "startCol": 1,
+      "endLine": 45,
+      "endCol": 1
+    },
+    "DepthOption": {
+      "startLine": 47,
+      "startCol": 1,
+      "endLine": 49,
+      "endCol": 1
+    },
+    "depthKey": {
+      "startLine": 51,
+      "startCol": 1,
+      "endLine": 51,
+      "endCol": 99
+    },
+    "fieldsKey": {
+      "startLine": 53,
+      "startCol": 1,
+      "endLine": 54,
+      "endCol": 40
+    },
+    "hasRelationship": {
+      "startLine": 56,
+      "startCol": 1,
+      "endLine": 64,
+      "endCol": 2
+    },
+    "SignatureMeaning": {
+      "startLine": 73,
+      "startCol": 1,
+      "endLine": 73,
+      "endCol": 68
+    },
+    "SignatureOptions": {
+      "startLine": 75,
+      "startCol": 1,
+      "endLine": 78,
+      "endCol": 1
+    },
+    "SignaturePolicy": {
+      "startLine": 80,
+      "startCol": 1,
+      "endLine": 86,
+      "endCol": 1
+    },
+    "hasSignature": {
+      "startLine": 88,
+      "startCol": 1,
+      "endLine": 97,
+      "endCol": 2
+    },
+    "CustomPolicy": {
+      "startLine": 99,
+      "startCol": 1,
+      "endLine": 104,
+      "endCol": 1
+    },
+    "hasCustom": {
+      "startLine": 106,
+      "startCol": 1,
+      "endLine": 115,
+      "endCol": 2
+    }
+  }
+}

@@ -20,6 +20,9 @@ structure Ports (E : Type) where
   database : Database E
   audit : Audit E
 
+def inactiveUser : String :=
+  "InactiveUser"
+
 -- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)
 def activate (ports : Ports String) (id : String) : Except String User :=
   (let db := ports.database;
@@ -27,14 +30,14 @@ def activate (ports : Ports String) (id : String) : Except String User :=
 | Except.error e => Except.error e
 | Except.ok user' =>
   if (user'.active = false) then
-  Except.error ("InactiveUser")
+  Except.error inactiveUser
 else
   (let audit := ports.audit;
   (match ports.audit.record (("activated:") ++ (toString user'.name)) with
 | Except.error e => Except.error e
 | Except.ok stamped' =>
   if (stamped' = false) then
-  Except.error ("InactiveUser")
+  Except.error inactiveUser
 else
   Except.ok user'))))
 

@@ -20,6 +20,8 @@ export type Grants = ReadonlyArray<Grant>
 
 export type AuthorizationError = "AuthorizationDenied"
 
+const authorizationDenied: AuthorizationError = "AuthorizationDenied"
+
 /** The success payload: the operation that was authorized for execution. */
 export interface Execution {
   readonly user: string
@@ -34,7 +36,7 @@ export const authorize = (
   Effect.gen(function* () {
     const hit = grants.find((g) => g.user === user && g.permission === permission)
     if (hit === undefined) {
-      return yield* Effect.fail("AuthorizationDenied")
+      return yield* Effect.fail(authorizationDenied)
     }
     return { user, permission }
   })

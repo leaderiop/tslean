@@ -33,12 +33,18 @@
  * fan-out template, since neither the `Json` payload nor the `List String`
  * itself needs to shrink, only the counter).
  */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
 const getByPathAt = (current: unknown, parts: ReadonlyArray<string>, i: number): unknown | undefined => {
   if (i >= parts.length) return current
-  if (typeof current === "object" && current !== null && !Array.isArray(current)) {
-    const part = parts[i]
-    if (!Object.hasOwn(current, part)) return undefined
-    return getByPathAt(current[part], parts, i + 1)
+  if (isPlainObject(current)) {
+    if (typeof current === "object" && current !== null && !Array.isArray(current)) {
+      const part = parts[i]
+      if (!Object.hasOwn(current, part)) return undefined
+      return getByPathAt(current[part], parts, i + 1)
+    }
+    return undefined
   }
   return undefined
 }

@@ -1,0 +1,24 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "json-get-by-path.ts",
+  "spans": {
+    "isPlainObject": {
+      "startLine": 36,
+      "startCol": 1,
+      "endLine": 37,
+      "endCol": 70
+    },
+    "getByPathAt": {
+      "startLine": 39,
+      "startCol": 1,
+      "endLine": 50,
+      "endCol": 1
+    },
+    "getByPath": {
+      "startLine": 52,
+      "startCol": 1,
+      "endLine": 53,
+      "endCol": 62
+    }
+  }
+}

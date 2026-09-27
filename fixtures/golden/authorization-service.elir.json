@@ -41,6 +41,7 @@
       ]
     }
   ],
+  "unions": [],
   "aliases": [
     {
       "name": "Grants",
@@ -60,7 +61,19 @@
       }
     }
   ],
-  "vals": [],
+  "vals": [
+    {
+      "name": "authorizationDenied",
+      "type": {
+        "k": "name",
+        "name": "String"
+      },
+      "init": {
+        "k": "str",
+        "v": "AuthorizationDenied"
+      }
+    }
+  ],
   "fns": [
     {
       "name": "authorize",
@@ -165,8 +178,8 @@
                   "expr": {
                     "k": "fail",
                     "err": {
-                      "k": "str",
-                      "v": "AuthorizationDenied"
+                      "k": "var",
+                      "name": "authorizationDenied"
                     }
                   }
                 }
@@ -200,5 +213,6 @@
       ]
     }
   ],
-  "services": []
+  "services": [],
+  "census": []
 }

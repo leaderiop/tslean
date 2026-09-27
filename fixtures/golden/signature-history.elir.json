@@ -1,0 +1,197 @@
+{
+  "irVersion": "elir/0",
+  "source": "signature-history.ts",
+  "ifaces": [
+    {
+      "name": "SignatureQuery",
+      "fields": [
+        {
+          "name": "subjectId",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "resourceId",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "SignatureHistoryShape",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "signaturesFor",
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "name",
+                "name": "SignatureQuery"
+              }
+            ],
+            "ret": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "SignatureInput",
+      "fields": [
+        {
+          "name": "subjectId",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "resourceId",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "meaning",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "unions": [],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "signaturesFor",
+      "params": [
+        {
+          "name": "query",
+          "type": {
+            "k": "name",
+            "name": "SignatureQuery"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "arr",
+          "t": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        "err": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "portCall",
+            "service": "SignatureHistory",
+            "op": "signaturesFor",
+            "args": [
+              {
+                "k": "var",
+                "name": "query"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "signatureCount",
+      "params": [
+        {
+          "name": "query",
+          "type": {
+            "k": "name",
+            "name": "SignatureQuery"
+          }
+        }
+      ],
+      "ret": {
+        "k": "result",
+        "ok": {
+          "k": "name",
+          "name": "Nat"
+        },
+        "err": {
+          "k": "name",
+          "name": "String"
+        }
+      },
+      "effect": true,
+      "body": [
+        {
+          "k": "let",
+          "name": "signatures",
+          "init": {
+            "k": "portCall",
+            "service": "SignatureHistory",
+            "op": "signaturesFor",
+            "args": [
+              {
+                "k": "var",
+                "name": "query"
+              }
+            ]
+          }
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "len",
+            "list": {
+              "k": "var",
+              "name": "signatures"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "tag": "SignatureHistory",
+      "iface": "SignatureHistoryShape"
+    }
+  ],
+  "census": []
+}

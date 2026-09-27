@@ -1,0 +1,332 @@
+{
+  "irVersion": "elir/0",
+  "source": "json-get-by-path.ts",
+  "ifaces": [],
+  "unions": [],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "isPlainObject",
+      "params": [
+        {
+          "name": "value",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "jsonTagIs",
+            "v": {
+              "k": "var",
+              "name": "value"
+            },
+            "tags": [
+              "obj"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "getByPathAt",
+      "params": [
+        {
+          "name": "current",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        },
+        {
+          "name": "parts",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "i",
+          "type": {
+            "k": "name",
+            "name": "Nat"
+          }
+        }
+      ],
+      "ret": {
+        "k": "opt",
+        "t": {
+          "k": "name",
+          "name": "Json"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "binop",
+                "op": ">=",
+                "l": {
+                  "k": "var",
+                  "name": "i"
+                },
+                "r": {
+                  "k": "len",
+                  "list": {
+                    "k": "var",
+                    "name": "parts"
+                  }
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "var",
+                    "name": "current"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "call",
+                "fn": "isPlainObject",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "current"
+                  }
+                ]
+              },
+              "stmts": [
+                {
+                  "k": "if",
+                  "branches": [
+                    {
+                      "cond": {
+                        "k": "jsonTagIs",
+                        "v": {
+                          "k": "var",
+                          "name": "current"
+                        },
+                        "tags": [
+                          "obj"
+                        ]
+                      },
+                      "stmts": [
+                        {
+                          "k": "let",
+                          "name": "part",
+                          "init": {
+                            "k": "listGetD",
+                            "list": {
+                              "k": "var",
+                              "name": "parts"
+                            },
+                            "idx": {
+                              "k": "var",
+                              "name": "i"
+                            }
+                          }
+                        },
+                        {
+                          "k": "if",
+                          "branches": [
+                            {
+                              "cond": {
+                                "k": "boolNot",
+                                "v": {
+                                  "k": "jsonObjHasOwn",
+                                  "fields": {
+                                    "k": "jsonUnwrap",
+                                    "v": {
+                                      "k": "var",
+                                      "name": "current"
+                                    },
+                                    "tag": "obj"
+                                  },
+                                  "key": {
+                                    "k": "var",
+                                    "name": "part"
+                                  }
+                                }
+                              },
+                              "stmts": [
+                                {
+                                  "k": "return",
+                                  "expr": {
+                                    "k": "none"
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "elseStmts": []
+                        },
+                        {
+                          "k": "return",
+                          "expr": {
+                            "k": "call",
+                            "fn": "getByPathAt",
+                            "args": [
+                              {
+                                "k": "jsonObjGet",
+                                "fields": {
+                                  "k": "jsonUnwrap",
+                                  "v": {
+                                    "k": "var",
+                                    "name": "current"
+                                  },
+                                  "tag": "obj"
+                                },
+                                "key": {
+                                  "k": "var",
+                                  "name": "part"
+                                }
+                              },
+                              {
+                                "k": "var",
+                                "name": "parts"
+                              },
+                              {
+                                "k": "binop",
+                                "op": "+",
+                                "l": {
+                                  "k": "var",
+                                  "name": "i"
+                                },
+                                "r": {
+                                  "k": "num",
+                                  "v": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "elseStmts": []
+                },
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "none"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "none"
+          }
+        }
+      ]
+    },
+    {
+      "name": "getByPath",
+      "params": [
+        {
+          "name": "input",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        },
+        {
+          "name": "path",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        }
+      ],
+      "ret": {
+        "k": "opt",
+        "t": {
+          "k": "name",
+          "name": "Json"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "path"
+              },
+              "r": {
+                "k": "str",
+                "v": ""
+              }
+            },
+            "then": {
+              "k": "var",
+              "name": "input"
+            },
+            "else": {
+              "k": "call",
+              "fn": "getByPathAt",
+              "args": [
+                {
+                  "k": "var",
+                  "name": "input"
+                },
+                {
+                  "k": "strSplit",
+                  "str": {
+                    "k": "var",
+                    "name": "path"
+                  },
+                  "sep": {
+                    "k": "str",
+                    "v": "."
+                  }
+                },
+                {
+                  "k": "num",
+                  "v": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

@@ -78,8 +78,8 @@ describe("TypeScript project loader", () => {
     const baselinePairs = baseline.map(({ file, code }) => `${file}:${code}`).sort()
 
     expect(summary.actualPairs).toEqual(baselinePairs)
-    expect(summary.errorCount).toBe(12)
-    expect(summary.errorCodes.every((code) => code === "TSL-E001")).toBe(true)
+    expect(summary.errorCount).toBe(0)
+    expect(summary.errorCodes).toEqual([])
     expect(summary.sourceFileNames.length).toBeGreaterThan(0)
     expect(summary.sourceFileNames.every((fileName) => fileName.includes("/fixtures/apps/"))).toBe(true)
     expect(summary.strict).toBe(true)

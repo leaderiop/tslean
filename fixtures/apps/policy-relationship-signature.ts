@@ -40,8 +40,8 @@ export interface FieldOptions {
 export interface RelationshipPolicy {
   readonly _tag: string
   readonly relation: string
-  readonly depth: number | undefined
-  readonly fields: ReadonlyArray<string> | undefined
+  readonly depth?: number
+  readonly fields?: ReadonlyArray<string>
 }
 
 export interface DepthOption {
@@ -81,8 +81,8 @@ export interface SignaturePolicy {
   readonly _tag: string
   readonly meaning: string
   readonly scope: string
-  readonly signerRole: string | undefined
-  readonly fields: ReadonlyArray<string> | undefined
+  readonly signerRole?: string
+  readonly fields?: ReadonlyArray<string>
 }
 
 export const hasSignature = (
@@ -99,8 +99,8 @@ export const hasSignature = (
 export interface CustomPolicy {
   readonly _tag: string
   readonly name: string
-  readonly params: unknown | undefined
-  readonly fields: ReadonlyArray<string> | undefined
+  readonly params?: unknown
+  readonly fields?: ReadonlyArray<string>
 }
 
 export const hasCustom = (

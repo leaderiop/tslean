@@ -38,10 +38,16 @@
       "endLine": 34,
       "endCol": 38
     },
-    "activate": {
-      "startLine": 42,
+    "inactiveUser": {
+      "startLine": 36,
       "startCol": 1,
-      "endLine": 55,
+      "endLine": 36,
+      "endCol": 46
+    },
+    "activate": {
+      "startLine": 44,
+      "startCol": 1,
+      "endLine": 59,
       "endCol": 4
     }
   }

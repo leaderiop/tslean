@@ -1,0 +1,36 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "field-path-project.ts",
+  "spans": {
+    "groupByHead": {
+      "startLine": 68,
+      "startCol": 1,
+      "endLine": 81,
+      "endCol": 2
+    },
+    "grantsWhole": {
+      "startLine": 86,
+      "startCol": 1,
+      "endLine": 87,
+      "endCol": 111
+    },
+    "isPlainObject": {
+      "startLine": 89,
+      "startCol": 1,
+      "endLine": 90,
+      "endCol": 71
+    },
+    "projectRec": {
+      "startLine": 92,
+      "startCol": 1,
+      "endLine": 127,
+      "endCol": 2
+    },
+    "project": {
+      "startLine": 129,
+      "startCol": 1,
+      "endLine": 135,
+      "endCol": 2
+    }
+  }
+}

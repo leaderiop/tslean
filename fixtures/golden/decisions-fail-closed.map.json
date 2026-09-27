@@ -4,39 +4,45 @@
   "spans": {
     "Decision": {
       "startLine": 19,
-      "startCol": 5,
-      "endLine": 20,
-      "endCol": 3
+      "startCol": 1,
+      "endLine": 19,
+      "endCol": 39
     },
     "EvalError": {
       "startLine": 20,
-      "startCol": 5,
+      "startCol": 1,
+      "endLine": 20,
+      "endCol": 46
+    },
+    "attributeStoreOutage": {
+      "startLine": 22,
+      "startCol": 1,
       "endLine": 22,
-      "endCol": 2
+      "endCol": 62
     },
     "evaluate": {
-      "startLine": 27,
-      "startCol": 7,
+      "startLine": 29,
+      "startCol": 1,
       "endLine": 34,
-      "endCol": 4
+      "endCol": 1
     },
     "resolverNever": {
-      "startLine": 35,
-      "startCol": 9,
+      "startLine": 37,
+      "startCol": 1,
       "endLine": 37,
-      "endCol": 6
+      "endCol": 67
     },
     "resolverAnonymous": {
-      "startLine": 38,
-      "startCol": 11,
-      "endLine": 41,
-      "endCol": 4
+      "startLine": 40,
+      "startCol": 1,
+      "endLine": 40,
+      "endCol": 68
     },
     "resolveAttribute": {
-      "startLine": 45,
-      "startCol": 13,
-      "endLine": 55,
-      "endCol": 11
+      "startLine": 47,
+      "startCol": 1,
+      "endLine": 56,
+      "endCol": 4
     }
   }
 }

@@ -62,7 +62,9 @@ theorem getByPathAt_obj_found_one_level (fields : List (String × Json)) (part :
     getByPathAt (.obj fields) [part] 0 = some v := by
   unfold getByPathAt
   simp [hfound]
-  exact getByPathAt_base v [part] 1 (by simp)
+  constructor
+  · rfl
+  · exact getByPathAt_base v [part] 1 (by simp)
 
 #print axioms getByPathAt_base
 #print axioms getByPath_empty

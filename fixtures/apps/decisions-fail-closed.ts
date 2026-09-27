@@ -19,6 +19,8 @@ import { Effect } from "effect"
 export type Decision = "Allow" | "Deny"
 export type EvalError = "AttributeStoreOutage"
 
+const attributeStoreOutage: EvalError = "AttributeStoreOutage"
+
 /**
  * The policy half of Evaluate.ts: allow iff the resolved role is admin.
  * Total on the success channel — the port calls live at the boundary
@@ -48,7 +50,7 @@ export const resolveAttribute = (
 ): Effect.Effect<string, EvalError> =>
   Effect.gen(function* () {
     if (outage) {
-      return yield* Effect.fail("AttributeStoreOutage")
+      return yield* Effect.fail(attributeStoreOutage)
     }
     return "Unknown"
   })

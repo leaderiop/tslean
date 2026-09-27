@@ -1,0 +1,36 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "policy-history-options.ts",
+  "spans": {
+    "FieldOptions": {
+      "startLine": 16,
+      "startCol": 1,
+      "endLine": 18,
+      "endCol": 1
+    },
+    "HistoryOptions": {
+      "startLine": 20,
+      "startCol": 1,
+      "endLine": 22,
+      "endCol": 1
+    },
+    "HistoryPolicy": {
+      "startLine": 24,
+      "startCol": 1,
+      "endLine": 29,
+      "endCol": 1
+    },
+    "fieldsKey": {
+      "startLine": 31,
+      "startCol": 1,
+      "endLine": 32,
+      "endCol": 40
+    },
+    "hasActed": {
+      "startLine": 34,
+      "startCol": 1,
+      "endLine": 39,
+      "endCol": 2
+    }
+  }
+}

@@ -33,23 +33,27 @@ export const Audit = Context.Service<AuditService>("Audit")
 
 export type PortError = "InactiveUser"
 
+const inactiveUser: PortError = "InactiveUser"
+
 /**
  * Activate a user: fetch through the Database port, fail typed on the E
  * channel when inactive, announce through the Audit port. The business
  * invariant (activate_returns_requested_user) consumes only the Database
  * contract — never a concrete handler.
  */
-export const activate = (id: string): Effect.Effect<User, PortError> =>
+export const activate = (
+  id: string,
+): Effect.Effect<User, PortError, DatabaseService | AuditService> =>
   Effect.gen(function* () {
     const db = yield* Database
     const user = yield* db.findUser(id)
     if (user.active === false) {
-      return yield* Effect.fail("InactiveUser")
+      return yield* Effect.fail(inactiveUser)
     }
     const audit = yield* Audit
     const stamped = yield* audit.record(`activated:${user.name}`)
     if (stamped === false) {
-      return yield* Effect.fail("InactiveUser")
+      return yield* Effect.fail(inactiveUser)
     }
     return user
   })

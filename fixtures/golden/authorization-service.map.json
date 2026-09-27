@@ -20,16 +20,22 @@
       "endLine": 21,
       "endCol": 54
     },
-    "Execution": {
-      "startLine": 24,
+    "authorizationDenied": {
+      "startLine": 23,
       "startCol": 1,
-      "endLine": 27,
+      "endLine": 23,
+      "endCol": 69
+    },
+    "Execution": {
+      "startLine": 26,
+      "startCol": 1,
+      "endLine": 29,
       "endCol": 1
     },
     "authorize": {
-      "startLine": 29,
+      "startLine": 31,
       "startCol": 1,
-      "endLine": 40,
+      "endLine": 42,
       "endCol": 4
     }
   }

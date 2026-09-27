@@ -71,6 +71,7 @@
       ]
     }
   ],
+  "unions": [],
   "aliases": [
     {
       "name": "PortError",
@@ -80,7 +81,19 @@
       }
     }
   ],
-  "vals": [],
+  "vals": [
+    {
+      "name": "inactiveUser",
+      "type": {
+        "k": "name",
+        "name": "String"
+      },
+      "init": {
+        "k": "str",
+        "v": "InactiveUser"
+      }
+    }
+  ],
   "fns": [
     {
       "name": "activate",
@@ -155,8 +168,8 @@
                   "expr": {
                     "k": "fail",
                     "err": {
-                      "k": "str",
-                      "v": "InactiveUser"
+                      "k": "var",
+                      "name": "inactiveUser"
                     }
                   }
                 }
@@ -229,8 +242,8 @@
                   "expr": {
                     "k": "fail",
                     "err": {
-                      "k": "str",
-                      "v": "InactiveUser"
+                      "k": "var",
+                      "name": "inactiveUser"
                     }
                   }
                 }
@@ -258,5 +271,6 @@
       "tag": "Audit",
       "iface": "AuditService"
     }
-  ]
+  ],
+  "census": []
 }

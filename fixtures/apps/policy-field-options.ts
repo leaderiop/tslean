@@ -25,7 +25,7 @@ export interface FieldOptions {
 export interface RolePolicy {
   readonly _tag: string
   readonly role: string
-  readonly fields: ReadonlyArray<string> | undefined
+  readonly fields?: ReadonlyArray<string>
 }
 
 const fieldsKey = (fields: ReadonlyArray<string> | undefined): FieldOptions =>

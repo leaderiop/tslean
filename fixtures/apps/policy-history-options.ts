@@ -25,7 +25,7 @@ export interface HistoryPolicy {
   readonly _tag: string
   readonly event: string
   readonly scope: string
-  readonly fields: ReadonlyArray<string> | undefined
+  readonly fields?: ReadonlyArray<string>
 }
 
 const fieldsKey = (fields: ReadonlyArray<string> | undefined): FieldOptions =>

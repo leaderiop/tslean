@@ -42,7 +42,7 @@ theorem anonymous_default_denies (subject : String) :
 returns a role-shaped value that could masquerade as a resolution. -/
 theorem outage_fails_typed (subject : String) :
     resolveAttribute subject true = Except.error "AttributeStoreOutage" := by
-  simp [resolveAttribute]
+  simp [resolveAttribute, attributeStoreOutage]
 
 /-- INV-QD-006: the healthy path resolves on the success channel. -/
 theorem healthy_path_resolves (subject : String) :

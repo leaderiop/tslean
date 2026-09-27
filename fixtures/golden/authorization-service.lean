@@ -15,11 +15,14 @@ abbrev Grants := List Grant
 
 abbrev AuthorizationError := String
 
+def authorizationDenied : String :=
+  "AuthorizationDenied"
+
 -- elir: effect wrapper erased (MOD-EL-001: immediate-yield gen lowers as identity)
 def authorize (grants : List Grant) (user : String) (permission : String) : Except String Execution :=
   (let hit := (grants).find? (fun g => ((g.user = user) ∧ (g.permission = permission)));
   (match hit with
-| none => Except.error ("AuthorizationDenied")
+| none => Except.error authorizationDenied
 | some hit' =>
   Except.ok ({ user := user, permission := permission })))
 

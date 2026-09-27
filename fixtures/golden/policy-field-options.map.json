@@ -1,0 +1,30 @@
+{
+  "mapVersion": "el-map/0",
+  "fixture": "policy-field-options.ts",
+  "spans": {
+    "FieldOptions": {
+      "startLine": 16,
+      "startCol": 1,
+      "endLine": 18,
+      "endCol": 1
+    },
+    "RolePolicy": {
+      "startLine": 25,
+      "startCol": 1,
+      "endLine": 29,
+      "endCol": 1
+    },
+    "fieldsKey": {
+      "startLine": 31,
+      "startCol": 1,
+      "endLine": 32,
+      "endCol": 40
+    },
+    "hasRole": {
+      "startLine": 34,
+      "startCol": 1,
+      "endLine": 38,
+      "endCol": 2
+    }
+  }
+}

@@ -62,7 +62,7 @@ theorem authorize_denial_is_typed
   cases hfind : (grants).find? (fun g => ((g.user = user) ∧ (g.permission = permission))) with
   | none =>
     rw [hfind] at h
-    simpa using h.symm
+    simpa [authorizationDenied] using h.symm
   | some hit =>
     rw [hfind] at h
     simp at h

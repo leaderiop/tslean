@@ -1,0 +1,803 @@
+{
+  "irVersion": "elir/0",
+  "source": "field-path-project.ts",
+  "ifaces": [],
+  "unions": [],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "groupByHead",
+      "params": [
+        {
+          "name": "tails",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "strMap",
+        "v": {
+          "k": "arr",
+          "t": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "groupByFirst",
+            "list": {
+              "k": "var",
+              "name": "tails"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "grantsWhole",
+      "params": [
+        {
+          "name": "tails",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "binop",
+            "op": "||",
+            "l": {
+              "k": "some",
+              "list": {
+                "k": "var",
+                "name": "tails"
+              },
+              "param": "tail",
+              "pred": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "len",
+                  "list": {
+                    "k": "var",
+                    "name": "tail"
+                  }
+                },
+                "r": {
+                  "k": "num",
+                  "v": 0
+                }
+              }
+            },
+            "r": {
+              "k": "some",
+              "list": {
+                "k": "var",
+                "name": "tails"
+              },
+              "param": "tail",
+              "pred": {
+                "k": "binop",
+                "op": "===",
+                "l": {
+                  "k": "soleOr",
+                  "list": {
+                    "k": "var",
+                    "name": "tail"
+                  },
+                  "fallback": {
+                    "k": "str",
+                    "v": ""
+                  }
+                },
+                "r": {
+                  "k": "str",
+                  "v": "**"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "isPlainObject",
+      "params": [
+        {
+          "name": "value",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Bool"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "jsonTagIs",
+            "v": {
+              "k": "var",
+              "name": "value"
+            },
+            "tags": [
+              "obj"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "projectRec",
+      "params": [
+        {
+          "name": "value",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        },
+        {
+          "name": "tails",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "opt",
+        "t": {
+          "k": "name",
+          "name": "Json"
+        }
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "call",
+                "fn": "grantsWhole",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "tails"
+                  }
+                ]
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "var",
+                    "name": "value"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "jsonTagIs",
+                "v": {
+                  "k": "var",
+                  "name": "value"
+                },
+                "tags": [
+                  "obj"
+                ]
+              },
+              "stmts": [
+                {
+                  "k": "let",
+                  "name": "deeper",
+                  "init": {
+                    "k": "call",
+                    "fn": "groupByHead",
+                    "args": [
+                      {
+                        "k": "filter",
+                        "list": {
+                          "k": "var",
+                          "name": "tails"
+                        },
+                        "param": "t",
+                        "pred": {
+                          "k": "binop",
+                          "op": "&&",
+                          "l": {
+                            "k": "binop",
+                            "op": "!==",
+                            "l": {
+                              "k": "soleOr",
+                              "list": {
+                                "k": "var",
+                                "name": "t"
+                              },
+                              "fallback": {
+                                "k": "str",
+                                "v": ""
+                              }
+                            },
+                            "r": {
+                              "k": "str",
+                              "v": "*"
+                            }
+                          },
+                          "r": {
+                            "k": "binop",
+                            "op": "!==",
+                            "l": {
+                              "k": "soleOr",
+                              "list": {
+                                "k": "var",
+                                "name": "t"
+                              },
+                              "fallback": {
+                                "k": "str",
+                                "v": ""
+                              }
+                            },
+                            "r": {
+                              "k": "str",
+                              "v": "**"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "starOne",
+                  "init": {
+                    "k": "some",
+                    "list": {
+                      "k": "var",
+                      "name": "tails"
+                    },
+                    "param": "t",
+                    "pred": {
+                      "k": "binop",
+                      "op": "===",
+                      "l": {
+                        "k": "soleOr",
+                        "list": {
+                          "k": "var",
+                          "name": "t"
+                        },
+                        "fallback": {
+                          "k": "str",
+                          "v": ""
+                        }
+                      },
+                      "r": {
+                        "k": "str",
+                        "v": "*"
+                      }
+                    }
+                  }
+                },
+                {
+                  "k": "let",
+                  "name": "entries",
+                  "init": {
+                    "k": "filterMap",
+                    "list": {
+                      "k": "jsonUnwrap",
+                      "v": {
+                        "k": "var",
+                        "name": "value"
+                      },
+                      "tag": "obj"
+                    },
+                    "keyParam": "key",
+                    "valParam": "child",
+                    "body": [
+                      {
+                        "k": "let",
+                        "name": "childTails",
+                        "init": {
+                          "k": "strMapGet",
+                          "map": {
+                            "k": "var",
+                            "name": "deeper"
+                          },
+                          "key": {
+                            "k": "var",
+                            "name": "key"
+                          }
+                        }
+                      },
+                      {
+                        "k": "if",
+                        "branches": [
+                          {
+                            "cond": {
+                              "k": "isNone",
+                              "opt": {
+                                "k": "var",
+                                "name": "childTails"
+                              }
+                            },
+                            "stmts": [
+                              {
+                                "k": "return",
+                                "expr": {
+                                  "k": "ternary",
+                                  "cond": {
+                                    "k": "var",
+                                    "name": "starOne"
+                                  },
+                                  "then": {
+                                    "k": "someLit",
+                                    "v": {
+                                      "k": "pair",
+                                      "l": {
+                                        "k": "var",
+                                        "name": "key"
+                                      },
+                                      "r": {
+                                        "k": "ternary",
+                                        "cond": {
+                                          "k": "jsonTagIs",
+                                          "v": {
+                                            "k": "var",
+                                            "name": "child"
+                                          },
+                                          "tags": [
+                                            "obj"
+                                          ]
+                                        },
+                                        "then": {
+                                          "k": "jsonObjCons",
+                                          "fields": {
+                                            "k": "arr",
+                                            "items": []
+                                          }
+                                        },
+                                        "else": {
+                                          "k": "var",
+                                          "name": "child"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "k": "none"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "elseStmts": []
+                      },
+                      {
+                        "k": "if",
+                        "branches": [
+                          {
+                            "cond": {
+                              "k": "call",
+                              "fn": "grantsWhole",
+                              "args": [
+                                {
+                                  "k": "unwrap",
+                                  "opt": {
+                                    "k": "var",
+                                    "name": "childTails"
+                                  }
+                                }
+                              ]
+                            },
+                            "stmts": [
+                              {
+                                "k": "return",
+                                "expr": {
+                                  "k": "someLit",
+                                  "v": {
+                                    "k": "pair",
+                                    "l": {
+                                      "k": "var",
+                                      "name": "key"
+                                    },
+                                    "r": {
+                                      "k": "var",
+                                      "name": "child"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "elseStmts": []
+                      },
+                      {
+                        "k": "if",
+                        "branches": [
+                          {
+                            "cond": {
+                              "k": "jsonTagIs",
+                              "v": {
+                                "k": "var",
+                                "name": "child"
+                              },
+                              "tags": [
+                                "null",
+                                "bool",
+                                "num",
+                                "str",
+                                "arr"
+                              ]
+                            },
+                            "stmts": [
+                              {
+                                "k": "return",
+                                "expr": {
+                                  "k": "ternary",
+                                  "cond": {
+                                    "k": "var",
+                                    "name": "starOne"
+                                  },
+                                  "then": {
+                                    "k": "someLit",
+                                    "v": {
+                                      "k": "pair",
+                                      "l": {
+                                        "k": "var",
+                                        "name": "key"
+                                      },
+                                      "r": {
+                                        "k": "var",
+                                        "name": "child"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "k": "none"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "elseStmts": []
+                      },
+                      {
+                        "k": "if",
+                        "branches": [
+                          {
+                            "cond": {
+                              "k": "call",
+                              "fn": "isPlainObject",
+                              "args": [
+                                {
+                                  "k": "var",
+                                  "name": "child"
+                                }
+                              ]
+                            },
+                            "stmts": [
+                              {
+                                "k": "let",
+                                "name": "projected",
+                                "init": {
+                                  "k": "call",
+                                  "fn": "projectRec",
+                                  "args": [
+                                    {
+                                      "k": "var",
+                                      "name": "child"
+                                    },
+                                    {
+                                      "k": "unwrap",
+                                      "opt": {
+                                        "k": "var",
+                                        "name": "childTails"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "k": "if",
+                                "branches": [
+                                  {
+                                    "cond": {
+                                      "k": "isNone",
+                                      "opt": {
+                                        "k": "var",
+                                        "name": "projected"
+                                      }
+                                    },
+                                    "stmts": [
+                                      {
+                                        "k": "return",
+                                        "expr": {
+                                          "k": "ternary",
+                                          "cond": {
+                                            "k": "var",
+                                            "name": "starOne"
+                                          },
+                                          "then": {
+                                            "k": "someLit",
+                                            "v": {
+                                              "k": "pair",
+                                              "l": {
+                                                "k": "var",
+                                                "name": "key"
+                                              },
+                                              "r": {
+                                                "k": "jsonObjCons",
+                                                "fields": {
+                                                  "k": "arr",
+                                                  "items": []
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "else": {
+                                            "k": "none"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "elseStmts": []
+                              },
+                              {
+                                "k": "return",
+                                "expr": {
+                                  "k": "someLit",
+                                  "v": {
+                                    "k": "pair",
+                                    "l": {
+                                      "k": "var",
+                                      "name": "key"
+                                    },
+                                    "r": {
+                                      "k": "unwrap",
+                                      "opt": {
+                                        "k": "var",
+                                        "name": "projected"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "elseStmts": []
+                      },
+                      {
+                        "k": "return",
+                        "expr": {
+                          "k": "ternary",
+                          "cond": {
+                            "k": "var",
+                            "name": "starOne"
+                          },
+                          "then": {
+                            "k": "someLit",
+                            "v": {
+                              "k": "pair",
+                              "l": {
+                                "k": "var",
+                                "name": "key"
+                              },
+                              "r": {
+                                "k": "var",
+                                "name": "child"
+                              }
+                            }
+                          },
+                          "else": {
+                            "k": "none"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "ternary",
+                    "cond": {
+                      "k": "binop",
+                      "op": "===",
+                      "l": {
+                        "k": "len",
+                        "list": {
+                          "k": "var",
+                          "name": "entries"
+                        }
+                      },
+                      "r": {
+                        "k": "num",
+                        "v": 0
+                      }
+                    },
+                    "then": {
+                      "k": "none"
+                    },
+                    "else": {
+                      "k": "jsonObjCons",
+                      "fields": {
+                        "k": "var",
+                        "name": "entries"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "none"
+          }
+        }
+      ]
+    },
+    {
+      "name": "project",
+      "params": [
+        {
+          "name": "data",
+          "type": {
+            "k": "name",
+            "name": "Json"
+          }
+        },
+        {
+          "name": "specs",
+          "type": {
+            "k": "arr",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "Json"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "let",
+          "name": "result",
+          "init": {
+            "k": "call",
+            "fn": "projectRec",
+            "args": [
+              {
+                "k": "var",
+                "name": "data"
+              },
+              {
+                "k": "map",
+                "list": {
+                  "k": "var",
+                  "name": "specs"
+                },
+                "param": "s",
+                "body": {
+                  "k": "strSplit",
+                  "str": {
+                    "k": "var",
+                    "name": "s"
+                  },
+                  "sep": {
+                    "k": "str",
+                    "v": "."
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "k": "if",
+          "branches": [
+            {
+              "cond": {
+                "k": "isNone",
+                "opt": {
+                  "k": "var",
+                  "name": "result"
+                }
+              },
+              "stmts": [
+                {
+                  "k": "return",
+                  "expr": {
+                    "k": "jsonObjCons",
+                    "fields": {
+                      "k": "arr",
+                      "items": []
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseStmts": []
+        },
+        {
+          "k": "return",
+          "expr": {
+            "k": "unwrap",
+            "opt": {
+              "k": "var",
+              "name": "result"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

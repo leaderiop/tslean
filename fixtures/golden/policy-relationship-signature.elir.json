@@ -1,0 +1,615 @@
+{
+  "irVersion": "elir/0",
+  "source": "policy-relationship-signature.ts",
+  "ifaces": [
+    {
+      "name": "FieldOptions",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "RelationshipPolicy",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "relation",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "depth",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Nat"
+            }
+          }
+        },
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DepthOption",
+      "fields": [
+        {
+          "name": "depth",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Nat"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DepthFieldsOptions",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        },
+        {
+          "name": "depth",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Nat"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "SignatureOptions",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        },
+        {
+          "name": "scope",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "signerRole",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "SignaturePolicy",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "meaning",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "scope",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "signerRole",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        },
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CustomPolicy",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "name",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "params",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Unknown"
+            }
+          }
+        },
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unions": [],
+  "aliases": [
+    {
+      "name": "SignatureMeaning",
+      "target": {
+        "k": "name",
+        "name": "String"
+      }
+    }
+  ],
+  "vals": [],
+  "fns": [
+    {
+      "name": "depthKey",
+      "params": [
+        {
+          "name": "depth",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Nat"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "DepthOption"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "depth"
+              },
+              "r": {
+                "k": "none"
+              }
+            },
+            "then": {
+              "k": "obj",
+              "fields": []
+            },
+            "else": {
+              "k": "obj",
+              "fields": [
+                {
+                  "name": "depth",
+                  "value": {
+                    "k": "var",
+                    "name": "depth"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fieldsKey",
+      "params": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "FieldOptions"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "fields"
+              },
+              "r": {
+                "k": "none"
+              }
+            },
+            "then": {
+              "k": "obj",
+              "fields": []
+            },
+            "else": {
+              "k": "obj",
+              "fields": [
+                {
+                  "name": "fields",
+                  "value": {
+                    "k": "var",
+                    "name": "fields"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "hasRelationship",
+      "params": [
+        {
+          "name": "relation",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "options",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "DepthFieldsOptions"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "RelationshipPolicy"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "HasRelationship"
+                }
+              },
+              {
+                "name": "relation",
+                "value": {
+                  "k": "var",
+                  "name": "relation"
+                }
+              },
+              {
+                "name": "depth",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "depth",
+                  "flatten": true
+                }
+              },
+              {
+                "name": "fields",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "fields",
+                  "flatten": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "hasSignature",
+      "params": [
+        {
+          "name": "meaning",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "options",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "SignatureOptions"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "SignaturePolicy"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "HasSignature"
+                }
+              },
+              {
+                "name": "meaning",
+                "value": {
+                  "k": "var",
+                  "name": "meaning"
+                }
+              },
+              {
+                "name": "scope",
+                "value": {
+                  "k": "getD",
+                  "opt": {
+                    "k": "optProp",
+                    "opt": {
+                      "k": "var",
+                      "name": "options"
+                    },
+                    "name": "scope",
+                    "flatten": true
+                  },
+                  "fallback": {
+                    "k": "str",
+                    "v": "Resource"
+                  }
+                }
+              },
+              {
+                "name": "signerRole",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "signerRole",
+                  "flatten": true
+                }
+              },
+              {
+                "name": "fields",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "fields",
+                  "flatten": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "hasCustom",
+      "params": [
+        {
+          "name": "name",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "params",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "Unknown"
+            }
+          }
+        },
+        {
+          "name": "options",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "FieldOptions"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "CustomPolicy"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "HasCustom"
+                }
+              },
+              {
+                "name": "name",
+                "value": {
+                  "k": "var",
+                  "name": "name"
+                }
+              },
+              {
+                "name": "params",
+                "value": {
+                  "k": "var",
+                  "name": "params"
+                }
+              },
+              {
+                "name": "fields",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "fields",
+                  "flatten": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}

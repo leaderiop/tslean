@@ -86,6 +86,9 @@ const groupByHead = (
 const grantsWhole = (tails: ReadonlyArray<ReadonlyArray<string>>): boolean =>
   tails.some((tail) => tail.length === 0) || tails.some((tail) => (tail.length === 1 ? tail[0] : "") === "**");
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const projectRec = (
   value: Record<string, unknown>,
   tails: ReadonlyArray<ReadonlyArray<string>>,
@@ -109,11 +112,14 @@ const projectRec = (
       if (!(typeof child === "object" && child !== null && !Array.isArray(child))) {
         return starOne ? [key, child] : undefined;
       }
-      const projected = projectRec(child, childTails);
-      if (projected === undefined) {
-        return starOne ? [key, Object.fromEntries([])] : undefined;
+      if (isPlainObject(child)) {
+        const projected = projectRec(child, childTails);
+        if (projected === undefined) {
+          return starOne ? [key, Object.fromEntries([])] : undefined;
+        }
+        return [key, projected];
       }
-      return [key, projected];
+      return starOne ? [key, child] : undefined;
     }).filter((entry): entry is readonly [string, unknown] => entry !== undefined);
     return entries.length === 0 ? undefined : Object.fromEntries(entries);
   }

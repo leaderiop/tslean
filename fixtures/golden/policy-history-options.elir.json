@@ -1,0 +1,238 @@
+{
+  "irVersion": "elir/0",
+  "source": "policy-history-options.ts",
+  "ifaces": [
+    {
+      "name": "FieldOptions",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HistoryOptions",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        },
+        {
+          "name": "scope",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "String"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HistoryPolicy",
+      "fields": [
+        {
+          "name": "_tag",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "event",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "scope",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unions": [],
+  "aliases": [],
+  "vals": [],
+  "fns": [
+    {
+      "name": "fieldsKey",
+      "params": [
+        {
+          "name": "fields",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "arr",
+              "t": {
+                "k": "name",
+                "name": "String"
+              }
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "FieldOptions"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "ternary",
+            "cond": {
+              "k": "binop",
+              "op": "===",
+              "l": {
+                "k": "var",
+                "name": "fields"
+              },
+              "r": {
+                "k": "none"
+              }
+            },
+            "then": {
+              "k": "obj",
+              "fields": []
+            },
+            "else": {
+              "k": "obj",
+              "fields": [
+                {
+                  "name": "fields",
+                  "value": {
+                    "k": "var",
+                    "name": "fields"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "hasActed",
+      "params": [
+        {
+          "name": "event",
+          "type": {
+            "k": "name",
+            "name": "String"
+          }
+        },
+        {
+          "name": "options",
+          "type": {
+            "k": "opt",
+            "t": {
+              "k": "name",
+              "name": "HistoryOptions"
+            }
+          }
+        }
+      ],
+      "ret": {
+        "k": "name",
+        "name": "HistoryPolicy"
+      },
+      "effect": false,
+      "body": [
+        {
+          "k": "return",
+          "expr": {
+            "k": "obj",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "str",
+                  "v": "HasActed"
+                }
+              },
+              {
+                "name": "event",
+                "value": {
+                  "k": "var",
+                  "name": "event"
+                }
+              },
+              {
+                "name": "scope",
+                "value": {
+                  "k": "getD",
+                  "opt": {
+                    "k": "optProp",
+                    "opt": {
+                      "k": "var",
+                      "name": "options"
+                    },
+                    "name": "scope",
+                    "flatten": true
+                  },
+                  "fallback": {
+                    "k": "str",
+                    "v": "Resource"
+                  }
+                }
+              },
+              {
+                "name": "fields",
+                "value": {
+                  "k": "optProp",
+                  "opt": {
+                    "k": "var",
+                    "name": "options"
+                  },
+                  "name": "fields",
+                  "flatten": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "services": [],
+  "census": []
+}
