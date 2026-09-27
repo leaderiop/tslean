@@ -3,9 +3,9 @@ id: T-P2-07
 title: "External templates and the regeneration guard"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T21:40Z
 size: M
 priority: normal
 depends_on: [T-P2-02]
