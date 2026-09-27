@@ -3,7 +3,7 @@ id: T-M0-14
 title: "Align CI with the plan (Node pin, then Go removal)"
 phase: M0
 lane: process
-status: review
+status: done
 owner: omp-proc-m0-14
 claimed_at: 2026-09-27T00:35:10Z
 size: S
