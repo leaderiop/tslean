@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 107 |
-| `claimed` | 3 |
+| `todo` | 106 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -64,7 +64,7 @@ Sizes: S = 43, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `todo` | — |
 | [T-P0-13](phases/P0-front-end/tasks/T-P0-13-census-v2.md) | Census v2 and front-end benchmarks | front | M |  | T-P0-12, T-P0-19 |  | `todo` | — |
 | [T-P0-14](phases/P0-front-end/tasks/T-P0-14-corpus-parity.md) | Corpus TSIR goldens and the parity report | front | M |  | T-P0-12, T-P0-09, T-P0-19 |  | `todo` | — |
-| [T-P0-15](phases/P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md) | Move the legacy parse bridge onto the TS 7 API; retire tsgoparse | legacy | L |  | T-M0-02, T-M0-14 |  | `todo` | — |
+| [T-P0-15](phases/P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md) | Move the legacy parse bridge onto the TS 7 API; retire tsgoparse | legacy | L |  | T-M0-02, T-M0-14 |  | `claimed` | omp-proc-m0-06 |
 | [T-P0-16](phases/P0-front-end/tasks/T-P0-16-bdd-extract.md) | BDD scenarios for `ts-lean extract` | front | S |  | T-P0-12 |  | `todo` | — |
 | [T-P0-17](phases/P0-front-end/tasks/T-P0-17-ts-canary.md) | TypeScript 7.x canary | front | S |  | T-P0-14 |  | `todo` | — |
 | [T-P0-18](phases/P0-front-end/tasks/T-P0-18-thrown-types.md) | Thrown-type unions, catch policy and built-in throws | front | M |  | T-P0-07, T-P0-10 |  | `todo` | — |

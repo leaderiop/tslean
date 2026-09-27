@@ -3,9 +3,9 @@ id: T-P0-15
 title: "Move the legacy parse bridge onto the TS 7 API; retire tsgoparse"
 phase: P0
 lane: legacy
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T07:20:21Z
 size: L
 priority: normal
 depends_on: [T-M0-02, T-M0-14]
@@ -20,6 +20,7 @@ touches:
 kpis: [TSL-M4]
 adrs: [ADR-EL-003]
 evidence: [EV-01, EV-06]
+ccr: CCR-EL-116
 ---
 
 # T-P0-15 — Move the legacy parse bridge onto the TS 7 API; retire tsgoparse
