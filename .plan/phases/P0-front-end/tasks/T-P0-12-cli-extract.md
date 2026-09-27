@@ -3,9 +3,9 @@ id: T-P0-12
 title: "`ts-lean extract` CLI"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T23:35:21Z
 size: S
 priority: normal
 depends_on: [T-P0-11, T-P0-10]
