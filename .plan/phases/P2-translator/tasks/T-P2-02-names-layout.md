@@ -3,9 +3,9 @@ id: T-P2-02
 title: "Name mangling and generated file layout"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T21:58:06Z
 size: S
 priority: critical-path
 depends_on: [T-P2-01]
