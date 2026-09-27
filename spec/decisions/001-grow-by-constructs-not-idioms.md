@@ -1,5 +1,6 @@
 # ADR-EL-001: The extractor grows by language constructs, never by project-specific idioms; idiom rounds are frozen
-> **Status:** Proposed
+> **Status:** Accepted — process decision; enforced by the idiom-freeze ratchet (T-M0-15, check-step 13)
+> **Accepted:** 2026-09-27 (M0 exit, CCR-EL-115) — approved by the human owner at H-2 from commit `abe2d6f`; enforcement evidence: `scripts/idiom-freeze-baseline.json` (SUB-R rules, `extract.ts` lines, legacy E-codes pinned at the freeze point; adjustments ledger records only sanctioned soundness growth) and `scripts/check-steps/13-idiom-freeze.mjs`, green in every `pnpm check` since T-M0-15.
 > **Date:** 2026-09-26
 > **Extracted-from:** [Research review P-3 and EV-03](../../.research/08-review.md#2-findings-on-the-current-product-effect-lean--head)
 > **Change:** CCR-EL-092
