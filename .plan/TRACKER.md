@@ -6,13 +6,13 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 88 |
-| `claimed` | 4 |
+| `todo` | 86 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 58 |
+| `done` | 59 |
 | `dropped` | 0 |
 | **total** | **150** |
 
@@ -61,7 +61,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `done` | omp-lean-p1-06 |
 | [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `done` | omp-proc-m0-06 |
 | [T-P0-11](phases/P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md) | TSIR serializer, content hash and determinism gate | front | S | ★ | T-P0-08, T-M0-09 |  | `done` | omp-lean-p1-04 |
-| [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `claimed` | omp-lean-p1-04 |
+| [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `done` | omp-lean-p1-04 |
 | [T-P0-13](phases/P0-front-end/tasks/T-P0-13-census-v2.md) | Census v2 and front-end benchmarks | front | M |  | T-P0-12, T-P0-19 |  | `todo` | — |
 | [T-P0-14](phases/P0-front-end/tasks/T-P0-14-corpus-parity.md) | Corpus TSIR goldens and the parity report | front | M |  | T-P0-12, T-P0-09, T-P0-19 |  | `todo` | — |
 | [T-P0-15](phases/P0-front-end/tasks/T-P0-15-legacy-bridge-ts7.md) | Move the legacy parse bridge onto the TS 7 API; retire tsgoparse | legacy | L |  | T-M0-02, T-M0-14 |  | `done` | omp-proc-m0-06 |
@@ -69,7 +69,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-17](phases/P0-front-end/tasks/T-P0-17-ts-canary.md) | TypeScript 7.x canary | front | S |  | T-P0-14 |  | `todo` | — |
 | [T-P0-18](phases/P0-front-end/tasks/T-P0-18-thrown-types.md) | Thrown-type unions, catch policy and built-in throws | front | M |  | T-P0-07, T-P0-10 |  | `claimed` | omp-proc-m0-06 |
 | [T-P0-19](phases/P0-front-end/tasks/T-P0-19-monomorphization.md) | Generic monomorphization | front | M |  | T-P0-08, T-P0-18 |  | `todo` | — |
-| [T-P0-20](phases/P0-front-end/tasks/T-P0-20-assumption-lint.md) | Assumption-completeness lint (TSL-S4) | front | S |  | T-P0-10 |  | `todo` | — |
+| [T-P0-20](phases/P0-front-end/tasks/T-P0-20-assumption-lint.md) | Assumption-completeness lint (TSL-S4) | front | S |  | T-P0-10 |  | `claimed` | omp-lean-p1-04 |
 | [T-P0-21](phases/P0-front-end/tasks/T-P0-21-construct-coverage.md) | Construct-coverage table (TSL-C4) | front | M |  | T-P0-08 |  | `done` | omp-lean-p1-06 |
 | [T-P0-22](phases/P0-front-end/tasks/T-P0-22-p0-normative.md) | Normative layer for P0 ADRs (behaviours, invariants, traceability) | front | M |  | T-P0-14, T-P0-16 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `todo` | — |
@@ -162,7 +162,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
 | [T-PS-01](phases/PS-smt/tasks/T-PS-01-smt-encoder.md) | Z3 dependency and the TSIR → SMT encoder (pure, bounded subset) | smt | L |  | T-P0-11, T-P1-03 |  | `claimed` | omp-lean-p1-06 |
-| [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `todo` | — |
+| [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `claimed` | omp-lean-p1-06 |
 | [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `todo` | — |
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `todo` | — |
 | [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `todo` | — |
