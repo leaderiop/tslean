@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.1 (2026-09-27): §1–§4 populate for the TsLean foundation behaviors: EL-BEH-001's four behaviors map to their `lean/TsLean` source modules, INV-EL-001..005 to their enforcing gates and tests, ADR-EL-007/008/009/011 to their affected invariants, and the TsLean test files to their coverage (CCR-EL-108). |
 > | Change History | 1.0 (2026-09-22): Initial scaffold — REQ-EL-001..010 seeded with the migrated feature files (CCR-EL-001); URS/BEH/INV/ADR/KPI/Evidence columns populate as those artifacts land. |
 
 ---
@@ -18,19 +19,44 @@ The chain: requirement → spec statement → design decision → acceptance sce
 
 ## §1 Behavior to source
 
-Empty — no behaviors yet (DP-1). Format: | Behavior file | Range | Source module |
+| Behavior file | Range | Source module |
+| --- | --- | --- |
+| `spec/behaviors/001-tslean-foundation.md` | BEH-EL-001 | `lean/TsLean/Result.lean`; `partial_fixpoint` bodies across `lean/TsLean` |
+| `spec/behaviors/001-tslean-foundation.md` | BEH-EL-002 | `lean/TsLean/Num.lean` |
+| `spec/behaviors/001-tslean-foundation.md` | BEH-EL-003 | `lean/TsLean/String.lean` |
+| `spec/behaviors/001-tslean-foundation.md` | BEH-EL-004 | `lean/TsLean/Spec.lean`, `lean/TsLean/Examples/` |
 
 ## §2 Invariant traceability
 
-Empty. Format: | Invariant | Description | Enforced by | Test |
+| Invariant | Description | Enforced by | Test |
+| --- | --- | --- | --- |
+| INV-EL-001 | Grid rows agree with Node | `pnpm check` steps 49 + 51 | `lean/TsLean/Tests/GridNum.lean`, `GridString.lean` |
+| INV-EL-002 | Array/collections grid rows agree with Node | `pnpm check` steps 49 + 51 | `lean/TsLean/Tests/GridArray.lean`, `GridCollections.lean` |
+| INV-EL-003 | Axiom hygiene of the Lean libraries | `pnpm check` step 51 | `scripts/check-lean-axioms.mjs TsLean` |
+| INV-EL-004 | Fault channels are distinguishable | `pnpm check` step 51 | `lean/TsLean/Tests/Result.lean` |
+| INV-EL-005 | Monadic combinators are monotone-registered | `pnpm check` steps 51 + 52 | `lean/TsLean/Tests/Array.lean`, `lean/TsLean/Examples/` |
 
 ## §3 Decision traceability
 
-Empty. Format: | Decision | Title | Affected invariants |
+| Decision | Title | Affected invariants |
+| --- | --- | --- |
+| ADR-EL-007 | Translated code lives in the `JsResult` carrier; recursion uses `partial_fixpoint` | INV-EL-004, INV-EL-005 |
+| ADR-EL-008 | `JsNum`: checked safe-integer arithmetic with explicit model failures | INV-EL-001 |
+| ADR-EL-009 | `JsString`: UTF-16 code units with first-class lone surrogates | INV-EL-001, INV-EL-002 |
+| ADR-EL-011 | `TsLean.Spec` is the one stable proof surface | INV-EL-003, INV-EL-005 |
 
 ## §4 Test file map
 
-Empty. Format: | Test file | Covers |
+| Test file | Covers |
+| --- | --- |
+| `lean/TsLean/Tests/Result.lean` | BEH-EL-001 (INV-EL-004) |
+| `lean/TsLean/Tests/GridNum.lean` | BEH-EL-002 (INV-EL-001) |
+| `lean/TsLean/Tests/GridNumBoundary.lean` | BEH-EL-002 (INV-EL-001) |
+| `lean/TsLean/Tests/GridString.lean` | BEH-EL-003 (INV-EL-001) |
+| `lean/TsLean/Tests/GridArray.lean` | BEH-EL-002/003 numeric-element semantics (INV-EL-002) |
+| `lean/TsLean/Tests/GridCollections.lean` | Map/Set/Math/Object semantics (INV-EL-002) |
+| `lean/TsLean/Tests/Array.lean` | BEH-EL-001 (INV-EL-005) |
+| `lean/TsLean/Examples/` | BEH-EL-004 (INV-EL-003) |
 
 ## §5 Acceptance scenario traceability
 

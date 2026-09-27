@@ -1,4 +1,7 @@
 kind: behaviors
 package: effect-lean
 infix: EL
-entries: []
+entries:
+  - id: "EL-BEH-001"
+    file: "001-tslean-foundation.md"
+    title: "TsLean foundation: carrier, numbers, strings, facade"
