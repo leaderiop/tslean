@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 96 |
-| `claimed` | 1 |
+| `todo` | 94 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -97,7 +97,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-P2-01](phases/P2-translator/tasks/T-P2-01-translator-skeleton.md) | Translator skeleton: IR loader and the LeanDoc AST + printer | translate | M | ★ | T-P0-11, T-P1-02 |  | `todo` | — |
+| [T-P2-01](phases/P2-translator/tasks/T-P2-01-translator-skeleton.md) | Translator skeleton: IR loader and the LeanDoc AST + printer | translate | M | ★ | T-P0-11, T-P1-02 |  | `claimed` | omp-lean-p1-04 |
 | [T-P2-02](phases/P2-translator/tasks/T-P2-02-names-layout.md) | Name mangling and generated file layout | translate | S | ★ | T-P2-01 |  | `todo` | — |
 | [T-P2-03](phases/P2-translator/tasks/T-P2-03-emit-types.md) | Type emission | translate | M | ★ | T-P2-02, T-P1-08 |  | `todo` | — |
 | [T-P2-04](phases/P2-translator/tasks/T-P2-04-emit-expressions.md) | Expression emission | translate | L | ★ | T-P2-03, T-P1-07 |  | `todo` | — |
@@ -161,7 +161,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-PS-01](phases/PS-smt/tasks/T-PS-01-smt-encoder.md) | Z3 dependency and the TSIR → SMT encoder (pure, bounded subset) | smt | L |  | T-P0-11, T-P1-03 |  | `todo` | — |
+| [T-PS-01](phases/PS-smt/tasks/T-PS-01-smt-encoder.md) | Z3 dependency and the TSIR → SMT encoder (pure, bounded subset) | smt | L |  | T-P0-11, T-P1-03 |  | `claimed` | omp-lean-p1-06 |
 | [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `todo` | — |
 | [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `todo` | — |
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `todo` | — |
