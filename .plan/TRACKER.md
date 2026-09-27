@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 88 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 57 |
+| `done` | 58 |
 | `dropped` | 0 |
 | **total** | **150** |
 
@@ -103,7 +103,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-04](phases/P2-translator/tasks/T-P2-04-emit-expressions.md) | Expression emission | translate | L | ★ | T-P2-03, T-P1-07 |  | `todo` | — |
 | [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `todo` | — |
 | [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `todo` | — |
-| [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `claimed` | omp-lean-p1-06 |
+| [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `done` | omp-lean-p1-06 |
 | [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
 | [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `todo` | — |
 | [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |
