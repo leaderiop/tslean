@@ -104,6 +104,51 @@ export const CODES = {
     title: "Assignment expression reached the value lowering",
     hint: "Assignments lower at statement level (compound assignment desugars to assign + arithmetic).",
   },
+  "TSL-E230": {
+    block: "stmt",
+    title: "This statement form is outside the verified subset",
+    hint: "Restructure with the supported statement forms (let/const, if, switch, loops, try).",
+  },
+  "TSL-E231": {
+    block: "stmt",
+    title: "`var` hoists across blocks",
+    hint: "Use `let`, or `const` when never reassigned.",
+  },
+  "TSL-E232": {
+    block: "stmt",
+    title: "Function declaration inside a block",
+    hint: "Declare at module level (P0-08) or bind an arrow to a const.",
+  },
+  "TSL-E233": {
+    block: "stmt",
+    title: "for…in is outside the verified subset",
+    hint: "Collect the keys you store explicitly and iterate them with for…of.",
+  },
+  "TSL-E234": {
+    block: "stmt",
+    title: "`with` statements are outside the verified subset",
+    hint: "Read the properties through explicit field accesses.",
+  },
+  "TSL-E235": {
+    block: "stmt",
+    title: "Switch fall-through with a non-empty case body",
+    hint: "End every non-empty case with break/return; empty cases may group.",
+  },
+  "TSL-E236": {
+    block: "stmt",
+    title: "Label does not mark an in-scope loop",
+    hint: "Label only loops, and break/continue the label of the innermost labeled loop.",
+  },
+  "TSL-E237": {
+    block: "stmt",
+    title: "continue jumps to an outer labeled loop",
+    hint: "v0 keeps continue single-level — restructure the inner loop condition.",
+  },
+  "TSL-E238": {
+    block: "stmt",
+    title: "yield outside a registered generator block",
+    hint: "Generator bodies are adapter-owned (P5); use a plain function returning values.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES

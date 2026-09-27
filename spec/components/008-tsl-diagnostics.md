@@ -113,3 +113,21 @@ lifetime.
 Registered by T-P0-06 (CCR-EL-119). Producers emit these from
 `packages/front/src/lower/expr.ts`; each row has a negative test in
 `packages/front/test/lower-expr.test.ts`.
+
+## Statement lowering block (`TSL-E230`–`TSL-E238`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E230` | stmt | This statement form is outside the verified subset. | destructuring `const` binding | Restructure with the supported statement forms (let/const, if, switch, loops, try). |
+| `TSL-E231` | stmt | `var` hoists across blocks. | `var legacy = 1` | Use `let`, or `const` when never reassigned. |
+| `TSL-E232` | stmt | Function declaration inside a block. | `function inner() {…}` in a block | Declare at module level (P0-08) or bind an arrow to a const. |
+| `TSL-E233` | stmt | for…in is outside the verified subset. | `for (const k in o)` | Collect the keys you store explicitly and iterate them with for…of. |
+| `TSL-E234` | stmt | `with` statements are outside the verified subset. | `with (o) {…}` | Read the properties through explicit field accesses. |
+| `TSL-E235` | stmt | Switch fall-through with a non-empty case body. | `case "A": x = 1` (no break) | End every non-empty case with break/return; empty cases may group. |
+| `TSL-E236` | stmt | Label does not mark an in-scope loop. | `spot: { break spot }` | Label only loops, and break/continue the label of the innermost labeled loop. |
+| `TSL-E237` | stmt | continue jumps to an outer labeled loop. | `continue outer` from a nested loop | v0 keeps continue single-level — restructure the inner loop condition. |
+| `TSL-E238` | stmt | yield outside a registered generator block. | `yield 1` | Generator bodies are adapter-owned (P5); use a plain function returning values. |
+
+Registered by T-P0-07 (CCR-EL-120). Producers emit these from
+`packages/front/src/lower/stmt.ts`; each row has a negative test in
+`packages/front/test/lower-stmt.test.ts`.
