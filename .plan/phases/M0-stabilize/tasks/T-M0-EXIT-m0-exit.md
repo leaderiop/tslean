@@ -3,7 +3,7 @@ id: T-M0-EXIT
 title: "M0 exit: baseline KPIs, report, ADR-EL-001 Accepted"
 phase: M0
 lane: process
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T07:02:54Z
 size: S
