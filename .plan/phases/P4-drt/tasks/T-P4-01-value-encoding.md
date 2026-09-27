@@ -3,7 +3,7 @@ id: T-P4-01
 title: "tsl-value/0 canonical value encoding (TS and Lean)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T04:52:09Z
 size: L
