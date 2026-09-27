@@ -3,9 +3,9 @@ id: T-P4-03
 title: "Arbitrary deriver: TSIR types → fast-check"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T05:46:35Z
 size: L
 priority: normal
 depends_on: [T-P4-01]
