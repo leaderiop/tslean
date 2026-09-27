@@ -3,9 +3,9 @@ id: T-P0-05
 title: "Type mapper: checker types → TsirType"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T09:44:54Z
 size: L
 priority: critical-path
 depends_on: [T-P0-04]
