@@ -3,9 +3,9 @@ id: T-PS-06
 title: "Evaluate lean-smt (cvc5) for kernel-checked SMT goals"
 phase: PS
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T09:47Z
 size: M
 priority: normal
 depends_on: [T-P1-09]
