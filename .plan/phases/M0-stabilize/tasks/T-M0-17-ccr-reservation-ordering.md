@@ -3,9 +3,9 @@ id: T-M0-17
 title: "Fix check-plan CCR ordering check for pending reservations on active tasks"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-reviewer
+claimed_at: 2026-09-27T03:21:00Z
 size: S
 priority: normal
 depends_on: []
