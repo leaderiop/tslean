@@ -57,6 +57,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         registry,
         types: typesCtx,
         assumeCounter: { n: 0 },
+        genDepth: { value: 0 },
       }
       const findNode = (text: string, kind: SyntaxKind): Node => {
         let hit: Node | undefined

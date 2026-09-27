@@ -30,6 +30,10 @@ export interface LowerContext {
   readonly types: TypeMapContext
   /** Assumption counter, so ids stay unique within the module. */
   assumeCounter: { n: number }
+  /** Generator nesting flag: T-P0-09's generator lowering raises this while
+   * an owned `function*` body lowers, so yield statements distinguish owned
+   * `yield*` (lowers to yieldStar) from stray yields (E238). */
+  genDepth: { value: number }
 }
 
 /** Build a lowering context. `declNames` maps the type mapper's collected
@@ -60,6 +64,7 @@ export function makeLowerContext(inputs: {
     registry: inputs.registry,
     types: inputs.types,
     assumeCounter: { n: 0 },
+    genDepth: { value: 0 },
   }
 }
 

@@ -48,6 +48,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         registry,
         types: typesCtx,
         assumeCounter: { n: 0 },
+        genDepth: { value: 0 },
       }
       const lowerBodyOf = (fnName: string): readonly TsirStmt[] | Diagnostic => {
         let body: Node | undefined

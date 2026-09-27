@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-09-27): CCR-EL-122 — T-P0-09's generator lowering registers E251 (generator function outside a registered block owner) and E252 (bare `yield` inside a generator block); `yield*` inside a registered block owner lowers to yieldStar and the block-owner registry status gates the lowering. |
 > | Change History | 1.3 (2026-09-27): CCR-EL-119 — T-P0-06's expression lowering registers the `TSL-E200`–`TSL-E215` block: loose equality, `in`, `delete`, `void`, the comma operator, unregistered constructor calls, tagged templates, `Object.is`, regex literals, `eval`, the `arguments` object, `this` outside methods, `+` operand mixes without implicit coercion, unresolvable identifiers, unsupported expression forms and assignment expressions at value position; each row has a negative test in the lowering battery. |
 > | Change History | 1.2 (2026-09-27): CCR-EL-118 — T-P0-05's type mapper registers the `TSL-E100`–`TSL-E120` block: `any`, `unknown`, `symbol`, non-discriminated and literal/object-mixed unions, index signatures outside `Record<string, V>`, unresolved conditional and mapped types, classes, non-record intersections, Map/Set positivity recursion, template literal types, uninstantiated type parameters, unsupported generic instantiations, non-primitive map keys, non-string enums, rest/optional tuple members, unresolvable type references, and the mapper depth bound; E119/E120 are reserved and MUST NOT be emitted. |
 > | Change History | 1.1 (2026-09-26): CCR-EL-100 enforces the TypeScript category boundary: error-category diagnostics emit `TSL-E001`, missing `strict` emits `TSL-E002`, and non-error plugin diagnostics remain advisory. Recommended compiler options are recorded as assumptions rather than refusals. |
@@ -142,3 +143,13 @@ Registered by T-P0-07 (CCR-EL-120). Producers emit these from
 Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 `packages/front/src/lower/module.ts`; each row has a negative test in
 `packages/front/test/lower-module.test.ts`.
+
+## Generator block (`TSL-E251`–`TSL-E252`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E251` | expr | Generator function is not owned by a registered block entry. | `generator function outside a registered block owner` | Generators lower only as arguments of registered block owners (e.g. Effect.gen). |
+| `TSL-E252` | expr | Bare yield is outside v0 generator blocks. | `yield` | Use `yield*` on an owned Effect value. |
+
+Registered by T-P0-09 (CCR-EL-122). Emitted by
+`packages/front/src/lower/gen.ts` and `packages/front/src/lower/expr.ts`.

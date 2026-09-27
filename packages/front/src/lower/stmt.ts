@@ -154,7 +154,13 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
     case SyntaxKind.LabeledStatement:
       return lowerLabeled(ctx, node)
     case SyntaxKind.YieldExpression:
-      return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
+      if ((ctx.genDepth?.value ?? 0) === 0) {
+        return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
+      }
+      // Inside an owned generator body: fall through to the expression
+      // lowering, which maps `yield*` to yieldStar and refuses bare yield
+      // with TSL-E252.
+      return [{ k: "expr", expr: lowerExpr(ctx, node) as TsirExpr }]
     case SyntaxKind.WithStatement:
       return refuseStmt(ctx, "TSL-E234", node, "`with` statements are outside the verified subset — read the properties through explicit field accesses")
     case SyntaxKind.ForInStatement:
@@ -232,7 +238,7 @@ function declarationListOf(node: Node): Node {
 
 function lowerExpressionStatement(ctx: LowerContext, node: Node): LoweredStatements {
   const expression = firstChild(node)
-  if (expression.kind === SyntaxKind.YieldExpression) {
+  if (expression.kind === SyntaxKind.YieldExpression && (ctx.genDepth?.value ?? 0) === 0) {
     return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
   }
   const target = assignmentTarget(ctx, expression)

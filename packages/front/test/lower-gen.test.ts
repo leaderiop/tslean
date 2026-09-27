@@ -1,0 +1,303 @@
+import { describe, expect, it } from "vitest"
+import type { LocalId, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { SyntaxKind } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
+import { collectTypeDecls } from "../src/types.ts"
+import type { LowerContext } from "../src/lower/context.ts"
+import { lowerExpr } from "../src/lower/expr.ts"
+import { libraryRegistry } from "../src/registry/index.ts"
+import { withProject } from "../src/project.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+interface GenFixture {
+  ctx: LowerContext
+  lowerConstInitializer: (name: string) => TsirExpr
+  lowerNode: (node: Node) => TsirExpr
+  diagnostics: readonly { code: string }[]
+}
+
+async function genFixture<A>(
+  tsconfig: string,
+  markerFile: string,
+  use: (fixture: GenFixture) => A,
+): Promise<A> {
+  const registry = await libraryRegistry
+  return withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ checker, program, sourceFiles }) => {
+    const sourceFile = sourceFiles.find((file) => file.fileName.endsWith(markerFile))
+    if (sourceFile === undefined) throw new Error(`fixture ${markerFile} not found`)
+    const typesCtx = {
+      checker,
+      sourceFile,
+      sourceFiles,
+      repoRoot: repositoryRoot(),
+      decls: new Map(),
+      ids: new Map(),
+      aliases: new Map(),
+      refusedEnums: new Set<string>(),
+      diagnostics: [],
+    }
+    collectTypeDecls(typesCtx, sourceFiles)
+    const ctx: LowerContext = {
+      checker,
+      program,
+      sf: sourceFile,
+      sourceFiles,
+      repoRoot: repositoryRoot(),
+      scope: new Map(),
+      declNames: new Map(),
+      diagnostics: [],
+      assumptions: [],
+      registry: registry as never,
+      types: typesCtx,
+      assumeCounter: { n: 0 },
+      genDepth: { value: 0 },
+    }
+    const lowerConstInitializer = (name: string): TsirExpr => {
+      let hit: Node | undefined
+      sourceFile.forEachChild(function visit(node: Node) {
+        if (hit !== undefined) return
+        if (node.kind !== SyntaxKind.VariableStatement) {
+          node.forEachChild(visit)
+          return
+        }
+        const statement = node as unknown as {
+          declarationList?: { declarations?: readonly { name?: { text?: string }; initializer?: Node }[] }
+        }
+        const declaration = statement.declarationList?.declarations?.[0]
+        const declarationName = (declaration?.name as unknown as { text?: string } | undefined)?.text
+        if (declarationName !== name || declaration?.initializer === undefined) {
+          node.forEachChild(visit)
+          return
+        }
+        hit = declaration.initializer
+      })
+      if (hit === undefined) throw new Error(`fixture const ${name} not found`)
+      return lowerExpr(ctx, hit) as unknown as TsirExpr
+    }
+    return use({
+      ctx,
+      lowerConstInitializer,
+      lowerNode: (node) => lowerExpr(ctx, node) as unknown as TsirExpr,
+      diagnostics: ctx.diagnostics,
+    })
+  })
+}
+
+describe("lowerExpr generator blocks", () => {
+  it("lowers Effect.gen to a libCall whose generator argument wraps a genBlock", async () => {
+    const registry = await libraryRegistry
+    await withProject(
+      { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/gen/tsconfig.json" },
+      ({ checker, program, sourceFiles }) => {
+        const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/gen/input.ts"))
+        if (sourceFile === undefined) throw new Error("fixture input.ts not found")
+        const typesCtx = {
+          checker,
+          sourceFile,
+          sourceFiles,
+          repoRoot: repositoryRoot(),
+          decls: new Map(),
+          ids: new Map(),
+          aliases: new Map(),
+          refusedEnums: new Set<string>(),
+          diagnostics: [],
+        }
+        collectTypeDecls(typesCtx, sourceFiles)
+        // Module-level function declarations become value declaration ids so
+        // calls inside the generator body resolve (makeReceipt, lookupBalance…).
+        const declNames = new Map<string, `v:${string}#${string}`>()
+        sourceFile.forEachChild(function visitModuleDecl(node: Node) {
+          if (node.kind === SyntaxKind.FunctionDeclaration) {
+            const fnName = (node as unknown as { name?: { text?: string } }).name?.text
+            if (fnName !== undefined) declNames.set(fnName, `v:ledger-service.ts#${fnName}`)
+          }
+          if (node.kind === SyntaxKind.VariableStatement) {
+            const statement = node as unknown as {
+              declarationList?: {
+                declarations?: readonly {
+                  name?: { text?: string }
+                  initializer?: { kind?: number }
+                }[]
+              }
+            }
+            const declaration = statement.declarationList?.declarations?.[0]
+            const valueName = (declaration?.name as unknown as { text?: string } | undefined)?.text
+            const initKind = declaration?.initializer?.kind
+            if (
+              valueName !== undefined &&
+              initKind !== undefined &&
+              (initKind === 219 || initKind === 220)
+            ) {
+              declNames.set(valueName, `v:ledger-service.ts#${valueName}`)
+            }
+          }
+          node.forEachChild(visitModuleDecl)
+        })
+        // The enclosing arrow's parameters bind before the generator body
+        // lowers (the generator references them as captures).
+        const ctx: LowerContext = {
+          checker,
+          program,
+          sf: sourceFile,
+          sourceFiles,
+          repoRoot: repositoryRoot(),
+          scope: new Map<string, LocalId>([
+            ["accounts", "l:accounts"],
+            ["from", "l:from"],
+            ["to", "l:to"],
+            ["amount", "l:amount"],
+          ]),
+          declNames,
+          diagnostics: [],
+          assumptions: [],
+          registry: registry as never,
+          types: typesCtx,
+          assumeCounter: { n: 0 },
+        genDepth: { value: 0 },
+        }
+        let initializer: Node | undefined
+        sourceFile.forEachChild(function visit(node: Node) {
+          if (initializer !== undefined) return
+          if (node.kind !== SyntaxKind.VariableStatement) {
+            node.forEachChild(visit)
+            return
+          }
+          const statement = node as unknown as {
+            declarationList?: { declarations?: readonly { name?: { text?: string }; initializer?: Node }[] }
+          }
+          const declaration = statement.declarationList?.declarations?.[0]
+          if ((declaration?.name as unknown as { text?: string })?.text === "simple") {
+            initializer = declaration?.initializer
+          }
+        })
+        if (initializer === undefined) throw new Error("simple not found")
+        const expr = lowerExpr(ctx, initializer) as unknown as Record<string, unknown>
+        // The block-owner lowering returns the generator lambda whose body
+        // is the genBlock statement wrapping the lowered generator statements.
+        expect(expr.k).toBe("lambda")
+        const statements = expr.body as TsirStmt[]
+        expect(statements).toHaveLength(1)
+        const genBlock = statements[0] as unknown as {
+          k: string
+          lib: string
+          body: TsirStmt[]
+        }
+        expect(genBlock.k).toBe("genBlock")
+        expect(genBlock.lib).toBe("pkg:effect/Effect#gen")
+        const rendered = JSON.stringify(genBlock.body)
+        expect(rendered).toContain("yieldStar")
+      },
+    )
+  })
+
+  it("refuses generators outside registered block owners (TSL-E251)", async () => {
+    await genFixture("packages/front/test/fixtures/gen/tsconfig.json", "/fixtures/gen/input.ts", ({ lowerConstInitializer }) => {
+      expect(lowerConstInitializer("unowned")).toHaveProperty("code", "TSL-E251")
+    })
+  })
+
+  it("refuses bare yield inside a generator block (TSL-E252)", async () => {
+    await genFixture("packages/front/test/fixtures/gen/tsconfig.json", "/fixtures/gen/input.ts", ({ lowerConstInitializer, diagnostics }) => {
+      expect(lowerConstInitializer("bareYieldGen")).toHaveProperty("code", "TSL-E252")
+      expect(diagnostics.map((d) => d.code)).toContain("TSL-E252")
+    })
+  })
+
+  it("lowers the ledger-service Effect.gen body into a genBlock (corpus parity)", async () => {
+    const registry = await libraryRegistry
+    await withProject(
+      { repoRoot: repositoryRoot(), tsconfig: "fixtures/tsconfig.json" },
+      ({ checker, program, sourceFiles }) => {
+        const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("ledger-service.ts"))
+        if (sourceFile === undefined) throw new Error("ledger-service.ts not found")
+        const typesCtx = {
+          checker,
+          sourceFile,
+          sourceFiles,
+          repoRoot: repositoryRoot(),
+          decls: new Map(),
+          ids: new Map(),
+          aliases: new Map(),
+          refusedEnums: new Set<string>(),
+          diagnostics: [],
+        }
+        collectTypeDecls(typesCtx, sourceFiles)
+        // Module-level function declarations become value declaration ids so
+        // calls inside the generator body resolve (makeReceipt, lookupBalance…).
+        const declNames = new Map<string, `v:${string}#${string}`>()
+        sourceFile.forEachChild(function visitModuleDecl(node: Node) {
+          if (node.kind === SyntaxKind.FunctionDeclaration) {
+            const fnName = (node as unknown as { name?: { text?: string } }).name?.text
+            if (fnName !== undefined) declNames.set(fnName, `v:ledger-service.ts#${fnName}`)
+          }
+          if (node.kind === SyntaxKind.VariableStatement) {
+            const statement = node as unknown as {
+              declarationList?: {
+                declarations?: readonly {
+                  name?: { text?: string }
+                  initializer?: { kind?: number }
+                }[]
+              }
+            }
+            const declaration = statement.declarationList?.declarations?.[0]
+            const valueName = (declaration?.name as unknown as { text?: string } | undefined)?.text
+            const initKind = declaration?.initializer?.kind
+            if (
+              valueName !== undefined &&
+              initKind !== undefined &&
+              (initKind === 219 || initKind === 220)
+            ) {
+              declNames.set(valueName, `v:ledger-service.ts#${valueName}`)
+            }
+          }
+          node.forEachChild(visitModuleDecl)
+        })
+        // The enclosing arrow's parameters bind before the generator body
+        // lowers (the generator references them as captures).
+        const ctx: LowerContext = {
+          checker,
+          program,
+          sf: sourceFile,
+          sourceFiles,
+          repoRoot: repositoryRoot(),
+          scope: new Map<string, LocalId>([
+            ["accounts", "l:accounts"],
+            ["from", "l:from"],
+            ["to", "l:to"],
+            ["amount", "l:amount"],
+          ]),
+          declNames,
+          diagnostics: [],
+          assumptions: [],
+          registry: registry as never,
+          types: typesCtx,
+          assumeCounter: { n: 0 },
+        genDepth: { value: 0 },
+        }
+        const genBodies: TsirStmt[][] = []
+        sourceFile.forEachChild(function visit(node: Node) {
+          const isGenCall =
+            node.kind === SyntaxKind.CallExpression &&
+            node.getText().startsWith("Effect.gen")
+          if (!isGenCall) {
+            node.forEachChild(visit)
+            return
+          }
+          const lowered = lowerExpr(ctx, node) as unknown as {
+            k?: string
+            body?: { k?: string }[]
+          }
+          expect(lowered.k, JSON.stringify(lowered)).toBe("lambda")
+          const statements = lowered.body ?? []
+          expect(statements).toHaveLength(1)
+          expect((statements[0] as unknown as { k: string }).k).toBe("genBlock")
+          genBodies.push(statements as TsirStmt[])
+        })
+        expect(genBodies.length).toBeGreaterThan(0)
+      },
+    )
+  })
+})

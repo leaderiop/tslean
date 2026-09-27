@@ -96,6 +96,7 @@ describe("library model registry", () => {
       status: "modelled",
     })
     expect(registry.entries().map(({ id }) => id)).toEqual([
+      "pkg:effect/Effect#gen",
       "lib:es/Array#prototype.map",
       "lib:es/Array#prototype.filter",
       "lib:es/Array#prototype.find",
@@ -125,6 +126,12 @@ describe("library model registry", () => {
       "lib:es/Object#entries",
       "lib:es/Object#hasOwn",
     ])
+    expect(registry.get("pkg:effect/Effect#gen")).toEqual({
+      id: "pkg:effect/Effect#gen",
+      kind: "fn",
+      arity: 1,
+      status: "block-owner",
+    })
     expect(registry.lookup({ k: "lib", name: "es/Array#prototype.flat" })).toBeUndefined()
     expect(registry.lookup({ k: "local", module: "input.ts", name: "map" })).toBeUndefined()
   })

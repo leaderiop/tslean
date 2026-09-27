@@ -7,7 +7,7 @@ export interface LibraryModelEntry {
   readonly id: LibModelId
   readonly kind: "fn" | "method" | "type"
   readonly arity: number
-  readonly status: "modelled" | "opaque"
+  readonly status: "modelled" | "opaque" | "block-owner"
   readonly packageRange?: string
 }
 

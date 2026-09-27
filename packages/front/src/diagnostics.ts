@@ -159,6 +159,16 @@ export const CODES = {
     title: "yield outside a registered generator block",
     hint: "Generator bodies are adapter-owned (P5); use a plain function returning values.",
   },
+  "TSL-E251": {
+    block: "expr",
+    title: "Generator function is not owned by a registered block entry",
+    hint: "Generators lower only as arguments of registered block owners (e.g. Effect.gen).",
+  },
+  "TSL-E252": {
+    block: "expr",
+    title: "Bare yield is outside v0 generator blocks",
+    hint: "Use `yield*` on an owned Effect value.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES

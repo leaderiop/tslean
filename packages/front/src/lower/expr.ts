@@ -14,6 +14,7 @@ import type { Node } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
+import { lowerGeneratorFunction } from "./gen.ts"
 import { freshAssumption, refuseExpr, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
@@ -120,6 +121,26 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
       return { k: "typeTest", op: "typeof", arg: operand, value: null, type, span: ctxSpan(ctx, node) }
     }
     case 216: // SyntaxKind.TaggedTemplate — present at runtime, not in the static declarations
+    case SyntaxKind.YieldExpression:
+    case SyntaxKind.TaggedTemplateExpression: {
+      // The runtime enum collides: YieldExpression and TaggedTemplate
+      // Expression share value 216 in the unstable declarations. The tagged
+      // form carries backticks in its text.
+      if (node.getText().includes("`")) {
+        return refuseExpr(ctx, "TSL-E206", node, "tagged template literal")
+      }
+      // `yield*` lowers to yieldStar and is legal only inside generator
+      // bodies owned by a registered block owner (gen.ts); bare yield
+      // refuses with TSL-E252.
+      const yieldView = node as unknown as { asteriskToken?: unknown; expression?: Node }
+      if (yieldView.asteriskToken === undefined || yieldView.expression === undefined) {
+        return refuseExpr(ctx, "TSL-E252", node, "bare `yield` is outside v0 generator blocks")
+      }
+      const arg = lowerExpr(ctx, yieldView.expression)
+      if (isDiagnostic(arg)) return arg
+      const type = typeAt(ctx, node)
+      return { k: "yieldStar", arg, type, span: ctxSpan(ctx, node) }
+    }
     case SyntaxKind.TaggedTemplateExpression:
       return refuseExpr(ctx, "TSL-E206", node, "tagged template literal")
     case SyntaxKind.VoidExpression:
@@ -243,16 +264,33 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
   }
 
+  const calleeText = (callee as unknown as { text?: string }).text ?? ""
+  if (calleeText === "eval") {
+    return refuseExpr(ctx, "TSL-E209", callee, "eval")
+  }
+
+  const origin = resolveOrigin(ctx.checker, ctx.program, callee)
+  const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
+
+  // Block-owner entries (e.g. Effect.gen) take a generator function; the
+  // generator argument lowers through gen.ts BEFORE the general argument
+  // lowering, because a generator node would refuse with E251 there.
+  if (model !== undefined) {
+    const entry = ctx.registry.get(model)
+    if (entry?.status === "block-owner") {
+      const generator = view.arguments[0]
+      if (generator === undefined) {
+        return refuseExpr(ctx, "TSL-E214", node, "block owner without a generator argument")
+      }
+      return lowerGeneratorFunction(ctx, generator, model)
+    }
+  }
+
   const args: TsirExpr[] = []
   for (const arg of view.arguments) {
     const lowered = lowerExpr(ctx, arg)
     if (isDiagnostic(lowered)) return lowered
     args.push(lowered)
-  }
-
-  const calleeText = (callee as unknown as { text?: string }).text ?? ""
-  if (calleeText === "eval") {
-    return refuseExpr(ctx, "TSL-E209", callee, "eval")
   }
 
   if (node.kind === SyntaxKind.NewExpression) {
@@ -271,13 +309,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E205", node, `new ${target ?? "<unresolved>"}`)
   }
 
-  const origin = resolveOrigin(ctx.checker, ctx.program, callee)
   if (origin !== undefined) {
     // eval is a library symbol; it refuses instead of becoming an external.
     if (origin.k === "lib" && origin.name === "eval") {
       return refuseExpr(ctx, "TSL-E209", callee, "eval")
     }
-    const model = ctx.registry.lookup(origin)
     if (model !== undefined) {
       let receiver: TsirExpr | null = null
       if (callee.kind === SyntaxKind.PropertyAccessExpression) {
@@ -300,7 +336,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
 
   // User functions: the callee names a collected declaration or a local.
   if (callee.kind === SyntaxKind.Identifier) {
-    const text = (callee as unknown as { text: string }).text
+    const text = calleeText
     const declId = ctx.declNames.get(text)
     if (declId !== undefined) {
       const type = typeAt(ctx, node)
@@ -573,6 +609,11 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     parameters: readonly { name: Node; type?: Node }[]
     body: Node
+    asteriskToken?: unknown
+  }
+  // Generators lower only as arguments of registered block owners (gen.ts).
+  if (view.asteriskToken !== undefined) {
+    return refuseExpr(ctx, "TSL-E251", node, "generator function outside a registered block owner")
   }
   if (view.body.kind === SyntaxKind.Block) {
     return refuseExpr(ctx, "TSL-E214", node, "block-bodied lambda lowers at statement level (P0-07)")
