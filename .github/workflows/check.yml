@@ -21,9 +21,13 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          # H-8 pins Node to the version in .node-version; CI must match local.
+          node-version-file: .node-version
           cache: pnpm
 
+      # Legacy-only: the Go toolchain and the pinned microsoft/TypeScript clone
+      # below exist just for the tsgoparse bridge. T-P0-15 (legacy bridge on the
+      # TS 7 API) removes both steps.
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27"
