@@ -4,12 +4,12 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Document ID | EL-COMP-006 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-27): The `JsNum` domain, input boundary, operator semantics, model failures, signed-zero policy, and refused operations are established by CCR-EL-101. |
+> | Change History | 1.1 (2026-09-27): CCR-EL-105 — §8 rewritten as the model's justification-and-trust record: the IEEE-domain exactness lemma stated precisely with its representability/correct-rounding proof sketch, the explicit TCB declaration (risk R-15, ASSUMED in every relying report), the scope limits excluding division, remainder, and bitwise rows, the deterministic boundary-grid evidence `.reports/tsl/jsnum/boundary-grid.json` (363 Node rows at ±2^53, ±(2^53−1), ±2^52, 2^52±1), and the two grid-caught model defects kept as regression guards. |
+> | Change History | 1.0 (2026-09-27): CCR-EL-101 — The `JsNum` domain, input boundary, operator semantics, model failures, signed-zero policy, and refused operations are established by CCR-EL-101. |
 
 This document is the normative numeric contract shared by the TypeScript
 front-end, `TsLean`, the translator, SMT analysis, and differential tests. It
@@ -207,20 +207,101 @@ Unsupported exponentiation shapes are modeled as `fail unsupported` rather
 than approximated. This is an admitted operation with an explicit failure, not
 a translation-time refusal.
 
-## 8. Justification and validation obligations
+## 8. Justification and trust
 
-For safe integers `i` and `j` whose exact result is also safe, binary64
-addition, subtraction, and multiplication produce that exact mathematical
-result: every integer of magnitude at most `2^53` is representable, and correct
-rounding preserves an exactly representable result. This is a documented
-engine assumption, not a Lean axiom. EV-17 records that Z3 did not prove the
-general IEEE statement within 90 seconds; Node-derived boundary grids and DRT
-therefore validate the executable model empirically.
+### 8.1 The exactness lemma and its proof sketch
 
-Implementations and reviews MUST include cases at `0`, both source zero signs,
-`±(2^53-1)`, `±2^53`, `2^52±1`, NaN, both infinities, finite fractions,
-negative remainder, negative floor/trunc division, the `10^21` display
-threshold, and 32-bit shift masking. A mismatch between this document and Node
-is a specification defect and requires a new CCR; Node wins for the observable
-JavaScript result, while the deliberate model-failure boundary remains governed
-by ADR-EL-008.
+The executable model claims, for the exact integer arithmetic of §3, that
+binary64 computation agrees with it. The precise statement:
+
+> **Lemma (IEEE domain exactness).** For integers `a`, `b` with
+> `|a|, |b|, |a ∘ b| ≤ 2^53` and `∘ ∈ {+, −, ×}`, `fl(a ∘ b) = a ∘ b`, where
+> `fl` is the binary64 result of the corresponding JavaScript operation.
+
+Proof sketch. (1) *Representability of the operands*: every integer of
+magnitude at most 2^53 fits in 53 significant bits, and binary64 represents
+exactly the integers of magnitude up to 2^53 (IEEE-754-2019 §3.2, 53-bit
+significand with the implicit leading bit), so `a` and `b` are carried into
+the operation without error. (2) *Correct rounding*: IEEE-754-2019 §4.3
+requires every `+`, `−`, `×` to be correctly rounded to the operative
+precision (roundTiesToEven, §4.3.1), i.e. `fl(x ∘ y)` is the representable
+value nearest the exact `x ∘ y`. (3) *Representability of the result*: the
+premise `|a ∘ b| ≤ 2^53` makes the exact mathematical result itself a
+representable value, and the nearest representable value to a representable
+value is itself; therefore `fl(a ∘ b) = a ∘ b`. ∎
+
+The premise is sharp. `2^53 + 1` is not representable (it needs 54
+significant bits), so `9007199254740992 + 1` rounds to `9007199254740992`;
+exceeding `2^53` in the *result* voids the guarantee, and so does operating
+on values that are not integers of this range. JavaScript surfaces nothing
+about the rounding — it silently returns the approximation — so a model that
+claimed exact results outside the premise would be unsound in a way no
+runtime signal could expose.
+
+### 8.2 Why this is a TCB assumption, not a theorem
+
+There is no IEEE-754 formalization in the Lean kernel to state, let alone
+prove, the lemma against; `TsLean.Num` is a model of integers (`JsNum.int`),
+and bridging it to the engine's binary64 would require formalizing binary64
+itself. EV-17 records the alternative attempt: Z3, given the IEEE bit-level
+semantics, did not close the general statement within 90 seconds. The
+honest route (risk R-15, `.plan/RISKS.md`) is to declare the lemma as a
+**trusted computing base (TCB) assumption**: every verification report that
+relies on checked integer arithmetic MUST classify the safe-integer premise
+as an `ASSUMED` input domain (EL-COMP-006 §1; the ASSUMED claim level of the
+report contract), never as proven. The assumption is narrow — it covers only
+`+`, `−`, `×` on integers inside the stated magnitudes — and every place it
+is consumed is a §3 row that fails `unsafeNumber` the moment an operand or
+the result leaves the range.
+
+The division, remainder, floor-division, and bitwise rows are *not* covered
+by this assumption: they either reuse it only through the §3 `+`/`−`/`×`
+rows (remainder of exact integers is exact at every magnitude), fail
+explicitly outside it (`signOfZero`, `nonIntegral`, `unsafeNumber`), or use
+`ToInt32`/`ToUint32` semantics whose wrap is specified, not approximated
+(§6).
+
+### 8.3 Boundary evidence
+
+The premise is validated empirically, not trusted blindly:
+`node scripts/gen-lean-grids.mjs --area num-boundary` regenerates
+`.reports/tsl/jsnum/boundary-grid.json` (deterministic, byte-identical on
+re-run per T-M0-09), which records the real Node results of `+`, `−`, `×`
+over `±2^53`, `±(2^53−1)`, `±2^52`, `2^52±1`, and `0` (363 rows). Each row
+carries the exact mathematical result (computed in BigInt), Node's binary64
+result as an exact decimal, whether they agree, the §3 model classification,
+and a soundness flag. At capture time the generator asserts, and every
+future run re-asserts, the two properties the argument needs:
+
+- all 187 rows whose exact result lies in `[-2^53, 2^53]` are returned
+  exactly by Node (`ieeeDomainNodeExact = ieeeDomainRows`);
+- all 127 rows the model claims (`model: ok`) are returned exactly by Node
+  (`soundRows = total`).
+
+The JSON also records where the model is *deliberately conservative*:
+40 rows have an unsafe operand but a safe result (e.g. `2^53 + (−1)`, exact
+result `2^53−1`); the model fails `unsafeNumber` because §3 requires every
+operand safe, although this particular result is IEEE-exact. That is
+conservatism (refusing to claim), never unsoundness (claiming falsely), and
+it is the same policy ADR-EL-008 fixed for the checked-arithmetic boundary.
+
+The validation grid has already earned its keep: during T-P1-04 it caught
+two real model defects — the `div`/`floorDiv`/`truncDiv` rows for
+`∞ ÷ int` originally dropped the sign rule (`Infinity / -7` must be
+`-Infinity`), and variadic `min`/`max` originally folded operands left to
+right so `Math.min(1.5, NaN)` returned `-Infinity`-adjacent garbage instead
+of `NaN` — both fixed in the Lean model and the generator, with the
+offending rows kept as permanent regression guards. Differential grids,
+the written argument above, and the DRT gate (P4) are the standing
+mitigations for R-15.
+
+### 8.4 Validation obligations
+
+Implementations and reviews MUST include cases at `0`, both source zero
+signs, `±(2^53-1)`, `±2^53`, `2^52±1`, NaN, both infinities, finite
+fractions, negative remainder, negative floor/trunc division, the `10^21`
+display threshold, and 32-bit shift masking. A mismatch between this
+document and Node is a specification defect and requires a new CCR; Node
+wins for the observable JavaScript result, while the deliberate
+model-failure boundary remains governed by ADR-EL-008.
+

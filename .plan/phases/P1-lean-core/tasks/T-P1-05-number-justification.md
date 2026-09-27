@@ -3,7 +3,7 @@ id: T-P1-05
 title: "Number-model justification and boundary evidence (TCB note)"
 phase: P1
 lane: lean
-status: claimed
+status: review
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T05:40:12Z
 size: S
@@ -15,6 +15,7 @@ touches:
   - "spec/README.md"
   - ".reports/tsl/jsnum/**"
   - "scripts/grids/num-boundary.mjs"
+  - "scripts/gen-lean-grids.mjs"
 kpis: []
 adrs: [ADR-EL-008]
 evidence: [EV-17]
@@ -69,3 +70,10 @@ The safe-integer exactness lemma can't be proved in Lean (there's no IEEE kernel
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-27T06:05Z · omp-lean-p1-06 · in-progress → review
+- Did: `spec/components/006-jsnum-semantics.md` §8 rewritten as "Justification and trust" (rev 1.1, CCR-EL-105): the exactness lemma stated precisely (`|a|, |b|, |a∘b| ≤ 2^53 ∧ ∘ ∈ {+,−,×} ⇒ fl(a∘b) = a∘b`), the three-step proof sketch (operand representability, IEEE-754-2019 §4.3 correct rounding, result representability), the sharpness note (`2^53+1` not representable), the explicit TCB declaration (risk R-15; every relying report carries the safe-integer premise as ASSUMED; division/remainder/bitwise rows explicitly out of the assumption's scope), the boundary-evidence section (363 Node rows: 187/187 IEEE-domain rows exact, 127 model-ok rows exact, 40 deliberate-conservatism rows), and the two T-P1-04 grid-caught defects (infinity÷int sign rule; NaN-first min/max) kept as regression-guard evidence; `.reports/tsl/jsnum/boundary-grid.json` (363 rows, canonical sorted-key JSON, Node results with BigInt exact math); `scripts/grids/num-boundary.mjs` (generator: Lean guards + `emitJson()`); `scripts/gen-lean-grids.mjs` gained `--area <slug>` flag parsing and the `emitJson()` write/check contract; `lean/TsLean/Tests/GridNumBoundary.lean` (363 guards) + `lean/TsLean/Tests.lean` import; `spec/README.md` Change History 1.108.
+- Acceptance: `node spec/scripts/check-registries.mjs` → "5 registries OK"; `check-links.mjs` → "118 active links OK"; `check-ccr.mjs` → "103 registered, 103 cited, coverage OK" (all exit 0); `node scripts/gen-lean-grids.mjs --area num-boundary` → regenerates JSON + 363-guard Lean grid, double-run byte-identical (JSON md5 2e47dc6a4bb65d477894d953a44fc575); `pnpm check` → exit 0 (plan lint 147 tasks, fixture types, determinism, grid currency, lake builds green, axiom audit clean, vitest 56 files/293 tests, package typecheck); no `axiom`/`sorry`/`admit`/`native_decide` introduced — the justification is prose and JSON evidence only (pitfall respected).
+- Evidence: commit 9be3d8e on tsl/T-P1-05-number-justification; boundary JSON at `.reports/tsl/jsnum/boundary-grid.json` (counts: total 363, modelOk 127, modelFail 236, ieeeDomainRows 187 = ieeeDomainNodeExact, soundRows 363, conservativeRows 40); EV-17, R-15 (`.plan/RISKS.md`).
+- Open: none.
+- Next: T-P1-EXIT can cite §8 as the R-15 mitigation; the ASSUMED classification feeds the tsl-report/0 claim levels (T-PS-07).

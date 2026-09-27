@@ -10,11 +10,17 @@
 //   node scripts/gen-lean-grids.mjs            # (re)generate all grid areas
 //   node scripts/gen-lean-grids.mjs --check    # verify committed grids are current
 //   node scripts/gen-lean-grids.mjs num        # regenerate one area
+//   node scripts/gen-lean-grids.mjs --area num-boundary   # same, flag form
+//
+// An area module may also export `emitJson()` returning `{ path, content }`;
+// the dispatcher applies the same write/check contract to that side output
+// (e.g. evidence JSON under .reports/tsl/), so --check fails when a committed
+// JSON artifact is stale (T-P1-05).
 //
 // Outputs are deterministic (sorted modules, fixed iteration order, no clock
 // or randomness), so re-running produces byte-identical files (T-M0-09).
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -85,9 +91,18 @@ function existingOrEmpty(filePath) {
 }
 
 async function main() {
-  const args = process.argv.slice(2)
-  const check = args.includes("--check")
-  const requested = new Set(args.filter((arg) => arg !== "--check"))
+  const argv = process.argv.slice(2)
+  const check = argv.includes("--check")
+  const requested = new Set()
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--area") {
+      i += 1
+      if (argv[i] === undefined) throw new Error("gen-lean-grids: --area requires a slug")
+      requested.add(argv[i])
+    } else if (argv[i] !== "--check") {
+      requested.add(argv[i])
+    }
+  }
 
   const modules = await loadAreaModules(requested)
   let dirty = 0
@@ -95,6 +110,20 @@ async function main() {
     const generated = module.generate()
     if (!Array.isArray(generated.guards) || generated.guards.length === 0) {
       throw new Error(`gen-lean-grids: ${slug} produced no guards`)
+    }
+    if (typeof module.emitJson === "function") {
+      const { path: jsonPath, content } = module.emitJson()
+      const current = existingOrEmpty(jsonPath)
+      if (current === content) {
+        console.log(`gen-lean-grids: ${jsonPath} up to date`)
+      } else if (check) {
+        console.error(`gen-lean-grids: ${jsonPath} is out of date; run 'node scripts/gen-lean-grids.mjs --area ${slug}'`)
+        dirty += 1
+      } else {
+        mkdirSync(path.dirname(jsonPath), { recursive: true })
+        writeFileSync(jsonPath, content)
+        console.log(`gen-lean-grids: wrote ${jsonPath}`)
+      }
     }
     const content = renderGrid(slug, generated)
     const outFile = path.join(OUT_DIR, `Grid${pascalCase(slug)}.lean`)
