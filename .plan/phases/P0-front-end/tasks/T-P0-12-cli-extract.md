@@ -3,7 +3,7 @@ id: T-P0-12
 title: "`ts-lean extract` CLI"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T23:35:21Z
 size: S
@@ -65,3 +65,11 @@ It's the first user-visible entry point of the new pipeline, needed by the censu
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T00:00Z · omp-lean-p1-04 · in-progress → review
+- Did: `packages/cli/src/main.ts` — dispatcher that discovers `commands/<name>.ts` at runtime (readdirSync + dynamic import), prints top-level help with the command list, exit 2 on unknown command (review B4: new subcommands add a file, no shared-code edits). `packages/cli/src/commands/extract.ts` — `ts-lean extract --project <tsconfig> [--out dir] [--json]` with `--help` documenting the exit-code contract (0 all extracted / 1 some refused / 2 project refused); dependency-free arg parsing; passes a repoRoot-relative tsconfig path to `extractProgram` (front stores the raw path in `project.tsconfig`, which the TSIR RelPath schema requires to be relative); prints located diagnostics `file:line:col: TSL-E### …` from `program.diagnostics`, or JSON with `--json`; writes TSIR via `writeProgram`; stable summary line `extract: <n> declarations, <x> extracted, <r> refused, <e> error diagnostics`. `packages/cli/src/node-cli.d.ts` — ambient Node stubs (fs/url/os/child_process/process/ImportMeta.dirname) following the workspace's tiny-stub pattern, avoiding names other packages' `@ts-expect-error` directives rely on staying undeclared (`existsSync`, `node:path.relative`). `packages/cli/test/extract.test.ts` — 4 child-process tests (help/missing-project/extract-exit-0/refused-exit-1) on temp projects. Root `package.json` script `ts-lean`. `packages/front/package.json` — one subpath export `./write.ts` so the CLI can reach `writeProgram`.
+- Acceptance: `pnpm ts-lean extract --project /tmp/t012/tsconfig.json --out /tmp/t012/tsir` → exit 0, wrote `index.tsir.json` + `program.tsir.json`, summary line printed; refused fixture (`class C { constructor(public x: number) {} }`) → exit 1, 2× TSL-E121 diagnostics located `index.ts:1:18`; `pnpm vitest run packages/cli/test/extract.test.ts` → 4 passed; `pnpm check` → exit 0 (72 files / 489 tests, all Lean + axiom gates green); `node scripts/check-plan.mjs` → exit 0.
+- Evidence: branch `tsl/T-P0-12-extract-cli`; commits `d296dd0` (start) + HEAD (implementation).
+- Deviations: `packages/front/package.json` +1 subpath export (`./write.ts`) — outside `touches`, but the smallest possible seam: front's `index.ts` exports `extractProgram` but not `writeProgram`, and editing front's `index.ts` would collide with T-P0-04's in-flight work. No CCR: additive package.json export, no normative change.
+- Open: none. T-P0-13 / T-P0-14 / T-P0-16 unblocked.
+- Next: census/corpus/BDD tasks can shell out to `pnpm ts-lean extract` and assert on the summary line and exit codes.

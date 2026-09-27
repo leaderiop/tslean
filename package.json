@@ -7,7 +7,8 @@
   "scripts": {
     "check": "node scripts/run-check.mjs",
     "test": "vitest run",
-    "typecheck:packages": "tsc -p packages/tsconfig.json"
+    "typecheck:packages": "tsc -p packages/tsconfig.json",
+    "ts-lean": "node --experimental-strip-types packages/cli/src/main.ts"
   },
   "devDependencies": {
     "@effect-cucumber/gherkin": "^0.10.1",
