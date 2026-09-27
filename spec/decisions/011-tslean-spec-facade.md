@@ -1,8 +1,8 @@
 # ADR-EL-011: Proofs reach verification-condition generation only through the `TsLean.Spec` facade
-> **Status:** Proposed
+> **Status:** Accepted
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-12 and EV-21](../../.research/evidence/EVIDENCE-LOG.md#ev-12-lean-verification-api-churn-stddo--stdwp), with the proved loop probe in [EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-22-end-to-end-loop-proof-in-the-planned-carrier-lean-4340-no-sorry)
-> **Change:** CCR-EL-094
+> **Change:** CCR-EL-094, CCR-EL-117
 
 ## Context
 

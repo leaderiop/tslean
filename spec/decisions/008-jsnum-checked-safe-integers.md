@@ -1,8 +1,8 @@
 # ADR-EL-008: JS numbers are `JsNum = int | frac | nan | posInf | negInf` with checked safe-integer arithmetic; −0 folds into 0 and sign-observing operations are refused
-> **Status:** Proposed
+> **Status:** Accepted
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-04 and EV-17](../../.research/evidence/EVIDENCE-LOG.md#ev-04-number--nat-divergence-demonstrated-on-a-shipped-fixture), with carrier feasibility from [EV-07/EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
-> **Change:** CCR-EL-094
+> **Change:** CCR-EL-094, CCR-EL-117
 
 ## Context
 

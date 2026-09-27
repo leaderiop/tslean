@@ -1,8 +1,8 @@
 # ADR-EL-009: JS strings are sequences of UTF-16 code units
-> **Status:** Proposed
+> **Status:** Accepted
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-11](../../.research/evidence/EVIDENCE-LOG.md#ev-11-string-sort-order-diverges-emitter-bug-at-head)
-> **Change:** CCR-EL-094
+> **Change:** CCR-EL-094, CCR-EL-117
 
 ## Context
 

@@ -1,8 +1,8 @@
 # ADR-EL-007: Translated code lives in `JsResult ε α := ExceptT (JsFault ε) Option α`; recursion and general loops use `partial_fixpoint`
-> **Status:** Proposed
+> **Status:** Accepted
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-07, EV-21 and EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
-> **Change:** CCR-EL-094
+> **Change:** CCR-EL-094, CCR-EL-117
 
 ## Context
 
