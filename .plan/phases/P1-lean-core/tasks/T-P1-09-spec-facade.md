@@ -3,9 +3,9 @@ id: T-P1-09
 title: "`TsLean.Spec` VC facade and example proofs"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T06:35:44Z
 size: M
 priority: normal
 depends_on: [T-P1-07]
