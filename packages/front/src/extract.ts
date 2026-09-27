@@ -1,6 +1,88 @@
 /** Public extraction entry: a tsconfig path in, a validated TSIR program out.
  *
- * This is the module-level extractor (T-P0-08). The per-declaration census
- * outcomes ride alongside the program so TSL-C1-style counts and refusal
- * codes stay observable without re-parsing the diagnostics. */
-export { extractProgram, type DeclarationOutcome, type ExtractResult } from "./lower/module.ts"
+ * The per-declaration census outcomes ride alongside the program so
+ * TSL-C1-style counts and refusal codes stay observable. The effect
+ * summaries are refined to a call-graph fixpoint and every trust point
+ * (`@ts-ignore`/`@ts-expect-error` comments, `any` values, number inputs,
+ * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
+import { writeFileSync } from "node:fs"
+import type { DiagnosticCode } from "./diagnostics.ts"
+import type { Assumption, TsirProgram } from "@ts-lean/tsir"
+import type { LoadedProject } from "./project.ts"
+import { extractProgram as extractProgramInternal } from "./lower/module.ts"
+import { refineThrowEffects } from "./effects.ts"
+import { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+
+export { refineThrowEffects } from "./effects.ts"
+export { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+export type { ExtractOptions } from "./lower/module.ts"
+
+export interface NumberInputPolicy {
+  /** perFunction (default): one `numberInput` assumption per function that
+   * has a `number` parameter. off: no number-input assumptions. */
+  readonly mode: "perFunction" | "off"
+}
+
+export interface DeclarationOutcome {
+  readonly decl: string
+  readonly status: "extracted" | "refused" | "reexport" | "typeOnly"
+  readonly codes: readonly DiagnosticCode[]
+}
+
+export interface ExtractResult {
+  readonly program: TsirProgram
+  readonly outcomes: readonly DeclarationOutcome[]
+}
+
+export interface FrontExtractOptions {
+  readonly repoRoot: string
+  readonly numberInputs?: NumberInputPolicy
+}
+
+export async function extractProgram(
+  tsconfigPath: string,
+  options: FrontExtractOptions,
+): Promise<ExtractResult> {
+  const policy = options.numberInputs ?? { mode: "perFunction" as const }
+  return extractProgramInternal(tsconfigPath, {
+    repoRoot: options.repoRoot,
+    annotate: (program, project) => {
+      refineThrowEffects(program)
+      annotateTrust(program, project, options.repoRoot, policy)
+    },
+  })
+}
+
+/** Attach trust assumptions per module: ts-ignore comment scans, `any`-typed
+ * values, and the number-input policy for functions with `number` params. */
+function annotateTrust(
+  program: TsirProgram,
+  project: LoadedProject,
+  repoRoot: string,
+  policy: NumberInputPolicy,
+): void {
+  const filesByPath = new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file]))
+  for (const module of program.modules) {
+    const file = filesByPath.get(module.path)
+    if (file === undefined) continue
+    const trust: Assumption[] = [
+      ...scanTsIgnoreComments(file, project.checker, repoRoot),
+      ...scanAnyTypedValues(file, project.checker, repoRoot),
+    ]
+    for (const fn of module.functions) {
+      const numberInput = numberInputAssumption(
+        fn.name,
+        fn.params.map((p) => p.type),
+        fn.span,
+        policy,
+      )
+      if (numberInput !== null) trust.push(numberInput)
+    }
+    ;(module.assumptions as unknown as Assumption[]).push(...trust)
+  }
+}
+
+function relPathOf(repoRoot: string, fileName: string): string {
+  const root = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
+  return fileName.startsWith(root) ? fileName.slice(root.length) : fileName
+}

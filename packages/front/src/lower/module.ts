@@ -48,7 +48,7 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 }
 
 
-import { lowerFunctionBody } from "./stmt.ts"
+import { lowerFunctionBody, lowerStmtList } from "./stmt.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
  * per declaration: a declaration either lowers fully or is omitted from the
@@ -72,16 +72,26 @@ const TYPESCRIPT_VERSION = "7.0.2"
  * callees become externals, and interfaces/type aliases become type
  * declarations. Modules are sorted by path and functions by name within a
  * module. */
+export interface ExtractOptions {
+  /** Repository root (absolute). */
+  readonly repoRoot: string
+  /** Pre-hash hook (T-P0-10): refines effect summaries and appends trust
+   * assumptions to the built program before the content hash is computed. */
+  readonly annotate?: (program: TsirProgram, project: LoadedProject) => void
+}
+
 export async function extractProgram(
   tsconfigPath: string,
-  options?: { repoRoot?: string },
+  options?: ExtractOptions,
 ): Promise<ExtractResult> {
   const registry = await libraryRegistry
   const repoRoot = options?.repoRoot
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
-  return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) =>
-    buildProgram(project, registry, tsconfigPath, repoRoot),
-  )
+  return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
+    const result = buildProgram(project, registry, tsconfigPath, repoRoot)
+    options?.annotate?.(result.program, project)
+    return { program: withContentHash(result.program), outcomes: result.outcomes }
+  })
 }
 
 function identifierText(node: Node): string | undefined {
@@ -96,7 +106,7 @@ interface LoweredFunction {
 
 // --- program assembly -------------------------------------------------------
 
-function buildProgram(
+export function buildProgram(
   project: LoadedProject,
   registry: LibraryRegistry,
   tsconfigPath: string,
@@ -619,7 +629,14 @@ function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
   const seen = new Set<string>()
   const walk = (current: Node): void => {
     if (current.kind === SyntaxKind.CallExpression || current.kind === SyntaxKind.NewExpression) {
-      const origin = resolveOrigin(ctx.checker, ctx.program, current)
+      // The ORIGIN lives on the callee (lowerCall resolves it there); the
+      // call node itself has none.
+      const [calleeNode, firstArgument] = childNodes(current)
+      if (calleeNode === undefined) {
+        current.forEachChild((child) => walk(child))
+        return
+      }
+      const origin = resolveOrigin(ctx.checker, ctx.program, calleeNode)
       if (origin !== undefined && (origin.k === "package" || origin.k === "lib") && ctx.registry.lookup(origin) === undefined) {
         const name = origin.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : origin.name
         const id: ExternalId = `x:${name}` as ExternalId
@@ -629,8 +646,8 @@ function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
           const params: TsirType[] = []
           if (signature !== undefined) {
             for (const parameter of signature.getParameters()) {
-              const declaration = parameter.declarations?.[0]
-              if (declaration !== undefined) {
+              const declaration = parameter.declarations?.[0] as unknown as { getText?: unknown } | undefined
+              if (declaration !== undefined && typeof declaration.getText === "function") {
                 const paramType = typeAt(ctx, declaration as unknown as Node)
                 // An external's unresolvable parameter type stays OPAQUE —
                 // that is exactly what the opaque variant exists for.
