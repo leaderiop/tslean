@@ -3,9 +3,9 @@ id: T-PS-02
 title: "`//@ requires` / `//@ ensures` annotations → TSIR specs"
 phase: PS
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T21:55Z
 size: M
 priority: normal
 depends_on: [T-P0-06, T-P0-08]
@@ -20,6 +20,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-125
 ---
 
 # T-PS-02 — `//@ requires` / `//@ ensures` annotations → TSIR specs
