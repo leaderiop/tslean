@@ -3,9 +3,9 @@ id: T-P6-01
 title: "Select and vendor the generality corpus"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T09:52:25Z
 size: M
 priority: normal
 depends_on: [T-M0-03]
