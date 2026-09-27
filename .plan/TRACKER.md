@@ -6,13 +6,13 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 91 |
+| `todo` | 90 |
 | `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 56 |
+| `done` | 57 |
 | `dropped` | 0 |
 | **total** | **150** |
 
@@ -59,7 +59,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-07](phases/P0-front-end/tasks/T-P0-07-lower-statements.md) | Lowering: statements and control flow | front | L | ★ | T-P0-06 |  | `done` | omp-proc-m0-06 |
 | [T-P0-08](phases/P0-front-end/tasks/T-P0-08-lower-functions-modules.md) | Lowering: functions, modules, constants and externals | front | M | ★ | T-P0-07 |  | `done` | omp-proc-m0-06 |
 | [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `done` | omp-lean-p1-06 |
-| [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `claimed` | omp-proc-m0-06 |
+| [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `done` | omp-proc-m0-06 |
 | [T-P0-11](phases/P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md) | TSIR serializer, content hash and determinism gate | front | S | ★ | T-P0-08, T-M0-09 |  | `done` | omp-lean-p1-04 |
 | [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `todo` | — |
 | [T-P0-13](phases/P0-front-end/tasks/T-P0-13-census-v2.md) | Census v2 and front-end benchmarks | front | M |  | T-P0-12, T-P0-19 |  | `todo` | — |
@@ -103,7 +103,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-04](phases/P2-translator/tasks/T-P2-04-emit-expressions.md) | Expression emission | translate | L | ★ | T-P2-03, T-P1-07 |  | `todo` | — |
 | [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `todo` | — |
 | [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `todo` | — |
-| [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `todo` | — |
+| [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `claimed` | omp-lean-p1-06 |
 | [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
 | [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `todo` | — |
 | [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |

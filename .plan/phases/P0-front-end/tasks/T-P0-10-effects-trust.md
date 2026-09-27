@@ -3,7 +3,7 @@ id: T-P0-10
 title: "Effect summary and trust annotator"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T18:15:25Z
 size: M
