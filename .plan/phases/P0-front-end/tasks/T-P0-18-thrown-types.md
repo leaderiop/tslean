@@ -18,7 +18,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
-ccr: CCR-EL-125
+ccr: CCR-EL-126
 ---
 
 # T-P0-18 — Thrown-type unions, catch policy and built-in throws
