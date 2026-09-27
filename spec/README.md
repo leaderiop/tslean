@@ -7,10 +7,9 @@
 > | Document ID    | EL-00 |
 > | Revision       | 1.1 |
 > | Effective Date | 2026-09-27 |
-> | Status         | Effective |
-> | Revision       | 1.109 |
-> | Revision       | 1.110 |
+> | Revision       | 1.111 |
 > | Classification | Functional Specification — Master Index |
+> | Change History | 1.111 (2026-09-27): CCR-EL-107 — EL-PROC-02 revision 1.87 records the Lean canary and upgrade policy: `scripts/lean-canary.sh` builds `TsLean` and `TsLean.Examples` on a candidate toolchain inside a temp copy with its own `lean-toolchain` (the repository pin is never modified), reporting pass/fail with a deprecation-warning count and `skipped (offline)` when the install cannot be fetched; the verification pin stays at Lean 4.34.0 per H-7 and moves once, when a release ships `Std.WP`, through the `TsLean.Spec` facade migration. |
 > | Change History | 1.110 (2026-09-27): CCR-EL-106 — EL-COMP-015 establishes the normative `Map`/`Set`/`Math`/exact-record `Object` model: the `JsKey` SameValueZero key vocabulary, insertion-ordered functional updates with the first-position overwrite and delete-then-set reordering, the `Math` namespace as the EL-COMP-006 rows under JavaScript names with the exact `abs`-on-frac boundary, and the declaration-order exact-record `Object` surface. |
 > | Change History | 1.109 (2026-09-27): CCR-EL-105 — EL-COMP-006 revision 1.1 writes out the number model's justification-and-trust record: the IEEE-domain exactness lemma (`|a|, |b|, |a∘b| ≤ 2^53` ⇒ `fl(a∘b) = a∘b`) with its representability and correct-rounding proof sketch, the declared TCB assumption (risk R-15, carried as ASSUMED in every relying report), scope limits excluding division and bitwise rows, the deterministic 363-row boundary-grid evidence at ±2^53, ±(2^53−1), ±2^52 and 2^52±1, and the grid-caught model defects preserved as regression guards. |
 > | Change History | 1.108 (2026-09-27): CCR-EL-104 — EL-COMP-014 establishes the normative `TsLean.Array` model: the dense `List α` boundary, ToIntegerOrInfinity index/`at`/`slice` rules, SameValueZero versus strict search, monadic callback operations with `partial_fixpoint` monotonicity obligations, lazy default-sort display, comparator sign and inconsistency refusals, and the built-in TypeError vocabulary. |

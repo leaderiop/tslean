@@ -3,7 +3,7 @@ id: T-P1-11
 title: "Lean canary and toolchain upgrade policy"
 phase: P1
 lane: lean
-status: claimed
+status: review
 owner: omp-lean-p1-07
 claimed_at: 2026-09-27T04:30:14Z
 size: S
@@ -64,3 +64,11 @@ R-1: Lean's VC API is moving right now (`Std.WP`). A canary tells us early what 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-27T04:52Z · omp-lean-p1-07 · in-progress → review
+- Did: `scripts/lean-canary.sh` — copies `lean/` + `lakefile.toml` into a temp dir, writes the candidate toolchain into that copy's own `lean-toolchain` (the repository pin is never read or modified — instruction 1), installs the candidate via `elan toolchain install` (reporting `skipped (offline)` and exiting 0 when it cannot be fetched and is not already installed), builds `TsLean` and `TsLean.Examples` through the elan shim, and prints a summary: `canary: toolchain …`, `canary: build pass|fail`, `canary: deprecation warnings N`; on failure it tails the build log and exits 1. DoD note added after the Toolchain-pins paragraph of EL-PROC-02 (revision 1.87): the H-7 policy — the verification pin stays at Lean 4.34.0 and moves once, when a release ships `Std.WP`, through the `TsLean.Spec` facade migration whose migration note in `lean/TsLean/Spec.lean` is the docking point; a canary result is evidence for that single upgrade, not a merge gate. spec/README.md Change History 1.111 (CCR-EL-107).
+- Acceptance: `sh scripts/lean-canary.sh leanprover/lean4:v4.34.1` → `canary: toolchain leanprover/lean4:v4.34.1`, `canary: build pass`, `canary: deprecation warnings 0`, exit 0; repo `lean-toolchain` unchanged (4.34.0) and working tree clean after the run; `pnpm check` on the branch → exit 0 (PNPM-CHECK-EXIT:0, 8 check-steps); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → all exit 0 (CCR-EL-107 registered + cited in EL-PROC-02 1.87); `git diff --stat main...HEAD` confined to the touches list + this task file.
+- Evidence: branch commit a5b746c; worktree ../tsl-T-P1-11.
+- Deviations: none. (The canary's `skipped (offline)` path is code-reviewed but not exercised here — v4.34.1 was already installed locally; the guard is an install-failure branch with an `elan toolchain list` fallback.)
+- Open: none.
+- Next: T-P4-08 schedules the canary (nightly, H-10); the Std.WP release triggers the single facade-migration upgrade per the new DoD policy.

@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.86 |
+> | Revision       | 1.87 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.87 (2026-09-27): CCR-EL-107 -- The Lean canary and upgrade policy enters the DoD: `scripts/lean-canary.sh` builds `TsLean` and `TsLean.Examples` on a candidate toolchain inside a temp copy with its own `lean-toolchain` (the repository pin is never modified), reporting pass/fail with a deprecation-warning count and `skipped (offline)` when the install cannot be fetched; the verification pin stays at Lean 4.34.0 per H-7 and moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration.
 > | Change History | 1.86 (2026-09-26): CCR-EL-099 -- The merge gate runs every legacy fixture through extraction and Lean emission twice in separate processes, compares both outputs byte-for-byte, and reports the first differing byte. The qadi census joins the same gate when a checkout is available; its tracked default output remains unchanged, while `--out` and `SOURCE_DATE_EPOCH` support isolated reproducible runs. |
 > | Change History | 1.85 (2026-09-26): CCR-EL-098 -- Fixture type validity becomes a fail-fast merge gate. The pristine TypeScript 7 compiler checks every `fixtures/apps` source under strict NodeNext settings; only the shrinking, exact file/code baseline may remain, and both new errors and stale allowances fail. |
 > | Change History | 1.84 (2026-09-26): CCR-EL-093 -- Toolchain verification pins TypeScript exactly to 7.0.2, Node to 22.22.0, and Lean to 4.34.0. The verification path uses the pristine TypeScript package binary; the `@effect/tsgo` patch is excluded and its Effect diagnostics remain an optional, separate lint. |
@@ -45,6 +46,8 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 
 **Toolchain pins (CCR-EL-093).** Verification uses the exact `typescript@7.0.2` package and lockfile specifier; `node_modules/.bin/tsc --version` must report the pristine `Version 7.0.2`. The `@effect/tsgo` patch is excluded from this path so the verified checker equals the lockfile package. Effect LSP diagnostics may run as a separate optional lint, but never replace the pristine checker. Local and CI execution are pinned to Node `22.22.0` through `.node-version` (CI adopts it in T-M0-14). Lean remains pinned by `lean-toolchain` to `4.34.0`: EV-21 established the required `mvcgen` path there, while `Std.WP` is not yet released on this pin; H-7 defers a single upgrade until the release that ships it.
+
+**Lean canary and upgrade policy (CCR-EL-107).** The verification pin stays at Lean `4.34.0` (H-7, resolved 2026-09-26): the toolchain moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration (the migration note in `lean/TsLean/Spec.lean` is the docking point), never piecemeal. Candidate toolchains are evaluated off the verification path by `sh scripts/lean-canary.sh [toolchain]` (default: the latest release elan offers): the script copies `lean/` and `lakefile.toml` into a temp directory, writes the candidate into that copy's own `lean-toolchain` -- the repository pin is never read or modified -- builds `TsLean` and `TsLean.Examples`, and reports pass/fail with a deprecation-warning count; when the candidate cannot be installed it reports `skipped (offline)` and exits 0. A canary result is evidence for the single future upgrade, not a merge gate; the verification pin changes only through that migration, and its landing updates this policy.
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 
