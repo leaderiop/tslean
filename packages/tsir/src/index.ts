@@ -1,4 +1,5 @@
 export * from "./canonical.ts"
 export * from "./schema.ts"
+export * from "./value.ts"
 
 export const VERSION = "0.0.0" as const
