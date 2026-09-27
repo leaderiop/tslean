@@ -3,7 +3,7 @@ id: T-P1-08
 title: "Map, Set, Math and Object built-ins"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-07
 claimed_at: 2026-09-27T03:44:25Z
 size: M
