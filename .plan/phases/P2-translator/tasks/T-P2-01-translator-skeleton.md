@@ -3,7 +3,7 @@ id: T-P2-01
 title: "Translator skeleton: IR loader and the LeanDoc AST + printer"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T19:04:12Z
 size: M
