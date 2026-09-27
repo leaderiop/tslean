@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 109 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 36 |
+| `done` | 37 |
 | `dropped` | 0 |
 | **total** | **148** |
 
@@ -39,7 +39,7 @@ Sizes: S = 42, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-12](phases/M0-stabilize/tasks/T-M0-12-plan-lint.md) | Plan lint and tracker generator | process | M |  | T-M0-01, T-M0-13 |  | `done` | — |
 | [T-M0-13](phases/M0-stabilize/tasks/T-M0-13-check-steps.md) | Modular check runner: auto-discovered check steps | process | M | ★ | T-M0-01 |  | `done` | — |
 | [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `done` | omp-proc-m0-14 |
-| [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `claimed` | omp-lean-p1-04 |
+| [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `done` | omp-lean-p1-04 |
 | [T-M0-16](phases/M0-stabilize/tasks/T-M0-16-planned-gates.md) | Re-trigger the DoD planned gates for the new packages | process | S |  | T-M0-13 |  | `todo` | — |
 | [T-M0-17](phases/M0-stabilize/tasks/T-M0-17-ccr-reservation-ordering.md) | Fix check-plan CCR ordering check for pending reservations on active tasks | process | S |  | — |  | `done` | omp-reviewer |
 | [T-M0-18](phases/M0-stabilize/tasks/T-M0-18-untrack-lake-artifacts.md) | Untrack stale .lake/build EffectLean artifacts | legacy | S |  | T-M0-07 |  | `done` | omp-proc-m0-06 |

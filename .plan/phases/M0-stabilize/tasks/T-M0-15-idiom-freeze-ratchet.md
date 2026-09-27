@@ -3,7 +3,7 @@ id: T-M0-15
 title: "Idiom-freeze ratchet (evidence for ADR-EL-001)"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T06:20:43Z
 size: S
