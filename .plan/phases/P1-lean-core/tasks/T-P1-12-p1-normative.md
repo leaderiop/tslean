@@ -3,9 +3,9 @@ id: T-P1-12
 title: "Normative layer for P1 ADRs"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-07
+claimed_at: 2026-09-27T04:37:10Z
 size: S
 priority: normal
 depends_on: [T-P1-06, T-P1-08, T-P1-09]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-007, ADR-EL-008, ADR-EL-009, ADR-EL-011]
 evidence: []
+ccr: CCR-EL-108
 ---
 
 # T-P1-12 — Normative layer for P1 ADRs
