@@ -3,7 +3,7 @@ id: T-P2-02
 title: "Name mangling and generated file layout"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T21:58:06Z
 size: S
