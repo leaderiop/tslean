@@ -3,9 +3,9 @@ id: T-P0-08
 title: "Lowering: functions, modules, constants and externals"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T17:06:37Z
 size: M
 priority: critical-path
 depends_on: [T-P0-07]
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-C1]
 adrs: [ADR-EL-004]
 evidence: []
+ccr: CCR-EL-121
 ---
 
 # T-P0-08 — Lowering: functions, modules, constants and externals
