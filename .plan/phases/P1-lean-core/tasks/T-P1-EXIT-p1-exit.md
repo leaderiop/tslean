@@ -3,9 +3,9 @@ id: T-P1-EXIT
 title: "P1 exit: gates, report, ADRs Accepted"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T07:24Z
 size: S
 priority: normal
 depends_on: [T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-S5, TSL-S7, TSL-E4]
 adrs: [ADR-EL-007, ADR-EL-008, ADR-EL-009, ADR-EL-011]
 evidence: []
+ccr: CCR-EL-117
 ---
 
 # T-P1-EXIT — P1 exit: gates, report, ADRs Accepted
