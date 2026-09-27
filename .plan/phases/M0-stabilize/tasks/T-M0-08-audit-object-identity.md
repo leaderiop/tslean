@@ -3,9 +3,9 @@ id: T-M0-08
 title: "Audit `===` on object-typed operands in the legacy subset"
 phase: M0
 lane: legacy
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T06:02:54Z
 size: M
 priority: normal
 depends_on: [T-M0-01, T-M0-07]
@@ -22,6 +22,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
+ccr: CCR-EL-112
 ---
 
 # T-M0-08 — Audit `===` on object-typed operands in the legacy subset
