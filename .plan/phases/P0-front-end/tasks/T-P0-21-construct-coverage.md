@@ -3,7 +3,7 @@ id: T-P0-21
 title: "Construct-coverage table (TSL-C4)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T21:25Z
 size: M

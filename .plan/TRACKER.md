@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 92 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 54 |
+| `done` | 55 |
 | `dropped` | 0 |
 | **total** | **150** |
 
@@ -70,7 +70,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-18](phases/P0-front-end/tasks/T-P0-18-thrown-types.md) | Thrown-type unions, catch policy and built-in throws | front | M |  | T-P0-07, T-P0-10 |  | `todo` | — |
 | [T-P0-19](phases/P0-front-end/tasks/T-P0-19-monomorphization.md) | Generic monomorphization | front | M |  | T-P0-08, T-P0-18 |  | `todo` | — |
 | [T-P0-20](phases/P0-front-end/tasks/T-P0-20-assumption-lint.md) | Assumption-completeness lint (TSL-S4) | front | S |  | T-P0-10 |  | `todo` | — |
-| [T-P0-21](phases/P0-front-end/tasks/T-P0-21-construct-coverage.md) | Construct-coverage table (TSL-C4) | front | M |  | T-P0-08 |  | `claimed` | omp-lean-p1-06 |
+| [T-P0-21](phases/P0-front-end/tasks/T-P0-21-construct-coverage.md) | Construct-coverage table (TSL-C4) | front | M |  | T-P0-08 |  | `done` | omp-lean-p1-06 |
 | [T-P0-22](phases/P0-front-end/tasks/T-P0-22-p0-normative.md) | Normative layer for P0 ADRs (behaviours, invariants, traceability) | front | M |  | T-P0-14, T-P0-16 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `todo` | — |
 
