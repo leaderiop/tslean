@@ -3,9 +3,9 @@ id: T-P0-11
 title: "TSIR serializer, content hash and determinism gate"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T18:13:37Z
 size: S
 priority: critical-path
 depends_on: [T-P0-08, T-M0-09]

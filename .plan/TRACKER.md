@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 99 |
-| `claimed` | 0 |
+| `todo` | 97 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -58,9 +58,9 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-06](phases/P0-front-end/tasks/T-P0-06-lower-expressions.md) | Lowering: expressions | front | L | ★ | T-P0-05 |  | `done` | omp-lean-p1-06 |
 | [T-P0-07](phases/P0-front-end/tasks/T-P0-07-lower-statements.md) | Lowering: statements and control flow | front | L | ★ | T-P0-06 |  | `done` | omp-proc-m0-06 |
 | [T-P0-08](phases/P0-front-end/tasks/T-P0-08-lower-functions-modules.md) | Lowering: functions, modules, constants and externals | front | M | ★ | T-P0-07 |  | `done` | omp-proc-m0-06 |
-| [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `todo` | — |
+| [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `claimed` | omp-lean-p1-06 |
 | [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `todo` | — |
-| [T-P0-11](phases/P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md) | TSIR serializer, content hash and determinism gate | front | S | ★ | T-P0-08, T-M0-09 |  | `todo` | — |
+| [T-P0-11](phases/P0-front-end/tasks/T-P0-11-tsir-serialize-determinism.md) | TSIR serializer, content hash and determinism gate | front | S | ★ | T-P0-08, T-M0-09 |  | `claimed` | omp-lean-p1-04 |
 | [T-P0-12](phases/P0-front-end/tasks/T-P0-12-cli-extract.md) | `ts-lean extract` CLI | front | S |  | T-P0-11, T-P0-10 |  | `todo` | — |
 | [T-P0-13](phases/P0-front-end/tasks/T-P0-13-census-v2.md) | Census v2 and front-end benchmarks | front | M |  | T-P0-12, T-P0-19 |  | `todo` | — |
 | [T-P0-14](phases/P0-front-end/tasks/T-P0-14-corpus-parity.md) | Corpus TSIR goldens and the parity report | front | M |  | T-P0-12, T-P0-09, T-P0-19 |  | `todo` | — |
