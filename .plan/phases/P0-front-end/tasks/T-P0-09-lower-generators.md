@@ -3,7 +3,7 @@ id: T-P0-09
 title: "Lowering: generator blocks and registered library blocks"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T18:12Z
 size: M
