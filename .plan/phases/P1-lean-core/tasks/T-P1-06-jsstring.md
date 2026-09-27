@@ -3,7 +3,7 @@ id: T-P1-06
 title: "JsString (UTF-16) implementation, spec and grids"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T01:57:06Z
 size: L
