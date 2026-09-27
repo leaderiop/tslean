@@ -3,7 +3,7 @@ id: T-P1-10
 title: "Reasoning about `partial_fixpoint` loops (termination and correctness)"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T08:05:31Z
 size: L
