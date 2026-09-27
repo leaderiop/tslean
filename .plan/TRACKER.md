@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 101 |
-| `claimed` | 0 |
+| `todo` | 100 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -56,7 +56,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-04](phases/P0-front-end/tasks/T-P0-04-origin-registry.md) | Declaration-origin resolver and library model registry | front | M | ★ | T-P0-03 |  | `done` | omp-lean-p1-04 |
 | [T-P0-05](phases/P0-front-end/tasks/T-P0-05-type-mapper.md) | Type mapper: checker types → TsirType | front | L | ★ | T-P0-04 |  | `done` | omp-lean-p1-06 |
 | [T-P0-06](phases/P0-front-end/tasks/T-P0-06-lower-expressions.md) | Lowering: expressions | front | L | ★ | T-P0-05 |  | `done` | omp-lean-p1-06 |
-| [T-P0-07](phases/P0-front-end/tasks/T-P0-07-lower-statements.md) | Lowering: statements and control flow | front | L | ★ | T-P0-06 |  | `todo` | — |
+| [T-P0-07](phases/P0-front-end/tasks/T-P0-07-lower-statements.md) | Lowering: statements and control flow | front | L | ★ | T-P0-06 |  | `claimed` | omp-proc-m0-06 |
 | [T-P0-08](phases/P0-front-end/tasks/T-P0-08-lower-functions-modules.md) | Lowering: functions, modules, constants and externals | front | M | ★ | T-P0-07 |  | `todo` | — |
 | [T-P0-09](phases/P0-front-end/tasks/T-P0-09-lower-generators.md) | Lowering: generator blocks and registered library blocks | front | M |  | T-P0-08 |  | `todo` | — |
 | [T-P0-10](phases/P0-front-end/tasks/T-P0-10-effects-trust.md) | Effect summary and trust annotator | front | M |  | T-P0-08 |  | `todo` | — |

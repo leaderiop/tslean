@@ -3,9 +3,9 @@ id: T-P0-07
 title: "Lowering: statements and control flow"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T16:07:24Z
 size: L
 priority: critical-path
 depends_on: [T-P0-06]
@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-C1, TSL-M2]
 adrs: [ADR-EL-010, ADR-EL-001]
 evidence: [EV-02, EV-03]
+ccr: CCR-EL-120
 ---
 
 # T-P0-07 — Lowering: statements and control flow
