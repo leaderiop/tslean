@@ -3,7 +3,7 @@ id: T-P0-06
 title: "Lowering: expressions"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T15:00Z
 size: L
