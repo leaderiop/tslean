@@ -3,7 +3,7 @@ id: T-P1-12
 title: "Normative layer for P1 ADRs"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-07
 claimed_at: 2026-09-27T04:37:10Z
 size: S
