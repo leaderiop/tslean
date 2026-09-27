@@ -23,3 +23,6 @@ entries:
   - id: "EL-COMP-008"
     file: "008-tsl-diagnostics.md"
     title: "TSL diagnostic registry"
+  - id: "EL-COMP-012"
+    file: "012-jsstring-semantics.md"
+    title: "JsString normative semantics"

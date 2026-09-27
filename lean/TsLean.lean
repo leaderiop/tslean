@@ -1,5 +1,6 @@
 import TsLean.Result
 import TsLean.Num
+import TsLean.String
 
 /-!
 The root module for the TsLean foundational library.

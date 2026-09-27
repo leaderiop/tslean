@@ -1,5 +1,6 @@
 import TsLean.Tests.Result
 import TsLean.Tests.GridNum
+import TsLean.Tests.GridString
 
 /-!
 Import-only aggregator for TsLean test modules.
