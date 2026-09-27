@@ -3,9 +3,9 @@ id: T-P0-21
 title: "Construct-coverage table (TSL-C4)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T21:25Z
 size: M
 priority: normal
 depends_on: [T-P0-08]
@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-C4]
 adrs: [ADR-EL-001]
 evidence: []
+ccr: CCR-EL-124
 ---
 
 # T-P0-21 — Construct-coverage table (TSL-C4)
