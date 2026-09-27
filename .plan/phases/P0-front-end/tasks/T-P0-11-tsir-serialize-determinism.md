@@ -3,7 +3,7 @@ id: T-P0-11
 title: "TSIR serializer, content hash and determinism gate"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T18:13:37Z
 size: S
