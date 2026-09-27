@@ -3,9 +3,9 @@ id: T-M0-16
 title: "Re-trigger the DoD planned gates for the new packages"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T06:41:28Z
 size: S
 priority: normal
 depends_on: [T-M0-13]
