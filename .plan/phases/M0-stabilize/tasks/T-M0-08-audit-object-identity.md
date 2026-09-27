@@ -3,7 +3,7 @@ id: T-M0-08
 title: "Audit `===` on object-typed operands in the legacy subset"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T06:02:54Z
 size: M
