@@ -3,7 +3,7 @@ id: T-P0-04
 title: "Declaration-origin resolver and library model registry"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-26T22:44:26Z
 size: M
