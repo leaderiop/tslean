@@ -35,3 +35,6 @@ entries:
   - id: "EL-COMP-009"
     file: "009-drt-encoding.md"
     title: "tsl-value/0 canonical value encoding"
+  - id: "EL-COMP-016"
+    file: "016-construct-coverage.md"
+    title: "Construct coverage (TSL-C4): every lowerable TypeScript construct with its v0 status"
