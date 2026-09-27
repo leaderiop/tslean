@@ -3,7 +3,7 @@ id: T-P0-05
 title: "Type mapper: checker types → TsirType"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T09:44:54Z
 size: L
