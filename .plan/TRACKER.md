@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 116 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 26 |
+| `done` | 27 |
 | `dropped` | 0 |
 | **total** | **147** |
 
@@ -86,7 +86,7 @@ Sizes: S = 41, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P1-08](phases/P1-lean-core/tasks/T-P1-08-map-set-math-object.md) | Map, Set, Math and Object built-ins | lean | M |  | T-P1-06 |  | `done` | omp-lean-p1-07 |
 | [T-P1-09](phases/P1-lean-core/tasks/T-P1-09-spec-facade.md) | `TsLean.Spec` VC facade and example proofs | lean | M |  | T-P1-07 |  | `done` | omp-lean-p1-06 |
 | [T-P1-10](phases/P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md) | Reasoning about `partial_fixpoint` loops (termination and correctness) | lean | L |  | T-P1-09 |  | `claimed` | omp-lean-p1-06 |
-| [T-P1-11](phases/P1-lean-core/tasks/T-P1-11-lean-canary.md) | Lean canary and toolchain upgrade policy | lean | S |  | T-P1-09 |  | `claimed` | omp-lean-p1-07 |
+| [T-P1-11](phases/P1-lean-core/tasks/T-P1-11-lean-canary.md) | Lean canary and toolchain upgrade policy | lean | S |  | T-P1-09 |  | `done` | omp-lean-p1-07 |
 | [T-P1-12](phases/P1-lean-core/tasks/T-P1-12-p1-normative.md) | Normative layer for P1 ADRs | lean | S |  | T-P1-06, T-P1-08, T-P1-09 |  | `claimed` | omp-lean-p1-07 |
 | [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `todo` | — |
 

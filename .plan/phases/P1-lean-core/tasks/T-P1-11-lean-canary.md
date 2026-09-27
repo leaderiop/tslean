@@ -3,7 +3,7 @@ id: T-P1-11
 title: "Lean canary and toolchain upgrade policy"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-07
 claimed_at: 2026-09-27T04:30:14Z
 size: S
