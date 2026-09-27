@@ -15,7 +15,20 @@ export type {
   Program,
 } from "typescript/unstable/sync"
 export { SyntaxKind } from "typescript/unstable/ast"
-export type { Node, SourceFile } from "typescript/unstable/ast"
+export type {
+  ClassDeclaration,
+  EnumDeclaration,
+  InterfaceDeclaration,
+  IntersectionTypeNode,
+  Node,
+  PropertySignatureDeclaration,
+  SourceFile,
+  TupleTypeNode,
+  TypeAliasDeclaration,
+  TypeLiteralNode,
+  TypeNode,
+  UnionTypeNode,
+} from "typescript/unstable/ast"
 export { skipTrivia } from "typescript/unstable/ast/scanner"
 
 /** Run one synchronous unit of checker work and release tsgo on every exit path. */

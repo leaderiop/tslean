@@ -1,0 +1,111 @@
+import { Schema } from "effect"
+
+export interface Point {
+  readonly x: number
+  readonly y: number
+}
+
+export interface User {
+  id: number
+  nick?: string
+}
+
+export type Color = "red" | "green" | "blue"
+
+export type MaybePoint = Point | undefined
+
+export type Pair = [string, number]
+
+export type Lookup = Record<string, number>
+
+export type NumSet = Set<number>
+
+export type StringList = ReadonlyArray<string>
+
+export type Handler = (x: number, y: string) => boolean
+
+export type Merged = Point & { readonly z: number }
+
+export interface SelfRef {
+  value: number
+  next?: SelfRef
+}
+
+export type SelfMap = Map<string, SelfRef>
+
+export interface BadKeyMap {
+  m: Map<Point, number>
+}
+
+export type BadUnion = string | Point
+
+export type Tpl = `id-${number}`
+
+export type Never2 = never
+
+export type NoRest = [string, ...number[]]
+
+export const RuleEffect = Schema.Literals(["Permit", "Deny"])
+export type RuleEffect = typeof RuleEffect.Type
+
+export enum Color2 {
+  Red = "red",
+  Green = "green",
+}
+
+export class WithHeritage {
+  readonly tag = "x"
+}
+
+export interface TakesAny {
+  a: any
+}
+
+export interface TakesUnknown {
+  a: unknown
+}
+
+export interface TakesSymbol {
+  s: symbol
+}
+
+export enum Mixed {
+  A = 1,
+}
+
+export interface MixedEnumUser {
+  m: Mixed
+}
+
+export const Obligation = Schema.Struct({
+  id: Schema.String,
+  amount: Schema.Number,
+})
+export type Obligation = typeof Obligation.Type
+
+export function takesAny(a: any): void {}
+export function takesUnknown(a: unknown): void {}
+export function takesSymbol(s: symbol): void {}
+
+export interface NumIndex {
+  [key: number]: string
+}
+
+export type BadIntersection = Point & string
+
+export type Cond<T> = T extends string ? "yes" : "no"
+export function condReturn<T>(x: T): Cond<T> {
+  throw new Error("unreachable")
+}
+
+export type Ids<T> = { [K in keyof T]: number }
+export function mappedReturn<T>(x: T): Ids<T> {
+  throw new Error("unreachable")
+}
+
+export type Wrapped<T> = { value: T }
+export function wrapReturn<T>(): Wrapped<T> {
+  throw new Error("unreachable")
+}
+
+export type Deep = { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: number } } } } } } } } } } }

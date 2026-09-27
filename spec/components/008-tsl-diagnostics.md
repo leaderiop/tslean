@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-27): CCR-EL-118 — T-P0-05's type mapper registers the `TSL-E100`–`TSL-E120` block: `any`, `unknown`, `symbol`, non-discriminated and literal/object-mixed unions, index signatures outside `Record<string, V>`, unresolved conditional and mapped types, classes, non-record intersections, Map/Set positivity recursion, template literal types, uninstantiated type parameters, unsupported generic instantiations, non-primitive map keys, non-string enums, rest/optional tuple members, unresolvable type references, and the mapper depth bound; E119/E120 are reserved and MUST NOT be emitted. |
 > | Change History | 1.1 (2026-09-26): CCR-EL-100 enforces the TypeScript category boundary: error-category diagnostics emit `TSL-E001`, missing `strict` emits `TSL-E002`, and non-error plugin diagnostics remain advisory. Recommended compiler options are recorded as assumptions rather than refusals. |
 > | Change History | 1.0 (2026-09-26): Loader diagnostic block, source-span contract, and stable text format established by CCR-EL-097. |
 
@@ -56,3 +57,33 @@ native process on both normal and exceptional callback exits.
 | `TSL-E008` | loader | Reserved. | — | Do not emit. |
 | `TSL-E009` | loader | Reserved. | — | Do not emit. |
 | `TSL-E010` | loader | Reserved. | — | Do not emit. |
+
+## Type mapper block (`TSL-E100`–`TSL-E120`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E100` | types | A value typed `any` cannot be verified in v0. | `TSL-E100 a is typed any` | Give the value a concrete type. |
+| `TSL-E101` | types | A value typed `unknown` cannot be verified in v0. | `TSL-E101 a is typed unknown` | Narrow the value to a concrete type before it crosses the boundary. |
+| `TSL-E102` | types | A symbol-typed value is outside the verified subset. | `TSL-E102 s is typed symbol` | Use a string or numeric representation instead of `symbol`. |
+| `TSL-E103` | types | The union is not discriminated. | `Union string \| Point has no tag.` | Give every member the same string-literal tag property (prefer `_tag`). |
+| `TSL-E104` | types | Index signatures are outside `Record<string, V>`. | `numeric index signature` | Use an explicit interface, or `Record<string, V>` with a mappable value type. |
+| `TSL-E105` | types | This conditional type does not resolve to a supported shape. | `unresolved conditional type` | Replace the conditional with the concrete type each branch produces. |
+| `TSL-E106` | types | This mapped type does not resolve to a supported shape. | `unresolved mapped type` | Write the mapped-out object type explicitly. |
+| `TSL-E107` | types | Class types are outside the verified subset. | `class WithHeritage (classes are outside v0 records)` | Use an interface plus plain functions instead of a class. |
+| `TSL-E108` | types | This intersection is not a merge of object types. | `intersection with a non-object member` | Merge the fields into one interface, or drop the non-object member. |
+| `TSL-E109` | types | A type recursing through Map or Set breaks positivity. | `interface SelfMap recurses through Map/Set` | Recursion must go through a named interface, array or option. |
+| `TSL-E110` | types | Template literal types are outside the verified subset. | `template literal type` | Use `string` or a string-literal union instead. |
+| `TSL-E111` | types | This type parameter is not instantiated. | `unresolved substitution or type parameter` | Supply type arguments so the checker sees a concrete type. |
+| `TSL-E112` | types | This generic instantiation is outside the verified subset. | `array without exactly one element type` | Use one of the supported generic types (Array, Map, Set, Record) or register the library model. |
+| `TSL-E113` | types | A map key must be a primitive type. | `map key type Point` | Use `string`, `number`, `boolean` or a string-literal union as the key type. |
+| `TSL-E114` | types | Enums with non-string members are outside the verified subset. | `enum Mixed` | Use a string enum (`enum X { A = "a" }`) or a string-literal union. |
+| `TSL-E115` | types | Tuples with rest or optional members are outside the verified subset. | `tuple with rest or variadic member` | Use a fully specified fixed-length tuple, or an array. |
+| `TSL-E116` | types | This type reference does not resolve to a declared type. | `never` | Declare the type in a project file included by the tsconfig. |
+| `TSL-E117` | types | This union mixes literal and object members. | `union mixes literal and object members` | Split the union: object members become a discriminated union, literals stay separate. |
+| `TSL-E118` | types | This type nests deeper than the mapper supports. | `type nesting exceeded the mapper depth bound` | Name intermediate types with interfaces or type aliases. |
+| `TSL-E119` | types | Reserved. | — | Do not emit. |
+| `TSL-E120` | types | Reserved. | — | Do not emit. |
+
+Registered by T-P0-05 (CCR-EL-118). Producers emit these from
+`packages/front/src/types.ts`; the meanings are frozen for the code's
+lifetime.
