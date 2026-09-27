@@ -1,0 +1,114 @@
+# EL-COMP-015 — `Map`, `Set`, `Math`, and exact-record `Object` semantics
+
+> **Document Control**
+>
+> | Property | Value |
+> | --- | --- |
+> | Document ID | EL-COMP-015 |
+> | Revision | 1.0 |
+> | Effective Date | 2026-09-27 |
+> | Status | Effective — normative component specification |
+> | Author | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-27): The `JsKey` SameValueZero key vocabulary, insertion-ordered `JsMap`/`JsSet` functional-update rules including the first-position overwrite and delete-then-set reordering, the `Math` namespace as the EL-COMP-006 rows under JavaScript names, and the exact-record `Object` surface are established by CCR-EL-106. |
+
+This document is the normative contract for ECMAScript `Map`, `Set`, `Math`,
+and exact-record `Object` operations in verified code. It implements
+[ADR-EL-012](../decisions/012-tier1-ownership.md)'s identity rule (primitive
+keys only) against [ECMA-262 Map/Set](https://tc39.es/ecma262/#sec-map-objects),
+[Math](https://tc39.es/ecma262/#sec-math-object), and
+[Object](https://tc39.es/ecma262/#sec-objects) semantics; section references
+`§n` point at this document's own sections. Where the model cannot determine
+the JavaScript result it fails explicitly; it MUST NOT guess.
+
+## 1. Keys: the `JsKey` SameValueZero vocabulary
+
+A map or set key is a `JsKey`: a modeled number (EL-COMP-006), a modeled
+string (EL-COMP-012), or a `Bool`. Key equality is **SameValueZero**
+([ECMA-262 §7.2.11](https://tc39.es/ecma262/#sec-samevaluezero)): NaN equals
+NaN, either zero sign matches, and only same-typed keys can be equal —
+`1`, `"1"`, and `true` are three distinct keys. Object keys, symbol keys,
+`WeakMap`, and `WeakSet` are refused by the front-end (§6).
+
+## 2. `Map`
+
+A `JsMap` is an insertion-ordered association list: `[[MapData]]` is
+duplicate-free in keys and ordered by first insertion. Mutation is modeled as
+functional updates; whether a call may mutate a given map is the front-end's
+ownership decision (ADR-EL-012).
+
+| JavaScript form | Normative result |
+| --- | --- |
+| `new Map(entries)` | seed by `set`-ting each pair in order: a duplicated key keeps its **first position** while its value is **overwritten** (the instruction-1 rule) |
+| `m.set(k, v)` | existing key: same position, new value; fresh key: appended |
+| `m.get(k)` | value at the first entry with key `k`, else `none` (undefined) |
+| `m.has(k)` | SameValueZero membership |
+| `m.delete(k)` | removes the entry; a later `set` of the same key appends it at the **end** |
+| `m.size` | entry count as `int` |
+| `m.keys()`, `m.values()`, `m.entries()` | snapshots in insertion order (the `for…of` iteration source; live iteration is ADR-EL-010's refusal) |
+
+## 3. `Set`
+
+A `JsSet` is an insertion-ordered duplicate-free list of `JsKey`s, with the
+same ordering rules: `new Set(values)` keeps the first position of a
+duplicated value, `add` on a present value is a no-op that preserves order,
+`delete`-then-`add` moves the value to the end, `has`/`size`/`values()`
+follow §2's rows, and mutation is modeled as functional updates under
+ADR-EL-012. Set union/intersection/difference (ES2024) are refused in v0 (§6).
+
+## 4. `Math`
+
+Every admitted `Math.*` function **is** the EL-COMP-006 row of the same name,
+re-exposed under its JavaScript name as the translator's emission target:
+`floor`, `ceil`, `trunc`, `round`, `abs`, `sign`, `min`, `max`, and `pow`
+(`a ** b`). `abs` is exact on `frac` (the magnitude of an erased value is
+still `frac`); `floor`/`ceil`/`trunc`/`round`/`sign` need the erased value
+and fail `nonIntegral`; `min`/`max`/`pow` follow their EL-COMP-006 rows.
+`Math.random` (nondeterminism), trigonometric and logarithmic functions, and
+non-integral constants such as `Math.PI` are refused per EL-COMP-006 §7.
+
+## 5. `Object` over exact records
+
+An **exact record** is a monomorphic, statically complete object: every
+declared field is present, no others exist, and there is no prototype chain.
+The translator lowers an exact record to an association list of field name to
+value in declaration order; this document fixes the generic pieces those
+lowered records call:
+
+| JavaScript form | Normative result |
+| --- | --- |
+| `Object.keys(r)` | the declared field names in declaration order, as strings |
+| `Object.values(r)` | the field values in declaration order |
+| `Object.entries(r)` | the field pairs in declaration order |
+| `Object.hasOwn(r, k)` | whether `k` is a declared field; the record is exact, so "own" is the whole story |
+| property read `r.k` | the field value, else `none` (undefined) |
+
+Field names are translator-generated ASCII identifiers and are never observed
+as JavaScript values, so the model uses Lean `String`s for them. Declaration
+order is the model's key order: record field names are never integer-like, so
+ECMA-262's integer-key-first ordering never reorders them. Inherited
+properties, excess or missing properties, symbol keys, getters, and the
+`assign`/`freeze` family are refused (ADR-EL-012's exactness rule).
+
+## 6. Explicitly refused operations
+
+`forEach` on `Map`/`Set` (until a callback-mutation story exists), object and
+symbol keys, `WeakMap`/`WeakSet`, Map/Set constructor iterables beyond the
+modeled entry lists, `mapGroupId`-style coercion of keys, Set
+union/intersection/difference (ES2024), `Math.random` and the refused
+numeric functions of EL-COMP-006 §7, and every non-exact object shape of §5.
+These MUST be rejected by the front-end, not silently approximated.
+
+## 7. Justification and validation obligations
+
+The model is validated against Node by the generated grid
+`lean/TsLean/Tests/GridCollections.lean` (from
+`scripts/grids/collections.mjs`): every row computes the real JavaScript
+result at generation time. Reviews MUST include rows at: the instruction-1
+Map rules (duplicate-key overwrite keeping the first position;
+delete-then-set reordering) and their Set analogues, the SameValueZero NaN
+and ±0 key rows, the cross-type `1` versus `"1"` key rows, a Math `frac`
+failure row beside the exact `abs` `frac` row, and empty collections. A
+mismatch between this document and Node is a specification defect and
+requires a new CCR; Node wins for the observable JavaScript result, while
+the deliberate refusal boundary is governed by this document, EL-COMP-006,
+and ADR-EL-012.

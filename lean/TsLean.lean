@@ -2,6 +2,10 @@ import TsLean.Result
 import TsLean.Num
 import TsLean.String
 import TsLean.Array
+import TsLean.Map
+import TsLean.Set
+import TsLean.Math
+import TsLean.Object
 
 /-!
 The root module for the TsLean foundational library.
