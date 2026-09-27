@@ -31,10 +31,9 @@ if (sourceDateSeconds !== undefined && !Number.isFinite(sourceDateSeconds)) {
   console.error("qadi-census: SOURCE_DATE_EPOCH must be a Unix timestamp")
   process.exit(4)
 }
-const generatedAt =
-  sourceDateSeconds === undefined
-    ? new Date().toISOString()
-    : new Date(sourceDateSeconds * 1000).toISOString()
+// No `generatedAt` in the output: the census is tracked and re-generated, and
+// a wall-clock stamp made every run dirty the tree (T-M0-19). The SOURCE_DATE_EPOCH
+// override stays accepted for the determinism harness, with no output effect.
 
 const files = fs
   .readdirSync(SRC)
@@ -97,7 +96,6 @@ for (const f of files) {
 const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1])
 const out = {
   censusVersion: "el-census/0",
-  generatedAt,
   source: SRC,
   modules,
   summary: {

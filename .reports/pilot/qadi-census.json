@@ -1,6 +1,5 @@
 {
   "censusVersion": "el-census/0",
-  "generatedAt": "2026-09-25T08:45:27.111Z",
   "source": "../qadi/packages/core/src",
   "modules": [
     {
@@ -551,8 +550,8 @@
     {
       "source": "Explanation.ts",
       "declared": 23,
-      "extracted": 14,
-      "refused": 9,
+      "extracted": 13,
+      "refused": 10,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -590,6 +589,11 @@
           "name": "VariableStatement",
           "code": "E042",
           "snippet": "const fieldStrategyText: (self: FieldStrategy) => string = (self) => Match.value(self).pipe( Match.when(\"Intersection\", () => \"keeping only "
+        },
+        {
+          "name": "VariableStatement",
+          "code": "E027",
+          "snippet": "const isDefaultFieldStrategy = (kind: \"All\" | \"Any\", strategy: FieldStrategy): boolean => strategy === defaultFieldStrategy(kind === \"All\" ?"
         },
         {
           "name": "VariableStatement",
@@ -758,7 +762,7 @@
         },
         {
           "name": "VariableStatement",
-          "code": "E020",
+          "code": "E027",
           "snippet": "export const evaluateMatcher = ( self: Matcher, value: unknown, context: MatcherContext, ): boolean => { // Budgeted switch #4 of 4 (AGENTS."
         }
       ]
@@ -1294,11 +1298,16 @@
     {
       "source": "Simplify.ts",
       "declared": 5,
-      "extracted": 1,
-      "refused": 4,
+      "extracted": 0,
+      "refused": 5,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
+        {
+          "name": "VariableStatement",
+          "code": "E027",
+          "snippet": "const absorbable = ( child: Policy, tag: \"AllOf\" | \"AnyOf\", fieldStrategy: FieldStrategy, ): child is Extract<Policy, { _tag: \"AllOf\" | \"Any"
+        },
         {
           "name": "VariableStatement",
           "code": "E020",
@@ -1449,8 +1458,8 @@
     {
       "source": "TraceDiff.ts",
       "declared": 14,
-      "extracted": 3,
-      "refused": 11,
+      "extracted": 2,
+      "refused": 12,
       "reexports": 0,
       "wiring": 0,
       "refusals": [
@@ -1501,6 +1510,11 @@
         },
         {
           "name": "VariableStatement",
+          "code": "E027",
+          "snippet": "const sameFields = ( a: ReadonlyArray<string> | undefined, b: ReadonlyArray<string> | undefined, ): boolean => { // `undefined` and `[]` are"
+        },
+        {
+          "name": "VariableStatement",
           "code": "E033",
           "snippet": "const sameObligationSet = ( a: ReadonlyArray<Obligation>, b: ReadonlyArray<Obligation>, ): boolean => { if (a.length !== b.length) return fa"
         },
@@ -1524,11 +1538,11 @@
   "summary": {
     "modules": 42,
     "declaredTotal": 554,
-    "extractedTotal": 226,
-    "refusedTotal": 221,
+    "extractedTotal": 223,
+    "refusedTotal": 224,
     "reexportsTotal": 39,
     "wiringTotal": 68,
-    "extractionRate": 0.4079,
+    "extractionRate": 0.4025,
     "codeRanking": [
       {
         "code": "E043",
@@ -1540,7 +1554,7 @@
       },
       {
         "code": "E020",
-        "count": 21
+        "count": 20
       },
       {
         "code": "E026",
@@ -1576,6 +1590,10 @@
       },
       {
         "code": "E030",
+        "count": 4
+      },
+      {
+        "code": "E027",
         "count": 4
       },
       {
