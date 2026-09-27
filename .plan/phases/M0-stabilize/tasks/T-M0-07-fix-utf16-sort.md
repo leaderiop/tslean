@@ -3,7 +3,7 @@ id: T-M0-07
 title: "Fix string sort order (UTF-16) in the legacy emitter"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T05:33:04Z
 size: M
