@@ -14,6 +14,11 @@ Policy.ts's `fields`/`scope`.
 own — each `check` unit is one fixture's generated model plus one proof
 file, per that file's own precedent).
 
+Since T-M0-07 (CCR-EL-111) the `.sort()` canonicalization sorts by
+`utf16Le` — JS's UTF-16 code-unit order (EV-11), not Lean `String`'s
+code-point `≤` — emitted module-locally next to `dedupStrings`; the
+witnesses below evaluate through it explicitly.
+
 A general symmetry theorem (`unionFields a b = unionFields b a` for ARBITRARY
 `a`/`b`) was attempted and withdrawn: it needs a "sorted + same elements (as
 a multiset) implies equal lists" lemma, which lives in Mathlib and has no
@@ -65,11 +70,14 @@ theorem unionFields_mem (a b : List String) (x : String) :
 
 /-- A concrete witness: overlapping, differently-ordered inputs canonicalize
 to one deduped, sorted list — `unionFields` actually computes, not just
-rewrites symbolically. -/
+rewrites symbolically. Since T-M0-07 (CCR-EL-111) the sort relation is
+`utf16Le` (JS's UTF-16 code-unit order), so the simp set carries the utf16
+definitions to evaluate the comparisons down to `decide`d Nat literals —
+`List.mergeSort` is well-founded, so `rfl` cannot kernel-reduce it. -/
 theorem unionFields_witness :
     unionFields (some ["b", "a"]) (some ["c", "a"]) = some ["a", "b", "c"] := by
   unfold unionFields
-  simp [dedupStrings, List.mergeSort]
+  simp [dedupStrings, List.mergeSort, utf16Le, utf16LeUnits, utf16UnitsOf, utf16Units]
 
 /-- The general-symmetry gap's concrete instance: this particular pair
 commutes (both orderings canonicalize to the same result), even though the
@@ -77,7 +85,7 @@ general theorem was withdrawn above. -/
 theorem unionFields_comm_witness :
     unionFields (some ["b", "a"]) (some ["c", "a"]) = unionFields (some ["c", "a"]) (some ["b", "a"]) := by
   unfold unionFields
-  simp [dedupStrings, List.mergeSort]
+  simp [dedupStrings, List.mergeSort, utf16Le, utf16LeUnits, utf16UnitsOf, utf16Units]
 
 #print axioms mem_dedupStrings
 #print axioms unionFields_none_left

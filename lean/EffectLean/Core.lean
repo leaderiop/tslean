@@ -99,6 +99,49 @@ theorem findEq_none_of_forall_false (l : List α) (p : α → Bool)
     l.find? p = none :=
   List.find?_eq_none.mpr (fun a ha => by simpa using h a ha)
 
+/-- UTF-16 code units of one character (T-M0-07, CCR-EL-111): a BMP code
+point is its own single unit; an astral point (≥ 0x10000) is the surrogate
+pair `0xD800 + ((v - 0x10000) >>> 10)`, `0xDC00 + ((v - 0x10000) &&& 0x3FF)`
+— JS's own encoding (ECMA-262 §10.1.1's UTF16Encoding). A Lean `String`
+cannot hold lone surrogates, so this is exact for well-formed strings only;
+full fidelity is `JsString`'s (EL-COMP-012). -/
+def utf16Units (c : Char) : List Nat :=
+  let v := c.toNat
+  if v < 0x10000 then [v]
+  else [0xD800 + ((v - 0x10000) >>> 10), 0xDC00 + ((v - 0x10000) &&& 0x3FF)]
+
+/-- UTF-16 code-unit sequence of a string — JS's comparison datum. -/
+def utf16UnitsOf (s : String) : List Nat := s.toList.flatMap utf16Units
+
+/-- Lexicographic `≤` on code-unit lists — JS's default string comparison
+(ECMA-262 §22.1.3.29 CompareAbstractRelation on code units), NOT Lean
+`String`'s code-point order: `utf16Le "😀" "！" = true` (0xD83D < 0xFF01)
+while `"😀" ≤ "！"` is false in Lean. -/
+def utf16LeUnits : List Nat → List Nat → Bool
+  | [], _ => true
+  | _, [] => false
+  | x :: xs, y :: ys => if x < y then true else if y < x then false else utf16LeUnits xs ys
+
+/-- The sort relation the emitter's `sortStrings` lowering uses. Mirrored
+module-locally by every generated module that emits `utf16Le` (review B8:
+`cli check` concatenates generated + prelude + proof, and legs without
+`--prelude` never see this file) — keep the two copies textually identical. -/
+def utf16Le (a b : String) : Bool := utf16LeUnits (utf16UnitsOf a) (utf16UnitsOf b)
+
+-- The model-side guard table, row-aligned with PAIRS in
+-- tests/differential/sort-utf16.differential.test.ts (both directions of
+-- every pair; that file also covers the unprintable U+E000 row via a JS
+-- escape, which a Lean string literal cannot carry).
+#guard utf16Le "a" "b" = true
+#guard utf16Le "b" "a" = false
+#guard utf16Le "" "a" = true
+#guard utf16Le "ab" "b" = true
+#guard utf16Le "z" "é" = true
+#guard utf16Le "é" "z" = false
+#guard utf16Le "😀" "！" = true
+#guard utf16Le "！" "😀" = false
+
+
 
 #print axioms countPred_append_single
 #print axioms forall_false_of_findEq_none

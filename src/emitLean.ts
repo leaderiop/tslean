@@ -416,7 +416,13 @@ export function emitExpr(e: ElirExpr, sv: SomeVars = {}): string {
     case "flatten":
       return `${atomic(emitExpr(e.list, sv))}.flatten`
     case "sortStrings":
-      return `${atomic(emitExpr(e.list, sv))}.mergeSort (· ≤ ·)`
+      // T-M0-07 (CCR-EL-111, EV-11): JS's default `.sort()` compares UTF-16
+      // CODE UNITS, Lean `String`'s own `≤` compares CODE POINTS, and the two
+      // disagree the moment an astral character meets U+E000–U+FFFF
+      // (`["！", "😀"]` — JS 0xD83D < 0xFF01, Lean U+FF01 < U+1F600).
+      // `utf16Le` is JS's order (ECMA-262 §22.1.3.29); its definition is
+      // emitted module-locally below, exactly the way `dedupStrings` is.
+      return `${atomic(emitExpr(e.list, sv))}.mergeSort utf16Le`
     // CCR-EL-086 (SUB-R-202): emitter-internal, never produced from
     // ordinary syntax — see elir.ts's own doc comment on this kind.
     case "groupByFirst":
@@ -630,6 +636,48 @@ function stmtHasGroupByFirst(s: ElirStmt): boolean {
     case "return": return exprHasGroupByFirst(s.expr)
     case "if":
       return s.branches.some((b) => exprHasGroupByFirst(b.cond) || b.stmts.some(stmtHasGroupByFirst)) || s.elseStmts.some(stmtHasGroupByFirst)
+  }
+}
+
+/** Recursive presence check for `sortStrings` (T-M0-07, CCR-EL-111) —
+ * same purpose as exprHasSetNew: emit the `utf16Units`/`utf16Le` helpers
+ * once per module, only when the module actually sorts strings. */
+function exprHasSortStrings(e: ElirExpr): boolean {
+  if (e.k === "sortStrings") return true
+  switch (e.k) {
+    case "call": return e.args.some(exprHasSortStrings)
+    case "prop": return exprHasSortStrings(e.obj)
+    case "find": case "filter": case "every": case "some": return exprHasSortStrings(e.list) || exprHasSortStrings(e.pred)
+    case "flatten": case "groupByFirst": return exprHasSortStrings(e.list)
+    case "jsonTagIs": return exprHasSortStrings(e.v)
+    case "map": return exprHasSortStrings(e.list) || exprHasSortStrings(e.body)
+    case "optmap": return exprHasSortStrings(e.opt) || exprHasSortStrings(e.body)
+    case "arr": return e.items.some(exprHasSortStrings)
+    case "spreadConcat":
+      return exprHasSortStrings(e.head) || (e.spread2 !== undefined && exprHasSortStrings(e.spread2)) || e.tail.some(exprHasSortStrings)
+    case "obj": return e.fields.some((f) => exprHasSortStrings(f.value))
+    case "objupd": return exprHasSortStrings(e.base) || e.fields.some((f) => exprHasSortStrings(f.value))
+    case "binop": return exprHasSortStrings(e.l) || exprHasSortStrings(e.r)
+    case "ternary": return exprHasSortStrings(e.cond) || exprHasSortStrings(e.then) || exprHasSortStrings(e.else)
+    case "len": return exprHasSortStrings(e.list)
+    case "isSome": case "isNone": case "unwrap": case "optProp": return exprHasSortStrings(e.opt)
+    case "getD": return exprHasSortStrings(e.opt) || exprHasSortStrings(e.fallback)
+    case "concatStr": return e.parts.some(exprHasSortStrings)
+    case "setNew": return exprHasSortStrings(e.items)
+    case "setHas": return exprHasSortStrings(e.set) || exprHasSortStrings(e.elem)
+    case "mathMax": case "mathMin": return exprHasSortStrings(e.l) || exprHasSortStrings(e.r)
+    case "fail": return exprHasSortStrings(e.err)
+    case "portCall": return e.args.some(exprHasSortStrings)
+    default: return false
+  }
+}
+
+function stmtHasSortStrings(s: ElirStmt): boolean {
+  switch (s.k) {
+    case "let": return exprHasSortStrings(s.init)
+    case "return": return exprHasSortStrings(s.expr)
+    case "if":
+      return s.branches.some((b) => exprHasSortStrings(b.cond) || b.stmts.some(stmtHasSortStrings)) || s.elseStmts.some(stmtHasSortStrings)
   }
 }
 
@@ -2045,6 +2093,30 @@ export function emitModule(m: ElirModule): string {
     out.push(`def dedupStrings : List String → List String`)
     out.push(`  | [] => []`)
     out.push(`  | x :: xs => if x ∈ xs then dedupStrings xs else x :: dedupStrings xs`)
+    out.push("")
+  }
+  // T-M0-07 (CCR-EL-111): `sortStrings` lowers to `mergeSort utf16Le` —
+  // JS compares UTF-16 code units, Lean `String`'s `≤` compares code
+  // points, and the orders diverge for astral characters vs U+E000–U+FFFF
+  // (EV-11). Emitted once per module, only when the module actually uses
+  // `sortStrings` — the same "emitted once, only when used" posture
+  // `dedupStrings` takes. The defs mirror `EffectLean.utf16Units`/
+  // `utf16Le` in `lean/EffectLean/Core.lean` (the `#guard` copies); keep
+  // the executable text identical.
+  if (m.fns.some((fn) => fn.body.some(stmtHasSortStrings)) || m.vals.some((v) => exprHasSortStrings(v.init))) {
+    out.push(`def utf16Units (c : Char) : List Nat :=`)
+    out.push(`  let v := c.toNat`)
+    out.push(`  if v < 0x10000 then [v]`)
+    out.push(`  else [0xD800 + ((v - 0x10000) >>> 10), 0xDC00 + ((v - 0x10000) &&& 0x3FF)]`)
+    out.push("")
+    out.push(`def utf16UnitsOf (s : String) : List Nat := s.toList.flatMap utf16Units`)
+    out.push("")
+    out.push(`def utf16LeUnits : List Nat → List Nat → Bool`)
+    out.push(`  | [], _ => true`)
+    out.push(`  | _, [] => false`)
+    out.push(`  | x :: xs, y :: ys => if x < y then true else if y < x then false else utf16LeUnits xs ys`)
+    out.push("")
+    out.push(`def utf16Le (a b : String) : Bool := utf16LeUnits (utf16UnitsOf a) (utf16UnitsOf b)`)
     out.push("")
   }
   // CCR-EL-086 (SUB-R-202): `groupByFirst` — real qadi's own `groupByHead`
