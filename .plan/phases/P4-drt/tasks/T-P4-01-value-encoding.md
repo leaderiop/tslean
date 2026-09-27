@@ -3,9 +3,9 @@ id: T-P4-01
 title: "tsl-value/0 canonical value encoding (TS and Lean)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-07
+claimed_at: 2026-09-27T04:52:09Z
 size: L
 priority: normal
 depends_on: [T-P0-01, T-P1-06, T-P1-08]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-109
 ---
 
 # T-P4-01 — tsl-value/0 canonical value encoding (TS and Lean)

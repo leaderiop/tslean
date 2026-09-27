@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 116 |
-| `claimed` | 3 |
+| `todo` | 115 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -143,7 +143,7 @@ Sizes: S = 41, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-P4-01](phases/P4-drt/tasks/T-P4-01-value-encoding.md) | tsl-value/0 canonical value encoding (TS and Lean) | drt | L |  | T-P0-01, T-P1-06, T-P1-08 |  | `todo` | — |
+| [T-P4-01](phases/P4-drt/tasks/T-P4-01-value-encoding.md) | tsl-value/0 canonical value encoding (TS and Lean) | drt | L |  | T-P0-01, T-P1-06, T-P1-08 |  | `claimed` | omp-lean-p1-07 |
 | [T-P4-02](phases/P4-drt/tasks/T-P4-02-lean-oracle.md) | Lean oracle generation | drt | L | ★ | T-P4-01, T-P2-09 |  | `todo` | — |
 | [T-P4-03](phases/P4-drt/tasks/T-P4-03-arbitraries.md) | Arbitrary deriver: TSIR types → fast-check | drt | L |  | T-P4-01 |  | `todo` | — |
 | [T-P4-04](phases/P4-drt/tasks/T-P4-04-ts-runner.md) | TS runner: call the real module, capture results and post-state | drt | M |  | T-P4-01 |  | `todo` | — |
