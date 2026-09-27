@@ -3,9 +3,9 @@ id: T-P1-04
 title: "JsNum implementation and Node-derived grid tests"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T00:44:25Z
 size: L
 priority: normal
 depends_on: [T-P1-02, T-P1-03]
