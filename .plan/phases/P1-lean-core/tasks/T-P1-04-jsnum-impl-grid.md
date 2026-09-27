@@ -3,7 +3,7 @@ id: T-P1-04
 title: "JsNum implementation and Node-derived grid tests"
 phase: P1
 lane: lean
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T00:44:25Z
 size: L
@@ -76,3 +76,11 @@ Grid tests turn 'our model matches JS' from a claim into a build failure. This i
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-27T01:48Z · omp-lean-p1-04 · in-progress → review
+- Did: `lean/TsLean/Num.lean` — full JsNum model per EL-COMP-006: `JsNum`, `MAX_SAFE`, `safeInt` (+ `Decidable` instance), `isSafeInt`, predicates (`isInteger/isSafeInteger/isFinite/isNaN`), checked `add/sub/mul/div/mod/pow`, composed `floorDiv/truncDiv`, `lt/le/gt/ge`, `strictEq`, `toJsStringDigits`/`toJsString`, ToInt32/ToUint32 bitwise ops with 5-bit-masked shift counts, `floor/ceil/trunc/round/abs/min/max/sign` (NaN-first variadic min/max), and simp lemmas `safeInt_neg/add_int_safe/sub_int_safe/mul_int_safe/div_int_exact/mod_int/floorDiv_int_safe/truncDiv_int_safe/neg_int/pow_int_safe`. Ops live in `namespace TsLean.JsNum` so guards read `JsNum.add …` as the deliverable specifies; imports appended to `lean/TsLean.lean` and `lean/TsLean/Tests.lean` (append-only blocks). `scripts/gen-lean-grids.mjs` (dispatcher, auto-loads `scripts/grids/<area>.mjs`, `--check` mode) + `scripts/grids/num.mjs` (17 values × all ops, Node-computed, with per-row spec consistency assertions) → generated `lean/TsLean/Tests/GridNum.lean`; `scripts/check-steps/49-lean-grids.mjs` runs `--check` before the lake steps. All 6330 guards pass: the model matches Node.
+- Acceptance: `node scripts/gen-lean-grids.mjs --check` → exit 0; `~/.elan/bin/lake build TsLean` → exit 0; `~/.elan/bin/lake build TsLean.Tests` → exit 0, all grid `#guard`s pass (39 s decide); grid size = 17 values × 21 binary ops over all pairs (6069 pair rows) + 221 unary + 24 shift-mask + 14 min/max list rows + 2 zero-arg rows = 6330 guards; `node scripts/check-lean-axioms.mjs TsLean` → exit 0 (314 declarations, clean — no axiom/sorry/admit/native_decide); `node scripts/check-plan.mjs` → exit 0; `pnpm check` → exit 0 (85 s, incl. vitest 293 passed and the new step 49); generator double-run → byte-identical (`sha1sum` 75bffa69…7c4511904e73c537); `git diff --stat main...HEAD` shows only the touches paths (+ task file).
+- Evidence: branch `tsl/T-P1-04-jsnum-impl-grid` @ 2d8bf63 + follow-ups; generated grid `lean/TsLean/Tests/GridNum.lean` (6388 lines).
+- Deviations: (1) the grid caught two real model defects during development, fixed in both Lean and the generator: `div`/`floorDiv`/`truncDiv` infinity÷int rows now apply the sign rule (`Infinity / -7 = -Infinity`; the plan reference row "±Inf / int j≠0 → ±Inf by sign rule" was already normative), and `min/max` now scan for NaN before any frac comparison (JS `Math.min(1.5, NaN) = NaN`; a plain fold made position matter). (2) `floorDiv`/`truncDiv` extend §3.1 to non-int operands by composing the §3 division rows (NaN → nan, ∞/int≠0 → signed ∞, int/∞ → int 0, i/0 → signOfZero); the table only tabulates safe ints and this composition keeps JS agreement (grid rows included). (3) `pow` never evaluates an unbounded exponentiation: `i ∈ {0, ±1}` rows use closed forms (parity for −1) and `|i| ≥ 2` requires `j < 53`, because `Int.pow 1 2^53−1` panics the Lean runtime ("Nat.pow exponent is too big"); `pow_int_safe` consequently takes `hj53 : j < 53` and `hbase` side conditions. (4) `num.mjs` adds 8 dedicated shift-count pairs (`1 << 32 === 1` et al.) beyond VALUES×VALUES so the 5-bit mask is exercised directly.
+- Open: JSON.stringify row of §5 is deliberately not modeled here (needs a JSON value domain; belongs with the P5 JSON adapter work). `build` artifacts under `.lake/` are untracked, as elsewhere.
+- Next: T-P1-05 (number justification) and T-P1-06 (JsString) can build on `TsLean.Num`; spec lemmas are `apply`-ready for P2 proofs.
