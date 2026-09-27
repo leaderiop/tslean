@@ -3,7 +3,7 @@ id: T-P1-07
 title: "Array built-ins with spec and monotonicity lemmas"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-07
 claimed_at: 2026-09-27T02:21:00Z
 size: L
