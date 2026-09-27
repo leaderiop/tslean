@@ -3,9 +3,9 @@ id: T-P1-11
 title: "Lean canary and toolchain upgrade policy"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-07
+claimed_at: 2026-09-27T04:30:14Z
 size: S
 priority: normal
 depends_on: [T-P1-09]
@@ -17,6 +17,7 @@ touches:
 kpis: [TSL-E4]
 adrs: [ADR-EL-011]
 evidence: []
+ccr: CCR-EL-107
 ---
 
 # T-P1-11 — Lean canary and toolchain upgrade policy
