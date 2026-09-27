@@ -3,9 +3,9 @@ id: T-P0-18
 title: "Thrown-type unions, catch policy and built-in throws"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T23:34:53Z
 size: M
 priority: normal
 depends_on: [T-P0-07, T-P0-10]
@@ -18,6 +18,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
+ccr: CCR-EL-125
 ---
 
 # T-P0-18 — Thrown-type unions, catch policy and built-in throws
