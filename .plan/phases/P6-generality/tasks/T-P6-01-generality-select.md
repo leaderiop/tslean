@@ -3,7 +3,7 @@ id: T-P6-01
 title: "Select and vendor the generality corpus"
 phase: P6
 lane: process
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T09:52:25Z
 size: M

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 102 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 46 |
+| `done` | 47 |
 | `dropped` | 0 |
 | **total** | **150** |
 
@@ -196,7 +196,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `claimed` | omp-proc-m0-06 |
+| [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `done` | omp-proc-m0-06 |
 | [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `todo` | — |
 | [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
 | [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
