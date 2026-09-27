@@ -26,3 +26,6 @@ entries:
   - id: "EL-COMP-012"
     file: "012-jsstring-semantics.md"
     title: "JsString normative semantics"
+  - id: "EL-COMP-014"
+    file: "014-jsarray-semantics.md"
+    title: "TsLean.Array normative semantics"

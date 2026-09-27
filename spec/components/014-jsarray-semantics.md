@@ -1,0 +1,216 @@
+# EL-COMP-014 — `TsLean.Array` semantics
+
+> **Document Control**
+>
+> | Property | Value |
+> | --- | --- |
+> | Document ID | EL-COMP-014 |
+> | Revision | 1.0 |
+> | Effective Date | 2026-09-27 |
+> | Status | Effective — normative component specification |
+> | Author | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-27): The `List α` array model, dense-array input boundary, index/`at`/`slice` rules, SameValueZero versus strict search, the monadic callback operations with their `partial_fixpoint` monotonicity obligations, the lazy display boundary of the default sort, comparator sign rules with the inconsistency refusal, and the built-in TypeError vocabulary are established by CCR-EL-104. |
+
+This document is the normative contract for ECMAScript `Array` objects in
+verified code. It implements [ADR-EL-007](../decisions/007-jsresult-carrier.md)
+(the `JsResult` carrier and `partial_fixpoint` recursion) and
+[ADR-EL-012](../decisions/012-tier1-ownership.md) (mutation only on owned
+arrays) against [ECMA-262 Array
+semantics](https://tc39.es/ecma262/#sec-array-objects) (section numbers below
+use the ES2023 layout; `§n` points at this document's own sections).
+Where this model cannot determine the JavaScript result, it fails
+explicitly; it MUST NOT guess.
+
+## 1. Model shape and input boundary
+
+A JavaScript array of modeled elements is a `List α` in `TsLean.Array`. The
+model is **dense**: an array is exactly the sequence of its indexed elements.
+Sparse arrays (the `delete` operator on indices, array literals with elisions,
+`length` writes that add or remove trailing elements) are **refused by the
+front-end**, not modeled. An element of an element type that cannot represent
+`undefined` therefore never observes a hole, and `a[i]` out of range is
+modeled as `none`, matching `noUncheckedIndexedAccess`.
+
+Callbacks in v0 are **unary**: the `(element, index, array)` argument shape of
+ECMA-262 is refused until an operation needs it. `for…of` iterates a snapshot;
+the live-iteration refusal is ADR-EL-010's.
+
+Mutation is modeled as **functional updates**; whether a call may mutate a
+given array is the front-end's Tier-1 ownership decision (ADR-EL-012), which
+is why `sort` is exposed beside `toSorted` with the same result.
+
+## 2. Completion and built-in failures
+
+Operations described as `fail e` return `failModel e` in `JsResult`; this is
+neither a JavaScript exception nor divergence. Proofs claiming normal
+completion MUST show the failure unreachable. Built-in JavaScript **throws**
+carry a `JsBuiltinError` value (`typeError` in v0) on the `thrown` channel —
+catchable by translated `try`/`catch`. A translated module composes its own
+error vocabulary with `JsBuiltinError` (for example through a sum type); the
+composition is fixed by the translator (P2).
+
+| Failure | Meaning |
+| --- | --- |
+| `nonIntegral` | JavaScript would truncate, display, or sign a `frac` whose value the model erased. |
+| `unsafeNumber` | JavaScript would display an unsafe integer with rounded digits; the model refuses the lossy result. |
+| `unsupported` | The comparator is inconsistent (§7). |
+| `thrown .typeError` | A real built-in TypeError: `reduce`/`reduce`-shaped calls with no initial value on an empty array (§6). |
+
+## 3. Length and indexing
+
+Indexes are `JsNum`. A **non-int** (`frac`, `nan`) or **negative** index reads
+as absent, exactly like JavaScript's string-keyed property lookup missing.
+
+| JavaScript form | Normative result |
+| --- | --- |
+| `a.length` | `int (List.length xs)` |
+| `a[i]` | the element at canonical index `i` (integer, `0 ≤ i < length`), else `none` (undefined); a `frac` or negative `i` is absent |
+| `a.at(i)` | `int i ≥ 0` reads `i`; negative `int i` reads `length + i`; `nan` truncates to `+0` and reads the first element; out of range → `none`; a `frac` index `fail nonIntegral` (JavaScript truncates it; the model erased its value); the infinities are `none` |
+
+`slice` bounds and `at` reuse the `ToIntegerOrInfinity` boundary
+([ECMA-262 §7.1.5](https://tc39.es/ecma262/#sec-tointegerorinfinity)): `nan`
+becomes `+0`, `frac` fails, the infinities clamp.
+
+## 4. slice, concat, and join
+
+| JavaScript form | Normative result |
+| --- | --- |
+| `a.slice(b, e)` | clamp both bounds to `[0, length]` after the `ToIntegerOrInfinity` boundary of §3, with a negative bound counting from the end; the result is the elements from the clamped start up to `max(end - start, 0)` of them; `e ≤ b` is empty. The translator passes both bounds (the one-argument form is `slice(b, a.length)`). |
+| `a.concat(b)` | `xs ++ ys`. The element-argument forms of `concat` are refused (§10). |
+| `a.join(sep)` | the elements displayed by the `String()` row of EL-COMP-006, intercalated with `sep` (the default `","` is the translator's argument). A `frac` or unsafe integer element fails `nonIntegral` / `unsafeNumber`. The `undefined`/`null` → `""` row is vacuous over number arrays (§1). |
+
+## 5. Search: SameValueZero versus strict equality
+
+The two families deliberately differ on NaN, as JavaScript does:
+
+| JavaScript form | Equality | Normative result |
+| --- | --- | --- |
+| `a.includes(x)` | SameValueZero (ECMA-262 §7.2.11): NaN is found, either zero sign matches | `true`/`false` |
+| `a.indexOf(x)` | strict (ECMA-262 §7.2.14): NaN is never found | first index as `int`, else `-1` |
+| `a.lastIndexOf(x)` | strict | last index as `int`, else `-1` |
+
+The number instantiations are `sameValueZeroNum` and `strictNum`; both fold
+the zero signs (EL-COMP-006 §2). The `fromIndex` arguments are refused in v0
+(§10).
+
+## 6. Callback operations
+
+Each row exists in a pure form (callback `α → β` or `α → Bool`) and a
+**monadic** form (callback into `JsResult`); the monadic forms are what
+translated code with a failing callback uses.
+
+| JavaScript form | Model | Notes |
+| --- | --- | --- |
+| `a.map(f)` | `map` / `mapM` | |
+| `a.filter(p)` | `filter` / `filterM` | |
+| `a.find(p)` | `find` / `findM` | first match, else `none` (undefined) |
+| `a.findIndex(p)` | `findIndex` / (monadic) | `-1` when unmatched |
+| `a.findLast(p)` | `findLast` / (monadic) | last match, else `none` |
+| `a.findLastIndex(p)` | `findLastIndex` / `findLastIndexM` | `-1` when unmatched; the predicate runs right-to-left |
+| `a.some(p)` | `any` / `someM` | short-circuits |
+| `a.every(p)` | `every` / `everyM` | short-circuits |
+| `a.reduce(f, init)` | `reduce` / `reduceM` | left fold, callback `(accumulator, element)` |
+| `a.reduce(f)` | `reduce1` / `reduce1M` | empty array → `thrown .typeError`; single element returned without calling `f` |
+| `a.flat()` | `flat` | depth 1; over `List (List α)` |
+| `a.flatMap(f)` | `flatMap` / `flatMapM` | `map` then `flat` at depth 1 |
+
+`reduce` without an initial value on an empty array throws a TypeError
+([ECMA-262 §23.1.3.23](https://tc39.es/ecma262/#sec-array.prototype.reduce));
+the model raises the catchable `thrown .typeError`. A proof may rely on
+`length ≥ 1` to show the throw unreachable.
+
+### 6.1 Monotonicity obligations
+
+A recursive translated call may sit inside a monadic callback
+(ADR-EL-010). `partial_fixpoint` accepts such a body only if the combinator
+is monotone in the callback argument, so `TsLean.Array` registers
+`@[partial_fixpoint_monotone]` lemmas for **every** monadic variant:
+`mapM`, `filterM`, `findM`, `findIdxAuxM`, `findLastIndexM`, `someM`,
+`everyM`, `reduceM`, `reduce1M`, and `flatMapM`. The translator MUST emit
+calls only against these combinators (or core combinators already registered
+in `Init.Internal.Order.Lemmas`) when a recursive callback is in scope; any
+new monadic combinator lands together with its lemma, or the translated
+output will not compile.
+
+### 6.2 Spec lemmas
+
+For a total callback (`∀ x, run (f x) = some (.ok (g x))`), the `run`-level
+spec lemmas `mapM_pure_total`, `filterM_pure_total`, `findM_pure_total`, and
+`reduceM_pure_total` rewrite the monadic operation to its pure counterpart.
+`TsLean.Spec` (T-P1-09) builds on these; proofs discharge the totality
+hypotheses and rewrite.
+
+## 7. Sorting
+
+`toSorted(cmp)` sorts stably (merge sort; ES2019 requires stability) under the
+sign-normalized comparator:
+
+| Comparator result | Meaning |
+| --- | --- |
+| `int 0` or `nan` | equal (SortCompare maps NaN to `+0`) |
+| negative `int` | less |
+| positive `int` | greater |
+| `posInf` / `negInf` | greater / less |
+| `frac` | `fail nonIntegral` — a `frac` result has no sign in the model |
+
+**Inconsistency rule.** When the merge reorders a pair (the right head `y`
+sorts strictly before the left head `x`) it also evaluates the reversed
+comparison; if that too orders `x` before `y`, the comparator contradicted
+itself and the model fails `unsupported`. This is the model's precise,
+decidable notion of an inconsistent comparator: a cyclic or
+transitivity-violating comparator that never contradicts itself on an
+evaluated pair is NOT detected, and the stable merge still yields a
+deterministic result. Node's behavior for inconsistent comparators is
+engine-specific (V8 may reorder or throw), so the model's refusal is a
+documented divergence on already-undefined behavior.
+
+`sort(cmp)` models the JS-mutating method as the same functional update;
+mutating legality is ADR-EL-012's.
+
+**Default sort** (`a.sort()`, no comparator, over number elements): every
+element is converted by the `String()` row of EL-COMP-006 and the resulting
+keys compare in code-unit order — `[10, 9, 1]` sorts to `[1, 10, 9]`. The
+`String()` outputs of the v0 numeric model are ASCII, where code-unit order
+and Lean `String` order coincide; the `undefined`-elements-last row is
+vacuous over number arrays. The conversion happens **lazily inside
+comparisons**, like SortCompare: an array whose comparisons never involve a
+nondisplayable element (any length-1 array, and arrays the merge never
+compares against the bad element) sorts without failing. The default sort
+over string elements (UTF-16 code-unit keys) lands with the `JsString`
+instantiation of EL-COMP-012; until then the front-end admits the default
+sort only on number arrays.
+
+## 8. Explicitly refused operations
+
+The following are outside v0 and MUST be rejected by the front-end, not
+silently approximated:
+
+- sparse arrays and holes (§1), `delete` on indices, `length` writes;
+- the mutating methods `push`, `pop`, `shift`, `unshift`, `splice`,
+  `reverse`, `fill`, `copyWithin` — until ADR-EL-012's ownership analysis
+  admits a functional update;
+- the `(element, index, array)` callback arity and comparator `fromIndex`
+  arguments (§5);
+- `Array.from` with iterables, typed arrays, array subclasses, and
+  `Array.isArray` (static, type-directed);
+- `sort`'s default form on non-number element types until the `JsString`
+  instantiation (§7);
+- element arguments to `concat`, and `flat` at depths other than 1.
+
+## 9. Justification and validation obligations
+
+The model is validated against Node by the generated grid
+`lean/TsLean/Tests/GridArray.lean` (from `scripts/grids/array.mjs`): every
+row computes the real JavaScript result at generation time, and rows that
+assert a model failure are justified by the JS side of the row (an erased
+`frac`, an unsafe integer, an inconsistent comparator). A mismatch between
+this document and Node is a specification defect and requires a new CCR; Node
+wins for the observable JavaScript result, while the deliberate model-failure
+boundary is governed by this section, EL-COMP-006, and ADR-EL-012.
+
+Reviews MUST include rows at: empty arrays, single-element arrays, negative
+and `nan`/`frac` indices, `slice` clamping and `e ≤ b`, the
+`includes`-versus-`indexOf` NaN divergence, `reduce` on the empty array, the
+`[10, 9, 1]` default-sort row, a NaN comparator result, and both deliberate
+sort failures. Each monadic combinator's monotonicity lemma is exercised by a
+compiled `partial_fixpoint` definition in `lean/TsLean/Tests/Array.lean`.
