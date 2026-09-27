@@ -3,9 +3,9 @@ id: T-M0-06
 title: "Declare the Nat number model as an explicit assumption"
 phase: M0
 lane: legacy
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T05:16:28Z
 size: S
 priority: normal
 depends_on: [T-M0-01]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-S4]
 adrs: []
 evidence: [EV-04]
+ccr: CCR-EL-110
 ---
 
 # T-M0-06 — Declare the Nat number model as an explicit assumption
