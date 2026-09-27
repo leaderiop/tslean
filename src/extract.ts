@@ -57,6 +57,58 @@ const BINOP_TOKENS: Record<string, Binop> = {
   BarBarToken: "||",
 }
 
+/** T-M0-08 (E027): operand nodes whose value is a primitive LITERAL —
+ * identity against these is exact in the model (structural equality on
+ * `none`/a widened `String`/`Nat`/`Bool` matches JS's value comparison),
+ * so they disarm the object-identity refusal on the OTHER side. */
+const BINOP_LITERAL_KINDS: Record<string, true> = {
+  StringLiteral: true,
+  NumericLiteral: true,
+  BigIntLiteral: true,
+  TrueKeyword: true,
+  FalseKeyword: true,
+  NullKeyword: true,
+  UndefinedKeyword: true,
+}
+
+/** T-M0-08 (E027): an operand's DECLARED type, as far as this dialect
+ * tracks types at all — a parameter's own `typeOf`-mapped annotation (via
+ * `ctx.paramTypes`). Locals, call results and property chains return
+ * undefined: the dialect has no general type inference (the same posture
+ * every narrow recognizer here documents), so an unresolvable operand is
+ * allowed, never guessed. */
+function declaredBinopType(e: JNode | undefined, ctx: Ctx): ElirType | undefined {
+  if (e === undefined || e.kind !== "Identifier") return undefined
+  return ctx.paramTypes[e.text ?? ""]
+}
+
+/** T-M0-08 (E027): `String`/`Nat`/`Bool` are the model's primitives —
+ * structural `=` on them IS JS `===` (values, not references; literal
+ * unions already widened to `String` in `typeOf`). Everything else the
+ * mapper can produce — a same-module interface, a union, `Unknown`/`Json`,
+ * an array, a strMap, a fn — has JS reference semantics the model does
+ * not share. An `opt` wrapper compares against `none` exactly when JS
+ * compares against `undefined`, so it is judged by its own inner type. */
+function isPrimitiveBinopType(t: ElirType): boolean {
+  const inner = t.k === "opt" ? t.t : t
+  return inner.k === "name" && (inner.name === "String" || inner.name === "Nat" || inner.name === "Bool")
+}
+
+/** T-M0-08 (E027): widen a type through the module's own type aliases —
+ * the same resolution `emitType` applies with its alias map at emission —
+ * so the identity refusal classifies a type the way the GENERATED MODEL
+ * sees it (`type FieldStrategy = "A" | "B"` IS `String` there), not the
+ * way the source spelled it. */
+function widenAliasType(t: ElirType, aliases: Array<{ name: string; target: ElirType }>): ElirType {
+  if (t.k === "opt") return { k: "opt", t: widenAliasType(t.t, aliases) }
+  if (t.k === "arr") return { k: "arr", t: widenAliasType(t.t, aliases) }
+  if (t.k === "name") {
+    const alias = aliases.find((a) => a.name === t.name)
+    if (alias !== undefined) return widenAliasType(alias.target, aliases)
+  }
+  return t
+}
+
 interface Ctx {
   readonly file: ParsedFile
   /** CCR-EL-080: this module's own fixture path — the base a cross-module
@@ -111,6 +163,16 @@ interface Ctx {
    * just as valid a `getD` receiver as an `optProp` one. Reset per
    * top-level function, same discipline as `optionalReceivers`. */
   paramIfaces: Record<string, string>
+  /** MUTABLE (T-M0-08, E027): the currently-lowering top-level function's
+   * OWN parameter types, name → the `typeOf`-mapped annotation (post
+   * json-retype). Read by the `===`/`!==` object-identity refusal to know
+   * an identifier operand's declared type. A superset of `paramIfaces`
+   * (which keeps only same-module-interface names). Reset per top-level
+   * function, same discipline as `paramIfaces`; nested arrow parameters
+   * (`.find((r) => …)`) are never tracked — the dialect has no general
+   * type inference, so an untracked operand stays allowed rather than
+   * guessed. */
+  paramTypes: Record<string, ElirType>
   /** MUTABLE: names of the currently-lowering function's local consts
    * initialized by `new Set(...)` (SUB-R-135/136) — the only way `.has()`
    * is recognized as Set membership rather than falling through to E020.
@@ -2272,7 +2334,35 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
           return { k: "reachLt", l: expr(l, ctx), r: expr(r, ctx) }
         }
       }
-      return { k: "binop", op: BINOP_TOKENS[opToken.kind], l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
+      // T-M0-08 (E027): JS `===`/`!==` on object-typed operands is REFERENCE
+      // identity; the model lowers this to structural `=` (emitLean's binop)
+      // — two equal-looking distinct objects compare false in JS and true in
+      // the model (08 review P-6). Refuse when EITHER operand's DECLARED
+      // type is known non-primitive and the other side is not a literal:
+      // identity against `undefined`/`null`/a tag string is exact in the
+      // model (none/some and widened-primitive matches track JS), identity
+      // between two objects never is. Unresolvable operands (locals, call
+      // results, property chains — the dialect has no general type
+      // inference) stay allowed, never guessed; primitives keep working.
+      const eqOp = BINOP_TOKENS[opToken.kind]
+      if (eqOp === "===" || eqOp === "!==") {
+        const lNode = children[0]
+        const rNode = lastChild(node)
+        const lType = declaredBinopType(lNode, ctx)
+        const rType = declaredBinopType(rNode, ctx)
+        const lObject = lType !== undefined && !isPrimitiveBinopType(lType)
+        const rObject = rType !== undefined && !isPrimitiveBinopType(rType)
+        // Value-position `undefined` parses as an Identifier with the text
+        // "undefined" (see orOfUndefinedChecks), not an UndefinedKeyword.
+        const isLiteralOperand = (e: JNode | undefined): boolean =>
+          e !== undefined && (BINOP_LITERAL_KINDS[e.kind] === true || (e.kind === "Identifier" && e.text === "undefined"))
+        const lLiteral = isLiteralOperand(lNode)
+        const rLiteral = isLiteralOperand(rNode)
+        if ((lObject && !rLiteral) || (rObject && !lLiteral)) {
+          fail(ctx, node, "E027", "`===`/`!==` between object-typed operands — JS compares references, the model's `=` compares structurally, so equal-looking distinct objects disagree. Compare primitives, compare against a literal (`undefined`/`null`/a tag string), or test identity via a primitive key")
+        }
+      }
+      return { k: "binop", op: eqOp, l: expr(children[0], ctx), r: expr(lastChild(node), ctx) }
     }
     case "PrefixUnaryExpression": {
       // SUB-R-159: `!Array.isArray(v)` / `!isPlainObject(v)`-shaped negation
@@ -4757,6 +4847,7 @@ function extractStatement(
         // resolve bind-vs-map. Reset (not merged) per function — no nesting.
         ctx.optionalReceivers = {}
         ctx.paramIfaces = {}
+        ctx.paramTypes = {}
         ctx.setVars = {}
         // CCR-EL-065 fix: `ctx.jsonNarrowed` is a MUTABLE, save/restored
         // field (SUB-R-162) — save/restore keeps it balanced across a
@@ -4777,6 +4868,9 @@ function extractStatement(
           // so `x.field ?? fallback` can resolve `field`'s own optionality.
           const inner = p.type.k === "opt" ? p.type.t : p.type
           if (inner.k === "name" && ctx.ifaces.some((i) => i.name === inner.name)) ctx.paramIfaces[p.name] = inner.name
+          // T-M0-08 (E027): every parameter's full mapped type, for the
+          // object-identity refusal.
+          ctx.paramTypes[p.name] = widenAliasType(p.type, aliases)
         }
         const body = bodyOf(bodyNode, ctx)
         // SUB-R-171 (CCR-EL-065): a SELF-RECURSIVE function whose own first
@@ -4847,6 +4941,10 @@ function extractStatement(
           if (pName === "" || type === undefined) fail(ctx, p, "E042", "parameters require explicit types in the v0 dialect")
           return { name: pName, type }
         })
+      // T-M0-08 (E027): this declaration's own parameter types, for the
+      // object-identity refusal (the arrow-const path tracks its own).
+      ctx.paramTypes = {}
+      for (const p of params) ctx.paramTypes[p.name] = widenAliasType(p.type, aliases)
       const declKids = kids(statement)
       const bodyNode = lastChild(statement)
       const retNode = declKids[declKids.length - 2]
@@ -4858,6 +4956,7 @@ function extractStatement(
       }
       const retType = resolveReturnType(retNode, fnName, ctx, ifaces)
       ctx.setVars = {}
+      ctx.paramTypes = {}
       ctx.strMapVars = {}
       // CCR-EL-065 fix: see the arrow-const path's own comment on this —
       // `ctx.jsonNarrowed` must never leak in from whatever was processed

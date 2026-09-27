@@ -16,6 +16,7 @@ this guide is the tour.
 | `!` on non-undefined-narrowing | E025 | boolean negation is `x === false` |
 | method calls beyond `.find/.map/.filter` on lists | E020 | only list combinators + svc-0 port calls |
 | string `+` | E024-adjacent | use template literals (lower to `++`) |
+| `===`/`!==` on object-typed operands | E027 | JS compares references, the model's `=` is structural — compare primitives or a literal (`undefined`/`null`/tag strings), or test identity via a primitive key (CCR-EL-112) |
 
 ## Types
 

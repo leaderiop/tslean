@@ -5,10 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-SUBSET-002 |
-> | Revision       | 1.2 |
+> | Revision       | 1.3 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (MOD series) |
 > | Author         | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-27): CCR-EL-112 — the subset's known unsound acceptance is closed: JS reference identity (=== and !== between object-typed operands, where the model lowered to structural equality) now refuses with the typed diagnostic pinned by a negative-corpus file; comparisons against a literal (undefined, null, a tag string) and all primitive comparisons keep working, and unresolvable operands are never guessed at. |
 > | Change History | 1.2 (2026-09-27): CCR-EL-111 — the default-string-sort lowering is fixed to JS's own UTF-16 code-unit order (the sort relation utf16Le, aligned with EL-COMP-012's code-unit total order): Lean String's code-point order disagreed with Array.prototype.sort the moment an astral character met a high-BMP point (EV-11), the emitter now emits the utf16Le/utf16Units helpers module-locally only where the sort is used, the sort proofs follow, and a differential pair table plus a Lean guard table pin the order on both sides. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-110 — the R-1 number → Nat type rule is declared as the explicit assumption ASM-NUM-NAT: fractions, NaN and Infinity are outside the model and Nat subtraction saturates at 0 (EV-04), so every theorem over Nat is scoped to the declared model; each verification report whose fixture lowers number to Nat carries the declaration, the report validator fails a Nat-modelled leg that omits it, and the checked replacement is the JsNum model (P1/P2). |
 
@@ -155,6 +156,7 @@ Diagnostic taxonomy: `E01x` types · `E02x` expressions · `E03x` statements/bod
 | SUB-R-123 | E050 | installed `effect` major outside the adapter matrix (DP-M02 version gate — project-level, no source span) |
 | SUB-R-139 | E052 | `new X(...)` for any `X` other than `Set`, or `new Set(...)` with an argument count other than one |
 | SUB-R-140 | E053 | `Math.<name>` other than `Math.max`/`Math.min`, or called with an argument count other than two |
+| SUB-R-210 | E027 | `===`/`!==` where an operand's declared type is a known non-primitive (interface, type-literal, array, union, Unknown/Json, strMap) and the other side is not a literal — JS compares references, the model's `=` compares structurally, so equal-looking distinct objects disagree (CCR-EL-112, the audit's probe fixture pins it); primitives and literal comparisons are unaffected, and operand types the dialect cannot resolve are never guessed at |
 
 ## R-3 Deferred constructs (not rules yet — each lands with its own corpus app + invariant, per P2)
 
