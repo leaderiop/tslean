@@ -3,7 +3,7 @@ id: T-P1-EXIT
 title: "P1 exit: gates, report, ADRs Accepted"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T07:24Z
 size: S
