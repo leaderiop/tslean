@@ -3,7 +3,7 @@ id: T-P0-08
 title: "Lowering: functions, modules, constants and externals"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T17:06:37Z
 size: M
