@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 122 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 20 |
+| `done` | 21 |
 | `dropped` | 0 |
 | **total** | **147** |
 
@@ -41,7 +41,7 @@ Sizes: S = 41, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-14](phases/M0-stabilize/tasks/T-M0-14-ci-alignment.md) | Align CI with the plan (Node pin, then Go removal) | process | S |  | T-M0-02 |  | `done` | omp-proc-m0-14 |
 | [T-M0-15](phases/M0-stabilize/tasks/T-M0-15-idiom-freeze-ratchet.md) | Idiom-freeze ratchet (evidence for ADR-EL-001) | legacy | S |  | T-M0-13, T-M0-01 |  | `todo` | — |
 | [T-M0-16](phases/M0-stabilize/tasks/T-M0-16-planned-gates.md) | Re-trigger the DoD planned gates for the new packages | process | S |  | T-M0-13 |  | `todo` | — |
-| [T-M0-17](phases/M0-stabilize/tasks/T-M0-17-ccr-reservation-ordering.md) | Fix check-plan CCR ordering check for pending reservations on active tasks | process | S |  | — |  | `claimed` | omp-reviewer |
+| [T-M0-17](phases/M0-stabilize/tasks/T-M0-17-ccr-reservation-ordering.md) | Fix check-plan CCR ordering check for pending reservations on active tasks | process | S |  | — |  | `done` | omp-reviewer |
 | [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `todo` | — |
 
 ## P0 — Front-end on the TS 7 checker → TSIR v0
