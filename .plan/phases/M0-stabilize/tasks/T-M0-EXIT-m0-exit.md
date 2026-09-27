@@ -3,9 +3,9 @@ id: T-M0-EXIT
 title: "M0 exit: baseline KPIs, report, ADR-EL-001 Accepted"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-27T07:02:54Z
 size: S
 priority: normal
 depends_on: [T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11]
@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-S1, TSL-S6, TSL-C1, TSL-M1, TSL-M2, TSL-M3]
 adrs: [ADR-EL-001]
 evidence: []
+ccr: CCR-EL-115
 ---
 
 # T-M0-EXIT — M0 exit: baseline KPIs, report, ADR-EL-001 Accepted
