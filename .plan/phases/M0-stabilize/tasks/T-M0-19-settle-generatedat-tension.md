@@ -3,7 +3,7 @@ id: T-M0-19
 title: "Settle the committed-dashboard generatedAt tension"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T07:19:13Z
 size: S
