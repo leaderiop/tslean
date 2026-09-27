@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 115 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 28 |
+| `done` | 29 |
 | `dropped` | 0 |
 | **total** | **147** |
 
@@ -27,7 +27,7 @@ Sizes: S = 41, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-02](phases/M0-stabilize/tasks/T-M0-02-pin-toolchains.md) | Pin TypeScript, Node, record the Lean pin and the TypeScript patch policy | process | S |  | T-M0-01 | H-9 | `done` | — |
 | [T-M0-03](phases/M0-stabilize/tasks/T-M0-03-license.md) | Add the repository LICENSE | process | S |  | T-M0-00 | H-1 | `done` | — |
 | [T-M0-04](phases/M0-stabilize/tasks/T-M0-04-fixture-typecheck-gate.md) | Fixture type-validity gate (ratcheting baseline) | legacy | M |  | T-M0-02, T-M0-13 |  | `done` | — |
-| [T-M0-05](phases/M0-stabilize/tasks/T-M0-05-fix-ill-typed-fixtures.md) | Make every fixture type-valid (empty the baseline) | legacy | L |  | T-M0-04 |  | `claimed` | codex-m0-05 |
+| [T-M0-05](phases/M0-stabilize/tasks/T-M0-05-fix-ill-typed-fixtures.md) | Make every fixture type-valid (empty the baseline) | legacy | L |  | T-M0-04 |  | `done` | codex-m0-05 |
 | [T-M0-06](phases/M0-stabilize/tasks/T-M0-06-declare-number-assumption.md) | Declare the Nat number model as an explicit assumption | legacy | S |  | T-M0-01 |  | `todo` | — |
 | [T-M0-07](phases/M0-stabilize/tasks/T-M0-07-fix-utf16-sort.md) | Fix string sort order (UTF-16) in the legacy emitter | legacy | M |  | T-M0-01, T-M0-05, T-M0-06 |  | `todo` | — |
 | [T-M0-08](phases/M0-stabilize/tasks/T-M0-08-audit-object-identity.md) | Audit `===` on object-typed operands in the legacy subset | legacy | M |  | T-M0-01, T-M0-07 |  | `todo` | — |

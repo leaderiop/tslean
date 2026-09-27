@@ -3,7 +3,7 @@ id: T-M0-05
 title: "Make every fixture type-valid (empty the baseline)"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: codex-m0-05
 claimed_at: 2026-09-26T22:41:34Z
 size: L
