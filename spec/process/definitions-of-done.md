@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.88 |
+> | Revision       | 1.89 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.89 (2026-09-27): CCR-EL-114 -- The planned gates the new packages triggered are re-triggered (T-M0-16): `check-dod-table` is implemented as merge-gate 17 with the bidirectional rule that every merge-gate row is executed by the chain and every check-step module has a row; merge-gate rows 18--23 describe the check-steps the new packages added (plan lint, DoD table, Lean grids, TsLean/TsLean.Tests/TsLean.Examples builds with axiom audits, package typecheck); `stryker` is scheduled as T-P2-16 and `check-api-surface` for the P7 cutover; reserved planned-gate numbers are re-pointed (24--29) because merge-gate rows consumed 8--17. |
 > | Change History | 1.88 (2026-09-27): CCR-EL-113 -- The idiom-freeze ratchet enters the merge gate as DoD 16: `scripts/check-steps/13-idiom-freeze.mjs` fails when the legacy SUB-R rule count, the `src/extract.ts` line count, or the set of legacy `E0NN` diagnostic codes grows past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f per ADR-EL-001 and H-2; T-M0-08's E027 soundness fix is the first recorded adjustment). Soundness fixes raise the baseline in the same commit, with a reason in the commit message. |
 > | Change History | 1.87 (2026-09-27): CCR-EL-107 -- The Lean canary and upgrade policy enters the DoD: `scripts/lean-canary.sh` builds `TsLean` and `TsLean.Examples` on a candidate toolchain inside a temp copy with its own `lean-toolchain` (the repository pin is never modified), reporting pass/fail with a deprecation-warning count and `skipped (offline)` when the install cannot be fetched; the verification pin stays at Lean 4.34.0 per H-7 and moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration.
 > | Change History | 1.86 (2026-09-26): CCR-EL-099 -- The merge gate runs every legacy fixture through extraction and Lean emission twice in separate processes, compares both outputs byte-for-byte, and reports the first differing byte. The qadi census joins the same gate when a checkout is available; its tracked default output remains unchanged, while `--out` and `SOURCE_DATE_EPOCH` support isolated reproducible runs. |
@@ -41,9 +42,16 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 11 | `check-source-maps` / `check-ir-doc` / `check-subset-rules` / `check-contracts` | Determinism (maps byte-identical), IR-doc bidirectionality, subset-rule bidirectionality, contract-citation integrity |
 | 12 | `extraction-dashboard` + `verification-report --validate` | Extraction success/negative tallies (32/32 + 36/36, 0 misfires); el-report/0 validates with all P4 fields |
 | 13 | `cli check permission-key --proof PermissionKey.lean` | §93 pilot proof gate: permission_key_injective — colon-free segments never collide on the lookup key (CCR-EL-048; the census on the real qadi Permission.ts lives in .reports/pilot/) |
-| 14 | `node scripts/check-fixture-types.mjs` | Every fixture type-checks under `fixtures/tsconfig.json`; the debt baseline is empty, and any new diagnostic fails (CCR-EL-098, CCR-EL-102) |
-| 15 | `node scripts/check-determinism.mjs` | Every legacy fixture extracts and emits twice in separate Node processes with byte-identical ELIR and Lean; deterministic refusals are compared by exit status and diagnostic. If qadi is checked out, its census JSON is also byte-identical (CCR-EL-099). |
-| 16 | `node scripts/check-steps/13-idiom-freeze.mjs` | Idiom-freeze ratchet (ADR-EL-001): the legacy SUB-R rule count, the `src/extract.ts` line count, and the `E0NN` diagnostic-code set under `src/` cannot grow past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f; adjustments recorded with reasons, e.g. T-M0-08's E027 soundness fix) (CCR-EL-113). |
+| 14 | `node scripts/check-fixture-types.mjs` | Every fixture type-checks under `fixtures/tsconfig.json`; the debt baseline is empty, and any new diagnostic fails (CCR-EL-098, CCR-EL-102) (check-step 12-fixture-types.mjs) |
+| 15 | `node scripts/check-determinism.mjs` | Every legacy fixture extracts and emits twice in separate Node processes with byte-identical ELIR and Lean; deterministic refusals are compared by exit status and diagnostic. If qadi is checked out, its census JSON is also byte-identical (CCR-EL-099) (check-step 14-determinism.mjs). |
+| 16 | `node scripts/check-steps/13-idiom-freeze.mjs` | Idiom-freeze ratchet (ADR-EL-001): the legacy SUB-R rule count, the `src/extract.ts` line count, and the `E0NN` diagnostic-code set under `src/` cannot grow past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f; adjustments recorded with reasons, e.g. T-M0-08's E027 soundness fix) (CCR-EL-113) (check-step 13-idiom-freeze.mjs). |
+| 17 | `node spec/scripts/check-dod-table.mjs` | DoD-table meta-gate (CCR-EL-114): every merge-gate row is executed by the chain and every check-step module has a row here; enforced by `scripts/check-steps/11-dod-table.mjs` |
+| 18 | `node scripts/check-plan.mjs` | Plan lint: task front matter, dependencies, touches, CCR reservations and the TRACKER view validate (check-step 10-plan-lint.mjs) |
+| 19 | `node scripts/gen-lean-grids.mjs --check` | Lean grid freshness: the committed `lean/TsLean/Tests/Grid*.lean` match their generators (check-step 49-lean-grids.mjs) |
+| 20 | `~/.elan/bin/lake build TsLean` | The TsLean library compiles (check-step 50-lake-tslean.mjs) |
+| 21 | `~/.elan/bin/lake build TsLean.Tests` + `node scripts/check-lean-axioms.mjs TsLean` | TsLean tests compile, every grid guard passes, and no axiom/sorry/admit/native_decide enters the library (check-step 51-lake-tslean-tests.mjs) |
+| 22 | `~/.elan/bin/lake build TsLean.Examples` + `node scripts/check-lean-axioms.mjs TsLean.Examples` | Example proofs compile, stay axiom-clean and respect the `TsLean.Spec` facade rule (check-step 52-lake-tslean-examples.mjs) |
+| 23 | `pnpm typecheck:packages` | Every workspace package type-checks under the pristine checker (check-step 60-typecheck-packages.mjs) |
 
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 
@@ -53,7 +61,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
 
-**CI runs this command and nothing else** — `.github/workflows/check.yml`. A workflow enumerating its own steps would be a second definition of done, and this table would drift from it (qadi CCR-QD-036: the workflow was added with exactly this rule). Adding a modular gate means adding one check-step module and its table row; the fixed legacy chain stays in `scripts/run-check.mjs`. `check-dod-table` (DoD 10, DP-1) will enforce that equality mechanically. Gate numbers are appended, never inserted — they are cross-reference anchors (SPD-C5).
+**CI runs this command and nothing else** — `.github/workflows/check.yml`. A workflow enumerating its own steps would be a second definition of done, and this table would drift from it (qadi CCR-QD-036: the workflow was added with exactly this rule). Adding a modular gate means adding one check-step module and its table row; the fixed legacy chain stays in `scripts/run-check.mjs`. `check-dod-table` enforces that equality mechanically (merge-gate 17, T-M0-16). Gate numbers are appended, never inserted — they are cross-reference anchors (SPD-C5).
 
 ### Recorded gaps (dated, per VAL-P7 — a standing gap is recorded, not discovered)
 
@@ -66,13 +74,15 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 
 | DoD n (reserved) | Gate | Protects | Trigger |
 | ---------------- | ---- | -------- | ------- |
-| 8 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
-| 9 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package (DP-1) |
-| 10 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
-| 17 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
-| 11 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
-| 12 | `check-dod-table.mjs` | The DoD table equals the `check` script chain | First gate addition after DP-0 (DP-1) |
-| 13+ | `stryker run` per package | Mutation score ≥ 80 | First src package (DP-1) |
+| 24 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
+| 25 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package — scheduled for the P7 cutover (T-M0-16 re-trigger) |
+| 26 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 27 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
+| 28 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
+| — | `check-dod-table.mjs` | The DoD table equals the `check` script chain | **Implemented** — merge-gate 17 (T-M0-16, CCR-EL-114) |
+| 29 | `stryker run` per package | Mutation score ≥ 80 | Scheduled as T-P2-16 (first src packages landed: @ts-lean/tsir, @ts-lean/front, @ts-lean/drt) |
+
+Reserved numbers were re-pointed by T-M0-16: the original reservations (8--13+, 17) predated the live merge-gate table, which consumed 8--17 as real gates. Reserved numbers stay unique and never collide with live rows; `check-dod-table` enforces that too.
 
 ## Per-change checklist
 
