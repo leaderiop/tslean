@@ -3,9 +3,9 @@ id: T-P0-09
 title: "Lowering: generator blocks and registered library blocks"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-27T18:12Z
 size: M
 priority: normal
 depends_on: [T-P0-08]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-016, ADR-EL-005]
 evidence: []
+ccr: CCR-EL-122
 ---
 
 # T-P0-09 — Lowering: generator blocks and registered library blocks
