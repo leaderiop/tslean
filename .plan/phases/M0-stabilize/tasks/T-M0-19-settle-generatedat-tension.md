@@ -3,9 +3,9 @@ id: T-M0-19
 title: "Settle the committed-dashboard generatedAt tension"
 phase: M0
 lane: legacy
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-27T07:19:13Z
 size: S
 priority: normal
 depends_on: [T-M0-EXIT]

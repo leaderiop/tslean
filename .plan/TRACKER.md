@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 108 |
-| `claimed` | 2 |
+| `todo` | 107 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -43,7 +43,7 @@ Sizes: S = 43, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-16](phases/M0-stabilize/tasks/T-M0-16-planned-gates.md) | Re-trigger the DoD planned gates for the new packages | process | S |  | T-M0-13 |  | `done` | omp-lean-p1-04 |
 | [T-M0-17](phases/M0-stabilize/tasks/T-M0-17-ccr-reservation-ordering.md) | Fix check-plan CCR ordering check for pending reservations on active tasks | process | S |  | — |  | `done` | omp-reviewer |
 | [T-M0-18](phases/M0-stabilize/tasks/T-M0-18-untrack-lake-artifacts.md) | Untrack stale .lake/build EffectLean artifacts | legacy | S |  | T-M0-07 |  | `done` | omp-proc-m0-06 |
-| [T-M0-19](phases/M0-stabilize/tasks/T-M0-19-settle-generatedat-tension.md) | Settle the committed-dashboard generatedAt tension | legacy | S |  | T-M0-EXIT |  | `todo` | — |
+| [T-M0-19](phases/M0-stabilize/tasks/T-M0-19-settle-generatedat-tension.md) | Settle the committed-dashboard generatedAt tension | legacy | S |  | T-M0-EXIT |  | `claimed` | omp-lean-p1-04 |
 | [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `done` | omp-proc-m0-06 |
 
 ## P0 — Front-end on the TS 7 checker → TSIR v0
