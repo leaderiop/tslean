@@ -18,6 +18,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-001]
 evidence: []
+ccr: CCR-EL-113
 ---
 
 # T-M0-15 — Idiom-freeze ratchet (evidence for ADR-EL-001)
