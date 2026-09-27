@@ -3,9 +3,9 @@ id: T-P1-08
 title: "Map, Set, Math and Object built-ins"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-07
+claimed_at: 2026-09-27T03:44:25Z
 size: M
 priority: normal
 depends_on: [T-P1-06]
@@ -25,6 +25,7 @@ touches:
 kpis: [TSL-S7]
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-106
 ---
 
 # T-P1-08 — Map, Set, Math and Object built-ins
