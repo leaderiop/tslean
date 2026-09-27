@@ -151,13 +151,13 @@ describe("lowerExpr literals and constants", () => {
 
   it("lowers library constants to libConst nodes", async () => {
     await exprFixture(({ lowerByName }) => {
-      expect(asExpr(lowerByName("nanConst"))).toMatchObject({ k: "libConst", model: "lib:es/NaN" })
+      expect(asExpr(lowerByName("nanConst"))).toMatchObject({ k: "libConst", model: "lib:es/NaN#value" })
       expect(asExpr(lowerByName("piConst"))).toMatchObject({ k: "libConst", model: "lib:es/Math#PI" })
       expect(asExpr(lowerByName("maxSafeConst"))).toMatchObject({
         k: "libConst",
         model: "lib:es/Number#MAX_SAFE_INTEGER",
       })
-      expect(asExpr(lowerByName("undefConst"))).toMatchObject({ k: "libConst", model: "lib:es/undefined" })
+      expect(asExpr(lowerByName("undefConst"))).toMatchObject({ k: "libConst", model: "lib:es/undefined#value" })
     })
   })
 

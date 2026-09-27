@@ -104,6 +104,16 @@ export const CODES = {
     title: "Assignment expression reached the value lowering",
     hint: "Assignments lower at statement level (compound assignment desugars to assign + arithmetic).",
   },
+  "TSL-E121": {
+    block: "module",
+    title: "Class is outside the v0 record+methods shape",
+    hint: "v0 supports classes without heritage whose members are readonly fields plus methods.",
+  },
+  "TSL-E122": {
+    block: "module",
+    title: "Generic declaration is outside the verified subset",
+    hint: "Monomorphization lands in T-P0-19; concretize the type parameters.",
+  },
   "TSL-E230": {
     block: "stmt",
     title: "This statement form is outside the verified subset",

@@ -131,3 +131,14 @@ Registered by T-P0-06 (CCR-EL-119). Producers emit these from
 Registered by T-P0-07 (CCR-EL-120). Producers emit these from
 `packages/front/src/lower/stmt.ts`; each row has a negative test in
 `packages/front/test/lower-stmt.test.ts`.
+
+## Module lowering block (`TSL-E121`–`TSL-E122`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E121` | module | Class is outside the v0 record+methods shape. | `class X extends Y` / `class X { x = 1 }` | v0 supports classes without heritage whose members are readonly fields plus methods. |
+| `TSL-E122` | module | Generic declaration is outside the verified subset. | `function f<T>(x: T)` | Monomorphization lands in T-P0-19; concretize the type parameters. |
+
+Registered by T-P0-08 (CCR-EL-121). Producers emit these from
+`packages/front/src/lower/module.ts`; each row has a negative test in
+`packages/front/test/lower-module.test.ts`.

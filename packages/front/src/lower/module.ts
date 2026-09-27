@@ -1,0 +1,686 @@
+import type {
+  Assumption,
+  DeclId,
+  Diagnostic,
+  ExternalId,
+  LocalId,
+  Place,
+  TsirConst,
+  TsirExpr,
+  TsirExternal,
+  TsirFunction,
+  TsirModule,
+  TsirProgram,
+  TsirStmt,
+  TsirType,
+  TsirTypeDecl,
+} from "@ts-lean/tsir"
+import { withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { SyntaxKind } from "../tsapi.ts"
+import type { Node, SourceFile } from "../tsapi.ts"
+import type { DiagnosticCode } from "../diagnostics.ts"
+import { resolveOrigin } from "../origin.ts"
+import { spanOf } from "../span.ts"
+import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
+import { withProject, type LoadedProject } from "../project.ts"
+import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
+import { declareLocal, makeLowerContext, refuseExpr, type LowerContext } from "./context.ts"
+import { lowerExpr } from "./expr.ts"
+
+export type LoweredStatements = readonly TsirStmt[] | Diagnostic
+
+function refuseStmt(ctx: LowerContext, code: DiagnosticCode, node: Node, detail: string): Diagnostic {
+  return refuseExpr(ctx, code, node, detail)
+}
+
+function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
+  return mapType(ctx.types, type as CheckerType, node, 0)
+}
+
+function span(ctx: LowerContext, node: Node) {
+  return spanOf(node, ctx.sf, ctx.repoRoot)
+}
+
+function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): value is Diagnostic {
+  return "code" in value
+}
+
+
+import { lowerFunctionBody } from "./stmt.ts"
+
+/** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
+ * per declaration: a declaration either lowers fully or is omitted from the
+ * module with every diagnostic it produced. */
+export interface DeclarationOutcome {
+  readonly decl: string
+  readonly status: "extracted" | "refused" | "reexport" | "typeOnly"
+  readonly codes: readonly DiagnosticCode[]
+}
+
+export interface ExtractResult {
+  readonly program: TsirProgram
+  readonly outcomes: readonly DeclarationOutcome[]
+}
+
+const TYPESCRIPT_VERSION = "7.0.2"
+
+/** Extract a whole project into a TSIR program: every project-owned source
+ * file becomes a module; function declarations and arrow-function consts
+ * become functions, top-level consts become constants, opaque package/lib
+ * callees become externals, and interfaces/type aliases become type
+ * declarations. Modules are sorted by path and functions by name within a
+ * module. */
+export async function extractProgram(
+  tsconfigPath: string,
+  options?: { repoRoot?: string },
+): Promise<ExtractResult> {
+  const registry = await libraryRegistry
+  const repoRoot = options?.repoRoot
+  if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
+  return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) =>
+    buildProgram(project, registry, tsconfigPath, repoRoot),
+  )
+}
+
+function identifierText(node: Node): string | undefined {
+  return (node as unknown as { text?: string }).text
+}
+
+interface LoweredFunction {
+  readonly function: TsirFunction
+  readonly externals: TsirExternal[]
+  readonly diagnostics: readonly Diagnostic[]
+}
+
+// --- program assembly -------------------------------------------------------
+
+function buildProgram(
+  project: LoadedProject,
+  registry: LibraryRegistry,
+  tsconfigPath: string,
+  repoRoot: string,
+): ExtractResult {
+  const sourceFiles = project.sourceFiles.filter((file) => !file.isDeclarationFile)
+  const outcomes: DeclarationOutcome[] = []
+  const programDiagnostics: Diagnostic[] = []
+  const modules: TsirModule[] = []
+
+  // Declaration ids are program-wide so cross-file imports resolve to the
+  // owning module's id (first declaration wins in sorted-path order).
+  const declNames = new Map<string, DeclId>()
+  const sorted = [...sourceFiles].sort((a, b) => relPath(repoRoot, a).localeCompare(relPath(repoRoot, b)))
+  for (const file of sorted) {
+    const rel = relPath(repoRoot, file)
+    for (const name of moduleLevelNames(file)) declNames.set(name, `v:${rel}#${name}`)
+  }
+
+  for (const file of sorted) {
+    const rel = relPath(repoRoot, file)
+    const moduleDiagnostics: Diagnostic[] = []
+    const moduleAssumptions: Assumption[] = []
+    const context = makeLowerContext({
+      checker: project.checker,
+      program: project.program,
+      sf: file,
+      sourceFiles: project.sourceFiles,
+      repoRoot,
+      declNames,
+      diagnostics: moduleDiagnostics,
+      assumptions: moduleAssumptions,
+      registry,
+      types: typeContext(project, file, repoRoot),
+    })
+    const lowered = lowerModuleDeclarations(context, file, rel)
+    moduleDiagnostics.push(...lowered.diagnostics)
+    for (const outcome of lowered.outcomes) outcomes.push(outcome)
+    modules.push({
+      path: rel,
+      types: typeDeclarations(context, file),
+      functions: [...lowered.functions].sort((a, b) => a.name.localeCompare(b.name)),
+      constants: lowered.constants,
+      externals: lowered.externals,
+      assumptions: moduleAssumptions,
+    })
+    programDiagnostics.push(...moduleDiagnostics)
+  }
+
+  const program: Omit<TsirProgram, "contentHash"> = {
+    schemaVersion: "tsir/0",
+    project: {
+      tsconfig: tsconfigPath,
+      compilerOptions: serializableOptions(project.options as unknown as Record<string, unknown>),
+      typescriptVersion: TYPESCRIPT_VERSION,
+    },
+    dependencies: {},
+    modules: [...modules].sort((a, b) => a.path.localeCompare(b.path)),
+    diagnostics: programDiagnostics,
+  }
+  return { program: withContentHash(program), outcomes }
+}
+
+function typeContext(
+  project: LoadedProject,
+  file: SourceFile,
+  repoRoot: string,
+): TypeMapContext {
+  return {
+    checker: project.checker,
+    sourceFile: file,
+    sourceFiles: project.sourceFiles,
+    repoRoot,
+    decls: new Map(),
+    ids: new Map(),
+    aliases: new Map(),
+    refusedEnums: new Set<string>(),
+    diagnostics: [],
+  }
+}
+
+function typeDeclarations(ctx: LowerContext, file: SourceFile): readonly TsirTypeDecl[] {
+  return [...collectTypeDecls(ctx.types, [file]).values()]
+}
+
+// --- module-level declaration walk ------------------------------------------
+
+function topLevelStatements(file: Node): readonly Node[] {
+  const statements: Node[] = []
+  file.forEachChild((child) => {
+    if (child == null || child.kind === 1 /* EndOfFileToken — runtime value; the unstable declaration omits it */) return
+    statements.push(child)
+  })
+  return statements
+}
+
+/** Names a top-level statement binds at module scope (for `declNames`). */
+function moduleLevelNames(file: Node): string[] {
+  const names: string[] = []
+  for (const statement of topLevelStatements(file)) {
+    const kind = statement.kind
+    const view = statement as unknown as {
+      name?: Node
+      declarationList?: { declarations: readonly { name: Node }[] }
+    }
+    if (kind === SyntaxKind.FunctionDeclaration) {
+      const name = (view.name as unknown as { text?: string } | undefined)?.text
+      if (name !== undefined) names.push(name)
+      continue
+    }
+    if (kind === SyntaxKind.VariableStatement) {
+      for (const declaration of view.declarationList?.declarations ?? []) {
+        const name = (declaration.name as unknown as { text?: string }).text
+        if (name !== undefined) names.push(name)
+      }
+    }
+  }
+  return names
+}
+
+interface LoweredModule {
+  readonly functions: TsirFunction[]
+  readonly constants: TsirConst[]
+  readonly externals: TsirExternal[]
+  readonly diagnostics: Diagnostic[]
+  readonly outcomes: DeclarationOutcome[]
+}
+
+function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): LoweredModule {
+  const functions: TsirFunction[] = []
+  const constants: TsirConst[] = []
+  const externals: TsirExternal[] = []
+  const diagnostics: Diagnostic[] = []
+  const outcomes: DeclarationOutcome[] = []
+
+  for (const statement of topLevelStatements(file)) {
+    const before = ctx.diagnostics.length
+    const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
+    const outcome = lowerTopLevel(ctx, statement, rel, functions, constants, externals)
+    diagnostics.push(...ctx.diagnostics.slice(before))
+    for (const entry of outcome) {
+      outcomes.push(entry.codes.length > 0 || entry.status !== "extracted"
+        ? entry
+        : entry)
+    }
+    void name
+  }
+  return { functions, constants, externals, diagnostics, outcomes }
+}
+
+function statementKindLabel(statement: Node): string {
+  const m = /^(?:export )?(?:const|let|var|function(?:\*)?|class|interface|type) (\w+)/.exec(statement.getText())
+  return m?.[1] ?? "anonymous"
+}
+
+function lowerTopLevel(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  switch (statement.kind) {
+    case SyntaxKind.ImportDeclaration:
+      return []
+    case SyntaxKind.ExportDeclaration:
+      return [{ decl: `v:${rel}#reexport`, status: "reexport", codes: [] }]
+    case SyntaxKind.InterfaceDeclaration:
+    case SyntaxKind.TypeAliasDeclaration:
+    case SyntaxKind.EnumDeclaration:
+      return lowerTypeOnly(ctx, statement, rel)
+    case SyntaxKind.ClassDeclaration:
+      return lowerClass(ctx, statement, rel, functions, externals)
+    case SyntaxKind.FunctionDeclaration:
+      return lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
+    case SyntaxKind.VariableStatement:
+      return lowerModuleConst(ctx, statement, rel, functions, constants, externals)
+    default:
+      return [{ decl: `v:${rel}#unknown-${statement.kind}`, status: "refused", codes: ["TSL-E230"] }]
+  }
+}
+
+function lowerTypeOnly(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
+  const name = declarationName(statement) ?? "<anonymous>"
+  if (hasTypeParameters(statement)) {
+    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19`)
+    return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  return [{ decl: `t:${rel}#${name}`, status: "typeOnly", codes: [] }]
+}
+
+function declarationName(statement: Node): string | undefined {
+  const view = statement as unknown as { name?: Node }
+  return view.name === undefined ? undefined : identifierText(view.name)
+}
+
+function hasTypeParameters(statement: Node): boolean {
+  const view = statement as unknown as { typeParameters?: readonly Node[] }
+  return (view.typeParameters?.length ?? 0) > 0
+}
+
+// --- functions --------------------------------------------------------------
+
+function lowerFunctionDeclaration(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  const name = declarationName(statement) ?? "<anonymous>"
+  if (hasTypeParameters(statement)) {
+    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19`)
+    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const exported = isExported(statement)
+  const lowered = lowerFunctionLike(ctx, statement, name, rel, undefined, exported)
+  if ("code" in lowered) {
+    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
+  }
+  functions.push(lowered.function)
+  externals.push(...lowered.externals)
+  const codes = uniqueCodes(lowered.diagnostics)
+  return [{ decl: `v:${rel}#${name}`, status: "extracted", codes }]
+}
+
+function lowerFunctionLike(
+  ctx: LowerContext,
+  node: Node,
+  name: string,
+  rel: string,
+  self: { selfId: LocalId; selfType: TsirType } | undefined,
+  exported: boolean,
+): LoweredFunction | Diagnostic {
+  const view = node as unknown as {
+    parameters: readonly { name: Node }[]
+    body?: Node
+    type?: Node
+  }
+  const params: { id: LocalId; name: string; type: TsirType }[] = []
+  const paramIds: LocalId[] = []
+  if (self !== undefined) {
+    params.push({ id: self.selfId, name: "self", type: self.selfType })
+    paramIds.push(self.selfId)
+  }
+  for (const parameter of view.parameters) {
+    const parameterName = identifierText(parameter.name)
+    if (parameterName === undefined) {
+      return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
+    }
+    const id = declareLocal(ctx, parameterName)
+    const mapped = typeAt(ctx, parameter.name)
+    if ("code" in mapped) return mapped
+    params.push({ id, name: parameterName, type: mapped })
+    paramIds.push(id)
+  }
+  if (view.body === undefined) {
+    return refuseExpr(ctx, "TSL-E230", node, `function ${name} has no body`)
+  }
+  const before = ctx.diagnostics.length
+  const statements = lowerFunctionBody(ctx, view.body)
+  if (isDiagnostic(statements)) return statements
+  const loweredResult = view.type === undefined ? typeAt(ctx, node) : typeAt(ctx, view.type)
+  if ("code" in loweredResult) return loweredResult
+  const result: TsirType = loweredResult
+  const externals = collectExternals(ctx, node)
+  const effects = effectSummary(statements, paramIds)
+  return {
+    function: {
+      id: `v:${rel}#${name}`,
+      name,
+      exported,
+      typeParams: [],
+      params,
+      result,
+      throws: null,
+      effects,
+      ownership: null,
+      body: statements,
+      span: span(ctx, node),
+      specs: null,
+    },
+    externals,
+    diagnostics: ctx.diagnostics.slice(before),
+  }
+}
+
+function isExported(node: Node): boolean {
+  return node.getText().trimStart().startsWith("export")
+}
+
+// --- module constants -------------------------------------------------------
+
+function lowerModuleConst(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  const outcomes: DeclarationOutcome[] = []
+  const list = (statement as unknown as { declarationList: { declarations: readonly Node[]; flags: number } }).declarationList
+  const isLet = (list.flags & 1) !== 0
+  const isConstKeyword = (list.flags & 2) !== 0
+  for (const declaration of list.declarations) {
+    const nameNode = (declaration as unknown as { name: Node }).name
+    const name = identifierText(nameNode)
+    const id: DeclId = `v:${rel}#${name ?? "anonymous"}`
+    if (name === undefined) {
+      outcomes.push({
+        decl: id,
+        status: "refused",
+        codes: [refuseStmt(ctx, "TSL-E230", statement, "destructuring module constants bind several names — declare each binding separately").code as DiagnosticCode],
+      })
+      continue
+    }
+    if (!isConstKeyword || isLet) {
+      const keyword = isLet ? "let" : "var"
+      outcomes.push({
+        decl: id,
+        status: "refused",
+        codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
+      })
+      continue
+    }
+    const initializer = (declaration as unknown as { initializer?: Node }).initializer
+    if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression)) {
+      // Arrow-function consts are FUNCTIONS in the IR (T-P0-08) — the const
+      // binding is the function's name, not a constant value.
+      const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
+      if ((generic?.length ?? 0) > 0) {
+        const diagnostic = refuseStmt(ctx, "TSL-E122", initializer, `function ${name} is generic — monomorphization lands in T-P0-19`)
+        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+        continue
+      }
+      const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))
+      if ("code" in lowered) {
+        outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
+        continue
+      }
+      functions.push(lowered.function)
+      externals.push(...lowered.externals)
+      outcomes.push({ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+      continue
+    }
+    if (initializer === undefined) {
+      outcomes.push({
+        decl: id,
+        status: "refused",
+        codes: [refuseStmt(ctx, "TSL-E230", statement, `module const ${name} has no initializer`).code as DiagnosticCode],
+      })
+      continue
+    }
+    const lowered = lowerExpr(ctx, initializer)
+    if ("code" in lowered) {
+      outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      continue
+    }
+    const constType = typeAt(ctx, nameNode)
+    if ("code" in constType) return [{ decl: id, status: "refused", codes: [constType.code as DiagnosticCode] }]
+    constants.push({
+      id,
+      name,
+      exported: isExported(statement),
+      type: constType,
+      value: lowered,
+      span: span(ctx, statement),
+    })
+    externals.push(...collectExternals(ctx, initializer))
+    outcomes.push({ decl: id, status: "extracted", codes: [] })
+  }
+  return outcomes
+}
+
+// --- classes (v0: readonly fields + methods, no heritage) -------------------
+
+function lowerClass(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  const name = declarationName(statement) ?? "<anonymous>"
+  const typeId: `t:${string}#${string}` = `t:${rel}#${name}`
+  const view = statement as unknown as {
+    heritageClauses?: readonly Node[]
+    members: readonly Node[]
+  }
+  if ((view.heritageClauses?.length ?? 0) > 0) {
+    const diagnostic = refuseStmt(ctx, "TSL-E121", statement, `class ${name} has heritage — v0 supports only standalone record classes`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  if (hasTypeParameters(statement)) {
+    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `class ${name} is generic — monomorphization lands in T-P0-19`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const selfId: LocalId = "l:self"
+  const fields: { name: string; type: TsirType; optional: boolean }[] = []
+  const methods: { node: Node; name: string }[] = []
+  for (const member of view.members) {
+    if (member.kind === SyntaxKind.MethodDeclaration) {
+      const methodName = declarationName(member)
+      if (methodName === undefined) {
+        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} has an anonymous method`)
+        return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+      }
+      methods.push({ node: member, name: methodName })
+      continue
+    }
+    if (member.kind === SyntaxKind.PropertyDeclaration) {
+      const memberView = member as unknown as { name: Node; initializer?: Node; questionToken?: Node }
+      const memberName = identifierText(memberView.name)
+      const isReadonly = member.getText().trimStart().startsWith("readonly")
+      if (memberName === undefined || !isReadonly || memberView.initializer !== undefined) {
+        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} member must be a readonly field declaration or a method`)
+        return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+      }
+      const fieldType = typeAt(ctx, memberView.name)
+      if ("code" in fieldType) return [{ decl: typeId, status: "refused", codes: [fieldType.code as DiagnosticCode] }]
+      fields.push({ name: memberName, type: fieldType, optional: memberView.questionToken !== undefined })
+      continue
+    }
+    const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} member is neither a readonly field nor a method`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const classExported = isExported(statement)
+  const methodOutcomes: DeclarationOutcome[] = []
+  for (const method of methods) {
+    const lowered = lowerFunctionLike(ctx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
+    if ("code" in lowered) {
+      return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
+    }
+    functions.push(lowered.function)
+    externals.push(...lowered.externals)
+    methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+  }
+  return [{ decl: typeId, status: "extracted", codes: [] }, ...methodOutcomes]
+}
+
+// --- effects ----------------------------------------------------------------
+
+/** The function's effect summary derives from the lowered statements: throws
+ * come from `throw`, param mutation from `assign` Places rooted at a
+ * parameter, and lib effects from the `libCall` models actually called. */
+function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): TsirFunction["effects"] {
+  let throws = false
+  const mutates = new Set<LocalId>()
+  let mutatesCaptures = false
+  const libEffects = new Set<string>()
+  const seen = new Set<TsirExpr>()
+
+  const walkExpr = (expr: TsirExpr): void => {
+    if (seen.has(expr)) return
+    seen.add(expr)
+    if (expr.k === "libCall") libEffects.add(expr.model)
+    for (const value of Object.values(expr)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (item !== null && typeof item === "object" && "k" in item) walkExpr(item as TsirExpr)
+        }
+      } else if (value !== null && typeof value === "object" && "k" in value) {
+        walkExpr(value as TsirExpr)
+      }
+    }
+  }
+
+  const walkStatement = (statement: TsirStmt): void => {
+    if (statement.k === "throw") throws = true
+    if (statement.k === "assign") {
+      const root = placeRoot(statement.target)
+      if (root !== undefined && paramIds.includes(root)) mutates.add(root)
+      else if (root !== undefined) mutatesCaptures = true
+      walkExpr(statement.value)
+    }
+    for (const nested of nestedBlocks(statement)) walkStatement(nested)
+  }
+
+  for (const statement of statements) walkStatement(statement)
+  return {
+    throws,
+    mutatesParams: [...mutates],
+    mutatesCaptures,
+    async: false,
+    libEffects: [...libEffects] as LibModelId[],
+  }
+}
+
+function nestedBlocks(statement: TsirStmt): readonly TsirStmt[] {
+  const out: TsirStmt[] = []
+  if (statement.k === "if") {
+    out.push(...statement.then, ...statement.else)
+  } else if (statement.k === "loop" || statement.k === "forOf") {
+    out.push(...statement.body)
+  } else if (statement.k === "try") {
+    out.push(...statement.body)
+    if (statement.handler !== null) out.push(...statement.handler)
+    if (statement.finalizer !== null) out.push(...statement.finalizer)
+  } else if (statement.k === "switch") {
+    for (const c of statement.cases) out.push(...c.body)
+    if (statement.default !== null) out.push(...statement.default)
+  }
+  return out
+}
+
+function placeRoot(place: Place): LocalId | undefined {
+  let current: Place = place
+  while (current.k !== "local") current = current.base
+  return current.local
+}
+
+// --- externals --------------------------------------------------------------
+
+/** Externals are the opaque package/lib callees the lowered IR references.
+ * Signatures resolve through the checker at the original call nodes. */
+function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
+  const externals: TsirExternal[] = []
+  const seen = new Set<string>()
+  const walk = (current: Node): void => {
+    if (current.kind === SyntaxKind.CallExpression || current.kind === SyntaxKind.NewExpression) {
+      const origin = resolveOrigin(ctx.checker, ctx.program, current)
+      if (origin !== undefined && (origin.k === "package" || origin.k === "lib") && ctx.registry.lookup(origin) === undefined) {
+        const name = origin.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : origin.name
+        const id: ExternalId = `x:${name}` as ExternalId
+        if (!seen.has(id)) {
+          seen.add(id)
+          const signature = ctx.checker.getResolvedSignature(current)
+          const params: TsirType[] = []
+          if (signature !== undefined) {
+            for (const parameter of signature.getParameters()) {
+              const declaration = parameter.declarations?.[0]
+              if (declaration !== undefined) {
+                const paramType = typeAt(ctx, declaration as unknown as Node)
+                // An external's unresolvable parameter type stays OPAQUE —
+                // that is exactly what the opaque variant exists for.
+                params.push("code" in paramType ? { k: "opaque", origin } : paramType)
+              }
+            }
+          }
+          const returnType = signature === undefined ? undefined : ctx.checker.getReturnTypeOfSignature(signature)
+          let result: TsirType
+          if (returnType === undefined) {
+            const direct = typeAt(ctx, current)
+            result = "code" in direct ? { k: "opaque", origin } : direct
+          } else {
+            const mapped = mapType(ctx.types, returnType as CheckerType, current, 0)
+            result = "code" in mapped ? { k: "opaque", origin } : mapped
+          }
+          externals.push({ id, origin, params, result, throws: null })
+        }
+      }
+    }
+    for (const child of childNodes(current)) walk(child)
+  }
+  walk(node)
+  return externals
+}
+
+// --- helpers ----------------------------------------------------------------
+
+function childNodes(node: Node): Node[] {
+  const children: Node[] = []
+  node.forEachChild((child) => {
+    if (child != null) children.push(child)
+  })
+  return children
+}
+
+function relPath(repoRoot: string, file: { fileName: string }): string {
+  const root = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
+  return file.fileName.startsWith(root) ? file.fileName.slice(root.length) : file.fileName
+}
+
+function serializableOptions(options: Readonly<Record<string, unknown>>): Record<string, string | number | boolean | null> {
+  const out: Record<string, string | number | boolean | null> = {}
+  for (const [key, value] of Object.entries(options)) {
+    if (value === undefined) continue
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = value
+  }
+  return out
+}
+
+function uniqueCodes(diagnostics: readonly Diagnostic[]): DiagnosticCode[] {
+  return [...new Set(diagnostics.map((d) => d.code as DiagnosticCode))]
+}

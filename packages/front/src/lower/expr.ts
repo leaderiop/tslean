@@ -36,9 +36,9 @@ function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
 }
 
 const LIB_CONSTS = new Map<string, string>([
-  ["NaN", "lib:es/NaN"],
-  ["Infinity", "lib:es/Infinity"],
-  ["undefined", "lib:es/undefined"],
+  ["NaN", "lib:es/NaN#value"],
+  ["Infinity", "lib:es/Infinity#value"],
+  ["undefined", "lib:es/undefined#value"],
   ["Number.NaN", "lib:es/Number#NaN"],
   ["Number.POSITIVE_INFINITY", "lib:es/Number#POSITIVE_INFINITY"],
   ["Number.NEGATIVE_INFINITY", "lib:es/Number#NEGATIVE_INFINITY"],
