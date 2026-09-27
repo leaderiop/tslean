@@ -24,6 +24,8 @@ declare module "node:path" {
   export function isAbsolute(path: string): boolean
   export function resolve(...segments: readonly string[]): string
   export function join(...segments: readonly string[]): string
+  export function dirname(path: string): string
+  export function basename(path: string): string
 }
 
 declare module "node:os" {

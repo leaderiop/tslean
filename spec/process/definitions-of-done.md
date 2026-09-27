@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.89 |
+> | Revision       | 1.90 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.90 (2026-09-27): T-P0-04 adds merge-gate 24, the front hygiene gate for `packages/front/src` (no positional child access, no text-based recognition, no idiom-name leakage; check-step 70-front-hygiene.mjs). Planned-gate reservations are re-pointed (25--30) because live row 24 consumed the number 24 reservation. |
 > | Change History | 1.89 (2026-09-27): CCR-EL-114 -- The planned gates the new packages triggered are re-triggered (T-M0-16): `check-dod-table` is implemented as merge-gate 17 with the bidirectional rule that every merge-gate row is executed by the chain and every check-step module has a row; merge-gate rows 18--23 describe the check-steps the new packages added (plan lint, DoD table, Lean grids, TsLean/TsLean.Tests/TsLean.Examples builds with axiom audits, package typecheck); `stryker` is scheduled as T-P2-16 and `check-api-surface` for the P7 cutover; reserved planned-gate numbers are re-pointed (24--29) because merge-gate rows consumed 8--17. |
 > | Change History | 1.88 (2026-09-27): CCR-EL-113 -- The idiom-freeze ratchet enters the merge gate as DoD 16: `scripts/check-steps/13-idiom-freeze.mjs` fails when the legacy SUB-R rule count, the `src/extract.ts` line count, or the set of legacy `E0NN` diagnostic codes grows past `scripts/idiom-freeze-baseline.json` (frozen at abe2d6f per ADR-EL-001 and H-2; T-M0-08's E027 soundness fix is the first recorded adjustment). Soundness fixes raise the baseline in the same commit, with a reason in the commit message. |
 > | Change History | 1.87 (2026-09-27): CCR-EL-107 -- The Lean canary and upgrade policy enters the DoD: `scripts/lean-canary.sh` builds `TsLean` and `TsLean.Examples` on a candidate toolchain inside a temp copy with its own `lean-toolchain` (the repository pin is never modified), reporting pass/fail with a deprecation-warning count and `skipped (offline)` when the install cannot be fetched; the verification pin stays at Lean 4.34.0 per H-7 and moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration.
@@ -52,6 +53,7 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 21 | `~/.elan/bin/lake build TsLean.Tests` + `node scripts/check-lean-axioms.mjs TsLean` | TsLean tests compile, every grid guard passes, and no axiom/sorry/admit/native_decide enters the library (check-step 51-lake-tslean-tests.mjs) |
 | 22 | `~/.elan/bin/lake build TsLean.Examples` + `node scripts/check-lean-axioms.mjs TsLean.Examples` | Example proofs compile, stay axiom-clean and respect the `TsLean.Spec` facade rule (check-step 52-lake-tslean-examples.mjs) |
 | 23 | `pnpm typecheck:packages` | Every workspace package type-checks under the pristine checker (check-step 60-typecheck-packages.mjs) |
+| 24 | `node scripts/check-front-hygiene.mjs` | Front hygiene: no positional child access, no `kind ===` string comparisons, no `.text ===`/`getText() ===` recognition, and no corpus/qadi idiom names in `packages/*/src` (T-P0-04; check-step 70-front-hygiene.mjs) |
 
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 
@@ -74,13 +76,13 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 
 | DoD n (reserved) | Gate | Protects | Trigger |
 | ---------------- | ---- | -------- | ------- |
-| 24 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
-| 25 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package — scheduled for the P7 cutover (T-M0-16 re-trigger) |
-| 26 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
-| 27 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
-| 28 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
+| 25 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
+| 26 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package — scheduled for the P7 cutover (T-M0-16 re-trigger) |
+| 27 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 28 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
+| 29 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
 | — | `check-dod-table.mjs` | The DoD table equals the `check` script chain | **Implemented** — merge-gate 17 (T-M0-16, CCR-EL-114) |
-| 29 | `stryker run` per package | Mutation score ≥ 80 | Scheduled as T-P2-16 (first src packages landed: @ts-lean/tsir, @ts-lean/front, @ts-lean/drt) |
+| 30 | `stryker run` per package | Mutation score ≥ 80 | Scheduled as T-P2-16 (first src packages landed: @ts-lean/tsir, @ts-lean/front, @ts-lean/drt) |
 
 Reserved numbers were re-pointed by T-M0-16: the original reservations (8--13+, 17) predated the live merge-gate table, which consumed 8--17 as real gates. Reserved numbers stay unique and never collide with live rows; `check-dod-table` enforces that too.
 
