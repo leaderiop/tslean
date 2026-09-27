@@ -3,3 +3,6 @@ node_modules/
 .reports/bdd/gen/
 .reports/tmp/
 el-check-*/
+
+# Lean build output — lake regenerates .lake/build from source on every build (T-M0-18)
+.lake/build/

@@ -1,9 +1,0 @@
-{"plugins": [],
- "package": "effect-lean",
- "options": {},
- "name": "EffectLean",
- "isModule": false,
- "importArts":
- {"EffectLean.Core":
-  [["/Users/mohammadalmechkor/Projects/Perso/effect-lean/.lake/build/lib/lean/EffectLean/Core.olean"]]},
- "dynlibs": []}
