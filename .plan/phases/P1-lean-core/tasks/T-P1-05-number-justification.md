@@ -3,7 +3,7 @@ id: T-P1-05
 title: "Number-model justification and boundary evidence (TCB note)"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T05:40:12Z
 size: S
