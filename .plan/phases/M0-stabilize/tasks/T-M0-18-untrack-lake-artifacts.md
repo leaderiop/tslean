@@ -3,7 +3,7 @@ id: T-M0-18
 title: "Untrack stale .lake/build EffectLean artifacts"
 phase: M0
 lane: legacy
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T06:30:31Z
 size: S
