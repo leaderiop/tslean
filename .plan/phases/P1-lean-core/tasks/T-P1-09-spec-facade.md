@@ -3,7 +3,7 @@ id: T-P1-09
 title: "`TsLean.Spec` VC facade and example proofs"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T06:35:44Z
 size: M
