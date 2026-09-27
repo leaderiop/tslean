@@ -7,6 +7,7 @@ export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6"
 export const STATUS_ORDER = ["todo", "claimed", "in-progress", "blocked", "needs-human", "review", "done", "dropped"]
 
 const ACTIVE_STATUSES = new Set(["claimed", "in-progress", "review"])
+const PENDING_CCR_OK = new Set(["claimed", "in-progress", "review", "blocked", "needs-human"])
 const LANES = new Set(["process", "front", "lean", "translate", "drt", "smt", "adapters", "evidence", "legacy"])
 const SIZES = new Set(["S", "M", "L"])
 const PRIORITIES = new Set(["critical-path", "normal"])
@@ -211,7 +212,7 @@ export function validatePlan(plan) {
       else {
         ccrOwners.set(task.ccr, task.id)
         const number = Number(match[1])
-        if (number <= plan.ccrHighWater && !plan.registeredCcrs.has(task.ccr)) {
+        if (number <= plan.ccrHighWater && !plan.registeredCcrs.has(task.ccr) && !PENDING_CCR_OK.has(task.status)) {
           errors.push(errorFor(task, `${task.ccr} is not higher than register high-water CCR-EL-${String(plan.ccrHighWater).padStart(3, "0")}`))
         }
       }

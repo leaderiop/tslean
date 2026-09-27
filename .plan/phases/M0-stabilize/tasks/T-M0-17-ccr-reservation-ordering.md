@@ -3,7 +3,7 @@ id: T-M0-17
 title: "Fix check-plan CCR ordering check for pending reservations on active tasks"
 phase: M0
 lane: process
-status: claimed
+status: review
 owner: omp-reviewer
 claimed_at: 2026-09-27T03:21:00Z
 size: S
@@ -77,3 +77,13 @@ not yet merged.
 
 - Any change to `check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs`.
 - Any edit to T-M0-05's task file or reservation.
+
+### 2026-09-27T03:55Z · omp-reviewer · in-progress → review
+- Did: `scripts/check-plan.mjs` — added `PENDING_CCR_OK` (claimed/in-progress/review/blocked/needs-human); the CCR register-ordering check now skips active tasks; duplicate-CCR rejection unchanged for ALL tasks.
+- Acceptance:
+  - Pre-fix repro (synthetic CCR-EL-103 Change History row + T-M0-05's pending `ccr: CCR-EL-102`): `node scripts/check-plan.mjs` → exit 1, `CCR-EL-102 is not higher than register high-water CCR-EL-103`.
+  - Post-fix, byte-identical tree: exit 0 (T-M0-05 exempted as an active task).
+  - Clean tree: `check-plan: 147 tasks valid (3 warning(s))`, exit 0; `pnpm check` in worktree → exit 0.
+  - Stale-reservation protection for `todo` tasks retained. Known behavior: `registeredCcrs` counts any CCR citation in `spec/README.md`; every CCR-EL-001…101 is cited today, so that branch is currently vacuous and fires only on register gaps (e.g. an uncited number below a cited higher one).
+- Evidence: repro + post-fix transcripts recorded above; diff = `scripts/check-plan.mjs` (+2/−1) + this task file.
+- Open: none. Next: LeanImplP106 reviews (reviewer ≠ implementer); after merge, `tsl/T-P1-06-jsstring` and `tsl/T-P1-07-array-builtins` rebase onto main and re-run `pnpm check`.
