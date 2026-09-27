@@ -7,3 +7,7 @@ srcDir = "lean"
 [[lean_lib]]
 name = "TsLean"
 srcDir = "lean"
+
+[[lean_lib]]
+name = "TsLean.Examples"
+srcDir = "lean"
