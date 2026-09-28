@@ -3,9 +3,9 @@ id: T-P0-24
 title: "Front-end: object-literal shorthand properties and silently unlowered exports"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-p0-24
+claimed_at: 2026-09-28T19:09Z
 size: S
 priority: critical-path
 depends_on: [T-P0-14]
