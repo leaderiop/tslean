@@ -79,6 +79,14 @@ export interface ExtractOptions {
   /** Pre-hash hook (T-P0-10): refines effect summaries and appends trust
    * assumptions to the built program before the content hash is computed. */
   readonly annotate?: (program: TsirProgram, project: LoadedProject) => void
+  /** Census support (T-P0-13): extract only the module at this
+   * repo-relative path (the project still opens whole, so cross-file
+   * symbols resolve); other loaded files are ignored. */
+  readonly onlyModule?: string | undefined
+  /** Census support (T-P0-13): observed once the project is open, before
+   * lowering — the census reads checker-level semantic diagnostics
+   * (advisory Effect LSP codes, EV-20) from it. */
+  readonly onLoaded?: ((project: LoadedProject) => void) | undefined
 }
 
 export async function extractProgram(
@@ -89,7 +97,8 @@ export async function extractProgram(
   const repoRoot = options?.repoRoot
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
   return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
-    const result = buildProgram(project, registry, tsconfigPath, repoRoot)
+    options?.onLoaded?.(project)
+    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule)
     options?.annotate?.(result.program, project)
     return { program: withContentHash(result.program), outcomes: result.outcomes }
   })
@@ -112,8 +121,13 @@ export function buildProgram(
   registry: LibraryRegistry,
   tsconfigPath: string,
   repoRoot: string,
+  onlyModule?: string | undefined,
 ): ExtractResult {
-  const sourceFiles = project.sourceFiles.filter((file) => !file.isDeclarationFile)
+  const sourceFiles = project.sourceFiles.filter(
+    (file) =>
+      !file.isDeclarationFile &&
+      (onlyModule === undefined || relPath(repoRoot, file) === onlyModule),
+  )
   const outcomes: DeclarationOutcome[] = []
   const programDiagnostics: Diagnostic[] = []
   const modules: TsirModule[] = []

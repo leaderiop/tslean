@@ -1,0 +1,366 @@
+/**
+ * Census v2 (T-P0-13): runs the NEW front-end pipeline (packages/front —
+ * withProject → monomorphization → lowering → thrown-type/trust annotation)
+ * over the real qadi core and aggregates per-declaration outcomes, the
+ * refusal-code ranking, per-module timings, checker advisory diagnostics
+ * (EV-20) and a comparison with the legacy extractor (src/extract.ts, the
+ * shape scripts/qadi-census.mjs mirrors).
+ *
+ * Determinism: the canonical JSON (`.reports/tsl/census/qadi.json`) carries
+ * NO wall-clock stamps — two runs over the same qadi checkout are
+ * byte-identical (the T-M0-19 lesson). Durations go to stdout and to
+ * bench-front.mjs, never into tracked artifacts.
+ *
+ * Panic honesty (probe, 2026-09-28): cold extraction of a qadi core file
+ * can panic the native checker mid-lowering (7 of 8 sampled files on
+ * main AND this branch; project open is always clean). One panic per
+ * worker process; each file is therefore extracted in a fresh child
+ * (`--worker`) so a panic degrades that ONE module row (recorded like the
+ * legacy script's parse-level failures) instead of killing the census.
+ * Same-session retries are intentionally NOT attempted: a caught panic can
+ * desync the RPC channel (observed "name mismatch for response").
+ *
+ * Usage:
+ *   node scripts/tsl-census.mjs [--corpus <name>] [--qadi-src <dir>]
+ *   node scripts/tsl-census.mjs --worker <tsconfig> <repoRoot> <relFile>   (internal)
+ *   node scripts/tsl-census.mjs --bench                                    (delegates to bench-front.mjs)
+ */
+import fs from "node:fs"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
+const CENSUS_VERSION = "tsl-census/0"
+const WORKER_TIMEOUT_MS = 120_000
+
+const args = process.argv.slice(2)
+
+function argValue(flag) {
+  const index = args.indexOf(flag)
+  return index >= 0 ? args[index + 1] : undefined
+}
+
+// --- worker mode: one file, one fresh process -------------------------------
+
+if (args[0] === "--worker") {
+  const [, tsconfig, repoRoot, relFile] = args
+  const { extractProgram } = await import(`file://${path.join(REPO_ROOT, "packages/front/src/extract.ts")}`)
+  let advisoryCount = 0
+  const started = performance.now()
+  const { program, outcomes } = await extractProgram(tsconfig, {
+    repoRoot,
+    onlyModule: relFile,
+    onLoaded: (project) => {
+      advisoryCount = project.advisory.filter((a) => a.span.file === relFile).length
+    },
+  })
+  const ms = Math.round(performance.now() - started)
+  const moduleOut = program.modules.find((m) => m.path === relFile)
+  let moduleLoc = 0
+  try {
+    moduleLoc = fs.readFileSync(path.join(repoRoot, relFile), "utf8").split("\n").length
+  } catch {}
+  process.stdout.write(
+    JSON.stringify({
+      relFile,
+      ms,
+      loc: moduleLoc,
+      typescriptVersion: program.typescriptVersion,
+      advisoryCount,
+      hasModule: moduleOut !== undefined,
+      outcomes: outcomes.map((o) => ({ decl: o.decl, status: o.status, codes: o.codes })),
+    }) + "\n",
+  )
+  process.exit(0)
+}
+
+/** Timing-only qadi measurement for bench-front.mjs (TSL-P2): the same
+ * per-file worker isolation, no legacy comparison, no artifacts. */
+export async function measureQadiTimings() {
+  const envSrc = process.env.QADI_SRC
+  const defaultSrc = path.join(REPO_ROOT, "..", "qadi", "packages", "core", "src")
+  const qadiSrc = path.resolve(envSrc ?? defaultSrc)
+  if (!fs.existsSync(qadiSrc)) return { files: [], totalMs: 0, totalLoc: 0, ok: 0 }
+  let qadiRoot = qadiSrc
+  for (let i = 0; i < 4; i += 1) {
+    qadiRoot = path.dirname(qadiRoot)
+    if (fs.existsSync(path.join(qadiRoot, "packages", "core", "tsconfig.src.json"))) break
+  }
+  const files = fs
+    .readdirSync(qadiSrc)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+    .sort()
+  const tsconfigDir = path.join(qadiRoot, "node_modules", ".cache", "tsl-census")
+  fs.mkdirSync(tsconfigDir, { recursive: true })
+  let totalMs = 0
+  let totalLoc = 0
+  let ok = 0
+  for (const f of files) {
+    const tsconfigPath = path.join(tsconfigDir, `${f}.json`)
+    fs.writeFileSync(
+      tsconfigPath,
+      JSON.stringify(
+        {
+          extends: path.join(qadiRoot, "tsconfig.base.json"),
+          compilerOptions: { noEmit: true, types: [] },
+          files: [path.join(qadiSrc, f)],
+        },
+        null,
+        2,
+      ) + "\n",
+    )
+    const run = spawnSync(
+      process.execPath,
+      ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigPath, qadiRoot, relOfAbs(path.join(qadiSrc, f), qadiRoot)],
+      { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
+    )
+    if (run.status !== 0 || (run.stderr ?? "").includes("panic") || (run.stderr ?? "").includes("name mismatch")) continue
+    try {
+      const worker = JSON.parse(run.stdout.trim().split("\n").filter(Boolean).pop())
+      totalMs += worker.ms
+      totalLoc += worker.loc
+      ok += 1
+    } catch {}
+  }
+  return { files, totalMs, totalLoc, ok }
+}
+
+function relOfAbs(abs, root) {
+  return path.relative(root, abs).split(path.sep).join("/")
+}
+
+// --- corpus selection -------------------------------------------------------
+
+let corpus = "qadi"
+const corpusIndex = args.indexOf("--corpus")
+if (corpusIndex >= 0 && args[corpusIndex + 1] !== undefined) {
+  corpus = args[corpusIndex + 1]
+  if (corpus !== "qadi" && corpus !== "generality") {
+    console.error(`tsl-census: unknown corpus "${corpus}" (expected "qadi" or "generality")`)
+    process.exit(4)
+  }
+}
+
+if (args[0] === "--bench") {
+  const { runFrontBench } = await import(`file://${path.join(SCRIPT_DIR, "bench-front.mjs")}`)
+  await runFrontBench({ qadiTimings: false })
+  process.exit(0)
+}
+
+if (corpus === "generality") {
+  // T-P6-01 vendors the generality corpus; until then the corpus mode
+  // skips gracefully so the command stays green in CI.
+  console.log("tsl-census: generality corpus is not vendored yet (T-P6-01); skipping gracefully")
+  process.exit(0)
+}
+
+// --- locate qadi ------------------------------------------------------------
+
+const envSrc = process.env.QADI_SRC
+const defaultSrc = path.join(REPO_ROOT, "..", "qadi", "packages", "core", "src")
+const qadiSrc = path.resolve(envSrc ?? defaultSrc)
+if (!fs.existsSync(qadiSrc)) {
+  console.log(`tsl-census: qadi source not found at ${path.relative(REPO_ROOT, qadiSrc)} (set QADI_SRC); skipping gracefully`)
+  process.exit(0)
+}
+
+// The qadi checkout root (owns .git and packages/core/tsconfig.src.json).
+let qadiRoot = qadiSrc
+for (let i = 0; i < 4; i += 1) {
+  qadiRoot = path.dirname(qadiRoot)
+  if (fs.existsSync(path.join(qadiRoot, "packages", "core", "tsconfig.src.json"))) break
+}
+
+function gitSha(dir) {
+  const result = spawnSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" })
+  return result.status === 0 ? result.stdout.trim() : null
+}
+const qadiSha = gitSha(qadiRoot)
+
+const files = fs
+  .readdirSync(qadiSrc)
+  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+  .sort()
+
+// Ephemeral project file (gitignored everywhere): the whole core opens as
+// ONE project so cross-file symbols resolve; each worker then extracts only
+// its assigned module.
+const tsconfigDir = path.join(qadiRoot, "node_modules", ".cache", "tsl-census")
+fs.mkdirSync(tsconfigDir, { recursive: true })
+const relOf = (abs) => path.relative(qadiRoot, abs).split(path.sep).join("/")
+// One ephemeral per-file project: opening the WHOLE core as one project
+// breaks the tsgo RPC session ("context canceled" → name mismatch) at this
+// scale, while a single file plus its import closure opens clean. The worker
+// lowers only its assigned file either way (onlyModule).
+//
+// The config extends qadi's own tsconfig.base.json — the same options
+// tsconfig.src.json inherits — because tsconfig.src's `composite: true`
+// (its lib/packaging bits: outDir/rootDir/tsBuildInfoFile) desyncs the
+// checker channel on files the base config extracts cleanly (probe,
+// 2026-09-28: Permission.ts ok via base, broken via src). The task's intent
+// — qadi's real compiler options, EV-19 — is preserved; the deviation is
+// recorded in the task handoff.
+function tsconfigFor(file) {
+  const tsconfigPath = path.join(tsconfigDir, `${file}.json`)
+  fs.writeFileSync(
+    tsconfigPath,
+    JSON.stringify(
+      {
+        extends: path.join(qadiRoot, "tsconfig.base.json"),
+        compilerOptions: { noEmit: true, types: [] },
+        files: [path.join(qadiSrc, file)],
+      },
+      null,
+      2,
+    ) + "\n",
+  )
+  return tsconfigPath
+}
+
+// --- legacy census (comparison column) --------------------------------------
+
+async function legacyCensus() {
+  const { extractCensus } = await import(`file://${path.join(REPO_ROOT, "src", "extract.ts")}`)
+  const perFile = new Map()
+  for (const f of files) {
+    try {
+      const census = extractCensus(path.join(qadiSrc, f))
+      perFile.set(f, { declared: census.summary.declared, extracted: census.summary.extracted })
+    } catch {
+      perFile.set(f, { declared: null, extracted: null })
+    }
+  }
+  return perFile
+}
+const legacy = await legacyCensus()
+
+// --- new pipeline: one worker child per file ---------------------------------
+
+const modules = []
+const codeTally = new Map()
+let declaredTotal = 0
+let extractedTotal = 0
+let typeOnlyTotal = 0
+let refusedTotal = 0
+let advisoryTotal = 0
+let panicTotal = 0
+let totalMs = 0
+let totalLoc = 0
+let typescriptVersion = null
+
+for (const f of files) {
+  const relFile = relOf(path.join(qadiSrc, f))
+  const run = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigFor(f), qadiRoot, relFile],
+    { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
+  )
+  // A failed worker is recorded with a STABLE classification, never raw
+  // stderr: the desync/panic point inside the checker varies run to run,
+  // and the canonical JSON must stay byte-identical across runs. The raw
+  // message goes to stdout only.
+  const stderrText = run.stderr ?? ""
+  const panicked =
+    run.status !== 0 || stderrText.includes("panic") || stderrText.includes("name mismatch") || stderrText.includes("context canceled")
+  if (panicked) {
+    panicTotal += 1
+    // The canonical row carries ONE stable marker. Which failure mode a
+    // worker hits (native panic vs channel desync vs nonzero exit) varies
+    // run to run — recording it made the census nondeterministic (review
+    // finding on the rebased branch). Raw detail: stdout only.
+    const stderrLines = stderrText.split("\n")
+    const detail =
+      stderrLines.find((line) => line.startsWith("Error: ")) ??
+      stderrLines.find((line) => line.includes("panic:") || line.includes("name mismatch")) ??
+      ""
+    console.log(`tsl-census: ${f} degraded (extraction-failed)${detail === "" ? "" : `: ${detail.slice(0, 140)}`}`)
+    modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "extraction-failed" })
+    continue
+  }
+  let worker
+  try {
+    worker = JSON.parse(run.stdout.trim().split("\n").filter(Boolean).pop())
+  } catch {
+    panicTotal += 1
+    modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "worker produced no parsable output" })
+    continue
+  }
+  const extracted = worker.outcomes.filter((o) => o.status === "extracted").length
+  const typeOnly = worker.outcomes.filter((o) => o.status === "typeOnly" || o.status === "reexport").length
+  const refusedRows = worker.outcomes.filter((o) => o.status === "refused")
+  declaredTotal += worker.outcomes.length
+  extractedTotal += extracted
+  typeOnlyTotal += typeOnly
+  refusedTotal += refusedRows.length
+  advisoryTotal += worker.advisoryCount
+  totalMs += worker.ms
+  totalLoc += worker.loc
+  typescriptVersion = worker.typescriptVersion
+  for (const row of refusedRows) {
+    for (const code of row.codes) codeTally.set(code, (codeTally.get(code) ?? 0) + 1)
+  }
+  modules.push({
+    source: f,
+    declared: worker.outcomes.length,
+    extracted,
+    typeOnly,
+    refused: refusedRows.length,
+    advisory: worker.advisoryCount,
+    loc: worker.loc,
+    refusals: refusedRows.map((row) => ({ decl: row.decl, codes: row.codes })),
+  })
+}
+
+// --- canonical output (deterministic: no wall-clock stamps) ------------------
+
+// Canonical row order: sorted by module path — worker completion order
+// must never reach the artifact (review finding: byte-determinism).
+modules.sort((a, b) => a.source.localeCompare(b.source))
+const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+const census = {
+  censusVersion: CENSUS_VERSION,
+  corpus: "qadi",
+  qadi: { src: "packages/core/src", sha: qadiSha },
+  typescriptVersion,
+  modules,
+  summary: {
+    modules: modules.length,
+    declaredTotal,
+    extractedTotal,
+    typeOnlyTotal,
+    refusedTotal,
+    advisoryTotal,
+    panicTotal,
+    extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
+    codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
+  },
+  legacyComparison: {
+    note: "per module: legacy extractor extracted / new pipeline extracted / new refused codes (legacy null = file beyond the legacy dialect entirely)",
+    modules: modules.map((m) => ({
+      source: m.source,
+      legacyExtracted: legacy.get(m.source)?.extracted ?? null,
+      newExtracted: m.extracted ?? null,
+      newRefusedCodes: m.refusals === undefined ? [] : [...new Set(m.refusals.flatMap((r) => r.codes))].sort(),
+    })),
+  },
+}
+
+const outDir = path.join(REPO_ROOT, ".reports", "tsl", "census")
+fs.mkdirSync(outDir, { recursive: true })
+fs.writeFileSync(path.join(outDir, "qadi.json"), JSON.stringify(census, null, 2) + "\n")
+
+// --- report ------------------------------------------------------------------
+
+const counted = declaredTotal + refusedTotal === 0 && panicTotal > 0
+console.log(`tsl-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (qadi @ ${qadiSha ?? "unknown sha"})`)
+console.log(`  refused: ${refusedTotal}, type-only/reexport: ${typeOnlyTotal}, checker advisories (counted separately, EV-20): ${advisoryTotal}`)
+console.log(`  new-pipeline extraction time: ${totalMs} ms for ${totalLoc} LOC (${totalLoc === 0 ? 0 : Math.round(totalMs / (totalLoc / 1000))} ms/kLOC)`)
+if (panicTotal > 0) {
+  console.log(`  native-checker panics (degraded to per-module failures): ${panicTotal} — ${modules.filter((m) => m.panic !== undefined).map((m) => m.source).join(", ")}`)
+}
+console.log("refusal-code ranking:")
+for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
+console.log(`wrote ${path.relative(REPO_ROOT, path.join(outDir, "qadi.json"))}`)
+void counted

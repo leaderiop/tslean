@@ -1,0 +1,1012 @@
+{
+  "censusVersion": "tsl-census/0",
+  "corpus": "qadi",
+  "qadi": {
+    "src": "packages/core/src",
+    "sha": "dd4d247987903b4fb1fb49d13e8a30df9fef646d"
+  },
+  "modules": [
+    {
+      "source": "AttributeResolver.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Authorized.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "AuthSubject.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "CurrentSubject.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "CustomPredicate.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Decision.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionCache.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionHistory.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionRecord.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionSink.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionSinkFeed.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionSinkForwarding.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecisionSinkRing.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "DecodeDepthGuard.ts",
+      "declared": 2,
+      "extracted": 0,
+      "typeOnly": 0,
+      "refused": 2,
+      "advisory": 0,
+      "loc": 54,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/DecodeDepthGuard.ts#isPlainObject",
+          "codes": [
+            "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/DecodeDepthGuard.ts#exceedsJsonDepth",
+          "codes": [
+            "TSL-E101"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Errors.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Evaluate.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "EvaluationId.ts",
+      "declared": 4,
+      "extracted": 0,
+      "typeOnly": 1,
+      "refused": 3,
+      "advisory": 0,
+      "loc": 42,
+      "refusals": [
+        {
+          "decl": "t:packages/core/src/EvaluationId.ts#EvaluationId",
+          "codes": [
+            "TSL-E121"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/EvaluationId.ts#EvaluationIdLive",
+          "codes": [
+            "TSL-E213"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/EvaluationId.ts#evaluationIdSequential",
+          "codes": [
+            "TSL-E213"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "EvaluationServicesNone.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Explanation.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "FieldPath.ts",
+      "declared": 17,
+      "extracted": 8,
+      "typeOnly": 3,
+      "refused": 6,
+      "advisory": 0,
+      "loc": 377,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#OMIT",
+          "codes": [
+            "TSL-E213"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#isPlainObject",
+          "codes": [
+            "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#makeFrame",
+          "codes": [
+            "TSL-E106"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#starOneView",
+          "codes": [
+            "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#projectAt",
+          "codes": [
+            "TSL-E106"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/FieldPath.ts#project",
+          "codes": [
+            "TSL-E106"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "GuardHealthCheck.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "HydrationMetrics.ts",
+      "declared": 9,
+      "extracted": 1,
+      "typeOnly": 3,
+      "refused": 5,
+      "advisory": 0,
+      "loc": 159,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationDehydratedTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationSeededTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationDroppedTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationRechecksTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationMismatchesTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Identity.ts",
+      "declared": 7,
+      "extracted": 1,
+      "typeOnly": 2,
+      "refused": 4,
+      "advisory": 0,
+      "loc": 55,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/Identity.ts#makeSubjectId",
+          "codes": [
+            "TSL-E108"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#SubjectIdSchema",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#makeResourceId",
+          "codes": [
+            "TSL-E108"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#ResourceIdSchema",
+          "codes": [
+            "TSL-E107"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "index.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Matcher.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Obligation.ts",
+      "declared": 6,
+      "extracted": 0,
+      "typeOnly": 2,
+      "refused": 4,
+      "advisory": 0,
+      "loc": 89,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/Obligation.ts#Obligation",
+          "codes": [
+            "TSL-E213"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Obligation.ts#obligation",
+          "codes": [
+            "TSL-E106"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Obligation.ts#unionObligations",
+          "codes": [
+            "TSL-E106"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Obligation.ts#bindingObligations",
+          "codes": [
+            "TSL-E106"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Permission.ts",
+      "declared": 14,
+      "extracted": 1,
+      "typeOnly": 0,
+      "refused": 13,
+      "advisory": 0,
+      "loc": 143,
+      "refusals": [
+        {
+          "decl": "t:packages/core/src/Permission.ts#PermissionKey",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#Permission",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#SEGMENT_PATTERN",
+          "codes": [
+            "TSL-E208"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#NoColon",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#permission",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#permissionKey",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#PermissionGroup",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#createPermissionGroup",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#createPermissionGroup",
+          "codes": [
+            "TSL-E106"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Permission.ts#PermissionSchema",
+          "codes": [
+            "TSL-E214"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#InferResource",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#InferAction",
+          "codes": [
+            "TSL-E122"
+          ]
+        },
+        {
+          "decl": "t:packages/core/src/Permission.ts#InferKey",
+          "codes": [
+            "TSL-E122"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Policy.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "PortMetrics.ts",
+      "declared": 12,
+      "extracted": 6,
+      "typeOnly": 3,
+      "refused": 3,
+      "advisory": 0,
+      "loc": 163,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/PortMetrics.ts#portCallsTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/PortMetrics.ts#portRetriesTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/PortMetrics.ts#portTimeoutsTotal",
+          "codes": [
+            "TSL-E111"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Predicate.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Qadi.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "RelationshipResolver.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Resource.ts",
+      "declared": 1,
+      "extracted": 0,
+      "typeOnly": 1,
+      "refused": 0,
+      "advisory": 0,
+      "loc": 13,
+      "refusals": []
+    },
+    {
+      "source": "RetryingLayer.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Role.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "SecurityLabel.ts",
+      "declared": 9,
+      "extracted": 3,
+      "typeOnly": 2,
+      "refused": 4,
+      "advisory": 0,
+      "loc": 166,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/SecurityLabel.ts#SecurityLabelSchema",
+          "codes": [
+            "TSL-E213"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/SecurityLabel.ts#isSecurityLabel",
+          "codes": [
+            "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/SecurityLabel.ts#join",
+          "codes": [
+            "TSL-E213"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/SecurityLabel.ts#meet",
+          "codes": [
+            "TSL-E213"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Signature.ts",
+      "declared": 11,
+      "extracted": 2,
+      "typeOnly": 4,
+      "refused": 5,
+      "advisory": 0,
+      "loc": 84,
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/Identity.ts#makeSubjectId",
+          "codes": [
+            "TSL-E108"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#SubjectIdSchema",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#makeResourceId",
+          "codes": [
+            "TSL-E108"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Identity.ts#ResourceIdSchema",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Signature.ts#Signature",
+          "codes": [
+            "TSL-E213"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "SignatureHistory.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "Simplify.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "SinkCodec.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "SubjectSet.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    },
+    {
+      "source": "TraceDiff.ts",
+      "declared": null,
+      "extracted": null,
+      "typeOnly": null,
+      "refused": null,
+      "panic": "extraction-failed"
+    }
+  ],
+  "summary": {
+    "modules": 42,
+    "declaredTotal": 92,
+    "extractedTotal": 22,
+    "typeOnlyTotal": 21,
+    "refusedTotal": 49,
+    "advisoryTotal": 0,
+    "panicTotal": 31,
+    "extractionRate": 0.2391,
+    "codeRanking": [
+      {
+        "code": "TSL-E122",
+        "count": 10
+      },
+      {
+        "code": "TSL-E111",
+        "count": 8
+      },
+      {
+        "code": "TSL-E213",
+        "count": 8
+      },
+      {
+        "code": "TSL-E106",
+        "count": 7
+      },
+      {
+        "code": "TSL-E101",
+        "count": 5
+      },
+      {
+        "code": "TSL-E107",
+        "count": 4
+      },
+      {
+        "code": "TSL-E108",
+        "count": 4
+      },
+      {
+        "code": "TSL-E121",
+        "count": 1
+      },
+      {
+        "code": "TSL-E208",
+        "count": 1
+      },
+      {
+        "code": "TSL-E214",
+        "count": 1
+      }
+    ]
+  },
+  "legacyComparison": {
+    "note": "per module: legacy extractor extracted / new pipeline extracted / new refused codes (legacy null = file beyond the legacy dialect entirely)",
+    "modules": [
+      {
+        "source": "AttributeResolver.ts",
+        "legacyExtracted": 2,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Authorized.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "AuthSubject.ts",
+        "legacyExtracted": 1,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "CurrentSubject.ts",
+        "legacyExtracted": 1,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "CustomPredicate.ts",
+        "legacyExtracted": 2,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Decision.ts",
+        "legacyExtracted": 9,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionCache.ts",
+        "legacyExtracted": 6,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionHistory.ts",
+        "legacyExtracted": 8,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionRecord.ts",
+        "legacyExtracted": 7,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionSink.ts",
+        "legacyExtracted": 2,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionSinkFeed.ts",
+        "legacyExtracted": 1,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionSinkForwarding.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecisionSinkRing.ts",
+        "legacyExtracted": 2,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "DecodeDepthGuard.ts",
+        "legacyExtracted": 2,
+        "newExtracted": 0,
+        "newRefusedCodes": [
+          "TSL-E101"
+        ]
+      },
+      {
+        "source": "Errors.ts",
+        "legacyExtracted": 17,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Evaluate.ts",
+        "legacyExtracted": 13,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "EvaluationId.ts",
+        "legacyExtracted": 1,
+        "newExtracted": 0,
+        "newRefusedCodes": [
+          "TSL-E121",
+          "TSL-E213"
+        ]
+      },
+      {
+        "source": "EvaluationServicesNone.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Explanation.ts",
+        "legacyExtracted": 13,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "FieldPath.ts",
+        "legacyExtracted": 11,
+        "newExtracted": 8,
+        "newRefusedCodes": [
+          "TSL-E101",
+          "TSL-E106",
+          "TSL-E213"
+        ]
+      },
+      {
+        "source": "GuardHealthCheck.ts",
+        "legacyExtracted": 1,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "HydrationMetrics.ts",
+        "legacyExtracted": 3,
+        "newExtracted": 1,
+        "newRefusedCodes": [
+          "TSL-E111"
+        ]
+      },
+      {
+        "source": "Identity.ts",
+        "legacyExtracted": 2,
+        "newExtracted": 1,
+        "newRefusedCodes": [
+          "TSL-E107",
+          "TSL-E108"
+        ]
+      },
+      {
+        "source": "index.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Matcher.ts",
+        "legacyExtracted": 24,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Obligation.ts",
+        "legacyExtracted": 3,
+        "newExtracted": 0,
+        "newRefusedCodes": [
+          "TSL-E106",
+          "TSL-E213"
+        ]
+      },
+      {
+        "source": "Permission.ts",
+        "legacyExtracted": 1,
+        "newExtracted": 1,
+        "newRefusedCodes": [
+          "TSL-E106",
+          "TSL-E122",
+          "TSL-E208",
+          "TSL-E214"
+        ]
+      },
+      {
+        "source": "Policy.ts",
+        "legacyExtracted": 43,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "PortMetrics.ts",
+        "legacyExtracted": 6,
+        "newExtracted": 6,
+        "newRefusedCodes": [
+          "TSL-E111"
+        ]
+      },
+      {
+        "source": "Predicate.ts",
+        "legacyExtracted": 8,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Qadi.ts",
+        "legacyExtracted": 3,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "RelationshipResolver.ts",
+        "legacyExtracted": 6,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Resource.ts",
+        "legacyExtracted": 1,
+        "newExtracted": 0,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "RetryingLayer.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Role.ts",
+        "legacyExtracted": 6,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "SecurityLabel.ts",
+        "legacyExtracted": 7,
+        "newExtracted": 3,
+        "newRefusedCodes": [
+          "TSL-E101",
+          "TSL-E213"
+        ]
+      },
+      {
+        "source": "Signature.ts",
+        "legacyExtracted": 1,
+        "newExtracted": 2,
+        "newRefusedCodes": [
+          "TSL-E107",
+          "TSL-E108",
+          "TSL-E213"
+        ]
+      },
+      {
+        "source": "SignatureHistory.ts",
+        "legacyExtracted": 4,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "Simplify.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "SinkCodec.ts",
+        "legacyExtracted": 0,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "SubjectSet.ts",
+        "legacyExtracted": 4,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      },
+      {
+        "source": "TraceDiff.ts",
+        "legacyExtracted": 2,
+        "newExtracted": null,
+        "newRefusedCodes": []
+      }
+    ]
+  }
+}

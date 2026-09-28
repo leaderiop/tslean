@@ -1,0 +1,299 @@
+{
+  "benchVersion": "tsl-bench/0",
+  "fixtures": {
+    "count": 47,
+    "ok": 47,
+    "totalMs": 12828,
+    "perFixture": [
+      {
+        "fixture": "authorization-service.ts",
+        "ms": 290,
+        "loc": 43,
+        "ok": true
+      },
+      {
+        "fixture": "class-service-port.ts",
+        "ms": 305,
+        "loc": 34,
+        "ok": true
+      },
+      {
+        "fixture": "combining-algorithms.ts",
+        "ms": 261,
+        "loc": 80,
+        "ok": true
+      },
+      {
+        "fixture": "cross-module-tagged-error.ts",
+        "ms": 253,
+        "loc": 39,
+        "ok": true
+      },
+      {
+        "fixture": "decision-fold.ts",
+        "ms": 250,
+        "loc": 58,
+        "ok": true
+      },
+      {
+        "fixture": "decisions-fail-closed.ts",
+        "ms": 322,
+        "loc": 57,
+        "ok": true
+      },
+      {
+        "fixture": "evaluator-kernels.ts",
+        "ms": 248,
+        "loc": 100,
+        "ok": true
+      },
+      {
+        "fixture": "field-path-project.ts",
+        "ms": 276,
+        "loc": 136,
+        "ok": true
+      },
+      {
+        "fixture": "field-path-shape.ts",
+        "ms": 299,
+        "loc": 65,
+        "ok": true
+      },
+      {
+        "fixture": "group-by-head.ts",
+        "ms": 299,
+        "loc": 45,
+        "ok": true
+      },
+      {
+        "fixture": "identity-schema.ts",
+        "ms": 248,
+        "loc": 11,
+        "ok": true
+      },
+      {
+        "fixture": "inline-object-param.ts",
+        "ms": 337,
+        "loc": 29,
+        "ok": true
+      },
+      {
+        "fixture": "iterative-json-depth-guard.ts",
+        "ms": 266,
+        "loc": 67,
+        "ok": true
+      },
+      {
+        "fixture": "iterative-role-names.ts",
+        "ms": 269,
+        "loc": 141,
+        "ok": true
+      },
+      {
+        "fixture": "json-depth-guard.ts",
+        "ms": 251,
+        "loc": 57,
+        "ok": true
+      },
+      {
+        "fixture": "json-get-by-path.ts",
+        "ms": 268,
+        "loc": 54,
+        "ok": true
+      },
+      {
+        "fixture": "json-predicates.ts",
+        "ms": 274,
+        "loc": 54,
+        "ok": true
+      },
+      {
+        "fixture": "label-lattice.ts",
+        "ms": 292,
+        "loc": 75,
+        "ok": true
+      },
+      {
+        "fixture": "ledger-service.ts",
+        "ms": 298,
+        "loc": 72,
+        "ok": true
+      },
+      {
+        "fixture": "matcher-eval.ts",
+        "ms": 290,
+        "loc": 43,
+        "ok": true
+      },
+      {
+        "fixture": "matcher-refs.ts",
+        "ms": 259,
+        "loc": 42,
+        "ok": true
+      },
+      {
+        "fixture": "matcher-union.ts",
+        "ms": 274,
+        "loc": 159,
+        "ok": true
+      },
+      {
+        "fixture": "number-guard-erasure.ts",
+        "ms": 245,
+        "loc": 44,
+        "ok": true
+      },
+      {
+        "fixture": "payment-port.ts",
+        "ms": 272,
+        "loc": 78,
+        "ok": true
+      },
+      {
+        "fixture": "payment-service.ts",
+        "ms": 289,
+        "loc": 80,
+        "ok": true
+      },
+      {
+        "fixture": "permission-key.ts",
+        "ms": 296,
+        "loc": 34,
+        "ok": true
+      },
+      {
+        "fixture": "permission-provenance.ts",
+        "ms": 254,
+        "loc": 145,
+        "ok": true
+      },
+      {
+        "fixture": "permission-support.ts",
+        "ms": 263,
+        "loc": 27,
+        "ok": true
+      },
+      {
+        "fixture": "policy-field-options.ts",
+        "ms": 260,
+        "loc": 39,
+        "ok": true
+      },
+      {
+        "fixture": "policy-history-options.ts",
+        "ms": 289,
+        "loc": 40,
+        "ok": true
+      },
+      {
+        "fixture": "policy-relationship-signature.ts",
+        "ms": 334,
+        "loc": 116,
+        "ok": true
+      },
+      {
+        "fixture": "policy-trees.ts",
+        "ms": 277,
+        "loc": 41,
+        "ok": true
+      },
+      {
+        "fixture": "predicate-agreement.ts",
+        "ms": 249,
+        "loc": 150,
+        "ok": true
+      },
+      {
+        "fixture": "predicate-tree.ts",
+        "ms": 298,
+        "loc": 115,
+        "ok": true
+      },
+      {
+        "fixture": "record-unknown-widening.ts",
+        "ms": 245,
+        "loc": 33,
+        "ok": true
+      },
+      {
+        "fixture": "role-permissions.ts",
+        "ms": 255,
+        "loc": 28,
+        "ok": true
+      },
+      {
+        "fixture": "rule-policy-mutual.ts",
+        "ms": 268,
+        "loc": 66,
+        "ok": true
+      },
+      {
+        "fixture": "schema-alias-widening.ts",
+        "ms": 261,
+        "loc": 44,
+        "ok": true
+      },
+      {
+        "fixture": "schema-struct-widening.ts",
+        "ms": 243,
+        "loc": 45,
+        "ok": true
+      },
+      {
+        "fixture": "schema-union-widening.ts",
+        "ms": 256,
+        "loc": 60,
+        "ok": true
+      },
+      {
+        "fixture": "security-label.ts",
+        "ms": 267,
+        "loc": 66,
+        "ok": true
+      },
+      {
+        "fixture": "service-port.ts",
+        "ms": 272,
+        "loc": 60,
+        "ok": true
+      },
+      {
+        "fixture": "signature-history.ts",
+        "ms": 278,
+        "loc": 89,
+        "ok": true
+      },
+      {
+        "fixture": "simplify-policy.ts",
+        "ms": 263,
+        "loc": 130,
+        "ok": true
+      },
+      {
+        "fixture": "tagged-data-union.ts",
+        "ms": 259,
+        "loc": 128,
+        "ok": true
+      },
+      {
+        "fixture": "visible-fields.ts",
+        "ms": 259,
+        "loc": 23,
+        "ok": true
+      },
+      {
+        "fixture": "void-and-return-record.ts",
+        "ms": 247,
+        "loc": 38,
+        "ok": true
+      }
+    ]
+  },
+  "qadi": {
+    "modules": 42,
+    "ok": 11,
+    "totalMs": 2927,
+    "totalLoc": 1345,
+    "msPerKloc": 2176
+  }
+}
