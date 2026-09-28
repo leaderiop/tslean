@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-09-29): CCR-EL-142 — T-P0-25 registers `TSL-E216` (an object-literal spread source that `spreadMerge` cannot merge exactly: a non-record source, or a source whose optional key may hold an explicit `undefined`, which the `Option` carrier cannot tell from an absent key). `TSL-E214` keeps the other unsupported members and forms. |
 > | Change History | 1.8 (2026-09-28): CCR-EL-134 — T-P3-06 pins the capture and realm rules to their enforcement modules: `packages/front/src/ownership/captures.ts` (`scanCaptureMutations` — the syntactic `=`/compound/`++` scan over a lambda's captured locals — feeds `TSL-E302`) and `packages/front/src/ownership/realm.ts` (the five verbatim realm assumptions as k:`realm` TSIR assumptions attached per module, `reflectedOperationRefusal` — Proxy/Reflect/Object.defineProperty/setPrototypeOf/`__proto__` — and `accessorRefusal` for user data types under `TSL-E310`); lowering integration is T-P3-08. |
 > | Change History | 1.7 (2026-09-28): CCR-EL-133 — T-P3-03 pins the R-Identity pair to its enforcement module: `packages/front/src/ownership/identity.ts` (`checkIdentityEquality` emits `TSL-E303`, `checkIdentityKey` emits `TSL-E304`; `isPrimitiveIdentityType` defines the primitive domain — scalars, literals, option-of-primitive, string enums through the registry resolver) with the nullness carve-out (a comparison against undefined/null on an option-typed operand is a typeTest, not identity) and the spec 007 §5 counterexample as a regression test; wiring into the lowering is T-P3-08. |
 > | Change History | 1.6 (2026-09-28): CCR-EL-132 — T-P3-01 registers the `TSL-E300`–`TSL-E312` ownership block for the Tier-1 rules of EL-COMP-007 (revision 1.0): escape-then-mutation, unproven parameter uniqueness, capture mutation, object identity on `===` and identity-keyed collections, inexact reflection, live iteration, throw-path post-state, cross-`await` shared mutation, uncontracted external hand-off, accessor/valueOf observables, `this`-mutation without a uniquely-owned receiver, and borrowed-place mutation; `TSL-E313`–`TSL-E399` are reserved for the ownership lane; each row is the refusal of one EL-COMP-007 rule with the rule's JS counterexample as its negative-fixture seed (T-P3-07). |
@@ -93,7 +94,7 @@ Registered by T-P0-05 (CCR-EL-118). Producers emit these from
 `packages/front/src/types.ts`; the meanings are frozen for the code's
 lifetime.
 
-## Expression lowering block (`TSL-E200`–`TSL-E215`)
+## Expression lowering block (`TSL-E200`–`TSL-E216`)
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
@@ -113,8 +114,9 @@ lifetime.
 | `TSL-E213` | expr | Identifier does not resolve to a local or a collected declaration. | `identifier mystery does not resolve` | Declare the value in the lowered function or at module level. |
 | `TSL-E214` | expr | This expression form is outside the verified subset. | `unsupported expression form` | Restructure the expression with supported forms. |
 | `TSL-E215` | expr | Assignment expression reached the value lowering. | `assignment desugars at statement level` | Assignments lower at statement level. |
+| `TSL-E216` | expr | An object spread source cannot be merged exactly. | `{ ...a, ...b }` where `b` is not a record, or where `b` declares `k?: T \| undefined` (an explicit `undefined` overrides `a.k` in JavaScript, and the `Option` field cannot tell it from an absent key) | Spread a record whose optional keys are declared without `\| undefined`, or write the override as an explicit property. |
 
-Registered by T-P0-06 (CCR-EL-119). Producers emit these from
+Registered by T-P0-06 (CCR-EL-119; `TSL-E216` by T-P0-25, CCR-EL-142). Producers emit these from
 `packages/front/src/lower/expr.ts`; each row has a negative test in
 `packages/front/test/lower-expr.test.ts`.
 

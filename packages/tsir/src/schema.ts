@@ -116,6 +116,11 @@ export const Place: Schema.Codec<Place> = Schema.suspend((): Schema.Codec<Place>
 interface ExprMeta { readonly type: TsirType; readonly span: SourceSpan }
 export type NumOp = "add" | "sub" | "mul" | "div" | "mod" | "neg" | "lt" | "le" | "gt" | "ge" | "eq" | "ne" | "floorDiv"
 export interface ExprField { readonly name: string; readonly value: TsirExpr }
+/** One source of a `spreadMerge`, in JS evaluation order (CCR-EL-142): a group of explicit properties, a spread of a record value, or the spread of a conditional whose branches are themselves source lists (`...(c ? {} : { k })`). */
+export type ObjectSource =
+  | { readonly k: "props"; readonly fields: ReadonlyArray<ExprField> }
+  | { readonly k: "spread"; readonly value: TsirExpr }
+  | { readonly k: "when"; readonly test: TsirExpr; readonly then: ReadonlyArray<ObjectSource>; readonly else: ReadonlyArray<ObjectSource> }
 export type ArrayItem = { readonly k: "item" | "spread"; readonly value: TsirExpr }
 export type TsirExpr =
   | ({ readonly k: "lit"; readonly value: string | number | boolean | null | { readonly bigint: string } } & ExprMeta)
@@ -134,6 +139,7 @@ export type TsirExpr =
   | ({ readonly k: "cond"; readonly test: TsirExpr; readonly then: TsirExpr; readonly else: TsirExpr } & ExprMeta)
   | ({ readonly k: "object"; readonly decl: TypeId; readonly fields: ReadonlyArray<ExprField> } & ExprMeta)
   | ({ readonly k: "spreadUpdate"; readonly base: TsirExpr; readonly fields: ReadonlyArray<ExprField> } & ExprMeta)
+  | ({ readonly k: "spreadMerge"; readonly sources: ReadonlyArray<ObjectSource> } & ExprMeta)
   | ({ readonly k: "array"; readonly items: ReadonlyArray<ArrayItem> } & ExprMeta)
   | ({ readonly k: "lambda"; readonly params: ReadonlyArray<TsirParam>; readonly body: ReadonlyArray<TsirStmt> | TsirExpr; readonly captures: ReadonlyArray<LocalId> } & ExprMeta)
   | ({ readonly k: "typeTest"; readonly op: "typeof" | "isArray" | "tagEq" | "isUndef" | "isNull"; readonly arg: TsirExpr; readonly value: string | null } & ExprMeta)
@@ -146,6 +152,11 @@ const ArrayItem: Schema.Codec<ArrayItem> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("item"), value: Schema.suspend(() => TsirExpr) }),
   Schema.Struct({ k: Schema.Literal("spread"), value: Schema.suspend(() => TsirExpr) }),
 ])
+const ObjectSource: Schema.Codec<ObjectSource> = Schema.suspend((): Schema.Codec<ObjectSource> => Schema.Union([
+  Schema.Struct({ k: Schema.Literal("props"), fields: Schema.Array(ExprField) }),
+  Schema.Struct({ k: Schema.Literal("spread"), value: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("when"), test: TsirExpr, then: Schema.Array(ObjectSource), else: Schema.Array(ObjectSource) }),
+]))
 export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<TsirExpr> => Schema.Union([
   Schema.Struct({ k: Schema.Literal("lit"), value: Schema.Union([JsonLiteral, Schema.Struct({ bigint: Schema.String })]), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("libConst"), model: LibModelId, ...ExprMetaFields }),
@@ -163,6 +174,7 @@ export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("cond"), test: TsirExpr, then: TsirExpr, else: TsirExpr, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("object"), decl: TypeId, fields: Schema.Array(ExprField), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("spreadUpdate"), base: TsirExpr, fields: Schema.Array(ExprField), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("spreadMerge"), sources: Schema.Array(ObjectSource), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("array"), items: Schema.Array(ArrayItem), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("lambda"), params: Schema.Array(TsirParam), body: Schema.Union([Schema.Array(TsirStmt), TsirExpr]), captures: Schema.Array(LocalId), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExpr, value: Nullable(Schema.String), ...ExprMetaFields }),

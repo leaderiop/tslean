@@ -36,6 +36,19 @@ export const spreadOfParam = (p: Point): Point => {
   return { ...p, x: 3 };
 };
 
+/** Several spread sources (T-P0-25): exact when every source is. */
+export const keysOfMerge = (): ReadonlyArray<string> => {
+  const a: Point = { x: 1, y: 2 };
+  const b: Point = { x: 3, y: 4 };
+  const merged = { ...a, ...b };
+  return Object.keys(merged);
+};
+
+/** ... and refused when any source is a parameter. */
+export const mergeOfParams = (p: Point, q: Point): Point => {
+  return { ...p, ...q };
+};
+
 /** JSON.stringify is reflective too: refused on a parameter. */
 export const stringifyParam = (p: Point): string => {
   return JSON.stringify(p);

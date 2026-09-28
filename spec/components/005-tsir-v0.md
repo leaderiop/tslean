@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. |
 > | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-125 — T-PS-02 populates the TsirFunction.specs field (TsirSpecs: requires/ensures TsirExpr arrays) from `//@ requires` / `//@ ensures` annotations; the reserved `__result` local binding denotes the annotated function's result inside ensures expressions, and spec expressions lower through the ordinary expression lowering so they carry the same normative types as the function body. |
 > | Change History | 1.0 (2026-09-26): TSIR v0 contract, Effect Schema boundary, canonical serialization, and refusal policy established by CCR-EL-095. |
@@ -157,12 +158,41 @@ Every expression carries `type: TsirType` from the checker and a `span`.
 | `not` | `arg` | Boolean negation. <!-- k:not --> |
 | `cond` | `test`, `then`, `else` | Conditional expression. <!-- k:cond --> |
 | `object` | `decl`, `fields` | Record construction in declaration order. <!-- k:object --> |
-| `spreadUpdate` | `base`, `fields` | Record update. <!-- k:spreadUpdate --> |
+| `spreadUpdate` | `base`, `fields` | Record update: one spread base, then explicit fields over it. <!-- k:spreadUpdate --> |
+| `spreadMerge` | `sources` | Object literal with several sources in JavaScript order; see below. <!-- k:spreadMerge --> |
 | `array` | `items` | Array construction. |
 | `lambda` | `params`, `body`, `captures` | Resolved lambda. <!-- k:lambda --> |
 | `typeTest` | `op`, `arg`, `value` | Type/narrowing test. <!-- k:typeTest --> |
 | `assumeCast` | `arg`, `to`, `assumption` | Cast/non-null assertion linked to an assumption. <!-- k:assumeCast --> |
 | `yieldStar` | `arg` | Adapter-owned generator yield. <!-- k:yieldStar --> |
+
+`spreadMerge.sources` is an ordered list of `props` (a group of explicit
+`fields`), `spread` (a `value` of a record type) and `when` (the spread of a
+conditional: a `test`, and the source lists of the `then` and `else` branches).
+<!-- k:props --> <!-- k:when --> The node's type is the record the literal
+builds. The value of every key is decided left to right, and the later source
+wins:
+
+- an explicit property (`props`) always overrides, including a value that is
+  `undefined` (the model has no present-but-`undefined` state: an optional field
+  is an option, and `none` is what a later read observes either way);
+- a required key of a `spread` source always overrides;
+- an **optional** key of a `spread` source overrides only when present; when it
+  is absent the earlier value stays (`{ ...{ k: 1 }, ...({} as { k?: number }) }`
+  keeps `k`). This is exact only when the key's declared type does not include
+  `undefined`: under `exactOptionalPropertyTypes` a key declared `k?: T |
+  undefined` can hold an explicit `undefined` that overrides in JavaScript, and
+  an option cannot tell it from absence, so the front-end refuses that source
+  (`TSL-E216`);
+- `when` selects the source list of one branch at the position where the
+  conditional is evaluated (`...(c ? {} : { k })`); the test is evaluated after
+  every earlier source and before every later one;
+- a `spread` of an object literal is flattened by the front-end into `props`
+  (`{ ...{ a: 1 } }` is `{ a: 1 }`), and a `spread` of a non-record value is
+  refused (`TSL-E216`).
+
+The front-end emits `spreadUpdate` when it is exact (one spread, with no
+overriding property before it) and `spreadMerge` otherwise.
 
 Array items are `item` or `spread`. <!-- k:item --> <!-- k:spread -->
 Numeric operations are `add`, `sub`, `mul`, `div`, `mod`, `neg`, comparisons,
@@ -212,3 +242,9 @@ consumer that predates it reads a receiver-less call, and no persisted `tsir/0`
 document needs migration (the only persisted documents are the regenerated goldens
 and `sample.tsir.json`). A required key, a removed key, or a changed meaning still
 follows the rules above.
+
+A new node kind also keeps the spelling when it can only appear where the producer used
+to refuse: `spreadMerge` (CCR-EL-142) replaces the `TSL-E214` refusal of an object literal
+with several spreads, so no persisted `tsir/0` document contains a construct whose meaning
+changed, and a consumer that predates it fails to decode the new document (a refusal,
+never a reinterpretation).

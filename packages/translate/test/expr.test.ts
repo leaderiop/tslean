@@ -157,10 +157,10 @@ describe("emission shapes", () => {
   it("coverage: every TsirExpr k has an emission test in this file", () => {
     const kinds = [
       "lit", "libConst", "var", "field", "index", "call", "libCall", "extCall",
-      "num", "strConcat", "eq", "logic", "not", "cond", "object", "spreadUpdate",
+      "num", "strConcat", "eq", "logic", "not", "cond", "object", "spreadUpdate", "spreadMerge",
       "array", "lambda", "typeTest", "assumeCast", "yieldStar",
     ]
-    expect(kinds.length).toBe(21)
+    expect(kinds.length).toBe(22)
     // The suites above exercise each kind at least once; this pins the count
     // so a new kind must extend both the emitter and the tests.
     for (const k of kinds) {

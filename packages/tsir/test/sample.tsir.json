@@ -1,5 +1,5 @@
 {
-  "contentHash": "2c36743af884cb78c4a80702da750756cc286388bb3623dfa4899f902018bf39",
+  "contentHash": "d78145ded2e52a2ec419d6e6dc77bb9cdc7eb511f666df00cc0a4098c244b95c",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1166,6 +1166,107 @@
                 },
                 "type": {
                   "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "k": "spreadMerge",
+                "sources": [
+                  {
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 1,
+                            "end": 1,
+                            "file": "src/sample.ts",
+                            "line": 1,
+                            "start": 0
+                          },
+                          "type": {
+                            "k": "num"
+                          },
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "k": "props"
+                  },
+                  {
+                    "k": "spread",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:obj",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "decl": "t:src/sample.ts#Rec",
+                        "k": "ref"
+                      }
+                    }
+                  },
+                  {
+                    "else": [],
+                    "k": "when",
+                    "test": {
+                      "k": "lit",
+                      "span": {
+                        "column": 1,
+                        "end": 1,
+                        "file": "src/sample.ts",
+                        "line": 1,
+                        "start": 0
+                      },
+                      "type": {
+                        "k": "bool"
+                      },
+                      "value": true
+                    },
+                    "then": [
+                      {
+                        "fields": [
+                          {
+                            "name": "value",
+                            "value": {
+                              "k": "lit",
+                              "span": {
+                                "column": 1,
+                                "end": 1,
+                                "file": "src/sample.ts",
+                                "line": 1,
+                                "start": 0
+                              },
+                              "type": {
+                                "k": "num"
+                              },
+                              "value": 2
+                            }
+                          }
+                        ],
+                        "k": "props"
+                      }
+                    ]
+                  }
+                ],
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "decl": "t:src/sample.ts#Rec",
+                  "k": "ref"
                 }
               },
               "k": "expr"

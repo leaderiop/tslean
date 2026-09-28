@@ -3,6 +3,7 @@ import type {
   Diagnostic,
   ExprField,
   ExternalId,
+  ObjectSource,
   LocalId,
   SourceSpan,
   TsirExpr,
@@ -98,7 +99,7 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
       return refuseExpr(ctx, "TSL-E215", node, "postfix update desugars at statement level")
     case SyntaxKind.ConditionalExpression:
       return lowerConditional(ctx, node)
-    case 211: // SyntaxKind.ObjectLiteralExpression (runtime value; the unstable declaration disagrees)
+    case OBJECT_LITERAL_EXPRESSION: // runtime value of SyntaxKind.ObjectLiteralExpression (the unstable declaration disagrees)
       return lowerObjectLiteral(ctx, node)
     case SyntaxKind.ArrayLiteralExpression:
       return lowerArrayLiteral(ctx, node)
@@ -598,32 +599,37 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
 // declarations do not export them).
 const PROPERTY_ASSIGNMENT = 303
 const SHORTHAND_PROPERTY_ASSIGNMENT = 304
+const OBJECT_LITERAL_EXPRESSION = 211
 
-function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
+function isRefusal(value: readonly ObjectSource[] | Diagnostic): value is Diagnostic {
+  return !Array.isArray(value)
+}
+
+/** The object-literal members of `node`, in JavaScript order, as TSIR sources
+ * (CCR-EL-142): consecutive explicit properties form one `props` group, a
+ * spread of a value is a `spread`, the spread of a conditional is a `when`, and
+ * the spread of an object literal is flattened (`{ ...{ a: 1 } }` is `{ a: 1 }`).
+ * `spreads` collects every `spread` value's node for the merge checks. */
+function collectSources(
+  ctx: LowerContext,
+  node: Node,
+  spreads: { readonly node: Node; readonly value: TsirExpr }[],
+): ObjectSource[] | Diagnostic {
   const view = node as unknown as { properties: readonly Node[] }
-  const fields: ExprField[] = []
-  let spreadBase: TsirExpr | undefined
+  const sources: ObjectSource[] = []
+  let pending: ExprField[] = []
+  const flush = (): void => {
+    if (pending.length > 0) sources.push({ k: "props", fields: pending })
+    pending = []
+  }
   for (const property of view.properties) {
     // 305 is the runtime SpreadAssignment kind (object spread).
     if (property.kind === SyntaxKind.SpreadElement || property.kind === 305) {
+      flush()
       const expression = (property as unknown as { expression: Node }).expression
-      const lowered = lowerExpr(ctx, expression)
-      if (isDiagnostic(lowered)) return lowered
-      if (spreadBase !== undefined) {
-        // `spreadUpdate` has one base. Keeping only the last spread would
-        // drop the earlier ones' fields silently, and merging optional
-        // (Option) fields across two spreads is not defined by TSIR v0.
-        return refuseExpr(ctx, "TSL-E214", property, "object literal with more than one spread")
-      }
-      if (fields.length > 0 && spreadMayOverride(ctx, lowered.type, fields.map((f) => f.name))) {
-        // `{ a: 1, ...s }`: the spread comes LATER, so its keys override `a`.
-        // `spreadUpdate` applies its fields over the base (`{ s with a := 1 }`),
-        // which is the opposite precedence: refuse, never guess (KPI TSL-S1).
-        // A spread that provably has none of the earlier keys (`{ _tag, role,
-        // ...optionsOf(x) }`, disjoint keys) has no overlap, so order is moot.
-        return refuseExpr(ctx, "TSL-E214", property, "object literal with a property before a spread that may override it")
-      }
-      spreadBase = lowered
+      const inner = spreadSources(ctx, expression, spreads)
+      if (isRefusal(inner)) return inner
+      sources.push(...inner)
       continue
     }
     // tsgo property views do not expose `.name`/`.initializer` reliably; the
@@ -638,7 +644,7 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
       const nameNode = kids[0]!
       const value = lowerExpr(ctx, nameNode)
       if (isDiagnostic(value)) return value
-      fields.push({ name: propertyNameText(nameNode), value })
+      pending.push({ name: propertyNameText(nameNode), value })
       continue
     }
     if (property.kind !== PROPERTY_ASSIGNMENT || kids.length < 2) {
@@ -650,12 +656,106 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const init = kids[kids.length - 1]!
     const value = lowerExpr(ctx, init)
     if (isDiagnostic(value)) return value
-    fields.push({ name: propertyNameText(nameNode), value })
+    pending.push({ name: propertyNameText(nameNode), value })
   }
+  flush()
+  return sources
+}
+
+/** The sources one spread expression contributes. */
+function spreadSources(
+  ctx: LowerContext,
+  expression: Node,
+  spreads: { readonly node: Node; readonly value: TsirExpr }[],
+): ObjectSource[] | Diagnostic {
+  if (expression.kind === SyntaxKind.ParenthesizedExpression) {
+    return spreadSources(ctx, childOf(expression, 0), spreads)
+  }
+  if (expression.kind === OBJECT_LITERAL_EXPRESSION) return collectSources(ctx, expression, spreads)
+  if (expression.kind === SyntaxKind.ConditionalExpression) {
+    // `...(c ? a : b)` spreads one branch. The test stays where JavaScript
+    // evaluates it (after every earlier source, before every later one).
+    const view = expression as unknown as { condition: Node; whenTrue: Node; whenFalse: Node }
+    const test = lowerExpr(ctx, view.condition)
+    if (isDiagnostic(test)) return test
+    const thenSources = spreadSources(ctx, view.whenTrue, spreads)
+    if (isRefusal(thenSources)) return thenSources
+    const elseSources = spreadSources(ctx, view.whenFalse, spreads)
+    if (isRefusal(elseSources)) return elseSources
+    return [{ k: "when", test, then: thenSources, else: elseSources }]
+  }
+  const value = lowerExpr(ctx, expression)
+  if (isDiagnostic(value)) return value
+  spreads.push({ node: expression, value })
+  return [{ k: "spread", value }]
+}
+
+/** Expressions that cannot fail and have no effect, so evaluating them before
+ * or after a spread source is unobservable. */
+function isTotalPure(expr: TsirExpr): boolean {
+  switch (expr.k) {
+    case "lit":
+    case "libConst":
+    case "var":
+      return true
+    case "field":
+      return isTotalPure(expr.obj)
+    case "not":
+      return isTotalPure(expr.arg)
+    case "eq":
+    case "logic":
+      return isTotalPure(expr.l) && isTotalPure(expr.r)
+    case "cond":
+      return isTotalPure(expr.test) && isTotalPure(expr.then) && isTotalPure(expr.else)
+    case "strConcat":
+      return expr.parts.every(isTotalPure)
+    default:
+      return false
+  }
+}
+
+function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
+  const spreads: { readonly node: Node; readonly value: TsirExpr }[] = []
+  const sources = collectSources(ctx, node, spreads)
+  if (isRefusal(sources)) return sources
+  const fieldsOf = (source: ObjectSource): readonly ExprField[] => (source.k === "props" ? source.fields : [])
+  const valueSources = sources.filter((source) => source.k !== "props")
+  if (valueSources.length === 0 && sources.length <= 1) {
+    return plainObject(ctx, node, sources.length === 0 ? [] : fieldsOf(sources[0]!))
+  }
+  // `spreadUpdate` (one base, then the explicit fields over it) is exact for
+  // one spread source whose value is not overridden by an earlier property
+  // and whose earlier properties cannot observe the reordering.
+  const only = valueSources.length === 1 ? valueSources[0]! : undefined
+  if (only !== undefined && only.k === "spread") {
+    const spreadIndex = sources.indexOf(only)
+    const base = only.value
+    const before = sources.slice(0, spreadIndex).flatMap(fieldsOf)
+    const after = sources.slice(spreadIndex + 1).flatMap(fieldsOf)
+    if (before.every((f) => isTotalPure(f.value)) && (before.length === 0 || !spreadMayOverride(ctx, base.type, before.map((f) => f.name)))) {
+      const type = typeAt(ctx, node)
+      return { k: "spreadUpdate", base, fields: [...before, ...after], type, span: ctxSpan(ctx, node) }
+    }
+  }
+  for (const source of spreads) {
+    const refusal = checkMergeSource(ctx, source.node, source.value)
+    if (refusal !== undefined) return refusal
+  }
+  let type = typeAt(ctx, node)
+  if (isTypeDiagnostic(type)) {
+    const contextual = contextualType(ctx, node)
+    if (contextual === undefined) {
+      const diagnostic = type as unknown as Diagnostic
+      ctx.diagnostics.push(diagnostic)
+      return diagnostic
+    }
+    type = contextual
+  }
+  return { k: "spreadMerge", sources, type, span: ctxSpan(ctx, node) }
+}
+
+function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
   const type = typeAt(ctx, node)
-  if (spreadBase !== undefined) {
-    return { k: "spreadUpdate", base: spreadBase, fields, type, span: ctxSpan(ctx, node) }
-  }
   let decl = (type as unknown as { readonly decl?: TypeId }).decl
   if (decl === undefined) {
     // The literal's own type is not a named record (`{}` has no properties,
@@ -668,6 +768,83 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
   }
   return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+}
+
+/** A spread source of a `spreadMerge` must be a record whose optional keys are
+ * exactly "absent or a value": an optional key declared `k?: T | undefined`
+ * can hold an explicit `undefined`, which overrides an earlier source in
+ * JavaScript, and the `Option` carrier cannot tell it from an absent key. */
+function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagnostic | undefined {
+  const decl = value.type.k === "ref" ? ctx.types.decls.get(value.type.decl) : undefined
+  if (decl === undefined || decl.k !== "record") {
+    return refuseExpr(ctx, "TSL-E216", node, "object spread of a value that is not a record")
+  }
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) return refuseExpr(ctx, "TSL-E216", node, "object spread of a value without a checker type")
+  for (const property of ctx.checker.getPropertiesOfType(type)) {
+    if ((property.flags & SymbolFlags.Optional) === 0) continue
+    if (!optionalKeyIsAbsentOrValue(ctx, property)) {
+      return refuseExpr(
+        ctx,
+        "TSL-E216",
+        node,
+        `object spread of a source whose optional key \`${property.name}\` may hold an explicit undefined (indistinguishable from an absent key)`,
+      )
+    }
+  }
+  return undefined
+}
+
+/** True when every declaration of the optional property provably declares a
+ * type without `undefined`. Anything unprovable (no declaration, a
+ * declaration that is not a typed property signature) counts as "may". */
+function optionalKeyIsAbsentOrValue(ctx: LowerContext, property: { readonly name: string }): boolean {
+  const declarations = (property as unknown as { readonly declarations?: readonly Node[] }).declarations ?? []
+  if (declarations.length === 0) return false
+  for (const declaration of declarations) {
+    if (declaration.kind !== SyntaxKind.PropertySignature) return false
+    // A symbol's declarations are handles; resolve one to its AST node to
+    // read the written type annotation.
+    const resolved = (declaration as unknown as { resolve?: () => Node | undefined }).resolve?.()
+    const typeNode = (resolved as unknown as { readonly type?: Node } | undefined)?.type
+    if (typeNode === undefined || typeNodeMayBeUndefined(ctx, typeNode)) return false
+  }
+  return true
+}
+
+function typeNodeMayBeUndefined(ctx: LowerContext, node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.UndefinedKeyword:
+    case SyntaxKind.VoidKeyword:
+    case SyntaxKind.AnyKeyword:
+    case SyntaxKind.UnknownKeyword:
+      return true
+    case SyntaxKind.ParenthesizedType:
+      return typeNodeMayBeUndefined(ctx, (node as unknown as { readonly type: Node }).type)
+    case SyntaxKind.UnionType:
+      return (node as unknown as { readonly types: readonly Node[] }).types.some((member) => typeNodeMayBeUndefined(ctx, member))
+    case SyntaxKind.StringKeyword:
+    case SyntaxKind.NumberKeyword:
+    case SyntaxKind.BooleanKeyword:
+    case SyntaxKind.BigIntKeyword:
+    case SyntaxKind.NullKeyword:
+    case SyntaxKind.LiteralType:
+    case SyntaxKind.ArrayType:
+    case SyntaxKind.TupleType:
+    case SyntaxKind.TypeLiteral:
+    case SyntaxKind.FunctionType:
+      return false
+    default: {
+      // A reference (an alias may hide `undefined`): ask the checker.
+      const type = ctx.checker.getTypeAtLocation([node])[0]
+      if (type === undefined) return true
+      const flags = type.flags
+      if ((flags & (TypeFlags.Undefined | TypeFlags.Void | TypeFlags.Any | TypeFlags.Unknown)) !== 0) return true
+      if ((flags & TypeFlags.Union) === 0) return false
+      const members = (type as unknown as { readonly types?: readonly CheckerType[] }).types
+      return members === undefined || members.some((m) => (m.flags & (TypeFlags.Undefined | TypeFlags.Void | TypeFlags.Any | TypeFlags.Unknown)) !== 0)
+    }
+  }
 }
 
 /** Whether the spread of a value of `type` can carry a key named in `names`.

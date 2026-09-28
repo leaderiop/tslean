@@ -88,6 +88,20 @@ export const emptyOrRecord = (f: ReadonlyArray<string> | undefined): OptFields =
   f === undefined ? {} : { fields: f }
 export const emptyBag = (): Bag => ({ xs: [] })
 export const propBeforeSpread = (s: Pair, a: number): Pair => ({ a, ...s })
+// T-P0-25: several sources, kept in JavaScript order (spreadMerge).
+export interface OptDepth {
+  readonly depth?: number
+}
+export interface UndefKey {
+  readonly a?: number | undefined
+}
+export const optMerge = (o: OptFields, p: OptDepth) => ({ ...o, ...p })
+export const propsAroundSpread = (s: Pair, o: OptFields) => ({ b: 1, ...s, ...o, a: 2 })
+export const condSpread = (s: Pair, c: boolean, o: OptFields) => ({ ...s, ...(c ? {} : o) })
+export const literalSpread = (s: Pair) => ({ ...s, ...{ a: 1 } })
+export const effectfulBefore = (o: OptFields, x: number) => ({ n: Number.isFinite(x), ...o })
+export const undefSpread = (s: Pair, u: UndefKey) => ({ ...s, ...u })
+export const maybeSpread = (s: Pair, t: Pair | undefined) => ({ ...s, ...t })
 // Reviewer (T-P0-24): a local whose declared type has no TSIR shape must be refused, never lowered with a diagnostic-shaped type.
 export const mixedLocal = (): number => {
   const out: Array<string | number> = []

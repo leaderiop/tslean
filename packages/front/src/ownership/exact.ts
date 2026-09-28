@@ -1,4 +1,4 @@
-import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -109,6 +109,14 @@ function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
   return []
 }
 
+
+/** Every `spread` value of a `spreadMerge`, through the branches of its `when`s. */
+function spreadValues(sources: ReadonlyArray<ObjectSource>): TsirExpr[] {
+  return sources.flatMap((source): TsirExpr[] =>
+    source.k === "spread" ? [source.value] : source.k === "when" ? [...spreadValues(source.then), ...spreadValues(source.else)] : [],
+  )
+}
+
 /** Analyze every function of the program. Pure and order-stable. */
 export function analyzeExactness(
   program: TsirProgram,
@@ -140,6 +148,7 @@ export function analyzeExactness(
         if (isObjectLiteralOrigin(expr) || expr.k === "array") return true
         // A spread construction is exact exactly when its base is.
         if (expr.k === "spreadUpdate") return originExact(expr.base)
+        if (expr.k === "spreadMerge") return spreadValues(expr.sources).every(originExact)
         // A direct alias carries the origin; anything else (a call
         // result, a field or index read) is an unknown origin.
         if (expr.k === "var") {
@@ -178,12 +187,12 @@ export function analyzeExactness(
             for (const arg of expr.args) checkReflectiveArg(arg)
           }
         }
-        if (expr.k === "spreadUpdate") {
-          // The pitfall: object spread construction reflects over the
-          // base's runtime keys.
-          const base = expr.base
-          const baseExact = originExact(base)
-          if (baseExact !== true) {
+        if (expr.k === "spreadUpdate" || expr.k === "spreadMerge") {
+          // The pitfall: object spread construction reflects over each
+          // source's runtime keys.
+          const bases = expr.k === "spreadUpdate" ? [expr.base] : spreadValues(expr.sources)
+          for (const base of bases) {
+            if (originExact(base) === true) continue
             const refs = new Set<LocalId>()
             referencedLocals(base, refs)
             for (const ref of refs) {

@@ -117,6 +117,15 @@ describe("terms", () => {
     expect(print(doc)).toBe('({ acc with note := (some (TsLean.JsString.ofUtf16 "n")) } : Record_Account)')
   })
 
+  it("unwraps an optional field read at its narrowed value type, and keeps it as an option otherwise (T-P0-25)", () => {
+    const narrowed = emitExpr(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, STR), ctx(DECLS))
+    expect(narrowed.bindings).toEqual(["let note_some_1 ← acc.note.getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
+    expect(print(narrowed.doc)).toBe("note_some_1")
+    const kept = emitExpr(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, { k: "option", some: STR, none: "undef" }), ctx(DECLS))
+    expect(kept.bindings).toEqual([])
+    expect(print(kept.doc)).toBe("acc.note")
+  })
+
   it("emits ?: with a fallible branch as a bound conditional (only the taken branch runs)", () => {
     const value = e({
       k: "cond",

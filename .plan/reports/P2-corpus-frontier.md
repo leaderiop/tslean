@@ -17,6 +17,7 @@
 | **+ T-P0-23 (receivers of member-call extCalls kept; `[...set]` emitted as the element list) (implementer's measurement, branch `tsl/T-P0-23-extcall-receiver`, based on the T-P0-24 branch)** | **47** | 0 | keeping the receivers exposed one new error (`visible-fields`: `[...new Set(..)].sort()` passed the set where a list was expected), fixed in the translator; root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1624 declarations, clean |
 | **+ T-P0-26 (imported callees and identifiers resolved by symbol identity; a generic's name no longer hides a plain declaration of another module) (implementer's measurement, branch `tsl/T-P0-26-symbol-callees`, based on `main` `f75dc0a`, NOT on the T-P0-25 branch)** | **47** | 0 | one function moved: `grantOf` (`permission-key.ts`) was refused with a wrong TSL-E122 (`permissionKey` is generic in `permission-support.ts`, and the generic's NAME hid this module's plain `permissionKey`); it is now translated and builds. Root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1647 declarations, clean |
 
+| **+ T-P0-25 (multi-source `spreadMerge`; an optional field read at its narrowed type is unwrapped) (implementer's measurement, branch `tsl/T-P0-25-multi-spread`, based on `main` `ddde19a`)** | **47** | 0 | `hasRelationship` and `hasSignature` are now in the golden and the module (`policy-relationship-signature`) builds WITH them; 47 / 47 per-module builds, root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1650 declarations, clean |
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
 rows are where the count moves (27 → 29 → 41).
@@ -47,14 +48,22 @@ Classes 1–3 vanish with F1, now on `main` (measured by the reviewer after the 
 Order of work (updated by the reviewer after T-P0-24 and T-P0-23 merged): the 47 / 47 per-module build and the root `lake build TsLeanCorpus`
 are reached (measured by the reviewer on `main`; a type-check result, see the findings below). What remains is **T-P2-09-F4**: flip
 `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real gate that also runs `check-lean-axioms TsLeanCorpus` on the whole library, and
-settle the latent cross-module record identity. Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature`, refused today),
-T-P0-26 (imported callees resolved by symbol; done on its branch) and the opaque externals (T-P5 adapters).
+settle the latent cross-module record identity. Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature` translated, done on its branch),
+T-P0-26 (imported callees resolved by symbol; done) and the opaque externals (T-P5 adapters).
 
 ## Findings that are not build errors (recorded, not fixed here)
 
-- **Object literals with two spreads are refused, not translated** (T-P0-24): `hasRelationship` and `hasSignature` (`policy-relationship-signature.ts`)
-  spread two records. The front-end used to keep only the last spread (a silent drop of the first); it now refuses with TSL-E214, so the two
-  functions are absent from the golden and the module is green without them. Needs a multi-source `spreadUpdate` (proposed T-P0-25).
+- **Object literals with several spreads are translated** (T-P0-25, CCR-EL-142): `hasRelationship` and `hasSignature`
+  (`policy-relationship-signature.ts`) were refused with TSL-E214 after T-P0-24 (the front-end had silently kept only the last
+  spread before that). They lower to a `spreadMerge` node (sources in JS order; later wins per key; an optional key of a spread source
+  falls through when absent; an explicit property overrides even with `undefined`) and are emitted as a per-key fold. What is still
+  refused, with TSL-E216: a spread of a non-record value, and a source whose optional key is declared `k?: T | undefined` (an explicit
+  `undefined` overrides in JavaScript and an `Option` cannot tell it from an absent key). Not modelled: the extra runtime keys of a
+  structural subtype spread into a literal (they are not in the static record type, as everywhere else in v0). `hasCustom` of the same
+  module is still refused (TSL-E101, an `unknown` parameter): the module is green without it, so it is still not fully translated.
+- **Optional record fields read at their narrowed type** (T-P0-25): `options.signerRole` after an `=== undefined` guard is typed `string`
+  by the checker but is an `Option` in Lean; a `field` read of an optional field at a non-option type is now unwrapped with
+  `getDM (failModel .unsupported)`, like a narrowed local (sound: a wrong narrowing is a model failure). 1 site in the corpus.
 - **The receiver of a member-call `extCall` is now kept** (T-P0-23, CCR-EL-141): of the 38 `extCall`s in the corpus, 33 are member calls and carry
   `receiver` (`xs.find(f)` emits `ext_es_ReadonlyArray_prototype_find_<hash> xs f`, the receiver type is the first parameter, `p0`, of the
   signature-keyed external); the other 5 are static (`Number.isFinite(x)` and its siblings) and correctly have none. What is still NOT source-faithful:

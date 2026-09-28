@@ -517,6 +517,9 @@ export function lowerExpr(expr: TsirExpr, unsupported: string[], state?: Readonl
     case "spreadUpdate":
       unsupported.push("spread update expression")
       return "jsNaN"
+    case "spreadMerge":
+      unsupported.push("multi-source spread expression")
+      return "jsNaN"
     case "array":
       unsupported.push("array literal expression")
       return "((as seq.empty (Seq (_ BitVec 16))))"

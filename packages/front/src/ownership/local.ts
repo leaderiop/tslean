@@ -104,7 +104,7 @@ const isPrimitiveExpr = (expr: TsirExpr): boolean => {
 }
 
 const isAllocation = (expr: TsirExpr): boolean => {
-  if (expr.k === "array" || expr.k === "object" || expr.k === "spreadUpdate") return true
+  if (expr.k === "array" || expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge") return true
   if (expr.k === "libCall") return expr.model.endsWith("#constructor")
   return false
 }

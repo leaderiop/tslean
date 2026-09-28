@@ -63,7 +63,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `ThisKeyword` | refused (TSL-E211) | TSL-E211 — `this` outside methods |
 | `SuperKeyword` | refused (TSL-E211) | TSL-E211 — `super` outside methods |
 | `ArrayLiteralExpression` | modelled | `array` with item/spread items |
-| `ObjectLiteralExpression` | modelled | `object` (mapper record decl) or `spreadUpdate` with object spread |
+| `ObjectLiteralExpression` | modelled | `object` (mapper record decl), `spreadUpdate` (one spread) or `spreadMerge` (several spreads, CCR-EL-142) |
 | `PropertyAccessExpression` | modelled | `field` with optionalChain; library constants → libConst |
 | `ElementAccessExpression` | modelled | `index` |
 | `CallExpression` | modelled | `call`/`libCall`/`extCall` via origin + registry; Array.isArray → typeTest |

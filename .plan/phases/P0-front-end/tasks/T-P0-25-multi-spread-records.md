@@ -3,7 +3,7 @@ id: T-P0-25
 title: "Front-end/translator: object literals with several spreads and optional-field override across spreads"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-p0-25
 claimed_at: 2026-09-29T09:00:00Z
 size: M
@@ -14,6 +14,10 @@ touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/test/**"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/smt/src/encode.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/ownership/local.ts"
   - "packages/front/src/ownership/params.ts"
@@ -33,7 +37,7 @@ ccr: CCR-EL-142
 
 # T-P0-25 — Object literals with several spreads, and optional-field override across spreads
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P0-24](T-P0-24-object-shorthand-dropped.md) (introduced the refusal), [T-P0-23](T-P0-23-extcall-receiver.md) (same schema/emitter files; merge order)
 > **Unblocks:** `hasRelationship` and `hasSignature` of `fixtures/apps/policy-relationship-signature.ts` (translated instead of refused) and any faithful proof about them.
 
@@ -66,13 +70,13 @@ ccr: CCR-EL-142
 
 ## Acceptance criteria
 
-- [ ] unit tests: `{ ...a, ...b }` (disjoint keys), overlapping required key (later wins), overlapping optional key (falls through on `none`), `{ a, ...s }` (spread overrides), `{ ...s, a }`, three spreads; each asserted on the TSIR and on the emitted Lean text
-- [ ] a `#guard`/`example` (or a `lake env lean` check on the generated pair) pins the precedence for the optional-field case
-- [ ] `hasRelationship` and `hasSignature` appear in `fixtures/golden/tsir/apps__policy-relationship-signature.tsir.json` and in the module's manifest outcome as `extracted`
-- [ ] `node scripts/gen-tsir-goldens.mjs --check`, `node scripts/gen-corpus-lean.mjs --check` exit 0 (run twice)
-- [ ] `lake build TsLeanCorpus` and per-module builds 47 / 47; `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0
+- [x] unit tests: `{ ...a, ...b }` (disjoint keys), overlapping required key (later wins), overlapping optional key (falls through on `none`), `{ a, ...s }` (spread overrides), `{ ...s, a }`, three spreads; each asserted on the TSIR and on the emitted Lean text
+- [x] a `#guard`/`example` (or a `lake env lean` check on the generated pair) pins the precedence for the optional-field case
+- [x] `hasRelationship` and `hasSignature` appear in `fixtures/golden/tsir/apps__policy-relationship-signature.tsir.json` and in the module's manifest outcome as `extracted`
+- [x] `node scripts/gen-tsir-goldens.mjs --check`, `node scripts/gen-corpus-lean.mjs --check` exit 0 (run twice)
+- [x] `lake build TsLeanCorpus` and per-module builds 47 / 47; `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] `pnpm check` exits 0
 
 ## Out of scope
 
@@ -86,3 +90,21 @@ ccr: CCR-EL-142
 ### 2026-09-28T23:55Z · omp-reviewer · created (todo)
 - Did: created by the T-P0-24 review (protocol §6.5): T-P0-24 turned the silent first-spread drop into a TSL-E214 refusal, which leaves `hasRelationship` and `hasSignature` absent from the corpus; this task translates them faithfully.
 - Open: `policy-relationship-signature` is green only because those two functions are absent. Never count it as translated or proved before this task is `done`.
+
+### 2026-09-29T10:40Z · omp-front-p0-25 · claimed → review
+- Did: new TSIR node `spreadMerge` (CCR-EL-142; spec 005 rev 1.3, 008 rev 1.9, README rev 1.144) with sources `props` / `spread` / `when` in JS order.
+  Semantics (spec 005 §6): later source wins per key; a required key of a spread source always overrides; an OPTIONAL key of a spread source overrides only when `some` (absent falls through); an explicit property overrides even with `undefined` (`none`, the model's only undefined/absent state); `when` is the spread of a conditional, its test evaluated after every earlier source and before every later one; `...{ a: 1 }` is flattened into `props`.
+  Refusal `TSL-E216` (new, registered): a spread of a non-record value, or of a source whose optional key is declared `k?: T | undefined` (an explicit `undefined` overrides in JS and an `Option` cannot tell it from absence; detected on the property's written type annotation through the symbol's declaration; anything unprovable counts as "may"). Not lifted into a general policy: a `spreadUpdate` is kept where it is exact (one spread, earlier properties disjoint AND total/pure, so the reordering is unobservable); everything else is a `spreadMerge`.
+  Version decision (CCR-EL-142, spec 005 §8): a new node kind that only occurs where the front-end used to refuse (TSL-E214) keeps the `tsir/0` spelling: no persisted document changes meaning, and an older consumer fails to decode the new node (refusal, not reinterpretation).
+  Translator (packages/translate/src/expr.ts, `emitSpreadMerge`): per-key fold over the sources; `when` splits the rest of the literal into two branches emitted separately (a fallible term of the untaken branch never runs; bindings keep JS order). Second translator change, needed for `hasSignature` to build: a `field` read of an optional record field at a non-option type (checker-narrowed `o.k` after `=== undefined`) is unwrapped with `getDM (failModel .unsupported)` like a narrowed local (1 site in the corpus; sound: a wrong narrowing is a model failure). Ownership `exact`/`local`/`params` and `smt` encode updated for the new node.
+- Acceptance (branch `tsl/T-P0-25-multi-spread`, worktree ../tsl-T-P0-25):
+  - unit tests: `packages/front/test/spread-merge.test.ts` (disjoint/overlap/optional/`{a,...s}`/`{...s,a}`/three spreads/`when`/flatten/refusals; lowering), `packages/translate/test/spread-merge.test.ts` (14 precedence cases, each emitted AND run in Lean), `ownership-exact.test.ts` (+1), `wellformed.test.ts` (+1) → `pnpm vitest run` 99 files, 713 tests passed.
+  - Lean pin: the 14 cases (required overlap, optional falls through on none / overrides on some, explicit undefined overrides, property before/after a spread, three spreads, `when`) are `#guard`s compiled by `lake env lean` inside `spread-merge.test.ts`; negative-checked (a wrong expected value fails the build).
+  - `hasRelationship` / `hasSignature` are in `fixtures/golden/tsir/apps__policy-relationship-signature.tsir.json` and `manifest.json` (both `extracted`; `hasCustom` stays refused, TSL-E101).
+  - `node scripts/gen-tsir-goldens.mjs --check` and `node scripts/gen-corpus-lean.mjs --check` exit 0, run twice (48 goldens, 49 corpus files byte-identical).
+  - per-module `lake build TsLeanCorpus.Apps.<M>`: 47 / 47 green before (main `ddde19a`, reviewer's measurement in the frontier report) and 47 / 47 after, 0 errors; the module now builds WITH the two functions. Root `lake build TsLeanCorpus`: ok; `node scripts/check-lean-axioms.mjs TsLeanCorpus`: 49 source files, 1650 declarations, clean.
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (warns about an active touch overlap with T-P2-09-F4 on translate/expr.ts and the corpus, see below).
+  - `pnpm check` exit 0.
+- Only ONE corpus file changed (`Apps/PolicyRelationshipSignature.lean`) and one golden plus the manifest; no other module's emitted Lean moved (the narrowing unwrap fired once).
+- touches added: `packages/front/src/diagnostics.ts` (TSL-E216 row), `packages/smt/src/encode.ts` (explicit unsupported case for the new node), `spec/components/008-tsl-diagnostics.md`, `spec/components/016-construct-coverage.md` (ObjectLiteralExpression row).
+- Open / for the reviewer: (1) translate/src/expr.ts overlaps T-P2-09-F4 (`emitSpreadMerge`, the `field` narrowing branch and the `spreadMerge` case are additive; no record-declaration code touched; expect a trivial rebase). (2) The result record of the two functions is a synthesized structural record (`Record_Record_tagDepthFieldsRelation`, `Record_Record_tagFieldsMeaningScopeSignerRole`), not the declared `RelationshipPolicy` / `SignaturePolicy`: cross-module/structural record identity is T-P2-09-F4's, not settled here. (3) Pre-existing gap noticed, not fixed: `ownership/exact.ts` `walkExpr` only descends into children that carry a `k`, so a reflective call inside an `object`/`props` field VALUE (an `ExprField`, which has no `k`) is not visited. (4) Extra runtime keys of a structural subtype spread into a literal are not in the static record type (as everywhere in v0).

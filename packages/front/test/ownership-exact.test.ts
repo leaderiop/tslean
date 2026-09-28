@@ -60,6 +60,16 @@ describe("exactness analysis (T-P3-04)", () => {
     ])
   })
 
+  it("checks every source of a multi-spread literal (T-P0-25)", async () => {
+    const { program, analysis } = await analyzed()
+    const merge = fnId(program, "keysOfMerge")
+    expect(analysis.violations.filter((v) => v.decl === merge)).toEqual([])
+    expect(analysis.exactLocalsByFn.get(merge)).toContain("l:merged")
+    const params = fnId(program, "mergeOfParams")
+    const refs = analysis.violations.filter((v) => v.decl === params && v.code === "TSL-E305")
+    expect(refs.length).toBeGreaterThan(0)
+  })
+
   it("refuses JSON.stringify on a parameter with TSL-E305", async () => {
     const { program, analysis } = await analyzed()
     const stringify = fnId(program, "stringifyParam")

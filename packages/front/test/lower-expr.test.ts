@@ -307,13 +307,10 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
 
   it("refuses object-literal members it cannot lower instead of dropping them (T-P0-24)", async () => {
     await exprFixture(({ lowerByName, diagnostics }) => {
-      const multi = lowerByName("twoSpreads")
-      expect(multi).toMatchObject({ code: "TSL-E214" })
-      expect((multi as Diagnostic).message).toContain("more than one spread")
       const accessor = lowerByName("withMethod")
       expect(accessor).toMatchObject({ code: "TSL-E214" })
       expect((accessor as Diagnostic).message).toContain("unsupported object literal member")
-      expect(diagnostics.filter((d) => d.code === "TSL-E214")).toHaveLength(2)
+      expect(diagnostics.filter((d) => d.code === "TSL-E214")).toHaveLength(1)
     })
   })
 

@@ -40,6 +40,14 @@ const expressionSamples = [
   expr("typeTest", { op: "typeof", arg: variable(), value: "number" }, bool),
   expr("assumeCast", { arg: variable(), to: num, assumption: "a:cast" }),
   expr("yieldStar", { arg: variable() }),
+  // Appended last: the forOf sample above indexes this list by position.
+  expr("spreadMerge", {
+    sources: [
+      { k: "props", fields: [{ name: "value", value: lit(1) }] },
+      { k: "spread", value: variable("l:obj", { k: "ref", decl: "t:src/sample.ts#Rec" }) },
+      { k: "when", test: lit(true), then: [{ k: "props", fields: [{ name: "value", value: lit(2) }] }], else: [] },
+    ],
+  }, { k: "ref", decl: "t:src/sample.ts#Rec" }),
 ]
 
 const body = [

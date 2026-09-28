@@ -84,17 +84,18 @@ describe("record literals through the whole pipeline (T-P0-24)", () => {
     const bag = (byName("emptyBag")?.body[0] as unknown as { value: { fields: { value: { k: string; items: unknown[]; type: unknown } }[] } }).value
     expect(bag.fields[0]?.value).toMatchObject({ k: "array", items: [], type: { k: "array", elem: { k: "num" } } })
     // The unlowerable shapes are refused with a located error, never dropped.
-    expect(byName("twoSpreads")).toBeUndefined()
     expect(byName("withMethod")).toBeUndefined()
-    // `{ a, ...s }`: the spread overrides `a`, the opposite of `spreadUpdate`'s precedence.
-    expect(byName("propBeforeSpread")).toBeUndefined()
+    // Several spreads and `{ a, ...s }` keep every source in order (T-P0-25); a source the model
+    // cannot merge exactly is refused, not approximated.
+    for (const name of ["twoSpreads", "propBeforeSpread", "optMerge", "condSpread"]) expect(byName(name), `${name} was lowered`).toBeDefined()
+    expect(byName("undefSpread")).toBeUndefined()
+    expect(byName("maybeSpread")).toBeUndefined()
     // A local of an unmappable declared type (`Array<string | number>`) is refused by the
     // embedded-diagnostic net; it was previously lowered with a diagnostic-shaped type in the IR
     // (this is why `ownership-local`'s `buildTails` fixture was narrowed to `Array<number>`).
     expect(byName("mixedLocal")).toBeUndefined()
     const messages = program.diagnostics.filter((d) => d.span.file.endsWith("expr/input.ts")).map((d) => d.message)
-    expect(messages.some((m) => m.includes("more than one spread"))).toBe(true)
+    expect(messages.some((m) => m.includes("may hold an explicit undefined"))).toBe(true)
     expect(messages.some((m) => m.includes("unsupported object literal member"))).toBe(true)
-    expect(messages.some((m) => m.includes("property before a spread that may override it"))).toBe(true)
   })
 })

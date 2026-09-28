@@ -67,7 +67,7 @@ interface CallSite {
 
 /** Allocations in the caller: fresh values no other reference can reach. */
 function isFreshAllocation(expr: TsirExpr): boolean {
-  return expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate"
+  return expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
 }
 
 function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {

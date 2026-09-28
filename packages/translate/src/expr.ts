@@ -6,7 +6,7 @@ import { emitStmts } from "./stmt.ts"
 import { namespacePrefix } from "./layout.ts"
 import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
@@ -15,7 +15,7 @@ import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
  *   monadic  num (checked JsNum ops), index, call, libCall (per model row),
  *            extCall
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
- *            object, spreadUpdate, array, typeTest, assumeCast, lambda
+ *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
  *
  * ANF: a fallible sub-term is bound `let x ← e` and the term is the bound
  * name. Bindings are emitted in LEFT-TO-RIGHT JS evaluation order. A
@@ -323,6 +323,14 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (expr.name === "length" && (expr.obj.type.k === "str" || expr.obj.type.k === "lit")) {
         return { bindings: obj.bindings, doc: raw(`(TsLean.JsString.length ${arg(obj.doc)})`) }
       }
+      if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isNilType(expr.type)) {
+        // An optional field read at its value type: the checker narrowed it
+        // (`o.k === undefined ? … : o.k`), and Lean's `Option` does not follow
+        // narrowing. Unwrap it like a narrowed local: a wrong narrowing is a
+        // model failure, never a wrong value.
+        const bound = bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx)
+        return { bindings: [...obj.bindings, bound.binding], doc: ident(bound.name) }
+      }
       return { bindings: obj.bindings, doc: proj(obj.doc, expr.name) }
     }
     case "index":
@@ -394,6 +402,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // Lean structure update `{ base with f := v }`: every unlisted field of the base is kept.
       return { bindings, doc: raw(`({ ${arg(base.doc)} with ${withFields} } : ${tyOf(expr.type, ctx)})`) }
     }
+    case "spreadMerge":
+      return emitSpreadMerge(expr, ctx)
     case "array": {
       const bindings: string[] = []
       const segments: string[] = []
@@ -468,6 +478,112 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       throw new Error(`emitExpr: unreachable kind ${String((never as { k: string }).k)}`)
     }
   }
+}
+
+type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+
+/** One source already emitted: the values of an explicit-property group (pure
+ * terms, their bindings hoisted), or a spread value bound by a term-level `let`. */
+type MergeItem =
+  | { readonly k: "props"; readonly fields: ReadonlyMap<string, { readonly doc: LeanDoc; readonly type: TsirType }> }
+  | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl }
+
+/** `spreadMerge` (CCR-EL-142): an object literal with several sources, decided
+ * key by key, later source wins (ECMA-262 §13.2.5.5 CopyDataProperties order).
+ *
+ * The record's own value for a key is a fold over the sources in order: an
+ * explicit property replaces it (a value that is `undefined` is `none`, the
+ * carrier's only absent/undefined state); a required key of a spread record
+ * replaces it; an OPTIONAL key of a spread record replaces it only when
+ * `some`, and otherwise the earlier value stays. The front-end refuses a
+ * source whose optional key can hold an explicit `undefined` (TSL-E216), the
+ * one case the option cannot express.
+ *
+ * Bindings keep JS evaluation order. A `when` (the spread of a conditional)
+ * splits the rest of the literal in two: each branch emits the remaining
+ * sources itself, so a fallible term of the untaken branch never runs. */
+function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: EmitContext): Emission {
+  const target = recordDecl(expr.type, ctx)
+  if (target === undefined) throw new Error("emitExpr: spreadMerge needs a record type")
+  const type = tyOf(expr.type, ctx)
+
+  const mergeTerm = (items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
+    const assigns = target.fields.map((slot) => {
+      let acc: string | undefined
+      for (const item of items) {
+        if (item.k === "props") {
+          const f = item.fields.get(slot.name)
+          if (f !== undefined) acc = fieldValue(f.doc, f.type, slot.optional)
+          continue
+        }
+        const source = item.decl.fields.find((f) => f.name === slot.name)
+        if (source === undefined) continue
+        const read = `${item.name}.${projName(slot.name)}`
+        if (!source.optional) {
+          acc = fieldValue(raw(read), source.type, slot.optional)
+        } else if (slot.optional) {
+          // Both sides are options of the same type: nothing earlier means the
+          // source's option is the value.
+          acc = acc === undefined ? read : `(match ${read} with | some v => some v | none => ${acc})`
+        } else if (acc === undefined) {
+          throw new Error(`emitExpr: spreadMerge required field ${slot.name} has only an optional source`)
+        } else {
+          acc = `(match ${read} with | some v => v | none => ${acc})`
+        }
+      }
+      if (acc === undefined) {
+        if (!slot.optional) throw new Error(`emitExpr: spreadMerge required field ${slot.name} has no source`)
+        acc = "none"
+      }
+      return `${projName(slot.name)} := ${acc}`
+    })
+    const body = assigns.length === 0 ? "{ }" : `{ ${assigns.join(", ")} }`
+    return raw(`(${lets.map((l) => `${l}; `).join("")}(${body} : ${type}))`)
+  }
+
+  const emitFrom = (sources: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
+    const bindings: string[] = []
+    const items = [...done]
+    const lets = [...doneLets]
+    for (const [index, source] of sources.entries()) {
+      if (source.k === "props") {
+        const fields = new Map<string, { readonly doc: LeanDoc; readonly type: TsirType }>()
+        for (const f of source.fields) {
+          const e = emitExpr(f.value, ctx)
+          bindings.push(...e.bindings)
+          fields.set(f.name, { doc: e.doc, type: f.value.type })
+        }
+        items.push({ k: "props", fields })
+      } else if (source.k === "spread") {
+        const decl = recordDecl(source.value.type, ctx)
+        if (decl === undefined) throw new Error("emitExpr: spreadMerge spread of a non-record")
+        const e = emitExpr(source.value, ctx)
+        bindings.push(...e.bindings)
+        if (e.doc.k === "ident") {
+          items.push({ k: "spread", name: render(e.doc), decl })
+        } else {
+          const name = ctx.fresh("spread")
+          lets.push(`let ${name} := ${render(e.doc)}`)
+          items.push({ k: "spread", name, decl })
+        }
+      } else {
+        const test = emitExpr(source.test, ctx)
+        bindings.push(...test.bindings)
+        const rest = sources.slice(index + 1)
+        const a = emitFrom([...source.then, ...rest], items, lets)
+        const b = emitFrom([...source.else, ...rest], items, lets)
+        if (a.bindings.length === 0 && b.bindings.length === 0) {
+          return { bindings, doc: paren(leanIf(test.doc, a.doc, b.doc)) }
+        }
+        const bound = bindMonadic("merge", "", ctx)
+        const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
+        return { bindings: [...bindings, ...conditionalBinding(bound, render(test.doc), branch(a), branch(b))], doc: ident(bound.name) }
+      }
+    }
+    return { bindings, doc: mergeTerm(items, lets) }
+  }
+
+  return emitFrom(expr.sources, [], [])
 }
 
 /** `a[i]`: `atIndex` yields an option (out of range is `undefined`). With

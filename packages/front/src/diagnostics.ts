@@ -104,6 +104,11 @@ export const CODES = {
     title: "Assignment expression reached the value lowering",
     hint: "Assignments lower at statement level (compound assignment desugars to assign + arithmetic).",
   },
+  "TSL-E216": {
+    block: "expr",
+    title: "An object spread source cannot be merged exactly",
+    hint: "Spread a record whose optional keys are declared without `| undefined`, or write the override as an explicit property.",
+  },
   "TSL-E121": {
     block: "module",
     title: "Class is outside the v0 record+methods shape",
