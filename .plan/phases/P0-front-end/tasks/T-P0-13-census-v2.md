@@ -3,9 +3,9 @@ id: T-P0-13
 title: "Census v2 and front-end benchmarks"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-28T03:25:00Z
 size: M
 priority: normal
 depends_on: [T-P0-12, T-P0-19]
