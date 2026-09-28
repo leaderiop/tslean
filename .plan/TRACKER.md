@@ -7,16 +7,16 @@
 | Status | Count |
 |---|---|
 | `todo` | 63 |
-| `claimed` | 0 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 94 |
+| `done` | 95 |
 | `dropped` | 0 |
-| **total** | **157** |
+| **total** | **160** |
 
-Sizes: S = 44, M = 78, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 46, M = 79, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -44,6 +44,7 @@ Sizes: S = 44, M = 78, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-17](phases/M0-stabilize/tasks/T-M0-17-ccr-reservation-ordering.md) | Fix check-plan CCR ordering check for pending reservations on active tasks | process | S |  | — |  | `done` | omp-reviewer |
 | [T-M0-18](phases/M0-stabilize/tasks/T-M0-18-untrack-lake-artifacts.md) | Untrack stale .lake/build EffectLean artifacts | legacy | S |  | T-M0-07 |  | `done` | omp-proc-m0-06 |
 | [T-M0-19](phases/M0-stabilize/tasks/T-M0-19-settle-generatedat-tension.md) | Settle the committed-dashboard generatedAt tension | legacy | S |  | T-M0-EXIT |  | `done` | omp-lean-p1-04 |
+| [T-M0-20](phases/M0-stabilize/tasks/T-M0-20-frontier-slice-ids.md) | Plan lint: accept frontier-slice ids (T-<phase>-<NN>-F<k>) and normalise their priority | process | S | ★ | — |  | `done` | omp-orchestrator |
 | [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `done` | omp-proc-m0-06 |
 
 ## P0 — Front-end on the TS 7 checker → TSIR v0
@@ -113,6 +114,8 @@ Sizes: S = 44, M = 78, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `done` | omp-lean-p1-06 |
 | [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
 | [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `done` | omp-lean-p1-04 |
+| [T-P2-09-F1](phases/P2-translator/tasks/T-P2-09-F1-facade-functions.md) | F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue | translate | M | ★ | T-P2-09 |  | `claimed` | omp-proc-m0-06 |
+| [T-P2-09-F2](phases/P2-translator/tasks/T-P2-09-F2-externals.md) | Corpus externals: declarations for the unmodelled library callees | translate | S | ★ | T-P2-09 |  | `claimed` | omp-lean-p1-04 |
 | [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |
 | [T-P2-11a](phases/P2-translator/tasks/T-P2-11a-proof-port-a.md) | Proof port: LabelLattice | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |

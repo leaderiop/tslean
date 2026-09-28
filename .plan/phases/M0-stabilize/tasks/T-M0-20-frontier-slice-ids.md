@@ -3,7 +3,7 @@ id: T-M0-20
 title: "Plan lint: accept frontier-slice ids (T-<phase>-<NN>-F<k>) and normalise their priority"
 phase: M0
 lane: process
-status: review
+status: done
 owner: omp-orchestrator
 claimed_at: 2026-09-28T20:40:00Z
 size: S
@@ -23,7 +23,7 @@ ccr: null
 
 # T-M0-20 — Plan lint: accept frontier-slice ids and normalise their priority
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** process · **Priority:** critical-path
 > **Depends on:** —
 > **Unblocks:** T-P2-09-F1, T-P2-09-F2 and every later frontier slice (their `pnpm check` is red at plan-lint step 10 today)
 
@@ -70,3 +70,9 @@ The slice ids are already committed and referenced across the board, so the lint
 - Verified: `pnpm vitest run tests/check-plan.test.ts` → 13 passed; `node scripts/check-plan.mjs` → "160 tasks valid"; `pnpm check` → all steps green (final step: 48 corpus files byte-identical, no error lines).
 - TRACKER not edited on the branch (PROTOCOL §5); the merge commit on main regenerates it (adds T-M0-20, F1, F2 rows).
 - Reviewer: re-run every command independently.
+
+### 2026-09-28 · omp-reviewer · done
+
+- Decision: approved. Diff limited to id grammar (two regexes), ordering key, PROTOCOL §2 comment, F1 priority `critical-path`, tests. Priority vocabulary unchanged; malformed ids (-G1, -F, -F1a, -f1, -F1-F2) still rejected; slice sorts after parent, numeric.
+- Re-ran on the branch: `pnpm vitest run tests/check-plan.test.ts` 13 passed; `node scripts/check-plan.mjs` "160 tasks valid" rc=0; `--write` changed TRACKER only by adding T-M0-20/F1/F2 rows and counts (stale on main); `pnpm check` rc=0.
+- Merged ff-only; TRACKER regenerated on main.
