@@ -43,7 +43,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         diagnostics: [],
       }
       collectTypeDecls(typesCtx, sourceFiles)
-      const declNames = new Map<string, `v:${string}#${string}`>()
+      const declIds = new Set<`v:${string}#${string}`>()
       const ctx: LowerContext = {
         checker,
         program,
@@ -51,7 +51,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         sourceFiles,
         repoRoot: repositoryRoot(),
         scope: new Map(),
-        declNames,
+        declIds,
         diagnostics: [],
         assumptions: [],
         registry,
@@ -103,7 +103,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
           hit = declaration.initializer
         })
         if (hit === undefined) throw new Error(`fixture const ${name} not found`)
-        if (opts?.clearDecls === true) declNames.clear()
+        if (opts?.clearDecls === true) declIds.clear()
         // Arrow initializers lower at BODY level with parameters bound in
         // the scope, mirroring how the statement lowering introduces them.
         if (hit.kind === SyntaxKind.ArrowFunction) {

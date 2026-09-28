@@ -3,7 +3,7 @@ import type { LocalId, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
-import type { LowerContext } from "../src/lower/context.ts"
+import { valueDeclId, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -47,7 +47,7 @@ async function genFixture<A>(
       sourceFiles,
       repoRoot: repositoryRoot(),
       scope: new Map(),
-      declNames: new Map(),
+      declIds: new Set(),
       diagnostics: [],
       assumptions: [],
       registry: registry as never,
@@ -108,11 +108,11 @@ describe("lowerExpr generator blocks", () => {
         collectTypeDecls(typesCtx, sourceFiles)
         // Module-level function declarations become value declaration ids so
         // calls inside the generator body resolve (makeReceipt, lookupBalance…).
-        const declNames = new Map<string, `v:${string}#${string}`>()
+        const declIds = new Set<`v:${string}#${string}`>()
         sourceFile.forEachChild(function visitModuleDecl(node: Node) {
           if (node.kind === SyntaxKind.FunctionDeclaration) {
             const fnName = (node as unknown as { name?: { text?: string } }).name?.text
-            if (fnName !== undefined) declNames.set(fnName, `v:ledger-service.ts#${fnName}`)
+            if (fnName !== undefined) declIds.add(valueDeclId(repositoryRoot(), sourceFile.fileName, fnName))
           }
           if (node.kind === SyntaxKind.VariableStatement) {
             const statement = node as unknown as {
@@ -131,7 +131,7 @@ describe("lowerExpr generator blocks", () => {
               initKind !== undefined &&
               (initKind === 219 || initKind === 220)
             ) {
-              declNames.set(valueName, `v:ledger-service.ts#${valueName}`)
+              declIds.add(valueDeclId(repositoryRoot(), sourceFile.fileName, valueName))
             }
           }
           node.forEachChild(visitModuleDecl)
@@ -150,7 +150,7 @@ describe("lowerExpr generator blocks", () => {
             ["to", "l:to"],
             ["amount", "l:amount"],
           ]),
-          declNames,
+          declIds,
           diagnostics: [],
           assumptions: [],
           registry: registry as never,
@@ -227,11 +227,11 @@ describe("lowerExpr generator blocks", () => {
         collectTypeDecls(typesCtx, sourceFiles)
         // Module-level function declarations become value declaration ids so
         // calls inside the generator body resolve (makeReceipt, lookupBalance…).
-        const declNames = new Map<string, `v:${string}#${string}`>()
+        const declIds = new Set<`v:${string}#${string}`>()
         sourceFile.forEachChild(function visitModuleDecl(node: Node) {
           if (node.kind === SyntaxKind.FunctionDeclaration) {
             const fnName = (node as unknown as { name?: { text?: string } }).name?.text
-            if (fnName !== undefined) declNames.set(fnName, `v:ledger-service.ts#${fnName}`)
+            if (fnName !== undefined) declIds.add(valueDeclId(repositoryRoot(), sourceFile.fileName, fnName))
           }
           if (node.kind === SyntaxKind.VariableStatement) {
             const statement = node as unknown as {
@@ -250,7 +250,7 @@ describe("lowerExpr generator blocks", () => {
               initKind !== undefined &&
               (initKind === 219 || initKind === 220)
             ) {
-              declNames.set(valueName, `v:ledger-service.ts#${valueName}`)
+              declIds.add(valueDeclId(repositoryRoot(), sourceFile.fileName, valueName))
             }
           }
           node.forEachChild(visitModuleDecl)
@@ -269,7 +269,7 @@ describe("lowerExpr generator blocks", () => {
             ["to", "l:to"],
             ["amount", "l:amount"],
           ]),
-          declNames,
+          declIds,
           diagnostics: [],
           assumptions: [],
           registry: registry as never,

@@ -44,7 +44,7 @@ function actualPath(program: Program, declarationPath: string): string {
   return sourcePathMap(program).get(canonical(declarationPath)) ?? declarationPath
 }
 
-function unalias(checker: Checker, initial: TypeScriptSymbol): TypeScriptSymbol {
+export function unalias(checker: Checker, initial: TypeScriptSymbol): TypeScriptSymbol {
   let symbol = initial
   const visited = new Set<number>()
   while ((symbol.flags & SymbolFlags.Alias) !== 0 && !visited.has(symbol.id)) {

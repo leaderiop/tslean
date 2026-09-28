@@ -317,12 +317,6 @@
       ]
     },
     {
-      "decl": "v:apps/permission-key.ts#grantOf",
-      "codes": [
-        "TSL-E122"
-      ]
-    },
-    {
       "decl": "v:apps/permission-provenance.ts#visit",
       "codes": [
         "TSL-E118"
@@ -1608,46 +1602,6 @@
         "end": 1982,
         "line": 61,
         "column": 73
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-key.ts",
-        "start": 1214,
-        "end": 1227,
-        "line": 31,
-        "column": 8
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-key.ts",
-        "start": 1214,
-        "end": 1227,
-        "line": 31,
-        "column": 8
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-key.ts",
-        "start": 1214,
-        "end": 1227,
-        "line": 31,
-        "column": 8
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-key.ts",
-        "start": 1214,
-        "end": 1227,
-        "line": 31,
-        "column": 8
       }
     },
     {

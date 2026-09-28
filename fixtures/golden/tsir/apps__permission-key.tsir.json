@@ -8,6 +8,123 @@
         {
           "k": "return",
           "value": {
+            "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+            "fields": [
+              {
+                "name": "key",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 22,
+                        "end": 1229,
+                        "file": "apps/permission-key.ts",
+                        "line": 31,
+                        "start": 1228
+                      },
+                      "type": {
+                        "decl": "t:apps/permission-key.ts#RecordActionResource",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/permission-key.ts#permissionKey",
+                  "k": "call",
+                  "span": {
+                    "column": 8,
+                    "end": 1230,
+                    "file": "apps/permission-key.ts",
+                    "line": 31,
+                    "start": 1214
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              },
+              {
+                "name": "allowed",
+                "value": {
+                  "k": "var",
+                  "ref": "l:allowed",
+                  "span": {
+                    "column": 12,
+                    "end": 1250,
+                    "file": "apps/permission-key.ts",
+                    "line": 32,
+                    "start": 1243
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 69,
+              "end": 1253,
+              "file": "apps/permission-key.ts",
+              "line": 30,
+              "start": 1205
+            },
+            "type": {
+              "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/permission-key.ts#grantOf",
+      "name": "grantOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/permission-key.ts#RecordActionResource",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:allowed",
+          "name": "allowed",
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+        "k": "ref"
+      },
+      "span": {
+        "column": 24,
+        "end": 1254,
+        "file": "apps/permission-key.ts",
+        "line": 30,
+        "start": 1160
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
             "k": "strConcat",
             "parts": [
               {
@@ -157,6 +274,28 @@
       "id": "t:apps/permission-key.ts#RecordActionResource",
       "k": "record",
       "name": "RecordActionResource"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "allowed",
+          "optional": false,
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "id": "t:apps/permission-key.ts#RecordAllowedKey",
+      "k": "record",
+      "name": "RecordAllowedKey"
     }
   ]
 }

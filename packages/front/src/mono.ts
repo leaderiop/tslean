@@ -56,9 +56,11 @@ export interface MonoPlan {
   readonly instancesByDecl: ReadonlyMap<Node, readonly MonoInstance[]>
   /** Call node → the instance this call resolves to. */
   readonly instanceByCall: ReadonlyMap<Node, MonoInstance>
-  /** Names of generic declarations that have instances (their base
-   * declaration name no longer resolves in `declNames`). */
-  readonly genericDeclNames: ReadonlySet<string>
+  /** Ids (`v:<file>#<name>`) of generic declarations that have instances:
+   * their base declaration no longer resolves, every reference goes through
+   * an instance. By identity, never by name: another module may declare a
+   * plain function of the same name. */
+  readonly genericDeclIds: ReadonlySet<DeclId>
   /** Declaration node → refusal reason (cap exceeded, polymorphic
    * recursion). Such declarations refuse with TSL-E122 and emit no
    * instances. */
@@ -393,7 +395,7 @@ export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): Mo
     return {
       instancesByDecl: new Map(),
       instanceByCall: new Map(),
-      genericDeclNames: new Set(),
+      genericDeclIds: new Set(),
       refusalsByDecl: new Map(),
     }
   }
@@ -463,7 +465,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   }
 
   const instancesByDecl = new Map<Node, readonly MonoInstance[]>()
-  const genericDeclNames = new Set<string>()
+  const genericDeclIds = new Set<DeclId>()
   for (const [decl, perDecl] of tupleKeys) {
     if (refusalsByDecl.has(decl)) continue
     const generic = perDecl.generic
@@ -479,10 +481,10 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
     }))
     instances.sort((a, b) => a.name.localeCompare(b.name))
     instancesByDecl.set(decl, instances)
-    genericDeclNames.add(generic.name)
+    genericDeclIds.add(`v:${generic.rel}#${generic.name}` as DeclId)
   }
 
-  return { instancesByDecl, instanceByCall, genericDeclNames, refusalsByDecl }
+  return { instancesByDecl, instanceByCall, genericDeclIds, refusalsByDecl }
 }
 
 interface ResolvedTuple {

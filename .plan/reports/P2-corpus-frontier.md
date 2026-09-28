@@ -15,6 +15,7 @@
 | **+ T-P2-09-F1 merged on `main` (reviewer's measurement, rebased branch, `eec76a2` + F3 + F2)** | **41** | 12 | 6 modules left, all with a front-end / record-identity cause (below) |
 | **+ T-P0-24 (front-end: shorthand, `{}`/`[]` typing, callee scoping) and the `Option.bind` argument order (implementer's measurement, branch `tsl/T-P0-24-shorthand-props`)** | **47** | 0 | `lake build TsLeanCorpus` (root) also builds; `check-lean-axioms TsLeanCorpus`: 49 files, 1622 declarations, clean. Two functions (`hasRelationship`, `hasSignature`) are now refused (two spreads) and absent, see below; green is still a type-check result |
 | **+ T-P0-23 (receivers of member-call extCalls kept; `[...set]` emitted as the element list) (implementer's measurement, branch `tsl/T-P0-23-extcall-receiver`, based on the T-P0-24 branch)** | **47** | 0 | keeping the receivers exposed one new error (`visible-fields`: `[...new Set(..)].sort()` passed the set where a list was expected), fixed in the translator; root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1624 declarations, clean |
+| **+ T-P0-26 (imported callees and identifiers resolved by symbol identity; a generic's name no longer hides a plain declaration of another module) (implementer's measurement, branch `tsl/T-P0-26-symbol-callees`, based on `main` `f75dc0a`, NOT on the T-P0-25 branch)** | **47** | 0 | one function moved: `grantOf` (`permission-key.ts`) was refused with a wrong TSL-E122 (`permissionKey` is generic in `permission-support.ts`, and the generic's NAME hid this module's plain `permissionKey`); it is now translated and builds. Root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1647 declarations, clean |
 
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
@@ -47,7 +48,7 @@ Order of work (updated by the reviewer after T-P0-24 and T-P0-23 merged): the 47
 are reached (measured by the reviewer on `main`; a type-check result, see the findings below). What remains is **T-P2-09-F4**: flip
 `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real gate that also runs `check-lean-axioms TsLeanCorpus` on the whole library, and
 settle the latent cross-module record identity. Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature`, refused today),
-T-P0-26 (imported callees resolved by symbol) and the opaque externals (T-P5 adapters).
+T-P0-26 (imported callees resolved by symbol; done on its branch) and the opaque externals (T-P5 adapters).
 
 ## Findings that are not build errors (recorded, not fixed here)
 

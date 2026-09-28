@@ -1,5 +1,7 @@
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
+import { SymbolFlags, SyntaxKind } from "../tsapi.ts"
 import type { Checker, Node, Program, SourceFile } from "../tsapi.ts"
+import { unalias } from "../origin.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import type { MonoInstance, MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
@@ -9,8 +11,8 @@ import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 /** Everything the expression lowering needs per run: the live checker and
  * program (origin resolution), the source file being lowered (diagnostic
  * spans), the repository root, the local scope map (`name → LocalId`, filled
- * by the statement lowering), the collected declaration names (module-level
- * `var` references), the diagnostics and assumption sinks, the library
+ * by the statement lowering), the collected declaration ids (module-level
+ * `var` references, resolved by symbol identity), the diagnostics and assumption sinks, the library
  * registry, the shared type-mapper context, and the assumption counter. */
 export interface LowerContext {
   readonly checker: Checker
@@ -20,10 +22,12 @@ export interface LowerContext {
   readonly repoRoot: string
   /** Local scope: parameter and variable names bound inside the lowered
    * function. Module-level declarations are NOT here; they resolve through
-   * `declNames` to declaration references. */
+   * `resolveModuleDecl` to declaration references. */
   readonly scope: Map<string, LocalId>
-  /** Collected module-level declaration names → their TSIR type-decl id. */
-  readonly declNames: Map<string, DeclId>
+  /** The ids of every collected module-level declaration of the program. A
+   * reference resolves to one of them through the checker's symbol, never
+   * through the identifier's text (two modules may export the same name). */
+  readonly declIds: ReadonlySet<DeclId>
   readonly diagnostics: Diagnostic[]
   readonly assumptions: Assumption[]
   readonly registry: LibraryRegistry
@@ -41,16 +45,59 @@ export interface LowerContext {
   readonly mono?: MonoPlan | undefined
 }
 
-/** Build a lowering context. `declNames` maps the type mapper's collected
- * declaration names to their TSIR type ids so `var` expressions can point at
- * declaration references. */
+/** The id of a module-level value declaration: `v:<repo-relative file>#<name>`. */
+export function valueDeclId(repoRoot: string, fileName: string, name: string): DeclId {
+  const root = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
+  const rel = fileName.startsWith(root) ? fileName.slice(root.length) : fileName
+  return `v:${rel}#${name}` as DeclId
+}
+
+/** The collected module-level declaration a reference names, by SYMBOL
+ * identity: the checker's symbol at the reference, followed through imports,
+ * aliases and re-exports to the declaration, mapped to that declaration's id.
+ * `undefined` when the reference is not a module-level declaration of the
+ * program (a local, a library value, a declaration of an unlowered file); the
+ * caller then falls back to the local scope or refuses. `shorthand` is the
+ * `{ name }` property when the reference is a shorthand property value: the
+ * symbol at its name is the property, the value's is another one. */
+export function resolveModuleDecl(ctx: LowerContext, node: Node, shorthand?: Node): DeclId | undefined {
+  const id = moduleDeclId(ctx, node, shorthand)
+  return id !== undefined && ctx.declIds.has(id) ? id : undefined
+}
+
+/** The id of the module-level declaration a reference names, collected or not
+ * (a generic whose every use goes through an instance is not collected, and a
+ * bare reference to it is a distinct refusal). */
+export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): DeclId | undefined {
+  let symbol = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
+  if (symbol === undefined) return undefined
+  if ((symbol.flags & SymbolFlags.Alias) !== 0) symbol = unalias(ctx.checker, symbol)
+  const handle = symbol.valueDeclaration ?? symbol.declarations[0]
+  const declaration = handle?.resolve()
+  if (declaration === undefined) return undefined
+  // A module-level declaration is a function declaration directly under the
+  // file, or a variable declaration of a variable statement directly under it
+  // (the shapes `moduleLevelNames` collects).
+  const list = declaration.parent
+  const file =
+    declaration.kind === SyntaxKind.FunctionDeclaration
+      ? list
+      : declaration.kind === SyntaxKind.VariableDeclaration
+        ? list?.parent?.parent
+        : undefined
+  if (file === undefined || file.kind !== SyntaxKind.SourceFile) return undefined
+  return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, symbol.name)
+}
+
+/** Build a lowering context. `declIds` holds the collected module-level
+ * declaration ids so references can point at declarations. */
 export function makeLowerContext(inputs: {
   checker: Checker
   program: Program
   sf: SourceFile
   sourceFiles: readonly SourceFile[]
   repoRoot: string
-  declNames: ReadonlyMap<string, DeclId>
+  declIds: ReadonlySet<DeclId>
   diagnostics: Diagnostic[]
   assumptions: Assumption[]
   registry: LibraryRegistry
@@ -64,7 +111,7 @@ export function makeLowerContext(inputs: {
     sourceFiles: inputs.sourceFiles,
     repoRoot: inputs.repoRoot,
     scope: new Map<string, LocalId>(),
-    declNames: new Map<string, DeclId>(inputs.declNames),
+    declIds: inputs.declIds,
     diagnostics: inputs.diagnostics,
     assumptions: inputs.assumptions,
     registry: inputs.registry,

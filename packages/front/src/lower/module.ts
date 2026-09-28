@@ -25,7 +25,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, refuseExpr, type LowerContext } from "./context.ts"
+import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -132,9 +132,10 @@ export function buildProgram(
   const programDiagnostics: Diagnostic[] = []
   const modules: TsirModule[] = []
 
-  // Declaration ids are program-wide so cross-file imports resolve to the
-  // owning module's id (first declaration wins in sorted-path order).
-  const declNames = new Map<string, DeclId>()
+  // The ids of every collected module-level declaration. A reference resolves
+  // to one of them by symbol identity (`resolveModuleDecl`), so two modules
+  // exporting the same name never shadow each other.
+  const declIds = new Set<DeclId>()
   const sorted = [...sourceFiles].sort((a, b) => relPath(repoRoot, a).localeCompare(relPath(repoRoot, b)))
 
   // Monomorphization plan (T-P0-19): one project-wide pre-pass resolves the
@@ -175,25 +176,17 @@ export function buildProgram(
   })
 
   for (const file of sorted) {
-    const rel = relPath(repoRoot, file)
     for (const name of moduleLevelNames(file)) {
       // Instance-backed generics no longer own their base declaration id —
       // every reference must go through a monomorphic instance.
-      if (mono.genericDeclNames.has(name)) continue
-      declNames.set(name, `v:${rel}#${name}`)
+      const id = valueDeclId(repoRoot, file.fileName, name)
+      if (mono.genericDeclIds.has(id)) continue
+      declIds.add(id)
     }
   }
 
   for (const file of sorted) {
     const rel = relPath(repoRoot, file)
-    // A module's own top-level names shadow same-named declarations of other
-    // modules (`declNames` is program-wide and last-writer-wins: a module's
-    // private helper must never resolve to another module's same-named export).
-    const moduleDeclNames = new Map(declNames)
-    for (const name of moduleLevelNames(file)) {
-      if (mono.genericDeclNames.has(name)) continue
-      moduleDeclNames.set(name, `v:${rel}#${name}`)
-    }
     const moduleDiagnostics: Diagnostic[] = []
     const moduleAssumptions: Assumption[] = []
     const context = makeLowerContext({
@@ -202,7 +195,7 @@ export function buildProgram(
       sf: file,
       sourceFiles: project.sourceFiles,
       repoRoot,
-      declNames: moduleDeclNames,
+      declIds,
       diagnostics: moduleDiagnostics,
       assumptions: moduleAssumptions,
       registry,
@@ -270,7 +263,7 @@ function topLevelStatements(file: Node): readonly Node[] {
   return statements
 }
 
-/** Names a top-level statement binds at module scope (for `declNames`). */
+/** Names a top-level statement binds at module scope (for `declIds`). */
 function moduleLevelNames(file: Node): string[] {
   const names: string[] = []
   for (const statement of topLevelStatements(file)) {

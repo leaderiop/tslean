@@ -77,7 +77,7 @@ async function specsFixture<A>(
             ["__result", "l:__result"],
             ["n", "l:n"],
           ]),
-          declNames: new Map(),
+          declIds: new Set(),
           diagnostics: [],
           assumptions: [],
           registry: registry as never,

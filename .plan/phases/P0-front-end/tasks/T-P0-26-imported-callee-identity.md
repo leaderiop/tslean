@@ -3,7 +3,7 @@ id: T-P0-26
 title: "Front-end: resolve imported callees and identifiers by symbol, not by name"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-p0-25
 claimed_at: 2026-09-29T10:00:00Z
 size: S
@@ -15,6 +15,9 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/context.ts"
   - "packages/front/test/**"
+  - "packages/front/src/origin.ts"
+  - "packages/front/src/mono.ts"
+  - ".plan/reports/P2-corpus-frontier.md"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
 kpis: [TSL-S1]
@@ -24,7 +27,7 @@ evidence: []
 
 # T-P0-26 — Resolve imported callees and identifiers by symbol, not by name
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P0-24](T-P0-24-object-shorthand-dropped.md) (its per-module shadowing is the interim mitigation)
 
 ## Goal
@@ -47,9 +50,9 @@ Found in the T-P0-24 review by reading `buildProgram`/`lowerIdentifier`/`lowerCa
 
 ## Acceptance criteria
 
-- [ ] a failing-first test (two exporters of `f`, importer of the FIRST in sort order) that fails on the base commit and passes after
-- [ ] `node scripts/gen-tsir-goldens.mjs --check`, `node scripts/gen-corpus-lean.mjs --check` exit 0 (goldens change only if the corpus was affected; if any changes, say which callee moved and why)
-- [ ] `pnpm check` exits 0
+- [x] a failing-first test (two exporters of `f`, importer of the FIRST in sort order) that fails on the base commit and passes after
+- [x] `node scripts/gen-tsir-goldens.mjs --check`, `node scripts/gen-corpus-lean.mjs --check` exit 0 (goldens change only if the corpus was affected; if any changes, say which callee moved and why)
+- [x] `pnpm check` exits 0
 
 ## Out of scope
 
@@ -61,3 +64,9 @@ Found in the T-P0-24 review by reading `buildProgram`/`lowerIdentifier`/`lowerCa
 
 ### 2026-09-28T23:55Z · omp-reviewer · created (todo)
 - Did: created from a finding of the T-P0-24 review (read from code, not yet reproduced: the reproduction is the first acceptance item).
+
+### 2026-09-29T11:30Z · omp-front-p0-25 · claimed → review
+- Did: references resolve by symbol identity (`resolveModuleDecl`/`moduleDeclId` in lower/context.ts: symbol at the node, unaliased through imports/re-exports, must be a top-level declaration, mapped to `v:<file>#<name>` and checked against `ctx.declIds`); `declNames` (text map) removed; `lowerIdentifier`/`lowerCall`/shorthand properties use it; mono tracks generics by id (`genericDeclIds`). Based on main f75dc0a, NOT on the T-P0-25 branch.
+- Acceptance: `packages/front/test/callee-identity.test.ts` 7 tests (failing-first: 6/6 failed on base, all pass); `pnpm vitest run packages/front` 216 passed; goldens/corpus `--check` exit 0 twice; per-module builds 47/47 before and after, root `lake build TsLeanCorpus` ok, axioms clean (49 files, 1647 decls); `pnpm check` exit 0.
+- Corpus effect: one function moved: `grantOf` (permission-key.ts) was refused with a wrong TSL-E122 because `permissionKey` is generic in permission-support.ts and the generic's name hid the plain one; now translated and builds.
+- Open: namespace member calls (`NsA.f(x)`) remain refused (TSL-E213), pinned by a test. touches added: origin.ts (export `unalias`), mono.ts, frontier report.

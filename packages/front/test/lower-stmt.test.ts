@@ -42,7 +42,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         sourceFiles,
         repoRoot: repositoryRoot(),
         scope: new Map(),
-        declNames: new Map(),
+        declIds: new Set(),
         diagnostics: [],
         assumptions: [],
         registry,

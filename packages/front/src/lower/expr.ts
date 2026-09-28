@@ -15,7 +15,7 @@ import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
-import { findEmbeddedDiagnostic, freshAssumption, refuseExpr, type LowerContext } from "./context.ts"
+import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -179,10 +179,17 @@ function bigintLit(ctx: LowerContext, node: Node): Lowered {
   return { k: "lit", value: { bigint: text.replace(/n$/, "") }, type, span: ctxSpan(ctx, node) }
 }
 
-function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
+function lowerIdentifier(ctx: LowerContext, node: Node, shorthand?: Node): Lowered {
   const text = (node as unknown as { text?: string }).text ?? ""
   if (text === "eval") return refuseExpr(ctx, "TSL-E209", node, "eval")
   if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
+  // A module-level declaration is named by its symbol (through imports,
+  // aliases and re-exports), never by the identifier's text.
+  const declId = resolveModuleDecl(ctx, node, shorthand)
+  if (declId !== undefined) {
+    const type = typeAt(ctx, node)
+    return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
+  }
   const local = ctx.scope.get(text)
   if (local !== undefined) {
     let type = typeAt(ctx, node)
@@ -201,11 +208,6 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   }
   const model = LIB_CONSTS.get(text)
   if (model !== undefined) return libConst(ctx, node, model)
-  const declId = ctx.declNames.get(text)
-  if (declId !== undefined) {
-    const type = typeAt(ctx, node)
-    return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
-  }
   return refuseExpr(ctx, "TSL-E213", node, `identifier ${text} does not resolve to a local or a collected declaration`)
 }
 
@@ -374,10 +376,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       const type = typeAt(ctx, node)
       return { k: "call", callee: instance.id, args, type, span: ctxSpan(ctx, node) }
     }
-    if (ctx.mono?.genericDeclNames.has(text) === true) {
+    const named = moduleDeclId(ctx, callee)
+    if (named !== undefined && ctx.mono?.genericDeclIds.has(named) === true) {
       return refuseExpr(ctx, "TSL-E122", callee, `call to ${text} has no resolvable type-argument tuple (higher-rank or polymorphically recursive)`)
     }
-    const declId = ctx.declNames.get(text)
+    const declId = resolveModuleDecl(ctx, callee)
     if (declId !== undefined) {
       const type = typeAt(ctx, node)
       return { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) }
