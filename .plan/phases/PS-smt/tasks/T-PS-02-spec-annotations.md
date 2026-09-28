@@ -3,7 +3,7 @@ id: T-PS-02
 title: "`//@ requires` / `//@ ensures` annotations → TSIR specs"
 phase: PS
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T21:55Z
 size: M
