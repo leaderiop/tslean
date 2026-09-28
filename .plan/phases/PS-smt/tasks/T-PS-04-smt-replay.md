@@ -3,9 +3,9 @@ id: T-PS-04
 title: "Counterexample reification and replay on real TS"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-28T08:18:52Z
 size: M
 priority: normal
 depends_on: [T-PS-03, T-P4-04]

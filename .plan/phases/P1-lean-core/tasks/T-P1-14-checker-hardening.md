@@ -7,7 +7,7 @@ status: claimed
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T07:45:00Z
 size: L
-priority: high
+priority: normal
 depends_on: []
 human_gate: null
 touches:
