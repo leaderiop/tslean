@@ -3,7 +3,7 @@ id: T-P2-04
 title: "Expression emission"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T15:50:05Z
 size: L
