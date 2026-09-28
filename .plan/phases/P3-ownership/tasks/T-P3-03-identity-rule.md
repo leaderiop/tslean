@@ -3,9 +3,9 @@ id: T-P3-03
 title: "Identity restrictions: primitives only"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-28T09:15:58Z
 size: M
 priority: normal
 depends_on: [T-P3-01]
