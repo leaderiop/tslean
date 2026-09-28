@@ -3,7 +3,7 @@ id: T-P5-01
 title: "Effect adapter semantics spec"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T12:40Z
 ccr: CCR-EL-140

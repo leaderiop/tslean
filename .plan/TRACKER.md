@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 63 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 93 |
+| `done` | 94 |
 | `dropped` | 0 |
 | **total** | **157** |
 
@@ -183,7 +183,7 @@ Sizes: S = 44, M = 78, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
-| [T-P5-01](phases/P5-adapters/tasks/T-P5-01-effect-adapter-spec.md) | Effect adapter semantics spec | adapters | M |  | T-P2-06, T-M0-10c |  | `claimed` | omp-lean-p1-06 |
+| [T-P5-01](phases/P5-adapters/tasks/T-P5-01-effect-adapter-spec.md) | Effect adapter semantics spec | adapters | M |  | T-P2-06, T-M0-10c |  | `done` | omp-lean-p1-06 |
 | [T-P5-02](phases/P5-adapters/tasks/T-P5-02-effect-adapter-front.md) | Effect adapter in the front-end (registry and lowering) | adapters | L |  | T-P5-01, T-P0-09 |  | `todo` | — |
 | [T-P5-03a](phases/P5-adapters/tasks/T-P5-03a-effect-lean-model.md) | `TsLean.Lib.Effect` Lean model and spec lemmas | adapters | L |  | T-P5-01, T-P1-09 |  | `todo` | — |
 | [T-P5-03b](phases/P5-adapters/tasks/T-P5-03b-effect-translate.md) | Translator Effect adapter and corpus regeneration | adapters | M |  | T-P5-02, T-P5-03a, T-P2-09, T-P3-08 |  | `todo` | — |
