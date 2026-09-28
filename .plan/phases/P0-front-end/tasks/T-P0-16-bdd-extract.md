@@ -3,7 +3,7 @@ id: T-P0-16
 title: "BDD scenarios for `ts-lean extract`"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T00:10:57Z
 size: S
