@@ -3,7 +3,7 @@ id: T-P2-13
 title: "TsLeanProofs scaffold and proof gates"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T17:42:30Z
 size: M
