@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-27): CCR-EL-125 — T-PS-02 populates the TsirFunction.specs field (TsirSpecs: requires/ensures TsirExpr arrays) from `//@ requires` / `//@ ensures` annotations; the reserved `__result` local binding denotes the annotated function's result inside ensures expressions, and spec expressions lower through the ordinary expression lowering so they carry the same normative types as the function body. |
 > | Change History | 1.0 (2026-09-26): TSIR v0 contract, Effect Schema boundary, canonical serialization, and refusal policy established by CCR-EL-095. |
 
 This document defines the normative JSON contract exchanged by `@ts-lean/front`,
@@ -46,6 +47,10 @@ same source spelling:
 - `LocalId`, `ExternalId`, and `AssumptionId` begin with `l:`, `x:`, and `a:`.
 - `LibModelId` is `<origin-kind>:<package-or-lib>/<module>#<export>[.<member>]`,
   where the origin kind is `lib` or `pkg`.
+
+The reserved local binding `__result` denotes the annotated function's result
+inside `//@ ensures` spec expressions (T-PS-02); it is a lowering-context
+binding and never a source-level name.
 
 The embedded module in `TypeId` and `DeclId` obeys exactly the `RelPath` rules
 from §1: it is non-empty and repository-relative, uses `/`, contains no `..`
