@@ -3,7 +3,7 @@ id: T-P2-03
 title: "Type emission"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T23:23:01Z
 size: M
