@@ -1,5 +1,5 @@
 # ADR-EL-004: TSIR is a versioned JSON contract, defined with Effect Schema in its own package, between separately evolving front-end and translator
-> **Status:** Proposed
+> **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`).
 > **Date:** 2026-09-26
 > **Extracted-from:** [Aeneas/Charon design](../../.research/07-aeneas-for-typescript.md#1-what-aeneas-actually-does) and [target architecture](../../.plan/ARCHITECTURE.md#3-package-dependency-rules)
 > **Change:** CCR-EL-092

@@ -1,5 +1,5 @@
 # ADR-EL-003: The front-end uses the TypeScript 7 checker API behind a single adapter module; tsgoparse is retired
-> **Status:** Proposed
+> **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`).
 > **Date:** 2026-09-26
 > **Extracted-from:** [Front-end recommendation](../../.research/03-recommendation.md) and [EV-06/EV-19](../../.research/evidence/EVIDENCE-LOG.md#ev-06-front-end-performance-today-vs-the-ts-7-api)
 > **Change:** CCR-EL-092

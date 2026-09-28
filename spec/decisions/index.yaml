@@ -9,23 +9,23 @@ entries:
   - id: "ADR-EL-002"
     file: "002-workspace-package-layout.md"
     title: "The code base is a pnpm workspace of `tsir`/`front`/`translate`/`drt`/`smt`/`cli` packages plus the `TsLean`/`TsLeanCorpus`/`TsLeanProofs` Lean libraries"
-    status: Proposed
+    status: Accepted
   - id: "ADR-EL-003"
     file: "003-ts7-checker-front-end.md"
     title: "The front-end uses the TypeScript 7 checker API behind a single adapter module; tsgoparse is retired"
-    status: Proposed
+    status: Accepted
   - id: "ADR-EL-004"
     file: "004-tsir-versioned-contract.md"
     title: "TSIR is a versioned JSON contract, defined with Effect Schema in its own package, between separately evolving front-end and translator"
-    status: Proposed
+    status: Accepted
   - id: "ADR-EL-005"
     file: "005-recognize-by-declaration-origin.md"
     title: "Library constructs are recognized by declaration origin, never by name text"
-    status: Proposed
+    status: Accepted
   - id: "ADR-EL-006"
     file: "006-type-valid-input-only.md"
     title: "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required"
-    status: Proposed
+    status: Accepted
   - id: "ADR-EL-007"
     file: "007-jsresult-carrier.md"
     title: "Translated code lives in `JsResult ε α := ExceptT (JsFault ε) Option α`; recursion and general loops use `partial_fixpoint`"

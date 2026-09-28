@@ -1,5 +1,5 @@
 # ADR-EL-006: Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required
-> **Status:** Proposed
+> **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`).
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-05](../../.research/evidence/EVIDENCE-LOG.md#ev-05-the-extractor-accepts-code-that-tsc-rejects) and [EV-20](../../.research/evidence/EVIDENCE-LOG.md#ev-20-semantic-diagnostics-include-effect-language-service-suggestions)
 > **Change:** CCR-EL-092

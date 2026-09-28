@@ -1,5 +1,5 @@
 # ADR-EL-005: Library constructs are recognized by declaration origin, never by name text
-> **Status:** Proposed
+> **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`).
 > **Date:** 2026-09-26
 > **Extracted-from:** [EV-18](../../.research/evidence/EVIDENCE-LOG.md#ev-18-declaration-origin-is-available-from-the-ts-7-api-replaces-name-guessing)
 > **Change:** CCR-EL-092

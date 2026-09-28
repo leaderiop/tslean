@@ -1,5 +1,5 @@
 # ADR-EL-002: The code base is a pnpm workspace of `tsir`/`front`/`translate`/`drt`/`smt`/`cli` packages plus the `TsLean`/`TsLeanCorpus`/`TsLeanProofs` Lean libraries
-> **Status:** Proposed
+> **Status:** Accepted — accepted at the P0 exit (CCR-EL-130, `.plan/reports/P0-exit.md`).
 > **Date:** 2026-09-26
 > **Extracted-from:** [Target architecture sections 2–3](../../.plan/ARCHITECTURE.md#2-repository-layout-target-with-legacy-alongside-until-p7)
 > **Change:** CCR-EL-092
