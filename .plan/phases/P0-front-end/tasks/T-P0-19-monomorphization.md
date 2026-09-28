@@ -3,7 +3,7 @@ id: T-P0-19
 title: "Generic monomorphization"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T02:20:00Z
 size: M
