@@ -86,7 +86,11 @@ export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): D
         ? list?.parent?.parent
         : undefined
   if (file === undefined || file.kind !== SyntaxKind.SourceFile) return undefined
-  return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, symbol.name)
+  // The declaration's own name, not `symbol.name`: a default export's symbol
+  // is named `default`, while `moduleLevelNames` collects `export default
+  // function dflt` as `dflt`.
+  const name = (declaration as unknown as { name?: { text?: string } }).name?.text ?? symbol.name
+  return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, name)
 }
 
 /** Build a lowering context. `declIds` holds the collected module-level

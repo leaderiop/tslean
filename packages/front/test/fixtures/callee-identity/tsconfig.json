@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["a.ts", "b.ts", "reexport.ts", "generic.ts", "plain.ts", "use.ts"]
+  "files": ["a.ts", "b.ts", "reexport.ts", "generic.ts", "plain.ts", "use.ts", "dflt.ts", "star.ts", "shadow.ts"]
 }

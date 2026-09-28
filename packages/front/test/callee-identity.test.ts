@@ -58,4 +58,18 @@ describe("callee identity (T-P0-26)", async () => {
     expect(instance.k).toBe("call")
     expect(instance.callee).toMatch(new RegExp(`^v:${DIR}/generic\\.ts#pick__`))
   })
+
+  it("resolves a default import to the declaration's own name (the symbol is named `default`)", () => {
+    expect(returned(fn("shadow.ts", "useDefault"))).toMatchObject({ k: "call", callee: `v:${DIR}/dflt.ts#dflt` })
+  })
+
+  it("resolves through `export *`", () => {
+    expect(returned(fn("shadow.ts", "useStar"))).toMatchObject({ k: "call", callee: A })
+  })
+
+  it("a local in a nested block or lambda shadows the import only inside that scope", () => {
+    const callees = (f: TsirFunction): string[] => JSON.stringify(f.body).match(/"callee":"[^"]*"/g)?.map((c) => c.slice(10, -1)) ?? []
+    expect(callees(fn("shadow.ts", "blockShadow"))).toEqual(["l:f", A])
+    expect(callees(fn("shadow.ts", "lambdaShadow"))).toEqual(["l:f", "l:h", A])
+  })
 })
