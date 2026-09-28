@@ -11,8 +11,8 @@
 |---|---:|---:|---|
 | T-P2-09 corpus on `main` (`5434f12`) | 27 | 177 | 27 are records-only or empty modules; parse errors mask everything behind them |
 | + T-P2-09-F3 (well-formed emission) | 27 | 124 | syntax gone; the failures move to *missing names* (facade functions, externals) and field notation |
-| + T-P2-09-F2 (externals) = branch HEAD, facade as on `main` | **29** | 76 | the rest is waiting on T-P2-09-F1 (facade functions) and the front-end |
-| HEAD + T-P2-09-F1 working copy (peer WIP, **not part of this branch**, copied in for measurement and removed) | **41** | 12 | 6 modules left, all with a front-end cause (below) |
+| + T-P2-09-F2 (externals), facade before T-P2-09-F1 (implementer's measurement) | 29 | 76 | the rest was waiting on T-P2-09-F1 (facade functions) and the front-end |
+| **+ T-P2-09-F1 merged on `main` (reviewer's measurement, rebased branch, `eec76a2` + F3 + F2)** | **41** | 12 | 6 modules left, all with a front-end / record-identity cause (below) |
 
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
@@ -33,7 +33,7 @@ imports all modules). The source scan covers all 49 files, `External.lean` inclu
 | 3 | `Unknown identifier TsLean.Logic.nullish` — `??` | 1 | 1: InlineObjectParam (PolicyHistoryOptions uses it too, but stops earlier on class 4) | **T-P2-09-F1** |
 | 4 | `Unknown identifier TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey` + `expected structure` — the callee is not in its module's golden (silently unlowered exported arrow) | 3 + 3 | 3: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature | **T-P0-24** (front-end) |
 
-Classes 1–3 vanish when F1 lands (measured: 41 / 47). After F1 the remaining 6 modules fail on:
+Classes 1–3 vanish with F1, now on `main` (measured by the reviewer after the rebase: 41 / 47, 12 errors). After F1 the remaining 6 modules fail on:
 
 | # | Class (with F1) | Errors | Modules | Fixed by |
 |---:|---|---:|---|---|
@@ -41,16 +41,20 @@ Classes 1–3 vanish when F1 lands (measured: 41 / 47). After F1 the remaining 6
 | 5 | `Fields missing: level / account / paymentId, receipt` — object-literal **shorthand** properties dropped by `lowerObjectLiteral` (`{ level, compartments }` becomes `{ compartments }`) | 3 (+1 overloaded) | LabelLattice (2), LedgerService, PaymentService | **T-P0-24** |
 | 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | **T-P2-09-F4** (translator, new) |
 
-Order of work that reaches 47 / 47: F1 merge → 41; T-P0-24 → 46 (LabelLattice still blocked on class 6); F4 → 47;
+Order of work that reaches 47 / 47: F1 merged → 41 (now); T-P0-24 → 46 (LabelLattice still blocked on class 6); F4 → 47;
 then flip `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real `lake build TsLeanCorpus` and run
 `check-lean-axioms TsLeanCorpus` on the whole library.
 
 ## Findings that are not build errors (recorded, not fixed here)
 
 - **The front-end drops the receiver of every member-call `extCall`** (`xs.find(f)` is `find(f)`): 38 receiver-less
-  extCalls in the corpus. The corpus externals are therefore receiver-less (`ext_es_ReadonlyArray_prototype_find_<hash> (p0 : α0 → …)`);
-  the build is green but such a function is not the source function. **T-P0-23** (front-end; the ownership
-  passes already document it as a "known v0 frontier").
+  extCalls in the corpus (19 distinct signatures). The corpus externals are therefore receiver-less
+  (`ext_es_ReadonlyArray_prototype_find_<hash> (p0 : α0 → …)`).
+  **A module that is green only because of such an external is NOT source-faithful: the Lean function calls an
+  opaque constant that cannot mean the searched collection, so it is a type-checking result and must never be
+  counted as translated or proved.** Green means "the emitter output is well-typed", nothing more, for every
+  module that contains an `ext_*` call (`grep -l External.ext_ lean/TsLeanCorpus/Apps/*.lean`).
+  Owner: **T-P0-23** (front-end; the ownership passes already document it as a "known v0 frontier").
 - **The front-end effect summary is intraprocedural**: a caller of a throwing function can have `throws: null`. The emitter closes
   the summary over the call graph (`throwingFunctions`), otherwise the two `JsResult` error types do not unify.
 - **Narrowing is not modelled by Lean's `Option`**: a local declared `T | undefined` and used at `T` after an `=== undefined` guard is unwrapped

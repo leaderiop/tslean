@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P2-09-F3]
+depends_on: [T-P2-09-F3, T-P2-09-F2, T-P0-24]
 human_gate: null
 touches:
   - "packages/translate/src/emit.ts"
@@ -26,7 +26,7 @@ evidence: []
 # T-P2-09-F4 — Structural record identity across corpus modules
 
 > **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** critical-path
-> **Depends on:** [T-P2-09-F3](T-P2-09-F3-field-projection.md)
+> **Depends on:** [T-P2-09-F3](T-P2-09-F3-field-projection.md), [T-P2-09-F2](T-P2-09-F2-externals.md), [T-P0-24](../../P0-front-end/tasks/T-P0-24-object-shorthand-dropped.md) (the 47 / 47 gate needs them all; F1 is already on `main`)
 > **Unblocks:** `apps/label-lattice.ts` (with T-P0-24) and the flip of check-step 75 to a real `lake build TsLeanCorpus`.
 
 ## Goal

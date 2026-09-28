@@ -3,7 +3,7 @@ id: T-P2-09-F2
 title: "Corpus externals: declarations for the unmodelled library callees"
 phase: P2
 lane: translate
-status: in-progress
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T18:05:13Z
 size: S
@@ -27,7 +27,7 @@ evidence: []
 
 # T-P2-09-F2 — Corpus externals: declarations for the unmodelled library callees
 
-> **Status:** `review` · **Size:** S · **Lane:** translate · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** translate · **Priority:** critical-path
 > **Depends on:** [T-P2-09](T-P2-09-corpus-lean.md)
 > **Unblocks:** the corpus modules whose functions call unmodelled library operations (label-lattice, ledger-service, combining-algorithms, evaluator-kernels, field-path-*, group-by-head).
 
@@ -45,7 +45,7 @@ The corpus's `libCall`s to unmodelled library operations (e.g. `es/Array#prototy
 
 - [x] `node scripts/gen-corpus-lean.mjs --check` exits 0 (External.lean included)
 - [x] `lake build TsLeanCorpus` is green for N modules; N and the residual failure classes recorded in the frontier report — N = 29 / 47 on this branch, 41 / 47 with the T-P2-09-F1 working copy; classes in `.plan/reports/P2-corpus-frontier.md`
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0 — **NOT MET on the whole library**: the script enumerates declarations from the root `.olean`, which needs every module to build (6 to 18 still fail on facade / front-end classes). Met on the green subset (scratch root: External + the 29 green modules → `49 source files, 449 declarations, clean`, exit 0). Flips to met with F1 + T-P0-24 + T-P2-09-F4.
+- [ ] `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0 — **DEFERRED to T-P2-09-F4 (its acceptance criterion 4, together with the check-step 75 flip); NOT MET on the whole library**: the script enumerates declarations from the root `.olean`, which needs every module to build (6 to 18 still fail on facade / front-end classes). Met on the green subset (scratch root: External + the 29 green modules → `49 source files, 449 declarations, clean`, exit 0). Flips to met with F1 + T-P0-24 + T-P2-09-F4.
 - [x] `pnpm check` exits 0 on the branch
 
 ## Handoff log
@@ -59,3 +59,10 @@ The corpus's `libCall`s to unmodelled library operations (e.g. `es/Array#prototy
 - Deviations: (1) The instruction "collect the externals from the goldens' `externals` arrays" is impossible as written (empty `params`, per-site result types); the signatures come from the call sites, keyed by hash, as the dispatcher directed. (2) The axioms acceptance is met only on the green subset, not the whole library (see above); it flips to met when F1, T-P0-24 and T-P2-09-F4 land. (3) `touches` extended (externals.ts, expr.ts, index.ts, the new test, the report, the F4 task file); `funs.ts`/`funs.test.ts` were F3's.
 - Open: **Finding (defect)**: the front-end drops the receiver of every member-call `extCall` (`xs.find(f)` is lowered to `find(f)`; 38 receiver-less extCalls across the corpus; `libCall` keeps its receiver). The receiver-less signature is all the corpus can express today, so the externals are green but not the source function. Task **T-P0-23** (front lane, todo). Other front-end defects found on the way: **T-P0-24** (object-literal shorthand properties and the `fieldsKey` arrow are silently dropped). New translator slice **T-P2-09-F4**. Requests for the dispatcher: add the TRACKER rows for T-P2-09-F1/F2/F3/F4 and T-P0-23/24 on `main`; merge T-P2-09-F1 (41 / 47 depends on it); F1's `TsLean.Record.update` macro is not used by the emitter (spread update is Lean's own `{ b with … }`), which is harmless.
 - Next: after F1 merges, regenerate nothing (the corpus does not depend on the facade); re-sweep to confirm 41 / 47, then T-P0-24 → 46, F4 → 47, then flip check-step 75.
+
+### 2026-09-28T21:30Z · omp-reviewer · review → done
+- Did: rebased onto `main` with F1 merged (check-plan.mjs hunk dropped, see F3); re-ran every acceptance command; read `externals.ts`, `External.lean`, the `extCall` branch.
+- Acceptance: `node scripts/gen-corpus-lean.mjs --check` x2 -> exit 0 (49 files); per-module sweep of the 47 application modules -> **41 green / 47** (measured with F1 on `main`; the 29 in the earlier entry was pre-F1); red: LabelLattice, LedgerService, PaymentService, PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature (12 errors, exactly the frontier-report classes 4-6); whole `lake build TsLeanCorpus` -> fails on those 6 (expected); `check-lean-axioms TsLean` -> clean; translator tests 98 passed; `pnpm check` -> exit 0. External.lean: 19 `opaque` declarations (the earlier entry's "28 signatures" is a typo: 19 signatures, 38 call sites), zero `axiom`.
+- Criterion 3 (`check-lean-axioms TsLeanCorpus` exits 0) is **not met as written and is not weakened**: on this worktree it printed 449 declarations/clean only because a stale `TsLeanCorpus.olean` from the implementer's scratch root was still in `.lake`, so that pass is not evidence. Residual owner: **T-P2-09-F4** (acceptance criterion 4: whole-library `lake build TsLeanCorpus` + `check-lean-axioms TsLeanCorpus` + step 75 un-skipped); F4 now `depends_on` F2, F3 and T-P0-24. The source scan (49 files) and the green-subset audit are clean meanwhile.
+- Frontier report: measured count updated to 41 / 47; the receiver-drop finding now states plainly that green modules containing an `ext_*` call are NOT source-faithful (T-P0-23) and must not be counted as translated or proved.
+- Verdict: approved, with the axioms criterion carried by F4.
