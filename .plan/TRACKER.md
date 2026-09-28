@@ -6,9 +6,9 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
+| `todo` | 78 |
 | `claimed` | 2 |
-| `in-progress` | 0 |
+| `in-progress` | 1 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
@@ -72,7 +72,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-20](phases/P0-front-end/tasks/T-P0-20-assumption-lint.md) | Assumption-completeness lint (TSL-S4) | front | S |  | T-P0-10 |  | `done` | omp-lean-p1-04 |
 | [T-P0-21](phases/P0-front-end/tasks/T-P0-21-construct-coverage.md) | Construct-coverage table (TSL-C4) | front | M |  | T-P0-08 |  | `done` | omp-lean-p1-06 |
 | [T-P0-22](phases/P0-front-end/tasks/T-P0-22-p0-normative.md) | Normative layer for P0 ADRs (behaviours, invariants, traceability) | front | M |  | T-P0-14, T-P0-16 |  | `done` | omp-lean-p1-04 |
-| [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `todo` | — |
+| [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `claimed` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
 
@@ -163,7 +163,7 @@ Sizes: S = 44, M = 75, L = 31 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 |---|---|---|---|---|---|---|---|---|
 | [T-PS-01](phases/PS-smt/tasks/T-PS-01-smt-encoder.md) | Z3 dependency and the TSIR → SMT encoder (pure, bounded subset) | smt | L |  | T-P0-11, T-P1-03 |  | `done` | omp-lean-p1-06 |
 | [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `done` | omp-lean-p1-06 |
-| [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `claimed` | omp-lean-p1-06 |
+| [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `in-progress` | omp-lean-p1-06 |
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `todo` | — |
 | [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `todo` | — |
 | [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `done` | omp-lean-p1-06 |

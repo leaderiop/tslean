@@ -3,9 +3,9 @@ id: T-P0-EXIT
 title: "P0 exit: gates, front-end hygiene check, ADRs Accepted"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-28T07:00:00Z
 size: S
 priority: normal
 depends_on: [T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT]
@@ -22,6 +22,7 @@ touches:
 kpis: [TSL-S1, TSL-M3, TSL-M4, TSL-S6, TSL-P1, TSL-P2, TSL-C1]
 adrs: [ADR-EL-003, ADR-EL-004, ADR-EL-005, ADR-EL-006, ADR-EL-002]
 evidence: []
+ccr: CCR-EL-130
 ---
 
 # T-P0-EXIT — P0 exit: gates, front-end hygiene check, ADRs Accepted
