@@ -3,9 +3,9 @@ id: T-P2-04
 title: "Expression emission"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-28T15:50:05Z
 size: L
 priority: critical-path
 depends_on: [T-P2-03, T-P1-07]
