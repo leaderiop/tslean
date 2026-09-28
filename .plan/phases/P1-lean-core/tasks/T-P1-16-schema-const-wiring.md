@@ -3,7 +3,7 @@ id: T-P1-16
 title: "Schema module constants lower as wiring, and schema unions resolve identifier members"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T10:00:00Z
 size: M
