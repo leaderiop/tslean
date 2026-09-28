@@ -1,0 +1,174 @@
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import { emitFunction, emitFunctions, errorTypeName, isPureBody, mutualGroups } from "../src/funs.ts"
+import { translateProgram } from "../src/emit.ts"
+
+const NUM: TsirType = { k: "num" }
+const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+const meta = { type: NUM, span: SPAN }
+
+function expr(e: Record<string, unknown>): unknown {
+  return { ...meta, ...e }
+}
+
+const X = expr({ k: "var", ref: "l:x" })
+const lit = (value: number): unknown => expr({ k: "lit", value })
+const numOp = (op: string, ...args: readonly unknown[]): unknown => expr({ k: "num", op, args })
+const call = (name: string, ...args: readonly unknown[]): unknown => expr({ k: "call", callee: `v:input.ts#${name}`, args })
+
+function fn(name: string, body: readonly unknown[], opts: { throws?: unknown; params?: string[] } = {}): TsirModule["functions"][number] {
+  return {
+    id: `v:input.ts#${name}`,
+    name,
+    exported: true,
+    typeParams: [],
+    params: (opts.params ?? ["x"]).map((p) => ({ id: `l:${name}_${p}`, name: p, type: NUM })),
+    result: NUM,
+    throws: opts.throws ?? null,
+    effects: { throws: opts.throws !== undefined, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
+    ownership: null,
+    body: body as TsirModule["functions"][number]["body"],
+    span: SPAN,
+    specs: null,
+  } as TsirModule["functions"][number]
+}
+
+function fnDouble(): TsirModule["functions"][number] {
+  return fn("double", [{ k: "return", value: numOp("add", X, X) }])
+}
+
+function module(functions: TsirModule["functions"]): TsirModule {
+  return {
+    schemaVersion: "tsir/0",
+    path: "input.ts",
+    types: [],
+    functions,
+    constants: [],
+    externals: [],
+    assumptions: [],
+    diagnostics: [],
+    project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+    dependencies: {},
+    contentHash: "test",
+  } as unknown as TsirModule
+}
+
+function ctx() {
+  let counter = 0
+  return { fresh: (base: string) => `${base}_${++counter}` }
+}
+
+describe("error type names", () => {
+  it("uses Empty for never-throwing functions", () => {
+    const m = module([fn("pure", [{ k: "return", value: lit(1) }])])
+    expect(errorTypeName(m.functions[0]!)).toBe("Empty")
+  })
+
+  it("uses the thrown union decl when the thrown value is one type", () => {
+    const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } })])
+    expect(errorTypeName(m.functions[0]!)).toBe("AuthError")
+  })
+
+  it("mints an inductive name for opaque thrown values", () => {
+    const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } })])
+    expect(errorTypeName(m.functions[0]!)).toBe("Thrown_fallible")
+    const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
+    expect(lines.join("\n")).toContain("inductive Thrown_fallible where")
+  })
+})
+
+describe("pure-vs-monadic discipline", () => {
+  it("never-throwing functions emit JsResult Empty with pure bodies", () => {
+    const m = module([fn("pure", [{ k: "return", value: numOp("add", X, lit(1)) }])])
+    const pure = m.functions[0]!
+    expect(isPureBody(pure)).toBe(true)
+    const lines = emitFunction(pure, m, false, ctx()).lines
+    expect(lines.join("\n")).toContain("JsResult Empty")
+    expect(lines.join("\n")).not.toContain("termination_by")
+    expect(lines.join("\n")).not.toContain("decreasing_by")
+  })
+
+  it("throwing functions carry the union error type", () => {
+    const m = module([
+      fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } }),
+    ])
+    const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
+    expect(lines.join("\n")).toContain("JsResult AuthError")
+  })
+})
+
+describe("recursion", () => {
+  it("marks self-recursion with partial_fixpoint and no termination synthesis", () => {
+    const m = module([
+      fn("count", [
+        {
+          k: "if",
+          cond: numOp("gt", X, lit(0)),
+          then: [{ k: "return", value: call("count", numOp("sub", X, lit(1))) }],
+          else: [{ k: "return", value: lit(0) }],
+        },
+      ]),
+    ])
+    const lines = emitFunctions(m, ctx()).join("\n")
+    expect(lines).toContain("partial_fixpoint def count")
+    expect(lines).not.toContain("termination_by")
+  })
+
+  it("groups a mutually recursive pair into a mutual block", () => {
+    const m = module([
+      fn("even", [{ k: "return", value: call("odd", numOp("sub", X, lit(1))) }]),
+      fn("odd", [{ k: "return", value: call("even", numOp("sub", X, lit(1))) }]),
+    ])
+    const groups = mutualGroups(m)
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toEqual(["even", "odd"])
+    const lines = emitFunctions(m, ctx()).join("\n")
+    expect(lines).toContain("mutual")
+    expect(lines).toContain("end")
+  })
+
+  it("keeps non-recursive functions out of mutual blocks", () => {
+    const m = module([fn("a", [{ k: "return", value: lit(1) }]), fn("b", [{ k: "return", value: call("a", lit(0)) }])])
+    expect(mutualGroups(m)).toEqual([["a"], ["b"]])
+    expect(emitFunctions(m, ctx()).join("\n")).not.toContain("mutual")
+  })
+})
+
+describe("translateProgram", () => {
+  it("assembles Types/Funs/FunsExternal_Template per module in namespaces", () => {
+    const fn = fnDouble()
+    const program = {
+      schemaVersion: "tsir/0",
+      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+      dependencies: {},
+      modules: [module([fn])],
+      diagnostics: [],
+      contentHash: "x",
+    } as unknown as Parameters<typeof translateProgram>[0]
+    const files = translateProgram(program)
+    const paths = files.map((f) => f.path)
+    expect(paths).toContain("input/Types.lean")
+    expect(paths).toContain("input/Funs.lean")
+    expect(paths).toContain("input/FunsExternal_Template.lean")
+    const funs = files.find((f) => f.path === "input/Funs.lean")
+    expect(funs?.content).toContain("namespace TsLeanCorpus.Input")
+    expect(funs?.content).toContain("end TsLeanCorpus.Input")
+    expect(funs?.content).toContain("def double")
+  })
+})
+
+describe("the acceptance grep", () => {
+  it("no termination synthesis markers exist in the translator source", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs")
+    const srcDir = join(import.meta.dirname, "../src")
+    const banned = ["termination_by", "decreasing_by"]
+    for (const file of readdirSync(srcDir).filter((f) => f.endsWith(".ts"))) {
+      const text = readFileSync(join(srcDir, file), "utf8")
+      for (const marker of banned) {
+        expect(text.includes(marker), `${file} contains ${marker}`).toBe(false)
+      }
+    }
+  })
+})
