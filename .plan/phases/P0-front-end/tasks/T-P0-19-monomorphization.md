@@ -3,9 +3,9 @@ id: T-P0-19
 title: "Generic monomorphization"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-28T02:20:00Z
 size: M
 priority: normal
 depends_on: [T-P0-08, T-P0-18]
