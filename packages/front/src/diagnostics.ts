@@ -154,6 +154,16 @@ export const CODES = {
     title: "continue jumps to an outer labeled loop",
     hint: "v0 keeps continue single-level — restructure the inner loop condition.",
   },
+  "TSL-E239": {
+    block: "stmt",
+    title: "catch binds an unknown-thrown value without rethrowing",
+    hint: "Around an opaque external call the handler may only rethrow; handle known errors before the try.",
+  },
+  "TSL-E240": {
+    block: "stmt",
+    title: "Function throws values of several distinct types",
+    hint: "v0 requires a single thrown type per function; monomorphized throw sums land with T-P2-06.",
+  },
   "TSL-E238": {
     block: "stmt",
     title: "yield outside a registered generator block",

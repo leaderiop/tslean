@@ -7,10 +7,12 @@
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import type { Assumption, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, Diagnostic, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal } from "./lower/module.ts"
+import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineThrowEffects } from "./effects.ts"
+import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
 
 export { refineThrowEffects } from "./effects.ts"
@@ -44,10 +46,22 @@ export async function extractProgram(
   options: FrontExtractOptions,
 ): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
+  const registry = await libraryRegistry
   return extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     annotate: (program, project) => {
       refineThrowEffects(program)
+      const analysis = analyzeThrownTypes(program, registry)
+      const { refused } = applyThrownTypes(program, analysis)
+      const mutableDiagnostics = program.diagnostics as unknown as Diagnostic[]
+      for (const r of refused) {
+        mutableDiagnostics.push({
+          code: r.code,
+          category: "error",
+          message: r.message,
+          span: { file: r.decl.split("#")[0] ?? r.decl, start: 0, end: 0, line: 1, column: 1 },
+        })
+      }
       annotateTrust(program, project, options.repoRoot, policy)
     },
   })

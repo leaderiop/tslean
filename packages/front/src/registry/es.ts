@@ -1,10 +1,11 @@
 import type { LibraryModelEntry } from "./index.ts"
 
-const method = (owner: "Array" | "String", name: string, arity: number): LibraryModelEntry => ({
+const method = (owner: "Array" | "String", name: string, arity: number, throws?: "TypeError" | "RangeError"): LibraryModelEntry => ({
   id: `lib:es/${owner}#prototype.${name}`,
   kind: "method",
   arity,
   status: "modelled",
+  throws,
 })
 
 const fn = (owner: "Math" | "Number" | "Object", name: string, arity: number): LibraryModelEntry => ({
@@ -20,7 +21,7 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   method("Array", "find", 1),
   method("Array", "some", 1),
   method("Array", "every", 1),
-  method("Array", "reduce", 2),
+  method("Array", "reduce", 2, "TypeError"),
   method("Array", "slice", 0),
   method("Array", "concat", 0),
   method("Array", "includes", 1),

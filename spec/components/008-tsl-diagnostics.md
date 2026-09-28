@@ -5,7 +5,7 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
@@ -153,3 +153,14 @@ Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 
 Registered by T-P0-09 (CCR-EL-122). Emitted by
 `packages/front/src/lower/gen.ts` and `packages/front/src/lower/expr.ts`.
+
+## Thrown-type and catch-policy block (`TSL-E239`–`TSL-E240`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E239` | stmt | Catch binds an unknown-thrown value without rethrowing. | `catch (e) { return e; }` around an opaque external call | Around an opaque external call the handler may only rethrow; handle known errors before the try. |
+| `TSL-E240` | stmt | Function throws values of several distinct types. | one branch throws a string, another a number | v0 requires a single thrown type per function; monomorphized throw sums land with T-P2-06. |
+
+Registered by T-P0-18 (CCR-EL-126). Emitted by the thrown-type analysis in
+`packages/front/src/throws.ts`; each row has a negative test in
+`packages/front/test/throws.test.ts`.

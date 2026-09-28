@@ -9,6 +9,9 @@ export interface LibraryModelEntry {
   readonly arity: number
   readonly status: "modelled" | "opaque" | "block-owner"
   readonly packageRange?: string
+  /** The built-in error this entry throws (T-P0-18), e.g. reduce on empty →
+   * TypeError. Absent = the entry never throws. */
+  readonly throws?: "TypeError" | "RangeError" | "SyntaxError" | "EvalError" | undefined
 }
 
 /** The contract every registry-area module must satisfy: a sorted `<area>.ts`
