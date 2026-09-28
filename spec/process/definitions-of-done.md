@@ -5,7 +5,7 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-PROC-02 |
-> | Revision       | 1.92 |
+> | Revision       | 1.93 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
@@ -67,6 +67,8 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 **Lean canary and upgrade policy (CCR-EL-107).** The verification pin stays at Lean `4.34.0` (H-7, resolved 2026-09-26): the toolchain moves once -- when a release ships `Std.WP` -- through the `TsLean.Spec` facade migration (the migration note in `lean/TsLean/Spec.lean` is the docking point), never piecemeal. Candidate toolchains are evaluated off the verification path by `sh scripts/lean-canary.sh [toolchain]` (default: the latest release elan offers): the script copies `lean/` and `lakefile.toml` into a temp directory, writes the candidate into that copy's own `lean-toolchain` -- the repository pin is never read or modified -- builds `TsLean` and `TsLean.Examples`, and reports pass/fail with a deprecation-warning count; when the candidate cannot be installed it reports `skipped (offline)` and exits 0. A canary result is evidence for the single future upgrade, not a merge gate; the verification pin changes only through that migration, and its landing updates this policy.
 
 Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packages they protect land — each has a trigger in the planned-gates table below, never scaffolded empty.
+
+**TypeScript canary and upgrade policy (CCR-EL-129).** The verification pin stays at the lockfile's `typescript@7.0.2` (toolchain-pins paragraph above; H-9's verifier-checker rule governs). Candidate 7.x releases are evaluated off the verification path by `sh scripts/ts-canary.sh [version]` (default: the latest 7.x on npm): the script creates a THROWAWAY detached worktree — the repository's `package.json` and lockfile are never modified — installs the repo dependencies plus the candidate `typescript` into that copy only, and reports the two break classes the unstable API (R-2) can produce, separately: `shape` (does `packages/front` still typecheck — `tsapi.ts` compile errors) and `behaviour` (do the corpus TSIR goldens still byte-match, plus the front-end test battery). When the candidate cannot be fetched it reports `skipped (offline)` and exits 0. The pin moves only as a planned upgrade that lands the shape fixes and golden regeneration in one change, never piecemeal.
 
 **CI runs this command and nothing else** — `.github/workflows/check.yml`. A workflow enumerating its own steps would be a second definition of done, and this table would drift from it (qadi CCR-QD-036: the workflow was added with exactly this rule). Adding a modular gate means adding one check-step module and its table row; the fixed legacy chain stays in `scripts/run-check.mjs`. `check-dod-table` enforces that equality mechanically (merge-gate 17, T-M0-16). Gate numbers are appended, never inserted — they are cross-reference anchors (SPD-C5).
 

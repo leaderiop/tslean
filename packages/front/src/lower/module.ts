@@ -819,6 +819,12 @@ function serializableOptions(options: Readonly<Record<string, unknown>>): Record
   const out: Record<string, string | number | boolean | null> = {}
   for (const [key, value] of Object.entries(options)) {
     if (value === undefined) continue
+    // `configFilePath` is the checker's ABSOLUTE path to the parsed
+    // tsconfig: machine-specific and already carried repo-relative by
+    // `project.tsconfig`. Including it made the content hash (and every
+    // TSIR golden) differ across checkouts — discovered by the T-P0-17
+    // canary, whose pin-vs-pin sanity check failed in a temp worktree.
+    if (key === "configFilePath") continue
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = value
   }
   return out

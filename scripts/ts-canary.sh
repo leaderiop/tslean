@@ -1,0 +1,123 @@
+#!/bin/sh
+# TypeScript 7.x canary (T-P0-17, TSL-S6).
+#
+# The TS 7 API is `unstable` (RISKS R-2): shape changes show up as compile
+# errors, checker behaviour changes only as TSIR golden diffs. This canary
+# runs BOTH against a candidate `typescript` version in a THROWAWAY detached
+# worktree (the repo's package.json and lockfile are never touched) and
+# reports the two break classes separately:
+#
+#   shape:     does packages/front still typecheck (tsapi.ts compiles)?
+#   behaviour: do the committed corpus TSIR goldens still match?
+#
+# Usage: sh scripts/ts-canary.sh [version]
+#   version defaults to the latest 7.x on npm (needs network; offline with
+#   no explicit version reports `skipped (offline)` and exits 0).
+#   The pinned version itself must pass clean: it is the same package the
+#   repo already vendors, so any diff means the check is order-dependent.
+#
+# Exit codes: 0 ok/skipped · 1 shape or behaviour break · 4 usage error.
+set -u
+
+REPO_ROOT=$(git rev-parse --show-toplevel) || exit 4
+cd "$REPO_ROOT"
+
+WANTED="${1:-}"
+PIN=$(node -p "require('./package.json').devDependencies.typescript || require('./package.json').dependencies.typescript")
+
+say() { printf '%s\n' "$*"; }
+
+# --- resolve the candidate version -------------------------------------------
+
+if [ -n "$WANTED" ]; then
+  VERSION="$WANTED"
+else
+  VERSION=$(npm view typescript@7.x version 2>/dev/null | sort -V | tail -1)
+  if [ -z "$VERSION" ]; then
+    say "ts-canary: skipped (offline) — could not query npm for the latest 7.x"
+    exit 0
+  fi
+fi
+
+say "ts-canary: candidate typescript@$VERSION (pin $PIN)"
+
+# --- throwaway detached worktree ---------------------------------------------
+
+TMPDIR_CANARY=$(mktemp -d)
+WORKTREE="$TMPDIR_CANARY/repo"
+cleanup() {
+  git worktree remove --force "$WORKTREE" >/dev/null 2>&1
+  rm -rf "$TMPDIR_CANARY"
+}
+trap cleanup EXIT
+
+git worktree add --detach "$WORKTREE" HEAD >/dev/null 2>&1 || {
+  say "ts-canary: failed to create the detached temp worktree"
+  exit 4
+}
+
+cd "$WORKTREE" || exit 4
+
+# Dependencies from the store (offline-safe), then overlay the candidate
+# typescript. The overlay edits the TEMP WORKTREE's manifest only — the worktree
+# is discarded on exit and nothing is committed.
+if ! pnpm install --offline --frozen-lockfile >/dev/null 2>&1; then
+  say "ts-canary: skipped (offline) — could not install the repo dependencies from the store"
+  exit 0
+fi
+
+INSTALL_LOG=$(pnpm add -D "typescript@$VERSION" 2>&1)
+if [ $? -ne 0 ]; then
+  if [ -z "$WANTED" ]; then
+    say "ts-canary: skipped (offline) — could not fetch typescript@$VERSION (exit 0)"
+    exit 0
+  fi
+  say "ts-canary: failed — could not install typescript@$VERSION (exit 4)"
+  say "$INSTALL_LOG" | tail -3
+  exit 4
+fi
+
+INSTALLED=$(node -p "require('typescript/package.json').version" 2>/dev/null)
+say "ts-canary: installed typescript@$INSTALLED"
+
+# --- shape: does the front-end still compile? --------------------------------
+
+SHAPE="ok"
+SHAPE_DETAIL=""
+if ! pnpm exec tsc -p packages/tsconfig.json --noEmit >"$TMPDIR_CANARY/tsc.log" 2>&1; then
+  SHAPE="broken"
+  SHAPE_DETAIL=$(grep -E "packages/front/src/tsapi\.ts|error TS" "$TMPDIR_CANARY/tsc.log" | head -8)
+fi
+
+# --- behaviour: do the corpus TSIR goldens still match? -----------------------
+
+BEHAVIOUR="ok"
+BEHAVIOUR_DETAIL=""
+if ! node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check >"$TMPDIR_CANARY/goldens.log" 2>&1; then
+  BEHAVIOUR="broken"
+  BEHAVIOUR_DETAIL=$(grep -E "stale golden|diff" "$TMPDIR_CANARY/goldens.log" | head -8)
+fi
+
+# --- front-end tests (behaviour at unit scale) --------------------------------
+
+TESTS="ok"
+if ! pnpm vitest run packages/front/test/ >"$TMPDIR_CANARY/vitest.log" 2>&1; then
+  TESTS="broken"
+  BEHAVIOUR="broken"
+  BEHAVIOUR_DETAIL="$BEHAVIOUR_DETAIL
+$(grep -E "Tests  |FAIL " "$TMPDIR_CANARY/vitest.log" | head -6)"
+fi
+
+# --- verdict ------------------------------------------------------------------
+
+say "ts-canary: shape: $SHAPE"
+[ -n "$SHAPE_DETAIL" ] && say "$SHAPE_DETAIL"
+say "ts-canary: behaviour: $BEHAVIOUR (goldens + front-end tests)"
+[ -n "$BEHAVIOUR_DETAIL" ] && say "$BEHAVIOUR_DETAIL"
+
+if [ "$SHAPE" = "ok" ] && [ "$BEHAVIOUR" = "ok" ]; then
+  say "ts-canary: typescript@$INSTALLED is clean against the pin $PIN (exit 0)"
+  exit 0
+fi
+say "ts-canary: typescript@$INSTALLED diverges from the pin $PIN — plan the upgrade (R-2) (exit 1)"
+exit 1
