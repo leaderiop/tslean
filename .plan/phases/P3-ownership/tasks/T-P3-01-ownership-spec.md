@@ -3,9 +3,10 @@ id: T-P3-01
 title: "Ownership & identity semantics spec"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-28T06:05Z
+ccr: CCR-EL-132
 size: M
 priority: normal
 depends_on: [T-P0-10, T-M0-10c, T-P0-EXIT]
