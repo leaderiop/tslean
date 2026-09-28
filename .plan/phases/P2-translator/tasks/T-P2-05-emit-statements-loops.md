@@ -3,7 +3,7 @@ id: T-P2-05
 title: "Statement and loop emission"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T16:10:46Z
 size: L
