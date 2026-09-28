@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-09-28): CCR-EL-132 — T-P3-01 registers the `TSL-E300`–`TSL-E312` ownership block for the Tier-1 rules of EL-COMP-007 (revision 1.0): escape-then-mutation, unproven parameter uniqueness, capture mutation, object identity on `===` and identity-keyed collections, inexact reflection, live iteration, throw-path post-state, cross-`await` shared mutation, uncontracted external hand-off, accessor/valueOf observables, `this`-mutation without a uniquely-owned receiver, and borrowed-place mutation; `TSL-E313`–`TSL-E399` are reserved for the ownership lane; each row is the refusal of one EL-COMP-007 rule with the rule's JS counterexample as its negative-fixture seed (T-P3-07). |
 > | Change History | 1.4 (2026-09-27): CCR-EL-122 — T-P0-09's generator lowering registers E251 (generator function outside a registered block owner) and E252 (bare `yield` inside a generator block); `yield*` inside a registered block owner lowers to yieldStar and the block-owner registry status gates the lowering. |
 > | Change History | 1.3 (2026-09-27): CCR-EL-119 — T-P0-06's expression lowering registers the `TSL-E200`–`TSL-E215` block: loose equality, `in`, `delete`, `void`, the comma operator, unregistered constructor calls, tagged templates, `Object.is`, regex literals, `eval`, the `arguments` object, `this` outside methods, `+` operand mixes without implicit coercion, unresolvable identifiers, unsupported expression forms and assignment expressions at value position; each row has a negative test in the lowering battery. |
 > | Change History | 1.2 (2026-09-27): CCR-EL-118 — T-P0-05's type mapper registers the `TSL-E100`–`TSL-E120` block: `any`, `unknown`, `symbol`, non-discriminated and literal/object-mixed unions, index signatures outside `Record<string, V>`, unresolved conditional and mapped types, classes, non-record intersections, Map/Set positivity recursion, template literal types, uninstantiated type parameters, unsupported generic instantiations, non-primitive map keys, non-string enums, rest/optional tuple members, unresolvable type references, and the mapper depth bound; E119/E120 are reserved and MUST NOT be emitted. |
@@ -164,3 +165,30 @@ Registered by T-P0-09 (CCR-EL-122). Emitted by
 Registered by T-P0-18 (CCR-EL-126). Emitted by the thrown-type analysis in
 `packages/front/src/throws.ts`; each row has a negative test in
 `packages/front/test/throws.test.ts`.
+
+## Ownership block (`TSL-E300`–`TSL-E312`)
+
+The Tier-1 ownership and identity rules of
+[EL-COMP-007 §11](007-ownership-tier1.md#11-diagnostics-tsl-e300tsl-e312) allocate this
+block. Every row is a located `error`-category diagnostic.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E300` | ownership | A place is mutated after its root escaped (or after a move). | an object is pushed into a longer-lived array, then a field of it is written | Mutate before the value escapes, or allocate a fresh copy after the escape. |
+| `TSL-E301` | ownership | A mutating parameter lacks proven unique ownership at some call site. | `touch(config)` where another alias of `config` is live | Pass a freshly allocated value, or make the call the last use of the argument. |
+| `TSL-E302` | ownership | A closure mutates a captured local, or the capture is observed through another path. | `items.forEach(() => { n += 1 })` | Return the accumulated value from the callback instead of mutating the capture. |
+| `TSL-E303` | ownership | `===`/`!==` on non-primitive-typed operands. | `a === b` for record-typed `a`, `b` | Compare a primitive key (an id field), or restructure the check. |
+| `TSL-E304` | ownership | Object-valued `Map`/`Set` keys or `includes`/`indexOf` membership. | `new Map([[config, 1]])` | Key collections by a primitive field of the record. |
+| `TSL-E305` | ownership | A reflective operation on a type that is not exact. | `Object.keys(JSON.parse(src))` against a non-exact annotation | Narrow to an exact record (validate at the boundary) before reflecting. |
+| `TSL-E306` | ownership | The iterated array is mutated inside its own loop. | `for (const x of a) { if (x < 3) a.push(x) }` | Iterate a copy, or collect the mutations and apply them after the loop. |
+| `TSL-E307` | ownership | Post-state on the throw path cannot be carried to a rebinding owner. | a borrowed parameter's field is written, then the function throws | Rebind on both paths: return the updated value together with the failure. |
+| `TSL-E308` | ownership | Shared mutable state is live across an `await` boundary. | a mutated record is read after `await` in another alias | Copy the value into the resumption, or re-read it after the await. |
+| `TSL-E309` | ownership | A call hands a value to an external without the matching contract clause. | an external call takes a mutable value it may write, `modifies` undeclared | Declare `modifies`/`captures` on the external, or pass a copy. |
+| `TSL-E310` | ownership | A data type requires an accessor or `valueOf` observable by the model. | a record member is a getter computing from hidden state | Use a plain field of the exact record shape. |
+| `TSL-E311` | ownership | `this`-mutation without a uniquely-owned receiver at every call site. | a method body assigns through `this` on a shared instance | Return the updated receiver and rebind it at each call. |
+| `TSL-E312` | ownership | Mutation of a place rooted at a borrowed local. | writing a field of a read-only borrowed parameter | Request ownership (and satisfy R-UniqueParam) instead of borrowing. |
+
+Registered by T-P3-01 (CCR-EL-132). `TSL-E313`–`TSL-E399` are reserved for the
+ownership lane and MUST NOT be emitted until registered here; consumers are
+T-P3-02 (the analysis), T-P3-03/T-P3-04 (identity and exactness refinement), and the
+negative fixtures of T-P3-07.

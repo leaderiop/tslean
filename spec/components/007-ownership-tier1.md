@@ -1,0 +1,291 @@
+# EL-COMP-007 — Tier-1 ownership and identity semantics
+
+> **Document Control**
+>
+> | Property | Value |
+> | --- | --- |
+> | Document ID | EL-COMP-007 |
+> | Revision | 1.0 |
+> | Effective Date | 2026-09-28 |
+> | Status | Effective — normative component specification |
+> | Author | Effect Lean Engineering |
+> | Change History | 1.0 (2026-09-28): CCR-EL-132 — T-P3-01 establishes the Tier-1 rule set: the place/allocation/escape model over TSIR, the uniqueness obligation for mutating parameters, the identity rule on primitives only, exactness for reflective operations, the live-iteration rule, the throw-path rule, the callback/capture and external-contract rules, the realm assumptions, and the `TSL-E300`–`TSL-E312` diagnostic block registered in EL-COMP-008 (revision 1.6). |
+
+This document is the normative ownership contract for the Tier-1 (Aeneas-equivalent)
+translation. It implements [ADR-EL-012](../decisions/012-tier1-ownership.md) against the
+place/allocation vocabulary of [TSIR v0](005-tsir-v0.md) (`Place`, `OwnershipFacts`,
+`EffectSummary`). Its consumers are the ownership analysis (T-P3-02), the identity rule and
+exactness refinements (T-P3-03/T-P3-04), the translator's backward functions (P2), and the
+DRT heap-graph generators, which exercise every refusal ([ADR-EL-014](../decisions/014-differential-random-testing-gate.md)).
+
+Tier 1 is deliberately conservative: **anything not clearly safe is refused**, and P8 is
+where precision grows. A rule has three parts everywhere below: the *precondition* the
+analysis MUST establish on TSIR, the *refusal* emitted when it cannot, and a two-line
+JavaScript counterexample showing what the functional model would get wrong without it
+(the counterexamples are the seed list for the negative fixtures of T-P3-07).
+
+## 1. Terms
+
+- **Place** — a TSIR `Place`: a root local (`local`), a field selection chain, or an
+  index into an array, rooted at exactly one local. `acc.entries[i].balance` is one place.
+- **Root** — the local a place is rooted at.
+- **Allocation site** — the expression that creates a value: a record literal, an array
+  literal, a `Map`/`Set` construction, a string or number literal, or a call to a
+  constructor of an exact record. A value introduced by a `let` in the same function has
+  the allocation site of its initializer.
+- **Locally allocated** — a local whose every reaching definition allocates in the
+  analyzed function. A parameter is **never** locally allocated: its owner is the caller.
+- **Owner** — the unique party entitled to mutate a value: the allocation site's function
+  for locally allocated values, the caller for parameters.
+- **Unique ownership** — the state in which exactly one reference to a value is reachable
+  from program variables: every other reference is provably dead (last use) or never
+  existed (fresh allocation).
+- **Borrow** — a read-only observation: aliasing for the duration of a call or expression
+  with no mutation of the borrowed value by any party while outstanding.
+- **Escape** — the value becomes reachable from outside the local ownership domain (§3).
+- **Exactness** — the static type admits no runtime properties beyond those the
+  declaration states (§6).
+
+## 2. Places, allocation sites, and the ownership facts
+
+The analysis MUST classify every local of a function into the three TSIR `OwnershipFacts`
+lists, which are disjoint:
+
+- `ownedLocals` — locals the function uniquely owns: locally allocated values, and
+  parameters that satisfy §4 at every call site (for those, ownership transfers at entry).
+- `borrowedLocals` — parameters observed read-only (§4's alternative to ownership).
+- `escapingLocals` — locals whose value escapes (§3); a value in this list MUST NOT be
+  mutated after its escape point (R-Escape).
+
+A **place is mutable by the function** if and only if its root is in `ownedLocals` and no
+escape of the rooted value precedes the mutation. Mutation of a place rooted at a
+`borrowedLocals` local is refused with `TSL-E312`; mutation after escape is refused with
+`TSL-E300`.
+
+The precondition is on TSIR, not on TypeScript: `readonly` markers are NOT evidence of
+immutability (they are assignable to mutable shapes and `as const` does not freeze), so a
+deeply `readonly` value may be shared only under the same escape and identity rules as any
+other value.
+
+> Counterexample (readonly is not runtime immutability): the model treats the `readonly`
+> parameter as freezable and misses the caller's later observation.
+>
+> ```ts
+> function f(xs: readonly number[]) { (xs as number[]).push(4) }
+> const a = [1, 2, 3]; f(a); a.length // 4 in JS; a snapshot model returns 3
+> ```
+
+## 3. Escape
+
+A value **escapes** at the earliest of:
+
+1. **Result reachability** — it (or a place within it) flows into the returned expression,
+   or into a value that flows there.
+2. **Storage into a longer-lived place** — assignment into a field or element of a
+   parameter, a capture cell, or any place whose lifetime exceeds the local scope.
+3. **Capture** — a function value created in the function references it.
+4. **Uncontracted external hand-off** — it is an argument of a call to an external whose
+   contract does not declare the matching `modifies`/`captures` clause (§9).
+
+Escapes are recorded in `escapingLocals`. The rules below consume that classification.
+
+**R-Escape (no mutation after escape).** Precondition: for every mutation of a place,
+no escape of the root precedes it in any execution reaching the mutation. Refusal:
+`TSL-E300`. A last-use *move* into the result is not an escape for this purpose — moving
+ends local ownership precisely when the local ceases to be referenced; mutation after the
+move is a use-after-move and refused with `TSL-E300` as well.
+
+> Counterexample (mutation after the value became shared): the callee's update and the
+> caller's held alias diverge; the functional model makes one of them stale.
+>
+> ```ts
+> function f(o: Config) { result.push(o); o.timeout = 0 } // stored, then mutated
+> // caller: result now aliases o; reading result[0].timeout yields 0 in JS, the stale
+> // value in a copied-into-result model
+> ```
+
+## 4. Uniqueness at call sites
+**R-UniqueParam.** Precondition: a parameter is mutated (declared in the function's
+`EffectSummary.mutatesParams`) only if the analysis proves, for **every** call site of the
+function, that the argument expression is uniquely owned at the call: a fresh allocation,
+or a last use (no other reference is reachable afterwards, including in the caller's
+later statements). Refusal when any call site fails: `TSL-E301`.
+
+The translation is then the backward function: the callee returns the updated value and
+the caller rebinds it. Call sites that pass a borrow (read-only, no mutation anywhere in
+the callee) need no uniqueness; the parameter is then in `borrowedLocals` for that
+analysis context. A function with a mutating parameter that is called with a shared or
+unknown-owner argument somewhere is refused — not downgraded per site.
+
+> Counterexample (mutation without proven uniqueness): the caller's `config` and the
+> callee's parameter are the same object; the functional update rebinds only the caller's
+> name, and the other alias observes the stale value.
+>
+> ```ts
+> function touch(c: Config) { c.timeout = 5 }
+> const config: Config = load(); const alias = config; touch(config); alias.timeout // 5 in JS, stale in a rebind-only model
+> ```
+
+## 5. The identity rule
+
+**R-Identity.** Precondition: `===`, `!==`, use of a value as a `Map` key or `Set`
+element, and `includes`/`indexOf` comparisons, are applied only to values of
+primitive-typed operands (`number`, `string`, `boolean`, `null`, `undefined`, and their
+union forms). Object- or array-typed operands are refused: `===`/`!==` with
+`TSL-E303`, identity-keyed collection membership with `TSL-E304`.
+
+The ground truth is JavaScript identity on references, which the functional translation
+does not preserve under copying: two structurally equal records are distinct in JS, and
+one alias copied at a mutation boundary becomes distinct after the copy — both
+observations would flip under a structural model. This is the P-6 audit decision: the
+current `===`-lowered-to-`=` pipeline is sound only because Tier 1 refuses the
+object-typed operand. The sort-order divergence (EV-11) is the string-comparison analogue
+and is governed by the JsString spec, not here.
+
+> Counterexamples (identity must not become structure): JS prints `false` for the first
+> pair and `true` for the second; a structural model prints `true` and `false` — both
+> observations flipped.
+>
+> ```ts
+> const a = { n: 1 }; const b = { n: 1 };
+> a === b // JS: false (distinct references); structural: true
+> const c = { n: 2 }; const d = c;
+> c === d // JS: true (same reference); copy-per-mutation model: false
+> ```
+
+## 6. Exactness
+
+**R-Exact.** Precondition: a reflective operation — `Object.keys`, `Object.entries`,
+`Object.values`, object spread, `JSON.stringify`, `for…in`, and the `in` operator (`in`
+is otherwise refused at the expression layer with `TSL-E201`; this rule governs the
+exactness obligations of the reflective forms that v0 admits) — is applied to a value
+whose static type is **exact**: every runtime property is a declared property of an exact
+record/union-of-exact-records, with no optional properties of unknown presence beyond what
+the model represents, no index signatures except the registered `Record<string, V>` form,
+and no runtime-injected excess. A union is exact only if it is discriminated. Refusal
+otherwise: `TSL-E305`.
+
+> Counterexample (reflection observes an excess property): the JSON round-trip carries a
+> runtime property the static type does not name; the model's `Object.keys` misses it.
+>
+> ```ts
+> const raw: Config = JSON.parse(src) // type says Config, runtime carries "debug": true
+> Object.keys(raw).length // 2 in JS, 1 in a declaration-shaped model
+> ```
+
+## 7. The live-iteration rule
+
+**R-LiveIteration.** Precondition: for every `for…of`/`for` loop over an array, the
+analysis proves the iterated array is not mutated — no `push`/`pop`/`shift`/`splice`,
+index write, or length change — by any statement in the loop body, any function invoked
+from it, or any callback it passes. Refusal: `TSL-E306`.
+
+JS array iteration is live over the underlying storage: appended elements are visited, and
+removed elements shift the visit sequence. A snapshot/functional-stream model iterates a
+fixed sequence, so the two diverge exactly when the body mutates the iterable.
+
+> Counterexample (live iteration sees pushes): JS loops five times, a snapshot model
+> three.
+>
+> ```ts
+> for (const x of a) if (x < 3) a.push(x) // a=[1,2] visits 1,2 then the pushed 1,2,…
+> ```
+
+## 8. The throw-path rule
+
+**R-ThrowPath.** Precondition: when a function mutates a place and can subsequently
+throw (its `EffectSummary.throws` is set, or any callee can), the translated backward
+function carries the mutated value on BOTH completion channels: the caller rebinds from
+the throw path exactly as from the normal path, because JavaScript preserves partial
+mutation. The analysis MUST refuse (`TSL-E307`) the construct where the mutated place is
+rooted at a value the caller cannot rebind (a borrowed parameter's interior, or a place
+whose owner is absent at the throw). The post-state of mutated arguments on the throw
+path is part of the backward function's contract in every report.
+
+> Counterexample (partial mutation travels with the throw): JS prints `1` in the catch
+> block; a model that discards updates on the exceptional path prints `0`.
+>
+> ```ts
+> function f(o: Box) { o.v = 1; throw new Error("x") }
+> try { f(box) } catch { console.log(box.v) } // 1 in JS
+> ```
+
+## 9. Callbacks, captures, and external contracts
+
+**R-Capture.** Precondition: a function value created inside the analyzed function does
+not capture a local by reference for mutation — the capture set of every closure contains
+only values that are non-mutated for the closure's lifetime (deeply readonly under §2's
+caveat counts only if the closure never mutates). A closure that mutates a captured
+local, or that is invoked while the capturing function can still observe the local
+through another path, is refused: `TSL-E302`. A callback argument handed to a loop or
+higher-order library model is additionally subject to R-LiveIteration.
+
+> Counterexample (callback mutates the capture): JS prints `3`; a model that passed a
+> snapshot of the counter prints `0`.
+>
+> ```ts
+> let n = 0; items.forEach(() => { n += 1 }); console.log(n) // 3 in JS
+> ```
+
+**R-External.** Precondition: every external declaration used in verified code carries
+`modifies` (which argument places the callee may write) and `captures` (which arguments it
+may retain beyond the call) clauses in the TSIR external's contract record. A call whose
+argument value flows into an external lacking the matching clause is refused with
+`TSL-E309` (the hand-off is an escape of unknown extent, §3 case 4).
+
+> Counterexample (an uncontracted external mutates its argument): JS prints `{"v":2}`; a
+> model that assumes the external is pure prints `{"v":1}`.
+>
+> ```ts
+> const box = { v: 1 }; sink(box) // external writes box.v = 2, contract undeclared
+> console.log(JSON.stringify(box)) // JS: {"v":2}
+> ```
+
+## 10. Realm assumptions
+
+Every verification report states the following realm assumptions verbatim:
+
+> builtins unmodified; no Proxies; no accessors/`valueOf` on data types; no cross-`await`
+> shared mutable state; bounded recursion depth (no `RangeError` stack overflow).
+
+Two of the five are additionally enforced structurally where possible: a data type whose
+declared member requires an accessor or exposes a `valueOf` coercion path is refused with
+`TSL-E310` (the model cannot observe the indirection), and a shared mutable value live
+across an `await` boundary in an async function is refused with `TSL-E308` (the resumption
+order is not modeled in v0). The remaining assumptions are reported, not enforced.
+
+`this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
+method body that mutates through `this` is translated only when every call site presents a
+uniquely-owned receiver, refused with `TSL-E311` otherwise (the v0 module shape admits
+records with methods only, so this rule guards the record-method form).
+
+## 11. Diagnostics `TSL-E300`–`TSL-E312`
+
+The block is registered in [EL-COMP-008 §Ownership](008-tsl-diagnostics.md) with one row
+per code; `TSL-E313`–`TSL-E399` are reserved and MUST NOT be emitted. Summary of the
+allocation, all in the `ownership` block:
+
+| Code | Rule | Fires when |
+| --- | --- | --- |
+| `TSL-E300` | R-Escape | a place is mutated after its root escaped (or after a move) |
+| `TSL-E301` | R-UniqueParam | a mutating parameter lacks proven unique ownership at some call site |
+| `TSL-E302` | R-Capture | a closure mutates a captured local, or is observed through another path |
+| `TSL-E303` | R-Identity | `===`/`!==` on non-primitive-typed operands |
+| `TSL-E304` | R-Identity | object-valued `Map`/`Set` keys or `includes`/`indexOf` membership |
+| `TSL-E305` | R-Exact | a reflective operation on a type that is not exact |
+| `TSL-E306` | R-LiveIteration | the iterated array is mutated inside its own loop |
+| `TSL-E307` | R-ThrowPath | post-state on the throw path cannot be carried to a rebinding owner |
+| `TSL-E308` | realm | shared mutable state live across an `await` boundary |
+| `TSL-E309` | R-External | a call hands a value to an external without the matching contract clause |
+| `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model |
+| `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |
+| `TSL-E312` | §2 | mutation of a place rooted at a borrowed local |
+
+## 12. Refusal posture
+
+Every refusal above is a located `error`-category diagnostic; none is advisory. Where a
+rule admits a weaker verified behavior via an explicit report assumption (deeply readonly
+sharing per §2), the assumption is named in the report with the rule it substitutes for —
+the model never silently widens. Precision refinements (per-call-site uniqueness
+widening, capture-set joins, exactness derivations) belong to P8/Tier 2 and MUST NOT be
+assumed by Tier-1 consumers.

@@ -41,3 +41,6 @@ entries:
   - id: "EL-COMP-010"
     file: "010-smt-analyzer.md"
     title: "SMT analyzer encoding (bounded): sort mapping, JsNum datatype, Seq(BitVec 16) strings, loop unrolling and bound-exceeded flag"
+  - id: "EL-COMP-007"
+    file: "007-ownership-tier1.md"
+    title: "Tier-1 ownership and identity semantics: places, escape, uniqueness, identity on primitives, exactness, live iteration, throw paths, captures and realm assumptions"
