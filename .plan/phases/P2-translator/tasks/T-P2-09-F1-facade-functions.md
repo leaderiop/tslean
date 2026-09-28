@@ -3,7 +3,7 @@ id: T-P2-09-F1
 title: "F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T14:35:00Z
 size: M
@@ -24,7 +24,7 @@ evidence: []
 
 # T-P2-09-F1 — Facade functions the corpus references
 
-> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** high
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** critical-path
 > **Depends on:** [T-P2-09](T-P2-09-corpus-lean.md)
 > **Unblocks:** the corpus modules blocked only on these functions
 
@@ -66,3 +66,9 @@ Land the missing facade functions the generated corpus references, with real imp
 - Deviations: (1) `Record.update` is a macro, not a `def` (syntax token `TsLean.Record.update`), needed so `{ _tag := … }` patches type-check against the base record; (2) added `Append JsString` (not in the task list, needed by the emitted `++`); (3) `pnpm check` red on main-resident plan files as above, not weakened or edited.
 - Open: EMITTER BUG (P106/F3 slice): the corpus emits `«TsLean.List.ofArray»`, `«TsLean.Logic.nullish»`, `«TsLean.Record.update»`, `«TsLean.JsString.ofUtf16»`; guillemets make a single-component name `TsLean.Logic.nullish` that resolves to nothing, and `Record.update` as a macro token requires the plain unescaped dotted spelling. `packages/translate/src/leandoc.ts` must render dotted library idents unescaped. Also the zero-arg lambda renders `fun  =>`; nullish expects `fun () =>`. Plan-lint id regex should accept `-F1` suffix ids (gate fix task needed) and priority `high` is invalid.
 - Next: after the emitter fix, regenerate the corpus and rebuild `TsLeanCorpus`.
+
+### 2026-09-28 · omp-reviewer · review → done
+
+- Decision: approved (rebased on main after T-M0-20; only conflict-free). Deviations sound: (1) `Record.update` as a macro (`{ base with … }`) — verified from a plain `TsLean.Record.update base { a := 5 }` call site outside `namespace TsLean` and without `open`: value correct, multi-field ok, unknown field `zz` rejected by Lean ("`zz` is not a field of structure"); (2) `Append JsString := ⟨append⟩` is unit-concatenation, consistent with JS `+` on strings; no clash (whole lib builds).
+- Re-ran: `lake build TsLean` exit 0; `lake build TsLean.Tests` exit 0 (#guard tests pass); `node scripts/check-lean-axioms.mjs TsLean` "29 source files, 869 declarations, clean"; grep of new files for axiom/sorry/admit/native_decide: none; `pnpm check` exit 0 (48 corpus files byte-identical); diff confined to lean/TsLean*, TsLean.lean, Tests.lean, task file.
+- Notes: macro token `TsLean.Record.update` is global, so the emitter must print the unescaped dotted name (already recorded as P106/F3 emitter bug in the handoff above). Body Priority line aligned to `critical-path`.
