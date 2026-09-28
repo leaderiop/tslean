@@ -1,0 +1,193 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "label",
+            "obj": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 52,
+                "end": 4912,
+                "file": "apps/tagged-data-union.ts",
+                "line": 110,
+                "start": 4908
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 52,
+              "end": 4918,
+              "file": "apps/tagged-data-union.ts",
+              "line": 110,
+              "start": 4908
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#traceLabel",
+      "name": "traceLabel",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 27,
+        "end": 4918,
+        "file": "apps/tagged-data-union.ts",
+        "line": 110,
+        "start": 4883
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "policyTag",
+            "obj": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 56,
+                "end": 4979,
+                "file": "apps/tagged-data-union.ts",
+                "line": 112,
+                "start": 4975
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 56,
+              "end": 4989,
+              "file": "apps/tagged-data-union.ts",
+              "line": 112,
+              "start": 4975
+            },
+            "type": {
+              "decl": "t:apps/tagged-data-union.ts#EnumAllowDeny",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#tracePolicyTag",
+      "name": "tracePolicyTag",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 31,
+        "end": 4989,
+        "file": "apps/tagged-data-union.ts",
+        "line": 112,
+        "start": 4950
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/tagged-data-union.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/tagged-data-union.ts#Record",
+      "k": "record",
+      "name": "Record"
+    },
+    {
+      "id": "t:apps/tagged-data-union.ts#EnumAllowDeny",
+      "k": "enum",
+      "members": [
+        "Allow",
+        "Deny"
+      ],
+      "name": "EnumAllowDeny"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policyTag",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#EnumAllowDeny",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+      "k": "record",
+      "name": "RecordLabelPolicyTag"
+    }
+  ]
+}
+

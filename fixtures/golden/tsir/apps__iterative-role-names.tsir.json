@@ -1,0 +1,32 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/iterative-role-names.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "resource",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "action",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/iterative-role-names.ts#RecordActionResource",
+      "k": "record",
+      "name": "RecordActionResource"
+    }
+  ]
+}
+

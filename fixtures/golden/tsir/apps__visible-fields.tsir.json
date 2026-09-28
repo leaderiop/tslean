@@ -1,0 +1,262 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/Array#prototype.sort",
+      "origin": {
+        "k": "lib",
+        "name": "es/Array#prototype.sort"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 7,
+                  "end": 1015,
+                  "file": "apps/visible-fields.ts",
+                  "line": 20,
+                  "start": 1014
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 13,
+                  "end": 1029,
+                  "file": "apps/visible-fields.ts",
+                  "line": 20,
+                  "start": 1020
+                },
+                "type": {
+                  "k": "undef"
+                }
+              },
+              "span": {
+                "column": 7,
+                "end": 1029,
+                "file": "apps/visible-fields.ts",
+                "line": 20,
+                "start": 1014
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "or",
+            "r": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 26,
+                  "end": 1034,
+                  "file": "apps/visible-fields.ts",
+                  "line": 20,
+                  "start": 1033
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 32,
+                  "end": 1048,
+                  "file": "apps/visible-fields.ts",
+                  "line": 20,
+                  "start": 1039
+                },
+                "type": {
+                  "k": "undef"
+                }
+              },
+              "span": {
+                "column": 26,
+                "end": 1048,
+                "file": "apps/visible-fields.ts",
+                "line": 20,
+                "start": 1033
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1048,
+              "file": "apps/visible-fields.ts",
+              "line": 20,
+              "start": 1014
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 50,
+                  "end": 1066,
+                  "file": "apps/visible-fields.ts",
+                  "line": 20,
+                  "start": 1057
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "ext": "x:es/Array#prototype.sort",
+            "k": "extCall",
+            "span": {
+              "column": 10,
+              "end": 1109,
+              "file": "apps/visible-fields.ts",
+              "line": 21,
+              "start": 1076
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/visible-fields.ts#unionFields",
+      "name": "unionFields",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "elem": {
+            "k": "str"
+          },
+          "k": "array",
+          "readonly": true
+        }
+      },
+      "span": {
+        "column": 28,
+        "end": 1111,
+        "file": "apps/visible-fields.ts",
+        "line": 19,
+        "start": 951
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    }
+  ],
+  "path": "apps/visible-fields.ts",
+  "types": []
+}
+

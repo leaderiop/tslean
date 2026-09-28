@@ -1,0 +1,2170 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "str"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.filter",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.filter"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "str"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.filter",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.filter"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "str"
+        }
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:aOverB",
+          "init": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 18,
+                      "end": 1429,
+                      "file": "apps/label-lattice.ts",
+                      "line": 33,
+                      "start": 1428
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 18,
+                    "end": 1435,
+                    "file": "apps/label-lattice.ts",
+                    "line": 33,
+                    "start": 1428
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 29,
+                      "end": 1440,
+                      "file": "apps/label-lattice.ts",
+                      "line": 33,
+                      "start": 1439
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 29,
+                    "end": 1446,
+                    "file": "apps/label-lattice.ts",
+                    "line": 33,
+                    "start": 1439
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 18,
+                "end": 1446,
+                "file": "apps/label-lattice.ts",
+                "line": 33,
+                "start": 1428
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 47,
+                      "end": 1458,
+                      "file": "apps/label-lattice.ts",
+                      "line": 33,
+                      "start": 1457
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 47,
+                    "end": 1471,
+                    "file": "apps/label-lattice.ts",
+                    "line": 33,
+                    "start": 1457
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 63,
+                      "end": 1474,
+                      "file": "apps/label-lattice.ts",
+                      "line": 33,
+                      "start": 1473
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 63,
+                    "end": 1487,
+                    "file": "apps/label-lattice.ts",
+                    "line": 33,
+                    "start": 1473
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              ],
+              "callee": "v:apps/security-label.ts#covers",
+              "k": "call",
+              "span": {
+                "column": 40,
+                "end": 1488,
+                "file": "apps/label-lattice.ts",
+                "line": 33,
+                "start": 1450
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 18,
+              "end": 1488,
+              "file": "apps/label-lattice.ts",
+              "line": 33,
+              "start": 1428
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "aOverB",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:bOverA",
+          "init": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 18,
+                      "end": 1507,
+                      "file": "apps/label-lattice.ts",
+                      "line": 34,
+                      "start": 1506
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 18,
+                    "end": 1513,
+                    "file": "apps/label-lattice.ts",
+                    "line": 34,
+                    "start": 1506
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 29,
+                      "end": 1518,
+                      "file": "apps/label-lattice.ts",
+                      "line": 34,
+                      "start": 1517
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 29,
+                    "end": 1524,
+                    "file": "apps/label-lattice.ts",
+                    "line": 34,
+                    "start": 1517
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 18,
+                "end": 1524,
+                "file": "apps/label-lattice.ts",
+                "line": 34,
+                "start": 1506
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 47,
+                      "end": 1536,
+                      "file": "apps/label-lattice.ts",
+                      "line": 34,
+                      "start": 1535
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 47,
+                    "end": 1549,
+                    "file": "apps/label-lattice.ts",
+                    "line": 34,
+                    "start": 1535
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 63,
+                      "end": 1552,
+                      "file": "apps/label-lattice.ts",
+                      "line": 34,
+                      "start": 1551
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 63,
+                    "end": 1565,
+                    "file": "apps/label-lattice.ts",
+                    "line": 34,
+                    "start": 1551
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              ],
+              "callee": "v:apps/security-label.ts#covers",
+              "k": "call",
+              "span": {
+                "column": 40,
+                "end": 1566,
+                "file": "apps/label-lattice.ts",
+                "line": 34,
+                "start": 1528
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 18,
+              "end": 1566,
+              "file": "apps/label-lattice.ts",
+              "line": 34,
+              "start": 1506
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "bOverA",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "var",
+              "ref": "l:aOverB",
+              "span": {
+                "column": 7,
+                "end": 1579,
+                "file": "apps/label-lattice.ts",
+                "line": 35,
+                "start": 1573
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "k": "var",
+              "ref": "l:bOverA",
+              "span": {
+                "column": 17,
+                "end": 1589,
+                "file": "apps/label-lattice.ts",
+                "line": 35,
+                "start": 1583
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1589,
+              "file": "apps/label-lattice.ts",
+              "line": 35,
+              "start": 1573
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1611,
+                  "file": "apps/label-lattice.ts",
+                  "line": 36,
+                  "start": 1604
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Equal"
+                },
+                "value": "Equal"
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "var",
+            "ref": "l:aOverB",
+            "span": {
+              "column": 7,
+              "end": 1628,
+              "file": "apps/label-lattice.ts",
+              "line": 38,
+              "start": 1622
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1654,
+                  "file": "apps/label-lattice.ts",
+                  "line": 39,
+                  "start": 1643
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Dominates"
+                },
+                "value": "Dominates"
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "var",
+            "ref": "l:bOverA",
+            "span": {
+              "column": 7,
+              "end": 1671,
+              "file": "apps/label-lattice.ts",
+              "line": 41,
+              "start": 1665
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1699,
+                  "file": "apps/label-lattice.ts",
+                  "line": 42,
+                  "start": 1686
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "DominatedBy"
+                },
+                "value": "DominatedBy"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 1727,
+              "file": "apps/label-lattice.ts",
+              "line": 44,
+              "start": 1713
+            },
+            "type": {
+              "k": "lit",
+              "value": "Incomparable"
+            },
+            "value": "Incomparable"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/label-lattice.ts#compareLabels",
+      "name": "compareLabels",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
+        "k": "ref"
+      },
+      "span": {
+        "column": 30,
+        "end": 1729,
+        "file": "apps/label-lattice.ts",
+        "line": 32,
+        "start": 1364
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:missing",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "args": [
+                      {
+                        "body": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:o",
+                            "span": {
+                              "column": 55,
+                              "end": 1135,
+                              "file": "apps/label-lattice.ts",
+                              "line": 25,
+                              "start": 1134
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "var",
+                            "ref": "l:c",
+                            "span": {
+                              "column": 61,
+                              "end": 1141,
+                              "file": "apps/label-lattice.ts",
+                              "line": 25,
+                              "start": 1140
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          "span": {
+                            "column": 55,
+                            "end": 1141,
+                            "file": "apps/label-lattice.ts",
+                            "line": 25,
+                            "start": 1134
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "captures": [
+                          "l:c"
+                        ],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:o",
+                            "name": "o",
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 48,
+                          "end": 1141,
+                          "file": "apps/label-lattice.ts",
+                          "line": 25,
+                          "start": 1127
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "k": "str"
+                            }
+                          ],
+                          "result": {
+                            "k": "bool"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "ext": "x:es/ReadonlyArray#prototype.find",
+                    "k": "extCall",
+                    "span": {
+                      "column": 37,
+                      "end": 1142,
+                      "file": "apps/label-lattice.ts",
+                      "line": 25,
+                      "start": 1116
+                    },
+                    "type": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "k": "str"
+                      }
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "libConst",
+                    "model": "lib:es/undefined#value",
+                    "span": {
+                      "column": 68,
+                      "end": 1156,
+                      "file": "apps/label-lattice.ts",
+                      "line": 25,
+                      "start": 1147
+                    },
+                    "type": {
+                      "k": "undef"
+                    }
+                  },
+                  "span": {
+                    "column": 37,
+                    "end": 1156,
+                    "file": "apps/label-lattice.ts",
+                    "line": 25,
+                    "start": 1116
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:outer"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:c",
+                    "name": "c",
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 30,
+                  "end": 1156,
+                  "file": "apps/label-lattice.ts",
+                  "line": 25,
+                  "start": 1109
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
+            "span": {
+              "column": 19,
+              "end": 1157,
+              "file": "apps/label-lattice.ts",
+              "line": 25,
+              "start": 1098
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "k": "str"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "missing",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:missing",
+              "span": {
+                "column": 10,
+                "end": 1174,
+                "file": "apps/label-lattice.ts",
+                "line": 26,
+                "start": 1167
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "str"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 22,
+                "end": 1188,
+                "file": "apps/label-lattice.ts",
+                "line": 26,
+                "start": 1179
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 1188,
+              "file": "apps/label-lattice.ts",
+              "line": 26,
+              "start": 1167
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/label-lattice.ts#covers",
+      "name": "covers",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:outer",
+          "name": "outer",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:inner",
+          "name": "inner",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 1190,
+        "file": "apps/label-lattice.ts",
+        "line": 24,
+        "start": 1005
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:level",
+          "init": {
+            "else": {
+              "k": "field",
+              "name": "level",
+              "obj": {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 48,
+                  "end": 2372,
+                  "file": "apps/label-lattice.ts",
+                  "line": 57,
+                  "start": 2371
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 48,
+                "end": 2378,
+                "file": "apps/label-lattice.ts",
+                "line": 57,
+                "start": 2371
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 17,
+              "end": 2378,
+              "file": "apps/label-lattice.ts",
+              "line": 57,
+              "start": 2340
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 17,
+                      "end": 2341,
+                      "file": "apps/label-lattice.ts",
+                      "line": 57,
+                      "start": 2340
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 17,
+                    "end": 2347,
+                    "file": "apps/label-lattice.ts",
+                    "line": 57,
+                    "start": 2340
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 28,
+                      "end": 2352,
+                      "file": "apps/label-lattice.ts",
+                      "line": 57,
+                      "start": 2351
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 28,
+                    "end": 2358,
+                    "file": "apps/label-lattice.ts",
+                    "line": 57,
+                    "start": 2351
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 17,
+                "end": 2358,
+                "file": "apps/label-lattice.ts",
+                "line": 57,
+                "start": 2340
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "field",
+              "name": "level",
+              "obj": {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 38,
+                  "end": 2362,
+                  "file": "apps/label-lattice.ts",
+                  "line": 57,
+                  "start": 2361
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 38,
+                "end": 2368,
+                "file": "apps/label-lattice.ts",
+                "line": 57,
+                "start": 2361
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "type": {
+              "k": "num"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "level",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:extra",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "args": [
+                      {
+                        "body": {
+                          "k": "eq",
+                          "l": {
+                            "k": "var",
+                            "ref": "l:o",
+                            "span": {
+                              "column": 73,
+                              "end": 2452,
+                              "file": "apps/label-lattice.ts",
+                              "line": 58,
+                              "start": 2451
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          "negate": false,
+                          "r": {
+                            "k": "var",
+                            "ref": "l:c",
+                            "span": {
+                              "column": 79,
+                              "end": 2458,
+                              "file": "apps/label-lattice.ts",
+                              "line": 58,
+                              "start": 2457
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          "span": {
+                            "column": 73,
+                            "end": 2458,
+                            "file": "apps/label-lattice.ts",
+                            "line": 58,
+                            "start": 2451
+                          },
+                          "strict": true,
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "captures": [
+                          "l:c"
+                        ],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:o",
+                            "name": "o",
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 66,
+                          "end": 2458,
+                          "file": "apps/label-lattice.ts",
+                          "line": 58,
+                          "start": 2444
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "k": "str"
+                            }
+                          ],
+                          "result": {
+                            "k": "bool"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "ext": "x:es/ReadonlyArray#prototype.find",
+                    "k": "extCall",
+                    "span": {
+                      "column": 46,
+                      "end": 2459,
+                      "file": "apps/label-lattice.ts",
+                      "line": 58,
+                      "start": 2424
+                    },
+                    "type": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "k": "str"
+                      }
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "libConst",
+                    "model": "lib:es/undefined#value",
+                    "span": {
+                      "column": 86,
+                      "end": 2473,
+                      "file": "apps/label-lattice.ts",
+                      "line": 58,
+                      "start": 2464
+                    },
+                    "type": {
+                      "k": "undef"
+                    }
+                  },
+                  "span": {
+                    "column": 46,
+                    "end": 2473,
+                    "file": "apps/label-lattice.ts",
+                    "line": 58,
+                    "start": 2424
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:a"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:c",
+                    "name": "c",
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 39,
+                  "end": 2473,
+                  "file": "apps/label-lattice.ts",
+                  "line": 58,
+                  "start": 2417
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.filter",
+            "k": "extCall",
+            "span": {
+              "column": 17,
+              "end": 2474,
+              "file": "apps/label-lattice.ts",
+              "line": 58,
+              "start": 2395
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "extra",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "fields": [
+              {
+                "name": "compartments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "k": "field",
+                        "name": "compartments",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:a",
+                          "span": {
+                            "column": 37,
+                            "end": 2512,
+                            "file": "apps/label-lattice.ts",
+                            "line": 59,
+                            "start": 2511
+                          },
+                          "type": {
+                            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 37,
+                          "end": 2525,
+                          "file": "apps/label-lattice.ts",
+                          "line": 59,
+                          "start": 2511
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      }
+                    },
+                    {
+                      "k": "spread",
+                      "value": {
+                        "k": "var",
+                        "ref": "l:extra",
+                        "span": {
+                          "column": 56,
+                          "end": 2535,
+                          "file": "apps/label-lattice.ts",
+                          "line": 59,
+                          "start": 2530
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 33,
+                    "end": 2536,
+                    "file": "apps/label-lattice.ts",
+                    "line": 59,
+                    "start": 2507
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 2538,
+              "file": "apps/label-lattice.ts",
+              "line": 59,
+              "start": 2484
+            },
+            "type": {
+              "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/label-lattice.ts#joinLabel",
+      "name": "joinLabel",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 26,
+        "end": 2540,
+        "file": "apps/label-lattice.ts",
+        "line": 56,
+        "start": 2282
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 17,
+                      "end": 3132,
+                      "file": "apps/label-lattice.ts",
+                      "line": 74,
+                      "start": 3131
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 20,
+                      "end": 3135,
+                      "file": "apps/label-lattice.ts",
+                      "line": 74,
+                      "start": 3134
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "callee": "v:apps/security-label.ts#compareLabels",
+                "k": "call",
+                "span": {
+                  "column": 3,
+                  "end": 3136,
+                  "file": "apps/label-lattice.ts",
+                  "line": 74,
+                  "start": 3117
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
+                  "k": "ref"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 27,
+                  "end": 3148,
+                  "file": "apps/label-lattice.ts",
+                  "line": 74,
+                  "start": 3141
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Equal"
+                },
+                "value": "Equal"
+              },
+              "span": {
+                "column": 3,
+                "end": 3148,
+                "file": "apps/label-lattice.ts",
+                "line": 74,
+                "start": 3117
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "or",
+            "r": {
+              "k": "eq",
+              "l": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 52,
+                      "end": 3167,
+                      "file": "apps/label-lattice.ts",
+                      "line": 74,
+                      "start": 3166
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 55,
+                      "end": 3170,
+                      "file": "apps/label-lattice.ts",
+                      "line": 74,
+                      "start": 3169
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "callee": "v:apps/security-label.ts#compareLabels",
+                "k": "call",
+                "span": {
+                  "column": 38,
+                  "end": 3171,
+                  "file": "apps/label-lattice.ts",
+                  "line": 74,
+                  "start": 3152
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
+                  "k": "ref"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 62,
+                  "end": 3187,
+                  "file": "apps/label-lattice.ts",
+                  "line": 74,
+                  "start": 3176
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Dominates"
+                },
+                "value": "Dominates"
+              },
+              "span": {
+                "column": 38,
+                "end": 3187,
+                "file": "apps/label-lattice.ts",
+                "line": 74,
+                "start": 3152
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 3187,
+              "file": "apps/label-lattice.ts",
+              "line": 74,
+              "start": 3117
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/label-lattice.ts#labelDominates",
+      "name": "labelDominates",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 31,
+        "end": 3187,
+        "file": "apps/label-lattice.ts",
+        "line": 73,
+        "start": 3076
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:level",
+          "init": {
+            "else": {
+              "k": "field",
+              "name": "level",
+              "obj": {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 48,
+                  "end": 2858,
+                  "file": "apps/label-lattice.ts",
+                  "line": 68,
+                  "start": 2857
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 48,
+                "end": 2864,
+                "file": "apps/label-lattice.ts",
+                "line": 68,
+                "start": 2857
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 17,
+              "end": 2864,
+              "file": "apps/label-lattice.ts",
+              "line": 68,
+              "start": 2826
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 17,
+                      "end": 2827,
+                      "file": "apps/label-lattice.ts",
+                      "line": 68,
+                      "start": 2826
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 17,
+                    "end": 2833,
+                    "file": "apps/label-lattice.ts",
+                    "line": 68,
+                    "start": 2826
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 28,
+                      "end": 2838,
+                      "file": "apps/label-lattice.ts",
+                      "line": 68,
+                      "start": 2837
+                    },
+                    "type": {
+                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 28,
+                    "end": 2844,
+                    "file": "apps/label-lattice.ts",
+                    "line": 68,
+                    "start": 2837
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 17,
+                "end": 2844,
+                "file": "apps/label-lattice.ts",
+                "line": 68,
+                "start": 2826
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "field",
+              "name": "level",
+              "obj": {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 38,
+                  "end": 2848,
+                  "file": "apps/label-lattice.ts",
+                  "line": 68,
+                  "start": 2847
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 38,
+                "end": 2854,
+                "file": "apps/label-lattice.ts",
+                "line": 68,
+                "start": 2847
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "type": {
+              "k": "num"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "level",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "fields": [
+              {
+                "name": "compartments",
+                "value": {
+                  "args": [
+                    {
+                      "body": {
+                        "k": "eq",
+                        "l": {
+                          "args": [
+                            {
+                              "body": {
+                                "k": "eq",
+                                "l": {
+                                  "k": "var",
+                                  "ref": "l:o",
+                                  "span": {
+                                    "column": 89,
+                                    "end": 2954,
+                                    "file": "apps/label-lattice.ts",
+                                    "line": 69,
+                                    "start": 2953
+                                  },
+                                  "type": {
+                                    "k": "str"
+                                  }
+                                },
+                                "negate": false,
+                                "r": {
+                                  "k": "var",
+                                  "ref": "l:c",
+                                  "span": {
+                                    "column": 95,
+                                    "end": 2960,
+                                    "file": "apps/label-lattice.ts",
+                                    "line": 69,
+                                    "start": 2959
+                                  },
+                                  "type": {
+                                    "k": "str"
+                                  }
+                                },
+                                "span": {
+                                  "column": 89,
+                                  "end": 2960,
+                                  "file": "apps/label-lattice.ts",
+                                  "line": 69,
+                                  "start": 2953
+                                },
+                                "strict": true,
+                                "type": {
+                                  "k": "bool"
+                                }
+                              },
+                              "captures": [
+                                "l:c"
+                              ],
+                              "k": "lambda",
+                              "params": [
+                                {
+                                  "id": "l:o",
+                                  "name": "o",
+                                  "type": {
+                                    "k": "str"
+                                  }
+                                }
+                              ],
+                              "span": {
+                                "column": 82,
+                                "end": 2960,
+                                "file": "apps/label-lattice.ts",
+                                "line": 69,
+                                "start": 2946
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [
+                                  {
+                                    "k": "str"
+                                  }
+                                ],
+                                "result": {
+                                  "k": "bool"
+                                },
+                                "throws": null
+                              }
+                            }
+                          ],
+                          "ext": "x:es/ReadonlyArray#prototype.find",
+                          "k": "extCall",
+                          "span": {
+                            "column": 62,
+                            "end": 2961,
+                            "file": "apps/label-lattice.ts",
+                            "line": 69,
+                            "start": 2926
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "k": "str"
+                            }
+                          }
+                        },
+                        "negate": true,
+                        "r": {
+                          "k": "libConst",
+                          "model": "lib:es/undefined#value",
+                          "span": {
+                            "column": 102,
+                            "end": 2975,
+                            "file": "apps/label-lattice.ts",
+                            "line": 69,
+                            "start": 2966
+                          },
+                          "type": {
+                            "k": "undef"
+                          }
+                        },
+                        "span": {
+                          "column": 62,
+                          "end": 2975,
+                          "file": "apps/label-lattice.ts",
+                          "line": 69,
+                          "start": 2926
+                        },
+                        "strict": true,
+                        "type": {
+                          "k": "bool"
+                        }
+                      },
+                      "captures": [
+                        "l:b"
+                      ],
+                      "k": "lambda",
+                      "params": [
+                        {
+                          "id": "l:c",
+                          "name": "c",
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      ],
+                      "span": {
+                        "column": 55,
+                        "end": 2975,
+                        "file": "apps/label-lattice.ts",
+                        "line": 69,
+                        "start": 2919
+                      },
+                      "type": {
+                        "k": "fn",
+                        "params": [
+                          {
+                            "k": "str"
+                          }
+                        ],
+                        "result": {
+                          "k": "bool"
+                        },
+                        "throws": null
+                      }
+                    }
+                  ],
+                  "ext": "x:es/ReadonlyArray#prototype.filter",
+                  "k": "extCall",
+                  "span": {
+                    "column": 33,
+                    "end": 2976,
+                    "file": "apps/label-lattice.ts",
+                    "line": 69,
+                    "start": 2897
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 2978,
+              "file": "apps/label-lattice.ts",
+              "line": 69,
+              "start": 2874
+            },
+            "type": {
+              "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/label-lattice.ts#meetLabel",
+      "name": "meetLabel",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 26,
+        "end": 2980,
+        "file": "apps/label-lattice.ts",
+        "line": 67,
+        "start": 2768
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/label-lattice.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "level",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "compartments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+      "k": "record",
+      "name": "RecordCompartmentsLevel"
+    },
+    {
+      "id": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
+      "k": "enum",
+      "members": [
+        "DominatedBy",
+        "Dominates",
+        "Equal",
+        "Incomparable"
+      ],
+      "name": "EnumDominatedByDominatesEqualIncomparable"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "level",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "compartments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/label-lattice.ts#SecLabel",
+      "k": "record",
+      "name": "SecLabel"
+    }
+  ]
+}
+

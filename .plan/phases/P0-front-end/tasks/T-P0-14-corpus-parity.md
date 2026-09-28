@@ -3,7 +3,7 @@ id: T-P0-14
 title: "Corpus TSIR goldens and the parity report"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T00:56:53Z
 size: M
@@ -70,3 +70,11 @@ Parity is the strangler-fig safety net (ARCHITECTURE §5). A regression is accep
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T03:00Z · omp-lean-p1-04 · in-progress → review
+- Did: `scripts/gen-tsir-goldens.mjs` — generates one canonical TSIR JSON per `fixtures/apps` module (write.ts's `apps__<name>.tsir.json` pattern) plus `manifest.json` (goldenVersion tsir-goldens/1, per-module list, per-declaration refused outcomes with codes, ERROR-category diagnostics only — advisory diagnostics excluded per review I4 — and the program contentHash); `--check` recomputes in memory and byte-compares against the committed goldens (missing/stale/orphan detection, writes nothing); `--report` prints the parity markdown table. 48 goldens committed under `fixtures/golden/tsir/` (47 modules + manifest). `scripts/check-steps/72-tsir-goldens.mjs` — the gate (merge-gate 27). `.plan/reports/P0-parity.md` — strangler-fig parity ledger: justification legend (ill-typed / nat-semantics / deferred:<task-id> / bug:<task-id>), dashboard reconciliation (32+36 snapshot vs current 47 apps modules — newer fixtures born after the snapshot), per-fixture table (all 47 legacy-accepted; refusals justified `deferred:T-P0-21` — the v0 construct boundary governed by the construct-coverage register; 0 `bug:` rows; 0 `ill-typed`/`nat-semantics` rows), totals. `fixtures/README.md` 1.21 — layout row + provenance row for `golden/tsir/**`. `spec/process/definitions-of-done.md` 1.92 — merge-gate row 27 + planned reservations re-pointed (27–32 → 28–33).
+- Acceptance: `node scripts/gen-tsir-goldens.mjs --check` → exit 0 ("48 goldens byte-identical") inside `pnpm check` (check-step 72 in the executed chain); `.plan/reports/P0-parity.md` has no regression without a justification (127 refused declarations, all `deferred:T-P0-21`, none `bug:`); cross-process determinism verified (generation and --check ran as separate processes, byte-identical); `pnpm check` → exit 0 (27 merge-gate rows / 14 check-step modules agree; planned reservations 6; all Lean + axiom gates green); `node scripts/check-plan.mjs` → exit 0.
+- Evidence: branch `tsl/T-P0-14-goldens-parity`; goldens + manifest committed; parity ledger at `.plan/reports/P0-parity.md`.
+- Deviations: the dashboard is aggregate-only (no per-fixture rows), so the parity table's legacy column is derived from directory semantics (apps = accepted, negative = refused) cross-checked against the dashboard's aggregate counts, with the reconciliation stated in the report. The `deferred:T-P0-21` justification is uniform across refusal codes because T-P0-21's construct-coverage register (EL-COMP-016) is the governing per-construct decision record; finer-grained deferral task ids can be attached per-code as the roadmap advances.
+- Open: none for this task. T-P0-EXIT, T-P0-17, T-P2-09, T-P0-22 unblocked.
+- Next: P0-EXIT can cite TSL-C1 (goldens committed, freshness gate live) and TSL-S6 (parity ledger, 0 unjustified regressions).

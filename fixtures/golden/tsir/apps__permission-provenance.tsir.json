@@ -1,0 +1,32 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/permission-provenance.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "resource",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "action",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/permission-provenance.ts#RecordActionResource",
+      "k": "record",
+      "name": "RecordActionResource"
+    }
+  ]
+}
+

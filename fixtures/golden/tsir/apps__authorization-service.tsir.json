@@ -1,0 +1,108 @@
+{
+  "assumptions": [],
+  "constants": [
+    {
+      "exported": false,
+      "id": "v:apps/authorization-service.ts#authorizationDenied",
+      "name": "authorizationDenied",
+      "span": {
+        "column": 1,
+        "end": 785,
+        "file": "apps/authorization-service.ts",
+        "line": 23,
+        "start": 716
+      },
+      "type": {
+        "k": "lit",
+        "value": "AuthorizationDenied"
+      },
+      "value": {
+        "k": "lit",
+        "span": {
+          "column": 49,
+          "end": 785,
+          "file": "apps/authorization-service.ts",
+          "line": 23,
+          "start": 764
+        },
+        "type": {
+          "k": "lit",
+          "value": "AuthorizationDenied"
+        },
+        "value": "AuthorizationDenied"
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [],
+  "path": "apps/authorization-service.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "user",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permission",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/authorization-service.ts#RecordPermissionUser",
+      "k": "record",
+      "name": "RecordPermissionUser"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "user",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permission",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/authorization-service.ts#Grant",
+      "k": "record",
+      "name": "Grant"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "user",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permission",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/authorization-service.ts#Execution",
+      "k": "record",
+      "name": "Execution"
+    }
+  ]
+}
+

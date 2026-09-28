@@ -1,0 +1,3548 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-15",
+      "k": "numberInput",
+      "note": "evalAll2: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 2908,
+        "file": "apps/predicate-agreement.ts",
+        "line": 81,
+        "start": 2732
+      }
+    },
+    {
+      "id": "a:trust-16",
+      "k": "numberInput",
+      "note": "evalAny2: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 3337,
+        "file": "apps/predicate-agreement.ts",
+        "line": 99,
+        "start": 3177
+      }
+    },
+    {
+      "id": "a:trust-17",
+      "k": "numberInput",
+      "note": "evalMatcher: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 28,
+        "end": 2088,
+        "file": "apps/predicate-agreement.ts",
+        "line": 44,
+        "start": 1851
+      }
+    },
+    {
+      "id": "a:trust-18",
+      "k": "numberInput",
+      "note": "evalNegate: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 3698,
+        "file": "apps/predicate-agreement.ts",
+        "line": 116,
+        "start": 3565
+      }
+    },
+    {
+      "id": "a:trust-19",
+      "k": "numberInput",
+      "note": "runAll2: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 24,
+        "end": 2706,
+        "file": "apps/predicate-agreement.ts",
+        "line": 72,
+        "start": 2530
+      }
+    },
+    {
+      "id": "a:trust-20",
+      "k": "numberInput",
+      "note": "runAny2: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 24,
+        "end": 3151,
+        "file": "apps/predicate-agreement.ts",
+        "line": 91,
+        "start": 2991
+      }
+    },
+    {
+      "id": "a:trust-21",
+      "k": "numberInput",
+      "note": "runFilter: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 2426,
+        "file": "apps/predicate-agreement.ts",
+        "line": 58,
+        "start": 2187
+      }
+    },
+    {
+      "id": "a:trust-22",
+      "k": "numberInput",
+      "note": "runNegate: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 3537,
+        "file": "apps/predicate-agreement.ts",
+        "line": 108,
+        "start": 3404
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "fields": [
+              {
+                "name": "op",
+                "value": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:c",
+                    "span": {
+                      "column": 62,
+                      "end": 1727,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 41,
+                      "start": 1726
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 62,
+                    "end": 1730,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 41,
+                    "start": 1726
+                  },
+                  "type": {
+                    "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+                    "k": "ref"
+                  }
+                }
+              },
+              {
+                "name": "value",
+                "value": {
+                  "k": "field",
+                  "name": "bound",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:c",
+                    "span": {
+                      "column": 75,
+                      "end": 1740,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 41,
+                      "start": 1739
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 75,
+                    "end": 1746,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 41,
+                    "start": 1739
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 56,
+              "end": 1748,
+              "file": "apps/predicate-agreement.ts",
+              "line": 41,
+              "start": 1720
+            },
+            "type": {
+              "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#compileLeaf",
+      "name": "compileLeaf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:c",
+          "name": "c",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+        "k": "ref"
+      },
+      "span": {
+        "column": 28,
+        "end": 1749,
+        "file": "apps/predicate-agreement.ts",
+        "line": 41,
+        "start": 1692
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 25,
+                  "end": 2811,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 82,
+                  "start": 2810
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 28,
+                  "end": 2818,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 82,
+                  "start": 2813
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#evalMatcher",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 2819,
+              "file": "apps/predicate-agreement.ts",
+              "line": 82,
+              "start": 2798
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:b",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:q",
+                "span": {
+                  "column": 25,
+                  "end": 2845,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 83,
+                  "start": 2844
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 28,
+                  "end": 2852,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 83,
+                  "start": 2847
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#evalMatcher",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 2853,
+              "file": "apps/predicate-agreement.ts",
+              "line": 83,
+              "start": 2832
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "b",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 2861,
+                "file": "apps/predicate-agreement.ts",
+                "line": 84,
+                "start": 2860
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 2871,
+                "file": "apps/predicate-agreement.ts",
+                "line": 84,
+                "start": 2866
+              },
+              "type": {
+                "k": "lit",
+                "value": false
+              },
+              "value": false
+            },
+            "span": {
+              "column": 7,
+              "end": 2871,
+              "file": "apps/predicate-agreement.ts",
+              "line": 84,
+              "start": 2860
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2891,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 85,
+                  "start": 2886
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:b",
+            "span": {
+              "column": 10,
+              "end": 2906,
+              "file": "apps/predicate-agreement.ts",
+              "line": 87,
+              "start": 2905
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#evalAll2",
+      "name": "evalAll2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 25,
+        "end": 2908,
+        "file": "apps/predicate-agreement.ts",
+        "line": 81,
+        "start": 2732
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 25,
+                  "end": 3256,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 100,
+                  "start": 3255
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 28,
+                  "end": 3263,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 100,
+                  "start": 3258
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#evalMatcher",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 3264,
+              "file": "apps/predicate-agreement.ts",
+              "line": 100,
+              "start": 3243
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 3272,
+                "file": "apps/predicate-agreement.ts",
+                "line": 101,
+                "start": 3271
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 3281,
+                "file": "apps/predicate-agreement.ts",
+                "line": 101,
+                "start": 3277
+              },
+              "type": {
+                "k": "lit",
+                "value": true
+              },
+              "value": true
+            },
+            "span": {
+              "column": 7,
+              "end": 3281,
+              "file": "apps/predicate-agreement.ts",
+              "line": 101,
+              "start": 3271
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3300,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 102,
+                  "start": 3296
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:q",
+                "span": {
+                  "column": 22,
+                  "end": 3327,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 104,
+                  "start": 3326
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 25,
+                  "end": 3334,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 104,
+                  "start": 3329
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#evalMatcher",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 3335,
+              "file": "apps/predicate-agreement.ts",
+              "line": 104,
+              "start": 3314
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#evalAny2",
+      "name": "evalAny2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 25,
+        "end": 3337,
+        "file": "apps/predicate-agreement.ts",
+        "line": 99,
+        "start": 3177
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:c",
+                "span": {
+                  "column": 7,
+                  "end": 1900,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 45,
+                  "start": 1899
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1903,
+                "file": "apps/predicate-agreement.ts",
+                "line": 45,
+                "start": 1899
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 1912,
+                "file": "apps/predicate-agreement.ts",
+                "line": 45,
+                "start": 1908
+              },
+              "type": {
+                "k": "lit",
+                "value": "Eq"
+              },
+              "value": "Eq"
+            },
+            "span": {
+              "column": 7,
+              "end": 1912,
+              "file": "apps/predicate-agreement.ts",
+              "line": 45,
+              "start": 1899
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:c",
+                      "span": {
+                        "column": 12,
+                        "end": 1928,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 46,
+                        "start": 1927
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 12,
+                      "end": 1934,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 46,
+                      "start": 1927
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 24,
+                      "end": 1944,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 46,
+                      "start": 1939
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "eq",
+                "span": {
+                  "column": 12,
+                  "end": 1944,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 46,
+                  "start": 1927
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:c",
+                "span": {
+                  "column": 7,
+                  "end": 1956,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 48,
+                  "start": 1955
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1959,
+                "file": "apps/predicate-agreement.ts",
+                "line": 48,
+                "start": 1955
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 1969,
+                "file": "apps/predicate-agreement.ts",
+                "line": 48,
+                "start": 1964
+              },
+              "type": {
+                "k": "lit",
+                "value": "Neq"
+              },
+              "value": "Neq"
+            },
+            "span": {
+              "column": 7,
+              "end": 1969,
+              "file": "apps/predicate-agreement.ts",
+              "line": 48,
+              "start": 1955
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:c",
+                      "span": {
+                        "column": 12,
+                        "end": 1985,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 49,
+                        "start": 1984
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 12,
+                      "end": 1991,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 49,
+                      "start": 1984
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 24,
+                      "end": 2001,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 49,
+                      "start": 1996
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "ne",
+                "span": {
+                  "column": 12,
+                  "end": 2001,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 49,
+                  "start": 1984
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:c",
+                "span": {
+                  "column": 7,
+                  "end": 2013,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 51,
+                  "start": 2012
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2016,
+                "file": "apps/predicate-agreement.ts",
+                "line": 51,
+                "start": 2012
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumGteLt",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 2026,
+                "file": "apps/predicate-agreement.ts",
+                "line": 51,
+                "start": 2021
+              },
+              "type": {
+                "k": "lit",
+                "value": "Gte"
+              },
+              "value": "Gte"
+            },
+            "span": {
+              "column": 7,
+              "end": 2026,
+              "file": "apps/predicate-agreement.ts",
+              "line": 51,
+              "start": 2012
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 12,
+                      "end": 2046,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 52,
+                      "start": 2041
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:c",
+                      "span": {
+                        "column": 21,
+                        "end": 2051,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 52,
+                        "start": 2050
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 21,
+                      "end": 2057,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 52,
+                      "start": 2050
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "ge",
+                "span": {
+                  "column": 12,
+                  "end": 2057,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 52,
+                  "start": 2041
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 10,
+                  "end": 2076,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 54,
+                  "start": 2071
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "field",
+                "name": "bound",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:c",
+                  "span": {
+                    "column": 18,
+                    "end": 2080,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 54,
+                    "start": 2079
+                  },
+                  "type": {
+                    "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 18,
+                  "end": 2086,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 54,
+                  "start": 2079
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "lt",
+            "span": {
+              "column": 10,
+              "end": 2086,
+              "file": "apps/predicate-agreement.ts",
+              "line": 54,
+              "start": 2071
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#evalMatcher",
+      "name": "evalMatcher",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:c",
+          "name": "c",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 28,
+        "end": 2088,
+        "file": "apps/predicate-agreement.ts",
+        "line": 44,
+        "start": 1851
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 25,
+                  "end": 3632,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 117,
+                  "start": 3631
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 28,
+                  "end": 3639,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 117,
+                  "start": 3634
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#evalMatcher",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 3640,
+              "file": "apps/predicate-agreement.ts",
+              "line": 117,
+              "start": 3619
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 3648,
+                "file": "apps/predicate-agreement.ts",
+                "line": 118,
+                "start": 3647
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 3658,
+                "file": "apps/predicate-agreement.ts",
+                "line": 118,
+                "start": 3653
+              },
+              "type": {
+                "k": "lit",
+                "value": false
+              },
+              "value": false
+            },
+            "span": {
+              "column": 7,
+              "end": 3658,
+              "file": "apps/predicate-agreement.ts",
+              "line": 118,
+              "start": 3647
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3677,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 119,
+                  "start": 3673
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 3696,
+              "file": "apps/predicate-agreement.ts",
+              "line": 121,
+              "start": 3691
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#evalNegate",
+      "name": "evalNegate",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 27,
+        "end": 3698,
+        "file": "apps/predicate-agreement.ts",
+        "line": 116,
+        "start": 3565
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:self",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 17,
+                    "end": 4214,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 135,
+                    "start": 4207
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "AllOf"
+                  },
+                  "value": "AllOf"
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 16,
+              "end": 4215,
+              "file": "apps/predicate-agreement.ts",
+              "line": 135,
+              "start": 4206
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "self",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "id": "l:withLeft",
+          "init": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 24,
+                    "end": 4243,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 136,
+                    "start": 4239
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 48,
+                        "end": 4264,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 136,
+                        "start": 4263
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/predicate-agreement.ts#explainCompare",
+                  "k": "call",
+                  "span": {
+                    "column": 33,
+                    "end": 4265,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 136,
+                    "start": 4248
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 20,
+              "end": 4266,
+              "file": "apps/predicate-agreement.ts",
+              "line": 136,
+              "start": 4235
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "withLeft",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:withLeft",
+                  "span": {
+                    "column": 14,
+                    "end": 4288,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 137,
+                    "start": 4280
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:q",
+                      "span": {
+                        "column": 42,
+                        "end": 4309,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 137,
+                        "start": 4308
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/predicate-agreement.ts#explainCompare",
+                  "k": "call",
+                  "span": {
+                    "column": 27,
+                    "end": 4310,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 137,
+                    "start": 4293
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 4311,
+              "file": "apps/predicate-agreement.ts",
+              "line": 137,
+              "start": 4276
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#explainAll2",
+      "name": "explainAll2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 28,
+        "end": 4313,
+        "file": "apps/predicate-agreement.ts",
+        "line": 134,
+        "start": 4138
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:self",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 17,
+                    "end": 4418,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 141,
+                    "start": 4411
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "AnyOf"
+                  },
+                  "value": "AnyOf"
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 16,
+              "end": 4419,
+              "file": "apps/predicate-agreement.ts",
+              "line": 141,
+              "start": 4410
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "self",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "id": "l:withLeft",
+          "init": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 24,
+                    "end": 4447,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 142,
+                    "start": 4443
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 48,
+                        "end": 4468,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 142,
+                        "start": 4467
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/predicate-agreement.ts#explainCompare",
+                  "k": "call",
+                  "span": {
+                    "column": 33,
+                    "end": 4469,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 142,
+                    "start": 4452
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 20,
+              "end": 4470,
+              "file": "apps/predicate-agreement.ts",
+              "line": 142,
+              "start": 4439
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "withLeft",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:withLeft",
+                  "span": {
+                    "column": 14,
+                    "end": 4492,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 143,
+                    "start": 4484
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:q",
+                      "span": {
+                        "column": 42,
+                        "end": 4513,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 143,
+                        "start": 4512
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/predicate-agreement.ts#explainCompare",
+                  "k": "call",
+                  "span": {
+                    "column": 27,
+                    "end": 4514,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 143,
+                    "start": 4497
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 4515,
+              "file": "apps/predicate-agreement.ts",
+              "line": 143,
+              "start": 4480
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#explainAny2",
+      "name": "explainAny2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 28,
+        "end": 4517,
+        "file": "apps/predicate-agreement.ts",
+        "line": 140,
+        "start": 4342
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "strConcat",
+                  "parts": [
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 3,
+                        "end": 4107,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 131,
+                        "start": 4079
+                      },
+                      "type": {
+                        "k": "str"
+                      },
+                      "value": "Compare "
+                    },
+                    {
+                      "k": "field",
+                      "name": "op",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:c",
+                        "span": {
+                          "column": 14,
+                          "end": 4091,
+                          "file": "apps/predicate-agreement.ts",
+                          "line": 131,
+                          "start": 4090
+                        },
+                        "type": {
+                          "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 14,
+                        "end": 4094,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 131,
+                        "start": 4090
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+                        "k": "ref"
+                      }
+                    },
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 3,
+                        "end": 4107,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 131,
+                        "start": 4079
+                      },
+                      "type": {
+                        "k": "str"
+                      },
+                      "value": " "
+                    },
+                    {
+                      "k": "field",
+                      "name": "bound",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:c",
+                        "span": {
+                          "column": 22,
+                          "end": 4099,
+                          "file": "apps/predicate-agreement.ts",
+                          "line": 131,
+                          "start": 4098
+                        },
+                        "type": {
+                          "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 22,
+                        "end": 4105,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 131,
+                        "start": 4098
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 3,
+                    "end": 4107,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 131,
+                    "start": 4079
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 70,
+              "end": 4109,
+              "file": "apps/predicate-agreement.ts",
+              "line": 130,
+              "start": 4075
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#explainCompare",
+      "name": "explainCompare",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:c",
+          "name": "c",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 31,
+        "end": 4109,
+        "file": "apps/predicate-agreement.ts",
+        "line": 130,
+        "start": 4036
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:self",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 17,
+                    "end": 4613,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 147,
+                    "start": 4605
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Negate"
+                  },
+                  "value": "Negate"
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 16,
+              "end": 4614,
+              "file": "apps/predicate-agreement.ts",
+              "line": 147,
+              "start": 4604
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "self",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 14,
+                    "end": 4632,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 148,
+                    "start": 4628
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 38,
+                        "end": 4653,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 148,
+                        "start": 4652
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/predicate-agreement.ts#explainCompare",
+                  "k": "call",
+                  "span": {
+                    "column": 23,
+                    "end": 4654,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 148,
+                    "start": 4637
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 4655,
+              "file": "apps/predicate-agreement.ts",
+              "line": 148,
+              "start": 4624
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#explainNegate",
+      "name": "explainNegate",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 30,
+        "end": 4657,
+        "file": "apps/predicate-agreement.ts",
+        "line": 146,
+        "start": 4548
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 23,
+                  "end": 2611,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 73,
+                  "start": 2610
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 26,
+                  "end": 2618,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 73,
+                  "start": 2613
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#runFilter",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 2619,
+              "file": "apps/predicate-agreement.ts",
+              "line": 73,
+              "start": 2600
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:b",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:q",
+                "span": {
+                  "column": 23,
+                  "end": 2643,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 74,
+                  "start": 2642
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 26,
+                  "end": 2650,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 74,
+                  "start": 2645
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#runFilter",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 2651,
+              "file": "apps/predicate-agreement.ts",
+              "line": 74,
+              "start": 2632
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "b",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 2659,
+                "file": "apps/predicate-agreement.ts",
+                "line": 75,
+                "start": 2658
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 2669,
+                "file": "apps/predicate-agreement.ts",
+                "line": 75,
+                "start": 2664
+              },
+              "type": {
+                "k": "lit",
+                "value": false
+              },
+              "value": false
+            },
+            "span": {
+              "column": 7,
+              "end": 2669,
+              "file": "apps/predicate-agreement.ts",
+              "line": 75,
+              "start": 2658
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2689,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 76,
+                  "start": 2684
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:b",
+            "span": {
+              "column": 10,
+              "end": 2704,
+              "file": "apps/predicate-agreement.ts",
+              "line": 78,
+              "start": 2703
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#runAll2",
+      "name": "runAll2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 2706,
+        "file": "apps/predicate-agreement.ts",
+        "line": 72,
+        "start": 2530
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 23,
+                  "end": 3072,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 92,
+                  "start": 3071
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 26,
+                  "end": 3079,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 92,
+                  "start": 3074
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#runFilter",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 3080,
+              "file": "apps/predicate-agreement.ts",
+              "line": 92,
+              "start": 3061
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 3088,
+                "file": "apps/predicate-agreement.ts",
+                "line": 93,
+                "start": 3087
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 3097,
+                "file": "apps/predicate-agreement.ts",
+                "line": 93,
+                "start": 3093
+              },
+              "type": {
+                "k": "lit",
+                "value": true
+              },
+              "value": true
+            },
+            "span": {
+              "column": 7,
+              "end": 3097,
+              "file": "apps/predicate-agreement.ts",
+              "line": 93,
+              "start": 3087
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3116,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 94,
+                  "start": 3112
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:q",
+                "span": {
+                  "column": 20,
+                  "end": 3141,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 96,
+                  "start": 3140
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 23,
+                  "end": 3148,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 96,
+                  "start": 3143
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#runFilter",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 3149,
+              "file": "apps/predicate-agreement.ts",
+              "line": 96,
+              "start": 3130
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#runAny2",
+      "name": "runAny2",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:q",
+          "name": "q",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 3151,
+        "file": "apps/predicate-agreement.ts",
+        "line": 91,
+        "start": 2991
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 7,
+                  "end": 2238,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 59,
+                  "start": 2237
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2241,
+                "file": "apps/predicate-agreement.ts",
+                "line": 59,
+                "start": 2237
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 2250,
+                "file": "apps/predicate-agreement.ts",
+                "line": 59,
+                "start": 2246
+              },
+              "type": {
+                "k": "lit",
+                "value": "Eq"
+              },
+              "value": "Eq"
+            },
+            "span": {
+              "column": 7,
+              "end": 2250,
+              "file": "apps/predicate-agreement.ts",
+              "line": 59,
+              "start": 2237
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "value",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 12,
+                        "end": 2266,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 60,
+                        "start": 2265
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 12,
+                      "end": 2272,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 60,
+                      "start": 2265
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 24,
+                      "end": 2282,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 60,
+                      "start": 2277
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "eq",
+                "span": {
+                  "column": 12,
+                  "end": 2282,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 60,
+                  "start": 2265
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 7,
+                  "end": 2294,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 62,
+                  "start": 2293
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2297,
+                "file": "apps/predicate-agreement.ts",
+                "line": 62,
+                "start": 2293
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 2307,
+                "file": "apps/predicate-agreement.ts",
+                "line": 62,
+                "start": 2302
+              },
+              "type": {
+                "k": "lit",
+                "value": "Neq"
+              },
+              "value": "Neq"
+            },
+            "span": {
+              "column": 7,
+              "end": 2307,
+              "file": "apps/predicate-agreement.ts",
+              "line": 62,
+              "start": 2293
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "value",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 12,
+                        "end": 2323,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 63,
+                        "start": 2322
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 12,
+                      "end": 2329,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 63,
+                      "start": 2322
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 24,
+                      "end": 2339,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 63,
+                      "start": 2334
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "ne",
+                "span": {
+                  "column": 12,
+                  "end": 2339,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 63,
+                  "start": 2322
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "op",
+              "obj": {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 7,
+                  "end": 2351,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 65,
+                  "start": 2350
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2354,
+                "file": "apps/predicate-agreement.ts",
+                "line": 65,
+                "start": 2350
+              },
+              "type": {
+                "decl": "t:apps/predicate-agreement.ts#EnumGteLt",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 2364,
+                "file": "apps/predicate-agreement.ts",
+                "line": 65,
+                "start": 2359
+              },
+              "type": {
+                "k": "lit",
+                "value": "Gte"
+              },
+              "value": "Gte"
+            },
+            "span": {
+              "column": 7,
+              "end": 2364,
+              "file": "apps/predicate-agreement.ts",
+              "line": 65,
+              "start": 2350
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 12,
+                      "end": 2384,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 66,
+                      "start": 2379
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "value",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 21,
+                        "end": 2389,
+                        "file": "apps/predicate-agreement.ts",
+                        "line": 66,
+                        "start": 2388
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 21,
+                      "end": 2395,
+                      "file": "apps/predicate-agreement.ts",
+                      "line": 66,
+                      "start": 2388
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "ge",
+                "span": {
+                  "column": 12,
+                  "end": 2395,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 66,
+                  "start": 2379
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 10,
+                  "end": 2414,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 68,
+                  "start": 2409
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "field",
+                "name": "value",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:p",
+                  "span": {
+                    "column": 18,
+                    "end": 2418,
+                    "file": "apps/predicate-agreement.ts",
+                    "line": 68,
+                    "start": 2417
+                  },
+                  "type": {
+                    "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 18,
+                  "end": 2424,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 68,
+                  "start": 2417
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "lt",
+            "span": {
+              "column": 10,
+              "end": 2424,
+              "file": "apps/predicate-agreement.ts",
+              "line": 68,
+              "start": 2409
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#runFilter",
+      "name": "runFilter",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 26,
+        "end": 2426,
+        "file": "apps/predicate-agreement.ts",
+        "line": 58,
+        "start": 2187
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:a",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:p",
+                "span": {
+                  "column": 23,
+                  "end": 3471,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 109,
+                  "start": 3470
+                },
+                "type": {
+                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 26,
+                  "end": 3478,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 109,
+                  "start": 3473
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/predicate-agreement.ts#runFilter",
+            "k": "call",
+            "span": {
+              "column": 13,
+              "end": 3479,
+              "file": "apps/predicate-agreement.ts",
+              "line": 109,
+              "start": 3460
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "a",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:a",
+              "span": {
+                "column": 7,
+                "end": 3487,
+                "file": "apps/predicate-agreement.ts",
+                "line": 110,
+                "start": 3486
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 13,
+                "end": 3497,
+                "file": "apps/predicate-agreement.ts",
+                "line": 110,
+                "start": 3492
+              },
+              "type": {
+                "k": "lit",
+                "value": false
+              },
+              "value": false
+            },
+            "span": {
+              "column": 7,
+              "end": 3497,
+              "file": "apps/predicate-agreement.ts",
+              "line": 110,
+              "start": 3486
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3516,
+                  "file": "apps/predicate-agreement.ts",
+                  "line": 111,
+                  "start": 3512
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 3535,
+              "file": "apps/predicate-agreement.ts",
+              "line": 113,
+              "start": 3530
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-agreement.ts#runNegate",
+      "name": "runNegate",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 26,
+        "end": 3537,
+        "file": "apps/predicate-agreement.ts",
+        "line": 108,
+        "start": 3404
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/predicate-agreement.ts",
+  "types": [
+    {
+      "id": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+      "k": "enum",
+      "members": [
+        "Eq",
+        "Gte",
+        "Lt",
+        "Neq"
+      ],
+      "name": "EnumEqGteLtNeq"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/predicate-agreement.ts#RecordBoundOp",
+      "k": "record",
+      "name": "RecordBoundOp"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/predicate-agreement.ts#RecordOpValue",
+      "k": "record",
+      "name": "RecordOpValue"
+    },
+    {
+      "id": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
+      "k": "enum",
+      "members": [
+        "Gte",
+        "Lt",
+        "Neq"
+      ],
+      "name": "EnumGteLtNeq"
+    },
+    {
+      "id": "t:apps/predicate-agreement.ts#EnumGteLt",
+      "k": "enum",
+      "members": [
+        "Gte",
+        "Lt"
+      ],
+      "name": "EnumGteLt"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/predicate-agreement.ts#Compare",
+      "k": "record",
+      "name": "Compare"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/predicate-agreement.ts#RowFilter",
+      "k": "record",
+      "name": "RowFilter"
+    }
+  ]
+}
+

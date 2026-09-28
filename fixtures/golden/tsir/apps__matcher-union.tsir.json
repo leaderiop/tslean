@@ -1,0 +1,49 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/matcher-union.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Exists"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#Record_tag",
+      "k": "record",
+      "name": "Record_tag"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Lt"
+          }
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#Record_tagValue",
+      "k": "record",
+      "name": "Record_tagValue"
+    }
+  ]
+}
+

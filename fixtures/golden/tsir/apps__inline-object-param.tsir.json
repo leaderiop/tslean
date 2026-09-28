@@ -1,0 +1,231 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "id",
+            "obj": {
+              "k": "var",
+              "ref": "l:config",
+              "span": {
+                "column": 96,
+                "end": 1444,
+                "file": "apps/inline-object-param.ts",
+                "line": 26,
+                "start": 1438
+              },
+              "type": {
+                "decl": "t:apps/inline-object-param.ts#RecordCountId",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 96,
+              "end": 1447,
+              "file": "apps/inline-object-param.ts",
+              "line": 26,
+              "start": 1438
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/inline-object-param.ts#makeStamp",
+      "name": "makeStamp",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:config",
+          "name": "config",
+          "type": {
+            "decl": "t:apps/inline-object-param.ts#RecordCountId",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 26,
+        "end": 1447,
+        "file": "apps/inline-object-param.ts",
+        "line": 26,
+        "start": 1368
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "field",
+              "name": "label",
+              "obj": {
+                "k": "var",
+                "ref": "l:options",
+                "span": {
+                  "column": 77,
+                  "end": 1532,
+                  "file": "apps/inline-object-param.ts",
+                  "line": 28,
+                  "start": 1525
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "decl": "t:apps/inline-object-param.ts#RecordLabel",
+                    "k": "ref"
+                  }
+                }
+              },
+              "optionalChain": true,
+              "span": {
+                "column": 77,
+                "end": 1539,
+                "file": "apps/inline-object-param.ts",
+                "line": 28,
+                "start": 1525
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "str"
+                }
+              }
+            },
+            "op": "nullish",
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 95,
+                "end": 1554,
+                "file": "apps/inline-object-param.ts",
+                "line": 28,
+                "start": 1543
+              },
+              "type": {
+                "k": "lit",
+                "value": "unlabeled"
+              },
+              "value": "unlabeled"
+            },
+            "span": {
+              "column": 77,
+              "end": 1554,
+              "file": "apps/inline-object-param.ts",
+              "line": 28,
+              "start": 1525
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/inline-object-param.ts#stampLabel",
+      "name": "stampLabel",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:options",
+          "name": "options",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/inline-object-param.ts#RecordLabel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 27,
+        "end": 1554,
+        "file": "apps/inline-object-param.ts",
+        "line": 28,
+        "start": 1475
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/inline-object-param.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "count",
+          "optional": true,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/inline-object-param.ts#RecordCountId",
+      "k": "record",
+      "name": "RecordCountId"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/inline-object-param.ts#RecordLabel",
+      "k": "record",
+      "name": "RecordLabel"
+    }
+  ]
+}
+

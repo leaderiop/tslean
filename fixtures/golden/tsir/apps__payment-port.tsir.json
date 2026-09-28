@@ -1,0 +1,435 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:hit",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "paymentId",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 42,
+                        "end": 1607,
+                        "file": "apps/payment-port.ts",
+                        "line": 50,
+                        "start": 1606
+                      },
+                      "type": {
+                        "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 42,
+                      "end": 1617,
+                      "file": "apps/payment-port.ts",
+                      "line": 50,
+                      "start": 1606
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "var",
+                    "ref": "l:paymentId",
+                    "span": {
+                      "column": 58,
+                      "end": 1631,
+                      "file": "apps/payment-port.ts",
+                      "line": 50,
+                      "start": 1622
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 42,
+                    "end": 1631,
+                    "file": "apps/payment-port.ts",
+                    "line": 50,
+                    "start": 1606
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:paymentId"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:p",
+                    "name": "p",
+                    "type": {
+                      "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 35,
+                  "end": 1631,
+                  "file": "apps/payment-port.ts",
+                  "line": 50,
+                  "start": 1599
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.find",
+            "receiver": {
+              "k": "field",
+              "name": "payments",
+              "obj": {
+                "k": "var",
+                "ref": "l:state",
+                "span": {
+                  "column": 15,
+                  "end": 1584,
+                  "file": "apps/payment-port.ts",
+                  "line": 50,
+                  "start": 1579
+                },
+                "type": {
+                  "decl": "t:apps/payment-port.ts#RecordChargesPayments",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 15,
+                "end": 1593,
+                "file": "apps/payment-port.ts",
+                "line": 50,
+                "start": 1579
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 15,
+              "end": 1632,
+              "file": "apps/payment-port.ts",
+              "line": 50,
+              "start": 1579
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                "k": "ref"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "hit",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 7,
+                "end": 1642,
+                "file": "apps/payment-port.ts",
+                "line": 51,
+                "start": 1639
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 15,
+                "end": 1656,
+                "file": "apps/payment-port.ts",
+                "line": 51,
+                "start": 1647
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1656,
+              "file": "apps/payment-port.ts",
+              "line": 51,
+              "start": 1639
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 12,
+                  "end": 1680,
+                  "file": "apps/payment-port.ts",
+                  "line": 52,
+                  "start": 1671
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "receipt",
+            "obj": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 10,
+                "end": 1697,
+                "file": "apps/payment-port.ts",
+                "line": 54,
+                "start": 1694
+              },
+              "type": {
+                "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 10,
+              "end": 1705,
+              "file": "apps/payment-port.ts",
+              "line": 54,
+              "start": 1694
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/payment-port.ts#findReceipt",
+      "name": "findReceipt",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:state",
+          "name": "state",
+          "type": {
+            "decl": "t:apps/payment-port.ts#RecordChargesPayments",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:paymentId",
+          "name": "paymentId",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "str"
+        }
+      },
+      "span": {
+        "column": 28,
+        "end": 1707,
+        "file": "apps/payment-port.ts",
+        "line": 49,
+        "start": 1499
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/payment-port.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "paymentId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+      "k": "record",
+      "name": "RecordPaymentIdReceipt"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "charges",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "name": "payments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#RecordChargesPayments",
+      "k": "record",
+      "name": "RecordChargesPayments"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "state",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-port.ts#RecordChargesPayments",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#Record_tagChargesIssuedReceiptState",
+      "k": "record",
+      "name": "Record_tagChargesIssuedReceiptState"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "authCode",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#RecordAuthCode",
+      "k": "record",
+      "name": "RecordAuthCode"
+    }
+  ]
+}
+

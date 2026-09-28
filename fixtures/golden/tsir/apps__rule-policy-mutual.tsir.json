@@ -1,0 +1,58 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/rule-policy-mutual.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "HasRole"
+          }
+        },
+        {
+          "name": "role",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#Record_tagRole",
+      "k": "record",
+      "name": "Record_tagRole"
+    },
+    {
+      "id": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+      "k": "enum",
+      "members": [
+        "Deny",
+        "Permit"
+      ],
+      "name": "EnumDenyPermit"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "effect",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#Rule",
+      "k": "record",
+      "name": "Rule"
+    }
+  ]
+}
+

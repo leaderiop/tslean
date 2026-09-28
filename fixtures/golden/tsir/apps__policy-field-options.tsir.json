@@ -1,0 +1,209 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "base": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "fields",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:options",
+                    "span": {
+                      "column": 16,
+                      "end": 1585,
+                      "file": "apps/policy-field-options.ts",
+                      "line": 37,
+                      "start": 1578
+                    },
+                    "type": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "decl": "t:apps/policy-field-options.ts#RecordFields",
+                        "k": "ref"
+                      }
+                    }
+                  },
+                  "optionalChain": true,
+                  "span": {
+                    "column": 16,
+                    "end": 1593,
+                    "file": "apps/policy-field-options.ts",
+                    "line": 37,
+                    "start": 1578
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  }
+                }
+              ],
+              "callee": "v:apps/void-and-return-record.ts#fieldsKey",
+              "k": "call",
+              "span": {
+                "column": 6,
+                "end": 1594,
+                "file": "apps/policy-field-options.ts",
+                "line": 37,
+                "start": 1568
+              },
+              "type": {
+                "decl": "t:apps/policy-field-options.ts#RecordFields",
+                "k": "ref"
+              }
+            },
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 9,
+                    "end": 1553,
+                    "file": "apps/policy-field-options.ts",
+                    "line": 35,
+                    "start": 1544
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "HasRole"
+                  },
+                  "value": "HasRole"
+                }
+              }
+            ],
+            "k": "spreadUpdate",
+            "span": {
+              "column": 90,
+              "end": 1597,
+              "file": "apps/policy-field-options.ts",
+              "line": 34,
+              "start": 1534
+            },
+            "type": {
+              "decl": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/policy-field-options.ts#hasRole",
+      "name": "hasRole",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:role",
+          "name": "role",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:options",
+          "name": "options",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/policy-field-options.ts#RecordFields",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
+        "k": "ref"
+      },
+      "span": {
+        "column": 24,
+        "end": 1598,
+        "file": "apps/policy-field-options.ts",
+        "line": 34,
+        "start": 1468
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/policy-field-options.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-field-options.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "role",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
+      "k": "record",
+      "name": "Record_tagFieldsRole"
+    }
+  ]
+}
+

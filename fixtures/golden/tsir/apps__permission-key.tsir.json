@@ -1,0 +1,163 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "field",
+                "name": "resource",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:p",
+                  "span": {
+                    "column": 60,
+                    "end": 975,
+                    "file": "apps/permission-key.ts",
+                    "line": 22,
+                    "start": 974
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-key.ts#RecordActionResource",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 60,
+                  "end": 984,
+                  "file": "apps/permission-key.ts",
+                  "line": 22,
+                  "start": 974
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 57,
+                  "end": 998,
+                  "file": "apps/permission-key.ts",
+                  "line": 22,
+                  "start": 971
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": ":"
+              },
+              {
+                "k": "field",
+                "name": "action",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:p",
+                  "span": {
+                    "column": 74,
+                    "end": 989,
+                    "file": "apps/permission-key.ts",
+                    "line": 22,
+                    "start": 988
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-key.ts#RecordActionResource",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 74,
+                  "end": 996,
+                  "file": "apps/permission-key.ts",
+                  "line": 22,
+                  "start": 988
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 57,
+              "end": 998,
+              "file": "apps/permission-key.ts",
+              "line": 22,
+              "start": 971
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/permission-key.ts#permissionKey",
+      "name": "permissionKey",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/permission-key.ts#RecordActionResource",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 30,
+        "end": 998,
+        "file": "apps/permission-key.ts",
+        "line": 22,
+        "start": 944
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/permission-key.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "resource",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "action",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/permission-key.ts#RecordActionResource",
+      "k": "record",
+      "name": "RecordActionResource"
+    }
+  ]
+}
+

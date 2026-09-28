@@ -1,0 +1,58 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-5",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 48,
+        "end": 3068,
+        "file": "apps/json-depth-guard.ts",
+        "line": 49,
+        "start": 3067
+      }
+    },
+    {
+      "id": "a:trust-6",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 74,
+        "end": 3094,
+        "file": "apps/json-depth-guard.ts",
+        "line": 49,
+        "start": 3093
+      }
+    },
+    {
+      "id": "a:trust-7",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 39,
+        "end": 3235,
+        "file": "apps/json-depth-guard.ts",
+        "line": 51,
+        "start": 3234
+      }
+    },
+    {
+      "id": "a:trust-8",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 65,
+        "end": 3261,
+        "file": "apps/json-depth-guard.ts",
+        "line": 51,
+        "start": 3260
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/json-depth-guard.ts",
+  "types": []
+}
+

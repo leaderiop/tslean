@@ -1,0 +1,14 @@
+import { spawnSync } from "node:child_process"
+
+export const title = "corpus TSIR goldens are byte-identical (TSL-C1/TSL-S6)"
+
+export function run() {
+  // --experimental-strip-types: the generator imports the front end's .ts API.
+  const result = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", "scripts/gen-tsir-goldens.mjs", "--check"],
+    { stdio: "inherit" },
+  )
+  if (result.error !== undefined) throw result.error
+  return result.status ?? 1
+}

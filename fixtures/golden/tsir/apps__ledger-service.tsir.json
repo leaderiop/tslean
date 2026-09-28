@@ -1,0 +1,1097 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-9",
+      "k": "numberInput",
+      "note": "applyCredit: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 28,
+        "end": 1639,
+        "file": "apps/ledger-service.ts",
+        "line": 40,
+        "start": 1313
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+          "k": "ref"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+          "k": "ref"
+        }
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.map",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.map"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:hit",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "account",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 36,
+                        "end": 1418,
+                        "file": "apps/ledger-service.ts",
+                        "line": 41,
+                        "start": 1417
+                      },
+                      "type": {
+                        "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 36,
+                      "end": 1426,
+                      "file": "apps/ledger-service.ts",
+                      "line": 41,
+                      "start": 1417
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "var",
+                    "ref": "l:account",
+                    "span": {
+                      "column": 50,
+                      "end": 1438,
+                      "file": "apps/ledger-service.ts",
+                      "line": 41,
+                      "start": 1431
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 36,
+                    "end": 1438,
+                    "file": "apps/ledger-service.ts",
+                    "line": 41,
+                    "start": 1417
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:account"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:a",
+                    "name": "a",
+                    "type": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 29,
+                  "end": 1438,
+                  "file": "apps/ledger-service.ts",
+                  "line": 41,
+                  "start": 1410
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
+            "span": {
+              "column": 15,
+              "end": 1439,
+              "file": "apps/ledger-service.ts",
+              "line": 41,
+              "start": 1396
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                "k": "ref"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "hit",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 7,
+                "end": 1449,
+                "file": "apps/ledger-service.ts",
+                "line": 42,
+                "start": 1446
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 15,
+                "end": 1463,
+                "file": "apps/ledger-service.ts",
+                "line": 42,
+                "start": 1454
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1463,
+              "file": "apps/ledger-service.ts",
+              "line": 42,
+              "start": 1446
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "items": [
+                  {
+                    "k": "spread",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:accounts",
+                      "span": {
+                        "column": 16,
+                        "end": 1490,
+                        "file": "apps/ledger-service.ts",
+                        "line": 43,
+                        "start": 1482
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "fields": [
+                        {
+                          "name": "balance",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:amount",
+                            "span": {
+                              "column": 46,
+                              "end": 1518,
+                              "file": "apps/ledger-service.ts",
+                              "line": 43,
+                              "start": 1512
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 26,
+                        "end": 1520,
+                        "file": "apps/ledger-service.ts",
+                        "line": 43,
+                        "start": 1492
+                      },
+                      "type": {
+                        "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                        "k": "ref"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 12,
+                  "end": 1521,
+                  "file": "apps/ledger-service.ts",
+                  "line": 43,
+                  "start": 1478
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": {
+                  "else": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 109,
+                      "end": 1635,
+                      "file": "apps/ledger-service.ts",
+                      "line": 45,
+                      "start": 1634
+                    },
+                    "type": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  },
+                  "k": "cond",
+                  "span": {
+                    "column": 31,
+                    "end": 1635,
+                    "file": "apps/ledger-service.ts",
+                    "line": 45,
+                    "start": 1556
+                  },
+                  "test": {
+                    "k": "eq",
+                    "l": {
+                      "k": "field",
+                      "name": "account",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 31,
+                          "end": 1557,
+                          "file": "apps/ledger-service.ts",
+                          "line": 45,
+                          "start": 1556
+                        },
+                        "type": {
+                          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 31,
+                        "end": 1565,
+                        "file": "apps/ledger-service.ts",
+                        "line": 45,
+                        "start": 1556
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "negate": false,
+                    "r": {
+                      "k": "var",
+                      "ref": "l:account",
+                      "span": {
+                        "column": 45,
+                        "end": 1577,
+                        "file": "apps/ledger-service.ts",
+                        "line": 45,
+                        "start": 1570
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "span": {
+                      "column": 31,
+                      "end": 1577,
+                      "file": "apps/ledger-service.ts",
+                      "line": 45,
+                      "start": 1556
+                    },
+                    "strict": true,
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "then": {
+                    "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                    "fields": [
+                      {
+                        "name": "account",
+                        "value": {
+                          "k": "field",
+                          "name": "account",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:a",
+                            "span": {
+                              "column": 66,
+                              "end": 1592,
+                              "file": "apps/ledger-service.ts",
+                              "line": 45,
+                              "start": 1591
+                            },
+                            "type": {
+                              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 66,
+                            "end": 1600,
+                            "file": "apps/ledger-service.ts",
+                            "line": 45,
+                            "start": 1591
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      {
+                        "name": "balance",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "field",
+                              "name": "balance",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:a",
+                                "span": {
+                                  "column": 86,
+                                  "end": 1612,
+                                  "file": "apps/ledger-service.ts",
+                                  "line": 45,
+                                  "start": 1611
+                                },
+                                "type": {
+                                  "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 86,
+                                "end": 1620,
+                                "file": "apps/ledger-service.ts",
+                                "line": 45,
+                                "start": 1611
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:amount",
+                              "span": {
+                                "column": 98,
+                                "end": 1629,
+                                "file": "apps/ledger-service.ts",
+                                "line": 45,
+                                "start": 1623
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            }
+                          ],
+                          "k": "num",
+                          "op": "add",
+                          "span": {
+                            "column": 86,
+                            "end": 1629,
+                            "file": "apps/ledger-service.ts",
+                            "line": 45,
+                            "start": 1611
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "object",
+                    "span": {
+                      "column": 55,
+                      "end": 1631,
+                      "file": "apps/ledger-service.ts",
+                      "line": 45,
+                      "start": 1580
+                    },
+                    "type": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  },
+                  "type": {
+                    "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                    "k": "ref"
+                  }
+                },
+                "captures": [
+                  "l:account",
+                  "l:amount"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:a",
+                    "name": "a",
+                    "type": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 23,
+                  "end": 1636,
+                  "file": "apps/ledger-service.ts",
+                  "line": 45,
+                  "start": 1548
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                    "k": "ref"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.map",
+            "k": "extCall",
+            "span": {
+              "column": 10,
+              "end": 1637,
+              "file": "apps/ledger-service.ts",
+              "line": 45,
+              "start": 1535
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/ledger-service.ts#applyCredit",
+      "name": "applyCredit",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:accounts",
+          "name": "accounts",
+          "type": {
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:account",
+          "name": "account",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:amount",
+          "name": "amount",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 28,
+        "end": 1639,
+        "file": "apps/ledger-service.ts",
+        "line": 40,
+        "start": 1313
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:hit",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "account",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 36,
+                        "end": 1188,
+                        "file": "apps/ledger-service.ts",
+                        "line": 33,
+                        "start": 1187
+                      },
+                      "type": {
+                        "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 36,
+                      "end": 1196,
+                      "file": "apps/ledger-service.ts",
+                      "line": 33,
+                      "start": 1187
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "var",
+                    "ref": "l:account",
+                    "span": {
+                      "column": 50,
+                      "end": 1208,
+                      "file": "apps/ledger-service.ts",
+                      "line": 33,
+                      "start": 1201
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 36,
+                    "end": 1208,
+                    "file": "apps/ledger-service.ts",
+                    "line": 33,
+                    "start": 1187
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:account"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:a",
+                    "name": "a",
+                    "type": {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 29,
+                  "end": 1208,
+                  "file": "apps/ledger-service.ts",
+                  "line": 33,
+                  "start": 1180
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
+            "span": {
+              "column": 15,
+              "end": 1209,
+              "file": "apps/ledger-service.ts",
+              "line": 33,
+              "start": 1166
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                "k": "ref"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "hit",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 7,
+                "end": 1219,
+                "file": "apps/ledger-service.ts",
+                "line": 34,
+                "start": 1216
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 15,
+                "end": 1233,
+                "file": "apps/ledger-service.ts",
+                "line": 34,
+                "start": 1224
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1233,
+              "file": "apps/ledger-service.ts",
+              "line": 34,
+              "start": 1216
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 12,
+                  "end": 1257,
+                  "file": "apps/ledger-service.ts",
+                  "line": 35,
+                  "start": 1248
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "balance",
+            "obj": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 10,
+                "end": 1274,
+                "file": "apps/ledger-service.ts",
+                "line": 37,
+                "start": 1271
+              },
+              "type": {
+                "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 10,
+              "end": 1282,
+              "file": "apps/ledger-service.ts",
+              "line": 37,
+              "start": 1271
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/ledger-service.ts#lookupBalance",
+      "name": "lookupBalance",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:accounts",
+          "name": "accounts",
+          "type": {
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:account",
+          "name": "account",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "num"
+        }
+      },
+      "span": {
+        "column": 30,
+        "end": 1284,
+        "file": "apps/ledger-service.ts",
+        "line": 32,
+        "start": 1089
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    }
+  ],
+  "path": "apps/ledger-service.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "account",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "balance",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/ledger-service.ts#RecordAccountBalance",
+      "k": "record",
+      "name": "RecordAccountBalance"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Transferred"
+          }
+        },
+        {
+          "name": "accounts",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "error",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/ledger-service.ts#Record_tagAccountsError",
+      "k": "record",
+      "name": "Record_tagAccountsError"
+    },
+    {
+      "id": "t:apps/ledger-service.ts#EnumInsufficientFundsInvalidAmount",
+      "k": "enum",
+      "members": [
+        "InsufficientFunds",
+        "InvalidAmount"
+      ],
+      "name": "EnumInsufficientFundsInvalidAmount"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "account",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "balance",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/ledger-service.ts#Account",
+      "k": "record",
+      "name": "Account"
+    },
+    {
+      "id": "t:apps/ledger-service.ts#EnumFailedTransferred",
+      "k": "enum",
+      "members": [
+        "Failed",
+        "Transferred"
+      ],
+      "name": "EnumFailedTransferred"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/ledger-service.ts#EnumFailedTransferred",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "accounts",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#Account",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "error",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/ledger-service.ts#TransferOutcome",
+      "k": "record",
+      "name": "TransferOutcome"
+    }
+  ]
+}
+

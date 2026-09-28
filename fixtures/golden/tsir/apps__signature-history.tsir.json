@@ -1,0 +1,65 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/signature-history.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "resourceId",
+          "optional": true,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "meaning",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/signature-history.ts#RecordMeaningResourceIdSubjectId",
+      "k": "record",
+      "name": "RecordMeaningResourceIdSubjectId"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "resourceId",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/signature-history.ts#RecordResourceIdSubjectId",
+      "k": "record",
+      "name": "RecordResourceIdSubjectId"
+    }
+  ]
+}
+

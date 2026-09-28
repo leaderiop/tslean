@@ -1,0 +1,694 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-10",
+      "k": "numberInput",
+      "note": "clampDepth: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 1849,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 34,
+        "start": 1789
+      }
+    },
+    {
+      "id": "a:trust-11",
+      "k": "numberInput",
+      "note": "isBoundedValue: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 31,
+        "end": 1761,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 31,
+        "start": 1650
+      }
+    },
+    {
+      "id": "a:trust-12",
+      "k": "numberInput",
+      "note": "isInvalidPermits: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 33,
+        "end": 2416,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 43,
+        "start": 2343
+      }
+    },
+    {
+      "id": "a:trust-13",
+      "k": "numberInput",
+      "note": "isValidPermits: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 31,
+        "end": 1618,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 29,
+        "start": 1548
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/NumberConstructor#isInteger",
+      "origin": {
+        "k": "lib",
+        "name": "es/NumberConstructor#isInteger"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/NumberConstructor#isFinite",
+      "origin": {
+        "k": "lib",
+        "name": "es/NumberConstructor#isFinite"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/NumberConstructor#isNaN",
+      "origin": {
+        "k": "lib",
+        "name": "es/NumberConstructor#isNaN"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/NumberConstructor#isInteger",
+      "origin": {
+        "k": "lib",
+        "name": "es/NumberConstructor#isInteger"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "var",
+              "ref": "l:depth",
+              "span": {
+                "column": 81,
+                "end": 1848,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 34,
+                "start": 1843
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 55,
+              "end": 1848,
+              "file": "apps/number-guard-erasure.ts",
+              "line": 34,
+              "start": 1817
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:depth",
+                  "span": {
+                    "column": 68,
+                    "end": 1835,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 34,
+                    "start": 1830
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "ext": "x:es/NumberConstructor#isNaN",
+              "k": "extCall",
+              "span": {
+                "column": 55,
+                "end": 1836,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 34,
+                "start": 1817
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "lit",
+              "span": {
+                "column": 77,
+                "end": 1840,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 34,
+                "start": 1839
+              },
+              "type": {
+                "k": "lit",
+                "value": 0
+              },
+              "value": 0
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/number-guard-erasure.ts#clampDepth",
+      "name": "clampDepth",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:depth",
+          "name": "depth",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 27,
+        "end": 1849,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 34,
+        "start": 1789
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:value",
+                    "span": {
+                      "column": 19,
+                      "end": 1716,
+                      "file": "apps/number-guard-erasure.ts",
+                      "line": 32,
+                      "start": 1711
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "ext": "x:es/NumberConstructor#isFinite",
+                "k": "extCall",
+                "span": {
+                  "column": 3,
+                  "end": 1717,
+                  "file": "apps/number-guard-erasure.ts",
+                  "line": 32,
+                  "start": 1695
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:bound",
+                    "span": {
+                      "column": 45,
+                      "end": 1742,
+                      "file": "apps/number-guard-erasure.ts",
+                      "line": 32,
+                      "start": 1737
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "ext": "x:es/NumberConstructor#isFinite",
+                "k": "extCall",
+                "span": {
+                  "column": 29,
+                  "end": 1743,
+                  "file": "apps/number-guard-erasure.ts",
+                  "line": 32,
+                  "start": 1721
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 3,
+                "end": 1743,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 32,
+                "start": 1695
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 55,
+                    "end": 1752,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 32,
+                    "start": 1747
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "var",
+                  "ref": "l:bound",
+                  "span": {
+                    "column": 64,
+                    "end": 1761,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 32,
+                    "start": 1756
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 55,
+                "end": 1761,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 32,
+                "start": 1747
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 1761,
+              "file": "apps/number-guard-erasure.ts",
+              "line": 32,
+              "start": 1695
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/number-guard-erasure.ts#isBoundedValue",
+      "name": "isBoundedValue",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:bound",
+          "name": "bound",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 31,
+        "end": 1761,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 31,
+        "start": 1650
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "arg": {
+              "k": "logic",
+              "l": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:permits",
+                    "span": {
+                      "column": 82,
+                      "end": 2399,
+                      "file": "apps/number-guard-erasure.ts",
+                      "line": 43,
+                      "start": 2392
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "ext": "x:es/NumberConstructor#isInteger",
+                "k": "extCall",
+                "span": {
+                  "column": 65,
+                  "end": 2400,
+                  "file": "apps/number-guard-erasure.ts",
+                  "line": 43,
+                  "start": 2375
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:permits",
+                    "span": {
+                      "column": 94,
+                      "end": 2411,
+                      "file": "apps/number-guard-erasure.ts",
+                      "line": 43,
+                      "start": 2404
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 104,
+                      "end": 2415,
+                      "file": "apps/number-guard-erasure.ts",
+                      "line": 43,
+                      "start": 2414
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 0
+                    },
+                    "value": 0
+                  }
+                ],
+                "k": "num",
+                "op": "gt",
+                "span": {
+                  "column": 94,
+                  "end": 2415,
+                  "file": "apps/number-guard-erasure.ts",
+                  "line": 43,
+                  "start": 2404
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 65,
+                "end": 2415,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 43,
+                "start": 2375
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "k": "not",
+            "span": {
+              "column": 63,
+              "end": 2416,
+              "file": "apps/number-guard-erasure.ts",
+              "line": 43,
+              "start": 2373
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/number-guard-erasure.ts#isInvalidPermits",
+      "name": "isInvalidPermits",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:permits",
+          "name": "permits",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 33,
+        "end": 2416,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 43,
+        "start": 2343
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:permits",
+                  "span": {
+                    "column": 78,
+                    "end": 1602,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 29,
+                    "start": 1595
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "ext": "x:es/NumberConstructor#isInteger",
+              "k": "extCall",
+              "span": {
+                "column": 61,
+                "end": 1603,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 29,
+                "start": 1578
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:permits",
+                  "span": {
+                    "column": 90,
+                    "end": 1614,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 29,
+                    "start": 1607
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 100,
+                    "end": 1618,
+                    "file": "apps/number-guard-erasure.ts",
+                    "line": 29,
+                    "start": 1617
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 0
+                  },
+                  "value": 0
+                }
+              ],
+              "k": "num",
+              "op": "gt",
+              "span": {
+                "column": 90,
+                "end": 1618,
+                "file": "apps/number-guard-erasure.ts",
+                "line": 29,
+                "start": 1607
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 61,
+              "end": 1618,
+              "file": "apps/number-guard-erasure.ts",
+              "line": 29,
+              "start": 1578
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/number-guard-erasure.ts#isValidPermits",
+      "name": "isValidPermits",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:permits",
+          "name": "permits",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 31,
+        "end": 1618,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 29,
+        "start": 1548
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    }
+  ],
+  "path": "apps/number-guard-erasure.ts",
+  "types": []
+}
+

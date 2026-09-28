@@ -1,0 +1,54 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/simplify-policy.ts",
+  "types": [
+    {
+      "id": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+      "k": "enum",
+      "members": [
+        "First",
+        "Intersection",
+        "Union"
+      ],
+      "name": "EnumFirstIntersectionUnion"
+    },
+    {
+      "id": "t:apps/simplify-policy.ts#EnumAllowDeny",
+      "k": "enum",
+      "members": [
+        "Allow",
+        "Deny"
+      ],
+      "name": "EnumAllowDeny"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "effect",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumAllowDeny",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyRule",
+      "k": "record",
+      "name": "PolicyRule"
+    },
+    {
+      "id": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
+      "k": "enum",
+      "members": [
+        "DenyOverrides",
+        "FirstApplicable"
+      ],
+      "name": "EnumDenyOverridesFirstApplicable"
+    }
+  ]
+}
+

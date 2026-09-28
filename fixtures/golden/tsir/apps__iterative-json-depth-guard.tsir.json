@@ -1,0 +1,58 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-1",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 18,
+        "end": 3054,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 58,
+        "start": 3050
+      }
+    },
+    {
+      "id": "a:trust-2",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 52,
+        "end": 3095,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 58,
+        "start": 3084
+      }
+    },
+    {
+      "id": "a:trust-3",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 52,
+        "end": 3089,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 58,
+        "start": 3084
+      }
+    },
+    {
+      "id": "a:trust-4",
+      "k": "any",
+      "note": "value is typed any — its behavior is unverified",
+      "span": {
+        "column": 59,
+        "end": 3095,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 58,
+        "start": 3091
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/iterative-json-depth-guard.ts",
+  "types": []
+}
+

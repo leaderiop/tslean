@@ -1,0 +1,673 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-14",
+      "k": "numberInput",
+      "note": "makeReceipt: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 28,
+        "end": 1706,
+        "file": "apps/payment-service.ts",
+        "line": 52,
+        "start": 1662
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/ReadonlyArray#prototype.find",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.find"
+      },
+      "params": [],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+          "k": "ref"
+        }
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:hit",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "paymentId",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:p",
+                      "span": {
+                        "column": 42,
+                        "end": 1533,
+                        "file": "apps/payment-service.ts",
+                        "line": 45,
+                        "start": 1532
+                      },
+                      "type": {
+                        "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 42,
+                      "end": 1543,
+                      "file": "apps/payment-service.ts",
+                      "line": 45,
+                      "start": 1532
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "var",
+                    "ref": "l:paymentId",
+                    "span": {
+                      "column": 58,
+                      "end": 1557,
+                      "file": "apps/payment-service.ts",
+                      "line": 45,
+                      "start": 1548
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 42,
+                    "end": 1557,
+                    "file": "apps/payment-service.ts",
+                    "line": 45,
+                    "start": 1532
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:paymentId"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:p",
+                    "name": "p",
+                    "type": {
+                      "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 35,
+                  "end": 1557,
+                  "file": "apps/payment-service.ts",
+                  "line": 45,
+                  "start": 1525
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
+            "span": {
+              "column": 15,
+              "end": 1558,
+              "file": "apps/payment-service.ts",
+              "line": 45,
+              "start": 1505
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                "k": "ref"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "hit",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 7,
+                "end": 1568,
+                "file": "apps/payment-service.ts",
+                "line": 46,
+                "start": 1565
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 15,
+                "end": 1582,
+                "file": "apps/payment-service.ts",
+                "line": 46,
+                "start": 1573
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1582,
+              "file": "apps/payment-service.ts",
+              "line": 46,
+              "start": 1565
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 12,
+                  "end": 1606,
+                  "file": "apps/payment-service.ts",
+                  "line": 47,
+                  "start": 1597
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "receipt",
+            "obj": {
+              "k": "var",
+              "ref": "l:hit",
+              "span": {
+                "column": 10,
+                "end": 1623,
+                "file": "apps/payment-service.ts",
+                "line": 49,
+                "start": 1620
+              },
+              "type": {
+                "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 10,
+              "end": 1631,
+              "file": "apps/payment-service.ts",
+              "line": 49,
+              "start": 1620
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/payment-service.ts#findReceipt",
+      "name": "findReceipt",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:state",
+          "name": "state",
+          "type": {
+            "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:paymentId",
+          "name": "paymentId",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "option",
+        "none": "undef",
+        "some": {
+          "k": "str"
+        }
+      },
+      "span": {
+        "column": 28,
+        "end": 1633,
+        "file": "apps/payment-service.ts",
+        "line": 44,
+        "start": 1425
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 10,
+                  "end": 1704,
+                  "file": "apps/payment-service.ts",
+                  "line": 53,
+                  "start": 1696
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": "R-"
+              },
+              {
+                "k": "var",
+                "ref": "l:n",
+                "span": {
+                  "column": 15,
+                  "end": 1702,
+                  "file": "apps/payment-service.ts",
+                  "line": 53,
+                  "start": 1701
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "span": {
+              "column": 10,
+              "end": 1704,
+              "file": "apps/payment-service.ts",
+              "line": 53,
+              "start": 1696
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/payment-service.ts#makeReceipt",
+      "name": "makeReceipt",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 1706,
+        "file": "apps/payment-service.ts",
+        "line": 52,
+        "start": 1662
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "base": {
+              "k": "var",
+              "ref": "l:state",
+              "span": {
+                "column": 6,
+                "end": 2684,
+                "file": "apps/payment-service.ts",
+                "line": 77,
+                "start": 2679
+              },
+              "type": {
+                "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+                "k": "ref"
+              }
+            },
+            "fields": [
+              {
+                "name": "payments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "k": "field",
+                        "name": "payments",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:state",
+                          "span": {
+                            "column": 17,
+                            "end": 2707,
+                            "file": "apps/payment-service.ts",
+                            "line": 78,
+                            "start": 2702
+                          },
+                          "type": {
+                            "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 17,
+                          "end": 2716,
+                          "file": "apps/payment-service.ts",
+                          "line": 78,
+                          "start": 2702
+                        },
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      }
+                    },
+                    {
+                      "k": "item",
+                      "value": {
+                        "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                        "fields": [],
+                        "k": "object",
+                        "span": {
+                          "column": 33,
+                          "end": 2740,
+                          "file": "apps/payment-service.ts",
+                          "line": 78,
+                          "start": 2718
+                        },
+                        "type": {
+                          "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                          "k": "ref"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 13,
+                    "end": 2741,
+                    "file": "apps/payment-service.ts",
+                    "line": 78,
+                    "start": 2698
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "spreadUpdate",
+            "span": {
+              "column": 110,
+              "end": 2744,
+              "file": "apps/payment-service.ts",
+              "line": 76,
+              "start": 2672
+            },
+            "type": {
+              "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/payment-service.ts#withStoredReceipt",
+      "name": "withStoredReceipt",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:state",
+          "name": "state",
+          "type": {
+            "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:paymentId",
+          "name": "paymentId",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:receipt",
+          "name": "receipt",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+        "k": "ref"
+      },
+      "span": {
+        "column": 34,
+        "end": 2745,
+        "file": "apps/payment-service.ts",
+        "line": 76,
+        "start": 2596
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/payment-service.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "paymentId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+      "k": "record",
+      "name": "RecordPaymentIdReceipt"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "charges",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "payments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#RecordChargesPayments",
+      "k": "record",
+      "name": "RecordChargesPayments"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Charged"
+          }
+        },
+        {
+          "name": "state",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#Record_tagChargesIssuedReceiptState",
+      "k": "record",
+      "name": "Record_tagChargesIssuedReceiptState"
+    }
+  ]
+}
+

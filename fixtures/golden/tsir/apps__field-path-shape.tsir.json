@@ -1,0 +1,2278 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [
+    {
+      "id": "x:es/ReadonlyArray#prototype.slice",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.slice"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.every",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.every"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.every",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.every"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
+    }
+  ],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:specA",
+                    "span": {
+                      "column": 25,
+                      "end": 2949,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 64,
+                      "start": 2944
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "callee": "v:apps/field-path-shape.ts#shapeOf",
+                "k": "call",
+                "span": {
+                  "column": 17,
+                  "end": 2950,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 64,
+                  "start": 2936
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "k": "ref"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:specB",
+                    "span": {
+                      "column": 41,
+                      "end": 2965,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 64,
+                      "start": 2960
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "callee": "v:apps/field-path-shape.ts#shapeOf",
+                "k": "call",
+                "span": {
+                  "column": 33,
+                  "end": 2966,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 64,
+                  "start": 2952
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-shape.ts#compareShapes",
+            "k": "call",
+            "span": {
+              "column": 3,
+              "end": 2967,
+              "file": "apps/field-path-shape.ts",
+              "line": 64,
+              "start": 2922
+            },
+            "type": {
+              "decl": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/field-path-shape.ts#compareFieldPaths",
+      "name": "compareFieldPaths",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:specA",
+          "name": "specA",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:specB",
+          "name": "specB",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
+        "k": "ref"
+      },
+      "span": {
+        "column": 34,
+        "end": 2967,
+        "file": "apps/field-path-shape.ts",
+        "line": 63,
+        "start": 2873
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:a",
+                  "span": {
+                    "column": 16,
+                    "end": 2456,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 50,
+                    "start": 2455
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 16,
+                  "end": 2461,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 50,
+                  "start": 2455
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 24,
+                    "end": 2464,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 50,
+                    "start": 2463
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 24,
+                  "end": 2469,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 50,
+                  "start": 2463
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-shape.ts#samePath",
+            "k": "call",
+            "span": {
+              "column": 7,
+              "end": 2470,
+              "file": "apps/field-path-shape.ts",
+              "line": 50,
+              "start": 2446
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "reach",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 9,
+                        "end": 2483,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 51,
+                        "start": 2482
+                      },
+                      "type": {
+                        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 9,
+                      "end": 2489,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 51,
+                      "start": 2482
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "reach",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:b",
+                      "span": {
+                        "column": 21,
+                        "end": 2495,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 51,
+                        "start": 2494
+                      },
+                      "type": {
+                        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 21,
+                      "end": 2501,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 51,
+                      "start": 2494
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "eq",
+                "span": {
+                  "column": 9,
+                  "end": 2501,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 51,
+                  "start": 2482
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 37,
+                      "end": 2517,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 51,
+                      "start": 2510
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "Equal"
+                    },
+                    "value": "Equal"
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "k": "lit",
+                  "span": {
+                    "column": 43,
+                    "end": 2568,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 52,
+                    "start": 2560
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "BLessA"
+                  },
+                  "value": "BLessA"
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 2568,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 52,
+                  "start": 2529
+                },
+                "test": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "reach",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 12,
+                          "end": 2530,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 52,
+                          "start": 2529
+                        },
+                        "type": {
+                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 12,
+                        "end": 2536,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 52,
+                        "start": 2529
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "field",
+                      "name": "reach",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 22,
+                          "end": 2540,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 52,
+                          "start": 2539
+                        },
+                        "type": {
+                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 22,
+                        "end": 2546,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 52,
+                        "start": 2539
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "num",
+                  "op": "lt",
+                  "span": {
+                    "column": 12,
+                    "end": 2546,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 52,
+                    "start": 2529
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "then": {
+                  "k": "lit",
+                  "span": {
+                    "column": 32,
+                    "end": 2557,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 52,
+                    "start": 2549
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "ALessB"
+                  },
+                  "value": "ALessB"
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#EnumALessBBLessA",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:a",
+                  "span": {
+                    "column": 22,
+                    "end": 2595,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 54,
+                    "start": 2594
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 22,
+                  "end": 2600,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 54,
+                  "start": 2594
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 30,
+                    "end": 2603,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 54,
+                    "start": 2602
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 30,
+                  "end": 2608,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 54,
+                  "start": 2602
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-shape.ts#isStrictPrefix",
+            "k": "call",
+            "span": {
+              "column": 7,
+              "end": 2609,
+              "file": "apps/field-path-shape.ts",
+              "line": 54,
+              "start": 2579
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "k": "lit",
+                  "span": {
+                    "column": 62,
+                    "end": 2688,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 55,
+                    "start": 2674
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Incomparable"
+                  },
+                  "value": "Incomparable"
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 2688,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 55,
+                  "start": 2624
+                },
+                "test": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "reach",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 12,
+                          "end": 2625,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 55,
+                          "start": 2624
+                        },
+                        "type": {
+                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 12,
+                        "end": 2631,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 55,
+                        "start": 2624
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "libConst",
+                      "model": "lib:es/Number#POSITIVE_INFINITY",
+                      "span": {
+                        "column": 24,
+                        "end": 2660,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 55,
+                        "start": 2636
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "num",
+                  "op": "eq",
+                  "span": {
+                    "column": 12,
+                    "end": 2660,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 55,
+                    "start": 2624
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "then": {
+                  "k": "lit",
+                  "span": {
+                    "column": 51,
+                    "end": 2671,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 55,
+                    "start": 2663
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "BLessA"
+                  },
+                  "value": "BLessA"
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#EnumBLessAIncomparable",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 22,
+                    "end": 2715,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 57,
+                    "start": 2714
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 22,
+                  "end": 2720,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 57,
+                  "start": 2714
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              {
+                "k": "field",
+                "name": "path",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:a",
+                  "span": {
+                    "column": 30,
+                    "end": 2723,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 57,
+                    "start": 2722
+                  },
+                  "type": {
+                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 30,
+                  "end": 2728,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 57,
+                  "start": 2722
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-shape.ts#isStrictPrefix",
+            "k": "call",
+            "span": {
+              "column": 7,
+              "end": 2729,
+              "file": "apps/field-path-shape.ts",
+              "line": 57,
+              "start": 2699
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "else": {
+                  "k": "lit",
+                  "span": {
+                    "column": 62,
+                    "end": 2808,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 58,
+                    "start": 2794
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Incomparable"
+                  },
+                  "value": "Incomparable"
+                },
+                "k": "cond",
+                "span": {
+                  "column": 12,
+                  "end": 2808,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 58,
+                  "start": 2744
+                },
+                "test": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "reach",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 12,
+                          "end": 2745,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 58,
+                          "start": 2744
+                        },
+                        "type": {
+                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 12,
+                        "end": 2751,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 58,
+                        "start": 2744
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "libConst",
+                      "model": "lib:es/Number#POSITIVE_INFINITY",
+                      "span": {
+                        "column": 24,
+                        "end": 2780,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 58,
+                        "start": 2756
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "num",
+                  "op": "eq",
+                  "span": {
+                    "column": 12,
+                    "end": 2780,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 58,
+                    "start": 2744
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "then": {
+                  "k": "lit",
+                  "span": {
+                    "column": 51,
+                    "end": 2791,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 58,
+                    "start": 2783
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "ALessB"
+                  },
+                  "value": "ALessB"
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#EnumALessBIncomparable",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2836,
+              "file": "apps/field-path-shape.ts",
+              "line": 60,
+              "start": 2822
+            },
+            "type": {
+              "k": "lit",
+              "value": "Incomparable"
+            },
+            "value": "Incomparable"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "id": "v:apps/field-path-shape.ts#compareShapes",
+      "name": "compareShapes",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
+        "k": "ref"
+      },
+      "span": {
+        "column": 30,
+        "end": 2838,
+        "file": "apps/field-path-shape.ts",
+        "line": 49,
+        "start": 2393
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "length",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:shorter",
+                    "span": {
+                      "column": 3,
+                      "end": 2027,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 43,
+                      "start": 2020
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 3,
+                    "end": 2034,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 43,
+                    "start": 2020
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "length",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:longer",
+                    "span": {
+                      "column": 20,
+                      "end": 2043,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 43,
+                      "start": 2037
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 20,
+                    "end": 2050,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 43,
+                    "start": 2037
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "lt",
+              "span": {
+                "column": 3,
+                "end": 2050,
+                "file": "apps/field-path-shape.ts",
+                "line": 43,
+                "start": 2020
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "body": {
+                    "k": "eq",
+                    "l": {
+                      "k": "var",
+                      "ref": "l:segment",
+                      "span": {
+                        "column": 67,
+                        "end": 2091,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 43,
+                        "start": 2084
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "negate": false,
+                    "r": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:longer",
+                        "span": {
+                          "column": 79,
+                          "end": 2102,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 43,
+                          "start": 2096
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      "index": {
+                        "k": "var",
+                        "ref": "l:i",
+                        "span": {
+                          "column": 86,
+                          "end": 2104,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 43,
+                          "start": 2103
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 79,
+                        "end": 2105,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 43,
+                        "start": 2096
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "span": {
+                      "column": 67,
+                      "end": 2105,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 43,
+                      "start": 2084
+                    },
+                    "strict": true,
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "captures": [
+                    "l:longer"
+                  ],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:segment",
+                      "name": "segment",
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    {
+                      "id": "l:i",
+                      "name": "i",
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 51,
+                    "end": 2105,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 43,
+                    "start": 2068
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "k": "num"
+                      }
+                    ],
+                    "result": {
+                      "k": "bool"
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "ext": "x:es/ReadonlyArray#prototype.every",
+              "k": "extCall",
+              "span": {
+                "column": 37,
+                "end": 2106,
+                "file": "apps/field-path-shape.ts",
+                "line": 43,
+                "start": 2054
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 2106,
+              "file": "apps/field-path-shape.ts",
+              "line": 43,
+              "start": 2020
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": false,
+      "id": "v:apps/field-path-shape.ts#isStrictPrefix",
+      "name": "isStrictPrefix",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:shorter",
+          "name": "shorter",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:longer",
+          "name": "longer",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 2106,
+        "file": "apps/field-path-shape.ts",
+        "line": 42,
+        "start": 1942
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 83,
+                  "end": 1377,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 27,
+                  "start": 1374
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "."
+                },
+                "value": "."
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/String#prototype.split",
+            "receiver": {
+              "k": "var",
+              "ref": "l:spec",
+              "span": {
+                "column": 72,
+                "end": 1367,
+                "file": "apps/field-path-shape.ts",
+                "line": 27,
+                "start": 1363
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "span": {
+              "column": 72,
+              "end": 1378,
+              "file": "apps/field-path-shape.ts",
+              "line": 27,
+              "start": 1363
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/field-path-shape.ts#parseFieldPath",
+      "name": "parseFieldPath",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:spec",
+          "name": "spec",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 31,
+        "end": 1378,
+        "file": "apps/field-path-shape.ts",
+        "line": 27,
+        "start": 1322
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "length",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 3,
+                      "end": 1852,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 40,
+                      "start": 1851
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 3,
+                    "end": 1859,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 40,
+                    "start": 1851
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "length",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 16,
+                      "end": 1865,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 40,
+                      "start": 1864
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 16,
+                    "end": 1872,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 40,
+                    "start": 1864
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "eq",
+              "span": {
+                "column": 3,
+                "end": 1872,
+                "file": "apps/field-path-shape.ts",
+                "line": 40,
+                "start": 1851
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "body": {
+                    "k": "eq",
+                    "l": {
+                      "k": "var",
+                      "ref": "l:segment",
+                      "span": {
+                        "column": 52,
+                        "end": 1907,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 40,
+                        "start": 1900
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "negate": false,
+                    "r": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 64,
+                          "end": 1913,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 40,
+                          "start": 1912
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      "index": {
+                        "k": "var",
+                        "ref": "l:i",
+                        "span": {
+                          "column": 66,
+                          "end": 1915,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 40,
+                          "start": 1914
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 64,
+                        "end": 1916,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 40,
+                        "start": 1912
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    "span": {
+                      "column": 52,
+                      "end": 1916,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 40,
+                      "start": 1900
+                    },
+                    "strict": true,
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "captures": [
+                    "l:b"
+                  ],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:segment",
+                      "name": "segment",
+                      "type": {
+                        "k": "str"
+                      }
+                    },
+                    {
+                      "id": "l:i",
+                      "name": "i",
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 36,
+                    "end": 1916,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 40,
+                    "start": 1884
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "k": "num"
+                      }
+                    ],
+                    "result": {
+                      "k": "bool"
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "ext": "x:es/ReadonlyArray#prototype.every",
+              "k": "extCall",
+              "span": {
+                "column": 28,
+                "end": 1917,
+                "file": "apps/field-path-shape.ts",
+                "line": 40,
+                "start": 1876
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 1917,
+              "file": "apps/field-path-shape.ts",
+              "line": 40,
+              "start": 1851
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": false,
+      "id": "v:apps/field-path-shape.ts#samePath",
+      "name": "samePath",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 18,
+        "end": 1917,
+        "file": "apps/field-path-shape.ts",
+        "line": 39,
+        "start": 1784
+      },
+      "specs": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:segments",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:spec",
+                "span": {
+                  "column": 35,
+                  "end": 1472,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 30,
+                  "start": 1468
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "callee": "v:apps/field-path-shape.ts#parseFieldPath",
+            "k": "call",
+            "span": {
+              "column": 20,
+              "end": 1473,
+              "file": "apps/field-path-shape.ts",
+              "line": 30,
+              "start": 1453
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "segments",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:terminal",
+          "init": {
+            "arr": {
+              "k": "var",
+              "ref": "l:segments",
+              "span": {
+                "column": 20,
+                "end": 1501,
+                "file": "apps/field-path-shape.ts",
+                "line": 31,
+                "start": 1493
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "index": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "length",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:segments",
+                    "span": {
+                      "column": 29,
+                      "end": 1510,
+                      "file": "apps/field-path-shape.ts",
+                      "line": 31,
+                      "start": 1502
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 29,
+                    "end": 1517,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 31,
+                    "start": 1502
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 47,
+                    "end": 1521,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 31,
+                    "start": 1520
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 1
+                  },
+                  "value": 1
+                }
+              ],
+              "k": "num",
+              "op": "sub",
+              "span": {
+                "column": 29,
+                "end": 1521,
+                "file": "apps/field-path-shape.ts",
+                "line": 31,
+                "start": 1502
+              },
+              "type": {
+                "k": "num"
+              }
+            },
+            "k": "index",
+            "span": {
+              "column": 20,
+              "end": 1522,
+              "file": "apps/field-path-shape.ts",
+              "line": 31,
+              "start": 1493
+            },
+            "type": {
+              "k": "str"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "terminal",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:terminal",
+              "span": {
+                "column": 7,
+                "end": 1537,
+                "file": "apps/field-path-shape.ts",
+                "line": 32,
+                "start": 1529
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1545,
+                "file": "apps/field-path-shape.ts",
+                "line": 32,
+                "start": 1542
+              },
+              "type": {
+                "k": "lit",
+                "value": "*"
+              },
+              "value": "*"
+            },
+            "span": {
+              "column": 7,
+              "end": 1545,
+              "file": "apps/field-path-shape.ts",
+              "line": 32,
+              "start": 1529
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                "fields": [
+                  {
+                    "name": "path",
+                    "value": {
+                      "args": [
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 55,
+                            "end": 1578,
+                            "file": "apps/field-path-shape.ts",
+                            "line": 32,
+                            "start": 1577
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": 0
+                          },
+                          "value": 0
+                        },
+                        {
+                          "args": [
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 59,
+                                "end": 1582,
+                                "file": "apps/field-path-shape.ts",
+                                "line": 32,
+                                "start": 1581
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "neg",
+                          "span": {
+                            "column": 58,
+                            "end": 1582,
+                            "file": "apps/field-path-shape.ts",
+                            "line": 32,
+                            "start": 1580
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": -1
+                          }
+                        }
+                      ],
+                      "ext": "x:es/ReadonlyArray#prototype.slice",
+                      "k": "extCall",
+                      "span": {
+                        "column": 40,
+                        "end": 1583,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 32,
+                        "start": 1562
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    }
+                  },
+                  {
+                    "name": "reach",
+                    "value": {
+                      "k": "lit",
+                      "span": {
+                        "column": 70,
+                        "end": 1593,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 32,
+                        "start": 1592
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 1
+                      },
+                      "value": 1
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 32,
+                  "end": 1595,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 32,
+                  "start": 1554
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:terminal",
+              "span": {
+                "column": 7,
+                "end": 1610,
+                "file": "apps/field-path-shape.ts",
+                "line": 33,
+                "start": 1602
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1619,
+                "file": "apps/field-path-shape.ts",
+                "line": 33,
+                "start": 1615
+              },
+              "type": {
+                "k": "lit",
+                "value": "**"
+              },
+              "value": "**"
+            },
+            "span": {
+              "column": 7,
+              "end": 1619,
+              "file": "apps/field-path-shape.ts",
+              "line": 33,
+              "start": 1602
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                "fields": [
+                  {
+                    "name": "path",
+                    "value": {
+                      "args": [
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 35,
+                            "end": 1658,
+                            "file": "apps/field-path-shape.ts",
+                            "line": 34,
+                            "start": 1657
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": 0
+                          },
+                          "value": 0
+                        },
+                        {
+                          "args": [
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 39,
+                                "end": 1662,
+                                "file": "apps/field-path-shape.ts",
+                                "line": 34,
+                                "start": 1661
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "neg",
+                          "span": {
+                            "column": 38,
+                            "end": 1662,
+                            "file": "apps/field-path-shape.ts",
+                            "line": 34,
+                            "start": 1660
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": -1
+                          }
+                        }
+                      ],
+                      "ext": "x:es/ReadonlyArray#prototype.slice",
+                      "k": "extCall",
+                      "span": {
+                        "column": 20,
+                        "end": 1663,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 34,
+                        "start": 1642
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    }
+                  },
+                  {
+                    "name": "reach",
+                    "value": {
+                      "k": "libConst",
+                      "model": "lib:es/Number#POSITIVE_INFINITY",
+                      "span": {
+                        "column": 50,
+                        "end": 1696,
+                        "file": "apps/field-path-shape.ts",
+                        "line": 34,
+                        "start": 1672
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 12,
+                  "end": 1698,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 34,
+                  "start": 1634
+                },
+                "type": {
+                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "fields": [
+              {
+                "name": "path",
+                "value": {
+                  "k": "var",
+                  "ref": "l:segments",
+                  "span": {
+                    "column": 18,
+                    "end": 1728,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 36,
+                    "start": 1720
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              {
+                "name": "reach",
+                "value": {
+                  "k": "libConst",
+                  "model": "lib:es/Number#POSITIVE_INFINITY",
+                  "span": {
+                    "column": 35,
+                    "end": 1761,
+                    "file": "apps/field-path-shape.ts",
+                    "line": 36,
+                    "start": 1737
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 1763,
+              "file": "apps/field-path-shape.ts",
+              "line": 36,
+              "start": 1712
+            },
+            "type": {
+              "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/field-path-shape.ts#shapeOf",
+      "name": "shapeOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:spec",
+          "name": "spec",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+        "k": "ref"
+      },
+      "span": {
+        "column": 24,
+        "end": 1765,
+        "file": "apps/field-path-shape.ts",
+        "line": 29,
+        "start": 1403
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/field-path-shape.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "reach",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/field-path-shape.ts#RecordPathReach",
+      "k": "record",
+      "name": "RecordPathReach"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumALessBBLessA",
+      "k": "enum",
+      "members": [
+        "ALessB",
+        "BLessA"
+      ],
+      "name": "EnumALessBBLessA"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumBLessAIncomparable",
+      "k": "enum",
+      "members": [
+        "BLessA",
+        "Incomparable"
+      ],
+      "name": "EnumBLessAIncomparable"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumALessBIncomparable",
+      "k": "enum",
+      "members": [
+        "ALessB",
+        "Incomparable"
+      ],
+      "name": "EnumALessBIncomparable"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
+      "k": "enum",
+      "members": [
+        "ALessB",
+        "BLessA",
+        "Equal",
+        "Incomparable"
+      ],
+      "name": "EnumALessBBLessAEqualIncomparable"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "reach",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/field-path-shape.ts#SpecShape",
+      "k": "record",
+      "name": "SpecShape"
+    }
+  ]
+}
+

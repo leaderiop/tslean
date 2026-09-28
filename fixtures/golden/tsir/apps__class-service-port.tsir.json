@@ -1,0 +1,32 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [],
+  "path": "apps/class-service-port.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/class-service-port.ts#RecordIdName",
+      "k": "record",
+      "name": "RecordIdName"
+    }
+  ]
+}
+

@@ -1,0 +1,286 @@
+{
+  "assumptions": [],
+  "constants": [
+    {
+      "exported": false,
+      "id": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
+      "name": "attributeStoreOutage",
+      "span": {
+        "column": 1,
+        "end": 1047,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 22,
+        "start": 985
+      },
+      "type": {
+        "k": "lit",
+        "value": "AttributeStoreOutage"
+      },
+      "value": {
+        "k": "lit",
+        "span": {
+          "column": 41,
+          "end": 1047,
+          "file": "apps/decisions-fail-closed.ts",
+          "line": 22,
+          "start": 1025
+        },
+        "type": {
+          "k": "lit",
+          "value": "AttributeStoreOutage"
+        },
+        "value": "AttributeStoreOutage"
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:role",
+              "span": {
+                "column": 7,
+                "end": 1293,
+                "file": "apps/decisions-fail-closed.ts",
+                "line": 30,
+                "start": 1289
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 16,
+                "end": 1305,
+                "file": "apps/decisions-fail-closed.ts",
+                "line": 30,
+                "start": 1298
+              },
+              "type": {
+                "k": "lit",
+                "value": "admin"
+              },
+              "value": "admin"
+            },
+            "span": {
+              "column": 7,
+              "end": 1305,
+              "file": "apps/decisions-fail-closed.ts",
+              "line": 30,
+              "start": 1289
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1327,
+                  "file": "apps/decisions-fail-closed.ts",
+                  "line": 31,
+                  "start": 1320
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Allow"
+                },
+                "value": "Allow"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 1347,
+              "file": "apps/decisions-fail-closed.ts",
+              "line": 33,
+              "start": 1341
+            },
+            "type": {
+              "k": "lit",
+              "value": "Deny"
+            },
+            "value": "Deny"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/decisions-fail-closed.ts#evaluate",
+      "name": "evaluate",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:role",
+          "name": "role",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
+        "k": "ref"
+      },
+      "span": {
+        "column": 25,
+        "end": 1349,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 29,
+        "start": 1253
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 63,
+              "end": 1656,
+              "file": "apps/decisions-fail-closed.ts",
+              "line": 40,
+              "start": 1650
+            },
+            "type": {
+              "k": "lit",
+              "value": "none"
+            },
+            "value": "none"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/decisions-fail-closed.ts#resolverAnonymous",
+      "name": "resolverAnonymous",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:subject",
+          "name": "subject",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 34,
+        "end": 1656,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 40,
+        "start": 1621
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 59,
+              "end": 1505,
+              "file": "apps/decisions-fail-closed.ts",
+              "line": 37,
+              "start": 1496
+            },
+            "type": {
+              "k": "lit",
+              "value": "Unknown"
+            },
+            "value": "Unknown"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/decisions-fail-closed.ts#resolverNever",
+      "name": "resolverNever",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:subject",
+          "name": "subject",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 30,
+        "end": 1505,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 37,
+        "start": 1467
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/decisions-fail-closed.ts",
+  "types": [
+    {
+      "id": "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
+      "k": "enum",
+      "members": [
+        "Allow",
+        "Deny"
+      ],
+      "name": "EnumAllowDeny"
+    }
+  ]
+}
+

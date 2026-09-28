@@ -1,0 +1,114 @@
+{
+  "assumptions": [],
+  "constants": [
+    {
+      "exported": false,
+      "id": "v:apps/service-port.ts#inactiveUser",
+      "name": "inactiveUser",
+      "span": {
+        "column": 1,
+        "end": 1278,
+        "file": "apps/service-port.ts",
+        "line": 36,
+        "start": 1232
+      },
+      "type": {
+        "k": "lit",
+        "value": "InactiveUser"
+      },
+      "value": {
+        "k": "lit",
+        "span": {
+          "column": 33,
+          "end": 1278,
+          "file": "apps/service-port.ts",
+          "line": 36,
+          "start": 1264
+        },
+        "type": {
+          "k": "lit",
+          "value": "InactiveUser"
+        },
+        "value": "InactiveUser"
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [],
+  "path": "apps/service-port.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "active",
+          "optional": false,
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#RecordActiveIdName",
+      "k": "record",
+      "name": "RecordActiveIdName"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "active",
+          "optional": false,
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#User",
+      "k": "record",
+      "name": "User"
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/service-port.ts#DatabaseService",
+      "k": "record",
+      "name": "DatabaseService"
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/service-port.ts#AuditService",
+      "k": "record",
+      "name": "AuditService"
+    }
+  ]
+}
+
