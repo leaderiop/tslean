@@ -545,6 +545,24 @@ function isExported(node: Node): boolean {
 
 // --- module constants -------------------------------------------------------
 
+
+function qualifiedTextOfNode(node: Node | undefined): string | null {
+  if (node === undefined) return null
+  // Remote handles serve fields through a proxy trap: direct access works
+  // while `in` reports the key absent. QualifiedName uses left/right;
+  // PropertyAccess uses expression/name.
+  const view = node as unknown as { text?: string; expression?: Node; name?: Node; left?: Node; right?: Node }
+  if (view.text !== undefined) return view.text
+  if (view.left !== undefined && view.right !== undefined) {
+    const base = qualifiedTextOfNode(view.left)
+    const prop = qualifiedTextOfNode(view.right)
+    if (base !== null && prop !== null) return `${base}.${prop}`
+  }
+  const left = qualifiedTextOfNode(view.expression)
+  const right = qualifiedTextOfNode(view.name)
+  if (left !== null && right !== null) return `${left}.${right}`
+  return right ?? left
+}
 function lowerModuleConst(
   ctx: LowerContext,
   statement: Node,
@@ -579,6 +597,18 @@ function lowerModuleConst(
       continue
     }
     const initializer = (declaration as unknown as { initializer?: Node }).initializer
+    // Schema wiring (T-P1-16): `const X = Schema.Union([...])` / `Schema.Struct(...)`
+    // consts carry the module's TYPE definitions — the type mapper owns them
+    // (collectTypeDecls → the alias/union capability). They produce no value
+    // IR, so they record as typeOnly instead of refusing on the opaque
+    // library callee.
+    if (initializer !== undefined && initializer.kind === SyntaxKind.CallExpression) {
+      const calleeText = qualifiedTextOfNode((initializer as unknown as { expression?: Node }).expression)
+      if (calleeText !== null && calleeText.startsWith("Schema.")) {
+        outcomes.push({ decl: id, status: "typeOnly", codes: [] })
+        continue
+      }
+    }
     if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression)) {
       // Arrow-function consts are FUNCTIONS in the IR (T-P0-08) — the const
       // binding is the function's name, not a constant value.

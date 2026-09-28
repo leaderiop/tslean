@@ -1,9 +1,9 @@
 import { Schema } from "effect/Schema"
 
-export const ValueRef = Schema.Union([
-  Schema.Struct({ _tag: Schema.Literal("SubjectRef"), path: Schema.String }),
-  Schema.Struct({ _tag: Schema.Literal("ActionRef"), path: Schema.String }),
-])
+const SubjectRef = Schema.Struct({ _tag: Schema.Literal("SubjectRef"), path: Schema.String })
+const ActionRef = Schema.Struct({ _tag: Schema.Literal("ActionRef"), path: Schema.String })
+
+export const ValueRef = Schema.Union([SubjectRef, ActionRef])
 
 export type ValueRef = typeof ValueRef.Type
 

@@ -5,7 +5,7 @@
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16) |
 
 ## What maps
 
@@ -21,6 +21,15 @@ EVERY member carries a unique string-literal discriminant (`_tag`, `kind` or
 | string-literal unions | map to an enum decl (member-derived name, T-P0-05) |
 | `true \| false` | maps to `bool` |
 | `T \| undefined` / `T \| null` | maps to `option` |
+
+## Revision 1.1 — identifier members and schema wiring (T-P1-16, CCR-EL-136)
+
+`Schema.Union` members may be IDENTIFIERS of sibling schema consts: the
+member's shape resolves from that const's `Schema.Struct` initializer
+(cycle-guarded by a resolving set, depth-bounded). `Schema.*` module
+constants themselves lower as SCHEMA WIRING — outcome `typeOnly`, excluded
+from refusal accounting (the legacy census's wiring bucket) — instead of
+refusing on the opaque library callee.
 
 ## What refuses
 

@@ -113,12 +113,6 @@
       ]
     },
     {
-      "decl": "v:apps/identity-schema.ts#SubjectIdSchema",
-      "codes": [
-        "TSL-E107"
-      ]
-    },
-    {
       "decl": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
       "codes": [
         "TSL-E101"
@@ -224,42 +218,6 @@
       "decl": "v:apps/matcher-refs.ts#referencesTag",
       "codes": [
         "TSL-E118"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#SubjectRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#SubjectIdRef",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#ResourceRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#ActionRef",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#LiteralRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/matcher-union.ts#ValueRef",
-      "codes": [
-        "TSL-E107"
       ]
     },
     {
@@ -533,12 +491,6 @@
       ]
     },
     {
-      "decl": "v:apps/schema-alias-widening.ts#Combining",
-      "codes": [
-        "TSL-E107"
-      ]
-    },
-    {
       "decl": "v:apps/schema-alias-widening.ts#segmentBrand",
       "codes": [
         "TSL-E107"
@@ -557,21 +509,9 @@
       ]
     },
     {
-      "decl": "v:apps/schema-struct-widening.ts#Obligation",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
         "TSL-E107"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-struct-widening.ts#Signature",
-      "codes": [
-        "TSL-E213"
       ]
     },
     {
@@ -584,42 +524,6 @@
       "decl": "v:apps/schema-struct-widening.ts#describeSignature",
       "codes": [
         "TSL-E108"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#SubjectRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#SubjectIdRef",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#ResourceRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#ActionRef",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#LiteralRef",
-      "codes": [
-        "TSL-E213"
-      ]
-    },
-    {
-      "decl": "v:apps/schema-union-widening.ts#ValueRef",
-      "codes": [
-        "TSL-E107"
       ]
     },
     {
@@ -899,106 +803,6 @@
     {
       "code": "TSL-E213",
       "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2223,
-        "end": 2229,
-        "line": 38,
-        "column": 62
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2297,
-        "end": 2299,
-        "line": 39,
-        "column": 58
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2364,
-        "end": 2370,
-        "line": 40,
-        "column": 64
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2432,
-        "end": 2434,
-        "line": 41,
-        "column": 52
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2498,
-        "end": 2504,
-        "line": 42,
-        "column": 63
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2223,
-        "end": 2229,
-        "line": 38,
-        "column": 62
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2297,
-        "end": 2299,
-        "line": 39,
-        "column": 58
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2364,
-        "end": 2370,
-        "line": 40,
-        "column": 64
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2432,
-        "end": 2434,
-        "line": 41,
-        "column": 52
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2498,
-        "end": 2504,
-        "line": 42,
-        "column": 63
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
         "file": "apps/payment-port.ts",
         "start": 2353,
         "end": 2362,
@@ -1194,146 +998,6 @@
         "end": 3883,
         "line": 95,
         "column": 43
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1351,
-        "end": 1357,
-        "line": 26,
-        "column": 7
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1703,
-        "end": 1709,
-        "line": 36,
-        "column": 12
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1351,
-        "end": 1357,
-        "line": 26,
-        "column": 7
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1703,
-        "end": 1709,
-        "line": 36,
-        "column": 12
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1126,
-        "end": 1132,
-        "line": 21,
-        "column": 62
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1200,
-        "end": 1202,
-        "line": 22,
-        "column": 58
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1267,
-        "end": 1273,
-        "line": 23,
-        "column": 64
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1335,
-        "end": 1337,
-        "line": 24,
-        "column": 52
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1401,
-        "end": 1407,
-        "line": 25,
-        "column": 63
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1126,
-        "end": 1132,
-        "line": 21,
-        "column": 62
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1200,
-        "end": 1202,
-        "line": 22,
-        "column": 58
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1267,
-        "end": 1273,
-        "line": 23,
-        "column": 64
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1335,
-        "end": 1337,
-        "line": 24,
-        "column": 52
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1401,
-        "end": 1407,
-        "line": 25,
-        "column": 63
       }
     },
     {

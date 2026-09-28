@@ -179,17 +179,11 @@
       "source": "Decision.ts",
       "declared": 17,
       "extracted": 3,
-      "typeOnly": 5,
-      "refused": 9,
+      "typeOnly": 6,
+      "refused": 8,
       "advisory": 0,
       "loc": 458,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/Decision.ts#TraceSchema",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
         {
           "decl": "t:packages/core/src/Decision.ts#Allow",
           "codes": [
@@ -1038,8 +1032,8 @@
       "source": "Identity.ts",
       "declared": 7,
       "extracted": 1,
-      "typeOnly": 2,
-      "refused": 4,
+      "typeOnly": 4,
+      "refused": 2,
       "advisory": 0,
       "loc": 55,
       "refusals": [
@@ -1050,21 +1044,9 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Identity.ts#SubjectIdSchema",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/Identity.ts#makeResourceId",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Identity.ts#ResourceIdSchema",
-          "codes": [
-            "TSL-E107"
           ]
         }
       ]
@@ -1083,47 +1065,11 @@
       "source": "Matcher.ts",
       "declared": 49,
       "extracted": 0,
-      "typeOnly": 3,
-      "refused": 46,
+      "typeOnly": 23,
+      "refused": 26,
       "advisory": 0,
       "loc": 579,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/Matcher.ts#SubjectRef",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#SubjectIdRef",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#ResourceRef",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#ActionRef",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#LiteralRef",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#ValueRef",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Matcher.ts#subject",
           "codes": [
@@ -1152,90 +1098,6 @@
           "decl": "v:packages/core/src/Matcher.ts#literal",
           "codes": [
             "TSL-E101"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#MatcherRef",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Eq",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Neq",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Dominates",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#In",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Exists",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Gte",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Lt",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Contains",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#FieldMatch",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#SomeMatch",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#EveryMatch",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Size",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Matcher.ts#Matcher",
-          "codes": [
-            "TSL-E107"
           ]
         },
         {
@@ -1370,17 +1232,11 @@
       "source": "Obligation.ts",
       "declared": 6,
       "extracted": 0,
-      "typeOnly": 2,
-      "refused": 4,
+      "typeOnly": 3,
+      "refused": 3,
       "advisory": 0,
       "loc": 89,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/Obligation.ts#Obligation",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Obligation.ts#obligation",
           "codes": [
@@ -1405,8 +1261,8 @@
       "source": "Permission.ts",
       "declared": 14,
       "extracted": 1,
-      "typeOnly": 0,
-      "refused": 13,
+      "typeOnly": 1,
+      "refused": 12,
       "advisory": 0,
       "loc": 143,
       "refusals": [
@@ -1465,12 +1321,6 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Permission.ts#PermissionSchema",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Permission.ts#InferResource",
           "codes": [
             "TSL-E122"
@@ -1494,35 +1344,11 @@
       "source": "Policy.ts",
       "declared": 92,
       "extracted": 3,
-      "typeOnly": 17,
-      "refused": 72,
+      "typeOnly": 46,
+      "refused": 43,
       "advisory": 0,
       "loc": 1135,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/Policy.ts#FieldStrategy",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HistoryScope",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Combining",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#RuleEffect",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"ActionName\")",
           "codes": [
@@ -1611,132 +1437,6 @@
           "decl": "v:packages/core/src/Policy.ts#makeLabelName",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#PolicyRef",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Fields",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasPermission",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasRole",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasAttribute",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasResourceAttribute",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#RelationshipDepth",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasRelationship",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasAction",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasActed",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasNotActed",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasCustom",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#HasSignature",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#AllOf",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#AnyOf",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#RuleStruct",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Rules",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Not",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Obliged",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Labeled",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Policy",
-          "codes": [
-            "TSL-E107"
           ]
         },
         {
@@ -1872,18 +1572,6 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Policy.ts#PolicyFromJson",
-          "codes": [
-            "TSL-E107"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#toJson",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Policy.ts#PolicyDecodeTooDeep",
           "codes": [
             "TSL-E121"
@@ -1896,21 +1584,9 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Policy.ts#decodePolicyUnknown",
-          "codes": [
-            "TSL-E101"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/Policy.ts#fromJson",
           "codes": [
             "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#toJsonValue",
-          "codes": [
-            "TSL-E103"
           ]
         },
         {
@@ -2325,23 +2001,11 @@
       "source": "SecurityLabel.ts",
       "declared": 9,
       "extracted": 3,
-      "typeOnly": 2,
-      "refused": 4,
+      "typeOnly": 4,
+      "refused": 2,
       "advisory": 0,
       "loc": 166,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/SecurityLabel.ts#SecurityLabelSchema",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SecurityLabel.ts#isSecurityLabel",
-          "codes": [
-            "TSL-E101"
-          ]
-        },
         {
           "decl": "v:packages/core/src/SecurityLabel.ts#join",
           "codes": [
@@ -2360,18 +2024,11 @@
       "source": "Signature.ts",
       "declared": 4,
       "extracted": 1,
-      "typeOnly": 2,
-      "refused": 1,
+      "typeOnly": 3,
+      "refused": 0,
       "advisory": 0,
       "loc": 84,
-      "refusals": [
-        {
-          "decl": "v:packages/core/src/Signature.ts#Signature",
-          "codes": [
-            "TSL-E213"
-          ]
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "SignatureHistory.ts",
@@ -2447,31 +2104,13 @@
       "source": "SinkCodec.ts",
       "declared": 19,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 18,
+      "typeOnly": 7,
+      "refused": 12,
       "advisory": 0,
       "loc": 546,
       "refusals": [
         {
-          "decl": "v:packages/core/src/SinkCodec.ts#EvaluationErrorSchema",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/SinkCodec.ts#UNKNOWN_SUBJECT",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SinkCodec.ts#DecisionSchema",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SinkCodec.ts#SinkRecordWire",
           "codes": [
             "TSL-E213"
           ]
@@ -2528,24 +2167,6 @@
           "decl": "v:packages/core/src/SinkCodec.ts#fromWireUnsafe",
           "codes": [
             "TSL-E205"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SinkCodec.ts#encodeRecord",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SinkCodec.ts#encodeRecordSync",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/SinkCodec.ts#decodeSinkRecordWireUnknown",
-          "codes": [
-            "TSL-E213"
           ]
         },
         {
@@ -2631,38 +2252,30 @@
     "modules": 42,
     "declaredTotal": 558,
     "extractedTotal": 41,
-    "typeOnlyTotal": 157,
-    "refusedTotal": 360,
+    "typeOnlyTotal": 220,
+    "refusedTotal": 297,
     "advisoryTotal": 0,
     "panicTotal": 0,
     "extractionRate": 0.0735,
     "codeRanking": [
       {
         "code": "TSL-E103",
-        "count": 73
-      },
-      {
-        "code": "TSL-E213",
-        "count": 53
+        "count": 69
       },
       {
         "code": "TSL-E121",
         "count": 38
       },
       {
-        "code": "TSL-E214",
-        "count": 35
-      },
-      {
         "code": "TSL-E122",
         "count": 31
       },
       {
-        "code": "TSL-E101",
-        "count": 25
+        "code": "TSL-E213",
+        "count": 30
       },
       {
-        "code": "TSL-E107",
+        "code": "TSL-E101",
         "count": 23
       },
       {
@@ -2678,8 +2291,16 @@
         "count": 14
       },
       {
+        "code": "TSL-E214",
+        "count": 14
+      },
+      {
         "code": "TSL-E106",
         "count": 12
+      },
+      {
+        "code": "TSL-E107",
+        "count": 10
       },
       {
         "code": "TSL-E108",
@@ -2921,7 +2542,6 @@
         "legacyExtracted": 2,
         "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E107",
           "TSL-E108"
         ]
       },
@@ -2938,8 +2558,6 @@
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E103",
-          "TSL-E107",
-          "TSL-E213",
           "TSL-E214"
         ]
       },
@@ -2948,8 +2566,7 @@
         "legacyExtracted": 3,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E106",
-          "TSL-E213"
+          "TSL-E106"
         ]
       },
       {
@@ -2959,8 +2576,7 @@
         "newRefusedCodes": [
           "TSL-E106",
           "TSL-E122",
-          "TSL-E208",
-          "TSL-E214"
+          "TSL-E208"
         ]
       },
       {
@@ -2974,7 +2590,6 @@
           "TSL-E107",
           "TSL-E108",
           "TSL-E121",
-          "TSL-E213",
           "TSL-E214"
         ]
       },
@@ -3052,7 +2667,6 @@
         "legacyExtracted": 7,
         "newExtracted": 3,
         "newRefusedCodes": [
-          "TSL-E101",
           "TSL-E213"
         ]
       },
@@ -3060,9 +2674,7 @@
         "source": "Signature.ts",
         "legacyExtracted": 1,
         "newExtracted": 1,
-        "newRefusedCodes": [
-          "TSL-E213"
-        ]
+        "newRefusedCodes": []
       },
       {
         "source": "SignatureHistory.ts",

@@ -461,7 +461,7 @@ function mapAliasTargetNode(
     const exprName: Node | undefined = query.exprName
     const exprText = qualifiedTextOf(exprName) ?? ""
     if (exprText.endsWith(".Type")) {
-      const schemaCall = schemaUnionCallOf(ctx, exprText.slice(0, -".Type".length))
+      const schemaCall = schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))
       if (schemaCall !== undefined) {
         if (schemaCall.startsWith("Schema.Union(")) {
           return mapSchemaUnionMembers(ctx, schemaCall, at, depth, nameHint)
@@ -1333,9 +1333,23 @@ function mapSchemaTypeText(
   text: string,
   at: Node,
   depth: number,
+  resolving: Set<string> = new Set<string>(),
 ): TsirType | Diagnostic | undefined {
   if (depth > 16) return typeDiagnostic(ctx, "TSL-E118", at, "type nesting exceeded the mapper depth bound")
   const trimmed = text.trim()
+  // A bare identifier names a SIBLING schema const: resolve its initializer
+  // recursively (cycles fail honestly — the resolving set refuses re-entry).
+  if (/^[A-Z][A-Za-z0-9]*$/.test(trimmed)) {
+    if (resolving.has(trimmed)) {
+      return typeDiagnostic(ctx, "TSL-E103", at, `recursive schema const ${trimmed}`)
+    }
+    if (resolving.size > 16) return undefined
+    const inner = schemaConstTextOf(ctx, trimmed)
+    if (inner === undefined) return undefined
+    const next = new Set(resolving)
+    next.add(trimmed)
+    return mapSchemaTypeText(ctx, inner, at, depth + 1, next)
+  }
   if (trimmed === "Schema.String") return { k: "str" }
   if (trimmed === "Schema.Finite" || trimmed === "Schema.Number") return { k: "num" }
   if (trimmed === "Schema.Boolean") return { k: "bool" }
@@ -1355,7 +1369,7 @@ function mapSchemaTypeText(
     if (props === undefined) return undefined
     const fields: TsirField[] = []
     for (const prop of props) {
-      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
+      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1, resolving)
       if (mapped === undefined || isDiagnostic(mapped)) return mapped
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
@@ -1367,7 +1381,7 @@ function mapSchemaTypeText(
   return undefined
 }
 
-function schemaUnionCallOf(ctx: TypeMapContext, head: string): string | undefined {
+function schemaConstTextOf(ctx: TypeMapContext, head: string): string | undefined {
   for (const statement of ctx.sourceFile.statements ?? []) {
     const view = statement as unknown as {
       declarationList?: { declarations: readonly { name?: Node; initializer?: Node }[] }
@@ -1376,9 +1390,8 @@ function schemaUnionCallOf(ctx: TypeMapContext, head: string): string | undefine
       const nameNode: Node | undefined = declaration.name
       if (nameNode === undefined || propertyNameOf(nameNode) !== head) continue
       const initializer: Node | undefined = declaration.initializer
-      if (initializer === undefined) continue
-      const callText = (initializer as unknown as { getText?: () => string }).getText?.() ?? ""
-      if (callText.startsWith("Schema.Union(") || callText.startsWith("Schema.Struct(")) return callText
+      if (initializer === undefined) return undefined
+      return (initializer as unknown as { getText?: () => string }).getText?.() ?? undefined
     }
   }
   return undefined
@@ -1390,6 +1403,7 @@ function mapSchemaUnionMembers(
   at: Node,
   depth: number,
   nameHint?: string,
+  resolving: Set<string> = new Set<string>(),
 ): TsirType | Diagnostic {
   // Schema.Union([m1, m2, …]) — the members array literal between the
   // outer parens' first "[" and its matching "]".
@@ -1404,7 +1418,36 @@ function mapSchemaUnionMembers(
   const tagValues: string[] = []
   const memberList: (readonly SchemaStructProperty[])[] = []
   for (const memberText of memberTexts) {
-    const props = schemaStructProperties(memberText.trim())
+    let props = schemaStructProperties(memberText.trim())
+    if (props === undefined) {
+      // Identifier member: the sibling const's own initializer is the
+      // member shape (Schema.Struct) or a nested union (mapped as a named
+      // union ref). Cycles refuse honestly via the resolving set.
+      const trimmedMember = memberText.trim()
+      if (/^[A-Z][A-Za-z0-9]*$/.test(trimmedMember) && !resolving.has(trimmedMember)) {
+        const inner = schemaConstTextOf(ctx, trimmedMember)
+        if (inner !== undefined && inner.startsWith("Schema.Union(")) {
+          const next = new Set(resolving)
+          next.add(trimmedMember)
+          const nested = mapSchemaUnionMembers(ctx, inner, at, depth + 1, trimmedMember, next)
+          if (isDiagnostic(nested)) {
+            memberList.length = 0
+            break
+          }
+          const unionDecl = ctx.decls.get((nested as { k: "ref"; decl: string }).decl)
+          const tagOfNested = unionDecl !== undefined && unionDecl.k === "union" ? unionDecl.tagField : "_tag"
+          void tagOfNested
+          // A nested union member keeps its OWN union: the outer union
+          // records a variant per nested tag is ambiguous — refuse with a
+          // sharp detail instead of guessing.
+          memberList.length = 0
+          break
+        }
+        if (inner !== undefined && inner.startsWith("Schema.Struct(")) {
+          props = schemaStructProperties(inner.trim())
+        }
+      }
+    }
     if (props === undefined) {
       memberList.length = 0
       break
@@ -1433,7 +1476,7 @@ function mapSchemaUnionMembers(
     let usable = true
     for (const prop of props) {
       if (prop.name === tagField) continue
-      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
+      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1, resolving)
       if (mapped === undefined) {
         usable = false
         break
