@@ -75,6 +75,9 @@ importers:
 
   packages/smt:
     dependencies:
+      '@ts-lean/drt':
+        specifier: workspace:*
+        version: link:../drt
       '@ts-lean/tsir':
         specifier: workspace:*
         version: link:../tsir

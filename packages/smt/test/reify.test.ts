@@ -1,0 +1,246 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+
+import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
+import { runCheck } from "../src/check.ts"
+import {
+  EncoderBug,
+  evalEnsures,
+  parseModel,
+  reifyArgs,
+  replayCounterexample,
+  symbolForParam,
+} from "../src/reify.ts"
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const SCALAR_MODEL = [
+  "(define-fun l_input.ts_f_x () Int",
+  "  4)",
+  "(define-fun l_input.ts_f_flag () Bool",
+  "  true)",
+  '(define-fun l_input.ts_f_name () String',
+  '  "hi")',
+].join("\n")
+
+const scalarFn = (params: Array<{ name: string; type: unknown }>): TsirFunction =>
+  ({
+    id: "v:input.ts#f",
+    name: "f",
+    exported: true,
+    typeParams: [],
+    params: params.map((p) => ({ id: `l:input.ts_f_${p.name}`, name: p.name, type: p.type })),
+    result: { k: "num" },
+    throws: null,
+    effects: {},
+    ownership: null,
+    body: [],
+    span: { file: "input.ts", start: 0, end: 0, line: 1, column: 1 },
+    specs: null,
+  }) as unknown as TsirFunction
+
+const NUM = { k: "num" } as const
+const BOOL = { k: "bool" } as const
+const STR = { k: "str" } as const
+
+describe("parseModel", () => {
+  it("extracts name, sort and value from define-fun bindings", () => {
+    const entries = parseModel(SCALAR_MODEL)
+    expect(entries.map((e) => e.name)).toEqual(["l_input.ts_f_x", "l_input.ts_f_flag", "l_input.ts_f_name"])
+    expect(entries.map((e) => e.sort)).toEqual(["Int", "Bool", "String"])
+    expect(entries.map((e) => e.value)).toEqual(["4", "true", '"hi"'])
+  })
+
+  it("reads balanced s-expression values (seq literals) atomically", () => {
+    const model = '(define-fun xs () (Seq Int)\n  (seq.++ (as seq.empty (Seq Int)) (seq.unit 7)))'
+    const entries = parseModel(model)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.value).toBe("(seq.++ (as seq.empty (Seq Int)) (seq.unit 7))")
+  })
+})
+
+describe("reifyArgs", () => {
+  it("decodes scalars into real values in parameter order", () => {
+    const fn = scalarFn([
+      { name: "x", type: NUM },
+      { name: "flag", type: BOOL },
+      { name: "name", type: STR },
+    ])
+    expect(reifyArgs(SCALAR_MODEL, fn)).toEqual([4, true, "hi"])
+  })
+
+  it("decodes bigint as a real BigInt and literal constants by value type", () => {
+    const fn = scalarFn([
+      { name: "x", type: { k: "bigint" } },
+      { name: "tag", type: { k: "lit", value: "fixed" } },
+    ])
+    const model = '(define-fun l_input.ts_f_x () Int\n  9)\n(define-fun l_input.ts_f_tag () String\n  "fixed")'
+    const args = reifyArgs(model, fn)
+    expect(args[0]).toBe(9n)
+    expect(args[1]).toBe("fixed")
+  })
+
+  it("throws EncoderBug for a non-decodable sort (arrays are outside v0)", () => {
+    const fn = scalarFn([{ name: "xs", type: { k: "array", elem: NUM, readonly: false } }])
+    expect(() => reifyArgs(SCALAR_MODEL, fn)).toThrow(EncoderBug)
+  })
+
+  it("throws EncoderBug when the model has no binding for a parameter", () => {
+    const fn = scalarFn([{ name: "missing", type: NUM }])
+    expect(() => reifyArgs(SCALAR_MODEL, fn)).toThrow(EncoderBug)
+  })
+
+  it("throws EncoderBug for an unsafe integer assigned to num", () => {
+    const fn = scalarFn([{ name: "x", type: NUM }])
+    const model = "(define-fun l_input.ts_f_x () Int\n  2305843009213693952)"
+    expect(() => reifyArgs(model, fn)).toThrow(EncoderBug)
+  })
+
+  it("builds the encoder's mangled symbol for a parameter", () => {
+    // smtName replaces `:` and `#` only — separators like `/` and `.` survive
+    expect(symbolForParam({ id: "l:input.ts#f/x", name: "x", type: NUM })).toBe("l_input.ts_f/x")
+  })
+})
+
+describe("evalEnsures", () => {
+  const bindings = new Map<string, unknown>([
+    ["x", 4],
+    ["__result", 3],
+  ])
+
+  it("evaluates num relations over replayed bindings", () => {
+    const lt: TsirExpr = { k: "num", op: "lt", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(evalEnsures(lt, bindings)).toBe(true)
+    const ge: TsirExpr = { k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(evalEnsures(ge, bindings)).toBe(false)
+  })
+
+  it("evaluates strict equality with negation", () => {
+    const eq: TsirExpr = { k: "eq", strict: true, negate: false, l: numVar("__result"), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(evalEnsures(eq, bindings)).toBe(true)
+    const ne: TsirExpr = { k: "eq", strict: true, negate: true, l: numVar("__result"), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(evalEnsures(ne, bindings)).toBe(false)
+  })
+
+  it("throws EncoderBug for kinds outside the v0 evaluator", () => {
+    const call: TsirExpr = { k: "call", callee: "v:x#g", args: [], type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(() => evalEnsures(call, bindings)).toThrow(EncoderBug)
+  })
+
+  it("throws EncoderBug for an unknown binding", () => {
+    const bad: TsirExpr = { k: "var", ref: "l:nope", type: BOOL, span: SPAN } as unknown as TsirExpr
+    expect(() => evalEnsures(bad, bindings)).toThrow(EncoderBug)
+  })
+})
+
+const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+function numVar(name: string): TsirExpr {
+  return { k: "var", ref: `l:${name}`, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
+}
+function lit(value: number): TsirExpr {
+  return { k: "lit", value, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
+}
+
+describe("replayCounterexample", () => {
+  function makeModule(body: string, specEnsures: unknown): { dir: string; tsir: TsirModule } {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-reify-"))
+    tempDirs.push(dir)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "index.ts"), body)
+    const tsir = {
+      schemaVersion: "tsir/0",
+      path: "index.ts",
+      types: [],
+      functions: [
+        {
+          id: "v:index.ts#dec",
+          name: "dec",
+          exported: true,
+          typeParams: [],
+          params: [{ id: "l:index.ts_dec_x", name: "x", type: NUM }],
+          result: NUM,
+          throws: null,
+          effects: {},
+          ownership: null,
+          body: [],
+          span: { file: "index.ts", start: 0, end: 0, line: 1, column: 1 },
+          specs: specEnsures === null ? null : { requires: [], ensures: specEnsures as unknown[] },
+        },
+      ],
+      constants: [],
+      externals: [],
+      assumptions: [],
+      diagnostics: [],
+      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+      dependencies: {},
+      contentHash: "test-only",
+    } as unknown as TsirModule
+    return { dir, tsir }
+  }
+
+  // the encoder's symbol for `l:index.ts_dec_x` (smtName keeps the dot)
+  const MODEL = "(define-fun l_index.ts_dec_x () Int\n  0)"
+
+  it("confirms a real violation: real TS result violates the ensures → REFUTED (EV-13a shape)", async () => {
+    // dec(x) = x - 1; ensures: __result < x. The model says x = 0: real
+    // result -1 violates nothing less-than... actually -1 < 0 HOLDS — so
+    // this fixture instead ensures __result >= x, violated by -1.
+    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.args).toEqual([0])
+    expect(evidence.replay.status).toBe("ok")
+    expect(evidence.replay.detail).toBe(-1)
+    expect(evidence.model).toBe(MODEL)
+  })
+
+  it("marks a counterexample unconfirmed when the real result satisfies every ensures", async () => {
+    const ensures = [{ k: "num", op: "le", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.reason).toContain("encoder bug")
+  })
+
+  it("confirms when the real TypeScript throws on the reified input", async () => {
+    const { dir, tsir } = makeModule(
+      "export function dec(x: number): number {\n  if (x === 0) throw new RangeError('x must be positive')\n  return x - 1\n}\n",
+      null,
+    )
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.replay.status).toBe("thrown")
+  })
+
+  it("records reification failure as an unconfirmed encoder bug", async () => {
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
+    const badModel = "(define-fun something_else () Int\n  1)"
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.reason).toContain("no binding")
+  })
+
+  it("records a missing ensures as unconfirmable", async () => {
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.reason).toContain("no ensures")
+  })
+})
+
+describe("runCheck applies its timeout parameter", () => {
+  it("accepts a script and returns a status with the parameter set in-script", async () => {
+    // The solve.ts driver prepends its own (set-option) — last wins, so the
+    // parameter and the driver agree. A trivial unsat check proves the
+    // option string does not corrupt parsing.
+    const result = await runCheck("(declare-fun x () Int)\n(assert (> x 1))\n(assert (< x 0))")
+    expect(result.status).toBe("unsat")
+  })
+})

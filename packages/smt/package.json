@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@ts-lean/tsir": "workspace:*",
-    "z3-solver": "5.2.0"
+    "z3-solver": "5.2.0",
+    "@ts-lean/drt": "workspace:*"
   }
 }

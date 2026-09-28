@@ -12,7 +12,10 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
   const api = await init()
   const { Solver } = new api.Context("main")
   const solver = new Solver()
-  solver.fromString(script)
+  // The parameter is now applied: Z3's :timeout is milliseconds, and a
+  // script that already sets it (the solve.ts driver) wins — last set-option
+  // is the one Z3 honors.
+  solver.fromString(`(set-option :timeout ${timeoutMs})\n${script}`)
   const status = await solver.check()
   let model: string | undefined
   if (status === "sat") {
@@ -21,6 +24,5 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
   }
   solver.reset()
   await killThreads(api.em)
-  void timeoutMs
   return { status, model }
 }
