@@ -3,7 +3,7 @@ id: T-P0-18
 title: "Thrown-type unions, catch policy and built-in throws"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-27T23:34:53Z
 size: M

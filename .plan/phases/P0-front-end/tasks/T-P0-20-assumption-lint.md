@@ -3,7 +3,7 @@ id: T-P0-20
 title: "Assumption-completeness lint (TSL-S4)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T23:49:27Z
 size: S
