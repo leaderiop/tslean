@@ -24,7 +24,7 @@
 
 ```yaml
 ---
-id: T-P0-04                 # T-<phase>-<NN>, unique, equals the filename prefix
+id: T-P0-04                 # T-<phase>-<NN>[<letter>][-F<k>], unique, equals the filename prefix (-F<k> = frontier slice of T-<phase>-<NN>)
 title: "Declaration-origin resolver and library model registry"
 phase: P0                   # M0 | P0 | P1 | P2 | P3 | P4 | PS | P5 | P6 | P7 | P8
 lane: front                 # process | front | lean | translate | drt | smt | adapters | evidence | legacy

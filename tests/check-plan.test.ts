@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { checkPlan, renderTracker } from "../scripts/check-plan.mjs"
+import { checkPlan, compareTasks, renderTracker } from "../scripts/check-plan.mjs"
 
 const roots: string[] = []
 
@@ -79,5 +79,26 @@ describe("check-plan", () => {
     checkPlan({ root, write: true })
     expect(readFileSync(path.join(root, ".plan", "TRACKER.md"), "utf8")).toBe(first)
     expect(first).toBe(renderTracker(result))
+  })
+
+  it("accepts a frontier-slice id and derives its phase", () => {
+    const root = makePlan([{ id: "T-M0-09" }, { id: "T-M0-09-F1", depends_on: ["T-M0-09"] }])
+    expect(checkPlan({ root }).errors).toEqual([])
+  })
+
+  it.each(["T-M0-09-G1", "T-M0-09-F", "T-M0-09-F1a", "T-M0-09-f1", "T-M0-09-F1-F2"])("still rejects malformed id %s", (id) => {
+    const root = makePlan([{ id }])
+    expect(checkPlan({ root }).errors).toContainEqual(expect.stringContaining(`invalid id "${id}"`))
+  })
+
+  it("does not widen the priority vocabulary", () => {
+    const root = makePlan([{ id: "T-M0-09-F1", priority: "high" }])
+    expect(checkPlan({ root }).errors).toContainEqual(expect.stringContaining('invalid priority "high"'))
+  })
+
+  it("sorts a slice after its parent and before the next sibling, by numeric slice", () => {
+    const ids = ["T-M0-10", "T-M0-09-F10", "T-M0-09-F2", "T-M0-09a", "T-M0-09", "T-M0-EXIT"]
+    const order = ids.map((id) => ({ id, phase: "M0" })).sort(compareTasks).map((t) => t.id)
+    expect(order).toEqual(["T-M0-09", "T-M0-09-F2", "T-M0-09-F10", "T-M0-09a", "T-M0-10", "T-M0-EXIT"])
   })
 })

@@ -7,7 +7,7 @@ status: claimed
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T14:35:00Z
 size: M
-priority: high
+priority: critical-path
 depends_on: [T-P2-09]
 human_gate: null
 touches:

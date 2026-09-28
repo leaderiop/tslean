@@ -45,22 +45,24 @@ function parseFrontMatter(file, source) {
 }
 
 function phaseFromTaskId(id) {
-  return typeof id === "string" ? /^T-([A-Z0-9]+)-(?:\d+[a-z]*|EXIT)$/.exec(id)?.[1] : undefined
+  return typeof id === "string" ? /^T-([A-Z0-9]+)-(?:\d+[a-z]*(?:-F\d+)?|EXIT)$/.exec(id)?.[1] : undefined
 }
 
+/** Ordering key `[number, letters, slice]`. A frontier slice `T-P2-09-F2`
+ * sorts right after its parent `T-P2-09` (slice 0), by numeric slice. */
 function taskNumber(id) {
-  const component = id.split("-").at(-1)
-  if (component === "EXIT") return [Number.MAX_SAFE_INTEGER, ""]
-  const match = /^(\d+)([a-z]*)$/.exec(component)
-  return match === null ? [Number.MAX_SAFE_INTEGER - 1, component] : [Number(match[1]), match[2]]
+  if (id.endsWith("-EXIT")) return [Number.MAX_SAFE_INTEGER, "", 0]
+  const match = /^T-[A-Z0-9]+-(\d+)([a-z]*)(?:-F(\d+))?$/.exec(id)
+  if (match === null) return [Number.MAX_SAFE_INTEGER - 1, id, 0]
+  return [Number(match[1]), match[2], match[3] === undefined ? 0 : Number(match[3])]
 }
 
 export function compareTasks(a, b) {
   const phaseDifference = PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase)
   if (phaseDifference !== 0) return phaseDifference
-  const [aNumber, aSuffix] = taskNumber(a.id)
-  const [bNumber, bSuffix] = taskNumber(b.id)
-  return aNumber - bNumber || aSuffix.localeCompare(bSuffix) || a.id.localeCompare(b.id)
+  const [aNumber, aSuffix, aSlice] = taskNumber(a.id)
+  const [bNumber, bSuffix, bSlice] = taskNumber(b.id)
+  return aNumber - bNumber || aSuffix.localeCompare(bSuffix) || aSlice - bSlice || a.id.localeCompare(b.id)
 }
 
 export function loadPlan(root = process.cwd()) {
@@ -176,7 +178,7 @@ export function validatePlan(plan) {
     for (const field of REQUIRED_FIELDS) {
       if (!Object.hasOwn(task, field)) errors.push(errorFor(task, `missing required field ${field}`))
     }
-    if (typeof task.id !== "string" || !/^T-[A-Z0-9]+-(?:\d+[a-z]*|EXIT)$/.test(task.id)) {
+    if (typeof task.id !== "string" || !/^T-[A-Z0-9]+-(?:\d+[a-z]*(?:-F\d+)?|EXIT)$/.test(task.id)) {
       errors.push(errorFor(task, `invalid id ${JSON.stringify(task.id)}`))
     } else {
       if (!task.filename.startsWith(`${task.id}-`)) errors.push(errorFor(task, `id ${task.id} does not match filename prefix`))
