@@ -3,7 +3,7 @@ id: T-P1-14
 title: "Native-checker lowering hardening (panic bisect)"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T07:45:00Z
 size: L

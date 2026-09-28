@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 72 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 76 |
+| `done` | 77 |
 | `dropped` | 0 |
 | **total** | **151** |
 
@@ -91,7 +91,7 @@ Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P1-11](phases/P1-lean-core/tasks/T-P1-11-lean-canary.md) | Lean canary and toolchain upgrade policy | lean | S |  | T-P1-09 |  | `done` | omp-lean-p1-07 |
 | [T-P1-12](phases/P1-lean-core/tasks/T-P1-12-p1-normative.md) | Normative layer for P1 ADRs | lean | S |  | T-P1-06, T-P1-08, T-P1-09 |  | `done` | omp-lean-p1-07 |
 | [T-P1-13](phases/P1-lean-core/tasks/T-P1-13-lean-canary-toolchain.md) | Fix Lean RC canary toolchain name (RC build fails: invalid toolchain name) | lean | S |  | T-P1-EXIT |  | `done` | omp-lean-p1-06 |
-| [T-P1-14](phases/P1-lean-core/tasks/T-P1-14-checker-hardening.md) | Native-checker lowering hardening (panic bisect) | lean | L |  | — |  | `claimed` | omp-proc-m0-06 |
+| [T-P1-14](phases/P1-lean-core/tasks/T-P1-14-checker-hardening.md) | Native-checker lowering hardening (panic bisect) | lean | L |  | — |  | `done` | omp-proc-m0-06 |
 | [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `done` | omp-lean-p1-06 |
 
 ## P2 — Translator TSIR → Lean + non-Effect proof port
