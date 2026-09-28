@@ -47,3 +47,6 @@ entries:
   - id: "EL-COMP-018"
     file: "009-discriminated-unions.md"
     title: "Discriminated unions in TSIR (v0 capability): recursive self-refs, Schema.Union/Struct-derived aliases, refusal classes"
+  - id: "EL-COMP-011"
+    file: "011-effect-adapter.md"
+    title: "Effect adapter semantics: the EffM carrier, typed failures vs defects, gen blocks, combinators, service ports, layers, Data/Schema, sequential-only"
