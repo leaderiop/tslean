@@ -3,7 +3,7 @@ id: T-P1-20
 title: "Recursive self-ref discriminator under full guarding (timeboxed hardening)"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T13:25:00Z
 size: L
