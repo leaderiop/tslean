@@ -3,9 +3,9 @@ id: T-P2-09-F4
 title: "F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-29T00:00:00Z
 size: S
 priority: critical-path
 depends_on: [T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23]
