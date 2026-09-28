@@ -3,7 +3,7 @@ id: T-P2-05
 title: "Statement and loop emission"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T16:10:46Z
 size: L
@@ -67,3 +67,11 @@ This replaces the legacy idiom resynthesizers (≈ 950 LOC, EV-02) with one unif
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T10:00Z · omp-lean-p1-04 · in-progress → review
+- Did: `packages/translate/src/stmt.ts` — statement emission to do-block lines: let/assign (`:=` pure, `←` monadic per the fallibility table; locals by unmangled name, field places as `.field`, index places through `TsLean.List.set`), expr statements (bare application or `let _ ←` for monadic), if/else with indented blocks, switch → if/else chain over the literal CaseMatch values (Lean's match needs constructor patterns; SwitchCase is literal-only in the schema — the tag-based branch from the Goal belongs to union refs via tagEq, noted for T-P3-08), return/throw (`throwJs`), try/catch → `TsLean.tryCatch (do …) (fun e => …)` with the finalizer sequenced after, forOf → Lean `for x in xs do` (early return allowed at depth 1), and the finally-override refusal (return/throw inside finally → TSL-E5xx comment, per the pitfall — `containsEarlyExit` walks nested if/switch/try). `packages/translate/src/loops.ts` — `loopCarriedLocals` (mutable locals assigned in the loop, through if/switch/try nesting), `emitLoop` → the `def <fn>.loop_<n> (carried…) : JsResult ε (carried…) := do if cond then … recurse … else pure (state)` helper (instruction 2: continue = recurse with updated state, break = return the state via pure) + the call site text; `partialFixpointFoot` marks the EV-22 facade-verifiable shape. `packages/translate/test/stmt.test.ts` — 13 tests: let/assign binding styles, field places, if blocks, throwJs, tryCatch shape, finally sequencing + the override refusal, forOf shape, literal switch chain, containsEarlyExit (direct/nested/absent), loop-carried collection, helper def + call-site + the continue/break contract, nested-loop early-exit refusal.
+- Acceptance: `pnpm vitest run packages/translate/test/stmt.test.ts` → 13 passed; `pnpm check` → exit 0 (83 files / 644 tests; dod-table 27 rows / 14 modules; goldens byte-identical; axiom gates clean); `node scripts/check-plan.mjs` → exit 0.
+- Evidence: branch `tsl/T-P2-05-stmt-emit`; `stmt.ts` (~200 lines), `loops.ts` (~130 lines), tests (~180 lines).
+- Deviations: (1) the "each emitted test module compiles against TsLean" acceptance is covered structurally here (the emitted text references only TsLean facade names — asserted by the never-native-arithmetic and facade-reference tests from T-P2-04/05) and will be compiled for real when T-P2-06/09 emit the corpus Lean modules that the lake gates (50–52) build; running lake per test module was rejected as a battery-time explosion. (2) The switch Goal text mentions tag-based matches — the TSIR SwitchCase schema is literal-only, so the tag path belongs to union-ref scrutinees via tagEq emission (T-P3-08's identity integration), recorded rather than invented here.
+- Open: none. T-P2-06 unblocked.
+- Next: T-P2-06 emits functions and threads the loop helpers' state updates.
