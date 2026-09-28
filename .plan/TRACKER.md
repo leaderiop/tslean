@@ -7,16 +7,16 @@
 | Status | Count |
 |---|---|
 | `todo` | 70 |
-| `claimed` | 1 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 82 |
 | `dropped` | 0 |
-| **total** | **153** |
+| **total** | **154** |
 
-Sizes: S = 44, M = 76, L = 33 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 44, M = 77, L = 33 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -94,6 +94,7 @@ Sizes: S = 44, M = 76, L = 33 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P1-14](phases/P1-lean-core/tasks/T-P1-14-checker-hardening.md) | Native-checker lowering hardening (panic bisect) | lean | L |  | — |  | `done` | omp-proc-m0-06 |
 | [T-P1-15](phases/P1-lean-core/tasks/T-P1-15-discriminated-union-capability.md) | Recursive and Schema-derived discriminated unions map to TSIR | lean | L |  | T-P1-14 |  | `done` | omp-proc-m0-06 |
 | [T-P1-16](phases/P1-lean-core/tasks/T-P1-16-schema-const-wiring.md) | Schema module constants lower as wiring, and schema unions resolve identifier members | lean | M |  | T-P1-15 |  | `done` | omp-proc-m0-06 |
+| [T-P1-17](phases/P1-lean-core/tasks/T-P1-17-match-pipe-context-tag.md) | Match.pipe and Context.Tag shapes: sharp classification for the residual E103 class | lean | M |  | T-P1-16 |  | `claimed` | omp-proc-m0-06 |
 | [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `done` | omp-lean-p1-06 |
 
 ## P2 — Translator TSIR → Lean + non-Effect proof port
