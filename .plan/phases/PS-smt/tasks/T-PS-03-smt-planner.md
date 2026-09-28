@@ -3,7 +3,7 @@ id: T-PS-03
 title: "Query planner and solver driver"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T01:55Z
 size: M
