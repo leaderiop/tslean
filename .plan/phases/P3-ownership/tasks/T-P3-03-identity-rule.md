@@ -3,7 +3,7 @@ id: T-P3-03
 title: "Identity restrictions: primitives only"
 phase: P3
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T09:15:58Z
 size: M

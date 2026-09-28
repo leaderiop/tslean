@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 72 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 75 |
+| `done` | 76 |
 | `dropped` | 0 |
 | **total** | **151** |
 
@@ -134,7 +134,7 @@ Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 |---|---|---|---|---|---|---|---|---|
 | [T-P3-01](phases/P3-ownership/tasks/T-P3-01-ownership-spec.md) | Ownership & identity semantics spec | front | M |  | T-P0-10, T-M0-10c, T-P0-EXIT |  | `done` | omp-lean-p1-06 |
 | [T-P3-02](phases/P3-ownership/tasks/T-P3-02-local-mutation.md) | Local mutation analysis and the live-iteration rule | front | L |  | T-P3-01, T-P0-07 |  | `claimed` | omp-lean-p1-06 |
-| [T-P3-03](phases/P3-ownership/tasks/T-P3-03-identity-rule.md) | Identity restrictions: primitives only | front | M |  | T-P3-01 |  | `claimed` | omp-lean-p1-04 |
+| [T-P3-03](phases/P3-ownership/tasks/T-P3-03-identity-rule.md) | Identity restrictions: primitives only | front | M |  | T-P3-01 |  | `done` | omp-lean-p1-04 |
 | [T-P3-04](phases/P3-ownership/tasks/T-P3-04-exactness.md) | Exactness analysis for reflective operations | front | M |  | T-P3-01 |  | `todo` | — |
 | [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `todo` | — |
 | [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `todo` | — |
