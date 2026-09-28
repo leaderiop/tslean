@@ -38,3 +38,6 @@ entries:
   - id: "EL-COMP-016"
     file: "016-construct-coverage.md"
     title: "Construct coverage (TSL-C4): every lowerable TypeScript construct with its v0 status"
+  - id: "EL-COMP-010"
+    file: "010-smt-analyzer.md"
+    title: "SMT analyzer encoding (bounded): sort mapping, JsNum datatype, Seq(BitVec 16) strings, loop unrolling and bound-exceeded flag"

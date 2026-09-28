@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ts-lean/tsir": "workspace:*"
+    "@ts-lean/tsir": "workspace:*",
+    "z3-solver": "5.2.0"
   }
 }
