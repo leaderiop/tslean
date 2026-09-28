@@ -1,6 +1,6 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.0 · **Date:** 2026-09-28
+> **Document ID:** EL-COMP-018 · **Revision:** 1.3 · **Date:** 2026-09-28
 >
 > | Property | Value |
 > | --- | --- |
@@ -63,3 +63,7 @@ refusal class; the mapping capability landed here is the precondition for
 re-measuring TSL-C1. The residual E103 population decomposes into sibling
 classes (schema-const value lowering, object literals against union refs,
 `Match.type` pipelines) — each its own capability slice.
+
+## Revision 1.3 — substitution-intersection normalization (T-P1-20, CCR-EL-139)
+
+`mapUnion` normalizes substitution-intersection constituents before member expansion: for `Plan & null` and `T & {}` shapes the type-param member is dropped and the carried side is kept, so recursive discriminated-union instances such as `pickStep__ref(#Plan)` form under the full typeAt contract instead of refusing. The companion ordering change (collect type declarations before lowering) is PROVEN but not landed: it requires runner-process restarts between collection and lowering because the tsgo server hosts checker state across client sessions (P2-16-adjacent infrastructure). The E103 floor of 69 holds until P2's unknown model and the runner isolation arrive; the normalization + ordering + contract trio is reusable the moment the runner isolates phases.
