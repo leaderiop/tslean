@@ -3,9 +3,9 @@ id: T-PS-03
 title: "Query planner and solver driver"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-28T01:55Z
 size: M
 priority: normal
 depends_on: [T-PS-01, T-PS-02]
