@@ -41,11 +41,13 @@ Classes 1–3 vanish with F1, now on `main` (measured by the reviewer after the 
 |---:|---|---:|---|---|
 | 4 | `fieldsKey` unlowered (as above; fixed by T-P0-24: `{}` typed by context, and the local `fieldsKey` no longer resolves to the last module's) | 6 | PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature | **T-P0-24** |
 | 5 | `Fields missing: level / account / paymentId, receipt` — object-literal **shorthand** properties dropped by `lowerObjectLiteral` (`{ level, compartments }` becomes `{ compartments }`) | 3 (+1 overloaded) | LabelLattice (2), LedgerService, PaymentService | **T-P0-24** |
-| 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | **T-P2-09-F4** (translator, new) |
+| 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | superseded: did not reproduce after T-P0-24 (the cross-module call was the wrong callee resolved by last-writer-wins name lookup); the latent record-identity gap stays with **T-P2-09-F4** |
 
-Order of work that reaches 47 / 47: F1 merged → 41 (now); T-P0-24 → 46 (LabelLattice still blocked on class 6); F4 → 47;
-then flip `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real `lake build TsLeanCorpus` and run
-`check-lean-axioms TsLeanCorpus` on the whole library.
+Order of work (updated by the reviewer after T-P0-24 and T-P0-23 merged): the 47 / 47 per-module build and the root `lake build TsLeanCorpus`
+are reached (measured by the reviewer on `main`; a type-check result, see the findings below). What remains is **T-P2-09-F4**: flip
+`scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real gate that also runs `check-lean-axioms TsLeanCorpus` on the whole library, and
+settle the latent cross-module record identity. Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature`, refused today),
+T-P0-26 (imported callees resolved by symbol) and the opaque externals (T-P5 adapters).
 
 ## Findings that are not build errors (recorded, not fixed here)
 
