@@ -3,7 +3,7 @@ id: T-P2-09-F2
 title: "Corpus externals: declarations for the unmodelled library callees"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T18:05:13Z
 size: S
