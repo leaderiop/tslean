@@ -5,26 +5,40 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
+structure Record_RecordPaymentIdReceipt where
+  paymentId : TsLean.JsString
+  receipt : TsLean.JsString
+  deriving Repr, BEq
+structure Record_RecordChargesPayments where
+  charges : (List Record_RecordPaymentIdReceipt)
+  payments : (List Record_RecordPaymentIdReceipt)
+  deriving Repr, BEq
+structure Record_Record_tagChargesIssuedReceiptState where
+  _tag : TsLean.JsString
+  state : Record_RecordChargesPayments
+  receipt : TsLean.JsString
+  chargesIssued : TsLean.JsNum
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
-inductive Thrown_findReceipt where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def findReceipt (state : TsLean.Value paymentId : TsLean.Value) : JsResult Thrown_findReceipt TsLean.Value :=
+def findReceipt (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsString) :=
   do
-    let ext_es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun p => (p.paymentId == paymentId))
-    let hit ← ext_es_ReadonlyArray_prototype_find_1
-    if (hit == «TsLean.es_undefined_value») then
-      return «TsLean.es_undefined_value»
-    return hit.receipt
-def makeReceipt (n : TsLean.Value) : JsResult Empty TsLean.JsString :=
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (p : Record_RecordPaymentIdReceipt) => do
+        pure (p.paymentId == paymentId))
+    let hit := es_ReadonlyArray_prototype_find_1
+    if (hit).isNone then
+      return none
+    let hit_some_2 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (some hit_some_2.receipt)
+def makeReceipt {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
-    return («TsLean.JsString.ofUtf16» «TsLean.JsString.ofUtf16» "R-" ++ «TsLean.JsString.ofUtf16» n)
-def withStoredReceipt (state : TsLean.Value paymentId : TsLean.Value receipt : TsLean.Value) : JsResult Empty RecordChargesPayments :=
+    let str_3 ← TsLean.JsNum.toJsString n
+    return (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") (TsLean.JsString.ofUtf16 str_3))
+def withStoredReceipt {ε : Type} (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε Record_RecordChargesPayments :=
   do
-    return «TsLean.Record.update» state { payments := «TsLean.List.ofArray» [state.payments, «TsLeanCorpus.RecordPaymentIdReceipt.mk»] }
+    return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ } : Record_RecordPaymentIdReceipt)])) } : Record_RecordChargesPayments)
 end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService

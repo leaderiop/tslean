@@ -5,6 +5,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PermissionSupport
 -- generated from apps/permission-support.ts — do not edit
+structure Record_RecordActionResource where
+  resource : TsLean.JsString
+  action : TsLean.JsString
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.PermissionSupport
 
 namespace TsLeanCorpus.Apps.PermissionSupport

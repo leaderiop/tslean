@@ -96,7 +96,7 @@ describe("print: do blocks and layout", () => {
     ])
     const result = print(doc)
     expect(result).toContain("do\n")
-    expect(result).toContain("(cond ↔ 1 | 2)")
+    expect(result).toContain("(if cond then 1 else 2)")
   })
 
   it("indents nested match arms inside do", () => {

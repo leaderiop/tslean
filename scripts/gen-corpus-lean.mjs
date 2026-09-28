@@ -8,10 +8,8 @@
 // `--check`: regenerate in memory and byte-compare against the committed
 // corpus. Writes nothing; exit 0 identical, 1 otherwise.
 //
-// Lake-build status (check-step 75): DEFERRED — the emitted modules reference
-// facade functions and externals that do not exist yet (see
-// .plan/reports/P2-corpus-frontier.md and the task handoff). The generation
-// gate (--check) is the green contract this task lands.
+// Lake-build status (check-step 75): see .plan/reports/P2-corpus-frontier.md.
+// The generation gate (--check) is the green contract.
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
 
@@ -19,7 +17,7 @@ import { createHash } from "node:crypto"
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
-import { translateProgram } from "../packages/translate/src/emit.ts"
+import { moduleDependencies, translateProgram } from "../packages/translate/src/emit.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -56,7 +54,8 @@ export function buildCorpus() {
       .replace(/\.ts$/, "")
       .split("/")
       .map(pascal)
-    const facadeImports = ["import TsLean", "import TsLean.Value", "", "open TsLean", ""].join("\n")
+    const depImports = moduleDependencies(program.modules[0]).map((d) => `import TsLeanCorpus.${d.replace(/\.ts$/, "").split("/").map(pascal).join(".")}`)
+    const facadeImports = ["import TsLean", "import TsLean.Value", ...depImports, "", "open TsLean", ""].join("\n")
     const merged = `${facadeImports}\n${translateProgram(program)
       .map((file) => file.content)
       .join("\n")}`

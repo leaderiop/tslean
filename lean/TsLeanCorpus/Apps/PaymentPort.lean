@@ -5,17 +5,36 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PaymentPort
 -- generated from apps/payment-port.ts — do not edit
+structure Record_RecordPaymentIdReceipt where
+  paymentId : TsLean.JsString
+  receipt : TsLean.JsString
+  deriving Repr, BEq
+structure Record_RecordChargesPayments where
+  charges : (List Record_RecordPaymentIdReceipt)
+  payments : (List Record_RecordPaymentIdReceipt)
+  deriving Repr, BEq
+structure Record_Record_tagChargesIssuedReceiptState where
+  _tag : TsLean.JsString
+  state : Record_RecordChargesPayments
+  receipt : TsLean.JsString
+  chargesIssued : TsLean.JsNum
+  deriving Repr, BEq
+structure Record_RecordAuthCode where
+  authCode : TsLean.JsString
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort
 -- generated from apps/payment-port.ts — do not edit
-def findReceipt (state : TsLean.Value paymentId : TsLean.Value) : JsResult Empty TsLean.Value :=
+def findReceipt {ε : Type} (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
   do
-    let find_1 ← TsLean.es_Array_prototype.find state.payments (fun p => (p.paymentId == paymentId))
-    let hit ← find_1
-    if (hit == «TsLean.es_undefined_value») then
-      return «TsLean.es_undefined_value»
-    return hit.receipt
+    let findM_1 ← TsLean.Array.findM (fun (p : Record_RecordPaymentIdReceipt) => do
+        pure (p.paymentId == paymentId)) state.payments
+    let hit := findM_1
+    if (hit).isNone then
+      return none
+    let hit_some_2 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (some hit_some_2.receipt)
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort

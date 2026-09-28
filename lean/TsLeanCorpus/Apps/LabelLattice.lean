@@ -1,66 +1,84 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.Apps.SecurityLabel
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.LabelLattice
 -- generated from apps/label-lattice.ts — do not edit
+structure Record_RecordCompartmentsLevel where
+  level : TsLean.JsNum
+  compartments : (List TsLean.JsString)
+  deriving Repr, BEq
+/-- `EnumDominatedByDominatesEqualIncomparable`: a union of string literals (DominatedBy | Dominates | Equal | Incomparable). -/
+abbrev Enum_EnumDominatedByDominatesEqualIncomparable := TsLean.JsString
+structure Record_SecLabel where
+  level : TsLean.JsNum
+  compartments : (List TsLean.JsString)
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.LabelLattice
 
 namespace TsLeanCorpus.Apps.LabelLattice
 -- generated from apps/label-lattice.ts — do not edit
-inductive Thrown_compareLabels where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def compareLabels (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_compareLabels EnumDominatedByDominatesEqualIncomparable :=
+def covers (outer : (List TsLean.JsString)) (inner : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let covers_1 ← covers a.compartments b.compartments
-    let aOverB := («TsLean.Num.ge» a.level b.level && covers_1)
-    let covers_2 ← covers b.compartments a.compartments
-    let bOverA := («TsLean.Num.ge» b.level a.level && covers_2)
+    let es_ReadonlyArray_prototype_find_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (o : TsLean.JsString) => do
+            pure (o == c))
+        pure ((es_ReadonlyArray_prototype_find_1).isNone))
+    let missing := es_ReadonlyArray_prototype_find_2
+    return (missing).isNone
+def compareLabels (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Enum_EnumDominatedByDominatesEqualIncomparable :=
+  do
+    let ge_3 ← TsLean.JsNum.ge a.level b.level
+    let and_5 ← if ge_3 then do
+        let covers_4 ← TsLeanCorpus.Apps.SecurityLabel.covers a.compartments b.compartments
+        pure covers_4
+      else do
+        pure false
+    let aOverB := and_5
+    let ge_6 ← TsLean.JsNum.ge b.level a.level
+    let and_8 ← if ge_6 then do
+        let covers_7 ← TsLeanCorpus.Apps.SecurityLabel.covers b.compartments a.compartments
+        pure covers_7
+      else do
+        pure false
+    let bOverA := and_8
     if (aOverB && bOverA) then
-      return «TsLean.JsString.ofUtf16» "Equal"
+      return (TsLean.JsString.ofUtf16 "Equal")
     if aOverB then
-      return «TsLean.JsString.ofUtf16» "Dominates"
+      return (TsLean.JsString.ofUtf16 "Dominates")
     if bOverA then
-      return «TsLean.JsString.ofUtf16» "DominatedBy"
-    return «TsLean.JsString.ofUtf16» "Incomparable"
-inductive Thrown_covers where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def covers (outer : TsLean.Value inner : TsLean.Value) : JsResult Thrown_covers Bool :=
+      return (TsLean.JsString.ofUtf16 "DominatedBy")
+    return (TsLean.JsString.ofUtf16 "Incomparable")
+def joinLabel (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Record_RecordCompartmentsLevel :=
   do
-    let ext_es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun c => do
-  let ext_es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun o => (o == c))
-  (ext_es_ReadonlyArray_prototype_find_3 == «TsLean.es_undefined_value»))
-    let missing ← ext_es_ReadonlyArray_prototype_find_4
-    return (missing == «TsLean.es_undefined_value»)
-inductive Thrown_joinLabel where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def joinLabel (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_joinLabel RecordCompartmentsLevel :=
+    let ge_9 ← TsLean.JsNum.ge a.level b.level
+    let level := (if ge_9 then a.level else b.level)
+    let es_ReadonlyArray_prototype_filter_11 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (o : TsLean.JsString) => do
+            pure (o == c))
+        pure ((es_ReadonlyArray_prototype_find_10).isNone))
+    let extra := es_ReadonlyArray_prototype_filter_11
+    return ({ compartments := (a.compartments ++ extra) } : Record_RecordCompartmentsLevel)
+def labelDominates (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let level := («TsLean.Num.ge» a.level b.level ↔ a.level | b.level)
-    let ext_es_ReadonlyArray_prototype_filter_6 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter (fun c => do
-  let ext_es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun o => (o == c))
-  (ext_es_ReadonlyArray_prototype_find_5 == «TsLean.es_undefined_value»))
-    let extra ← ext_es_ReadonlyArray_prototype_filter_6
-    return «TsLeanCorpus.RecordCompartmentsLevel.mk» «TsLean.List.ofArray» [a.compartments, extra]
-inductive Thrown_labelDominates where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def labelDominates (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_labelDominates Bool :=
+    let compareLabels_12 ← TsLeanCorpus.Apps.SecurityLabel.compareLabels a b
+    let or_14 ← if (compareLabels_12 == (TsLean.JsString.ofUtf16 "Equal")) then do
+        pure true
+      else do
+        let compareLabels_13 ← TsLeanCorpus.Apps.SecurityLabel.compareLabels a b
+        pure (compareLabels_13 == (TsLean.JsString.ofUtf16 "Dominates"))
+    return or_14
+def meetLabel {ε : Type} (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult ε Record_RecordCompartmentsLevel :=
   do
-    let compareLabels_7 ← compareLabels a b
-    let compareLabels_8 ← compareLabels a b
-    return ((compareLabels_7 == «TsLean.JsString.ofUtf16» "Equal") || (compareLabels_8 == «TsLean.JsString.ofUtf16» "Dominates"))
-def meetLabel (a : TsLean.Value b : TsLean.Value) : JsResult Empty RecordCompartmentsLevel :=
-  do
-    let level := («TsLean.Num.ge» a.level b.level ↔ b.level | a.level)
-    let ext_es_ReadonlyArray_prototype_filter_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter (fun c => do
-  let ext_es_ReadonlyArray_prototype_find_9 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun o => (o == c))
-  «!» (ext_es_ReadonlyArray_prototype_find_9 == «TsLean.es_undefined_value»))
-    return «TsLeanCorpus.RecordCompartmentsLevel.mk» ext_es_ReadonlyArray_prototype_filter_10
+    let ge_15 ← TsLean.JsNum.ge a.level b.level
+    let level := (if ge_15 then b.level else a.level)
+    let es_ReadonlyArray_prototype_filter_17 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_16 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (o : TsLean.JsString) => do
+            pure (o == c))
+        pure (!(es_ReadonlyArray_prototype_find_16).isNone))
+    return ({ compartments := es_ReadonlyArray_prototype_filter_17 } : Record_RecordCompartmentsLevel)
 end TsLeanCorpus.Apps.LabelLattice
 
 namespace TsLeanCorpus.Apps.LabelLattice

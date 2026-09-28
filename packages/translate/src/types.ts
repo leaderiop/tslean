@@ -1,0 +1,101 @@
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { mangleIdent } from "./names.ts"
+
+/** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
+ *
+ * One mapper serves function signatures, structure fields, `let` types and
+ * the corpus externals, so a value's Lean type is the same wherever it
+ * appears:
+ *
+ *   num → `TsLean.JsNum`      str → `TsLean.JsString`   bool → `Bool`
+ *   bigint → `Int`            undef/null/void → `Unit`
+ *   lit "s" / 1 / true → the carrier of the literal (JsString/JsNum/Bool)
+ *   array → `List T`          tuple → `T × U`           option → `Option T`
+ *   map → `TsLean.JsMap V`    set → `TsLean.JsSet`
+ *   fn → `A → B → TsLean.JsResult ε R` (lambdas are emitted in `JsResult`)
+ *   ref → the declared record/enum/alias/union name (`Record_X`, `Enum_X`…)
+ *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
+ */
+
+/** Declarations visible to the type mapper, by TSIR type id. */
+export type TypeDecls = ReadonlyMap<string, TsirTypeDecl>
+
+export interface TypeContext {
+  /** Declarations, to name a `ref` by its kind. Absent: refs are records. */
+  readonly decls?: TypeDecls | undefined
+  /** Error-type variable in scope for `fn` types (`ε`); absent: `TsLean.TslValue`. */
+  readonly err?: string
+}
+
+/** The Lean name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
+ * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. */
+export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string {
+  const fragment = id.replace(/^t:[^#]*#/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")
+  const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
+  return `${prefix}_${fragment}`
+}
+
+const SCALARS: Readonly<Record<string, string>> = {
+  num: "TsLean.JsNum",
+  bigint: "Int",
+  str: "TsLean.JsString",
+  bool: "Bool",
+  undef: "Unit",
+  null: "Unit",
+  void: "Unit",
+}
+
+/** Lean type text for `type`; compound types are parenthesized so the text
+ * can be an application argument. */
+export function leanType(type: TsirType, ctx: TypeContext = {}): string {
+  const scalar = SCALARS[type.k]
+  if (scalar !== undefined) return scalar
+  switch (type.k) {
+    case "lit":
+      return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      return declName(type.decl, decl?.k ?? "record")
+    }
+    case "array":
+      return `(List ${leanType(type.elem, ctx)})`
+    case "tuple":
+      return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => leanType(e, ctx)).join(" × ")})`
+    case "option":
+      return `(Option ${leanType(type.some, ctx)})`
+    case "map":
+      return `(TsLean.JsMap ${leanType(type.value, ctx)})`
+    case "set":
+      return "TsLean.JsSet"
+    case "fn": {
+      const err = ctx.err ?? "TsLean.TslValue"
+      const params = type.params.map((p) => leanType(p, ctx))
+      return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
+    }
+    default:
+      return "TsLean.TslValue"
+  }
+}
+
+/** Is this TSIR type modelled as `Option _` (a union with undefined/null)? */
+export function isOptionType(type: TsirType): boolean {
+  return type.k === "option"
+}
+
+/** Types whose value is the unit (`undefined`/`null`/`void`). */
+export function isNilType(type: TsirType): boolean {
+  return type.k === "undef" || type.k === "null" || type.k === "void"
+}
+
+/** Escape a TS name into a Lean identifier (guillemets for keywords). */
+export function leanName(name: string): string {
+  return mangleIdent(name)
+}
+
+/** The local-variable name of a TSIR local/decl id (`l:x`, `v:m.ts#f`). */
+export function localName(id: string): string {
+  return String(id)
+    .replace(/^l:/, "")
+    .replace(/^v:[^#]*#/, "")
+    .replace(/^.*[/#]/, "")
+}

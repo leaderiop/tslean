@@ -5,31 +5,56 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
+structure Record_RecordAccountBalance where
+  account : TsLean.JsString
+  balance : TsLean.JsNum
+  deriving Repr, BEq
+structure Record_Record_tagAccountsError where
+  _tag : TsLean.JsString
+  accounts : (List Record_RecordAccountBalance)
+  error : TsLean.JsString
+  deriving Repr, BEq
+/-- `EnumInsufficientFundsInvalidAmount`: a union of string literals (InsufficientFunds | InvalidAmount). -/
+abbrev Enum_EnumInsufficientFundsInvalidAmount := TsLean.JsString
+structure Record_Account where
+  account : TsLean.JsString
+  balance : TsLean.JsNum
+  deriving Repr, BEq
+/-- `EnumFailedTransferred`: a union of string literals (Failed | Transferred). -/
+abbrev Enum_EnumFailedTransferred := TsLean.JsString
+structure Record_TransferOutcome where
+  _tag : Enum_EnumFailedTransferred
+  accounts : (List Record_Account)
+  error : TsLean.JsString
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
-inductive Thrown_applyCredit where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def applyCredit (accounts : TsLean.Value account : TsLean.Value amount : TsLean.Value) : JsResult Thrown_applyCredit TsLean.Value :=
+def applyCredit (accounts : (List Record_RecordAccountBalance)) (account : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue (List Record_RecordAccountBalance) :=
   do
-    let ext_es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun a => (a.account == account))
-    let hit ← ext_es_ReadonlyArray_prototype_find_1
-    if (hit == «TsLean.es_undefined_value») then
-      return «TsLean.List.ofArray» [accounts, «TsLeanCorpus.RecordAccountBalance.mk» amount]
-    let ext_es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map (fun a => ((a.account == account) ↔ «TsLeanCorpus.RecordAccountBalance.mk» a.account «TsLean.Num.add» a.balance amount | a))
-    return ext_es_ReadonlyArray_prototype_map_2
-inductive Thrown_lookupBalance where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def lookupBalance (accounts : TsLean.Value account : TsLean.Value) : JsResult Thrown_lookupBalance TsLean.Value :=
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (a : Record_RecordAccountBalance) => do
+        pure (a.account == account))
+    let hit := es_ReadonlyArray_prototype_find_1
+    if (hit).isNone then
+      return (accounts ++ (TsLean.List.ofArray [({ balance := amount } : Record_RecordAccountBalance)]))
+    let es_ReadonlyArray_prototype_map_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map (fun (a : Record_RecordAccountBalance) => do
+        let cond_3 ← if (a.account == account) then do
+            let add_2 ← TsLean.JsNum.add a.balance amount
+            pure ({ account := a.account, balance := add_2 } : Record_RecordAccountBalance)
+          else do
+            pure a
+        pure cond_3)
+    return es_ReadonlyArray_prototype_map_4
+def lookupBalance (accounts : (List Record_RecordAccountBalance)) (account : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsNum) :=
   do
-    let ext_es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun a => (a.account == account))
-    let hit ← ext_es_ReadonlyArray_prototype_find_3
-    if (hit == «TsLean.es_undefined_value») then
-      return «TsLean.es_undefined_value»
-    return hit.balance
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (a : Record_RecordAccountBalance) => do
+        pure (a.account == account))
+    let hit := es_ReadonlyArray_prototype_find_5
+    if (hit).isNone then
+      return none
+    let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return (some hit_some_6.balance)
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService

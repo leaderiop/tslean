@@ -35,9 +35,10 @@ describe("statement emission", () => {
       stmt({ k: "let", id: "l:a", name: "a", type: NUM, mutable: false, init: numOp("add", X, lit(1)) }),
       stmt({ k: "let", id: "l:b", name: "b", type: NUM, mutable: true, init: expr({ k: "call", callee: "v:m#f", args: [] }) }),
     ])
-    // Checked-arithmetic inits are monadic (←); pure inits get :=.
-    expect(out.some((l) => l.startsWith("let a ← "))).toBe(true)
-    expect(out.some((l) => /b ← /.test(l))).toBe(true)
+    // A fallible init is bound with ← first; the local is then a plain := of the bound name.
+    expect(out.some((l) => /^let add_\d+ ← TsLean\.JsNum\.add x /.test(l))).toBe(true)
+    expect(out.some((l) => /^let a := add_\d+$/.test(l))).toBe(true)
+    expect(out.some((l) => /^let mut b := f_\d+$/.test(l))).toBe(true)
   })
 
   it("emits assignment to locals and field places", () => {
@@ -46,7 +47,7 @@ describe("statement emission", () => {
       stmt({ k: "assign", target: { k: "field", base: { k: "local", local: "l:cfg" }, name: "done" }, value: expr({ k: "lit", value: true }) }),
     ])
     expect(out[0]).toContain("total := ")
-    expect(out[1]).toContain("cfg.done := ")
+    expect(out[1]).toBe("cfg := { cfg with done := true }")
   })
 
   it("emits if with then/else blocks", () => {
@@ -83,7 +84,13 @@ describe("statement emission", () => {
 
   it("sequences try/finally and refuses return inside finally (TSL-E5xx)", () => {
     const plain = lines([
-      stmt({ k: "try", body: [stmt({ k: "expr", expr: X })], catchBinding: null, handler: null, finalizer: [stmt({ k: "expr", expr: X })] }),
+      stmt({
+        k: "try",
+        body: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })],
+        catchBinding: null,
+        handler: null,
+        finalizer: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#g", args: [] }) })],
+      }),
     ])
     expect(plain.length).toBeGreaterThan(1)
     const overriding = lines([

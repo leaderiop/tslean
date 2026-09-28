@@ -5,48 +5,53 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- generated from apps/combining-algorithms.ts — do not edit
+/-- `EnumDenyPermit`: a union of string literals (Deny | Permit). -/
+abbrev Enum_EnumDenyPermit := TsLean.JsString
+structure Record_RecordAppliesEffect where
+  applies : Bool
+  effect : Enum_EnumDenyPermit
+  deriving Repr, BEq
+structure Record_Rule where
+  applies : Bool
+  effect : Enum_EnumDenyPermit
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.CombiningAlgorithms
 
 namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- generated from apps/combining-algorithms.ts — do not edit
-inductive Thrown_batchDecide where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def batchDecide (roles : TsLean.Value) : JsResult Thrown_batchDecide TsLean.Value :=
+def soloDecision {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Enum_EnumDenyPermit :=
   do
-    let ext_es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map (fun role => do
-  let soloDecision_1 ← soloDecision role
-  soloDecision_1)
-    return ext_es_ReadonlyArray_prototype_map_2
-inductive Thrown_denyOverrides where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def denyOverrides (rules : TsLean.Value) : JsResult Thrown_denyOverrides EnumDenyPermit :=
+    if (role == (TsLean.JsString.ofUtf16 "admin")) then
+      return (TsLean.JsString.ofUtf16 "Permit")
+    return (TsLean.JsString.ofUtf16 "Deny")
+def batchDecide (roles : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (List Enum_EnumDenyPermit) :=
   do
-    let ext_es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun r => (r.applies && (r.effect == «TsLean.JsString.ofUtf16» "Deny")))
-    let denied ← ext_es_ReadonlyArray_prototype_find_3
-    if «!» (denied == «TsLean.es_undefined_value») then
-      return «TsLean.JsString.ofUtf16» "Deny"
-    let ext_es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun r => r.applies)
-    let permitted ← ext_es_ReadonlyArray_prototype_find_4
-    if «!» (permitted == «TsLean.es_undefined_value») then
-      return «TsLean.JsString.ofUtf16» "Permit"
-    return «TsLean.JsString.ofUtf16» "Deny"
-inductive Thrown_firstApplicable where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def firstApplicable (rules : TsLean.Value) : JsResult Thrown_firstApplicable EnumDenyPermit :=
+    let es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map (fun (role : TsLean.JsString) => do
+        let soloDecision_1 ← soloDecision role
+        pure soloDecision_1)
+    return es_ReadonlyArray_prototype_map_2
+def denyOverrides (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    let ext_es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun r => r.applies)
-    let hit ← ext_es_ReadonlyArray_prototype_find_5
-    if (hit == «TsLean.es_undefined_value») then
-      return «TsLean.JsString.ofUtf16» "Deny"
-    return hit.effect
-def soloDecision (role : TsLean.Value) : JsResult Empty EnumDenyPermit :=
+    let es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+        pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny"))))
+    let denied := es_ReadonlyArray_prototype_find_3
+    if (!(denied).isNone) then
+      return (TsLean.JsString.ofUtf16 "Deny")
+    let es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+        pure r.applies)
+    let permitted := es_ReadonlyArray_prototype_find_4
+    if (!(permitted).isNone) then
+      return (TsLean.JsString.ofUtf16 "Permit")
+    return (TsLean.JsString.ofUtf16 "Deny")
+def firstApplicable (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    if (role == «TsLean.JsString.ofUtf16» "admin") then
-      return «TsLean.JsString.ofUtf16» "Permit"
-    return «TsLean.JsString.ofUtf16» "Deny"
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+        pure r.applies)
+    let hit := es_ReadonlyArray_prototype_find_5
+    if (hit).isNone then
+      return (TsLean.JsString.ofUtf16 "Deny")
+    let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    return hit_some_6.effect
 end TsLeanCorpus.Apps.CombiningAlgorithms
 
 namespace TsLeanCorpus.Apps.CombiningAlgorithms

@@ -5,6 +5,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.ClassServicePort
 -- generated from apps/class-service-port.ts — do not edit
+structure Record_RecordIdName where
+  id : TsLean.JsString
+  name : TsLean.JsString
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.ClassServicePort
 
 namespace TsLeanCorpus.Apps.ClassServicePort

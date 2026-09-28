@@ -47,8 +47,8 @@ describe("fallibility classification", () => {
     expect(isMonadic(expr({ k: "call", callee: "v:m#f", args: [] }))).toBe(true)
     expect(isMonadic(expr({ k: "libCall", model: "lib:es/Array#push", receiver: X, args: [] }))).toBe(true)
     expect(isMonadic(expr({ k: "extCall", ext: "x:fs/read", args: [] }))).toBe(true)
-    expect(isMonadic(expr({ k: "field", obj: X, name: "a", optionalChain: true }))).toBe(true)
     for (const pure of [
+      expr({ k: "field", obj: X, name: "a", optionalChain: true }),
       expr({ k: "var", ref: "l:x" }),
       lit(1),
       expr({ k: "strConcat", parts: [] }),
@@ -77,8 +77,11 @@ describe("evaluation order (ANF)", () => {
   it("keeps short-circuit: a && f() does not evaluate f in the ANF bindings", () => {
     const e = expr({ k: "logic", op: "and", l: X, r: expr({ k: "call", callee: "v:m#f", args: [] }) })
     const doBody = emitExprDo(e, ctx())
-    expect(doBody).toContain("&&")
-    expect(doBody).not.toMatch(/let \w+ ← f_/)
+    // The fallible right operand is bound INSIDE the branch that reaches it.
+    expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
+    expect(doBody).toMatch(/^ {4}let f_1 ← f$/m)
+    expect(doBody).toMatch(/^ {2}else do$/m)
+    expect(doBody).not.toMatch(/^let f_1 ←/m)
   })
 
   it("emits ?? via TsLean.Logic.nullish with a thunk", () => {
@@ -96,10 +99,10 @@ describe("emission shapes", () => {
     expect(t).toContain('"count: "')
   })
 
-  it("emits optional chaining through TsLean.Option.chain", () => {
+  it("emits optional chaining as Option.map over the projection", () => {
     const e = expr({ k: "field", obj: X, name: "next", optionalChain: true })
     const t = text(e)
-    expect(t).toContain("Option.chain")
+    expect(t).toBe("(Option.map (fun o => o.next) x)")
   })
 
   it("emits a spread update as a record update", () => {
@@ -109,13 +112,13 @@ describe("emission shapes", () => {
       fields: [{ name: "done", value: lit(true) }],
     })
     const t = text(e)
-    expect(t).toContain("Record.update")
-    expect(t).toContain("done := ")
+    // Lean structure update: valid without any facade function.
+    expect(t).toContain("{ x with done := true }")
   })
 
   it("emits cond as if-then-else", () => {
     const e = expr({ k: "cond", test: X, then: lit(1), else: lit(2) })
-    expect(text(e)).toContain("↔")
+    expect(text(e)).toBe("(if x then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 2))")
   })
 
   it("emits assumeCast as the value plus the assumption id comment", () => {
@@ -135,7 +138,9 @@ describe("emission shapes", () => {
       body: numOp("add", expr({ k: "var", ref: "l:a" }), lit(1)),
       captures: [],
     })
-    expect(text(e)).toContain("fun a =>")
+    const t = text(e)
+    expect(t).toContain("(fun (a : TsLean.JsNum) => do")
+    expect(t).toMatch(/let add_\d+ ← TsLean\.JsNum\.add a /)
   })
 
   it("coverage: every TsirExpr k has an emission test in this file", () => {
@@ -158,6 +163,7 @@ describe("do-block emission", () => {
     const body = emitExprDo(numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), lit(1)), ctx())
     const lines = body.split("\n")
     expect(lines[0]).toMatch(/let f_1 ←/)
-    expect(lines[lines.length - 1]).toContain("Num.add")
+    expect(lines.some((l) => l.includes("TsLean.JsNum.add"))).toBe(true)
+    expect(lines[lines.length - 1]).toMatch(/^add_\d+$/)
   })
 })

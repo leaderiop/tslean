@@ -5,6 +5,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.IterativeRoleNames
 -- generated from apps/iterative-role-names.ts — do not edit
+structure Record_RecordActionResource where
+  resource : TsLean.JsString
+  action : TsLean.JsString
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.IterativeRoleNames
 
 namespace TsLeanCorpus.Apps.IterativeRoleNames

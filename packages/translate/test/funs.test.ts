@@ -61,31 +61,32 @@ function ctx() {
 }
 
 describe("error type names", () => {
-  it("uses Empty for never-throwing functions", () => {
+  it("is generic (null) for never-throwing functions", () => {
     const m = module([fn("pure", [{ k: "return", value: lit(1) }])])
-    expect(errorTypeName(m.functions[0]!)).toBe("Empty")
+    expect(errorTypeName(m.functions[0]!)).toBeNull()
   })
 
   it("uses the thrown union decl when the thrown value is one type", () => {
     const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } })])
-    expect(errorTypeName(m.functions[0]!)).toBe("AuthError")
+    expect(errorTypeName(m.functions[0]!)).toBe("Record_AuthError")
   })
 
-  it("mints an inductive name for opaque thrown values", () => {
+  it("uses TslValue for opaque thrown values (one error type composes across calls)", () => {
     const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } })])
-    expect(errorTypeName(m.functions[0]!)).toBe("Thrown_fallible")
+    expect(errorTypeName(m.functions[0]!)).toBe("TsLean.TslValue")
     const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("inductive Thrown_fallible where")
+    expect(lines.join("\n")).not.toContain("inductive")
+    expect(lines.join("\n")).toContain("TsLean.JsResult TsLean.TslValue")
   })
 })
 
 describe("pure-vs-monadic discipline", () => {
-  it("never-throwing functions emit JsResult Empty with pure bodies", () => {
+  it("never-throwing functions are generic in the error type", () => {
     const m = module([fn("pure", [{ k: "return", value: numOp("add", X, lit(1)) }])])
     const pure = m.functions[0]!
     expect(isPureBody(pure)).toBe(true)
     const lines = emitFunction(pure, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("JsResult Empty")
+    expect(lines.join("\n")).toContain("def pure {ε : Type} (pure_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=")
     expect(lines.join("\n")).not.toContain("termination_by")
     expect(lines.join("\n")).not.toContain("decreasing_by")
   })
@@ -95,7 +96,7 @@ describe("pure-vs-monadic discipline", () => {
       fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } }),
     ])
     const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("JsResult AuthError")
+    expect(lines.join("\n")).toContain("TsLean.JsResult Record_AuthError")
   })
 })
 
@@ -112,7 +113,9 @@ describe("recursion", () => {
       ]),
     ])
     const lines = emitFunctions(m, ctx()).join("\n")
-    expect(lines).toContain("partial_fixpoint def count")
+    // `partial_fixpoint` is a clause AFTER the body, not a modifier before `def`.
+    expect(lines).toMatch(/def count [^\n]*:=\n[\s\S]*\npartial_fixpoint$/)
+    expect(lines).not.toContain("partial_fixpoint def")
     expect(lines).not.toContain("termination_by")
   })
 

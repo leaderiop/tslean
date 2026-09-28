@@ -9,38 +9,43 @@ end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject
 -- generated from apps/field-path-project.ts — do not edit
-inductive Thrown_grantsWhole where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def grantsWhole (tails : TsLean.Value) : JsResult Thrown_grantsWhole Bool :=
+def grantsWhole (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let ext_es_ReadonlyArray_prototype_some_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some (fun tail => «TsLean.Num.eq» tail.length «TsLean.Num.ofInt» "0")
-    let ext_es_ReadonlyArray_prototype_some_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some (fun tail => do
-  let idx_2 ← TsLean.Array.atIndex tail «TsLean.Num.ofInt» "0"
-  ((«TsLean.Num.eq» tail.length «TsLean.Num.ofInt» "1" ↔ idx_2 | «TsLean.JsString.ofUtf16» "") == «TsLean.JsString.ofUtf16» "**"))
-    return (ext_es_ReadonlyArray_prototype_some_1 || ext_es_ReadonlyArray_prototype_some_3)
-inductive Thrown_groupByHead where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def groupByHead (tails : TsLean.Value) : JsResult Thrown_groupByHead TsLean.Value :=
+    let es_ReadonlyArray_prototype_some_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some (fun (tail : (List TsLean.JsString)) => do
+        let eq_1 ← TsLean.JsNum.strictEq (TsLean.Array.length tail) (TsLean.JsNum.int 0)
+        pure eq_1)
+    let or_8 ← if es_ReadonlyArray_prototype_some_2 then do
+        pure true
+      else do
+        let es_ReadonlyArray_prototype_some_7 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some (fun (tail : (List TsLean.JsString)) => do
+            let eq_3 ← TsLean.JsNum.strictEq (TsLean.Array.length tail) (TsLean.JsNum.int 1)
+            let cond_6 ← if eq_3 then do
+                let idx_4 ← TsLean.Array.atIndex tail (TsLean.JsNum.int 0)
+                let idx_some_5 ← idx_4.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+                pure idx_some_5
+              else do
+                pure (TsLean.JsString.ofUtf16 "")
+            pure (cond_6 == (TsLean.JsString.ofUtf16 "**")))
+        pure es_ReadonlyArray_prototype_some_7
+    return or_8
+def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
   do
-    let es_Map_constructor_4 ← TsLean.es_Map_constructor
-    let groups ← es_Map_constructor_4
+    let groups := TsLean.JsMap.empty
     for tail in tails do
-      let idx_5 ← TsLean.Array.atIndex tail «TsLean.Num.ofInt» "0"
-      let head ← idx_5
-      if (head == «TsLean.es_undefined_value») then
+      let idx_9 ← TsLean.Array.atIndex tail (TsLean.JsNum.int 0)
+      let head := idx_9
+      if (head).isNone then
         continue
-      let ext_es_ReadonlyArray_prototype_slice_6 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice «TsLean.Num.ofInt» "1"
-      let rest ← ext_es_ReadonlyArray_prototype_slice_6
-      let ext_es_Map_prototype_get_7 ← TsLeanCorpus.External.ext_es_Map_prototype_get head
-      let existing ← ext_es_Map_prototype_get_7
-      if (existing == «TsLean.es_undefined_value») then
-        let ext_es_Map_prototype_set_8 ← TsLeanCorpus.External.ext_es_Map_prototype_set head «TsLean.List.ofArray» [rest]
-        let _ ← ext_es_Map_prototype_set_8
+      let es_ReadonlyArray_prototype_slice_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice (TsLean.JsNum.int 1)
+      let rest := es_ReadonlyArray_prototype_slice_10
+      let head_some_11 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let es_Map_prototype_get_12 ← TsLeanCorpus.External.ext_es_Map_prototype_get head_some_11
+      let existing := es_Map_prototype_get_12
+      if (existing).isNone then
+        let head_some_13 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let es_Map_prototype_set_14 ← TsLeanCorpus.External.ext_es_Map_prototype_set head_some_13 (TsLean.List.ofArray [rest])
       else
-        let ext_es_Array_prototype_push_9 ← TsLeanCorpus.External.ext_es_Array_prototype_push rest
-        let _ ← ext_es_Array_prototype_push_9
+        let es_Array_prototype_push_15 ← TsLeanCorpus.External.ext_es_Array_prototype_push rest
     return groups
 end TsLeanCorpus.Apps.FieldPathProject
 

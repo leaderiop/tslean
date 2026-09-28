@@ -9,28 +9,24 @@ end TsLeanCorpus.Apps.GroupByHead
 
 namespace TsLeanCorpus.Apps.GroupByHead
 -- generated from apps/group-by-head.ts — do not edit
-inductive Thrown_groupByHead where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def groupByHead (tails : TsLean.Value) : JsResult Thrown_groupByHead TsLean.Value :=
+def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
   do
-    let es_Map_constructor_1 ← TsLean.es_Map_constructor
-    let groups ← es_Map_constructor_1
+    let groups := TsLean.JsMap.empty
     for tail in tails do
-      let idx_2 ← TsLean.Array.atIndex tail «TsLean.Num.ofInt» "0"
-      let head ← idx_2
-      if (head == «TsLean.es_undefined_value») then
+      let idx_1 ← TsLean.Array.atIndex tail (TsLean.JsNum.int 0)
+      let head := idx_1
+      if (head).isNone then
         continue
-      let ext_es_ReadonlyArray_prototype_slice_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice «TsLean.Num.ofInt» "1"
-      let rest ← ext_es_ReadonlyArray_prototype_slice_3
-      let ext_es_Map_prototype_get_4 ← TsLeanCorpus.External.ext_es_Map_prototype_get head
-      let existing ← ext_es_Map_prototype_get_4
-      if (existing == «TsLean.es_undefined_value») then
-        let ext_es_Map_prototype_set_5 ← TsLeanCorpus.External.ext_es_Map_prototype_set head «TsLean.List.ofArray» [rest]
-        let _ ← ext_es_Map_prototype_set_5
+      let es_ReadonlyArray_prototype_slice_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice (TsLean.JsNum.int 1)
+      let rest := es_ReadonlyArray_prototype_slice_2
+      let head_some_3 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let es_Map_prototype_get_4 ← TsLeanCorpus.External.ext_es_Map_prototype_get head_some_3
+      let existing := es_Map_prototype_get_4
+      if (existing).isNone then
+        let head_some_5 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+        let es_Map_prototype_set_6 ← TsLeanCorpus.External.ext_es_Map_prototype_set head_some_5 (TsLean.List.ofArray [rest])
       else
-        let ext_es_Array_prototype_push_6 ← TsLeanCorpus.External.ext_es_Array_prototype_push rest
-        let _ ← ext_es_Array_prototype_push_6
+        let es_Array_prototype_push_7 ← TsLeanCorpus.External.ext_es_Array_prototype_push rest
     return groups
 end TsLeanCorpus.Apps.GroupByHead
 

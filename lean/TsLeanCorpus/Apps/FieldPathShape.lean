@@ -5,65 +5,96 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.FieldPathShape
 -- generated from apps/field-path-shape.ts — do not edit
+structure Record_RecordPathReach where
+  path : (List TsLean.JsString)
+  reach : TsLean.JsNum
+  deriving Repr, BEq
+/-- `EnumALessBBLessA`: a union of string literals (ALessB | BLessA). -/
+abbrev Enum_EnumALessBBLessA := TsLean.JsString
+/-- `EnumBLessAIncomparable`: a union of string literals (BLessA | Incomparable). -/
+abbrev Enum_EnumBLessAIncomparable := TsLean.JsString
+/-- `EnumALessBIncomparable`: a union of string literals (ALessB | Incomparable). -/
+abbrev Enum_EnumALessBIncomparable := TsLean.JsString
+/-- `EnumALessBBLessAEqualIncomparable`: a union of string literals (ALessB | BLessA | Equal | Incomparable). -/
+abbrev Enum_EnumALessBBLessAEqualIncomparable := TsLean.JsString
+structure Record_SpecShape where
+  path : (List TsLean.JsString)
+  reach : TsLean.JsNum
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Apps.FieldPathShape
 -- generated from apps/field-path-shape.ts — do not edit
-def compareFieldPaths (specA : TsLean.Value specB : TsLean.Value) : JsResult Empty EnumALessBBLessAEqualIncomparable :=
+def samePath (a : (List TsLean.JsString)) (b : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let shapeOf_1 ← shapeOf specA
-    let shapeOf_2 ← shapeOf specB
-    let compareShapes_3 ← compareShapes shapeOf_1 shapeOf_2
-    return compareShapes_3
-def compareShapes (a : TsLean.Value b : TsLean.Value) : JsResult Empty EnumALessBBLessAEqualIncomparable :=
+    let eq_1 ← TsLean.JsNum.strictEq (TsLean.Array.length a) (TsLean.Array.length b)
+    let and_5 ← if eq_1 then do
+        let es_ReadonlyArray_prototype_every_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun (segment : TsLean.JsString) (i : TsLean.JsNum) => do
+            let idx_2 ← TsLean.Array.atIndex b i
+            let idx_some_3 ← idx_2.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            pure (segment == idx_some_3))
+        pure es_ReadonlyArray_prototype_every_4
+      else do
+        pure false
+    return and_5
+def isStrictPrefix (shorter : (List TsLean.JsString)) (longer : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let samePath_4 ← samePath a.path b.path
-    if samePath_4 then
-      if «TsLean.Num.eq» a.reach b.reach then
-        return «TsLean.JsString.ofUtf16» "Equal"
-      return («TsLean.Num.lt» a.reach b.reach ↔ «TsLean.JsString.ofUtf16» "ALessB" | «TsLean.JsString.ofUtf16» "BLessA")
-    let isStrictPrefix_5 ← isStrictPrefix a.path b.path
-    if isStrictPrefix_5 then
-      return («TsLean.Num.eq» a.reach «TsLean.es_Number_POSITIVE_INFINITY» ↔ «TsLean.JsString.ofUtf16» "BLessA" | «TsLean.JsString.ofUtf16» "Incomparable")
-    let isStrictPrefix_6 ← isStrictPrefix b.path a.path
-    if isStrictPrefix_6 then
-      return («TsLean.Num.eq» b.reach «TsLean.es_Number_POSITIVE_INFINITY» ↔ «TsLean.JsString.ofUtf16» "ALessB" | «TsLean.JsString.ofUtf16» "Incomparable")
-    return «TsLean.JsString.ofUtf16» "Incomparable"
-inductive Thrown_isStrictPrefix where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def isStrictPrefix (shorter : TsLean.Value longer : TsLean.Value) : JsResult Thrown_isStrictPrefix Bool :=
+    let lt_6 ← TsLean.JsNum.lt (TsLean.Array.length shorter) (TsLean.Array.length longer)
+    let and_10 ← if lt_6 then do
+        let es_ReadonlyArray_prototype_every_9 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun (segment : TsLean.JsString) (i : TsLean.JsNum) => do
+            let idx_7 ← TsLean.Array.atIndex longer i
+            let idx_some_8 ← idx_7.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+            pure (segment == idx_some_8))
+        pure es_ReadonlyArray_prototype_every_9
+      else do
+        pure false
+    return and_10
+def compareShapes (a : Record_RecordPathReach) (b : Record_RecordPathReach) : TsLean.JsResult TsLean.TslValue Enum_EnumALessBBLessAEqualIncomparable :=
   do
-    let ext_es_ReadonlyArray_prototype_every_8 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun segment i => do
-  let idx_7 ← TsLean.Array.atIndex longer i
-  (segment == idx_7))
-    return («TsLean.Num.lt» shorter.length longer.length && ext_es_ReadonlyArray_prototype_every_8)
-def parseFieldPath (spec : TsLean.Value) : JsResult Empty TsLean.Value :=
+    let samePath_11 ← samePath a.path b.path
+    if samePath_11 then
+      let eq_12 ← TsLean.JsNum.strictEq a.reach b.reach
+      if eq_12 then
+        return (TsLean.JsString.ofUtf16 "Equal")
+      let lt_13 ← TsLean.JsNum.lt a.reach b.reach
+      return (if lt_13 then (TsLean.JsString.ofUtf16 "ALessB") else (TsLean.JsString.ofUtf16 "BLessA"))
+    let isStrictPrefix_14 ← isStrictPrefix a.path b.path
+    if isStrictPrefix_14 then
+      let eq_15 ← TsLean.JsNum.strictEq a.reach TsLean.JsNum.posInf
+      return (if eq_15 then (TsLean.JsString.ofUtf16 "BLessA") else (TsLean.JsString.ofUtf16 "Incomparable"))
+    let isStrictPrefix_16 ← isStrictPrefix b.path a.path
+    if isStrictPrefix_16 then
+      let eq_17 ← TsLean.JsNum.strictEq b.reach TsLean.JsNum.posInf
+      return (if eq_17 then (TsLean.JsString.ofUtf16 "ALessB") else (TsLean.JsString.ofUtf16 "Incomparable"))
+    return (TsLean.JsString.ofUtf16 "Incomparable")
+def parseFieldPath {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
-    let split_9 ← TsLean.es_String_prototype.split spec «TsLean.JsString.ofUtf16» "."
-    return split_9
-inductive Thrown_samePath where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def samePath (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_samePath Bool :=
+    let split_18 ← TsLean.JsString.split spec (some (TsLean.JsString.ofUtf16 ".")) none
+    return split_18
+def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε Record_RecordPathReach :=
   do
-    let ext_es_ReadonlyArray_prototype_every_11 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun segment i => do
-  let idx_10 ← TsLean.Array.atIndex b i
-  (segment == idx_10))
-    return («TsLean.Num.eq» a.length b.length && ext_es_ReadonlyArray_prototype_every_11)
-def shapeOf (spec : TsLean.Value) : JsResult Empty RecordPathReach :=
+    let parseFieldPath_19 ← parseFieldPath spec
+    let segments := parseFieldPath_19
+    let sub_20 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 1)
+    let idx_21 ← TsLean.Array.atIndex segments sub_20
+    let terminal := idx_21
+    let terminal_some_22 ← terminal.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    if (terminal_some_22 == (TsLean.JsString.ofUtf16 "*")) then
+      let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
+      let es_ReadonlyArray_prototype_slice_24 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice (TsLean.JsNum.int 0) neg_23
+      return ({ path := es_ReadonlyArray_prototype_slice_24, reach := (TsLean.JsNum.int 1) } : Record_RecordPathReach)
+    let terminal_some_25 ← terminal.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    if (terminal_some_25 == (TsLean.JsString.ofUtf16 "**")) then
+      let neg_26 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
+      let es_ReadonlyArray_prototype_slice_27 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice (TsLean.JsNum.int 0) neg_26
+      return ({ path := es_ReadonlyArray_prototype_slice_27, reach := TsLean.JsNum.posInf } : Record_RecordPathReach)
+    return ({ path := segments, reach := TsLean.JsNum.posInf } : Record_RecordPathReach)
+def compareFieldPaths (specA : TsLean.JsString) (specB : TsLean.JsString) : TsLean.JsResult TsLean.TslValue Enum_EnumALessBBLessAEqualIncomparable :=
   do
-    let parseFieldPath_12 ← parseFieldPath spec
-    let segments ← parseFieldPath_12
-    let idx_13 ← TsLean.Array.atIndex segments «TsLean.Num.sub» segments.length «TsLean.Num.ofInt» "1"
-    let terminal ← idx_13
-    if (terminal == «TsLean.JsString.ofUtf16» "*") then
-      let ext_es_ReadonlyArray_prototype_slice_14 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice «TsLean.Num.ofInt» "0" «TsLean.Num.neg» «TsLean.Num.ofInt» "1"
-      return «TsLeanCorpus.RecordPathReach.mk» ext_es_ReadonlyArray_prototype_slice_14 «TsLean.Num.ofInt» "1"
-    if (terminal == «TsLean.JsString.ofUtf16» "**") then
-      let ext_es_ReadonlyArray_prototype_slice_15 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice «TsLean.Num.ofInt» "0" «TsLean.Num.neg» «TsLean.Num.ofInt» "1"
-      return «TsLeanCorpus.RecordPathReach.mk» ext_es_ReadonlyArray_prototype_slice_15 «TsLean.es_Number_POSITIVE_INFINITY»
-    return «TsLeanCorpus.RecordPathReach.mk» segments «TsLean.es_Number_POSITIVE_INFINITY»
+    let shapeOf_28 ← shapeOf specA
+    let shapeOf_29 ← shapeOf specB
+    let compareShapes_30 ← compareShapes shapeOf_28 shapeOf_29
+    return compareShapes_30
 end TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Apps.FieldPathShape

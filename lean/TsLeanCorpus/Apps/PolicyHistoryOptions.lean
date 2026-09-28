@@ -1,20 +1,34 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.Apps.VoidAndReturnRecord
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions
 -- generated from apps/policy-history-options.ts — do not edit
+/-- `EnumAnyResource`: a union of string literals (Any | Resource). -/
+abbrev Enum_EnumAnyResource := TsLean.JsString
+structure Record_RecordFieldsScope where
+  scope : (Option Enum_EnumAnyResource)
+  fields : (Option (List TsLean.JsString))
+  deriving Repr, BEq
+structure Record_RecordFields where
+  fields : (Option (List TsLean.JsString))
+  deriving Repr, BEq
+structure Record_Record_tagEventFieldsScope where
+  _tag : TsLean.JsString
+  event : TsLean.JsString
+  scope : TsLean.JsString
+  fields : (Option (List TsLean.JsString))
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions
 -- generated from apps/policy-history-options.ts — do not edit
-def hasActed (event : TsLean.Value options : TsLean.Value) : JsResult Empty Record_tagEventFieldsScope :=
+def hasActed {ε : Type} (event : TsLean.JsString) (options : (Option Record_RecordFieldsScope)) : TsLean.JsResult ε Record_Record_tagEventFieldsScope :=
   do
-    let opt_1 ← TsLean.Option.chain options
-    let fieldsKey_2 ← fieldsKey opt_1
-    let opt_3 ← TsLean.Option.chain options
-    return «TsLean.Record.update» fieldsKey_2 { _tag := «TsLean.JsString.ofUtf16» "HasActed", scope := «TsLean.Logic.nullish» opt_3 (fun  => «TsLean.JsString.ofUtf16» "Resource") }
+    let fieldsKey_1 ← TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey (Option.bind (fun o => o.fields) options)
+    return ({ fieldsKey_1 with _tag := (TsLean.JsString.ofUtf16 "HasActed"), scope := (TsLean.Logic.nullish (Option.bind (fun o => o.scope) options) (fun () => (TsLean.JsString.ofUtf16 "Resource"))) } : Record_Record_tagEventFieldsScope)
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

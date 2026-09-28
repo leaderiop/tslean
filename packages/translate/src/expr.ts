@@ -1,39 +1,48 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { app, binop, ident, lambda, leanDo, leanIf, lit, paren, proj, raw } from "./leandoc.ts"
+import { app, binop, ident, lambda, leanIf, lit, paren, proj, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
-import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { emitStmts } from "./stmt.ts"
+import { namespacePrefix } from "./layout.ts"
+import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
+import type { TypeDecls } from "./types.ts"
+import type { TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
- * `do` (T-P2-04, ADR-EL-007/008).
+ * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
  *
  * Fallibility table (pure stays pure — R-6 keeps proofs small):
- *   monadic  num (checked JsNum ops), index, field (optional chain), call,
- *            libCall, extCall, lambda whose effect summary is effectful
- *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, object,
- *            spreadUpdate, array, typeTest, assumeCast, pure lambdas
+ *   monadic  num (checked JsNum ops), index, call, libCall (per model row),
+ *            extCall
+ *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
+ *            object, spreadUpdate, array, typeTest, assumeCast, lambda
  *
- * ANF: fallible sub-terms are bound `let x ← e` in LEFT-TO-RIGHT JS
- * evaluation order — even where the Lean term could legally reorder pure
- * parts, the emitted order mirrors the source so replayed diagnostics and
- * proofs line up with the JS program. */
+ * ANF: a fallible sub-term is bound `let x ← e` and the term is the bound
+ * name. Bindings are emitted in LEFT-TO-RIGHT JS evaluation order. A
+ * binding is a (possibly multi-line) string whose continuation lines are
+ * indented RELATIVE to the binding's first line; `emitStmts` re-indents whole
+ * blocks uniformly, so Lean's column-sensitive `do` layout stays intact.
+ *
+ * Short-circuit forms (`&&`, `||`, `? :`, `??`) whose right/branch operands
+ * need bindings are emitted as a bound conditional, so the fallible operand
+ * is evaluated only on the path that reaches it. */
 
-/** `TsirExpr["num"]["op"]` → `TsLean.Num` function (1:1 by design; the
- * coverage test asserts every NumOp has a row). */
+/** `TsirExpr["num"]["op"]` → `TsLean.JsNum` function (1:1 by design; the
+ * coverage test asserts every NumOp has a row). `ne` is `strictEq` negated. */
 export const NUM_OP_TABLE: Readonly<Record<string, string>> = {
-  add: "TsLean.Num.add",
-  sub: "TsLean.Num.sub",
-  mul: "TsLean.Num.mul",
-  div: "TsLean.Num.div",
-  mod: "TsLean.Num.mod",
-  neg: "TsLean.Num.neg",
-  floorDiv: "TsLean.Num.floorDiv",
-  truncDiv: "TsLean.Num.truncDiv",
-  lt: "TsLean.Num.lt",
-  le: "TsLean.Num.le",
-  gt: "TsLean.Num.gt",
-  ge: "TsLean.Num.ge",
-  eq: "TsLean.Num.eq",
-  ne: "TsLean.Num.ne",
+  add: "TsLean.JsNum.add",
+  sub: "TsLean.JsNum.sub",
+  mul: "TsLean.JsNum.mul",
+  div: "TsLean.JsNum.div",
+  mod: "TsLean.JsNum.mod",
+  neg: "TsLean.JsNum.neg",
+  floorDiv: "TsLean.JsNum.floorDiv",
+  truncDiv: "TsLean.JsNum.truncDiv",
+  lt: "TsLean.JsNum.lt",
+  le: "TsLean.JsNum.le",
+  gt: "TsLean.JsNum.gt",
+  ge: "TsLean.JsNum.ge",
+  eq: "TsLean.JsNum.strictEq",
+  ne: "TsLean.JsNum.strictEq",
 }
 
 export const NUM_OPS: readonly string[] = Object.keys(NUM_OP_TABLE)
@@ -43,19 +52,32 @@ export function allNumOpsCovered(schemaOps: readonly string[]): boolean {
   return schemaOps.every((op) => NUM_OP_TABLE[op] !== undefined)
 }
 
+/** Library-call rows: how a `libCall` model lowers onto the TsLean facade.
+ * `monadic: false` rows are pure terms (no binding). `receiver` says where
+ * the receiver goes among the arguments. */
+interface LibCallRow {
+  readonly fn: string
+  readonly monadic: boolean
+  readonly receiver: "first" | "last"
+}
+
+const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
+  "lib:es/Array#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
+  "lib:es/String#prototype.split": { fn: "TsLean.JsString.split", monadic: true, receiver: "first" },
+  "lib:es/Map#constructor": { fn: "TsLean.JsMap.empty", monadic: false, receiver: "first" },
+  "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
+}
+
 /** The operations whose lowering is fallible (bind with `←`). */
 export function isMonadic(expr: TsirExpr): boolean {
   switch (expr.k) {
     case "num":
     case "index":
     case "call":
-    case "libCall":
     case "extCall":
       return true
-    case "field":
-      return expr.optionalChain
-    case "lambda":
-      return expr.captures.length > 0
+    case "libCall":
+      return LIB_CALL_TABLE[expr.model]?.monadic ?? true
     default:
       return false
   }
@@ -72,224 +94,450 @@ export interface EmitContext {
   fresh: (base: string) => string
   /** Name of the result binding inside specs (`__result`). */
   readonly resultName?: string
+  /** Type declarations of the module (to name refs and complete records). */
+  readonly decls?: TypeDecls
+  /** Declared types of the locals in scope, by TSIR local name (for narrowing). */
+  readonly locals?: Map<string, TsirType>
+  /** The enclosing function's (or lambda's) result type, for `return` coercion. */
+  readonly resultType?: TsirType
+  /** Signatures of the module's functions, by name (argument coercion). */
+  readonly fnSigs?: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
+  /** The module being emitted (cross-module callees are namespace-qualified). */
+  readonly modulePath?: string
+  /** Names of the functions that (transitively) throw: their error type is
+   * `TsLean.TslValue`; every other function is generic in `{ε : Type}`. */
+  readonly throwers?: ReadonlySet<string>
+  /** The error type in scope: `ε`, or `TsLean.TslValue` inside a thrower. */
+  readonly errName?: string
+}
+
+/** Lean type text under the enclosing function's error type. */
+export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, err: ctx.errName ?? "ε" })
+
+const pure = (doc: LeanDoc): Emission => ({ bindings: [], doc })
+const render = (doc: LeanDoc): string => print(doc)
+/** A term as an application argument. */
+const arg = (doc: LeanDoc): string => render(paren(doc))
+
+/** Indent every line of a (possibly multi-line) string block by `n` spaces. */
+export function indentBlock(lines: readonly string[], n: number): readonly string[] {
+  const pad = " ".repeat(n)
+  return lines.flatMap((l) => l.split("\n")).map((l) => (l === "" ? l : `${pad}${l}`))
+}
+
+/** Bind `doc` to a fresh name: the binding text is `let <name> ← <doc>`.
+ * `doc` may be empty, when the caller appends a multi-line right-hand side. */
+function bindMonadic(base: string, doc: string, ctx: EmitContext): { readonly binding: string; readonly name: string } {
+  const name = ctx.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
+  return { binding: `let ${name} ← ${doc}`, name }
+}
+
+/** A numeric literal: `JsNum.int n`; non-integral literals are `frac`. */
+function numLit(value: number): LeanDoc {
+  if (!Number.isInteger(value)) return ident("TsLean.JsNum.frac")
+  return raw(`(TsLean.JsNum.int ${value < 0 ? `(-${-value})` : String(value)})`)
+}
+
+/** The value of `undefined` at a type position. */
+function undefinedDoc(type: TsirType): LeanDoc {
+  return isOptionType(type) ? ident("none") : raw("()")
+}
+
+/** Coerce an emitted value of TSIR type `from` to the expected type `to`:
+ * into an `Option` (`undefined` is `none`, a present value is `some v`).
+ * Everything else is left to Lean's own unification. */
+export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined): Emission {
+  if (to === undefined || !isOptionType(to) || isOptionType(from)) return e
+  if (isNilType(from)) return { bindings: e.bindings, doc: ident("none") }
+  return { bindings: e.bindings, doc: raw(`(some ${arg(e.doc)})`) }
+}
+
+/** Does the Lean value of `expr` have an `Option` type? A local declared
+ * optional stays optional at its narrowed uses until it is unwrapped. */
+function leanIsOption(expr: TsirExpr, ctx: EmitContext): boolean {
+  if (isOptionType(expr.type)) return true
+  if (expr.k !== "var") return false
+  const declared = ctx.locals?.get(localName(String(expr.ref)))
+  return declared !== undefined && isOptionType(declared)
+}
+
+/** A narrowing that the front-end proved (`x !== undefined`) but Lean's
+ * `Option` does not know: unreachable at runtime, a model failure if wrong. */
+const NARROW_FAIL = "TsLean.failModel TsLean.ModelError.unsupported"
+
+function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { readonly k: "record" }> | undefined {
+  if (type.k !== "ref") return undefined
+  const decl = ctx.decls?.get(type.decl)
+  return decl?.k === "record" ? decl : undefined
+}
+
+/** Local variables narrowed from an option: `x : Option T` used at `T`. */
+function narrow(name: string, useType: TsirType, ctx: EmitContext): Emission | null {
+  const declared = ctx.locals?.get(name)
+  if (declared === undefined || !isOptionType(declared)) return null
+  if (isOptionType(useType) || isNilType(useType)) return null
+  const bound = bindMonadic(`${name}_some`, `${leanName(name)}.getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [bound.binding], doc: ident(bound.name) }
+}
+
+/** `let x ← if <test> then do … else do …` as relative-indented lines. */
+function conditionalBinding(bound: { readonly binding: string }, test: string, thenLines: readonly string[], elseLines: readonly string[]): readonly string[] {
+  return [
+    `${bound.binding}if ${test} then do`,
+    ...indentBlock(thenLines, 4),
+    "  else do",
+    ...indentBlock(elseLines, 4),
+  ]
 }
 
 export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
   switch (expr.k) {
     case "lit": {
-      if (expr.value === null) return { bindings: [], doc: ident("JsNum.nan") }
-      if (typeof expr.value === "object" && "bigint" in expr.value) {
-        return { bindings: [], doc: app(ident("TsLean.Num.ofBigInt"), paren(lit(expr.value.bigint))) }
-      }
-      if (typeof expr.value === "number") {
-        return { bindings: [], doc: app(ident("TsLean.Num.ofInt"), lit(String(expr.value))) }
-      }
-      if (typeof expr.value === "boolean") {
-        return { bindings: [], doc: ident(expr.value ? "true" : "false") }
-      }
-      return { bindings: [], doc: app(ident("TsLean.JsString.ofUtf16"), lit(expr.value)) }
+      if (expr.value === null) return pure(expr.type.k === "num" ? ident("TsLean.JsNum.nan") : raw("()"))
+      if (typeof expr.value === "object" && "bigint" in expr.value) return pure(raw(`(${expr.value.bigint} : Int)`))
+      if (typeof expr.value === "number") return pure(numLit(expr.value))
+      if (typeof expr.value === "boolean") return pure(ident(expr.value ? "true" : "false"))
+      return pure(paren(app(ident("TsLean.JsString.ofUtf16"), lit(expr.value))))
     }
-    case "libConst":
-      return { bindings: [], doc: ident(expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")) }
+    case "libConst": {
+      switch (expr.model) {
+        case "lib:es/undefined#value":
+          return pure(undefinedDoc(expr.type))
+        case "lib:es/Number#POSITIVE_INFINITY":
+          return pure(ident("TsLean.JsNum.posInf"))
+        case "lib:es/Number#NEGATIVE_INFINITY":
+          return pure(ident("TsLean.JsNum.negInf"))
+        case "lib:es/Number#NaN":
+          return pure(ident("TsLean.JsNum.nan"))
+        default:
+          return pure(raw(expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")))
+      }
+    }
     case "var": {
-      const name = String(expr.ref).replace(/^l:/, "").replace(/^v:[^#]*#/, "").replace(/^.*[/#]/, "")
-      return { bindings: [], doc: ident(name === "__result" ? (ctx.resultName ?? "__result") : name) }
+      const name = localName(String(expr.ref))
+      if (name === "__result") return pure(ident(ctx.resultName ?? "__result"))
+      return narrow(name, expr.type, ctx) ?? pure(raw(leanName(name)))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
-      if (fn === undefined) throw new Error(`emitExpr: NumOp ${expr.op} has no TsLean.Num mapping`)
+      if (fn === undefined) throw new Error(`emitExpr: NumOp ${expr.op} has no TsLean.JsNum mapping`)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      return {
-        bindings,
-        doc: app(ident(fn), ...argDocs.map((d) => paren(d))),
-      }
+      const bound = bindMonadic(expr.op, [fn, ...argDocs.map(arg)].join(" "), ctx)
+      const value = expr.op === "ne" ? raw(`(!${bound.name})`) : ident(bound.name)
+      return { bindings: [...bindings, bound.binding], doc: value }
     }
     case "strConcat": {
-      const { bindings, argDocs } = emitArgs(expr.parts, ctx)
-      const parts = argDocs.map((d) => paren(app(ident("TsLean.JsString.ofUtf16"), paren(d))))
-      const combined = parts.length === 0 ? ident("\"\"") : parts.reduce((l, r) => paren(binop("++", l, r)))
+      const bindings: string[] = []
+      const parts = expr.parts.map((part) => {
+        const e = emitExpr(part, ctx)
+        bindings.push(...e.bindings)
+        if (part.type.k === "num") {
+          const s = bindMonadic("str", `TsLean.JsNum.toJsString ${arg(e.doc)}`, ctx)
+          bindings.push(s.binding)
+          return raw(`(TsLean.JsString.ofUtf16 ${s.name})`)
+        }
+        return e.doc
+      })
+      const empty = raw(`(TsLean.JsString.ofUtf16 "")`)
+      const combined = parts.length === 0 ? empty : parts.reduce((l, r) => raw(`(TsLean.JsString.append ${arg(l)} ${arg(r)})`))
       return { bindings, doc: combined }
     }
     case "eq": {
-      const l = emitExpr(expr.l, ctx)
-      const r = emitExpr(expr.r, ctx)
-      const doc = expr.negate
-        ? app(ident("!"), paren(binop("==", l.doc, r.doc)))
-        : binop("==", l.doc, r.doc)
-      return { bindings: [...l.bindings, ...r.bindings], doc }
+      // Comparing a (possibly narrowed-typed) local with `undefined`: test the
+      // Lean option itself instead of unwrapping it first.
+      const rawSide = (side: TsirExpr): Emission =>
+        side.k === "var" && leanIsOption(side, ctx) && (isUndefinedConst(expr.l) || isUndefinedConst(expr.r))
+          ? pure(raw(leanName(localName(String(side.ref)))))
+          : emitExpr(side, ctx)
+      const l = rawSide(expr.l)
+      const r = rawSide(expr.r)
+      const bindings = [...l.bindings, ...r.bindings]
+      // `x === undefined` on an option is `isNone` (no BEq on the payload needed).
+      const nilOnRight = isUndefinedConst(expr.r)
+      const other = nilOnRight ? l : r
+      const otherExpr = nilOnRight ? expr.l : expr.r
+      if ((nilOnRight || isUndefinedConst(expr.l)) && leanIsOption(otherExpr, ctx)) {
+        const test = `(${arg(other.doc)}).isNone`
+        return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
+      }
+      return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
     }
     case "not": {
       const inner = emitExpr(expr.arg, ctx)
-      return { bindings: inner.bindings, doc: app(ident("!"), paren(inner.doc)) }
+      return { bindings: inner.bindings, doc: raw(`(!${arg(inner.doc)})`) }
     }
     case "logic": {
-      // Short-circuit keeps the right side as a thunk under the Lean match —
-      // emitted textually as `&&`/`||` over the JsResult-pure operands; the
-      // `??` case binds only when the left is null/undefined.
       const l = emitExpr(expr.l, ctx)
+      const r = emitExpr(expr.r, ctx)
       if (expr.op === "nullish") {
-        const r = emitExpr(expr.r, ctx)
+        if (r.bindings.length === 0) {
+          return { bindings: l.bindings, doc: paren(app(ident("TsLean.Logic.nullish"), paren(l.doc), lambda([], r.doc))) }
+        }
+        // The right operand is fallible: run it only in the `none` arm.
+        const bound = bindMonadic("nullish", "", ctx)
         return {
-          bindings: [...l.bindings, ...r.bindings],
-          doc: paren(app(ident("TsLean.Logic.nullish"), paren(l.doc), lambda([], r.doc))),
+          bindings: [
+            ...l.bindings,
+            `${bound.binding}match ${render(l.doc)} with`,
+            "  | some v => pure v",
+            "  | none => do",
+            ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
+          ],
+          doc: ident(bound.name),
         }
       }
-      const r = emitExpr(expr.r, ctx)
-      const op = expr.op === "and" ? "&&" : "||"
-      return { bindings: [...l.bindings, ...r.bindings], doc: paren(binop(op, l.doc, r.doc)) }
+      if (r.bindings.length === 0) {
+        return { bindings: l.bindings, doc: paren(binop(expr.op === "and" ? "&&" : "||", l.doc, r.doc)) }
+      }
+      const bound = bindMonadic(expr.op, "", ctx)
+      const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
+      const [thenLines, elseLines] = expr.op === "and" ? [rLines, ["pure false"]] : [["pure true"], rLines]
+      return { bindings: [...l.bindings, ...conditionalBinding(bound, render(l.doc), thenLines, elseLines)], doc: ident(bound.name) }
     }
     case "cond": {
       const t = emitExpr(expr.test, ctx)
       const a = emitExpr(expr.then, ctx)
       const b = emitExpr(expr.else, ctx)
-      return {
-        bindings: [...t.bindings, ...a.bindings, ...b.bindings],
-        doc: paren(leanIf(t.doc, a.doc, b.doc)),
+      if (a.bindings.length === 0 && b.bindings.length === 0) {
+        return { bindings: t.bindings, doc: paren(leanIf(t.doc, a.doc, b.doc)) }
       }
+      const bound = bindMonadic("cond", "", ctx)
+      const branch = (e: Emission): string[] => [...e.bindings, `pure ${arg(e.doc)}`]
+      return { bindings: [...t.bindings, ...conditionalBinding(bound, render(t.doc), branch(a), branch(b))], doc: ident(bound.name) }
     }
     case "field": {
       const obj = emitExpr(expr.obj, ctx)
       if (expr.optionalChain) {
-        const binding = ctx.fresh("opt")
-        return {
-          bindings: [...obj.bindings, `let ${binding} ← TsLean.Option.chain ${render(obj.doc)}`],
-          doc: ident(binding),
-        }
+        // `o?.f`: map the projection over the option (bind when `f` is itself optional).
+        const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
+        const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
+        return { bindings: obj.bindings, doc: raw(`(Option.${combinator} (fun o => o.${projName(expr.name)}) ${arg(obj.doc)})`) }
+      }
+      if (expr.name === "length" && expr.obj.type.k === "array") {
+        return { bindings: obj.bindings, doc: raw(`(TsLean.Array.length ${arg(obj.doc)})`) }
+      }
+      if (expr.name === "length" && (expr.obj.type.k === "str" || expr.obj.type.k === "lit")) {
+        return { bindings: obj.bindings, doc: raw(`(TsLean.JsString.length ${arg(obj.doc)})`) }
       }
       return { bindings: obj.bindings, doc: proj(obj.doc, expr.name) }
     }
-    case "index": {
-      const arr = emitExpr(expr.arr, ctx)
-      const idx = emitExpr(expr.index, ctx)
-      const binding = ctx.fresh("idx")
-      return {
-        bindings: [...arr.bindings, ...idx.bindings, `let ${binding} ← TsLean.Array.atIndex ${render(arr.doc)} ${render(paren(idx.doc))}`],
-        doc: ident(binding),
-      }
-    }
+    case "index":
+      return emitIndex(expr, ctx, true)
     case "call": {
-      const calleeName = String(expr.callee).replace(/^l:/, "").replace(/^v:[^#]*#/, "").replace(/^.*[/#]/, "")
-      const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const binding = ctx.fresh(calleeName)
-      return {
-        bindings: [...bindings, `let ${binding} ← ${calleeName} ${argDocs.map((d) => render(paren(d))).join(" ")}`],
-        doc: ident(binding),
-      }
+      const name = localName(String(expr.callee))
+      const sig = calleeIsLocal(String(expr.callee), ctx) ? ctx.fnSigs?.get(name) : undefined
+      const { bindings, argDocs } = emitArgs(expr.args, ctx, sig?.params)
+      const bound = bindMonadic(name, [qualifiedCallee(String(expr.callee), ctx), ...argDocs.map(arg)].join(" "), ctx)
+      return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
-      const model = expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")
-      const receiver = expr.receiver === null ? [] : [emitExpr(expr.receiver, ctx)]
-      const receiverBindings = receiver.flatMap((r) => r.bindings)
+      const row = LIB_CALL_TABLE[expr.model]
+      const fn = row?.fn ?? expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")
+      const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const binding = ctx.fresh(model.split(".").pop() ?? "lib")
-      const all = [...receiverBindings, ...bindings]
-      const applied = [receiver.length > 0 ? render(paren(receiver[0]!.doc)) : "", ...argDocs.map((d) => render(paren(d)))]
-        .filter((s) => s !== "")
-        .join(" ")
-      return {
-        bindings: [...all, `let ${binding} ← ${model} ${applied}`.trimEnd()],
-        doc: ident(binding),
+      let args = argDocs.map(arg)
+      if (expr.model === "lib:es/String#prototype.split") {
+        // split (s) (sep : Option JsString) (limit : Option JsNum)
+        args = [args[0] === undefined ? "none" : `(some ${args[0]})`, args[1] === undefined ? "none" : `(some ${args[1]})`]
       }
+      if (expr.model === "lib:es/Set#constructor") {
+        const key = expr.type.k === "set" ? setKey(expr.type.elem) : "TsLean.JsKey.str"
+        args = [args[0] === undefined ? "[]" : `(List.map ${key} ${args[0]})`]
+      }
+      const recv = receiver === null ? [] : [arg(receiver.doc)]
+      const all = row?.receiver === "last" ? [...args, ...recv] : [...recv, ...args]
+      const applied = [fn, ...all].join(" ")
+      const allBindings = [...(receiver?.bindings ?? []), ...bindings]
+      if (row !== undefined && !row.monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
+      const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
+      return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
     }
     case "extCall": {
+      // Call site of an unmodelled library operation; the declarations are
+      // T-P2-09-F2 (`TsLeanCorpus.External`).
       const ext = expr.ext.replace(/^x:/, "ext_").replaceAll(/[^a-zA-Z0-9_]/g, "_")
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const binding = ctx.fresh(ext)
-      return {
-        bindings: [...bindings, `let ${binding} ← TsLeanCorpus.External.${ext} ${argDocs.map((d) => render(paren(d))).join(" ")}`],
-        doc: ident(binding),
-      }
+      const bound = bindMonadic(ext.replace(/^ext_/, ""), [`TsLeanCorpus.External.${ext}`, ...argDocs.map(arg)].join(" "), ctx)
+      return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "object": {
-      const fieldEmissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
-      const bindings = fieldEmissions.flatMap((f) => f.emitted.bindings)
-      const ctor = `TsLeanCorpus.${expr.decl.replace(/^t:[^#]*#/, "")}.mk`
-      return {
-        bindings,
-        doc: paren(app(ident(ctor), ...fieldEmissions.map((f) => paren(f.emitted.doc)))),
+      const emissions = expr.fields.map((f) => ({ name: f.name, type: f.value.type, emitted: emitExpr(f.value, ctx) }))
+      const bindings = emissions.flatMap((f) => f.emitted.bindings)
+      const declared = recordDecl({ k: "ref", decl: expr.decl }, ctx)?.fields
+      const given = new Map(emissions.map((f) => [f.name, f]))
+      const slots: readonly { readonly name: string; readonly optional: boolean }[] =
+        declared ?? emissions.map((f) => ({ name: f.name, optional: false }))
+      const assigns: string[] = []
+      for (const slot of slots) {
+        const f = given.get(slot.name)
+        if (f === undefined) {
+          if (slot.optional) assigns.push(`${projName(slot.name)} := none`)
+          continue
+        }
+        assigns.push(`${projName(slot.name)} := ${fieldValue(f.emitted.doc, f.type, slot.optional)}`)
       }
+      const body = assigns.length === 0 ? "{ }" : `{ ${assigns.join(", ")} }`
+      return { bindings, doc: raw(`(${body} : ${tyOf({ k: "ref", decl: expr.decl }, ctx)})`) }
     }
     case "spreadUpdate": {
       const base = emitExpr(expr.base, ctx)
-      const fieldEmissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
-      const bindings = [...base.bindings, ...fieldEmissions.flatMap((f) => f.emitted.bindings)]
-      const withFields = fieldEmissions.map((f) => `${f.name} := ${render(f.emitted.doc)}`).join(", ")
-      return { bindings, doc: paren(app(ident("TsLean.Record.update"), paren(base.doc), raw(`{ ${withFields} }`))) }
+      const emissions = expr.fields.map((f) => ({ name: f.name, type: f.value.type, emitted: emitExpr(f.value, ctx) }))
+      const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
+      const optionalFields = new Set(recordDecl(expr.type, ctx)?.fields.filter((f) => f.optional).map((f) => f.name) ?? [])
+      const withFields = emissions.map((f) => `${projName(f.name)} := ${fieldValue(f.emitted.doc, f.type, optionalFields.has(f.name))}`).join(", ")
+      // Lean structure update `{ base with f := v }`: every unlisted field of the base is kept.
+      return { bindings, doc: raw(`({ ${arg(base.doc)} with ${withFields} } : ${tyOf(expr.type, ctx)})`) }
     }
     case "array": {
-      const itemEmissions = expr.items.map((item) => emitExpr(item.value, ctx))
-      const bindings = itemEmissions.flatMap((e) => e.bindings)
-      const items = itemEmissions.map((e) => render(paren(e.doc))).join(", ")
-      return { bindings, doc: paren(app(ident("TsLean.List.ofArray"), raw(`[${items}]`))) }
+      const bindings: string[] = []
+      const segments: string[] = []
+      let run: string[] = []
+      const flush = (): void => {
+        segments.push(`(TsLean.List.ofArray [${run.join(", ")}])`)
+        run = []
+      }
+      for (const item of expr.items) {
+        const e = emitExpr(item.value, ctx)
+        bindings.push(...e.bindings)
+        if (item.k === "spread") {
+          if (run.length > 0) flush()
+          segments.push(arg(e.doc))
+        } else {
+          run.push(render(e.doc))
+        }
+      }
+      if (run.length > 0 || segments.length === 0) flush()
+      return { bindings, doc: raw(segments.length === 1 ? segments[0]! : `(${segments.join(" ++ ")})`) }
     }
     case "lambda": {
-      const paramNames = expr.params.map((p) => p.name)
+      // Every lambda is emitted in `JsResult ε`: its Lean shape is
+      // `A → … → TsLean.JsResult ε R`, the shape the signature-keyed
+      // externals (`externalSignature`) and `TsLean.Array.*M` expect.
+      const names = expr.params.map((p) => localName(String(p.id)) || p.name)
+      const params = expr.params.map((p, i) => `(${leanName(names[i]!)} : ${tyOf(p.type, ctx)})`)
+      const locals = new Map(ctx.locals ?? [])
+      expr.params.forEach((p, i) => locals.set(names[i]!, p.type))
+      const result = expr.type.k === "fn" ? expr.type.result : undefined
+      const inner: EmitContext = { ...ctx, locals, ...(result === undefined ? {} : { resultType: result }) }
+      const lines: string[] = []
       if (Array.isArray(expr.body)) {
-        const stmts = expr.body as readonly TsirStmt[]
-        const bodyDoc = stmts.length === 1 && (stmts[0] as { readonly k: string }).k === "return"
-          ? emitExpr((stmts[0] as unknown as { readonly value: TsirExpr }).value, ctx).doc
-          : lit("-- statement body: T-P2-05")
-        return { bindings: [], doc: paren(lambda(paramNames, bodyDoc)) }
+        lines.push(...emitStmts(expr.body as readonly TsirStmt[], inner).lines)
+      } else {
+        const body = expr.body as TsirExpr
+        const e = coerceTo(emitExpr(body, inner), body.type, result)
+        lines.push(...e.bindings, `pure ${arg(e.doc)}`)
       }
-      const inner = emitExpr(expr.body as TsirExpr, ctx)
-      const doc = inner.bindings.length === 0
-        ? paren(lambda(paramNames, inner.doc))
-        : paren(lambda(paramNames, paren(leanDo([...inner.bindings.map((b) => raw(b)), inner.doc]))))
-      return { bindings: [], doc }
+      if (lines.length === 0) lines.push("pure ()")
+      return pure(raw(`(fun ${params.length === 0 ? "()" : params.join(" ")} => do\n${indentBlock(lines, 4).join("\n")})`))
     }
     case "typeTest": {
-      const arg = emitExpr(expr.arg, ctx)
+      const a = emitExpr(expr.arg, ctx)
       const test = expr.op === "isUndef" || expr.op === "isNull"
-        ? app(ident(expr.op === "isUndef" ? "TsLean.Value.isUndef" : "TsLean.Value.isNull"), paren(arg.doc))
+        ? app(ident(expr.op === "isUndef" ? "TsLean.Value.isUndef" : "TsLean.Value.isNull"), paren(a.doc))
         : expr.op === "isArray"
-          ? app(ident("TsLean.Value.isArray"), paren(arg.doc))
+          ? app(ident("TsLean.Value.isArray"), paren(a.doc))
           : expr.op === "typeof"
-            ? app(ident("TsLean.Value.typeofEq"), paren(arg.doc), lit(String(expr.value ?? "")))
-            : app(ident("TsLean.Value.tagEq"), paren(arg.doc), lit(String(expr.value ?? "")))
-      return { bindings: arg.bindings, doc: test }
+            ? app(ident("TsLean.Value.typeofEq"), paren(a.doc), lit(String(expr.value ?? "")))
+            : app(ident("TsLean.Value.tagEq"), paren(a.doc), lit(String(expr.value ?? "")))
+      return { bindings: a.bindings, doc: paren(test) }
     }
     case "yieldStar": {
       // Generator delegation: the inner generator's yields re-emitted by the
       // outer one — monadic (the delegated generator can fail).
-      const arg = emitExpr(expr.arg, ctx)
-      const binding = ctx.fresh("delegated")
-      return {
-        bindings: [...arg.bindings, `let ${binding} ← TsLean.Generator.yieldStar ${render(paren(arg.doc))}`],
-        doc: ident(binding),
-      }
+      const a = emitExpr(expr.arg, ctx)
+      const bound = bindMonadic("delegated", `TsLean.Generator.yieldStar ${arg(a.doc)}`, ctx)
+      return { bindings: [...a.bindings, bound.binding], doc: ident(bound.name) }
+    }
+    case "assumeCast": {
+      // The cast is an ASSUMED input-domain fact: emit the value unchanged
+      // and carry the assumption id as a comment marker on the binding.
+      const a = emitExpr(expr.arg, ctx)
+      return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
     }
     default: {
       const never: never = expr
       throw new Error(`emitExpr: unreachable kind ${String((never as { k: string }).k)}`)
     }
-    case "assumeCast": {
-      // The cast is an ASSUMED input-domain fact: emit the value unchanged
-      // and carry the assumption id as a comment marker on the binding.
-      const arg = emitExpr(expr.arg, ctx)
-      return {
-        bindings: [...arg.bindings, `-- assumeCast ${expr.assumption}`],
-        doc: arg.doc,
-      }
-    }
   }
 }
 
-function emitArgs(args: readonly TsirExpr[], ctx: EmitContext): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
+/** `a[i]`: `atIndex` yields an option (out of range is `undefined`). With
+ * `unwrap` the option is narrowed to the element type the front-end
+ * assigned; without it the option is kept (`const x = a[i]; if (x ===
+ * undefined) …` compares the option itself). */
+export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: EmitContext, unwrap: boolean): Emission {
+  const arr = emitExpr(expr.arr, ctx)
+  const idx = emitExpr(expr.index, ctx)
+  const fn = expr.arr.type.k === "str" ? "TsLean.JsString.atIdx" : "TsLean.Array.atIndex"
+  const at = bindMonadic("idx", `${fn} ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
+  const bindings = [...arr.bindings, ...idx.bindings, at.binding]
+  if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: ident(at.name) }
+  const some = bindMonadic("idx_some", `${at.name}.getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+}
+
+/** A field name as a structure-field / projection identifier. */
+function projName(name: string): string {
+  return leanName(name)
+}
+
+/** The value written into a record field: an optional field takes `some v`
+ * unless the value is already optional/nil. */
+function fieldValue(doc: LeanDoc, type: TsirType, optional: boolean): string {
+  if (!optional) return arg(doc)
+  if (isNilType(type)) return "none"
+  return isOptionType(type) ? arg(doc) : `(some ${arg(doc)})`
+}
+
+function isUndefinedConst(expr: TsirExpr): boolean {
+  return expr.k === "libConst" && expr.model === "lib:es/undefined#value"
+}
+
+function setKey(elem: TsirType): string {
+  return elem.k === "num" ? "TsLean.JsKey.num" : elem.k === "bool" ? "TsLean.JsKey.bool" : "TsLean.JsKey.str"
+}
+
+/** Is the record field `name` of `type` itself optional (`Option _`)? */
+function isOptionFieldOf(type: TsirType, name: string, ctx: EmitContext): boolean {
+  const field = recordDecl(type, ctx)?.fields.find((f) => f.name === name)
+  return field !== undefined && (field.optional || isOptionType(field.type))
+}
+
+/** The module path a `v:` decl id lives in. */
+function declModule(id: string): string | null {
+  const m = /^v:([^#]*)#/.exec(id)
+  return m === null ? null : m[1]!
+}
+
+function calleeIsLocal(id: string, ctx: EmitContext): boolean {
+  const path = declModule(id)
+  return path === null || ctx.modulePath === undefined || path === ctx.modulePath
+}
+
+/** A callee in another corpus module is namespace-qualified
+ * (`TsLeanCorpus.Apps.Other.callee`; the generator adds the import). */
+function qualifiedCallee(id: string, ctx: EmitContext): string {
+  const name = leanName(localName(id))
+  const path = declModule(id)
+  return calleeIsLocal(id, ctx) || path === null ? name : `${namespacePrefix(path)}.${name}`
+}
+
+function emitArgs(
+  args: readonly TsirExpr[],
+  ctx: EmitContext,
+  paramTypes?: readonly TsirType[],
+): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
-  for (const arg of args) {
-    const emitted = emitExpr(arg, ctx)
+  args.forEach((a, i) => {
+    const emitted = coerceTo(emitExpr(a, ctx), a.type, paramTypes?.[i])
     bindings.push(...emitted.bindings)
     argDocs.push(emitted.doc)
-  }
+  })
   return { bindings, argDocs }
-}
-
-function render(doc: LeanDoc): string {
-  return print(doc)
 }
 
 /** Emit one expression as a complete `do` block body (bindings + value). */

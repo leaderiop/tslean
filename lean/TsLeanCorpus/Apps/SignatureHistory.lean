@@ -5,6 +5,15 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.SignatureHistory
 -- generated from apps/signature-history.ts — do not edit
+structure Record_RecordMeaningResourceIdSubjectId where
+  subjectId : TsLean.JsString
+  resourceId : (Option TsLean.JsString)
+  meaning : TsLean.JsString
+  deriving Repr, BEq
+structure Record_RecordResourceIdSubjectId where
+  subjectId : TsLean.JsString
+  resourceId : (Option TsLean.JsString)
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.SignatureHistory
 
 namespace TsLeanCorpus.Apps.SignatureHistory

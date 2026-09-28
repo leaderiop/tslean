@@ -1,15 +1,19 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { ident, leanDo, raw } from "./leandoc.ts"
-import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
-import { emitStmts, renderDoc } from "./stmt.ts"
+import { leanDo, raw } from "./leandoc.ts"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { emitStmts } from "./stmt.ts"
 import type { EmitContext } from "./expr.ts"
-import { emitExpr } from "./expr.ts"
+import { emitExpr, tyOf } from "./expr.ts"
+import { print } from "./print.ts"
+import { leanName, leanType, localName } from "./types.ts"
+import type { TypeDecls } from "./types.ts"
 
 /** Function emission (T-P2-06, ADR-EL-007/010).
  *
  * Each TsirFunction becomes a Lean `def` in `JsResult ε`, where ε is the
- * thrown-type union (`Empty` when the function never throws — an
- * uninhabited error type makes `.error` unreachable). Self- and mutual
+ * thrown type (`TsLean.TslValue` for an opaque thrown value, the record for a
+ * declared one) and a generic `{ε : Type}` when the function never throws.
+ * Definitions are emitted callee-first (SCC order). Self- and mutual
  * recursion use `partial_fixpoint` (a `mutual` block ordered by id);
  * there is NO termination synthesis (the two Lean modifiers other emitters
  * append): termination is a separate proof obligation, not a generation-time
@@ -22,126 +26,141 @@ export interface FunctionEmission {
   readonly lines: readonly string[]
 }
 
-/** The Lean error-type name for a function: `Empty` when `throws` is null
- * (never throws → `.error` unreachable), otherwise the thrown union. */
-export function errorTypeName(fn: TsirFunction): string {
-  if (fn.throws === null) return "Empty"
-  const k = fn.throws.k
-  if (k === "ref") return fn.throws.decl.replace(/^t:[^#]*#/, "")
-  return `Thrown_${sanitize(fn.name)}`
+/** The Lean error type of a function: the thrown type when it throws a
+ * declared record (`ref`), `TsLean.TslValue` for an opaque thrown value
+ * (the front-end could not name it), and `null` — "polymorphic" — when the
+ * function never throws: it is emitted generic in `{ε : Type}`, so it
+ * composes with every caller's error type (an `Empty` fixed at the
+ * definition would not unify with a throwing caller's `ε`). */
+export function errorTypeName(fn: TsirFunction, decls?: TypeDecls, throwers?: ReadonlySet<string>): string | null {
+  if (fn.throws === null) return throwers?.has(fn.name) === true ? "TsLean.TslValue" : null
+  if (fn.throws.k === "ref") return leanType(fn.throws, { decls })
+  return "TsLean.TslValue"
 }
 
-function sanitize(name: string): string {
-  return name.replaceAll(/[^a-zA-Z0-9_]/g, "_")
+/** The functions that throw, closed over the call graph. The front-end's
+ * effect summary is intraprocedural (a caller of a throwing function can
+ * still have `throws: null`), so the emitter closes it: a function
+ * that calls a thrower throws too, or its `JsResult ε` would not unify. */
+export function throwingFunctions(module: TsirModule): ReadonlySet<string> {
+  const graph = callGraph(module)
+  const throwers = new Set(module.functions.filter((f) => f.throws !== null).map((f) => f.name))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const [name, callees] of graph) {
+      if (!throwers.has(name) && callees.some((c) => throwers.has(c))) {
+        throwers.add(name)
+        changed = true
+      }
+    }
+  }
+  return throwers
 }
 
-function throwUnionDecl(fn: TsirFunction): readonly string[] {
-  if (fn.throws === null || fn.throws.k !== "opaque") return []
-  const name = errorTypeName(fn)
-  return [`inductive ${name} where`, `  | thrown (value : TsLean.Value)`, `  deriving Repr, BEq, Inhabited`]
+function throwUnionDecl(_fn: TsirFunction): readonly string[] {
+  // No per-function `Thrown_*` inductives: one shared error type per
+  // function class keeps calls between corpus functions well-typed.
+  return []
+}
+
+/** Every callee name referenced (`call`) anywhere under `value`. */
+function collectCallees(value: unknown, out: string[]): void {
+  if (value === null || typeof value !== "object") return
+  if (Array.isArray(value)) {
+    for (const item of value) collectCallees(item, out)
+    return
+  }
+  const view = value as Record<string, unknown>
+  if (view.k === "call") out.push(localName(String(view.callee)))
+  for (const child of Object.values(view)) collectCallees(child, out)
 }
 
 /** Recursion detection: which functions of the module reference which. */
 export function callGraph(module: TsirModule): ReadonlyMap<string, readonly string[]> {
   const graph = new Map<string, string[]>()
-  const namesOf = module.functions.map((f) => f.name)
-
-  const addCallee = (fnName: string, callee: string): void => {
-    const name = callee.replace(/^l:/, "").replace(/^v:[^#]*#/, "").replace(/^.*[/#]/, "")
-    const arr = graph.get(fnName) ?? []
-    arr.push(name)
-    graph.set(fnName, arr)
-  }
-
-  const visitExpr = (owner: string, value: unknown): void => {
-    if (value === null || typeof value !== "object") return
-    if (Array.isArray(value)) {
-      for (const item of value) visitExpr(owner, item)
-      return
-    }
-    const view = value as Record<string, unknown>
-    if (view.k === "call") addCallee(owner, String(view.callee))
-    for (const key of ["args", "l", "r", "arg", "test", "then", "else", "receiver", "value", "obj", "index", "base"]) {
-      visitExpr(owner, view[key])
-    }
-  }
-
-  const visitStmt = (owner: string, value: unknown): void => {
-    if (value === null || typeof value !== "object") return
-    if (Array.isArray(value)) {
-      for (const item of value) visitStmt(owner, item)
-      return
-    }
-    const view = value as Record<string, unknown>
-    if (view.value !== undefined) visitExpr(owner, view.value)
-    if (view.expr !== undefined) visitExpr(owner, view.expr)
-    if (view.init !== undefined && !Array.isArray(view.init)) visitExpr(owner, view.init)
-    if (view.cond !== undefined && !Array.isArray(view.cond)) visitExpr(owner, view.cond)
-    for (const key of ["then", "else", "body", "update", "handler", "finalizer", "default"]) {
-      visitStmt(owner, view[key])
-    }
-    if (view.cases !== undefined) visitStmt(owner, view.cases)
-  }
-
   for (const fn of module.functions) {
-    graph.set(fn.name, [])
-    visitStmt(fn.name, fn.body)
+    const callees: string[] = []
+    collectCallees(fn.body, callees)
+    graph.set(fn.name, callees)
   }
-  void namesOf
   return graph
 }
 
-/** The functions in a `mutual` block: strongly-connected components of the
- * call graph with more than one member (self-recursion needs no mutual). */
+/** The functions grouped into strongly-connected components of the call
+ * graph, callees before callers (Lean needs a definition before its uses);
+ * ties keep source order, so the order is deterministic. A group with more
+ * than one member is a `mutual` block; a singleton may still self-recurse. */
 export function mutualGroups(module: TsirModule): readonly (readonly string[])[] {
   const graph = callGraph(module)
   const names = module.functions.map((f) => f.name)
+  const known = new Set(names)
+  const index = new Map<string, number>()
+  const low = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
   const groups: string[][] = []
-  const assigned = new Set<string>()
-  for (const name of names) {
-    if (assigned.has(name)) continue
-    const group = [name]
-    assigned.add(name)
-    for (const other of names) {
-      if (other === name || assigned.has(other)) continue
-      const a = graph.get(name) ?? []
-      const b = graph.get(other) ?? []
-      if (a.includes(other) && b.includes(name)) {
-        group.push(other)
-        assigned.add(other)
+  let counter = 0
+  const visit = (v: string): void => {
+    index.set(v, counter)
+    low.set(v, counter)
+    counter++
+    stack.push(v)
+    onStack.add(v)
+    for (const w of graph.get(v) ?? []) {
+      if (!known.has(w)) continue
+      if (!index.has(w)) {
+        visit(w)
+        low.set(v, Math.min(low.get(v)!, low.get(w)!))
+      } else if (onStack.has(w)) {
+        low.set(v, Math.min(low.get(v)!, index.get(w)!))
       }
     }
-    if (group.length > 1) groups.push([...group].sort())
-    else groups.push([name])
+    if (low.get(v) === index.get(v)) {
+      const group: string[] = []
+      let w: string
+      do {
+        w = stack.pop()!
+        onStack.delete(w)
+        group.push(w)
+      } while (w !== v)
+      groups.push(group.sort((a, b) => names.indexOf(a) - names.indexOf(b)))
+    }
   }
-  return groups
+  for (const name of names) if (!index.has(name)) visit(name)
+  // Tarjan emits components callee-first already.
+  return groups.map((g) => (g.length > 1 ? [...g].sort() : g))
 }
 
 /** Emit one function. Recursive functions (self or mutual) carry the
- * `partial_fixpoint` modifier and no termination evidence. */
+ * `partial_fixpoint` clause after the body and no termination evidence. */
 export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
-  const params = fn.params.map((p) => String(p.id).replace(/^l:/, "").replace(/^.*[/#]/, "") || p.name)
-  const ε = errorTypeName(fn)
-  const result = typeText(fn.result)
-  const signature = `def ${fn.name} (${params.map((p) => `${p} : TsLean.Value`).join(" ")}) : JsResult ${ε} ${result} :=`
-  const lines: string[] = [...throwUnionDecl(fn), recursive ? `partial_fixpoint ${signature}` : signature]
-  const body = emitStmts(fn.body, ctx)
+  const locals = new Map<string, TsirType>()
+  const errorType = errorTypeName(fn, ctx.decls, ctx.throwers)
+  const inner: EmitContext = { ...ctx, locals, resultType: fn.result, errName: errorType ?? "ε" }
+  const params = fn.params.map((p) => {
+    const name = localName(String(p.id)) || p.name
+    locals.set(name, p.type)
+    return { name, text: `(${leanName(name)} : ${tyOf(p.type, inner)})` }
+  })
+  const binder = errorType === null ? "{ε : Type} " : ""
+  const resultType = tyOf(fn.result, inner)
+  const signature = `def ${leanName(fn.name)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
+  const lines: string[] = [...throwUnionDecl(fn), signature.replace(/ +:/, " :")]
   if (fn.body.length === 0) {
-    lines.push(`  pure (TsLean.Value.undef)`)
+    lines.push("  pure ()")
   } else {
     lines.push("  do")
-    for (const line of body.lines) lines.push(`    ${line}`)
+    const body = emitStmts(fn.body, inner)
+    for (const line of body.lines.length === 0 ? ["pure ()"] : body.lines) lines.push(`    ${line}`)
   }
+  if (recursive) lines.push("partial_fixpoint")
+  void module
   return { name: fn.name, lines }
 }
 
-function typeText(type: { readonly k: string; readonly decl?: string }): string {
-  if (type.k === "ref") return type.decl!.replace(/^t:[^#]*#/, "")
-  const scalar: Record<string, string> = {
-    num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool",
-    undef: "Unit", null: "Unit", void: "Unit",
-  }
-  return scalar[type.k] ?? "TsLean.Value"
+/** Lean type text of a TSIR type outside any declaration context. */
+export function typeText(type: { readonly k: string; readonly decl?: string }): string {
+  return leanType(type as TsirType)
 }
 
 /** The pure-vs-monadic emission discipline from T-P2-04 carries: a
@@ -152,10 +171,11 @@ export function isPureBody(fn: TsirFunction): boolean {
 
 /** Assemble a module's function block (helpers first, then defs, mutual
  * blocks grouped and ordered by id). */
-export function emitFunctions(module: TsirModule, ctx: EmitContext): readonly string[] {
+export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonly string[] {
+  const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module) }
   const groups = mutualGroups(module)
   const byName = new Map(module.functions.map((f) => [f.name, f]))
-  const lines: string[] = []
+  const lines: string[] = [...emitConstants(module, ctx)]
   for (const group of groups) {
     const recursive = group.length > 1 || bodyCallsSelf(byName.get(group[0]!), module)
     if (group.length > 1) {
@@ -169,6 +189,21 @@ export function emitFunctions(module: TsirModule, ctx: EmitContext): readonly st
       const fn = byName.get(group[0]!)!
       lines.push(...emitFunction(fn, module, recursive, ctx).lines)
     }
+  }
+  return lines
+}
+
+/** Module constants: `def NAME : T := <pure term>`. A constant whose
+ * initialiser needs bindings (a fallible call) is a refusal comment. */
+export function emitConstants(module: TsirModule, ctx: EmitContext): readonly string[] {
+  const lines: string[] = []
+  for (const constant of module.constants) {
+    const emitted = emitExpr(constant.value, { ...ctx, locals: new Map() })
+    if (emitted.bindings.length > 0) {
+      lines.push(`-- TSL-E5xx: constant ${constant.name} has a fallible initialiser (not a pure term)`)
+      continue
+    }
+    lines.push(`def ${leanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`)
   }
   return lines
 }

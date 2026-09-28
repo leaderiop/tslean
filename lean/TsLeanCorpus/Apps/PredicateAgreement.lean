@@ -5,98 +5,129 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PredicateAgreement
 -- generated from apps/predicate-agreement.ts — do not edit
+/-- `EnumEqGteLtNeq`: a union of string literals (Eq | Gte | Lt | Neq). -/
+abbrev Enum_EnumEqGteLtNeq := TsLean.JsString
+structure Record_RecordBoundOp where
+  op : Enum_EnumEqGteLtNeq
+  bound : TsLean.JsNum
+  deriving Repr, BEq
+structure Record_RecordOpValue where
+  op : Enum_EnumEqGteLtNeq
+  value : TsLean.JsNum
+  deriving Repr, BEq
+/-- `EnumGteLtNeq`: a union of string literals (Gte | Lt | Neq). -/
+abbrev Enum_EnumGteLtNeq := TsLean.JsString
+/-- `EnumGteLt`: a union of string literals (Gte | Lt). -/
+abbrev Enum_EnumGteLt := TsLean.JsString
+structure Record_Compare where
+  op : Enum_EnumEqGteLtNeq
+  bound : TsLean.JsNum
+  deriving Repr, BEq
+structure Record_RowFilter where
+  op : Enum_EnumEqGteLtNeq
+  value : TsLean.JsNum
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.PredicateAgreement
 
 namespace TsLeanCorpus.Apps.PredicateAgreement
 -- generated from apps/predicate-agreement.ts — do not edit
-def compileLeaf (c : TsLean.Value) : JsResult Empty RecordOpValue :=
+def compileLeaf {ε : Type} (c : Record_RecordBoundOp) : TsLean.JsResult ε Record_RecordOpValue :=
   do
-    return «TsLeanCorpus.RecordOpValue.mk» c.op c.bound
-def evalAll2 (p : TsLean.Value q : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+    return ({ op := c.op, value := c.bound } : Record_RecordOpValue)
+def evalMatcher {ε : Type} (c : Record_RecordBoundOp) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let evalMatcher_1 ← evalMatcher p field
-    let a ← evalMatcher_1
-    let evalMatcher_2 ← evalMatcher q field
-    let b ← evalMatcher_2
+    if (c.op == (TsLean.JsString.ofUtf16 "Eq")) then
+      let eq_1 ← TsLean.JsNum.strictEq c.bound field
+      return eq_1
+    if (c.op == (TsLean.JsString.ofUtf16 "Neq")) then
+      let ne_2 ← TsLean.JsNum.strictEq c.bound field
+      return (!ne_2)
+    if (c.op == (TsLean.JsString.ofUtf16 "Gte")) then
+      let ge_3 ← TsLean.JsNum.ge field c.bound
+      return ge_3
+    let lt_4 ← TsLean.JsNum.lt field c.bound
+    return lt_4
+def evalAll2 {ε : Type} (p : Record_RecordBoundOp) (q : Record_RecordBoundOp) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+  do
+    let evalMatcher_5 ← evalMatcher p field
+    let a := evalMatcher_5
+    let evalMatcher_6 ← evalMatcher q field
+    let b := evalMatcher_6
     if (a == false) then
       return false
     return b
-def evalAny2 (p : TsLean.Value q : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+def evalAny2 {ε : Type} (p : Record_RecordBoundOp) (q : Record_RecordBoundOp) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let evalMatcher_3 ← evalMatcher p field
-    let a ← evalMatcher_3
+    let evalMatcher_7 ← evalMatcher p field
+    let a := evalMatcher_7
     if (a == true) then
       return true
-    let evalMatcher_4 ← evalMatcher q field
-    return evalMatcher_4
-def evalMatcher (c : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+    let evalMatcher_8 ← evalMatcher q field
+    return evalMatcher_8
+def evalNegate {ε : Type} (p : Record_RecordBoundOp) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    if (c.op == «TsLean.JsString.ofUtf16» "Eq") then
-      return «TsLean.Num.eq» c.bound field
-    if (c.op == «TsLean.JsString.ofUtf16» "Neq") then
-      return «TsLean.Num.ne» c.bound field
-    if (c.op == «TsLean.JsString.ofUtf16» "Gte") then
-      return «TsLean.Num.ge» field c.bound
-    return «TsLean.Num.lt» field c.bound
-def evalNegate (p : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
-  do
-    let evalMatcher_5 ← evalMatcher p field
-    let a ← evalMatcher_5
+    let evalMatcher_9 ← evalMatcher p field
+    let a := evalMatcher_9
     if (a == false) then
       return true
     return false
-def explainAll2 (p : TsLean.Value q : TsLean.Value) : JsResult Empty TsLean.Value :=
+def explainCompare {ε : Type} (c : Record_RecordBoundOp) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
-    let self := «TsLean.List.ofArray» [«TsLean.JsString.ofUtf16» "AllOf"]
-    let explainCompare_6 ← explainCompare p
-    let withLeft := «TsLean.List.ofArray» [self, explainCompare_6]
-    let explainCompare_7 ← explainCompare q
-    return «TsLean.List.ofArray» [withLeft, explainCompare_7]
-def explainAny2 (p : TsLean.Value q : TsLean.Value) : JsResult Empty TsLean.Value :=
+    let str_10 ← TsLean.JsNum.toJsString c.bound
+    return (TsLean.List.ofArray [(TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.ofUtf16 "Compare ") c.op) (TsLean.JsString.ofUtf16 " ")) (TsLean.JsString.ofUtf16 str_10))])
+def explainAll2 {ε : Type} (p : Record_RecordBoundOp) (q : Record_RecordBoundOp) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
-    let self := «TsLean.List.ofArray» [«TsLean.JsString.ofUtf16» "AnyOf"]
-    let explainCompare_8 ← explainCompare p
-    let withLeft := «TsLean.List.ofArray» [self, explainCompare_8]
-    let explainCompare_9 ← explainCompare q
-    return «TsLean.List.ofArray» [withLeft, explainCompare_9]
-def explainCompare (c : TsLean.Value) : JsResult Empty TsLean.Value :=
+    let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "AllOf")])
+    let explainCompare_11 ← explainCompare p
+    let withLeft := (self ++ explainCompare_11)
+    let explainCompare_12 ← explainCompare q
+    return (withLeft ++ explainCompare_12)
+def explainAny2 {ε : Type} (p : Record_RecordBoundOp) (q : Record_RecordBoundOp) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
-    return «TsLean.List.ofArray» [(((«TsLean.JsString.ofUtf16» «TsLean.JsString.ofUtf16» "Compare " ++ «TsLean.JsString.ofUtf16» c.op) ++ «TsLean.JsString.ofUtf16» «TsLean.JsString.ofUtf16» " ") ++ «TsLean.JsString.ofUtf16» c.bound)]
-def explainNegate (p : TsLean.Value) : JsResult Empty TsLean.Value :=
+    let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "AnyOf")])
+    let explainCompare_13 ← explainCompare p
+    let withLeft := (self ++ explainCompare_13)
+    let explainCompare_14 ← explainCompare q
+    return (withLeft ++ explainCompare_14)
+def explainNegate {ε : Type} (p : Record_RecordBoundOp) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
-    let self := «TsLean.List.ofArray» [«TsLean.JsString.ofUtf16» "Negate"]
-    let explainCompare_10 ← explainCompare p
-    return «TsLean.List.ofArray» [self, explainCompare_10]
-def runAll2 (p : TsLean.Value q : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+    let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "Negate")])
+    let explainCompare_15 ← explainCompare p
+    return (self ++ explainCompare_15)
+def runFilter {ε : Type} (p : Record_RecordOpValue) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let runFilter_11 ← runFilter p field
-    let a ← runFilter_11
-    let runFilter_12 ← runFilter q field
-    let b ← runFilter_12
+    if (p.op == (TsLean.JsString.ofUtf16 "Eq")) then
+      let eq_16 ← TsLean.JsNum.strictEq p.value field
+      return eq_16
+    if (p.op == (TsLean.JsString.ofUtf16 "Neq")) then
+      let ne_17 ← TsLean.JsNum.strictEq p.value field
+      return (!ne_17)
+    if (p.op == (TsLean.JsString.ofUtf16 "Gte")) then
+      let ge_18 ← TsLean.JsNum.ge field p.value
+      return ge_18
+    let lt_19 ← TsLean.JsNum.lt field p.value
+    return lt_19
+def runAll2 {ε : Type} (p : Record_RecordOpValue) (q : Record_RecordOpValue) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+  do
+    let runFilter_20 ← runFilter p field
+    let a := runFilter_20
+    let runFilter_21 ← runFilter q field
+    let b := runFilter_21
     if (a == false) then
       return false
     return b
-def runAny2 (p : TsLean.Value q : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+def runAny2 {ε : Type} (p : Record_RecordOpValue) (q : Record_RecordOpValue) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let runFilter_13 ← runFilter p field
-    let a ← runFilter_13
+    let runFilter_22 ← runFilter p field
+    let a := runFilter_22
     if (a == true) then
       return true
-    let runFilter_14 ← runFilter q field
-    return runFilter_14
-def runFilter (p : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
+    let runFilter_23 ← runFilter q field
+    return runFilter_23
+def runNegate {ε : Type} (p : Record_RecordOpValue) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    if (p.op == «TsLean.JsString.ofUtf16» "Eq") then
-      return «TsLean.Num.eq» p.value field
-    if (p.op == «TsLean.JsString.ofUtf16» "Neq") then
-      return «TsLean.Num.ne» p.value field
-    if (p.op == «TsLean.JsString.ofUtf16» "Gte") then
-      return «TsLean.Num.ge» field p.value
-    return «TsLean.Num.lt» field p.value
-def runNegate (p : TsLean.Value field : TsLean.Value) : JsResult Empty Bool :=
-  do
-    let runFilter_15 ← runFilter p field
-    let a ← runFilter_15
+    let runFilter_24 ← runFilter p field
+    let a := runFilter_24
     if (a == false) then
       return true
     return false

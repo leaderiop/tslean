@@ -5,6 +5,8 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.SchemaAliasWidening
 -- generated from apps/schema-alias-widening.ts — do not edit
+/-- `EnumDenyOverridesFirstApplicablePermitOverrides`: a union of string literals (DenyOverrides | FirstApplicable | PermitOverrides). -/
+abbrev Enum_EnumDenyOverridesFirstApplicablePermitOverrides := TsLean.JsString
 end TsLeanCorpus.Apps.SchemaAliasWidening
 
 namespace TsLeanCorpus.Apps.SchemaAliasWidening

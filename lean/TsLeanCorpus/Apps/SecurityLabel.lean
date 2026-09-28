@@ -5,47 +5,60 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.SecurityLabel
 -- generated from apps/security-label.ts — do not edit
+structure Record_RecordCompartmentsLevel where
+  level : TsLean.JsNum
+  compartments : (List TsLean.JsString)
+  deriving Repr, BEq
+/-- `EnumDominatedByDominatesEqualIncomparable`: a union of string literals (DominatedBy | Dominates | Equal | Incomparable). -/
+abbrev Enum_EnumDominatedByDominatesEqualIncomparable := TsLean.JsString
+/-- `EnumDominatedByDominatesIncomparable`: a union of string literals (DominatedBy | Dominates | Incomparable). -/
+abbrev Enum_EnumDominatedByDominatesIncomparable := TsLean.JsString
+structure Record_SecurityLabel where
+  level : TsLean.JsNum
+  compartments : (List TsLean.JsString)
+  deriving Repr, BEq
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel
 -- generated from apps/security-label.ts — do not edit
-inductive Thrown_compareLabels where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def compareLabels (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_compareLabels EnumDominatedByDominatesEqualIncomparable :=
+def covers (wider : (List TsLean.JsString)) (narrower : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let covers_1 ← covers a.compartments b.compartments
-    let aOverB := («TsLean.Num.ge» a.level b.level && covers_1)
-    let covers_2 ← covers b.compartments a.compartments
-    let bOverA := («TsLean.Num.ge» b.level a.level && covers_2)
-    if (aOverB && bOverA) then
-      return «TsLean.JsString.ofUtf16» "Equal"
-    if aOverB then
-      return «TsLean.JsString.ofUtf16» "Dominates"
-    if bOverA then
-      return «TsLean.JsString.ofUtf16» "DominatedBy"
-    return «TsLean.JsString.ofUtf16» "Incomparable"
-inductive Thrown_covers where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def covers (wider : TsLean.Value narrower : TsLean.Value) : JsResult Thrown_covers Bool :=
-  do
-    if «TsLean.Num.eq» narrower.length «TsLean.Num.ofInt» "0" then
+    let eq_1 ← TsLean.JsNum.strictEq (TsLean.Array.length narrower) (TsLean.JsNum.int 0)
+    if eq_1 then
       return true
-    let es_Set_constructor_3 ← TsLean.es_Set_constructor wider
-    let have ← es_Set_constructor_3
-    let ext_es_ReadonlyArray_prototype_every_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun c => do
-  let ext_es_Set_prototype_has_4 ← TsLeanCorpus.External.ext_es_Set_prototype_has c
-  ext_es_Set_prototype_has_4)
-    return ext_es_ReadonlyArray_prototype_every_5
-inductive Thrown_labelDominates where
-  | thrown (value : TsLean.Value)
-  deriving Repr, BEq, Inhabited
-def labelDominates (a : TsLean.Value b : TsLean.Value) : JsResult Thrown_labelDominates Bool :=
+    let «have» := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str wider))
+    let es_ReadonlyArray_prototype_every_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every (fun (c : TsLean.JsString) => do
+        let es_Set_prototype_has_2 ← TsLeanCorpus.External.ext_es_Set_prototype_has c
+        pure es_Set_prototype_has_2)
+    return es_ReadonlyArray_prototype_every_3
+def compareLabels (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Enum_EnumDominatedByDominatesEqualIncomparable :=
   do
-    let compareLabels_6 ← compareLabels a b
-    let ordering ← compareLabels_6
-    return ((ordering == «TsLean.JsString.ofUtf16» "Equal") || (ordering == «TsLean.JsString.ofUtf16» "Dominates"))
+    let ge_4 ← TsLean.JsNum.ge a.level b.level
+    let and_6 ← if ge_4 then do
+        let covers_5 ← covers a.compartments b.compartments
+        pure covers_5
+      else do
+        pure false
+    let aOverB := and_6
+    let ge_7 ← TsLean.JsNum.ge b.level a.level
+    let and_9 ← if ge_7 then do
+        let covers_8 ← covers b.compartments a.compartments
+        pure covers_8
+      else do
+        pure false
+    let bOverA := and_9
+    if (aOverB && bOverA) then
+      return (TsLean.JsString.ofUtf16 "Equal")
+    if aOverB then
+      return (TsLean.JsString.ofUtf16 "Dominates")
+    if bOverA then
+      return (TsLean.JsString.ofUtf16 "DominatedBy")
+    return (TsLean.JsString.ofUtf16 "Incomparable")
+def labelDominates (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Bool :=
+  do
+    let compareLabels_10 ← compareLabels a b
+    let ordering := compareLabels_10
+    return ((ordering == (TsLean.JsString.ofUtf16 "Equal")) || (ordering == (TsLean.JsString.ofUtf16 "Dominates")))
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel

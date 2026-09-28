@@ -1,14 +1,19 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { ident, leanDo, leanIf, leanMatch, raw } from "./leandoc.ts"
+import { leanDo, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { EmitContext } from "./expr.ts"
+import { coerceTo, emitExpr, emitIndex, indentBlock, tyOf } from "./expr.ts"
+import { isNilType, isOptionType, leanName, localName } from "./types.ts"
+import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 const NUM: TsirType = { k: "num" }
 const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
-import { emitExpr, isMonadic } from "./expr.ts"
-import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 /** Statement emission: TsirStmt → `do`-block lines (T-P2-05, ADR-EL-010).
+ *
+ * Every element of `lines` is one physical line, indented relative to the
+ * block it belongs to (multi-line expression bindings are split here), so a
+ * parent block can re-indent a child block uniformly with `indentBlock`.
  *
  * Loops live in `loops.ts` (`while`/`for`/`doWhile` become a local
  * `partial_fixpoint` helper whose parameters are the loop-carried mutable
@@ -20,7 +25,7 @@ import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
  * run the body, run the finalizer, propagate the outcome. */
 
 export interface StmtEmission {
-  /** `do`-block lines (already rendered text, LeanDo-ready). */
+  /** `do`-block lines (already rendered text, LeanDoc-ready). */
   readonly lines: readonly string[]
 }
 
@@ -28,14 +33,22 @@ export function renderDoc(doc: LeanDoc): string {
   return print(doc)
 }
 
+/** Split multi-line strings into physical lines. */
+const flat = (lines: readonly string[]): readonly string[] => lines.flatMap((l) => l.split("\n"))
+
+/** A nested block's lines; an empty block is `pure ()` (a `do` needs an item). */
+function block(lines: readonly string[], by = 2): readonly string[] {
+  return indentBlock(lines.length === 0 ? ["pure ()"] : lines, by)
+}
+
 /** Render one assignment place: locals as names, field chains as `.field`,
  * index places through the array set operation. */
 export function placeText(place: Place, ctx: EmitContext): string {
   switch (place.k) {
     case "local":
-      return String(place.local).replace(/^l:/, "").replace(/^.*[/#]/, "")
+      return leanName(localName(String(place.local)))
     case "field":
-      return `${placeText(place.base, ctx)}.${place.name}`
+      return `${placeText(place.base, ctx)}.${leanName(place.name)}`
     case "index": {
       const base = placeText(place.base, ctx)
       const idx = renderDoc(emitExpr(place.index, ctx).doc)
@@ -44,44 +57,64 @@ export function placeText(place: Place, ctx: EmitContext): string {
   }
 }
 
+/** The root local of a place. */
+function placeRoot(place: Place): string {
+  return place.k === "local" ? leanName(localName(String(place.local))) : placeRoot(place.base)
+}
+
+/** `a.b.c := v` as a whole-value update of the root local:
+ * `a := { a with b := { a.b with c := v } }`. */
+function assignPlace(place: Place, value: string, ctx: EmitContext): string {
+  if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
+  if (place.k === "index") return `${placeRoot(place)} := ${placeText(place, ctx)} ${value}`
+  const update = (p: Place, v: string): string =>
+    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${leanName(p.name)} := ${v} }`) : v
+  return `${placeRoot(place)} := ${update(place, value)}`
+}
+
 /** Emit a statement list to `do` lines. Early exits inside `forOf` (Lean's
  * `for`) are allowed at depth 1; a loop-helper's own `break`/`continue` is
  * `loops.ts`'s state-recurse/return contract. */
 export function emitStmts(stmts: readonly TsirStmt[], ctx: EmitContext, loopDepth = 0): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) lines.push(...emitStmt(stmt, ctx, loopDepth))
+  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, loopDepth)))
   return { lines }
 }
 
 function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly string[] {
   switch (stmt.k) {
     case "let": {
-      const name = String(stmt.id).replace(/^l:/, "").replace(/^.*[/#]/, "") || stmt.name
-      if (stmt.init === null) return [`${name} := TsLean.Value.undef`]
-      const e = emitExpr(stmt.init, ctx)
-      const bind = isMonadic(stmt.init) ? "←" : ":="
-      return [...e.bindings, `let ${name} ${bind} ${renderDoc(e.doc)}`]
+      const name = localName(String(stmt.id)) || stmt.name
+      const lean = leanName(name)
+      const keyword = stmt.mutable ? "let mut" : "let"
+      if (stmt.init === null) {
+        ctx.locals?.set(name, stmt.type)
+        return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : isNilType(stmt.type) ? "()" : "TsLean.TslValue.undef"}`]
+      }
+      // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
+      // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
+      const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
+      const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type)
+      ctx.locals?.set(name, keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
+      return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
     }
     case "assign": {
       const e = emitExpr(stmt.value, ctx)
-      const target = placeText(stmt.target, ctx)
-      const bind = isMonadic(stmt.value) ? "←" : ":="
-      return [...e.bindings, `${target} ${bind} ${renderDoc(e.doc)}`]
+      return [...e.bindings, assignPlace(stmt.target, renderDoc(e.doc), ctx)]
     }
     case "expr": {
-      const e = emitExpr(stmt.expr, ctx)
-      const rendered = renderDoc(e.doc)
-      return [...e.bindings, rendered.startsWith("(") ? rendered : `let _ ← ${rendered}`]
+      // A discarded value: only its (fallible) bindings have an effect.
+      return emitExpr(stmt.expr, ctx).bindings
     }
     case "if": {
       const cond = emitExpr(stmt.cond, ctx)
-      const thenLines = emitStmts(stmt.then, ctx, loopDepth).lines.map((l) => `  ${l}`)
-      const elseLines = stmt.else.length === 0 ? [] : emitStmts(stmt.else, ctx, loopDepth).lines.map((l) => `  ${l}`)
+      const thenLines = emitStmts(stmt.then, ctx, loopDepth).lines
+      const elseLines = stmt.else.length === 0 ? [] : emitStmts(stmt.else, ctx, loopDepth).lines
       return [
         ...cond.bindings,
         `if ${renderDoc(cond.doc)} then`,
-        ...thenLines,
-        ...(stmt.else.length === 0 ? [] : ["else", ...elseLines]),
+        ...block(thenLines),
+        ...(stmt.else.length === 0 ? [] : ["else", ...block(elseLines)]),
       ]
     }
     case "switch": {
@@ -94,18 +127,14 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
         const tests = values.map((v) =>
           emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
         )
-        const body = emitStmts(c.body, ctx, loopDepth).lines.map((l) => `  ${l}`)
+        const body = block(emitStmts(c.body, ctx, loopDepth).lines)
         const joined = tests.map((t) => renderDoc(t.doc)).join(" || ")
-        if (i === 0) {
-          lines.push(`if ${joined} then`)
-        } else {
-          lines.push(`else if ${joined} then`)
-        }
+        lines.push(i === 0 ? `if ${joined} then` : `else if ${joined} then`)
         lines.push(...body)
       })
       if (stmt.default !== null) {
         lines.push("else")
-        lines.push(...emitStmts(stmt.default, ctx, loopDepth).lines.map((l) => `  ${l}`))
+        lines.push(...block(emitStmts(stmt.default, ctx, loopDepth).lines))
       }
       return lines
     }
@@ -126,13 +155,13 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       return ["continue"]
     }
     case "return": {
-      if (stmt.value === null) return ["return"]
-      const e = emitExpr(stmt.value, ctx)
+      if (stmt.value === null) return ["return ()"]
+      const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType)
       return [...e.bindings, `return ${renderDoc(e.doc)}`]
     }
     case "throw": {
       const e = emitExpr(stmt.value, ctx)
-      return [...e.bindings, `throwJs ${renderDoc(e.doc)}`]
+      return [...e.bindings, `throwJs ${renderDoc(e.doc).startsWith("(") ? renderDoc(e.doc) : `(${renderDoc(e.doc)})`}`]
     }
     case "try": {
       if (stmt.finalizer !== null) {
@@ -147,7 +176,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
         return [...bodyLines, ...emitStmts(stmt.finalizer ?? [], ctx, loopDepth).lines]
       }
       const handlerLines = emitStmts(stmt.handler, ctx, loopDepth).lines.map((l) => `  ${l}`)
-      const binding = stmt.catchBinding === null ? "e" : String(stmt.catchBinding).replace(/^l:/, "").replace(/^.*[/#]/, "")
+      const binding = stmt.catchBinding === null ? "e" : leanName(localName(String(stmt.catchBinding)))
       return [
         "TsLean.tryCatch",
         "  (do",
@@ -166,13 +195,15 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
 
 function emitForOf(binding: string, iterable: TsirExpr, body: readonly TsirStmt[], ctx: EmitContext, loopDepth: number): readonly string[] {
   const iterableEmission = emitExpr(iterable, ctx)
-  const name = String(binding).replace(/^l:/, "").replace(/^.*[/#]/, "")
+  const name = localName(String(binding))
+  if (ctx.locals !== undefined && iterable.type.k === "array") ctx.locals.set(name, iterable.type.elem)
   // Lean's `for` supports early return at depth 1; nested early exit is
   // refused (ADR-EL-010).
+  const iter = renderDoc(iterableEmission.doc)
   return [
     ...iterableEmission.bindings,
-    `for ${name} in ${renderDoc(iterableEmission.doc)} do`,
-    ...emitStmts(body, ctx, loopDepth + 1).lines.map((l) => `  ${l}`),
+    `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
+    ...block(emitStmts(body, ctx, loopDepth + 1).lines),
   ]
 }
 
