@@ -3,7 +3,7 @@ id: T-P1-17
 title: "Match.pipe and Context.Tag shapes: sharp classification for the residual E103 class"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T11:10:00Z
 size: M
