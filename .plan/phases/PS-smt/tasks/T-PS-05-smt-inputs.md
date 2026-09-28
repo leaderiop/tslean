@@ -3,7 +3,7 @@ id: T-PS-05
 title: "SMT-generated DRT inputs for preconditions"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T03:55Z
 size: S
