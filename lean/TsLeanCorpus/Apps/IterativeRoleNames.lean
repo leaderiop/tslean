@@ -1,0 +1,16 @@
+import TsLean
+import TsLean.Value
+
+open TsLean
+
+namespace TsLeanCorpus.Apps.IterativeRoleNames
+-- generated from apps/iterative-role-names.ts — do not edit
+end TsLeanCorpus.Apps.IterativeRoleNames
+
+namespace TsLeanCorpus.Apps.IterativeRoleNames
+-- generated from apps/iterative-role-names.ts — do not edit
+end TsLeanCorpus.Apps.IterativeRoleNames
+
+namespace TsLeanCorpus.Apps.IterativeRoleNames
+-- extern signatures for apps/iterative-role-names.ts (T-P2-07 regeneration)
+end TsLeanCorpus.Apps.IterativeRoleNames

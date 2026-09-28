@@ -10,6 +10,7 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Process Specification |
+> | Change History | 1.93 (2026-09-28): T-P2-09 adds merge-gates 28 and 29 — corpus Lean generation freshness (`gen-corpus-lean --check`: the committed `lean/TsLeanCorpus/**` equals a fresh translation of the TSIR goldens, byte-identical; check-step 74) and the `lake build TsLeanCorpus` compilation gate (check-step 75), the latter DEFERRED per VAL-P7: the emitted modules reference facade functions and externals that do not exist yet (`.plan/reports/P2-corpus-frontier.md`), so the step reports skipped until the facade classes land. Planned-gate reservations are re-pointed (28--33 → 30--35) because live rows 28/29 consumed those numbers. |
 > | Change History | 1.92 (2026-09-28): T-P0-14 adds merge-gate 27, the corpus TSIR golden freshness gate (TSL-C1/TSL-S6): `fixtures/golden/tsir/` holds one canonical TSIR JSON per `fixtures/apps` module plus a manifest (per-declaration outcomes incl. documented refusals; advisory diagnostics excluded per review I4), and regeneration must be byte-identical. Planned-gate reservations are re-pointed (27--32 → 28--33) because live row 27 consumed the number 27 reservation. |
 > | Change History | 1.91 (2026-09-28): T-P0-20 adds merge-gate 26, the assumption-completeness lint (TSL-S4): an independent parser-only syntactic scan of every extracted fixture file (casts, `!`, `any`-typed declarations, `@ts-ignore`/`@ts-expect-error`, JSON.parse) that must find each occurrence as an `Assumption` in the TSIR; occurrences inside refused declarations are out of scope (refused code is never verified). Planned-gate reservations are re-pointed (26--31 → 27--32) because live row 26 consumed the number 26 reservation. |
 > | Change History | 1.90 (2026-09-27): T-P0-04 adds merge-gate 24, the front hygiene gate for `packages/front/src` (no positional child access, no text-based recognition, no idiom-name leakage; check-step 70-front-hygiene.mjs). Planned-gate reservations are re-pointed (25--30) because live row 24 consumed the number 24 reservation. |
@@ -59,6 +60,8 @@ _Previous: [Requirement Identifier Scheme](./requirement-id-scheme.md)_
 | 25 | `node scripts/check-determinism.mjs --tsir` | TSIR determinism: extraction and serialization run twice in separate processes, canonical output is byte-identical (T-P0-11; check-step 71-tsir-determinism.mjs) |
 | 26 | `node --experimental-strip-types scripts/check-assumptions.mjs` | Assumption-completeness lint (TSL-S4): 0 undeclared assumptions — a parser-only scan of every extracted module finds casts, non-null assertions, `any`-typed declarations, suppressing comments and JSON.parse calls, each covered by a TSIR `Assumption` at (file, line, kind); occurrences inside refused declarations are out of scope because refused code is never verified (T-P0-20; check-step 73-assumptions.mjs) |
 | 27 | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` | Corpus TSIR golden freshness (TSL-C1/TSL-S6): every `fixtures/apps` module has a canonical TSIR golden (or a documented refusal in the manifest), regeneration is byte-identical, and the strangler-fig parity ledger (`.plan/reports/P0-parity.md`) has no regression without a justification (T-P0-14; check-step 72-tsir-goldens.mjs) |
+| 28 | `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` | Corpus Lean generation freshness (TSL-S5/S6): the committed `lean/TsLeanCorpus/**` equals a fresh `translateProgram` translation of the TSIR goldens, byte-identical across processes (T-P2-09; check-step 74-corpus-lean.mjs) |
+| 29 | `~/.elan/bin/lake build TsLeanCorpus` | The generated corpus compiles against the TsLean facade — DEFERRED (check-step 75 reports skipped): the emitted modules reference facade functions and externals that do not exist yet; the frontier and its follow-up classes are recorded in `.plan/reports/P2-corpus-frontier.md` (T-P2-09; check-step 75-lake-corpus.mjs) |
 
 **Check-step extension point (CCR-EL-091).** `scripts/run-check.mjs` auto-discovers `scripts/check-steps/NN-<slug>.mjs`. Static modules (10--19) run before the fixed legacy chain; all other modules run afterward in numeric order. Each module exports `{ title, run() }`, is idempotent, writes no tracked files, and propagates failure to `pnpm check`. The runner prints the discovered module count on every invocation.
 
@@ -83,15 +86,15 @@ Toolchain gates (tsc, lint, proof gate, mutation) enter this chain as the packag
 
 | DoD n (reserved) | Gate | Protects | Trigger |
 | ---------------- | ---- | -------- | ------- |
-| 28 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
-| 29 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package — scheduled for the P7 cutover (T-M0-16 re-trigger) |
-| 30 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
-| 31 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
-| 32 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
+| 30 | `check-traceability.mjs` | ID scheme obligations 2/3/7 (REQ tags, URS double-ref, INV/ADR rows) | First BEH/INV entries authored (DP-1) |
+| 31 | `check-api-surface.mjs` | `spec/overview.md` names every export | First public package — scheduled for the P7 cutover (T-M0-16 re-trigger) |
+| 32 | `check-verdicts.mjs` | `report.json` status/gate equals scenario anchors (BDD-D6) | `effect-lean check` CLI exists (DP-1) |
+| 33 | `docs/` v1 (Getting Started, Supported Effect API, Unsupported Features, Troubleshooting) + `scripts/maintenance-dashboard.mjs` | DP-M14 documentation set; DP-M13 KPI-res-03 maintenance ledger (CCR-EL-047) | Land with the Phase-1 close |
+| 34 | `check-prd-anchors.mjs` | Every `PRD §n` citation resolves uniquely (post OP-3 reconciliation this should hold; the checker makes it hold permanently) | DP-1 |
 | — | `check-dod-table.mjs` | The DoD table equals the `check` script chain | **Implemented** — merge-gate 17 (T-M0-16, CCR-EL-114) |
-| 33 | `stryker run` per package | Mutation score ≥ 80 | Scheduled as T-P2-16 (first src packages landed: @ts-lean/tsir, @ts-lean/front, @ts-lean/drt) |
+| 35 | `stryker run` per package | Mutation score ≥ 80 | Scheduled as T-P2-16 (first src packages landed: @ts-lean/tsir, @ts-lean/front, @ts-lean/drt) |
 
-Reserved numbers were re-pointed by T-M0-16 (original reservations 8--13+, 17 predated the live merge-gate table, which consumed 8--17), by T-P0-20 (26--31 → 27--32, after live row 26 consumed the number 26 reservation) and by T-P0-14 (27--32 → 28--33, after live row 27 consumed the number 27 reservation). Reserved numbers stay unique and never collide with live rows; `check-dod-table` enforces that too.
+Reserved numbers were re-pointed by T-M0-16 (original reservations 8--13+, 17 predated the live merge-gate table, which consumed 8--17), by T-P0-20 (26--31 → 27--32, after live row 26 consumed the number 26 reservation) and by T-P0-14 (27--32 → 28--33), and by T-P2-09 (28--33 → 30--35, after live rows 28/29 consumed those numbers). Reserved numbers stay unique and never collide with live rows; `check-dod-table` enforces that too.
 
 ## Per-change checklist
 

@@ -1,0 +1,16 @@
+import TsLean
+import TsLean.Value
+
+open TsLean
+
+namespace TsLeanCorpus.Apps.PredicateTree
+-- generated from apps/predicate-tree.ts — do not edit
+end TsLeanCorpus.Apps.PredicateTree
+
+namespace TsLeanCorpus.Apps.PredicateTree
+-- generated from apps/predicate-tree.ts — do not edit
+end TsLeanCorpus.Apps.PredicateTree
+
+namespace TsLeanCorpus.Apps.PredicateTree
+-- extern signatures for apps/predicate-tree.ts (T-P2-07 regeneration)
+end TsLeanCorpus.Apps.PredicateTree

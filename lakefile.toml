@@ -11,3 +11,7 @@ srcDir = "lean"
 [[lean_lib]]
 name = "TsLean.Examples"
 srcDir = "lean"
+
+[[lean_lib]]
+name = "TsLeanCorpus"
+srcDir = "lean"

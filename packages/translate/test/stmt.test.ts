@@ -36,7 +36,7 @@ describe("statement emission", () => {
       stmt({ k: "let", id: "l:b", name: "b", type: NUM, mutable: true, init: expr({ k: "call", callee: "v:m#f", args: [] }) }),
     ])
     // Checked-arithmetic inits are monadic (←); pure inits get :=.
-    expect(out.some((l) => l.startsWith("a ← "))).toBe(true)
+    expect(out.some((l) => l.startsWith("let a ← "))).toBe(true)
     expect(out.some((l) => /b ← /.test(l))).toBe(true)
   })
 

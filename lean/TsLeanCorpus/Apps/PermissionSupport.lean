@@ -1,0 +1,16 @@
+import TsLean
+import TsLean.Value
+
+open TsLean
+
+namespace TsLeanCorpus.Apps.PermissionSupport
+-- generated from apps/permission-support.ts — do not edit
+end TsLeanCorpus.Apps.PermissionSupport
+
+namespace TsLeanCorpus.Apps.PermissionSupport
+-- generated from apps/permission-support.ts — do not edit
+end TsLeanCorpus.Apps.PermissionSupport
+
+namespace TsLeanCorpus.Apps.PermissionSupport
+-- extern signatures for apps/permission-support.ts (T-P2-07 regeneration)
+end TsLeanCorpus.Apps.PermissionSupport

@@ -1,0 +1,137 @@
+// Corpus Lean generation (T-P2-09, TSL-S5/S6, ADR-EL-013).
+//
+// Default mode: load the committed TSIR goldens (T-P0-14), translate each
+// covered app module through `translateProgram`, and write
+// `lean/TsLeanCorpus/<Module>.lean` (namespace-wrapped, deterministic, no
+// timestamps). The corpus covers every apps module with a golden.
+//
+// `--check`: regenerate in memory and byte-compare against the committed
+// corpus. Writes nothing; exit 0 identical, 1 otherwise.
+//
+// Lake-build status (check-step 75): DEFERRED — the emitted modules reference
+// facade functions and externals that do not exist yet (see
+// .plan/reports/P2-corpus-frontier.md and the task handoff). The generation
+// gate (--check) is the green contract this task lands.
+//
+// Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
+
+import { createHash } from "node:crypto"
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
+import { translateProgram } from "../packages/translate/src/emit.ts"
+
+const CORPUS_DIR = "lean/TsLeanCorpus"
+const GOLDEN_DIR = "fixtures/golden/tsir"
+const HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+const pascal = (segment) =>
+  segment
+    .split(/[-_.]/)
+    .map((w) => (w === "" ? "" : w[0].toUpperCase() + w.slice(1)))
+    .join("")
+
+function goldenModuleFiles() {
+  return readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json"))
+}
+
+/** Translate the golden modules (one Lean file per app module — lake maps a
+ * module name to exactly one file). */
+export function buildCorpus() {
+  const files = {}
+  const modules = []
+  for (const name of goldenModuleFiles()) {
+    const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+    const program = decodeTsirProgram({
+      schemaVersion: "tsir/0",
+      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+      dependencies: {},
+      modules: [rawModule],
+      diagnostics: [],
+      contentHash: HASH,
+    })
+    const modulePath = program.modules[0]?.path ?? ""
+    if (!modulePath.startsWith("apps/")) continue
+    const segments = modulePath
+      .replace(/\.ts$/, "")
+      .split("/")
+      .map(pascal)
+    const facadeImports = ["import TsLean", "import TsLean.Value", "", "open TsLean", ""].join("\n")
+    const merged = `${facadeImports}\n${translateProgram(program)
+      .map((file) => file.content)
+      .join("\n")}`
+    files[`${segments.join("/")}.lean`] = merged
+    modules.push(modulePath)
+  }
+  modules.sort()
+  const imports = modules
+    .map((m) => {
+      const p = m
+        .replace(/\.ts$/, "")
+        .split("/")
+        .map(pascal)
+        .join(".")
+      return `import TsLeanCorpus.${p}`
+    })
+  return { files: { "TsLeanCorpus.lean": `${imports.join("\n")}\n`, ...files }, modules }
+}
+
+async function main() {
+  const check = process.argv.includes("--check")
+  const { files } = buildCorpus()
+  if (!check) {
+    for (const [rel, content] of Object.entries(files)) {
+      const p = rel === "TsLeanCorpus.lean" ? resolve("lean", rel) : join(CORPUS_DIR, rel)
+      mkdirSync(p.slice(0, p.lastIndexOf("/")), { recursive: true })
+      writeFileSync(p, content, "utf8")
+    }
+    console.log(`gen-corpus-lean: wrote ${Object.keys(files).length} files under ${CORPUS_DIR}`)
+    return 0
+  }
+  const problems = []
+  for (const [rel, content] of Object.entries(files)) {
+    let committed
+    const committedPath = rel === "TsLeanCorpus.lean" ? resolve("lean", rel) : resolve(CORPUS_DIR, rel)
+    try {
+      committed = readFileSync(committedPath, "utf8")
+    } catch {
+      problems.push(`missing corpus file: ${rel === "TsLeanCorpus.lean" ? "lean/TsLeanCorpus.lean" : `${CORPUS_DIR}/${rel}`}`)
+      continue
+    }
+    if (committed !== content) {
+      problems.push(`stale corpus file: ${CORPUS_DIR}/${rel} (regenerate)`)
+    }
+  }
+  const committedNames = readdirSync(resolve(CORPUS_DIR)).flatMap((entry) => {
+    const p = resolve(CORPUS_DIR, entry)
+    try {
+      return readdirSync(p).map((f) => `${entry}/${f}`)
+    } catch {
+      return entry === "TsLeanCorpus.lean" ? [] : [entry]
+    }
+  })
+  if (existsRoot()) committedNames.push("TsLeanCorpus.lean")
+  for (const rel of committedNames) {
+    if (!Object.hasOwn(files, rel)) problems.push(`orphan corpus file: ${CORPUS_DIR}/${rel}`)
+  }
+  if (problems.length > 0) {
+    console.error(`gen-corpus-lean --check: ${problems.length} problem(s):`)
+    for (const p of problems) console.error(`  ${p}`)
+    return 1
+  }
+  console.log(`gen-corpus-lean --check: ${Object.keys(files).length} corpus files byte-identical`)
+  return 0
+}
+
+function existsRoot() {
+  try {
+    readFileSync(resolve("lean/TsLeanCorpus.lean"), "utf8")
+    return true
+  } catch {
+    return false
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].split("/").pop() ?? "")) {
+  process.exit(await main())
+}

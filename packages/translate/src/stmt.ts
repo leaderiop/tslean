@@ -60,7 +60,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       if (stmt.init === null) return [`${name} := TsLean.Value.undef`]
       const e = emitExpr(stmt.init, ctx)
       const bind = isMonadic(stmt.init) ? "←" : ":="
-      return [...e.bindings, `${name} ${bind} ${renderDoc(e.doc)}`]
+      return [...e.bindings, `let ${name} ${bind} ${renderDoc(e.doc)}`]
     }
     case "assign": {
       const e = emitExpr(stmt.value, ctx)
