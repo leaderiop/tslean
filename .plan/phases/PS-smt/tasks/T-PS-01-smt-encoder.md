@@ -3,7 +3,7 @@ id: T-PS-01
 title: "Z3 dependency and the TSIR → SMT encoder (pure, bounded subset)"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-27T19:03Z
 size: L
