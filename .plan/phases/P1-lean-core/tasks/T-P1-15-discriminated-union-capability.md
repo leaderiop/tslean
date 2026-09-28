@@ -3,7 +3,7 @@ id: T-P1-15
 title: "Recursive and Schema-derived discriminated unions map to TSIR"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T08:30:00Z
 size: L
