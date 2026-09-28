@@ -3,7 +3,7 @@ id: T-PS-04
 title: "Counterexample reification and replay on real TS"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T08:18:52Z
 size: M
