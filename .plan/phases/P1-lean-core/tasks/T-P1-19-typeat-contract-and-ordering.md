@@ -3,7 +3,7 @@ id: T-P1-19
 title: "typeAt diagnostic contract, collect-before-lower ordering, and the union-annotation landing"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T13:05:00Z
 size: L
