@@ -1,5 +1,5 @@
 {
-  "contentHash": "0b1364497f26dbca322aed53c844c02bccfca139d443b0d3752260e462a277f5",
+  "contentHash": "2c36743af884cb78c4a80702da750756cc286388bb3623dfa4899f902018bf39",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -543,6 +543,53 @@
                 "args": [],
                 "ext": "x:external",
                 "k": "extCall",
+                "span": {
+                  "column": 1,
+                  "end": 1,
+                  "file": "src/sample.ts",
+                  "line": 1,
+                  "start": 0
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              "k": "expr"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:f",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "ext": "x:es/ReadonlyArray#prototype.find",
+                "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:x",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
                 "span": {
                   "column": 1,
                   "end": 1,
@@ -1192,9 +1239,24 @@
               "binding": "l:item",
               "body": [],
               "iterable": {
-                "items": [
+                "base": {
+                  "k": "var",
+                  "ref": "l:obj",
+                  "span": {
+                    "column": 1,
+                    "end": 1,
+                    "file": "src/sample.ts",
+                    "line": 1,
+                    "start": 0
+                  },
+                  "type": {
+                    "decl": "t:src/sample.ts#Rec",
+                    "k": "ref"
+                  }
+                },
+                "fields": [
                   {
-                    "k": "item",
+                    "name": "value",
                     "value": {
                       "k": "lit",
                       "span": {
@@ -1207,32 +1269,11 @@
                       "type": {
                         "k": "num"
                       },
-                      "value": 1
-                    }
-                  },
-                  {
-                    "k": "spread",
-                    "value": {
-                      "items": [],
-                      "k": "array",
-                      "span": {
-                        "column": 1,
-                        "end": 1,
-                        "file": "src/sample.ts",
-                        "line": 1,
-                        "start": 0
-                      },
-                      "type": {
-                        "elem": {
-                          "k": "num"
-                        },
-                        "k": "array",
-                        "readonly": true
-                      }
+                      "value": 2
                     }
                   }
                 ],
-                "k": "array",
+                "k": "spreadUpdate",
                 "span": {
                   "column": 1,
                   "end": 1,
@@ -1241,11 +1282,8 @@
                   "start": 0
                 },
                 "type": {
-                  "elem": {
-                    "k": "num"
-                  },
-                  "k": "array",
-                  "readonly": true
+                  "decl": "t:src/sample.ts#Rec",
+                  "k": "ref"
                 }
               },
               "k": "forOf",

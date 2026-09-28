@@ -469,7 +469,7 @@
     {
       "decl": "v:apps/schema-alias-widening.ts#segmentBrand",
       "codes": [
-        "TSL-E107"
+        "TSL-E208"
       ]
     },
     {
@@ -487,7 +487,7 @@
     {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
-        "TSL-E107"
+        "TSL-E208"
       ]
     },
     {
@@ -2171,13 +2171,23 @@
       }
     },
     {
-      "code": "TSL-E107",
+      "code": "TSL-E208",
       "span": {
         "file": "apps/schema-alias-widening.ts",
-        "start": 1980,
-        "end": 2070,
+        "start": 2034,
+        "end": 2044,
         "line": 36,
-        "column": 22
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2034,
+        "end": 2044,
+        "line": 36,
+        "column": 76
       }
     },
     {
@@ -2201,13 +2211,23 @@
       }
     },
     {
-      "code": "TSL-E107",
+      "code": "TSL-E208",
       "span": {
         "file": "apps/schema-alias-widening.ts",
-        "start": 1980,
-        "end": 2070,
+        "start": 2034,
+        "end": 2044,
         "line": 36,
-        "column": 22
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2034,
+        "end": 2044,
+        "line": 36,
+        "column": 76
       }
     },
     {
@@ -2231,13 +2251,23 @@
       }
     },
     {
-      "code": "TSL-E107",
+      "code": "TSL-E208",
       "span": {
         "file": "apps/schema-struct-widening.ts",
-        "start": 1527,
-        "end": 1617,
+        "start": 1581,
+        "end": 1591,
         "line": 32,
-        "column": 22
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1581,
+        "end": 1591,
+        "line": 32,
+        "column": 76
       }
     },
     {
@@ -2261,13 +2291,23 @@
       }
     },
     {
-      "code": "TSL-E107",
+      "code": "TSL-E208",
       "span": {
         "file": "apps/schema-struct-widening.ts",
-        "start": 1527,
-        "end": 1617,
+        "start": 1581,
+        "end": 1591,
         "line": 32,
-        "column": 22
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1581,
+        "end": 1591,
+        "line": 32,
+        "column": 76
       }
     },
     {

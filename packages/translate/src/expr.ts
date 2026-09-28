@@ -357,10 +357,14 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
     }
     case "extCall": {
-      const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type)
+      // The receiver of a member call is the external's first argument and is
+      // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
+      const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
+      const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), [`${EXTERNAL_NAMESPACE}.${sig.name}`, ...argDocs.map(arg)].join(" "), ctx)
-      return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
+      const applied = [`${EXTERNAL_NAMESPACE}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
+      return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "object": {
       const emissions = expr.fields.map((f) => ({ name: f.name, type: f.value.type, emitted: emitExpr(f.value, ctx) }))
@@ -403,7 +407,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         bindings.push(...e.bindings)
         if (item.k === "spread") {
           if (run.length > 0) flush()
-          segments.push(arg(e.doc))
+          // `[...set]` iterates the set's values in insertion order: the
+          // spread contributes a `List` of the set's elements, not the set.
+          const spread = item.value.type.k === "set" ? setValues(arg(e.doc), item.value.type.elem) : arg(e.doc)
+          segments.push(spread)
         } else {
           run.push(render(e.doc))
         }
@@ -493,6 +500,13 @@ function fieldValue(doc: LeanDoc, type: TsirType, optional: boolean): string {
 
 function isUndefinedConst(expr: TsirExpr): boolean {
   return expr.k === "libConst" && expr.model === "lib:es/undefined#value"
+}
+
+/** The elements of a `JsSet` as a `List` of the element type: `JsSet.values`
+ * yields `JsKey`s, and a set of `T` only ever holds the key constructor
+ * `setKey(T)` builds, so the other constructors cannot occur. */
+function setValues(set: string, elem: TsirType): string {
+  return `(List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
 }
 
 function setKey(elem: TsirType): string {

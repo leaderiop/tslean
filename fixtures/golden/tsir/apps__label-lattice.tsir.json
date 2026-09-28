@@ -754,6 +754,24 @@
                     ],
                     "ext": "x:es/ReadonlyArray#prototype.find",
                     "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:outer",
+                      "span": {
+                        "column": 37,
+                        "end": 1121,
+                        "file": "apps/label-lattice.ts",
+                        "line": 25,
+                        "start": 1116
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
                     "span": {
                       "column": 37,
                       "end": 1142,
@@ -832,6 +850,24 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:inner",
+              "span": {
+                "column": 19,
+                "end": 1103,
+                "file": "apps/label-lattice.ts",
+                "line": 25,
+                "start": 1098
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 19,
               "end": 1157,
@@ -1213,6 +1249,40 @@
                     ],
                     "ext": "x:es/ReadonlyArray#prototype.find",
                     "k": "extCall",
+                    "receiver": {
+                      "k": "field",
+                      "name": "compartments",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 46,
+                          "end": 2425,
+                          "file": "apps/label-lattice.ts",
+                          "line": 58,
+                          "start": 2424
+                        },
+                        "type": {
+                          "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 46,
+                        "end": 2438,
+                        "file": "apps/label-lattice.ts",
+                        "line": 58,
+                        "start": 2424
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
                     "span": {
                       "column": 46,
                       "end": 2459,
@@ -1291,6 +1361,40 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.filter",
             "k": "extCall",
+            "receiver": {
+              "k": "field",
+              "name": "compartments",
+              "obj": {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 17,
+                  "end": 2396,
+                  "file": "apps/label-lattice.ts",
+                  "line": 58,
+                  "start": 2395
+                },
+                "type": {
+                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 17,
+                "end": 2409,
+                "file": "apps/label-lattice.ts",
+                "line": 58,
+                "start": 2395
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 17,
               "end": 2474,
@@ -1979,6 +2083,40 @@
                           ],
                           "ext": "x:es/ReadonlyArray#prototype.find",
                           "k": "extCall",
+                          "receiver": {
+                            "k": "field",
+                            "name": "compartments",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:b",
+                              "span": {
+                                "column": 62,
+                                "end": 2927,
+                                "file": "apps/label-lattice.ts",
+                                "line": 69,
+                                "start": 2926
+                              },
+                              "type": {
+                                "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 62,
+                              "end": 2940,
+                              "file": "apps/label-lattice.ts",
+                              "line": 69,
+                              "start": 2926
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
                           "span": {
                             "column": 62,
                             "end": 2961,
@@ -2057,6 +2195,40 @@
                   ],
                   "ext": "x:es/ReadonlyArray#prototype.filter",
                   "k": "extCall",
+                  "receiver": {
+                    "k": "field",
+                    "name": "compartments",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 33,
+                        "end": 2898,
+                        "file": "apps/label-lattice.ts",
+                        "line": 69,
+                        "start": 2897
+                      },
+                      "type": {
+                        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 33,
+                      "end": 2911,
+                      "file": "apps/label-lattice.ts",
+                      "line": 69,
+                      "start": 2897
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
                   "span": {
                     "column": 33,
                     "end": 2976,

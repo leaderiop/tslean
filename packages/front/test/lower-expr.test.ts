@@ -317,6 +317,25 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("keeps the receiver of a member-call extCall; static members have none (T-P0-23)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const find = asExpr(lowerByName("findFirst")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(find.k).toBe("extCall")
+      expect(find.ext).toBe("x:es/ReadonlyArray#prototype.find")
+      expect(find.receiver).toMatchObject({ k: "var", ref: "l:xs" })
+      expect(find.args).toHaveLength(1)
+      expect(find.args[0]).toMatchObject({ k: "var", ref: "l:f" })
+
+      const chained = asExpr(lowerByName("chainedFind")) as unknown as { k: string; receiver?: { k: string; ext: string; receiver?: TsirExpr } }
+      expect(chained.receiver).toMatchObject({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice", receiver: { k: "var", ref: "l:xs" } })
+
+      const isFinite = asExpr(lowerByName("staticIsFinite")) as unknown as { k: string; ext: string; receiver?: TsirExpr }
+      expect(isFinite.k).toBe("extCall")
+      expect(isFinite.ext).toBe("x:es/NumberConstructor#isFinite")
+      expect("receiver" in isFinite).toBe(false)
+    })
+  })
+
   it("lowers element access, field access and optional chains", async () => {
     await exprFixture(({ lowerByName }) => {
       expect(asExpr(lowerByName("elemAccess"))).toMatchObject({ k: "index" })

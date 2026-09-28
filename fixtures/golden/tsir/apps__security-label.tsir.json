@@ -771,6 +771,23 @@
                   ],
                   "ext": "x:es/Set#prototype.has",
                   "k": "extCall",
+                  "receiver": {
+                    "k": "var",
+                    "ref": "l:have",
+                    "span": {
+                      "column": 32,
+                      "end": 1623,
+                      "file": "apps/security-label.ts",
+                      "line": 36,
+                      "start": 1619
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "set"
+                    }
+                  },
                   "span": {
                     "column": 32,
                     "end": 1630,
@@ -818,6 +835,24 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.every",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:narrower",
+              "span": {
+                "column": 10,
+                "end": 1605,
+                "file": "apps/security-label.ts",
+                "line": 36,
+                "start": 1597
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 10,
               "end": 1631,

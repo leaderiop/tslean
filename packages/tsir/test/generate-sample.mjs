@@ -28,6 +28,7 @@ const expressionSamples = [
   expr("call", { callee: "v:src/sample.ts#sample", args: [lit(1)] }),
   expr("libCall", { model: "lib:es/Math#floor", receiver: null, args: [lit(1)] }),
   expr("extCall", { ext: "x:external", args: [] }),
+  expr("extCall", { ext: "x:es/ReadonlyArray#prototype.find", receiver: variable(), args: [variable("l:f")] }),
   expr("num", { op: "add", args: [lit(1), lit(2)] }), expr("strConcat", { parts: [lit("a"), lit("b")] }, str),
   expr("eq", { strict: true, negate: false, l: lit("a"), r: lit("b") }, bool),
   expr("logic", { op: "and", l: lit(true), r: lit(false) }, bool), expr("not", { arg: lit(true) }, bool),

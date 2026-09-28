@@ -14,6 +14,7 @@
 | + T-P2-09-F2 (externals), facade before T-P2-09-F1 (implementer's measurement) | 29 | 76 | the rest was waiting on T-P2-09-F1 (facade functions) and the front-end |
 | **+ T-P2-09-F1 merged on `main` (reviewer's measurement, rebased branch, `eec76a2` + F3 + F2)** | **41** | 12 | 6 modules left, all with a front-end / record-identity cause (below) |
 | **+ T-P0-24 (front-end: shorthand, `{}`/`[]` typing, callee scoping) and the `Option.bind` argument order (implementer's measurement, branch `tsl/T-P0-24-shorthand-props`)** | **47** | 0 | `lake build TsLeanCorpus` (root) also builds; `check-lean-axioms TsLeanCorpus`: 49 files, 1622 declarations, clean. Two functions (`hasRelationship`, `hasSignature`) are now refused (two spreads) and absent, see below; green is still a type-check result |
+| **+ T-P0-23 (receivers of member-call extCalls kept; `[...set]` emitted as the element list) (implementer's measurement, branch `tsl/T-P0-23-extcall-receiver`, based on the T-P0-24 branch)** | **47** | 0 | keeping the receivers exposed one new error (`visible-fields`: `[...new Set(..)].sort()` passed the set where a list was expected), fixed in the translator; root `lake build TsLeanCorpus` builds, `check-lean-axioms TsLeanCorpus`: 49 files, 1624 declarations, clean |
 
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
@@ -51,14 +52,14 @@ then flip `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real `lake b
 - **Object literals with two spreads are refused, not translated** (T-P0-24): `hasRelationship` and `hasSignature` (`policy-relationship-signature.ts`)
   spread two records. The front-end used to keep only the last spread (a silent drop of the first); it now refuses with TSL-E214, so the two
   functions are absent from the golden and the module is green without them. Needs a multi-source `spreadUpdate` (proposed T-P0-25).
-- **The front-end drops the receiver of every member-call `extCall`** (`xs.find(f)` is `find(f)`): 38 receiver-less
-  extCalls in the corpus (19 distinct signatures). The corpus externals are therefore receiver-less
-  (`ext_es_ReadonlyArray_prototype_find_<hash> (p0 : α0 → …)`).
-  **A module that is green only because of such an external is NOT source-faithful: the Lean function calls an
-  opaque constant that cannot mean the searched collection, so it is a type-checking result and must never be
-  counted as translated or proved.** Green means "the emitter output is well-typed", nothing more, for every
-  module that contains an `ext_*` call (`grep -l External.ext_ lean/TsLeanCorpus/Apps/*.lean`).
-  Owner: **T-P0-23** (front-end; the ownership passes already document it as a "known v0 frontier").
+- **The receiver of a member-call `extCall` is now kept** (T-P0-23, CCR-EL-141): of the 38 `extCall`s in the corpus, 33 are member calls and carry
+  `receiver` (`xs.find(f)` emits `ext_es_ReadonlyArray_prototype_find_<hash> xs f`, the receiver type is the first parameter, `p0`, of the
+  signature-keyed external); the other 5 are static (`Number.isFinite(x)` and its siblings) and correctly have none. What is still NOT source-faithful:
+  every `ext_*` constant is an **opaque, uninterpreted** declaration (`opaque`, no body, no spec), so the Lean function now applies the external
+  to the right collection but nothing says `ext_…find` searches it. A module that contains an `ext_*` call (11 of the 47,
+  `grep -l External.ext_ lean/TsLeanCorpus/Apps/*.lean`) is well-typed and structurally right about WHAT is passed, and that is all: it must not be
+  counted as translated or proved until the operation has a facade function or a spec (T-P5 adapters). Receiver-mutating calls (`push`, `set`)
+  are not yet modelled as mutation of the receiver's root (the ownership passes attribute them to the receiver in the live-iteration check only).
 - **The front-end effect summary is intraprocedural**: a caller of a throwing function can have `throws: null`. The emitter closes
   the summary over the call graph (`throwingFunctions`), otherwise the two `JsResult` error types do not unify.
 - **Narrowing is not modelled by Lean's `Option`**: a local declared `T | undefined` and used at `T` after an `=== undefined` guard is unwrapped

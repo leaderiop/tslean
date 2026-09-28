@@ -28,8 +28,8 @@ def covers (wider : (List TsLean.JsString)) (narrower : (List TsLean.JsString)) 
     if eq_1 then
       return true
     let «have» := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str wider))
-    let es_ReadonlyArray_prototype_every_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_4575cf81 (fun (c : TsLean.JsString) => do
-        let es_Set_prototype_has_2 ← TsLeanCorpus.External.ext_es_Set_prototype_has_0017f8f4 c
+    let es_ReadonlyArray_prototype_every_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_2e32d59c narrower (fun (c : TsLean.JsString) => do
+        let es_Set_prototype_has_2 ← TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 «have» c
         pure es_Set_prototype_has_2)
     return es_ReadonlyArray_prototype_every_3
 def compareLabels (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Enum_EnumDominatedByDominatesEqualIncomparable :=

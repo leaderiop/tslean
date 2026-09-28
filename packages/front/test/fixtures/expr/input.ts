@@ -93,3 +93,8 @@ export const mixedLocal = (): number => {
   const out: Array<string | number> = []
   return out.length
 }
+
+// T-P0-23: member calls keep their receiver.
+export const findFirst = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.find(f)
+export const staticIsFinite = (x: number) => Number.isFinite(x)
+export const chainedFind = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.slice(1).find(f)

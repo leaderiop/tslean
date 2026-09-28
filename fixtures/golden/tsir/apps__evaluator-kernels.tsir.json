@@ -417,6 +417,24 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:applies",
+              "span": {
+                "column": 17,
+                "end": 2615,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 70,
+                "start": 2608
+              },
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 17,
               "end": 2640,
@@ -662,6 +680,24 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:applies",
+              "span": {
+                "column": 17,
+                "end": 2800,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 78,
+                "start": 2793
+              },
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 17,
               "end": 2824,

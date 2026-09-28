@@ -9,7 +9,7 @@ import type {
   TsirType,
   TypeId,
 } from "@ts-lean/tsir"
-import { SyntaxKind, TypeFlags } from "../tsapi.ts"
+import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
@@ -352,7 +352,15 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         origin.k === "package"
           ? `${origin.pkg}/${origin.module}#${origin.export}`
           : origin.name
-      return { k: "extCall", ext: `x:${name}` as ExternalId, args, type, span: ctxSpan(ctx, node) }
+      // A member call keeps the value it is called on (`xs.find(f)` must not
+      // become `find(f)`): the searched collection is part of the meaning.
+      const receiverNode = extCallReceiverNode(ctx, callee, origin)
+      if (receiverNode === undefined) {
+        return { k: "extCall", ext: `x:${name}` as ExternalId, args, type, span: ctxSpan(ctx, node) }
+      }
+      const receiver = lowerExpr(ctx, receiverNode)
+      if (isDiagnostic(receiver)) return receiver
+      return { k: "extCall", ext: `x:${name}` as ExternalId, receiver, args, type, span: ctxSpan(ctx, node) }
     }
   }
 
@@ -467,6 +475,27 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E215", node, "assignment desugars at statement level")
   }
   return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
+}
+
+/** The expression a member call to an external declaration is called on, or
+ * `undefined` when the callee has no receiver. A library instance member
+ * (`es/ReadonlyArray#prototype.find`) always has one; a static library
+ * member (`Number.isFinite`) never does; a package member has one unless its
+ * object is a namespace, module, class, enum or function (`Effect.succeed`,
+ * `Schema.Struct`), which is a qualifier and not a value. */
+function extCallReceiverNode(
+  ctx: LowerContext,
+  callee: Node,
+  origin: { readonly k: string; readonly name?: string },
+): Node | undefined {
+  if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined
+  const target = (callee as unknown as { expression: Node }).expression
+  if (origin.k === "lib") return origin.name?.includes("#prototype.") === true ? target : undefined
+  const symbol = ctx.checker.getSymbolAtLocation(target)
+  const QUALIFIER =
+    SymbolFlags.Alias | SymbolFlags.Namespace | SymbolFlags.Module | SymbolFlags.Class | SymbolFlags.Enum | SymbolFlags.Function
+  if (symbol !== undefined && (symbol.flags & QUALIFIER) !== 0) return undefined
+  return target
 }
 
 /** `typeof x === "number"` and `x._tag === "…"` become typeTest nodes;

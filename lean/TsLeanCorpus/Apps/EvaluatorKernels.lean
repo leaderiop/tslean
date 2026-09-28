@@ -26,7 +26,7 @@ def historyUnknown : Enum_EnumActedNotActedUnknown := (TsLean.JsString.ofUtf16 "
 def ERROR_CODES : (List Record_RecordCodeTag) := (TsLean.List.ofArray [({ tag := (TsLean.JsString.ofUtf16 "AuthorizationDenied"), code := (TsLean.JsNum.int 1001) } : Record_RecordCodeTag), ({ tag := (TsLean.JsString.ofUtf16 "AttributeStoreOutage"), code := (TsLean.JsNum.int 1002) } : Record_RecordCodeTag), ({ tag := (TsLean.JsString.ofUtf16 "HistoryUnknown"), code := (TsLean.JsNum.int 1003) } : Record_RecordCodeTag), ({ tag := (TsLean.JsString.ofUtf16 "ObligationUndischarged"), code := (TsLean.JsNum.int 1004) } : Record_RecordCodeTag)])
 def allOf (applies : (List Bool)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a7f32b8b (fun (a : Bool) => do
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_f8f2d354 applies (fun (a : Bool) => do
         pure (a == false))
     let first := es_ReadonlyArray_prototype_find_1
     if (first).isNone then
@@ -34,7 +34,7 @@ def allOf (applies : (List Bool)) : TsLean.JsResult TsLean.TslValue Bool :=
     return false
 def anyOf (applies : (List Bool)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_ReadonlyArray_prototype_find_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a7f32b8b (fun (a : Bool) => do
+    let es_ReadonlyArray_prototype_find_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_f8f2d354 applies (fun (a : Bool) => do
         pure (a == true))
     let first := es_ReadonlyArray_prototype_find_2
     if (first).isNone then

@@ -57,12 +57,23 @@ describe("local mutation analysis (T-P3-02)", () => {
   })
 
   it("refuses the push-form live-iteration case with TSL-E306", async () => {
-    // The task pitfall: `arr.push(x)` inside `for (const y of arr)`. The v0
-    // lowering drops member-call receivers, so the push cannot be proven
-    // not to hit the iterated array — refused per spec 007 §12.
+    // The task pitfall: `arr.push(x)` inside `for (const y of arr)`. The
+    // extCall carries its receiver (T-P0-23): the push's root is the
+    // iterated array, so the loop is refused per spec 007 §7.
     const { program, analysis } = await analyzed()
     const push = fnResult(program, analysis, "pushInForOf")
     expect(push.violations.map((v) => v.code)).toEqual(["TSL-E306"])
+  })
+
+  it("attributes a receiver-mutating call to its receiver's root (T-P0-23)", async () => {
+    const { program, analysis } = await analyzed()
+    // Pushing into ANOTHER local while iterating `a` is not a live-iteration mutation.
+    const other = fnResult(program, analysis, "pushOtherInForOf")
+    expect(other.violations).toEqual([])
+    expect(other.ownership?.ownedLocals.length).toBeGreaterThan(0)
+    // A receiver with no local root cannot be attributed: the conservative refusal stays.
+    const unattributable = fnResult(program, analysis, "pushCallResultInForOf")
+    expect(unattributable.violations.map((v) => v.code)).toEqual(["TSL-E306"])
   })
 
   it("refuses mutation after a non-move escape with TSL-E300", async () => {

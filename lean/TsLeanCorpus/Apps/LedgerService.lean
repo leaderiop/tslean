@@ -34,12 +34,12 @@ namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
 def applyCredit (accounts : (List Record_RecordAccountBalance)) (account : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue (List Record_RecordAccountBalance) :=
   do
-    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (a : Record_RecordAccountBalance) => do
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 accounts (fun (a : Record_RecordAccountBalance) => do
         pure (a.account == account))
     let hit := es_ReadonlyArray_prototype_find_1
     if (hit).isNone then
       return (accounts ++ (TsLean.List.ofArray [({ account := account, balance := amount } : Record_RecordAccountBalance)]))
-    let es_ReadonlyArray_prototype_map_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_cbdc28fc (fun (a : Record_RecordAccountBalance) => do
+    let es_ReadonlyArray_prototype_map_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_9d2cbee3 accounts (fun (a : Record_RecordAccountBalance) => do
         let cond_3 ← if (a.account == account) then do
             let add_2 ← TsLean.JsNum.add a.balance amount
             pure ({ account := a.account, balance := add_2 } : Record_RecordAccountBalance)
@@ -49,7 +49,7 @@ def applyCredit (accounts : (List Record_RecordAccountBalance)) (account : TsLea
     return es_ReadonlyArray_prototype_map_4
 def lookupBalance (accounts : (List Record_RecordAccountBalance)) (account : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsNum) :=
   do
-    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (a : Record_RecordAccountBalance) => do
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 accounts (fun (a : Record_RecordAccountBalance) => do
         pure (a.account == account))
     let hit := es_ReadonlyArray_prototype_find_5
     if (hit).isNone then

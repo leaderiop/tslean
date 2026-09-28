@@ -130,6 +130,24 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.map",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:roles",
+              "span": {
+                "column": 3,
+                "end": 2654,
+                "file": "apps/combining-algorithms.ts",
+                "line": 79,
+                "start": 2649
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 3,
               "end": 2688,
@@ -345,6 +363,25 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:rules",
+              "span": {
+                "column": 18,
+                "end": 1908,
+                "file": "apps/combining-algorithms.ts",
+                "line": 52,
+                "start": 1903
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 18,
               "end": 1954,
@@ -516,6 +553,25 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:rules",
+              "span": {
+                "column": 21,
+                "end": 2032,
+                "file": "apps/combining-algorithms.ts",
+                "line": 56,
+                "start": 2027
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 21,
               "end": 2055,
@@ -754,6 +810,25 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "var",
+              "ref": "l:rules",
+              "span": {
+                "column": 15,
+                "end": 1597,
+                "file": "apps/combining-algorithms.ts",
+                "line": 40,
+                "start": 1592
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 15,
               "end": 1620,

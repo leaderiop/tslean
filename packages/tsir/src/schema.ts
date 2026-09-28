@@ -125,7 +125,7 @@ export type TsirExpr =
   | ({ readonly k: "index"; readonly arr: TsirExpr; readonly index: TsirExpr } & ExprMeta)
   | ({ readonly k: "call"; readonly callee: DeclId | LocalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "libCall"; readonly model: LibModelId; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
-  | ({ readonly k: "extCall"; readonly ext: ExternalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "extCall"; readonly ext: ExternalId; readonly receiver?: TsirExpr; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "num"; readonly op: NumOp; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "strConcat"; readonly parts: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "eq"; readonly strict: true; readonly negate: boolean; readonly l: TsirExpr; readonly r: TsirExpr } & ExprMeta)
@@ -154,7 +154,7 @@ export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("index"), arr: TsirExpr, index: TsirExpr, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, receiver: Schema.optionalKey(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("eq"), strict: Schema.Literal(true), negate: Schema.Boolean, l: TsirExpr, r: TsirExpr, ...ExprMetaFields }),

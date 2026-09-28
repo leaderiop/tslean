@@ -22,8 +22,8 @@ namespace TsLeanCorpus.Apps.LabelLattice
 -- generated from apps/label-lattice.ts — do not edit
 def covers (outer : (List TsLean.JsString)) (inner : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_ReadonlyArray_prototype_find_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_bc270ddc (fun (c : TsLean.JsString) => do
-        let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_bc270ddc (fun (o : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_find_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a4151eb7 inner (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a4151eb7 outer (fun (o : TsLean.JsString) => do
             pure (o == c))
         pure ((es_ReadonlyArray_prototype_find_1).isNone))
     let missing := es_ReadonlyArray_prototype_find_2
@@ -55,8 +55,8 @@ def joinLabel (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartment
   do
     let ge_9 ← TsLean.JsNum.ge a.level b.level
     let level := (if ge_9 then a.level else b.level)
-    let es_ReadonlyArray_prototype_filter_11 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_efbd011d (fun (c : TsLean.JsString) => do
-        let es_ReadonlyArray_prototype_find_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_bc270ddc (fun (o : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_filter_11 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a b.compartments (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a4151eb7 a.compartments (fun (o : TsLean.JsString) => do
             pure (o == c))
         pure ((es_ReadonlyArray_prototype_find_10).isNone))
     let extra := es_ReadonlyArray_prototype_filter_11
@@ -74,8 +74,8 @@ def meetLabel {ε : Type} (a : Record_RecordCompartmentsLevel) (b : Record_Recor
   do
     let ge_15 ← TsLean.JsNum.ge a.level b.level
     let level := (if ge_15 then b.level else a.level)
-    let es_ReadonlyArray_prototype_filter_17 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_efbd011d (fun (c : TsLean.JsString) => do
-        let es_ReadonlyArray_prototype_find_16 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_bc270ddc (fun (o : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_filter_17 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a a.compartments (fun (c : TsLean.JsString) => do
+        let es_ReadonlyArray_prototype_find_16 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_a4151eb7 b.compartments (fun (o : TsLean.JsString) => do
             pure (o == c))
         pure (!(es_ReadonlyArray_prototype_find_16).isNone))
     return ({ level := level, compartments := es_ReadonlyArray_prototype_filter_17 } : Record_RecordCompartmentsLevel)

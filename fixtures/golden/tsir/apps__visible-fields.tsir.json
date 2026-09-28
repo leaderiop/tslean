@@ -167,6 +167,109 @@
             "args": [],
             "ext": "x:es/Array#prototype.sort",
             "k": "extCall",
+            "receiver": {
+              "items": [
+                {
+                  "k": "spread",
+                  "value": {
+                    "args": [
+                      {
+                        "items": [
+                          {
+                            "k": "spread",
+                            "value": {
+                              "k": "var",
+                              "ref": "l:a",
+                              "span": {
+                                "column": 26,
+                                "end": 1093,
+                                "file": "apps/visible-fields.ts",
+                                "line": 21,
+                                "start": 1092
+                              },
+                              "type": {
+                                "elem": {
+                                  "k": "str"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            }
+                          },
+                          {
+                            "k": "spread",
+                            "value": {
+                              "k": "var",
+                              "ref": "l:b",
+                              "span": {
+                                "column": 32,
+                                "end": 1099,
+                                "file": "apps/visible-fields.ts",
+                                "line": 21,
+                                "start": 1098
+                              },
+                              "type": {
+                                "elem": {
+                                  "k": "str"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            }
+                          }
+                        ],
+                        "k": "array",
+                        "span": {
+                          "column": 22,
+                          "end": 1100,
+                          "file": "apps/visible-fields.ts",
+                          "line": 21,
+                          "start": 1088
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      }
+                    ],
+                    "k": "libCall",
+                    "model": "lib:es/Set#constructor",
+                    "receiver": null,
+                    "span": {
+                      "column": 14,
+                      "end": 1101,
+                      "file": "apps/visible-fields.ts",
+                      "line": 21,
+                      "start": 1080
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "set"
+                    }
+                  }
+                }
+              ],
+              "k": "array",
+              "span": {
+                "column": 10,
+                "end": 1102,
+                "file": "apps/visible-fields.ts",
+                "line": 21,
+                "start": 1076
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
             "span": {
               "column": 10,
               "end": 1109,

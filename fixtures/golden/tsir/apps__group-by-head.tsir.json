@@ -270,6 +270,24 @@
                 ],
                 "ext": "x:es/ReadonlyArray#prototype.slice",
                 "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:tail",
+                  "span": {
+                    "column": 18,
+                    "end": 2090,
+                    "file": "apps/group-by-head.ts",
+                    "line": 38,
+                    "start": 2086
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
                 "span": {
                   "column": 18,
                   "end": 2099,
@@ -317,6 +335,34 @@
                 ],
                 "ext": "x:es/Map#prototype.get",
                 "k": "extCall",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:groups",
+                  "span": {
+                    "column": 22,
+                    "end": 2128,
+                    "file": "apps/group-by-head.ts",
+                    "line": 39,
+                    "start": 2122
+                  },
+                  "type": {
+                    "k": "map",
+                    "key": {
+                      "k": "str"
+                    },
+                    "value": {
+                      "elem": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  }
+                },
                 "span": {
                   "column": 22,
                   "end": 2138,
@@ -440,6 +486,28 @@
                     ],
                     "ext": "x:es/Array#prototype.push",
                     "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:existing",
+                      "span": {
+                        "column": 10,
+                        "end": 2215,
+                        "file": "apps/group-by-head.ts",
+                        "line": 41,
+                        "start": 2207
+                      },
+                      "type": {
+                        "elem": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    },
                     "span": {
                       "column": 10,
                       "end": 2226,
@@ -520,6 +588,34 @@
                     ],
                     "ext": "x:es/Map#prototype.set",
                     "k": "extCall",
+                    "receiver": {
+                      "k": "var",
+                      "ref": "l:groups",
+                      "span": {
+                        "column": 33,
+                        "end": 2178,
+                        "file": "apps/group-by-head.ts",
+                        "line": 40,
+                        "start": 2172
+                      },
+                      "type": {
+                        "k": "map",
+                        "key": {
+                          "k": "str"
+                        },
+                        "value": {
+                          "elem": {
+                            "elem": {
+                              "k": "str"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      }
+                    },
                     "span": {
                       "column": 33,
                       "end": 2196,

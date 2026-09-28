@@ -7,10 +7,12 @@
  * (`flattenPermissions`' for-of fan-out folding into a local accumulator):
  * a locally allocated array/object is filled inside a for-of and moved out
  * as the root of the return. The literal `existing.push(rest)` form of
- * group-by-head is the live-iteration pitfall below (`pushInForOf`): v0's
- * lowering drops member-call receivers, so a receiver-mutating method call
- * inside an array for-of cannot be proven not to hit the iterated array
- * and is refused (spec 007 §12).
+ * group-by-head is the live-iteration pitfall below (`pushInForOf`): the
+ * receiver-mutating method call is attributed to its receiver's root local
+ * (`extCall.receiver`, T-P0-23), so a push into the iterated array is refused
+ * while a push into another local (`pushOtherInForOf`) is accepted, and a
+ * receiver that has no local root (`pushCallResultInForOf`) cannot be
+ * attributed and stays refused (spec 007 §12).
  */
 
 /** qadi style: accumulate each tail's length into a locally built array. */
@@ -43,11 +45,29 @@ export const liveIndexWrite = (a: number[]): number => {
   return a.length;
 };
 
-/** Live iteration, push form: the receiver-mutating method call cannot be
- * attributed, so the body "can mutate" the iterated array (TSL-E306). */
+/** Live iteration, push form: the receiver of the push is the iterated
+ * array itself (TSL-E306). */
 export const pushInForOf = (a: number[]): number => {
   for (const y of a) {
     a.push(y);
+  }
+  return a.length;
+};
+
+/** Push into ANOTHER local while iterating `a`: the receiver's root is not the
+ * iterated array, so the loop is accepted. */
+export const pushOtherInForOf = (a: number[]): number => {
+  const out: number[] = [];
+  for (const y of a) {
+    out.push(y);
+  }
+  return out.length;
+};
+
+/** The receiver is a call result: no local root, cannot be attributed, refused. */
+export const pushCallResultInForOf = (a: number[], make: () => number[]): number => {
+  for (const y of a) {
+    make().push(y);
   }
   return a.length;
 };

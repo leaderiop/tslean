@@ -39,13 +39,15 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * produce primitives (`out.length`, `role.length`) do not make a local
  * escape: a primitive cannot alias the storage.
  *
- * Known v0 frontier (recorded in the task handoff): member-call receivers
- * are dropped by the v0 lowering, so a receiver-mutating method call
- * (`arr.push(x)`, `map.set(k, v)`) surfaces as a receiver-less `extCall`.
- * Inside an array `for…of` body such a call cannot be proven not to hit
- * the iterated array, so it is refused (TSL-E306) — the conservative
- * posture of spec 007 §12. Outside loops it is accepted (it is the
- * builder pattern this task exists to accept). */
+ * Receiver-mutating method calls (`arr.push(x)`, `map.set(k, v)`) are
+ * `extCall`s that carry their receiver (T-P0-23). Inside an array `for…of`
+ * body the receiver's root local decides: the iterated array's own root is a
+ * live-iteration mutation (TSL-E306), another tracked local is not, and a
+ * receiver with no local root cannot be attributed and is refused — the
+ * conservative posture of spec 007 §12. Outside loops such a call is
+ * accepted (it is the builder pattern this task exists to accept). A
+ * receiver-mutating call is not yet a deep mutation of the receiver's root
+ * (pending parameters, escape checks): that is T-P3 work. */
 
 export interface LocalMutationViolation {
   readonly decl: DeclId
@@ -185,6 +187,10 @@ function collect(fn: TsirFunction): Facts {
       return
     }
     if (expr.k === "extCall") {
+      // A receiver rooted at a local is a read of that local (no alias is
+      // created, exactly like `out.length`); any other receiver expression
+      // (a call result, a lambda-bearing chain) is scanned like an argument.
+      if (expr.receiver !== undefined && exprRoot(expr.receiver) === undefined) scanExpr(expr.receiver, except)
       for (const arg of expr.args) scanExpr(arg, except)
       return
     }
@@ -307,18 +313,26 @@ function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
   return []
 }
 
-/** Whether the statement list contains an ext-call with a receiver-
- * mutating method name. The v0 lowering drops those receivers, so the
- * analysis cannot attribute them to a root. */
-function hasMutatingExtCall(body: readonly TsirStmt[]): boolean {
+/** Whether the statement list contains a receiver-mutating ext-call that can
+ * hit the array iterated by the loop rooted at `loopRoot`. The receiver is
+ * attributed to its root local (spec 007 §12): another tracked local cannot
+ * be the iterated array (the same name-based aliasing rule the index-write
+ * check uses); the iterated array's own root is a live-iteration mutation; a
+ * receiver with no local root (a call result), or a receiver-less call from a
+ * document that predates `extCall.receiver`, cannot be attributed and stays
+ * refused. */
+function hasMutatingExtCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean {
   let found = false
   const scan = (expr: TsirExpr): void => {
     if (found) return
     if (expr.k === "extCall") {
       const last = expr.ext.slice(expr.ext.lastIndexOf(".") + 1)
       if (MUTATING_METHODS.has(last)) {
-        found = true
-        return
+        const root = expr.receiver === undefined ? undefined : exprRoot(expr.receiver)
+        if (root === undefined || root === loopRoot) {
+          found = true
+          return
+        }
       }
     }
     for (const value of Object.values(expr)) {
@@ -377,7 +391,7 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
       // cannot be excluded) — refused.
       for (const loop of facts.forOfs) {
         const structural = mutatesRootIn(loop.root, loop.body)
-        const unattributable = hasMutatingExtCall(loop.body)
+        const unattributable = hasMutatingExtCall(loop.body, loop.root)
         if (structural || unattributable) {
           violations.push({
             decl: fn.id,

@@ -216,6 +216,41 @@
             ],
             "ext": "x:es/ReadonlyArray#prototype.find",
             "k": "extCall",
+            "receiver": {
+              "k": "field",
+              "name": "payments",
+              "obj": {
+                "k": "var",
+                "ref": "l:state",
+                "span": {
+                  "column": 15,
+                  "end": 1510,
+                  "file": "apps/payment-service.ts",
+                  "line": 45,
+                  "start": 1505
+                },
+                "type": {
+                  "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 15,
+                "end": 1519,
+                "file": "apps/payment-service.ts",
+                "line": 45,
+                "start": 1505
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
             "span": {
               "column": 15,
               "end": 1558,

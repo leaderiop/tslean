@@ -60,6 +60,44 @@ describe("externalSignature", () => {
   })
 })
 
+describe("member-call receivers (T-P0-23)", () => {
+  const ARR_A: TsirType = { k: "array", elem: REC_A, readonly: true }
+  const xs = { k: "var", ref: "l:xs", type: ARR_A, span: SPAN } as unknown as TsirExpr
+  const findOn = { ...find(REC_A), receiver: xs } as unknown as TsirExpr
+
+  it("puts the receiver type first in the signature and generalises it like any parameter", () => {
+    const withReceiver = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(REC_A)], opt(REC_A), ARR_A)
+    const without = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(REC_A)], opt(REC_A))
+    expect(withReceiver.name).not.toBe(without.name)
+    expect(withReceiver.decl).toBe(
+      `opaque ${withReceiver.name} {ε : Type} {α0 : Type} (p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option α0)`,
+    )
+  })
+
+  it("emits the receiver as the first argument and evaluates it before the arguments", () => {
+    const { bindings } = emitExpr(findOn, { fresh: (b) => `${b}_1` })
+    const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(REC_A)], opt(REC_A), ARR_A)
+    expect(bindings.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs (fun (a : `)
+  })
+
+  it("declares the receiver-carrying signature in External.lean", () => {
+    const module = {
+      path: "input.ts", types: [], constants: [], externals: [], assumptions: [], diagnostics: [],
+      functions: [{ id: "v:input.ts#f", name: "f", params: [], result: NUM, body: [{ k: "return", value: findOn }] }],
+    } as unknown as TsirModule
+    const [sig] = collectExternalSignatures([module])
+    expect(sig?.decl).toContain("(p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε Bool))")
+  })
+
+  it("spreads a Set into an array literal as its element list, not as the set", () => {
+    const set: TsirType = { k: "set", elem: STR }
+    const s = { k: "var", ref: "l:s", type: set, span: SPAN } as unknown as TsirExpr
+    const arr = { k: "array", items: [{ k: "spread", value: s }], type: { k: "array", elem: STR, readonly: false }, span: SPAN } as unknown as TsirExpr
+    const { doc } = emitExpr(arr, { fresh: (b) => `${b}_1` })
+    expect(print(doc)).toBe("(List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values s))")
+  })
+})
+
 describe("External.lean", () => {
   const mod = (fns: readonly unknown[]): TsirModule =>
     ({ path: "input.ts", types: [], functions: fns, constants: [], externals: [], assumptions: [], diagnostics: [] }) as unknown as TsirModule

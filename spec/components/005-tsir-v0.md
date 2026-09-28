@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-125 — T-PS-02 populates the TsirFunction.specs field (TsirSpecs: requires/ensures TsirExpr arrays) from `//@ requires` / `//@ ensures` annotations; the reserved `__result` local binding denotes the annotated function's result inside ensures expressions, and spec expressions lower through the ordinary expression lowering so they carry the same normative types as the function body. |
 > | Change History | 1.0 (2026-09-26): TSIR v0 contract, Effect Schema boundary, canonical serialization, and refusal policy established by CCR-EL-095. |
 
@@ -148,7 +149,7 @@ Every expression carries `type: TsirType` from the checker and a `span`.
 | `index` | `arr`, `index` | Indexed access. |
 | `call` | `callee`, `args` | Resolved user/local call. <!-- k:call --> |
 | `libCall` | `model`, `receiver`, `args` | Registered built-in/adaptor call. <!-- k:libCall --> |
-| `extCall` | `ext`, `args` | Opaque external call. <!-- k:extCall --> |
+| `extCall` | `ext`, `args`, optional `receiver` | Opaque external call. A member call (`xs.find(f)`) carries the value it is called on as `receiver`; a call with no receiver omits the key. <!-- k:extCall --> |
 | `num` | `op`, `args` | Typed numeric operation. |
 | `strConcat` | `parts` | String concatenation/template. <!-- k:strConcat --> |
 | `eq` | `strict: true`, `negate`, `l`, `r` | Strict equality on non-numeric primitives. <!-- k:eq --> |
@@ -203,3 +204,11 @@ The schema, this inventory, and `packages/tsir/test/sample.tsir.json` form one
 change unit. The TSIR test suite compares the complete set of `k` literals in
 the exhaustive sample with the marker set in this document, so either side
 drifting fails the merge gate.
+
+An additive **optional** key on an existing node, whose absence keeps the meaning
+every earlier document had, does not change the family spelling: `extCall.receiver`
+(CCR-EL-141) is the first such key. A producer omits it for a receiver-less call, a
+consumer that predates it reads a receiver-less call, and no persisted `tsir/0`
+document needs migration (the only persisted documents are the regenerated goldens
+and `sample.tsir.json`). A required key, a removed key, or a changed meaning still
+follows the rules above.

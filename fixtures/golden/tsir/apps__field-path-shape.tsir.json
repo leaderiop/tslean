@@ -1155,6 +1155,24 @@
               ],
               "ext": "x:es/ReadonlyArray#prototype.every",
               "k": "extCall",
+              "receiver": {
+                "k": "var",
+                "ref": "l:shorter",
+                "span": {
+                  "column": 37,
+                  "end": 2061,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 43,
+                  "start": 2054
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
               "span": {
                 "column": 37,
                 "end": 2106,
@@ -1539,6 +1557,24 @@
               ],
               "ext": "x:es/ReadonlyArray#prototype.every",
               "k": "extCall",
+              "receiver": {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 28,
+                  "end": 1877,
+                  "file": "apps/field-path-shape.ts",
+                  "line": 40,
+                  "start": 1876
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
               "span": {
                 "column": 28,
                 "end": 1917,
@@ -1878,6 +1914,24 @@
                       ],
                       "ext": "x:es/ReadonlyArray#prototype.slice",
                       "k": "extCall",
+                      "receiver": {
+                        "k": "var",
+                        "ref": "l:segments",
+                        "span": {
+                          "column": 40,
+                          "end": 1570,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 32,
+                          "start": 1562
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
                       "span": {
                         "column": 40,
                         "end": 1583,
@@ -2036,6 +2090,24 @@
                       ],
                       "ext": "x:es/ReadonlyArray#prototype.slice",
                       "k": "extCall",
+                      "receiver": {
+                        "k": "var",
+                        "ref": "l:segments",
+                        "span": {
+                          "column": 20,
+                          "end": 1650,
+                          "file": "apps/field-path-shape.ts",
+                          "line": 34,
+                          "start": 1642
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
                       "span": {
                         "column": 20,
                         "end": 1663,
