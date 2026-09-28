@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 3 |
+| `todo` | 76 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -166,7 +166,7 @@ Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-PS-02](phases/PS-smt/tasks/T-PS-02-spec-annotations.md) | `//@ requires` / `//@ ensures` annotations → TSIR specs | front | M |  | T-P0-06, T-P0-08 |  | `done` | omp-lean-p1-06 |
 | [T-PS-03](phases/PS-smt/tasks/T-PS-03-smt-planner.md) | Query planner and solver driver | smt | M |  | T-PS-01, T-PS-02 |  | `done` | omp-lean-p1-06 |
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `claimed` | omp-lean-p1-04 |
-| [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `todo` | — |
+| [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `claimed` | omp-lean-p1-06 |
 | [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `done` | omp-lean-p1-06 |
 | [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-P2-10, T-P4-05 |  | `todo` | — |
 | [T-PS-08](phases/PS-smt/tasks/T-PS-08-analyze-cli.md) | `ts-lean analyze` CLI, bench and analyze report | smt | M |  | T-PS-04, T-PS-05 |  | `todo` | — |

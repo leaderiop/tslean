@@ -3,9 +3,9 @@ id: T-PS-05
 title: "SMT-generated DRT inputs for preconditions"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-28T03:55Z
 size: S
 priority: normal
 depends_on: [T-PS-03, T-P4-03]
