@@ -3,7 +3,7 @@ id: T-P0-22
 title: "Normative layer for P0 ADRs (behaviours, invariants, traceability)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T01:14:28Z
 size: M
