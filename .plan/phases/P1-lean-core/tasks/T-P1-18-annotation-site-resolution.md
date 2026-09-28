@@ -3,7 +3,7 @@ id: T-P1-18
 title: "Type declarations collected before lowering (annotation-site resolution)"
 phase: P1
 lane: lean
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T12:20:00Z
 size: M
