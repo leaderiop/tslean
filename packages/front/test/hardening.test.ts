@@ -6,6 +6,7 @@ function repositoryRoot(): string {
 }
 
 const HARDENING_TSCONFIG = "packages/front/test/fixtures/hardening/tsconfig.json"
+const UNION_TSCONFIG = "packages/front/test/fixtures/union-capability/tsconfig.json"
 
 /** Regression battery for T-P1-14 (native-checker lowering hardening).
  *
@@ -45,6 +46,16 @@ describe("native-checker hardening (T-P1-14)", () => {
     expect(loaded).toBe(true)
     expect(program.modules).toHaveLength(1)
     expect(program.modules[0]?.path.endsWith("input.ts")).toBe(true)
+  })
+
+  it("function-refusal diagnostics surface with their sharp detail (T-P1-17)", async () => {
+    const { program } = await extractProgram(UNION_TSCONFIG, { repoRoot: repositoryRoot() })
+    // badUse references the non-discriminated union; before the surfacing
+    // fix the refusal diagnostic was dropped (only the outcome code
+    // survived), leaving census E103 rows unattributable.
+    const e103 = program.diagnostics.filter((d) => d.code === "TSL-E103")
+    expect(e103.length).toBeGreaterThanOrEqual(1)
+    expect(e103.some((d) => d.message.includes("not discriminated"))).toBe(true)
   })
 
   it("a structurally recursive generic terminates with an honest refusal (class 2)", async () => {

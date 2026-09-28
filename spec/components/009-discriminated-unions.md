@@ -5,7 +5,7 @@
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17) |
 
 ## What maps
 
@@ -30,6 +30,22 @@ member's shape resolves from that const's `Schema.Struct` initializer
 constants themselves lower as SCHEMA WIRING — outcome `typeOnly`, excluded
 from refusal accounting (the legacy census's wiring bucket) — instead of
 refusing on the opaque library callee.
+
+## Revision 1.2 — residual E103 classification and refusal-detail surfacing (T-P1-17, CCR-EL-137)
+
+The census's residual 69 `TSL-E103` declarations are classified:
+- **unknown-typed fields** (`Schema.Unknown`, `Record<string, unknown>`): the
+  v0 dialect has no unknown — the refusal names the construct
+  (`Schema.Unknown field — the v0 dialect has no unknown`). Standing
+  limitation until an opaque/JSON model exists (P2).
+- **Match.type<>().pipe bodies**: refuse `TSL-E214` (object literal / lambda
+  forms) — Effect semantics stay in P5's lane.
+- **annotation-site resolution gap**: at some schema-wrapped sites the
+  remote type handle serves no `text`, so the alias/ids resolution misses
+  and the union re-expands through checker constituents whose members hide
+  their tags — recorded as the follow-up slice; the refusal diagnostics now
+  SURFACE with their sharp message (function-level refusal diagnostics were
+  previously dropped, leaving census rows unattributable).
 
 ## What refuses
 

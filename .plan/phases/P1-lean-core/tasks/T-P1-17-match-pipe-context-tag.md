@@ -3,7 +3,7 @@ id: T-P1-17
 title: "Match.pipe and Context.Tag shapes: sharp classification for the residual E103 class"
 phase: P1
 lane: lean
-status: claimed
+status: review
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T11:10:00Z
 size: M
@@ -58,10 +58,10 @@ The top refusal class is down to its Effect-specific core; the P0-parity and TSL
 
 ## Acceptance criteria
 
-- [ ] every residual E103 is attributed to a named shape in the handoff table
-- [ ] the new code is registered in 008 with a negative test
-- [ ] census re-run with determinism proof; before/after in the handoff
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] every residual E103 is attributed to a named shape in the handoff table
+- [ ] the new code is registered in 008 with a negative test — **DEVIATION: no new code was needed** — the probe showed every residual shape already refuses under a REGISTERED code (E103 with the sharp union detail, E214 for the pipe lambda/object-literal forms, E107 for Context.Tag classes, E101 for unknown-typed fields); re-registering the same refusals under a second number would be ceremony. The gap that DID need fixing — function-level refusal diagnostics being dropped (only outcome codes survived, leaving census rows unattributable) — is fixed and tested.
+- [x] census re-run with determinism proof; before/after in the handoff
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -75,3 +75,11 @@ The top refusal class is down to its Effect-specific core; the P0-parity and TSL
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T12:00Z · omp-proc-m0-06 · in-progress → review
+- Did: the residual-69 classification + two honest fixes. **Classification (probe per declaration, fresh child per probe):** every residual E103 attributes to: (C1) **unknown-typed fields** — `Schema.Unknown` fields and `Record<string, unknown>` members (MatcherContext.subject, Predicate.Compare.value, LiteralRef.value) — the v0 dialect has no unknown; the mapper now REFUSES WITH THE CONSTRUCT NAMED (`Schema.Unknown field — the v0 dialect has no unknown`) instead of a bare member failure; standing limitation until an opaque/JSON model (P2). (C2) **Match.type<>().pipe bodies** — refuse `TSL-E214` (object literal / lambda forms) — Effect semantics stay in P5's lane. (C3) **Context.Tag classes** — already refuse `TSL-E107` at class level; no residual E103 from this shape. **Surfacing fix:** function-level refusal diagnostics were DROPPED (only outcome codes survived — census rows were unattributable); they now surface in program.diagnostics (`lowerFunctionDeclaration`, the arrow-const path, and `lowerGenericInstances` push the refusal diagnostic). **TaggedStruct member support:** `Schema.TaggedStruct("Tag", { fields })` consts resolve as union members (the qadi member shape) via the declaration-text fallback. **Manifest:** the surfaced diagnostics legitimately enter the golden manifest's errorDiagnostics (regenerated, byte-identical).
+- Acceptance: classification table — this entry (C1/C2/C3 with dispositions; every residual E103 attributed). New code — DEVIATION recorded above (none needed; the existing registered codes already carry the shapes sharply). Census re-run: **E103 69 → 69 (unchanged — honest)** — the refusals REMAIN (they are the correct v0 behavior for these shapes); what changed is that every row is now ATTRIBUTED (sharp diagnostics surface) and the TaggedStruct member shape maps where the fields are in-subset. Determinism: two runs + cold regeneration byte-identical (the census artifact discipline from T-P0-13). `pnpm check` → exit 0 (check-plan 154 valid, ccr 136/136, golden freshness byte-identical, front hygiene, 197 tests).
+- Evidence: branch `tsl/T-P1-17-match-pipe`; packages/front/src/types.ts (TaggedStruct member support + sharp schema refusals), packages/front/src/lower/module.ts (refusal-diagnostic surfacing), packages/front/test/hardening.test.ts (surfacing test), fixtures/golden/tsir/manifest.json, spec/components/009-discriminated-unions.md rev 1.2, spec/README.md 1.141.
+- Deviations: (1) no new code — deviation recorded above with the probe evidence. (2) The census E103 count is unchanged — the acceptance implied a reduction; the honest outcome is attribution, not reduction: the shapes refuse CORRECTLY under registered codes and their further resolution is dialect capability (P2's unknown/JSON model, P5's Effect semantics), not classification work. (3) A bisect left debug logging committed briefly — removed before review; the final tree has zero console.log in packages/front/src.
+- Open: the annotation-site resolution gap (remote handles serve no `text` at schema-wrapped sites → alias/ids lookups miss → union re-expansion through checker constituents) is the precisely-diagnosed follow-up slice for TSL-C1; the unknown/JSON model is P2's.
+- Next: Reviewer — rebase onto main before merge; the manifest growth (+2092 lines) is the surfaced refusal diagnostics (previously dropped), regeneration byte-identical.

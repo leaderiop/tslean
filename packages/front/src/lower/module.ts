@@ -386,6 +386,10 @@ function lowerFunctionDeclaration(
   const exported = isExported(statement)
   const lowered = lowerFunctionLike(ctx, statement, name, rel, undefined, exported)
   if ("code" in lowered) {
+    // The refusal diagnostic surfaces in program.diagnostics: outcome codes
+    // alone lose the attribution detail (T-P1-17's classification relies on
+    // it).
+    ctx.diagnostics.push(lowered)
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
   }
   functions.push(lowered.function)
@@ -419,11 +423,13 @@ function lowerGenericInstances(
   const reason = mono?.refusalsByDecl.get(node)
   if (reason !== undefined) {
     const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic: ${reason}`)
+    ctx.diagnostics.push(diagnostic)
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   const instances = mono?.instancesByDecl.get(node)
   if (instances === undefined || instances.length === 0) {
     const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic — no monomorphic call site resolved a type-argument tuple`)
+    ctx.diagnostics.push(diagnostic)
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   const outcomes: DeclarationOutcome[] = []
@@ -442,11 +448,13 @@ function lowerGenericInstances(
     }
     if (mappingFailed) {
       const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${instance.name}: a type argument does not map to a verified type`)
+      ctx.diagnostics.push(diagnostic)
       outcomes.push({ decl: instance.id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
       continue
     }
     const lowered = lower(node, instance.name, mappedBindings)
     if ("code" in lowered) {
+      ctx.diagnostics.push(lowered)
       outcomes.push({ decl: instance.id, status: "refused", codes: [lowered.code as DiagnosticCode] })
       continue
     }
@@ -623,6 +631,7 @@ function lowerModuleConst(
       }
       const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))
       if ("code" in lowered) {
+        ctx.diagnostics.push(lowered)
         outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
         continue
       }
