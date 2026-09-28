@@ -3,7 +3,7 @@ id: T-P3-02
 title: "Local mutation analysis and the live-iteration rule"
 phase: P3
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T07:30Z
 size: L
