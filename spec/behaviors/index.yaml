@@ -5,3 +5,6 @@ entries:
   - id: "EL-BEH-001"
     file: "001-tslean-foundation.md"
     title: "TsLean foundation: carrier, numbers, strings, facade"
+  - id: "EL-BEH-002"
+    file: "002-p0-extract-pipeline.md"
+    title: "P0 extract pipeline: workspace, checker adapter, TSIR contract, origin recognition, type-valid input"

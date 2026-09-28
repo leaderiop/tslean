@@ -63,7 +63,10 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
     modules: covered.sort(),
     refused,
     errorDiagnostics: errorDiagnostics.map((d) => ({ code: d.code, span: d.span })),
-    contentHash: program.contentHash,
+    // contentHash deliberately NOT recorded: it covers the in-memory program
+    // (incl. advisory diagnostics, which depend on the local TypeScript patch
+    // per review I4) and would make the committed manifest environment-
+    // sensitive. The per-module goldens + manifest above are the contract.
   }
   files["manifest.json"] = `${JSON.stringify(manifest, null, 2)}\n`
   return { files, manifest }

@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.1 |
+> | Revision       | 1.2 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.2 (2026-09-28): INV-EL-006..010 give ADR-EL-002/003/004/005/006 their enforced invariants — workspace boundaries, the single TypeScript API import surface, TSIR validation/determinism, origin-only recognition, and type-valid extracted input — with the merge gates that enforce them (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): INV-EL-001..005 give ADR-EL-007/008/009/011 their enforced invariants — Node grid agreement, fault-channel distinguishability, axiom hygiene, and the monotone-combinator registration — with the Lean gates that enforce them (CCR-EL-108). |
 > | Change History | 1.0 (2026-09-22): Initial scaffold — zero invariants, format contract declared (CCR-EL-001). |
 
@@ -64,3 +65,83 @@ Every monadic collection combinator that translated recursion may appear inside 
 **Implication**: Forecloses translated output that fails to compile because a higher-order combinator lacked its monotonicity registration
 **Enforcement**: `lean/TsLean/Tests/Array.lean` compiles two `partial_fixpoint` definitions recursing inside `mapM`/`filterM`, built by `pnpm check` step 51; `TsLean.Examples` (step 52) compiles the facade's worked proofs
 **Related**: [BEH-EL-001](./behaviors/001-tslean-foundation.md), [BEH-EL-004](./behaviors/001-tslean-foundation.md), [ADR-EL-007](./decisions/007-jsresult-carrier.md), [ADR-EL-011](./decisions/011-tslean-spec-facade.md)
+
+## INV-EL-006: Workspace boundaries hold
+
+Packages depend on each other only through declared `workspace:*`
+dependencies, and the Lean libraries import nothing from any package.
+**Source**: root `pnpm-workspace.yaml`, per-package `package.json`, the
+Lean libraries' own `lakefile.toml`.
+**Implication**: forecloses hidden stage coupling that would make the
+strangler-fig steps order-dependent (the defect ADR-EL-002 exists to
+prevent).
+**Enforcement**: `pnpm check` step 60 (`pnpm typecheck:packages` — a
+package's files type-check against only its declared deps) and step 10
+(`check-plan` workspace lints).
+**Related**: [BEH-EL-005](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-002](./decisions/002-workspace-package-layout.md)
+
+## INV-EL-007: One TypeScript API import surface
+
+The unstable `typescript` / `typescript/unstable/*` modules are imported
+only by `packages/front/src/tsapi.ts` and the workspace's ambient `*.d.ts`
+stubs; the checker is reachable only through `withApi`/`withProject`.
+**Source**: `packages/front/src/tsapi.ts` (the adapter's doc comment pins
+the rule); the stub `.d.ts` files merge into the compilation instead of
+`@types/node`.
+**Implication**: forecloses tsgo API drift leaking into front-end modules
+and checker-handle lifetime bugs outside the release fences.
+**Enforcement**: `pnpm check` step 70 (`check-front-hygiene`, merge-gate
+24) and step 60 (the workspace type-checks against the tiny stubs — any
+other unstable import fails resolution).
+**Related**: [BEH-EL-006](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-003](./decisions/003-ts7-checker-front-end.md)
+
+## INV-EL-008: TSIR artifacts validate and are deterministic
+
+Every TSIR artifact validates against the Effect Schema
+(`schemaVersion: "tsir/0"`), and extraction plus canonical serialization
+are byte-identical across processes.
+**Source**: `packages/tsir/src/schema.ts` (`decodeTsirProgram`); the
+serializer's canonical encoding (sorted keys, 2-space indent, trailing
+newline).
+**Implication**: forecloses silent contract drift between the front-end
+and the translator, and non-reproducible artifacts that would make golden
+diffs meaningless.
+**Enforcement**: `pnpm check` steps 71 (two-process determinism,
+merge-gate 25) and 72 (golden freshness, merge-gate 27); schema rejections
+are unit-tested in `packages/front/test/write.test.ts` and
+`packages/translate/test/load.test.ts`.
+**Related**: [BEH-EL-007](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-004](./decisions/004-tsir-versioned-contract.md)
+
+## INV-EL-009: Recognition flows only through origin
+
+Library recognition resolves a reference to its declaration origin and
+consults the library registry through that Origin; identifier text, import
+spellings and idiom names are never recognition inputs. A renamed import
+resolves to the same Origin.
+**Source**: `packages/front/src/origin.ts` (`resolveOrigin`) +
+`packages/front/src/registry/index.ts` (`lookup(origin)`).
+**Implication**: forecloses idiom-name recognition re-entering the new
+pipeline (the failure mode ADR-EL-001 bans; review I-series).
+**Enforcement**: `pnpm check` step 70 (`check-front-hygiene`
+no-text-based-recognition rules, merge-gate 24);
+`packages/front/test/origin.test.ts`; REQ-EL-011 scenario BDD-S40 (a
+renamed Effect import resolves through origin via `ts-lean extract`).
+**Related**: [BEH-EL-008](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-005](./decisions/005-recognize-by-declaration-origin.md)
+
+## INV-EL-010: Extracted input is type-valid
+
+Error-category TypeScript diagnostics refuse the affected input, the
+fixture type baseline stays empty, `strict` is required in every verified
+project, and advisory diagnostics never enter recorded artifacts.
+**Source**: `packages/front/src/project.ts` (`strictOptionError`,
+`errorFromTypeScript`, the empty `fixtures/type-baseline.json`); the
+golden manifest's advisory exclusion (T-P0-14, review I4).
+**Implication**: forecloses verifying ill-typed programs and advisory
+churn destabilizing goldens.
+**Enforcement**: `pnpm check` step 12 (`check-fixture-types`, merge-gate
+14 — baseline must stay empty) and step 72 (goldens exclude advisories,
+merge-gate 27). Recorded gap (GAP-EXTRACT-PROJECT-ERRORS, T-P0-16,
+2026-09-28): the CLI's exit-2 refusal on project errors lands when
+`extractProgram` propagates `loaded.errors`; the fixture-level input
+contract is already enforced.
+**Related**: [BEH-EL-009](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-006](./decisions/006-type-valid-input-only.md)

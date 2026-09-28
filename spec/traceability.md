@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.1 |
+> | Revision       | 1.2 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.2 (2026-09-28): §1–§4 populate for the P0 extract pipeline: EL-BEH-002's five behaviors map to their package source modules, INV-EL-006..010 to their enforcing gates and tests, and ADR-EL-002/003/004/005/006 to their affected invariants (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): §1–§4 populate for the TsLean foundation behaviors: EL-BEH-001's four behaviors map to their `lean/TsLean` source modules, INV-EL-001..005 to their enforcing gates and tests, ADR-EL-007/008/009/011 to their affected invariants, and the TsLean test files to their coverage (CCR-EL-108). |
 > | Change History | 1.0 (2026-09-22): Initial scaffold — REQ-EL-001..010 seeded with the migrated feature files (CCR-EL-001); URS/BEH/INV/ADR/KPI/Evidence columns populate as those artifacts land. |
 
@@ -25,6 +26,11 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `spec/behaviors/001-tslean-foundation.md` | BEH-EL-002 | `lean/TsLean/Num.lean` |
 | `spec/behaviors/001-tslean-foundation.md` | BEH-EL-003 | `lean/TsLean/String.lean` |
 | `spec/behaviors/001-tslean-foundation.md` | BEH-EL-004 | `lean/TsLean/Spec.lean`, `lean/TsLean/Examples/` |
+| `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-005 | root `pnpm-workspace.yaml`; `packages/*/package.json`; `lakefile.toml` |
+| `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-006 | `packages/front/src/tsapi.ts` (the sole unstable-API surface) |
+| `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-007 | `packages/tsir/src/schema.ts`; `packages/front/src/write.ts`; `scripts/gen-tsir-goldens.mjs` |
+| `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-008 | `packages/front/src/origin.ts`; `packages/front/src/registry/index.ts` |
+| `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-009 | `packages/front/src/project.ts`; `fixtures/type-baseline.json`; `scripts/check-fixture-types.mjs` |
 
 ## §2 Invariant traceability
 
@@ -35,6 +41,11 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | INV-EL-003 | Axiom hygiene of the Lean libraries | `pnpm check` step 51 | `scripts/check-lean-axioms.mjs TsLean` |
 | INV-EL-004 | Fault channels are distinguishable | `pnpm check` step 51 | `lean/TsLean/Tests/Result.lean` |
 | INV-EL-005 | Monadic combinators are monotone-registered | `pnpm check` steps 51 + 52 | `lean/TsLean/Tests/Array.lean`, `lean/TsLean/Examples/` |
+| INV-EL-006 | Workspace boundaries hold | `pnpm check` steps 10 + 60 | `pnpm typecheck:packages` |
+| INV-EL-007 | One TypeScript API import surface | `pnpm check` steps 70 + 60 | `scripts/check-front-hygiene.mjs`, `packages/front/src/tsapi.ts` |
+| INV-EL-008 | TSIR artifacts validate and are deterministic | `pnpm check` steps 71 + 72 | `scripts/check-determinism.mjs --tsir`, `scripts/gen-tsir-goldens.mjs --check` |
+| INV-EL-009 | Recognition flows only through origin | `pnpm check` step 70 | `scripts/check-front-hygiene.mjs`, `packages/front/test/origin.test.ts`, REQ-EL-011 BDD-S40 |
+| INV-EL-010 | Extracted input is type-valid | `pnpm check` steps 12 + 72 | `scripts/check-fixture-types.mjs`, `fixtures/golden/tsir/manifest.json` |
 
 ## §3 Decision traceability
 
@@ -44,6 +55,11 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | ADR-EL-008 | `JsNum`: checked safe-integer arithmetic with explicit model failures | INV-EL-001 |
 | ADR-EL-009 | `JsString`: UTF-16 code units with first-class lone surrogates | INV-EL-001, INV-EL-002 |
 | ADR-EL-011 | `TsLean.Spec` is the one stable proof surface | INV-EL-003, INV-EL-005 |
+| ADR-EL-002 | The code base is a pnpm workspace of packages plus Lean libraries | INV-EL-006 |
+| ADR-EL-003 | The front-end uses the TS7 checker API behind one adapter module | INV-EL-007 |
+| ADR-EL-004 | TSIR is a versioned JSON contract defined with Effect Schema | INV-EL-008 |
+| ADR-EL-005 | Library constructs are recognized by declaration origin, never name text | INV-EL-009 |
+| ADR-EL-006 | Only type-valid input is verified; advisories are advisory; strict required | INV-EL-010 |
 
 ## §4 Test file map
 
@@ -57,6 +73,11 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `lean/TsLean/Tests/GridCollections.lean` | Map/Set/Math/Object semantics (INV-EL-002) |
 | `lean/TsLean/Tests/Array.lean` | BEH-EL-001 (INV-EL-005) |
 | `lean/TsLean/Examples/` | BEH-EL-004 (INV-EL-003) |
+| `packages/front/test/origin.test.ts` | BEH-EL-008 (INV-EL-009) |
+| `packages/front/test/diagnostics.test.ts` | BEH-EL-009 (INV-EL-010) |
+| `packages/front/test/write.test.ts` | BEH-EL-007 (INV-EL-008) |
+| `packages/translate/test/load.test.ts` | BEH-EL-007 (INV-EL-008) |
+| `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011) |
 
 ## §5 Acceptance scenario traceability
 
