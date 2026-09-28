@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 65 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 89 |
+| `done` | 90 |
 | `dropped` | 0 |
 | **total** | **157** |
 
@@ -142,7 +142,7 @@ Sizes: S = 44, M = 78, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P3-02](phases/P3-ownership/tasks/T-P3-02-local-mutation.md) | Local mutation analysis and the live-iteration rule | front | L |  | T-P3-01, T-P0-07 |  | `done` | omp-lean-p1-06 |
 | [T-P3-03](phases/P3-ownership/tasks/T-P3-03-identity-rule.md) | Identity restrictions: primitives only | front | M |  | T-P3-01 |  | `done` | omp-lean-p1-04 |
 | [T-P3-04](phases/P3-ownership/tasks/T-P3-04-exactness.md) | Exactness analysis for reflective operations | front | M |  | T-P3-01 |  | `done` | omp-lean-p1-06 |
-| [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `claimed` | omp-lean-p1-06 |
+| [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `done` | omp-lean-p1-06 |
 | [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `done` | omp-lean-p1-04 |
 | [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `todo` | — |
 | [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02 |  | `todo` | — |

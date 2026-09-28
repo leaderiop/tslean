@@ -3,7 +3,7 @@ id: T-P3-05
 title: "Owned-parameter mutation as backward functions"
 phase: P3
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T11:05Z
 size: L
