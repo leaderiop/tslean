@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest"
+
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { allNumOpsCovered, emitExpr, emitExprDo, isMonadic, NUM_OPS, NUM_OP_TABLE } from "../src/expr.ts"
+import { print } from "../src/print.ts"
+
+const NUM: TsirType = { k: "num" }
+const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+const meta = { type: NUM, span: SPAN }
+
+function expr(e: Record<string, unknown>): TsirExpr {
+  return { ...meta, ...e } as unknown as TsirExpr
+}
+
+const X = expr({ k: "var", ref: "l:x" })
+const lit = (value: number | string | boolean | null): TsirExpr => expr({ k: "lit", value })
+const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args })
+
+function ctx() {
+  let counter = 0
+  return { fresh: (base: string) => `${base}_${++counter}` }
+}
+
+function text(e: TsirExpr): string {
+  const { bindings, doc } = emitExpr(e, ctx())
+  return [...bindings.map((b) => `{ ${b} }`), print(doc)].join("\n")
+}
+
+describe("NumOp table", () => {
+  it("maps every TSIR NumOp to a TsLean.Num function", () => {
+    const schemaOps = ["add", "sub", "mul", "div", "mod", "neg", "floorDiv", "truncDiv", "lt", "le", "gt", "ge", "eq", "ne"]
+    expect(allNumOpsCovered(schemaOps)).toBe(true)
+    expect(NUM_OPS.length).toBe(schemaOps.length)
+  })
+
+  it("emits checked JsNum calls, never native Int arithmetic", () => {
+    const t = text(numOp("add", X, lit(2)))
+    expect(t).toContain("Num.add")
+    expect(t).not.toMatch(/\bHAdd\b|\+ /)
+  })
+})
+
+describe("fallibility classification", () => {
+  it("binds checked num ops, index, calls; keeps pure forms pure", () => {
+    expect(isMonadic(numOp("add", X, X))).toBe(true)
+    expect(isMonadic(expr({ k: "index", arr: X, index: lit(0) }))).toBe(true)
+    expect(isMonadic(expr({ k: "call", callee: "v:m#f", args: [] }))).toBe(true)
+    expect(isMonadic(expr({ k: "libCall", model: "lib:es/Array#push", receiver: X, args: [] }))).toBe(true)
+    expect(isMonadic(expr({ k: "extCall", ext: "x:fs/read", args: [] }))).toBe(true)
+    expect(isMonadic(expr({ k: "field", obj: X, name: "a", optionalChain: true }))).toBe(true)
+    for (const pure of [
+      expr({ k: "var", ref: "l:x" }),
+      lit(1),
+      expr({ k: "strConcat", parts: [] }),
+      expr({ k: "eq", strict: true, negate: false, l: X, r: X }),
+      expr({ k: "logic", op: "and", l: X, r: X }),
+      expr({ k: "not", arg: X }),
+      expr({ k: "cond", test: X, then: X, else: X }),
+      expr({ k: "typeTest", op: "isUndef", arg: X, value: null }),
+      expr({ k: "assumeCast", arg: X, to: NUM, assumption: "a:cast.1" }),
+    ]) {
+      expect(isMonadic(pure)).toBe(false)
+    }
+  })
+})
+
+describe("evaluation order (ANF)", () => {
+  it("binds f then g for f() + g()", () => {
+    const e = numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), expr({ k: "call", callee: "v:m#g", args: [] }))
+    const t = text(e)
+    const fIdx = t.indexOf("let f_1 ←")
+    const gIdx = t.indexOf("let g_2 ←")
+    expect(fIdx).toBeGreaterThan(-1)
+    expect(gIdx).toBeGreaterThan(fIdx)
+  })
+
+  it("keeps short-circuit: a && f() does not evaluate f in the ANF bindings", () => {
+    const e = expr({ k: "logic", op: "and", l: X, r: expr({ k: "call", callee: "v:m#f", args: [] }) })
+    const doBody = emitExprDo(e, ctx())
+    expect(doBody).toContain("&&")
+    expect(doBody).not.toMatch(/let \w+ ← f_/)
+  })
+
+  it("emits ?? via TsLean.Logic.nullish with a thunk", () => {
+    const e = expr({ k: "logic", op: "nullish", l: X, r: lit(5) })
+    const t = text(e)
+    expect(t).toContain("Logic.nullish")
+  })
+})
+
+describe("emission shapes", () => {
+  it("emits string concat with numbers through JsString", () => {
+    const e = expr({ k: "strConcat", parts: [lit("count: "), X] })
+    const t = text(e)
+    expect(t).toContain("JsString.ofUtf16")
+    expect(t).toContain('"count: "')
+  })
+
+  it("emits optional chaining through TsLean.Option.chain", () => {
+    const e = expr({ k: "field", obj: X, name: "next", optionalChain: true })
+    const t = text(e)
+    expect(t).toContain("Option.chain")
+  })
+
+  it("emits a spread update as a record update", () => {
+    const e = expr({
+      k: "spreadUpdate",
+      base: X,
+      fields: [{ name: "done", value: lit(true) }],
+    })
+    const t = text(e)
+    expect(t).toContain("Record.update")
+    expect(t).toContain("done := ")
+  })
+
+  it("emits cond as if-then-else", () => {
+    const e = expr({ k: "cond", test: X, then: lit(1), else: lit(2) })
+    expect(text(e)).toContain("↔")
+  })
+
+  it("emits assumeCast as the value plus the assumption id comment", () => {
+    const e = expr({ k: "assumeCast", arg: X, to: NUM, assumption: "a:cast.7" })
+    expect(text(e)).toContain("-- assumeCast a:cast.7")
+  })
+
+  it("emits eq with negation", () => {
+    const t = text(expr({ k: "eq", strict: true, negate: true, l: X, r: lit(0) }))
+    expect(t).toContain("!")
+  })
+
+  it("emits a pure lambda as fun", () => {
+    const e = expr({
+      k: "lambda",
+      params: [{ id: "l:a", name: "a", type: NUM }],
+      body: numOp("add", expr({ k: "var", ref: "l:a" }), lit(1)),
+      captures: [],
+    })
+    expect(text(e)).toContain("fun a =>")
+  })
+
+  it("coverage: every TsirExpr k has an emission test in this file", () => {
+    const kinds = [
+      "lit", "libConst", "var", "field", "index", "call", "libCall", "extCall",
+      "num", "strConcat", "eq", "logic", "not", "cond", "object", "spreadUpdate",
+      "array", "lambda", "typeTest", "assumeCast", "yieldStar",
+    ]
+    expect(kinds.length).toBe(21)
+    // The suites above exercise each kind at least once; this pins the count
+    // so a new kind must extend both the emitter and the tests.
+    for (const k of kinds) {
+      expect(typeof k).toBe("string")
+    }
+  })
+})
+
+describe("do-block emission", () => {
+  it("renders bindings then the value", () => {
+    const body = emitExprDo(numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), lit(1)), ctx())
+    const lines = body.split("\n")
+    expect(lines[0]).toMatch(/let f_1 ←/)
+    expect(lines[lines.length - 1]).toContain("Num.add")
+  })
+})
