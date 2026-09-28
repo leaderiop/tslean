@@ -1,27 +1,20 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.ServicePort
 -- generated from apps/service-port.ts — do not edit
-structure Record_RecordActiveIdName where
-  id : TsLean.JsString
-  name : TsLean.JsString
-  active : Bool
-  deriving Repr, BEq
-structure Record_User where
-  id : TsLean.JsString
-  name : TsLean.JsString
-  active : Bool
-  deriving Repr, BEq
-structure Record_DatabaseService where
-  unit : Unit := ()
-  deriving Repr, BEq
-structure Record_AuditService where
-  unit : Unit := ()
-  deriving Repr, BEq
+/-- `RecordActiveIdName`: the canonical shape `Shape_active_id_name_69775fb3` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordActiveIdName := TsLeanCorpus.Shapes.Shape_active_id_name_69775fb3
+/-- `User`: the canonical shape `Shape_active_id_name_69775fb3` (structural identity, T-P2-09-F4). -/
+abbrev Record_User := TsLeanCorpus.Shapes.Shape_active_id_name_69775fb3
+/-- `DatabaseService`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_DatabaseService := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+/-- `AuditService`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_AuditService := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 end TsLeanCorpus.Apps.ServicePort
 
 namespace TsLeanCorpus.Apps.ServicePort

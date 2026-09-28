@@ -1,20 +1,16 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.SignatureHistory
 -- generated from apps/signature-history.ts — do not edit
-structure Record_RecordMeaningResourceIdSubjectId where
-  subjectId : TsLean.JsString
-  resourceId : (Option TsLean.JsString)
-  meaning : TsLean.JsString
-  deriving Repr, BEq
-structure Record_RecordResourceIdSubjectId where
-  subjectId : TsLean.JsString
-  resourceId : (Option TsLean.JsString)
-  deriving Repr, BEq
+/-- `RecordMeaningResourceIdSubjectId`: the canonical shape `Shape_meaning_resourceId_subjectId_5bf6a62e` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordMeaningResourceIdSubjectId := TsLeanCorpus.Shapes.Shape_meaning_resourceId_subjectId_5bf6a62e
+/-- `RecordResourceIdSubjectId`: the canonical shape `Shape_resourceId_subjectId_96747652` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordResourceIdSubjectId := TsLeanCorpus.Shapes.Shape_resourceId_subjectId_96747652
 end TsLeanCorpus.Apps.SignatureHistory
 
 namespace TsLeanCorpus.Apps.SignatureHistory

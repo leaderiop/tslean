@@ -1,6 +1,7 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
@@ -8,14 +9,10 @@ namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- generated from apps/combining-algorithms.ts — do not edit
 /-- `EnumDenyPermit`: a union of string literals (Deny | Permit). -/
 abbrev Enum_EnumDenyPermit := TsLean.JsString
-structure Record_RecordAppliesEffect where
-  applies : Bool
-  effect : Enum_EnumDenyPermit
-  deriving Repr, BEq
-structure Record_Rule where
-  applies : Bool
-  effect : Enum_EnumDenyPermit
-  deriving Repr, BEq
+/-- `RecordAppliesEffect`: the canonical shape `Shape_applies_effect_1e7f5995` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordAppliesEffect := TsLeanCorpus.Shapes.Shape_applies_effect_1e7f5995
+/-- `Rule`: the canonical shape `Shape_applies_effect_1e7f5995` (structural identity, T-P2-09-F4). -/
+abbrev Record_Rule := TsLeanCorpus.Shapes.Shape_applies_effect_1e7f5995
 end TsLeanCorpus.Apps.CombiningAlgorithms
 
 namespace TsLeanCorpus.Apps.CombiningAlgorithms

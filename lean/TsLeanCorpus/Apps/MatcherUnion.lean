@@ -1,18 +1,16 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.MatcherUnion
 -- generated from apps/matcher-union.ts — do not edit
-structure Record_Record_tag where
-  _tag : TsLean.JsString
-  deriving Repr, BEq
-structure Record_Record_tagValue where
-  _tag : TsLean.JsString
-  value : TsLean.JsNum
-  deriving Repr, BEq
+/-- `Record_tag`: the canonical shape `Shape_tag_807ba3e2` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tag := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
+/-- `Record_tagValue`: the canonical shape `Shape_tag_value_47794f9a` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagValue := TsLeanCorpus.Shapes.Shape_tag_value_47794f9a
 end TsLeanCorpus.Apps.MatcherUnion
 
 namespace TsLeanCorpus.Apps.MatcherUnion

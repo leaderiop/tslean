@@ -43,12 +43,12 @@ Classes 1–3 vanish with F1, now on `main` (measured by the reviewer after the 
 |---:|---|---:|---|---|
 | 4 | `fieldsKey` unlowered (as above; fixed by T-P0-24: `{}` typed by context, and the local `fieldsKey` no longer resolves to the last module's) | 6 | PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature | **T-P0-24** |
 | 5 | `Fields missing: level / account / paymentId, receipt` — object-literal **shorthand** properties dropped by `lowerObjectLiteral` (`{ level, compartments }` becomes `{ compartments }`) | 3 (+1 overloaded) | LabelLattice (2), LedgerService, PaymentService | **T-P0-24** |
-| 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | superseded: did not reproduce after T-P0-24 (the cross-module call was the wrong callee resolved by last-writer-wins name lookup); the latent record-identity gap stays with **T-P2-09-F4** |
+| 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | superseded: did not reproduce after T-P0-24 (the cross-module call was the wrong callee resolved by last-writer-wins name lookup); the latent record-identity gap was settled by **T-P2-09-F4**: one canonical `structure` per record shape in `lean/TsLeanCorpus/Shapes.lean`, per-module `Record_X` are `abbrev`s of it |
 
 Order of work (updated by the reviewer after T-P0-24 and T-P0-23 merged): the 47 / 47 per-module build and the root `lake build TsLeanCorpus`
-are reached (measured by the reviewer on `main`; a type-check result, see the findings below). What remains is **T-P2-09-F4**: flip
-`scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real gate that also runs `check-lean-axioms TsLeanCorpus` on the whole library, and
-settle the latent cross-module record identity. Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature` translated, done on its branch),
+are reached (measured by the reviewer on `main`; a type-check result, see the findings below). **T-P2-09-F4** then made
+`scripts/check-steps/75-lake-corpus.mjs` a real gate (whole-library `lake build TsLeanCorpus` plus `check-lean-axioms TsLeanCorpus`) and settled the
+cross-module record identity (structural shapes). Faithfulness work is separate: T-P0-25 (`hasRelationship` / `hasSignature` translated; done),
 T-P0-26 (imported callees resolved by symbol; done) and the opaque externals (T-P5 adapters).
 
 ## Findings that are not build errors (recorded, not fixed here)
@@ -88,4 +88,4 @@ T-P0-26 (imported callees resolved by symbol; done) and the opaque externals (T-
   translation of the TSIR goldens, byte-for-byte, across processes (TSL-S6 at the Lean layer). `External.lean` is covered.
 - `check-lean-axioms TsLeanCorpus` source scan: no `axiom`/`sorry` enters the committed corpus (green-subset declaration audit: clean).
 - Translator unit tests: 98 (`packages/translate/test`), including `wellformed.test.ts` and `externals.test.ts`.
-- Check-step 75 (`lake build TsLeanCorpus`) stays SKIPPED until the classes above are gone; flipping it earlier would only re-report this table.
+- Check-step 75 (`lake build TsLeanCorpus` + whole-library `check-lean-axioms`) is a live gate since T-P2-09-F4; every corpus module must build.

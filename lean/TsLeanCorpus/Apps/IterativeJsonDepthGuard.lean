@@ -1,6 +1,7 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 

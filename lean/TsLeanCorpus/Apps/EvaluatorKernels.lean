@@ -1,6 +1,7 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
@@ -10,14 +11,10 @@ namespace TsLeanCorpus.Apps.EvaluatorKernels
 abbrev Enum_EnumActedNotActedUnknown := TsLean.JsString
 /-- `EnumDenyPermit`: a union of string literals (Deny | Permit). -/
 abbrev Enum_EnumDenyPermit := TsLean.JsString
-structure Record_RecordCodeTag where
-  tag : TsLean.JsString
-  code : TsLean.JsNum
-  deriving Repr, BEq
-structure Record_ErrorCode where
-  tag : TsLean.JsString
-  code : TsLean.JsNum
-  deriving Repr, BEq
+/-- `RecordCodeTag`: the canonical shape `Shape_code_tag_e261c9a4` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordCodeTag := TsLeanCorpus.Shapes.Shape_code_tag_e261c9a4
+/-- `ErrorCode`: the canonical shape `Shape_code_tag_e261c9a4` (structural identity, T-P2-09-F4). -/
+abbrev Record_ErrorCode := TsLeanCorpus.Shapes.Shape_code_tag_e261c9a4
 end TsLeanCorpus.Apps.EvaluatorKernels
 
 namespace TsLeanCorpus.Apps.EvaluatorKernels

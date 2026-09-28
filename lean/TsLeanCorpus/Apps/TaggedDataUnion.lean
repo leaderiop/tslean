@@ -1,20 +1,18 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.TaggedDataUnion
 -- generated from apps/tagged-data-union.ts — do not edit
-structure Record_Record where
-  unit : Unit := ()
-  deriving Repr, BEq
+/-- `Record`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 /-- `EnumAllowDeny`: a union of string literals (Allow | Deny). -/
 abbrev Enum_EnumAllowDeny := TsLean.JsString
-structure Record_RecordLabelPolicyTag where
-  policyTag : Enum_EnumAllowDeny
-  label : TsLean.JsString
-  deriving Repr, BEq
+/-- `RecordLabelPolicyTag`: the canonical shape `Shape_label_policyTag_24041c45` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordLabelPolicyTag := TsLeanCorpus.Shapes.Shape_label_policyTag_24041c45
 end TsLeanCorpus.Apps.TaggedDataUnion
 
 namespace TsLeanCorpus.Apps.TaggedDataUnion

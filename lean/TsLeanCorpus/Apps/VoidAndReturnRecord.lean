@@ -1,14 +1,14 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord
 -- generated from apps/void-and-return-record.ts — do not edit
-structure Record_RecordFields where
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 end TsLeanCorpus.Apps.VoidAndReturnRecord
 
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord

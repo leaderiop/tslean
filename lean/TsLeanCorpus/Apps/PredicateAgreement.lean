@@ -1,6 +1,7 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
@@ -8,26 +9,18 @@ namespace TsLeanCorpus.Apps.PredicateAgreement
 -- generated from apps/predicate-agreement.ts — do not edit
 /-- `EnumEqGteLtNeq`: a union of string literals (Eq | Gte | Lt | Neq). -/
 abbrev Enum_EnumEqGteLtNeq := TsLean.JsString
-structure Record_RecordBoundOp where
-  op : Enum_EnumEqGteLtNeq
-  bound : TsLean.JsNum
-  deriving Repr, BEq
-structure Record_RecordOpValue where
-  op : Enum_EnumEqGteLtNeq
-  value : TsLean.JsNum
-  deriving Repr, BEq
+/-- `RecordBoundOp`: the canonical shape `Shape_bound_op_1acdda18` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordBoundOp := TsLeanCorpus.Shapes.Shape_bound_op_1acdda18
+/-- `RecordOpValue`: the canonical shape `Shape_op_value_3f08a928` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordOpValue := TsLeanCorpus.Shapes.Shape_op_value_3f08a928
 /-- `EnumGteLtNeq`: a union of string literals (Gte | Lt | Neq). -/
 abbrev Enum_EnumGteLtNeq := TsLean.JsString
 /-- `EnumGteLt`: a union of string literals (Gte | Lt). -/
 abbrev Enum_EnumGteLt := TsLean.JsString
-structure Record_Compare where
-  op : Enum_EnumEqGteLtNeq
-  bound : TsLean.JsNum
-  deriving Repr, BEq
-structure Record_RowFilter where
-  op : Enum_EnumEqGteLtNeq
-  value : TsLean.JsNum
-  deriving Repr, BEq
+/-- `Compare`: the canonical shape `Shape_bound_op_1acdda18` (structural identity, T-P2-09-F4). -/
+abbrev Record_Compare := TsLeanCorpus.Shapes.Shape_bound_op_1acdda18
+/-- `RowFilter`: the canonical shape `Shape_op_value_3f08a928` (structural identity, T-P2-09-F4). -/
+abbrev Record_RowFilter := TsLeanCorpus.Shapes.Shape_op_value_3f08a928
 end TsLeanCorpus.Apps.PredicateAgreement
 
 namespace TsLeanCorpus.Apps.PredicateAgreement

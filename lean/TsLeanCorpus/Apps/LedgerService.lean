@@ -1,33 +1,24 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
-structure Record_RecordAccountBalance where
-  account : TsLean.JsString
-  balance : TsLean.JsNum
-  deriving Repr, BEq
-structure Record_Record_tagAccountsError where
-  _tag : TsLean.JsString
-  accounts : (List Record_RecordAccountBalance)
-  error : TsLean.JsString
-  deriving Repr, BEq
+/-- `RecordAccountBalance`: the canonical shape `Shape_account_balance_1104bf93` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordAccountBalance := TsLeanCorpus.Shapes.Shape_account_balance_1104bf93
+/-- `Record_tagAccountsError`: the canonical shape `Shape_tag_accounts_error_079954d2` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagAccountsError := TsLeanCorpus.Shapes.Shape_tag_accounts_error_079954d2
 /-- `EnumInsufficientFundsInvalidAmount`: a union of string literals (InsufficientFunds | InvalidAmount). -/
 abbrev Enum_EnumInsufficientFundsInvalidAmount := TsLean.JsString
-structure Record_Account where
-  account : TsLean.JsString
-  balance : TsLean.JsNum
-  deriving Repr, BEq
+/-- `Account`: the canonical shape `Shape_account_balance_1104bf93` (structural identity, T-P2-09-F4). -/
+abbrev Record_Account := TsLeanCorpus.Shapes.Shape_account_balance_1104bf93
 /-- `EnumFailedTransferred`: a union of string literals (Failed | Transferred). -/
 abbrev Enum_EnumFailedTransferred := TsLean.JsString
-structure Record_TransferOutcome where
-  _tag : Enum_EnumFailedTransferred
-  accounts : (List Record_Account)
-  error : TsLean.JsString
-  deriving Repr, BEq
+/-- `TransferOutcome`: the canonical shape `Shape_tag_accounts_error_079954d2` (structural identity, T-P2-09-F4). -/
+abbrev Record_TransferOutcome := TsLeanCorpus.Shapes.Shape_tag_accounts_error_079954d2
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService

@@ -1,15 +1,14 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.FieldPathShape
 -- generated from apps/field-path-shape.ts — do not edit
-structure Record_RecordPathReach where
-  path : (List TsLean.JsString)
-  reach : TsLean.JsNum
-  deriving Repr, BEq
+/-- `RecordPathReach`: the canonical shape `Shape_path_reach_c86a7ff3` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordPathReach := TsLeanCorpus.Shapes.Shape_path_reach_c86a7ff3
 /-- `EnumALessBBLessA`: a union of string literals (ALessB | BLessA). -/
 abbrev Enum_EnumALessBBLessA := TsLean.JsString
 /-- `EnumBLessAIncomparable`: a union of string literals (BLessA | Incomparable). -/
@@ -18,10 +17,8 @@ abbrev Enum_EnumBLessAIncomparable := TsLean.JsString
 abbrev Enum_EnumALessBIncomparable := TsLean.JsString
 /-- `EnumALessBBLessAEqualIncomparable`: a union of string literals (ALessB | BLessA | Equal | Incomparable). -/
 abbrev Enum_EnumALessBBLessAEqualIncomparable := TsLean.JsString
-structure Record_SpecShape where
-  path : (List TsLean.JsString)
-  reach : TsLean.JsNum
-  deriving Repr, BEq
+/-- `SpecShape`: the canonical shape `Shape_path_reach_c86a7ff3` (structural identity, T-P2-09-F4). -/
+abbrev Record_SpecShape := TsLeanCorpus.Shapes.Shape_path_reach_c86a7ff3
 end TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Apps.FieldPathShape

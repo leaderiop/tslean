@@ -1,23 +1,20 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.SecurityLabel
 -- generated from apps/security-label.ts — do not edit
-structure Record_RecordCompartmentsLevel where
-  level : TsLean.JsNum
-  compartments : (List TsLean.JsString)
-  deriving Repr, BEq
+/-- `RecordCompartmentsLevel`: the canonical shape `Shape_compartments_level_629e5a32` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordCompartmentsLevel := TsLeanCorpus.Shapes.Shape_compartments_level_629e5a32
 /-- `EnumDominatedByDominatesEqualIncomparable`: a union of string literals (DominatedBy | Dominates | Equal | Incomparable). -/
 abbrev Enum_EnumDominatedByDominatesEqualIncomparable := TsLean.JsString
 /-- `EnumDominatedByDominatesIncomparable`: a union of string literals (DominatedBy | Dominates | Incomparable). -/
 abbrev Enum_EnumDominatedByDominatesIncomparable := TsLean.JsString
-structure Record_SecurityLabel where
-  level : TsLean.JsNum
-  compartments : (List TsLean.JsString)
-  deriving Repr, BEq
+/-- `SecurityLabel`: the canonical shape `Shape_compartments_level_629e5a32` (structural identity, T-P2-09-F4). -/
+abbrev Record_SecurityLabel := TsLeanCorpus.Shapes.Shape_compartments_level_629e5a32
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel

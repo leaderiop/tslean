@@ -1,26 +1,20 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions
 -- generated from apps/policy-history-options.ts — do not edit
-structure Record_RecordFields where
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 /-- `EnumAnyResource`: a union of string literals (Any | Resource). -/
 abbrev Enum_EnumAnyResource := TsLean.JsString
-structure Record_RecordFieldsScope where
-  scope : (Option Enum_EnumAnyResource)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_Record_tagEventFieldsScope where
-  _tag : TsLean.JsString
-  event : TsLean.JsString
-  scope : TsLean.JsString
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordFieldsScope`: the canonical shape `Shape_fields_scope_8cd0515e` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFieldsScope := TsLeanCorpus.Shapes.Shape_fields_scope_8cd0515e
+/-- `Record_tagEventFieldsScope`: the canonical shape `Shape_tag_event_fields_scope_3aaca488` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagEventFieldsScope := TsLeanCorpus.Shapes.Shape_tag_event_fields_scope_3aaca488
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

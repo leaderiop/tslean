@@ -1,19 +1,16 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PermissionKey
 -- generated from apps/permission-key.ts — do not edit
-structure Record_RecordActionResource where
-  resource : TsLean.JsString
-  action : TsLean.JsString
-  deriving Repr, BEq
-structure Record_RecordAllowedKey where
-  key : TsLean.JsString
-  allowed : Bool
-  deriving Repr, BEq
+/-- `RecordActionResource`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordActionResource := TsLeanCorpus.Shapes.Shape_action_resource_43287537
+/-- `RecordAllowedKey`: the canonical shape `Shape_allowed_key_ace7e277` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordAllowedKey := TsLeanCorpus.Shapes.Shape_allowed_key_ace7e277
 end TsLeanCorpus.Apps.PermissionKey
 
 namespace TsLeanCorpus.Apps.PermissionKey

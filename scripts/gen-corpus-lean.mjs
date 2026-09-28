@@ -11,6 +11,10 @@
 // `External.lean` (T-P2-09-F2): one `opaque` per signature-keyed external the
 // corpus calls (the emitter and this generator share `externalSignature`).
 //
+// `Shapes.lean` (T-P2-09-F4): the canonical structure per structural record
+// shape; per-module `Record_X` are abbrevs of it, so a record value crosses
+// module boundaries (TS records are structural).
+//
 // Lake-build status (check-step 75): see .plan/reports/P2-corpus-frontier.md.
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
@@ -21,6 +25,7 @@ import { join, resolve } from "node:path"
 import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
 import { moduleDependencies, translateProgram } from "../packages/translate/src/emit.ts"
 import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
+import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -60,7 +65,7 @@ export function buildCorpus() {
       .map(pascal)
     covered.push(program.modules[0])
     const depImports = moduleDependencies(program.modules[0]).map((d) => `import TsLeanCorpus.${d.replace(/\.ts$/, "").split("/").map(pascal).join(".")}`)
-    const facadeImports = ["import TsLean", "import TsLean.Value", "import TsLeanCorpus.External", ...depImports, "", "open TsLean", ""].join("\n")
+    const facadeImports = ["import TsLean", "import TsLean.Value", "import TsLeanCorpus.External", "import TsLeanCorpus.Shapes", ...depImports, "", "open TsLean", ""].join("\n")
     const merged = `${facadeImports}\n${translateProgram(program)
       .map((file) => file.content)
       .join("\n")}`
@@ -69,7 +74,10 @@ export function buildCorpus() {
   }
   modules.sort()
   files["External.lean"] = renderExternalsFile(collectExternalSignatures(covered))
-  const imports = ["import TsLeanCorpus.External", ...modules
+  // One canonical structure per structural record shape (T-P2-09-F4): every
+  // module's `Record_X` is an abbrev of a shape declared here.
+  files["Shapes.lean"] = renderShapesFile(collectShapes(covered))
+  const imports = ["import TsLeanCorpus.External", "import TsLeanCorpus.Shapes", ...modules
     .map((m) => {
       const p = m
         .replace(/\.ts$/, "")

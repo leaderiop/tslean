@@ -25,6 +25,9 @@ export interface TypeContext {
   readonly decls?: TypeDecls | undefined
   /** Error-type variable in scope for `fn` types (`ε`); absent: `TsLean.TslValue`. */
   readonly err?: string
+  /** Override the Lean text of a `ref` (used to name a record by its
+   * canonical shape, `shapes.ts`). Absent: `declName` by declaration kind. */
+  readonly refLean?: (declId: string) => string
 }
 
 /** The Lean name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
@@ -54,6 +57,7 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
     case "lit":
       return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
     case "ref": {
+      if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
       const decl = ctx.decls?.get(type.decl)
       return declName(type.decl, decl?.k ?? "record")
     }

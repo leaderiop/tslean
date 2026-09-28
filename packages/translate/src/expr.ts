@@ -133,10 +133,21 @@ function bindMonadic(base: string, doc: string, ctx: EmitContext): { readonly bi
   return { binding: `let ${name} ← ${doc}`, name }
 }
 
-/** A numeric literal: `JsNum.int n`; non-integral literals are `frac`. */
+/** A numeric literal as a `JsNum` term (lean/TsLean/Num.lean): an integral
+ * value is `JsNum.int n` (decimal digits, so `1e21` is not printed as
+ * `1e+21`); `NaN` / `±Infinity` are the constants `nan` / `posInf` / `negInf`;
+ * any other (finite, non-integral) value is `JsNum.frac`, the model's
+ * deliberately value-erased finite non-integer (operations that would need its
+ * digits fail `nonIntegral` instead of computing a wrong number). `frac` is a
+ * nullary constructor, so it is a complete term; it is parenthesised like the
+ * other constructors so it is a valid application argument. */
 function numLit(value: number): LeanDoc {
-  if (!Number.isInteger(value)) return ident("TsLean.JsNum.frac")
-  return raw(`(TsLean.JsNum.int ${value < 0 ? `(-${-value})` : String(value)})`)
+  if (Number.isNaN(value)) return raw("TsLean.JsNum.nan")
+  if (value === Infinity) return raw("TsLean.JsNum.posInf")
+  if (value === -Infinity) return raw("TsLean.JsNum.negInf")
+  if (!Number.isInteger(value)) return raw("TsLean.JsNum.frac")
+  const digits = BigInt(value).toString()
+  return raw(`(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`)
 }
 
 /** The value of `undefined` at a type position. */

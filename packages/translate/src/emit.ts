@@ -8,6 +8,7 @@ import { declName, leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import type { EmitContext } from "./expr.ts"
 import { moduleFiles, namespacePrefix } from "./layout.ts"
+import { derivable, shapeOfRecord } from "./shapes.ts"
 
 /** The program entry: `translateProgram(tsir) → files` (T-P2-06).
  *
@@ -83,6 +84,12 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
     }
     switch (decl.k) {
       case "record": {
+        const shape = shapeOfRecord(decl, decls)
+        if (shape !== undefined) {
+          lines.push(`/-- \`${decl.name}\`: the canonical shape \`${shape.name}\` (structural identity, T-P2-09-F4). -/`)
+          lines.push(`abbrev ${declName(decl.id, "record")} := ${shape.qualified}`)
+          break
+        }
         lines.push(`structure ${declName(decl.id, "record")} where`)
         for (const field of decl.fields) {
           const base = leanType(field.type, tctx)
@@ -108,29 +115,6 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
   }
   for (const decl of mod.types) visit(decl)
   return lines
-}
-
-/** Can `deriving Repr, BEq` be applied to a field of this type? */
-function derivable(type: TsirType, decls: TypeDecls): boolean {
-  switch (type.k) {
-    case "num": case "bigint": case "str": case "bool": case "undef": case "null": case "void": case "lit":
-      return true
-    case "array":
-      return derivable(type.elem, decls)
-    case "option":
-      return derivable(type.some, decls)
-    case "tuple":
-      return type.elems.every((t) => derivable(t, decls))
-    case "ref": {
-      const decl = decls.get(type.decl)
-      if (decl === undefined || decl.k === "union") return false
-      if (decl.k === "alias") return derivable(decl.target, decls)
-      if (decl.k === "record") return decl.fields.every((f) => derivable(f.type, decls))
-      return true
-    }
-    default:
-      return false
-  }
 }
 
 function freshCtx(mod: TsirModule, decls: TypeDecls): EmitContext {

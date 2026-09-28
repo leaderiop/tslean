@@ -3,7 +3,7 @@ id: T-P2-09-F4
 title: "F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-29T00:00:00Z
 size: S
@@ -14,6 +14,9 @@ touches:
   - "packages/translate/src/emit.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/types.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/index.ts"
+  - "packages/translate/test/shapes.test.ts"
   - "packages/translate/test/wellformed.test.ts"
   - "scripts/gen-corpus-lean.mjs"
   - "lean/TsLeanCorpus/**"
@@ -60,11 +63,11 @@ One of (record the choice in the handoff log; the second is preferred because it
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanCorpus.Apps.LabelLattice` reports no `Application type mismatch` (already true on `main`; keep as a regression check)
-- [ ] a unit test: two modules declaring the same record shape and a real cross-module call; it either fails before the fix and type-checks after (`lake env lean` on the generated pair, or the emitted text shape for option 1), or is recorded as not reproducible and item 3 is dropped with that evidence
-- [ ] `node scripts/gen-corpus-lean.mjs --check` exits 0
-- [ ] `~/.elan/bin/lake build TsLeanCorpus` exits 0 with 47 / 47 modules, `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0, and `scripts/check-steps/75-lake-corpus.mjs` RUNS both (no `SKIP`), verified in the `pnpm check` output
-- [ ] `pnpm check` exits 0
+- [x] `lake build TsLeanCorpus.Apps.LabelLattice` reports no `Application type mismatch` (already true on `main`; keep as a regression check)
+- [x] a unit test: two modules declaring the same record shape and a real cross-module call; it either fails before the fix and type-checks after (`lake env lean` on the generated pair, or the emitted text shape for option 1), or is recorded as not reproducible and item 3 is dropped with that evidence
+- [x] `node scripts/gen-corpus-lean.mjs --check` exits 0
+- [x] `~/.elan/bin/lake build TsLeanCorpus` exits 0 with 47 / 47 modules, `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0, and `scripts/check-steps/75-lake-corpus.mjs` RUNS both (no `SKIP`), verified in the `pnpm check` output
+- [x] `pnpm check` exits 0
 
 ## Out of scope
 
@@ -78,3 +81,11 @@ One of (record the choice in the handoff log; the second is preferred because it
 - Did: rewrote Goal-adjacent text after measuring `main` post T-P0-24 / T-P0-23: 47 / 47 green, root build and whole-library axiom audit pass; class 6 does not reproduce (it was the last-writer-wins callee resolution fixed by T-P0-24). Added the Reality check section; depends_on gains T-P0-23 (its signature change to `External.lean` is what the gate is measured on).
 - Decision: step 75 is NOT flipped by the reviewer. It is a gate change that needs its own full `pnpm check` and belongs to the task that owns the file (touches list it), so it is left to F4 item 1. Root build and audit were run by hand instead (see above).
 - Open: F4 stays `todo`. T-P0-25 (multi-spread records) and T-P0-26 (imported callee by symbol) were created from the same review.
+
+### 2026-09-29T01:10Z · omp-lean-p1-04 · in-progress → review
+- Did (1, gate): `scripts/check-steps/75-lake-corpus.mjs` is a real gate: `lake build TsLeanCorpus` then `node scripts/check-lean-axioms.mjs TsLeanCorpus` (no SKIP, retitled). Red-gate evidence, run through the step's `run()` with a temporary module imported from the root `TsLeanCorpus.lean` (reverted, `git status` clean): `def broken : Nat := "x"` -> step exit 1 ("lake build TsLeanCorpus failed"); `axiom evil : False` -> the lake build passes (an axiom compiles), the audit fails `forbidden Lean token "axiom"`, exit 1; `theorem t : 1 = 2 := by sorry` -> audit fails `forbidden Lean token "sorry"`, exit 1; after revert: exit 0, `50 source files, 1009 declarations, clean`. Note: lake builds only modules imported from the root, so an orphan `.lean` is not built; `gen-corpus-lean --check` (step 74/77) already rejects orphan corpus files.
+- Did (3, identity): NOT latent-only. The same-shape record exists twice even inside one module (`LabelLattice`: `Record_RecordCompartmentsLevel` and `Record_SecLabel` are both `{level, compartments}`), and a cross-module call with a same-shape record is a `type mismatch` in Lean (reproduced by the new control test). Decision: option 2, canonical shape declarations. `packages/translate/src/shapes.ts`: one `structure Shape_<fields>_<sha256[0..8]>` per record shape in `lean/TsLeanCorpus/Shapes.lean` (fields sorted by name; nested records named by their own shape, enums by `JsString`, aliases by target, unions by `TslValue`; optionality is part of the shape); every per-module `Record_X` is now `abbrev Record_X := TsLeanCorpus.Shapes.Shape_...`, so literals, projections and `with` updates are unchanged and two declarations of one shape are definitionally the same type. Why over option 1 (convert at the call boundary): it needs whole-program signatures, fixes only calls not same-module aliasing, and copies fields (O(n) and wrong for nested records); shapes give TS's structural identity by construction and remove ~100 duplicate declarations. Records that cannot be canonicalised (recursive, or referencing an undeclared type) stay nominal per-module structures (the only remaining per-declaration identity; none in the corpus). Also fixed a latent `derivable` stack overflow on recursive records.
+- Test: `packages/translate/test/shapes.test.ts` (8): two modules + a reordered same-shape `Tag`/`Twin`, real cross-module call and same-module call, translated and type-checked with `lake env lean` (plus `#guard`s); the control rewrites the same output to one structure per declaration and asserts Lean REJECTS it with a type mismatch, so the test fails if shape identity regresses. Shape-dedup, distinct-shape, nested-shape and recursive-nominal unit tests. `wellformed.test.ts` updated to the abbrev form.
+- Did (advisory, numLit): `TsLean.JsNum.frac` is a nullary constructor, so the reviewer's "unapplied, ill-typed" claim is not accurate as a type error, but the literal was emitted unparenthesised through `ident` and the neighbouring cases were wrong: `1e21` printed as `1e+21` (invalid Lean), `NaN`/`Infinity` fell into `frac`. `numLit` now emits `JsNum.int <plain decimal digits>` (BigInt), `nan`/`posInf`/`negInf` by name, and `frac` (Num.lean: finite non-integer, value erased on purpose) for other values. Tests in `shapes.test.ts` (text) and Lean-checked `#guard`s for `1.5`, `1e21`, `-3`.
+- Acceptance: `lake build TsLeanCorpus.Apps.LabelLattice` no mismatch (green); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` twice -> `50 corpus files byte-identical` x2 (after a regenerate); `lake build TsLeanCorpus` -> 66 jobs, exit 0; per-module builds 47/47 green; `check-lean-axioms TsLeanCorpus` -> 50 files, 1009 declarations, clean (was 1624: records are abbrevs now, not generated structures); `pnpm check` -> exit 0 in the F4 worktree, step 75 ran both commands (title "lake build TsLeanCorpus (every corpus module builds) + whole-library axiom audit"); `node scripts/check-plan.mjs` -> 166 tasks valid. Vitest: 711 passed. `.plan/reports/P2-corpus-frontier.md` updated (class 6 row, order of work, step-75 line).
+- Residuals: (a) the hygiene gate (step 70) rejects `refText` as a "corpus-specific name"; renamed `refLean` rather than touch the gate. (b) Shape names are content hashes: readable but not the TS name; the original TS name survives only in the per-module abbrev docstring. (c) A record with a recursive or foreign-typed field stays nominal (no cross-module identity for it); none exists in the corpus. (d) 47/47 remains a type-check result, not a proof (opaque externals; T-P0-25 / T-P0-26 / P5 unchanged). No spec/ change, so no CCR.

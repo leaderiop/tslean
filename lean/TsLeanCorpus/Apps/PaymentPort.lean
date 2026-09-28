@@ -1,28 +1,20 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PaymentPort
 -- generated from apps/payment-port.ts — do not edit
-structure Record_RecordPaymentIdReceipt where
-  paymentId : TsLean.JsString
-  receipt : TsLean.JsString
-  deriving Repr, BEq
-structure Record_RecordChargesPayments where
-  charges : (List Record_RecordPaymentIdReceipt)
-  payments : (List Record_RecordPaymentIdReceipt)
-  deriving Repr, BEq
-structure Record_Record_tagChargesIssuedReceiptState where
-  _tag : TsLean.JsString
-  state : Record_RecordChargesPayments
-  receipt : TsLean.JsString
-  chargesIssued : TsLean.JsNum
-  deriving Repr, BEq
-structure Record_RecordAuthCode where
-  authCode : TsLean.JsString
-  deriving Repr, BEq
+/-- `RecordPaymentIdReceipt`: the canonical shape `Shape_paymentId_receipt_42c429e9` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordPaymentIdReceipt := TsLeanCorpus.Shapes.Shape_paymentId_receipt_42c429e9
+/-- `RecordChargesPayments`: the canonical shape `Shape_charges_payments_7d05c9c0` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordChargesPayments := TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c0
+/-- `Record_tagChargesIssuedReceiptState`: the canonical shape `Shape_tag_chargesIssued_receipt_state_c2834ea0` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagChargesIssuedReceiptState := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
+/-- `RecordAuthCode`: the canonical shape `Shape_authCode_bdf0ab41` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordAuthCode := TsLeanCorpus.Shapes.Shape_authCode_bdf0ab41
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort

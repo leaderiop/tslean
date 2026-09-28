@@ -1,6 +1,7 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
@@ -10,9 +11,8 @@ namespace TsLeanCorpus.Apps.SimplifyPolicy
 abbrev Enum_EnumFirstIntersectionUnion := TsLean.JsString
 /-- `EnumAllowDeny`: a union of string literals (Allow | Deny). -/
 abbrev Enum_EnumAllowDeny := TsLean.JsString
-structure Record_PolicyRule where
-  effect : Enum_EnumAllowDeny
-  deriving Repr, BEq
+/-- `PolicyRule`: the canonical shape `Shape_effect_4fe13642` (structural identity, T-P2-09-F4). -/
+abbrev Record_PolicyRule := TsLeanCorpus.Shapes.Shape_effect_4fe13642
 /-- `EnumDenyOverridesFirstApplicable`: a union of string literals (DenyOverrides | FirstApplicable). -/
 abbrev Enum_EnumDenyOverridesFirstApplicable := TsLean.JsString
 end TsLeanCorpus.Apps.SimplifyPolicy

@@ -1,20 +1,18 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.RulePolicyMutual
 -- generated from apps/rule-policy-mutual.ts — do not edit
-structure Record_Record_tagRole where
-  _tag : TsLean.JsString
-  role : TsLean.JsString
-  deriving Repr, BEq
+/-- `Record_tagRole`: the canonical shape `Shape_tag_role_75d972f4` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagRole := TsLeanCorpus.Shapes.Shape_tag_role_75d972f4
 /-- `EnumDenyPermit`: a union of string literals (Deny | Permit). -/
 abbrev Enum_EnumDenyPermit := TsLean.JsString
-structure Record_Rule where
-  effect : Enum_EnumDenyPermit
-  deriving Repr, BEq
+/-- `Rule`: the canonical shape `Shape_effect_4fe13642` (structural identity, T-P2-09-F4). -/
+abbrev Record_Rule := TsLeanCorpus.Shapes.Shape_effect_4fe13642
 end TsLeanCorpus.Apps.RulePolicyMutual
 
 namespace TsLeanCorpus.Apps.RulePolicyMutual

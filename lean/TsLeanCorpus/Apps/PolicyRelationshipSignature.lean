@@ -1,76 +1,42 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature
 -- generated from apps/policy-relationship-signature.ts — do not edit
-structure Record_RecordDepth where
-  depth : (Option TsLean.JsNum)
-  deriving Repr, BEq
-structure Record_RecordFields where
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_MergedDepthFields where
-  depth : (Option TsLean.JsNum)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_Record_tagDepthFieldsRelation where
-  _tag : TsLean.JsString
-  relation : TsLean.JsString
-  depth : (Option TsLean.JsNum)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordDepth`: the canonical shape `Shape_depth_ef348f30` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordDepth := TsLeanCorpus.Shapes.Shape_depth_ef348f30
+/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
+/-- `MergedDepthFields`: the canonical shape `Shape_depth_fields_69d3beff` (structural identity, T-P2-09-F4). -/
+abbrev Record_MergedDepthFields := TsLeanCorpus.Shapes.Shape_depth_fields_69d3beff
+/-- `Record_tagDepthFieldsRelation`: the canonical shape `Shape_tag_depth_fields_relation_e72ae5d1` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagDepthFieldsRelation := TsLeanCorpus.Shapes.Shape_tag_depth_fields_relation_e72ae5d1
 /-- `EnumAnyResource`: a union of string literals (Any | Resource). -/
 abbrev Enum_EnumAnyResource := TsLean.JsString
-structure Record_RecordFieldsScopeSignerRole where
-  scope : (Option Enum_EnumAnyResource)
-  signerRole : (Option TsLean.JsString)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_Record_tagFieldsMeaningScopeSignerRole where
-  _tag : TsLean.JsString
-  meaning : TsLean.JsString
-  scope : TsLean.JsString
-  signerRole : (Option TsLean.JsString)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordFieldsScopeSignerRole`: the canonical shape `Shape_fields_scope_signerRole_298257f8` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFieldsScopeSignerRole := TsLeanCorpus.Shapes.Shape_fields_scope_signerRole_298257f8
+/-- `Record_tagFieldsMeaningScopeSignerRole`: the canonical shape `Shape_tag_fields_meaning_scope_signerRole_53809835` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagFieldsMeaningScopeSignerRole := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
 /-- `EnumApprovedAuthoredWitnessed`: a union of string literals (approved | authored | witnessed). -/
 abbrev Enum_EnumApprovedAuthoredWitnessed := TsLean.JsString
-structure Record_FieldOptions where
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_RelationshipPolicy where
-  _tag : TsLean.JsString
-  relation : TsLean.JsString
-  depth : (Option TsLean.JsNum)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_DepthOption where
-  depth : (Option TsLean.JsNum)
-  deriving Repr, BEq
-structure Record_SignatureOptions where
-  scope : (Option Enum_EnumAnyResource)
-  signerRole : (Option TsLean.JsString)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_SignaturePolicy where
-  _tag : TsLean.JsString
-  meaning : TsLean.JsString
-  scope : TsLean.JsString
-  signerRole : (Option TsLean.JsString)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_Record where
-  unit : Unit := ()
-  deriving Repr, BEq
-structure Record_CustomPolicy where
-  _tag : TsLean.JsString
-  name : TsLean.JsString
-  params : (Option Record_Record)
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `FieldOptions`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_FieldOptions := TsLeanCorpus.Shapes.Shape_fields_1c7206da
+/-- `RelationshipPolicy`: the canonical shape `Shape_tag_depth_fields_relation_e72ae5d1` (structural identity, T-P2-09-F4). -/
+abbrev Record_RelationshipPolicy := TsLeanCorpus.Shapes.Shape_tag_depth_fields_relation_e72ae5d1
+/-- `DepthOption`: the canonical shape `Shape_depth_ef348f30` (structural identity, T-P2-09-F4). -/
+abbrev Record_DepthOption := TsLeanCorpus.Shapes.Shape_depth_ef348f30
+/-- `SignatureOptions`: the canonical shape `Shape_fields_scope_signerRole_298257f8` (structural identity, T-P2-09-F4). -/
+abbrev Record_SignatureOptions := TsLeanCorpus.Shapes.Shape_fields_scope_signerRole_298257f8
+/-- `SignaturePolicy`: the canonical shape `Shape_tag_fields_meaning_scope_signerRole_53809835` (structural identity, T-P2-09-F4). -/
+abbrev Record_SignaturePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
+/-- `Record`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+/-- `CustomPolicy`: the canonical shape `Shape_tag_fields_name_params_8b0f1e6f` (structural identity, T-P2-09-F4). -/
+abbrev Record_CustomPolicy := TsLeanCorpus.Shapes.Shape_tag_fields_name_params_8b0f1e6f
 end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature

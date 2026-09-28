@@ -1,0 +1,181 @@
+import { createHash } from "node:crypto"
+import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { leanName, leanType } from "./types.ts"
+import type { TypeDecls } from "./types.ts"
+
+/* ------------------------------------------------------------------ *
+ * Structural record identity (T-P2-09-F4).
+ *
+ * TypeScript typing of records is STRUCTURAL: `{ level: number;
+ * compartments: readonly string[] }` declared in two modules, or twice in one
+ * module under two names, is one type. The translator used to declare one Lean
+ * `structure` per declaration, so `LabelLattice.Record_SecLabel` and
+ * `SecurityLabel.Record_RecordCompartmentsLevel` were different Lean types
+ * and a value could not cross a module boundary (or even cross two
+ * same-shape declarations inside one module).
+ *
+ * Design: ONE canonical `structure` per record SHAPE, declared once in
+ * `TsLeanCorpus/Shapes.lean` (namespace `TsLeanCorpus.Shapes`) and named by a
+ * content hash of the shape. Each per-module `Record_X` becomes an
+ * `abbrev Record_X := TsLeanCorpus.Shapes.Shape_...`, so every existing use
+ * (structure literals, projections, `with` updates) keeps working and two
+ * declarations of one shape are definitionally the same type.
+ *
+ * The shape is what TS compares: field names and (canonicalised) field types
+ * and optionality. Fields are sorted by name (declaration order is not part of
+ * a TS type). Nested types are canonicalised: a record field is named by ITS
+ * shape, an enum by `JsString`, an alias by its target, a union by
+ * `TslValue`, so `abbrev`-equal types have equal keys. A record that cannot be
+ * canonicalised (a recursive shape, or a reference outside the module) stays
+ * a nominal per-module `structure`, exactly as before; that is the only case
+ * where identity is per declaration.
+ * ------------------------------------------------------------------ */
+
+/** The namespace `Shapes.lean` declares its structures in. */
+export const SHAPES_NAMESPACE = "TsLeanCorpus.Shapes"
+
+export interface RecordShape {
+  /** `Shape_<fields>_<8-hex sha256 of the key>` (unqualified). */
+  readonly name: string
+  readonly qualified: string
+  /** The `structure` declaration lines (unqualified name; inside the namespace). */
+  readonly lines: readonly string[]
+  /** Names (unqualified) of the shapes this one's fields mention. */
+  readonly deps: readonly string[]
+}
+
+type RecordDecl = Extract<TsirTypeDecl, { k: "record" }>
+
+class NotCanonical extends Error {}
+
+function canonicalType(type: TsirType, decls: TypeDecls, stack: readonly string[], sink: Map<string, RecordShape>): string {
+  return leanType(type, {
+    decls,
+    err: "TsLean.TslValue",
+    refLean: (id) => {
+      const decl = decls.get(id)
+      if (decl === undefined) throw new NotCanonical()
+      switch (decl.k) {
+        case "enum":
+          return "TsLean.JsString"
+        case "union":
+          return "TsLean.TslValue"
+        case "alias":
+          if (stack.includes(id)) throw new NotCanonical()
+          return canonicalType(decl.target, decls, [...stack, id], sink)
+        case "record": {
+          if (stack.includes(id)) throw new NotCanonical()
+          const shape = shapeOfRecord(decl, decls, [...stack, id], sink)
+          if (shape === undefined) throw new NotCanonical()
+          return shape.qualified
+        }
+      }
+    },
+  })
+}
+
+/** Can `deriving Repr, BEq` be applied to a field of this type? */
+export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<string> = new Set()): boolean {
+  switch (type.k) {
+    case "num": case "bigint": case "str": case "bool": case "undef": case "null": case "void": case "lit":
+      return true
+    case "array":
+      return derivable(type.elem, decls, seen)
+    case "option":
+      return derivable(type.some, decls, seen)
+    case "tuple":
+      return type.elems.every((t) => derivable(t, decls, seen))
+    case "ref": {
+      const decl = decls.get(type.decl)
+      if (decl === undefined || decl.k === "union") return false
+      if (seen.has(type.decl)) return false // recursive: `deriving` cannot see through it
+      const inner = new Set(seen).add(type.decl)
+      if (decl.k === "alias") return derivable(decl.target, decls, inner)
+      if (decl.k === "record") return decl.fields.every((f) => derivable(f.type, decls, inner))
+      return true
+    }
+    default:
+      return false
+  }
+}
+
+/** The canonical shape of a record declaration, or `undefined` when it must
+ * stay a nominal per-module structure. Shapes found on the way (including
+ * this one) are recorded in `sink`, keyed by name. */
+export function shapeOfRecord(
+  decl: RecordDecl,
+  decls: TypeDecls,
+  stack: readonly string[] = [decl.id],
+  sink: Map<string, RecordShape> = new Map(),
+): RecordShape | undefined {
+  try {
+    const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    const rendered = fields.map((f) => {
+      const base = canonicalType(f.type, decls, stack, sink)
+      return { name: f.name, type: f.optional && f.type.k !== "option" ? `(Option ${base})` : base }
+    })
+    const key = rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";")
+    const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
+    const stem = fields.map((f) => f.name.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
+    const name = stem === "" ? `Shape_empty_${hash}` : `Shape_${stem}_${hash}`
+    const existing = sink.get(name)
+    if (existing !== undefined) return existing
+    const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${leanName(f.name)} : ${f.type}`)]
+    if (fields.length === 0) lines.push("  unit : Unit := ()")
+    if (fields.every((f) => derivable(f.type, decls))) lines.push("  deriving Repr, BEq")
+    const deps = [...key.matchAll(new RegExp(`${SHAPES_NAMESPACE.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
+    const shape: RecordShape = { name, qualified: `${SHAPES_NAMESPACE}.${name}`, lines, deps: [...new Set(deps)].sort() }
+    sink.set(name, shape)
+    return shape
+  } catch (error) {
+    if (error instanceof NotCanonical) return undefined
+    throw error
+  }
+}
+
+/** Every shape the given modules declare, dependencies first, then by name. */
+export function collectShapes(modules: readonly TsirModule[]): readonly RecordShape[] {
+  const sink = new Map<string, RecordShape>()
+  for (const mod of modules) {
+    const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
+    for (const decl of mod.types) if (decl.k === "record") shapeOfRecord(decl, decls, [decl.id], sink)
+  }
+  const ordered: RecordShape[] = []
+  const done = new Set<string>()
+  const visit = (name: string): void => {
+    if (done.has(name)) return
+    done.add(name)
+    const shape = sink.get(name)!
+    for (const dep of shape.deps) visit(dep)
+    ordered.push(shape)
+  }
+  for (const name of [...sink.keys()].sort()) visit(name)
+  return ordered
+}
+
+/** The `lean/TsLeanCorpus/Shapes.lean` file. */
+export function renderShapesFile(shapes: readonly RecordShape[]): string {
+  const lines = [
+    "import TsLean",
+    "import TsLean.Value",
+    "",
+    "/-!",
+    "# Canonical record shapes",
+    "",
+    "One `structure` per structural record type (T-P2-09-F4). TypeScript compares",
+    "records by shape, so a record declared in two modules (or twice in one) is one",
+    "type: every module's `Record_X` is an `abbrev` of the shape declared here.",
+    "The name ends in the first 8 hex digits of the SHA-256 of the shape (sorted",
+    "field names with their canonical Lean types). Generated by",
+    "`scripts/gen-corpus-lean.mjs`; do not edit.",
+    "-/",
+    "",
+    "open TsLean",
+    "",
+    `namespace ${SHAPES_NAMESPACE}`,
+    "",
+  ]
+  for (const shape of shapes) lines.push(...shape.lines, "")
+  lines.push(`end ${SHAPES_NAMESPACE}`)
+  return `${lines.join("\n")}\n`
+}

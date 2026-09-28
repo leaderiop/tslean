@@ -1,19 +1,16 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions
 -- generated from apps/policy-field-options.ts — do not edit
-structure Record_RecordFields where
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
-structure Record_Record_tagFieldsRole where
-  _tag : TsLean.JsString
-  role : TsLean.JsString
-  fields : (Option (List TsLean.JsString))
-  deriving Repr, BEq
+/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
+/-- `Record_tagFieldsRole`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagFieldsRole := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
 end TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions

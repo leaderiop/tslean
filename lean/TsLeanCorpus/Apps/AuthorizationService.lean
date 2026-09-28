@@ -1,23 +1,18 @@
 import TsLean
 import TsLean.Value
 import TsLeanCorpus.External
+import TsLeanCorpus.Shapes
 
 open TsLean
 
 namespace TsLeanCorpus.Apps.AuthorizationService
 -- generated from apps/authorization-service.ts — do not edit
-structure Record_RecordPermissionUser where
-  user : TsLean.JsString
-  permission : TsLean.JsString
-  deriving Repr, BEq
-structure Record_Grant where
-  user : TsLean.JsString
-  permission : TsLean.JsString
-  deriving Repr, BEq
-structure Record_Execution where
-  user : TsLean.JsString
-  permission : TsLean.JsString
-  deriving Repr, BEq
+/-- `RecordPermissionUser`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordPermissionUser := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
+/-- `Grant`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
+abbrev Record_Grant := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
+/-- `Execution`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
+abbrev Record_Execution := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
 end TsLeanCorpus.Apps.AuthorizationService
 
 namespace TsLeanCorpus.Apps.AuthorizationService

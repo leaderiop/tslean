@@ -9,5 +9,6 @@ export * from "./emit.ts"
 export * from "./names.ts"
 export * from "./types.ts"
 export * from "./externals.ts"
+export * from "./shapes.ts"
 export * from "./layout.ts"
 export const VERSION = "0.0.0" as const
