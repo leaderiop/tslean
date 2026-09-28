@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-09-28): CCR-EL-134 — T-P3-06 pins the capture and realm rules to their enforcement modules: `packages/front/src/ownership/captures.ts` (`scanCaptureMutations` — the syntactic `=`/compound/`++` scan over a lambda's captured locals — feeds `TSL-E302`) and `packages/front/src/ownership/realm.ts` (the five verbatim realm assumptions as k:`realm` TSIR assumptions attached per module, `reflectedOperationRefusal` — Proxy/Reflect/Object.defineProperty/setPrototypeOf/`__proto__` — and `accessorRefusal` for user data types under `TSL-E310`); lowering integration is T-P3-08. |
 > | Change History | 1.7 (2026-09-28): CCR-EL-133 — T-P3-03 pins the R-Identity pair to its enforcement module: `packages/front/src/ownership/identity.ts` (`checkIdentityEquality` emits `TSL-E303`, `checkIdentityKey` emits `TSL-E304`; `isPrimitiveIdentityType` defines the primitive domain — scalars, literals, option-of-primitive, string enums through the registry resolver) with the nullness carve-out (a comparison against undefined/null on an option-typed operand is a typeTest, not identity) and the spec 007 §5 counterexample as a regression test; wiring into the lowering is T-P3-08. |
 > | Change History | 1.6 (2026-09-28): CCR-EL-132 — T-P3-01 registers the `TSL-E300`–`TSL-E312` ownership block for the Tier-1 rules of EL-COMP-007 (revision 1.0): escape-then-mutation, unproven parameter uniqueness, capture mutation, object identity on `===` and identity-keyed collections, inexact reflection, live iteration, throw-path post-state, cross-`await` shared mutation, uncontracted external hand-off, accessor/valueOf observables, `this`-mutation without a uniquely-owned receiver, and borrowed-place mutation; `TSL-E313`–`TSL-E399` are reserved for the ownership lane; each row is the refusal of one EL-COMP-007 rule with the rule's JS counterexample as its negative-fixture seed (T-P3-07). |
 > | Change History | 1.4 (2026-09-27): CCR-EL-122 — T-P0-09's generator lowering registers E251 (generator function outside a registered block owner) and E252 (bare `yield` inside a generator block); `yield*` inside a registered block owner lowers to yieldStar and the block-owner registry status gates the lowering. |

@@ -1,0 +1,161 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+
+import type { TsirProgram } from "@ts-lean/tsir"
+import { SyntaxKind } from "../src/tsapi.ts"
+import type { Node, SourceFile } from "../src/tsapi.ts"
+import { captureRefusal, scanCaptureMutations } from "../src/ownership/captures.ts"
+import {
+  REALM_ASSUMPTIONS,
+  accessorRefusal,
+  attachRealmAssumptions,
+  reflectedOperationRefusal,
+  realmAssumptions,
+} from "../src/ownership/realm.ts"
+import { withProject } from "../src/project.ts"
+
+const tempDirs: string[] = []
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const TSCONFIG = JSON.stringify({
+  compilerOptions: {
+    target: "esnext",
+    strict: true,
+    module: "esnext",
+    moduleResolution: "bundler",
+    noEmit: true,
+  },
+  include: ["./**/*.ts"],
+})
+
+function makeProject(source: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "tslean-captures-"))
+  tempDirs.push(dir)
+  writeFileSync(join(dir, "index.ts"), source)
+  writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
+  return dir
+}
+
+/** The arrow function node inside a one-liner temp project. */
+function findArrow(sf: SourceFile): Node {
+  let found: Node | undefined
+  const visit = (node: Node): void => {
+    if (found !== undefined) return
+    if (node.kind === SyntaxKind.ArrowFunction) found = node
+    node.forEachChild(visit)
+  }
+  sf.forEachChild(visit)
+  if (found === undefined) throw new Error("no arrow function in fixture")
+  return found
+}
+
+describe("scanCaptureMutations", () => {
+  it("finds a plain assignment to a captured local", () => {
+    const dir = makeProject("const n = 0\nconst f = (): void => {\n  n = 1\n}\n")
+    withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
+      const sf = sourceFiles.find((file) => file.fileName.endsWith("index.ts"))!
+      const mutations = scanCaptureMutations(findArrow(sf), new Set(["n"]))
+      expect(mutations).toEqual([{ name: "n", kind: "assign" }])
+    })
+  })
+
+  it("finds compound assignment and increments", () => {
+    const dir = makeProject("let n = 0\nconst f = (): void => {\n  n += 1\n  n++\n}\n")
+    withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
+      const sf = sourceFiles.find((file) => file.fileName.endsWith("index.ts"))!
+      const mutations = scanCaptureMutations(findArrow(sf), new Set(["n"]))
+      expect(mutations).toContainEqual({ name: "n", kind: "compound" })
+      expect(mutations).toContainEqual({ name: "n", kind: "update" })
+    })
+  })
+
+  it("ignores reads and local-parameter shadowing", () => {
+    const dir = makeProject("const n = 0\nconst f = (n: number): number => {\n  const m = n + 1\n  return m\n}\n")
+    withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
+      const sf = sourceFiles.find((file) => file.fileName.endsWith("index.ts"))!
+      expect(scanCaptureMutations(findArrow(sf), new Set(["n"]))).toEqual([])
+    })
+  })
+
+  it("ignores mutations of non-captured names", () => {
+    const dir = makeProject("const f = (): void => {\n  let other = 0\n  other = 1\n}\n")
+    withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ sourceFiles }) => {
+      const sf = sourceFiles.find((file) => file.fileName.endsWith("index.ts"))!
+      expect(scanCaptureMutations(findArrow(sf), new Set(["n"]))).toEqual([])
+    })
+  })
+
+  it("formats the TSL-E302 refusal", () => {
+    expect(captureRefusal("n")).toContain("TSL-E302")
+    expect(captureRefusal("n")).toContain("n")
+  })
+})
+
+describe("realm assumptions", () => {
+  const SPAN = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
+
+  it("states the five assumptions verbatim", () => {
+    expect(REALM_ASSUMPTIONS).toEqual([
+      "builtins unmodified",
+      "no Proxies",
+      "no accessors/`valueOf` on data types",
+      "no cross-`await` shared mutable state",
+      "bounded recursion depth (no `RangeError` stack overflow)",
+    ])
+  })
+
+  it("builds k:realm assumptions with stable ids", () => {
+    const assumptions = realmAssumptions(SPAN)
+    expect(assumptions.map((a) => a.id)).toEqual([
+      "a:realm.1",
+      "a:realm.2",
+      "a:realm.3",
+      "a:realm.4",
+      "a:realm.5",
+    ])
+    for (const a of assumptions) {
+      expect(a.k).toBe("realm")
+      expect(a.span).toEqual(SPAN)
+    }
+  })
+
+  it("attaches the realm assumptions to every module of a program", () => {
+    const program = {
+      schemaVersion: "tsir/0",
+      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+      dependencies: {},
+      modules: [
+        { path: "a.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] },
+        { path: "b.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] },
+      ],
+      diagnostics: [],
+      contentHash: "test",
+    } as unknown as TsirProgram
+    attachRealmAssumptions(program, SPAN)
+    for (const mod of program.modules) {
+      expect(mod.assumptions).toHaveLength(5)
+      for (const a of mod.assumptions) expect(a.k).toBe("realm")
+    }
+    // Idempotent: attaching twice does not duplicate.
+    attachRealmAssumptions(program, SPAN)
+    expect(program.modules[0]?.assumptions).toHaveLength(5)
+  })
+
+  it("refuses reflected realm operations with TSL-E310", () => {
+    for (const callee of ["Proxy", "Reflect.set", "Object.defineProperty", "Object.setPrototypeOf", "__proto__"]) {
+      expect(reflectedOperationRefusal(callee)).toContain("TSL-E310")
+    }
+    expect(reflectedOperationRefusal("Math.floor")).toBeUndefined()
+    expect(reflectedOperationRefusal("console.log")).toBeUndefined()
+  })
+
+  it("refuses accessor and valueOf members on user data types", () => {
+    const refusal = accessorRefusal("Config", "timeout")
+    expect(refusal).toContain("TSL-E310")
+    expect(refusal).toContain("Config.timeout")
+  })
+})

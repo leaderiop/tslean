@@ -1,0 +1,72 @@
+// Realm assumptions (T-P3-06, spec/components/007 §10, ADR-EL-012). The
+// model assumes a benign realm: builtins unmodified, no Proxies, no
+// accessors/valueOf on data types, no cross-await shared mutable state,
+// bounded recursion. Two of the five are enforced structurally where
+// possible (accessor/valueOf on user data types → TSL-E310; shared
+// mutable state across await → TSL-E308, P5-05's lane); the rest are
+// reported — every verification report states them verbatim.
+//
+// `class` getters in library `.d.ts` files (e.g. `Map.prototype.size`) are
+// fine: modelled built-ins. Only user data types matter (the pitfall).
+
+import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+
+/** The five realm assumptions, verbatim from spec 007 §10. */
+export const REALM_ASSUMPTIONS: readonly string[] = [
+  "builtins unmodified",
+  "no Proxies",
+  "no accessors/`valueOf` on data types",
+  "no cross-`await` shared mutable state",
+  "bounded recursion depth (no `RangeError` stack overflow)",
+]
+
+/** Build the five `realm` assumptions for one module span. Ids are stable
+ * (`realm.<n>`) and deterministic — no timestamps. */
+export function realmAssumptions(span: SourceSpan): readonly Assumption[] {
+  return REALM_ASSUMPTIONS.map((note, i) => ({
+    id: `a:realm.${i + 1}` as Assumption["id"],
+    k: "realm" as const,
+    span,
+    note,
+  }))
+}
+
+/** Attach the realm assumptions to every module of a program. The
+ * extraction seam calls this once per program (T-P3-08 wires the call). */
+export function attachRealmAssumptions(program: TsirProgram, span: SourceSpan): void {
+  for (const mod of program.modules) {
+    const existing = new Set(mod.assumptions.map((a) => a.id))
+    for (const assumption of realmAssumptions(span)) {
+      if (!existing.has(assumption.id)) {
+        ;(mod.assumptions as Assumption[]).push(assumption)
+      }
+    }
+  }
+}
+
+/** The reflected realm operations that are refused outright: their presence
+ * makes ordinary property reads and built-in calls effectful. */
+const REFLECTED_OPERATIONS: ReadonlySet<string> = new Set([
+  "Proxy",
+  "Reflect.get",
+  "Reflect.set",
+  "Reflect.has",
+  "Reflect.ownKeys",
+  "Object.defineProperty",
+  "Object.setPrototypeOf",
+  "__proto__",
+])
+
+/** `TSL-E310` refusal for a reflected realm operation, or undefined when
+ * the callee text is not one. */
+export function reflectedOperationRefusal(calleeText: string): string | undefined {
+  if (!REFLECTED_OPERATIONS.has(calleeText)) return undefined
+  return `${calleeText} is refused (TSL-E310): the realm assumes no Proxies and no reflected mutation — the model cannot observe the indirection.`
+}
+
+/** `TSL-E310` refusal for a user data type whose declared member is an
+ * accessor or exposes a `valueOf` coercion path. The caller passes only
+ * user record types; modelled built-ins never reach here. */
+export function accessorRefusal(recordName: string, memberName: string): string {
+  return `${recordName}.${memberName} is an accessor/valueOf member (TSL-E310): the realm assumes no accessors or valueOf coercion paths on data types — use a plain readonly field.`
+}
