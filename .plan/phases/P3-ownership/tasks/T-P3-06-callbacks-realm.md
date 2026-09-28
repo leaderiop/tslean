@@ -3,7 +3,7 @@ id: T-P3-06
 title: "Callbacks, captures and realm assumptions"
 phase: P3
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T09:57:19Z
 size: M

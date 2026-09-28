@@ -12,11 +12,11 @@
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 78 |
+| `done` | 79 |
 | `dropped` | 0 |
-| **total** | **151** |
+| **total** | **152** |
 
-Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 44, M = 75, L = 33 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -92,6 +92,7 @@ Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P1-12](phases/P1-lean-core/tasks/T-P1-12-p1-normative.md) | Normative layer for P1 ADRs | lean | S |  | T-P1-06, T-P1-08, T-P1-09 |  | `done` | omp-lean-p1-07 |
 | [T-P1-13](phases/P1-lean-core/tasks/T-P1-13-lean-canary-toolchain.md) | Fix Lean RC canary toolchain name (RC build fails: invalid toolchain name) | lean | S |  | T-P1-EXIT |  | `done` | omp-lean-p1-06 |
 | [T-P1-14](phases/P1-lean-core/tasks/T-P1-14-checker-hardening.md) | Native-checker lowering hardening (panic bisect) | lean | L |  | — |  | `done` | omp-proc-m0-06 |
+| [T-P1-15](phases/P1-lean-core/tasks/T-P1-15-discriminated-union-capability.md) | Recursive and Schema-derived discriminated unions map to TSIR | lean | L |  | T-P1-14 |  | `claimed` | omp-proc-m0-06 |
 | [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `done` | omp-lean-p1-06 |
 
 ## P2 — Translator TSIR → Lean + non-Effect proof port
@@ -137,7 +138,7 @@ Sizes: S = 44, M = 75, L = 32 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P3-03](phases/P3-ownership/tasks/T-P3-03-identity-rule.md) | Identity restrictions: primitives only | front | M |  | T-P3-01 |  | `done` | omp-lean-p1-04 |
 | [T-P3-04](phases/P3-ownership/tasks/T-P3-04-exactness.md) | Exactness analysis for reflective operations | front | M |  | T-P3-01 |  | `claimed` | omp-lean-p1-06 |
 | [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `todo` | — |
-| [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `claimed` | omp-lean-p1-04 |
+| [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `done` | omp-lean-p1-04 |
 | [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `todo` | — |
 | [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02 |  | `todo` | — |
 | [T-P3-09](phases/P3-ownership/tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S |  | T-P3-07 |  | `todo` | — |
