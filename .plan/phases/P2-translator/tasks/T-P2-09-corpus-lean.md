@@ -3,7 +3,7 @@ id: T-P2-09
 title: "Corpus Lean generation: `TsLeanCorpus` library and golden gate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T16:56:03Z
 size: M
