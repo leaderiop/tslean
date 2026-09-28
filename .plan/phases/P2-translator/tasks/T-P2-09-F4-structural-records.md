@@ -1,6 +1,6 @@
 ---
 id: T-P2-09-F4
-title: "F4 structural record identity across corpus modules"
+title: "F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity"
 phase: P2
 lane: translate
 status: todo
@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P2-09-F3, T-P2-09-F2, T-P0-24]
+depends_on: [T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23]
 human_gate: null
 touches:
   - "packages/translate/src/emit.ts"
@@ -27,7 +27,15 @@ evidence: []
 
 > **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** critical-path
 > **Depends on:** [T-P2-09-F3](T-P2-09-F3-field-projection.md), [T-P2-09-F2](T-P2-09-F2-externals.md), [T-P0-24](../../P0-front-end/tasks/T-P0-24-object-shorthand-dropped.md) (the 47 / 47 gate needs them all; F1 is already on `main`)
-> **Unblocks:** `apps/label-lattice.ts` (with T-P0-24) and the flip of check-step 75 to a real `lake build TsLeanCorpus`.
+> **Unblocks:** the flip of check-step 75 to a real `lake build TsLeanCorpus` (+ whole-library axiom audit) and the phase-exit claim "the corpus builds".
+
+## Reality check (T-P0-24 review, 2026-09-28)
+
+Measured on `main` after T-P0-24 and T-P0-23 (reviewer): per-module `lake build TsLeanCorpus.Apps.<M>` is **47 / 47**, root `lake build TsLeanCorpus` succeeds (65 jobs), `node scripts/check-lean-axioms.mjs TsLeanCorpus` is clean (49 files, 1624 declarations). The class-6 failure this task was written for (`Application type mismatch` between two per-module records at a `LabelLattice` -> `SecurityLabel` call) **no longer reproduces: it was a symptom of the front-end resolving a module's own `compareLabels` to another module's** (`declNames` last-writer-wins, fixed by T-P0-24's per-module shadowing). `label-lattice` defines its own copy and imports nothing from `security-label`. So **no corpus module needs record identity across modules today**; the gap is latent (any real cross-module call passing a structural record would still hit it, since each module declares its own `structure`), and "47 / 47" is a **type-check result**, not a proof (see the frontier report: opaque externals, `hasRelationship` / `hasSignature` absent until T-P0-25). What genuinely remains is therefore:
+
+1. **Make the corpus build a real gate**: `scripts/check-steps/75-lake-corpus.mjs` still has `const SKIP = true` and a title saying "DEFERRED: facade classes". Remove the skip, retitle, and after `lake build TsLeanCorpus` run `node scripts/check-lean-axioms.mjs TsLeanCorpus` in the same step (whole-library audit as a gate, not a manual command). One full `pnpm check` on the result is mandatory (run it in the F4 worktree, never in the primary checkout, PROTOCOL §6).
+2. **Update `.plan/reports/P2-corpus-frontier.md`**: the "Order of work that reaches 47 / 47" paragraph and the class-6 row still describe F4 as required for 47 / 47; restate them (the reviewer already marked them superseded, keep the report and this file consistent).
+3. **Latent record identity**: write the failing case FIRST (two modules, the same record shape, a real `import` and a cross-module call passing it; note T-P0-26 is a prerequisite for a correct import-to-callee resolution when two modules export the same name). If it reproduces, implement option 1 or 2 below; if it cannot be made to fail through the real pipeline, record that with the test as evidence and drop item 3 (the task then closes with 1 and 2).
 
 ## Goal
 
@@ -52,10 +60,10 @@ One of (record the choice in the handoff log; the second is preferred because it
 
 ## Acceptance criteria
 
-- [ ] `lake build TsLeanCorpus.Apps.LabelLattice` reports no `Application type mismatch`
-- [ ] a unit test: two modules declaring the same record shape; the cross-module call type-checks (`lake env lean` on the generated pair, or the emitted text shape for option 1)
+- [ ] `lake build TsLeanCorpus.Apps.LabelLattice` reports no `Application type mismatch` (already true on `main`; keep as a regression check)
+- [ ] a unit test: two modules declaring the same record shape and a real cross-module call; it either fails before the fix and type-checks after (`lake env lean` on the generated pair, or the emitted text shape for option 1), or is recorded as not reproducible and item 3 is dropped with that evidence
 - [ ] `node scripts/gen-corpus-lean.mjs --check` exits 0
-- [ ] once F1, T-P0-24 and this task are merged: `~/.elan/bin/lake build TsLeanCorpus` exits 0 with 47 / 47 modules, `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0, and `scripts/check-steps/75-lake-corpus.mjs` runs instead of skipping
+- [ ] `~/.elan/bin/lake build TsLeanCorpus` exits 0 with 47 / 47 modules, `node scripts/check-lean-axioms.mjs TsLeanCorpus` exits 0, and `scripts/check-steps/75-lake-corpus.mjs` RUNS both (no `SKIP`), verified in the `pnpm check` output
 - [ ] `pnpm check` exits 0
 
 ## Out of scope
@@ -65,3 +73,8 @@ One of (record the choice in the handoff log; the second is preferred because it
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T23:58Z · omp-reviewer · todo (updated, not closed)
+- Did: rewrote Goal-adjacent text after measuring `main` post T-P0-24 / T-P0-23: 47 / 47 green, root build and whole-library axiom audit pass; class 6 does not reproduce (it was the last-writer-wins callee resolution fixed by T-P0-24). Added the Reality check section; depends_on gains T-P0-23 (its signature change to `External.lean` is what the gate is measured on).
+- Decision: step 75 is NOT flipped by the reviewer. It is a gate change that needs its own full `pnpm check` and belongs to the task that owns the file (touches list it), so it is left to F4 item 1. Root build and audit were run by hand instead (see above).
+- Open: F4 stays `todo`. T-P0-25 (multi-spread records) and T-P0-26 (imported callee by symbol) were created from the same review.
