@@ -38,6 +38,10 @@ export interface TypeMapContext {
   /** Enum names refused at collection (non-string members): mapping a
    * value of the enum type re-refuses with TSL-E114 at the field site. */
   readonly refusedEnums: Set<string>
+  /** Type parameter name → concrete mapped type, set while lowering one
+   * monomorphized instance (T-P0-19). Mutable: lowerFunctionLike swaps it
+   * for the duration of an instance body and restores it afterwards. */
+  typeBindings?: ReadonlyMap<string, TsirType> | undefined
   /** Alias expansions pre-computed at collect time, keyed by the alias
    * declaration's name: reference-site mapping reads this cache instead of
    * re-walking handle relations (unreliable across acquisition paths). */
@@ -163,6 +167,11 @@ const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic =>
   (value as Diagnostic).code !== undefined
 
 const hasFlag = (type: CheckerType, flag: number): boolean => (type.flags & flag) !== 0
+
+function typeParameterName(type: CheckerType): string | undefined {
+  const symbol = (type as unknown as { getSymbol?: () => { name?: string } | undefined }).getSymbol?.()
+  return symbol?.name
+}
 
 const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
 
@@ -577,6 +586,8 @@ export function mapType(
     return typeDiagnostic(ctx, "TSL-E105", at, "unresolved conditional type")
   }
   if (hasFlag(type, TypeFlags.Substitution) || hasFlag(type, TypeFlags.TypeParameter)) {
+    const bound = typeParameterName(type) === undefined ? undefined : ctx.typeBindings?.get(typeParameterName(type) as string)
+    if (bound !== undefined) return bound
     return typeDiagnostic(ctx, "TSL-E111", at, "unresolved substitution or type parameter")
   }
 

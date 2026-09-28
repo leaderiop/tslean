@@ -1,6 +1,7 @@
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import type { Checker, Node, Program, SourceFile } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
+import type { MonoInstance, MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
@@ -34,6 +35,10 @@ export interface LowerContext {
    * an owned `function*` body lowers, so yield statements distinguish owned
    * `yield*` (lowers to yieldStar) from stray yields (E238). */
   genDepth: { value: number }
+  /** Monomorphization plan (T-P0-19): the instances per generic
+   * declaration, the instance each call site resolves to, and the names of
+   * instance-backed generics. Absent when the module has no generics. */
+  readonly mono?: MonoPlan | undefined
 }
 
 /** Build a lowering context. `declNames` maps the type mapper's collected
@@ -50,6 +55,7 @@ export function makeLowerContext(inputs: {
   assumptions: Assumption[]
   registry: LibraryRegistry
   types: TypeMapContext
+  mono?: MonoPlan
 }): LowerContext {
   return {
     checker: inputs.checker,
@@ -65,6 +71,7 @@ export function makeLowerContext(inputs: {
     types: inputs.types,
     assumeCounter: { n: 0 },
     genDepth: { value: 0 },
+    mono: inputs.mono,
   }
 }
 

@@ -24,6 +24,7 @@ import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
+import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { declareLocal, makeLowerContext, refuseExpr, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 
@@ -121,9 +122,45 @@ export function buildProgram(
   // owning module's id (first declaration wins in sorted-path order).
   const declNames = new Map<string, DeclId>()
   const sorted = [...sourceFiles].sort((a, b) => relPath(repoRoot, a).localeCompare(relPath(repoRoot, b)))
+
+  // Monomorphization plan (T-P0-19): one project-wide pre-pass resolves the
+  // type-argument tuples of every generic call site; the per-file lowering
+  // then emits one concrete instance per tuple instead of refusing.
+  const monoTypeContexts = new Map<Node, TypeMapContext>()
+  const mono = planMonomorphizationSafe({
+    checker: project.checker,
+    sourceFiles: sorted,
+    cap: DEFAULT_INSTANCE_CAP,
+    mapArg: (file, type, at) => {
+      const fileKey = file as unknown as Node
+      let types = monoTypeContexts.get(fileKey)
+      if (types === undefined) {
+        types = typeContext(project, file, repoRoot)
+        // Collect the file's own and imported type declarations so named
+        // references encode the same decl ids the lowering contexts use.
+        collectTypeDecls(types, [file])
+        monoTypeContexts.set(fileKey, types)
+      }
+      try {
+        const mapped = mapType(types, type, at, 0)
+        return "code" in mapped ? null : mapped
+      } catch {
+        // Exotic actual types can panic the native checker: the candidate
+        // is simply not inferable, so the tuple stays unresolvable.
+        return null
+      }
+    },
+    relOf: (file) => relPath(repoRoot, file),
+  })
+
   for (const file of sorted) {
     const rel = relPath(repoRoot, file)
-    for (const name of moduleLevelNames(file)) declNames.set(name, `v:${rel}#${name}`)
+    for (const name of moduleLevelNames(file)) {
+      // Instance-backed generics no longer own their base declaration id —
+      // every reference must go through a monomorphic instance.
+      if (mono.genericDeclNames.has(name)) continue
+      declNames.set(name, `v:${rel}#${name}`)
+    }
   }
 
   for (const file of sorted) {
@@ -141,6 +178,7 @@ export function buildProgram(
       assumptions: moduleAssumptions,
       registry,
       types: typeContext(project, file, repoRoot),
+      mono,
     })
     const lowered = lowerModuleDeclarations(context, file, rel)
     moduleDiagnostics.push(...lowered.diagnostics)
@@ -320,8 +358,9 @@ function lowerFunctionDeclaration(
 ): DeclarationOutcome[] {
   const name = declarationName(statement) ?? "<anonymous>"
   if (hasTypeParameters(statement)) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19`)
-    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    return lowerGenericInstances(ctx, statement, name, rel, functions, externals, (node, instanceName, bindings) =>
+      lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
+    )
   }
   const exported = isExported(statement)
   const lowered = lowerFunctionLike(ctx, statement, name, rel, undefined, exported)
@@ -334,7 +373,91 @@ function lowerFunctionDeclaration(
   return [{ decl: `v:${rel}#${name}`, status: "extracted", codes }]
 }
 
+/** Lower a generic declaration's monomorphic instances (T-P0-19). When the
+ * plan holds no instances for the declaration — no resolvable call sites,
+ * polymorphic recursion, or the instance cap — the declaration keeps its
+ * TSL-E122 refusal with the planner's reason. */
+function lowerGenericInstances(
+  ctx: LowerContext,
+  node: Node,
+  name: string,
+  rel: string,
+  functions: TsirFunction[],
+  externals: TsirExternal[],
+  lower: (node: Node, instanceName: string, bindings: ReadonlyMap<string, TsirType>) => ReturnType<typeof lowerFunctionLike>,
+): DeclarationOutcome[] {
+  const mapBinding = (binding: { encoded: TsirType; checkerType: CheckerType; at: Node }): TsirType | null => {
+    try {
+      const mapped = mapType(ctx.types, binding.checkerType, binding.at, 0)
+      return "code" in mapped ? null : mapped
+    } catch {
+      return null
+    }
+  }
+  const mono = ctx.mono
+  const reason = mono?.refusalsByDecl.get(node)
+  if (reason !== undefined) {
+    const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic: ${reason}`)
+    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const instances = mono?.instancesByDecl.get(node)
+  if (instances === undefined || instances.length === 0) {
+    const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic — no monomorphic call site resolved a type-argument tuple`)
+    return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const outcomes: DeclarationOutcome[] = []
+  for (const instance of instances) {
+    // Re-map each binding inside THIS module's type context so type refs
+    // stay consistent with the module's declaration universe.
+    const mappedBindings = new Map<string, TsirType>()
+    let mappingFailed = false
+    for (const [paramName, binding] of instance.bindings) {
+      const mapped = mapBinding(binding)
+      if (mapped === null) {
+        mappingFailed = true
+        break
+      }
+      mappedBindings.set(paramName, mapped)
+    }
+    if (mappingFailed) {
+      const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${instance.name}: a type argument does not map to a verified type`)
+      outcomes.push({ decl: instance.id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+      continue
+    }
+    const lowered = lower(node, instance.name, mappedBindings)
+    if ("code" in lowered) {
+      outcomes.push({ decl: instance.id, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      continue
+    }
+    functions.push(lowered.function)
+    externals.push(...lowered.externals)
+    outcomes.push({ decl: instance.id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+  }
+  return outcomes
+}
+
 function lowerFunctionLike(
+  ctx: LowerContext,
+  node: Node,
+  name: string,
+  rel: string,
+  self: { selfId: LocalId; selfType: TsirType } | undefined,
+  exported: boolean,
+  bindings?: ReadonlyMap<string, TsirType> | undefined,
+): LoweredFunction | Diagnostic {
+  if (bindings === undefined) return lowerFunctionLikeBound(ctx, node, name, rel, self, exported)
+  // Monomorphized instance (T-P0-19): type parameters resolve through the
+  // instance's bindings for the duration of this body only.
+  const previous = ctx.types.typeBindings
+  ctx.types.typeBindings = bindings
+  try {
+    return lowerFunctionLikeBound(ctx, node, name, rel, self, exported)
+  } finally {
+    ctx.types.typeBindings = previous
+  }
+}
+
+function lowerFunctionLikeBound(
   ctx: LowerContext,
   node: Node,
   name: string,
@@ -440,8 +563,11 @@ function lowerModuleConst(
       // binding is the function's name, not a constant value.
       const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
       if ((generic?.length ?? 0) > 0) {
-        const diagnostic = refuseStmt(ctx, "TSL-E122", initializer, `function ${name} is generic — monomorphization lands in T-P0-19`)
-        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+        for (const outcome of lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>
+          lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
+        )) {
+          outcomes.push(outcome)
+        }
         continue
       }
       const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))

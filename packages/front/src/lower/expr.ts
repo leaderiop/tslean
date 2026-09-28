@@ -337,6 +337,16 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // User functions: the callee names a collected declaration or a local.
   if (callee.kind === SyntaxKind.Identifier) {
     const text = calleeText
+    // Monomorphized instance call (T-P0-19): the plan pre-resolved this
+    // call site's type-argument tuple; the callee is the instance id.
+    const instance = ctx.mono?.instanceByCall.get(node)
+    if (instance !== undefined) {
+      const type = typeAt(ctx, node)
+      return { k: "call", callee: instance.id, args, type, span: ctxSpan(ctx, node) }
+    }
+    if (ctx.mono?.genericDeclNames.has(text) === true) {
+      return refuseExpr(ctx, "TSL-E122", callee, `call to ${text} has no resolvable type-argument tuple (higher-rank or polymorphically recursive)`)
+    }
     const declId = ctx.declNames.get(text)
     if (declId !== undefined) {
       const type = typeAt(ctx, node)

@@ -112,7 +112,7 @@ export const CODES = {
   "TSL-E122": {
     block: "module",
     title: "Generic declaration is outside the verified subset",
-    hint: "Monomorphization lands in T-P0-19; concretize the type parameters.",
+    hint: "Call the generic at concrete type arguments so monomorphization can instantiate it; generic type declarations, polymorphic recursion and higher-rank uses stay outside v0.",
   },
   "TSL-E230": {
     block: "stmt",
