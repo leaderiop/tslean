@@ -3,9 +3,9 @@ id: T-P0-26
 title: "Front-end: resolve imported callees and identifiers by symbol, not by name"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-p0-25
+claimed_at: 2026-09-29T10:00:00Z
 size: S
 priority: normal
 depends_on: [T-P0-24]
