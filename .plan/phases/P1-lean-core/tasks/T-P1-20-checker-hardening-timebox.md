@@ -24,6 +24,10 @@ adrs: [ADR-EL-003]
 evidence: []
 ccr: CCR-EL-139
 ---
+## Handoff
+
+Registered as CCR-EL-139 (spec/README 1.142): the register row was lost in a rebase union and restored post-merge by the reviewer; the reservation note in spec/components/009-typesets.md rev 1.3 carries the reusable trio.
+
 
 # T-P1-20 — Recursive self-ref discriminator under full guarding (timeboxed hardening)
 
