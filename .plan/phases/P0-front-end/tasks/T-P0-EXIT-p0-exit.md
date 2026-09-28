@@ -3,7 +3,7 @@ id: T-P0-EXIT
 title: "P0 exit: gates, front-end hygiene check, ADRs Accepted"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T07:00:00Z
 size: S

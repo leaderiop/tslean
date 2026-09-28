@@ -1,6 +1,6 @@
 # P0 exit report
 
-> **Task:** T-P0-EXIT · **Date:** 2026-09-28 · **Commit:** `<exit-merge-sha>` · **Author:** omp-proc-m0-06 · **Reviewer:** `<reviewer-id>`
+> **Task:** T-P0-EXIT · **Date:** 2026-09-28 · **Commit:** `aa2ab41` · **Author:** omp-proc-m0-06 · **Reviewer:** `<reviewer-id>`
 
 ## 1. Gate results (from KPI-GATES.md)
 
