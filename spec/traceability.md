@@ -74,6 +74,7 @@ Seeded with the migrated feature files (CCR-EL-001). The Behavior column is inte
 | REQ-EL-008 | `features/determinism.feature` (UC-TOOL) | — |
 | REQ-EL-009 | `features/diagnostics.feature` (UC-TOOL) | — |
 | REQ-EL-010 | `features/ci_proof_gate.feature` (UC-TOOL) | — |
+| REQ-EL-011 | `features/ts_lean_extract.feature` (UC-TOOL) | — |
 
 Scenario-level identity remains `BDD-Snn` per BDD-T1 (EL-COUNCIL-04-BDD §3); the 36-row scenario skeleton lives in artifact 04 §6 and migrates into §6 here as obligations land.
 

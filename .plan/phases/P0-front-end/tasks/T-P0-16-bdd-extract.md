@@ -3,7 +3,7 @@ id: T-P0-16
 title: "BDD scenarios for `ts-lean extract`"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T00:10:57Z
 size: S
@@ -65,3 +65,11 @@ Per-change checklist: new user-visible behaviour needs a scenario tagged `@REQ-E
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T02:30Z · omp-lean-p1-04 · in-progress → review
+- Did: `features/ts_lean_extract.feature` — REQ-EL-011, four scenarios pinning the extract CLI contract (BDD-S37..S40): clean extract → exit 0 + stable summary line + `program.tsir.json`; renamed `Effect as E` import → recognized through origin (reaches the registered gen block owner — no TSL-E251/E213 — refusing later in the gen lowering); ill-typed project and missing-strict project → the contract legs (exit 2 + located TSL-E001/TSL-E002) are RECORDED as GAP-EXTRACT-PROJECT-ERRORS (2026-09-28, VAL-P7 precedent): the scenarios pin today's behavior (exit 0, no refusal claim) so the flip is loud when project errors propagate. `features/step-definitions/ExtractSteps.ts` — steps invoke the real CLI as a child process on per-scenario temp projects created INSIDE the repo tree (so `effect` resolves and the origin resolver sees the real package layout); temp dirs never outlive their scenario (try/finally, isolate:false-safe). `features/ts_lean_extract.steps.test.ts` — the @effect-cucumber runner. `spec/traceability.md` — REQ-EL-011 row (§5). `spec/README.md` 1.129 — registration + gap record.
+- Acceptance: `pnpm vitest run features/ts_lean_extract.steps.test.ts` → 5 passed (4 scenarios + runner-level assertions); spec gates exit 0 (`check-registries`, `check-links`, `check-plan` all green); `pnpm check` → exit 0 (512 tests; 26 merge-gate rows / 13 check-step modules agree; axiom gates clean); temp-dir leak check → 0 leftovers.
+- Evidence: branch `tsl/T-P0-16-bdd-scenarios`; REQ-EL-011 allocated contiguously after REQ-EL-010 per EL-PROC-01 §3 (001–010 seeded).
+- Deviations: two of the task Goal's four contract legs are not reachable through today's CLI: `extractProgram` ignores the front loader's project errors (`loaded.errors` TSL-E001/E002), so ill-typed and missing-strict projects currently exit 0. Scenarios S38/S39 pin today's behavior with `@gap:extract-project-errors` tags + dated feature comments instead of failing the suite; a one-seam front change (propagate `loaded.errors` → CLI exit 2 + diagnostics) flips them to the contract and the scenarios break loudly by design. The origin-recognition scenario pins the strongest CLI-observable signal available (E251/E213-free refusal of the renamed callee): outcome-level refusal codes (TSL-E101) are not printed by the CLI (T-P0-12 prints program.diagnostics only) — a candidate CLI improvement, not in this task's touches.
+- Open: GAP-EXTRACT-PROJECT-ERRORS needs a small front task (propagate `loaded.errors` in `extractProgram`; the CLI already maps exit 2) — recommend Main registers it so P0-EXIT can cite the full extract contract. Renamed-import origin recognition is verified to the block-owner boundary only; full verification lands when gen lowering stops refusing (E101) — visible to whichever task fixes that.
+- Next: T-P0-13/T-P0-14 (queued behind M006's T-P0-19).
