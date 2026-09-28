@@ -8,8 +8,10 @@
 // `--check`: regenerate in memory and byte-compare against the committed
 // corpus. Writes nothing; exit 0 identical, 1 otherwise.
 //
+// `External.lean` (T-P2-09-F2): one `opaque` per signature-keyed external the
+// corpus calls (the emitter and this generator share `externalSignature`).
+//
 // Lake-build status (check-step 75): see .plan/reports/P2-corpus-frontier.md.
-// The generation gate (--check) is the green contract.
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
 
@@ -18,6 +20,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
 import { moduleDependencies, translateProgram } from "../packages/translate/src/emit.ts"
+import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -38,6 +41,7 @@ function goldenModuleFiles() {
 export function buildCorpus() {
   const files = {}
   const modules = []
+  const covered = []
   for (const name of goldenModuleFiles()) {
     const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
     const program = decodeTsirProgram({
@@ -54,8 +58,9 @@ export function buildCorpus() {
       .replace(/\.ts$/, "")
       .split("/")
       .map(pascal)
+    covered.push(program.modules[0])
     const depImports = moduleDependencies(program.modules[0]).map((d) => `import TsLeanCorpus.${d.replace(/\.ts$/, "").split("/").map(pascal).join(".")}`)
-    const facadeImports = ["import TsLean", "import TsLean.Value", ...depImports, "", "open TsLean", ""].join("\n")
+    const facadeImports = ["import TsLean", "import TsLean.Value", "import TsLeanCorpus.External", ...depImports, "", "open TsLean", ""].join("\n")
     const merged = `${facadeImports}\n${translateProgram(program)
       .map((file) => file.content)
       .join("\n")}`
@@ -63,7 +68,8 @@ export function buildCorpus() {
     modules.push(modulePath)
   }
   modules.sort()
-  const imports = modules
+  files["External.lean"] = renderExternalsFile(collectExternalSignatures(covered))
+  const imports = ["import TsLeanCorpus.External", ...modules
     .map((m) => {
       const p = m
         .replace(/\.ts$/, "")
@@ -71,7 +77,7 @@ export function buildCorpus() {
         .map(pascal)
         .join(".")
       return `import TsLeanCorpus.${p}`
-    })
+    })]
   return { files: { "TsLeanCorpus.lean": `${imports.join("\n")}\n`, ...files }, modules }
 }
 

@@ -1,5 +1,6 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.External
 
 open TsLean
 
@@ -25,7 +26,7 @@ namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
 def findReceipt (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsString) :=
   do
-    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (p : Record_RecordPaymentIdReceipt) => do
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (p : Record_RecordPaymentIdReceipt) => do
         pure (p.paymentId == paymentId))
     let hit := es_ReadonlyArray_prototype_find_1
     if (hit).isNone then

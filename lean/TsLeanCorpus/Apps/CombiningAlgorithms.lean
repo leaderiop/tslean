@@ -1,5 +1,6 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.External
 
 open TsLean
 
@@ -26,18 +27,18 @@ def soloDecision {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Enum_
     return (TsLean.JsString.ofUtf16 "Deny")
 def batchDecide (roles : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (List Enum_EnumDenyPermit) :=
   do
-    let es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map (fun (role : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_1323326f (fun (role : TsLean.JsString) => do
         let soloDecision_1 ← soloDecision role
         pure soloDecision_1)
     return es_ReadonlyArray_prototype_map_2
 def denyOverrides (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    let es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+    let es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (r : Record_RecordAppliesEffect) => do
         pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny"))))
     let denied := es_ReadonlyArray_prototype_find_3
     if (!(denied).isNone) then
       return (TsLean.JsString.ofUtf16 "Deny")
-    let es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+    let es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (r : Record_RecordAppliesEffect) => do
         pure r.applies)
     let permitted := es_ReadonlyArray_prototype_find_4
     if (!(permitted).isNone) then
@@ -45,7 +46,7 @@ def denyOverrides (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult 
     return (TsLean.JsString.ofUtf16 "Deny")
 def firstApplicable (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find (fun (r : Record_RecordAppliesEffect) => do
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (r : Record_RecordAppliesEffect) => do
         pure r.applies)
     let hit := es_ReadonlyArray_prototype_find_5
     if (hit).isNone then

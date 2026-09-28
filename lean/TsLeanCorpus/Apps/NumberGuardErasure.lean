@@ -1,5 +1,6 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.External
 
 open TsLean
 
@@ -11,13 +12,13 @@ namespace TsLeanCorpus.Apps.NumberGuardErasure
 -- generated from apps/number-guard-erasure.ts — do not edit
 def clampDepth (depth : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue TsLean.JsNum :=
   do
-    let es_NumberConstructor_isNaN_1 ← TsLeanCorpus.External.ext_es_NumberConstructor_isNaN depth
+    let es_NumberConstructor_isNaN_1 ← TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74 depth
     return (if es_NumberConstructor_isNaN_1 then (TsLean.JsNum.int 0) else depth)
 def isBoundedValue (value : TsLean.JsNum) (bound : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_NumberConstructor_isFinite_2 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite value
+    let es_NumberConstructor_isFinite_2 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74 value
     let and_4 ← if es_NumberConstructor_isFinite_2 then do
-        let es_NumberConstructor_isFinite_3 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite bound
+        let es_NumberConstructor_isFinite_3 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74 bound
         pure es_NumberConstructor_isFinite_3
       else do
         pure false
@@ -29,7 +30,7 @@ def isBoundedValue (value : TsLean.JsNum) (bound : TsLean.JsNum) : TsLean.JsResu
     return and_6
 def isInvalidPermits (permits : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_NumberConstructor_isInteger_7 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger permits
+    let es_NumberConstructor_isInteger_7 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74 permits
     let and_9 ← if es_NumberConstructor_isInteger_7 then do
         let gt_8 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
         pure gt_8
@@ -38,7 +39,7 @@ def isInvalidPermits (permits : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue 
     return (!and_9)
 def isValidPermits (permits : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let es_NumberConstructor_isInteger_10 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger permits
+    let es_NumberConstructor_isInteger_10 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74 permits
     let and_12 ← if es_NumberConstructor_isInteger_10 then do
         let gt_11 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
         pure gt_11

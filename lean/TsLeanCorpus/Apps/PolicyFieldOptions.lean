@@ -1,5 +1,6 @@
 import TsLean
 import TsLean.Value
+import TsLeanCorpus.External
 import TsLeanCorpus.Apps.VoidAndReturnRecord
 
 open TsLean

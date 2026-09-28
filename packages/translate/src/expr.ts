@@ -1,6 +1,7 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, lit, paren, proj, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
+import { externalSignature, EXTERNAL_NAMESPACE } from "./externals.ts"
 import { emitStmts } from "./stmt.ts"
 import { namespacePrefix } from "./layout.ts"
 import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
@@ -353,11 +354,9 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
     }
     case "extCall": {
-      // Call site of an unmodelled library operation; the declarations are
-      // T-P2-09-F2 (`TsLeanCorpus.External`).
-      const ext = expr.ext.replace(/^x:/, "ext_").replaceAll(/[^a-zA-Z0-9_]/g, "_")
+      const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const bound = bindMonadic(ext.replace(/^ext_/, ""), [`TsLeanCorpus.External.${ext}`, ...argDocs.map(arg)].join(" "), ctx)
+      const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), [`${EXTERNAL_NAMESPACE}.${sig.name}`, ...argDocs.map(arg)].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "object": {
