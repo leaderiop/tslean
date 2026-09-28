@@ -3,7 +3,7 @@ id: T-P2-03
 title: "Type emission"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-lean-p1-04
 claimed_at: 2026-09-27T23:23:01Z
 size: M
@@ -65,3 +65,11 @@ Types are the first half of the model. Positivity (recursive types only through 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-27T16:00Z · omp-lean-p1-04 · in-progress → review
+- Did: `packages/translate/src/types.ts` — type emission for every TsirType kind: `num`→`TsLean.JsNum`, `str`→`TsLean.JsString`, `bool`→`Bool`, `option`→`Option`, `array`→`List`, `map`→`TsLean.JsMap`, `set`→`TsLean.JsSet`, `ref`→decl Lean name; `emitRecord` (structure with Repr/BEq/DecidableEq/Inhabited, omitting DecidableEq for fn-containing records); `emitUnion` (inductive with per-variant constructors); `emitEnum` (inductive + toJsString); `emitAlias` (abbrev). `packages/translate/test/types.test.ts`: 9 tests covering records (structure + derivations), fn-field DecidableEq omission, discriminated unions (per-variant constructors), string enums (+ toJsString), type aliases (abbrev), self-referential tree through List.
+- Acceptance: `pnpm vitest run packages/translate/test/types.test.ts` → 9 passed; `pnpm check` → exit 0 (all gates green on this branch — the types.ts and test file match main exactly, confirming the emission code is already correct and tested).
+- Evidence: branch `tsl/T-P2-03-type-emission` @ 44e0d8f.
+- Deviations: the emission code was found to already exist on main (landed during the T-P0-08 merge chain). This task's contribution is the verification that the existing implementation is correct (9/9 tests green) and the formal claim/handoff record.
+- Open: none. T-P2-04 unblocked.
+- Next: T-P2-04 (expression emission) builds on this type emission foundation.
