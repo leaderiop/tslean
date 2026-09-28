@@ -2,8 +2,197 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "decl": "t:apps/void-and-return-record.ts#RecordFields",
+              "fields": [
+                {
+                  "name": "fields",
+                  "value": {
+                    "k": "var",
+                    "ref": "l:fields",
+                    "span": {
+                      "column": 92,
+                      "end": 1888,
+                      "file": "apps/void-and-return-record.ts",
+                      "line": 37,
+                      "start": 1882
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 90,
+                "end": 1890,
+                "file": "apps/void-and-return-record.ts",
+                "line": 37,
+                "start": 1880
+              },
+              "type": {
+                "decl": "t:apps/void-and-return-record.ts#RecordFields",
+                "k": "ref"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 62,
+              "end": 1890,
+              "file": "apps/void-and-return-record.ts",
+              "line": 37,
+              "start": 1852
+            },
+            "test": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:fields",
+                "span": {
+                  "column": 62,
+                  "end": 1858,
+                  "file": "apps/void-and-return-record.ts",
+                  "line": 37,
+                  "start": 1852
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 73,
+                  "end": 1872,
+                  "file": "apps/void-and-return-record.ts",
+                  "line": 37,
+                  "start": 1863
+                },
+                "type": {
+                  "k": "undef"
+                }
+              },
+              "span": {
+                "column": 62,
+                "end": 1872,
+                "file": "apps/void-and-return-record.ts",
+                "line": 37,
+                "start": 1852
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "decl": "t:apps/void-and-return-record.ts#RecordFields",
+              "fields": [],
+              "k": "object",
+              "span": {
+                "column": 85,
+                "end": 1877,
+                "file": "apps/void-and-return-record.ts",
+                "line": 37,
+                "start": 1875
+              },
+              "type": {
+                "decl": "t:apps/void-and-return-record.ts#RecordFields",
+                "k": "ref"
+              }
+            },
+            "type": {
+              "decl": "t:apps/void-and-return-record.ts#RecordFields",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/void-and-return-record.ts#fieldsKey",
+      "name": "fieldsKey",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:fields",
+          "name": "fields",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/void-and-return-record.ts#RecordFields",
+        "k": "ref"
+      },
+      "span": {
+        "column": 26,
+        "end": 1891,
+        "file": "apps/void-and-return-record.ts",
+        "line": 35,
+        "start": 1744
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/void-and-return-record.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/void-and-return-record.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
+    }
+  ]
 }
 

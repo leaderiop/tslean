@@ -13,6 +13,7 @@
 | + T-P2-09-F3 (well-formed emission) | 27 | 124 | syntax gone; the failures move to *missing names* (facade functions, externals) and field notation |
 | + T-P2-09-F2 (externals), facade before T-P2-09-F1 (implementer's measurement) | 29 | 76 | the rest was waiting on T-P2-09-F1 (facade functions) and the front-end |
 | **+ T-P2-09-F1 merged on `main` (reviewer's measurement, rebased branch, `eec76a2` + F3 + F2)** | **41** | 12 | 6 modules left, all with a front-end / record-identity cause (below) |
+| **+ T-P0-24 (front-end: shorthand, `{}`/`[]` typing, callee scoping) and the `Option.bind` argument order (implementer's measurement, branch `tsl/T-P0-24-shorthand-props`)** | **47** | 0 | `lake build TsLeanCorpus` (root) also builds; `check-lean-axioms TsLeanCorpus`: 49 files, 1622 declarations, clean. Two functions (`hasRelationship`, `hasSignature`) are now refused (two spreads) and absent, see below; green is still a type-check result |
 
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
@@ -37,7 +38,7 @@ Classes 1–3 vanish with F1, now on `main` (measured by the reviewer after the 
 
 | # | Class (with F1) | Errors | Modules | Fixed by |
 |---:|---|---:|---|---|
-| 4 | `fieldsKey` unlowered (as above) | 6 | PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature | **T-P0-24** |
+| 4 | `fieldsKey` unlowered (as above; fixed by T-P0-24: `{}` typed by context, and the local `fieldsKey` no longer resolves to the last module's) | 6 | PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature | **T-P0-24** |
 | 5 | `Fields missing: level / account / paymentId, receipt` — object-literal **shorthand** properties dropped by `lowerObjectLiteral` (`{ level, compartments }` becomes `{ compartments }`) | 3 (+1 overloaded) | LabelLattice (2), LedgerService, PaymentService | **T-P0-24** |
 | 6 | `Application type mismatch` — the same structural record `{ level, compartments }` is declared once per module, so `LabelLattice.Record_…` ≠ `SecurityLabel.Record_…` at the cross-module call | 2 | LabelLattice | **T-P2-09-F4** (translator, new) |
 
@@ -47,6 +48,9 @@ then flip `scripts/check-steps/75-lake-corpus.mjs` from `SKIP` to a real `lake b
 
 ## Findings that are not build errors (recorded, not fixed here)
 
+- **Object literals with two spreads are refused, not translated** (T-P0-24): `hasRelationship` and `hasSignature` (`policy-relationship-signature.ts`)
+  spread two records. The front-end used to keep only the last spread (a silent drop of the first); it now refuses with TSL-E214, so the two
+  functions are absent from the golden and the module is green without them. Needs a multi-source `spreadUpdate` (proposed T-P0-25).
 - **The front-end drops the receiver of every member-call `extCall`** (`xs.find(f)` is `find(f)`): 38 receiver-less
   extCalls in the corpus (19 distinct signatures). The corpus externals are therefore receiver-less
   (`ext_es_ReadonlyArray_prototype_find_<hash> (p0 : α0 → …)`).

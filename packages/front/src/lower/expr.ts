@@ -15,7 +15,7 @@ import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
-import { freshAssumption, refuseExpr, type LowerContext } from "./context.ts"
+import { findEmbeddedDiagnostic, freshAssumption, refuseExpr, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -185,7 +185,18 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
   const local = ctx.scope.get(text)
   if (local !== undefined) {
-    const type = typeAt(ctx, node)
+    let type = typeAt(ctx, node)
+    if (isTypeDiagnostic(type as TsirType | Diagnostic)) {
+      // Flow narrowing can leave a type with no TSIR shape (`T & {}` after
+      // `x === undefined` on a `T`). Narrowing is not modelled (the frontier
+      // report records it), so the reference keeps its DECLARED type.
+      // A reference with no mappable declared type either (`unknown`) keeps
+      // the diagnostic-shaped type: `typeof x === "…"` tests are legal over
+      // it, and the function-level guard in `lowerFunctionLike` refuses any
+      // function that still carries one.
+      const declared = declaredTypeOf(ctx, node)
+      if (declared !== undefined) type = declared
+    }
     return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
   }
   const model = LIB_CONSTS.get(text)
@@ -196,6 +207,17 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
   return refuseExpr(ctx, "TSL-E213", node, `identifier ${text} does not resolve to a local or a collected declaration`)
+}
+
+/** The declared (un-narrowed) type of the symbol an identifier names, when it
+ * maps without a diagnostic. */
+function declaredTypeOf(ctx: LowerContext, node: Node): TsirType | undefined {
+  const symbol = ctx.checker.getSymbolAtLocation(node)
+  if (symbol === undefined) return undefined
+  const declared = ctx.checker.getTypeOfSymbol(symbol)
+  if (declared === undefined) return undefined
+  const mapped = mapType(ctx.types, declared, node, 0) as TsirType | Diagnostic
+  return isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
 function libConst(ctx: LowerContext, node: Node, model: string): Lowered {
@@ -508,6 +530,12 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   return refuseExpr(ctx, "TSL-E214", node, `unsupported unary operator (SyntaxKind ${view.operator})`)
 }
 
+/** `mapType` returns a diagnostic for an unmappable type; `typeAt` casts it
+ * to a type, so a node whose type must be inspected checks for it here. */
+function isTypeDiagnostic(type: TsirType | Diagnostic): type is Diagnostic {
+  return (type as Diagnostic).code !== undefined
+}
+
 function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { condition: Node; whenTrue: Node; whenFalse: Node }
   const test = lowerExpr(ctx, view.condition)
@@ -516,9 +544,28 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(thenBranch)) return thenBranch
   const elseBranch = lowerExpr(ctx, view.whenFalse)
   if (isDiagnostic(elseBranch)) return elseBranch
-  const type = typeAt(ctx, node)
+  let type = typeAt(ctx, node)
+  if (isTypeDiagnostic(type as TsirType | Diagnostic)) {
+    // The checker types `c ? {} : { a }` as a union that is not a mappable
+    // tagged union. The conditional's value is one of its branches, so the
+    // type is the branches' common type, else the type the context demands.
+    const common = JSON.stringify(thenBranch.type) === JSON.stringify(elseBranch.type) ? thenBranch.type : undefined
+    const contextual = contextualType(ctx, node)
+    const resolved = common !== undefined && !isTypeDiagnostic(common) ? common : contextual
+    if (resolved === undefined) {
+      const diagnostic = type as unknown as Diagnostic
+      ctx.diagnostics.push(diagnostic)
+      return diagnostic
+    }
+    type = resolved
+  }
   return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
 }
+
+// Runtime SyntaxKind values of the object-literal member forms (the unstable
+// declarations do not export them).
+const PROPERTY_ASSIGNMENT = 303
+const SHORTHAND_PROPERTY_ASSIGNMENT = 304
 
 function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { properties: readonly Node[] }
@@ -530,6 +577,12 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
       const expression = (property as unknown as { expression: Node }).expression
       const lowered = lowerExpr(ctx, expression)
       if (isDiagnostic(lowered)) return lowered
+      if (spreadBase !== undefined) {
+        // `spreadUpdate` has one base. Keeping only the last spread would
+        // drop the earlier ones' fields silently, and merging optional
+        // (Option) fields across two spreads is not defined by TSIR v0.
+        return refuseExpr(ctx, "TSL-E214", property, "object literal with more than one spread")
+      }
       spreadBase = lowered
       continue
     }
@@ -539,8 +592,19 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     property.forEachChild(function visitChild(child: Node) {
       kids.push(child)
     })
-    if (property.kind !== 303 || kids.length < 2) {
-      continue // tokens and non-property elements are skipped
+    if (property.kind === SHORTHAND_PROPERTY_ASSIGNMENT && kids.length >= 1) {
+      // `{ a }` is `{ a: a }`: the single child is the name, and it is also
+      // the value reference (it resolves through the same local scope).
+      const nameNode = kids[0]!
+      const value = lowerExpr(ctx, nameNode)
+      if (isDiagnostic(value)) return value
+      fields.push({ name: propertyNameText(nameNode), value })
+      continue
+    }
+    if (property.kind !== PROPERTY_ASSIGNMENT || kids.length < 2) {
+      // Methods, accessors and any other member form must never vanish from
+      // the record silently (KPI TSL-S1: refuse, never guess).
+      return refuseExpr(ctx, "TSL-E214", property, `unsupported object literal member (SyntaxKind ${property.kind})`)
     }
     const nameNode = kids[0]!
     const init = kids[kids.length - 1]!
@@ -552,11 +616,42 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
   if (spreadBase !== undefined) {
     return { k: "spreadUpdate", base: spreadBase, fields, type, span: ctxSpan(ctx, node) }
   }
-  const decl = (type as unknown as { readonly decl?: TypeId }).decl
+  let decl = (type as unknown as { readonly decl?: TypeId }).decl
+  if (decl === undefined) {
+    // The literal's own type is not a named record (`{}` has no properties,
+    // `{ xs: [] }` has an unmappable `never[]` member): the record is the one
+    // the context demands (declared return type, parameter, annotation), and
+    // the literal must fit it.
+    decl = contextualRecordFor(ctx, node, fields.map((f) => f.name))
+  }
   if (decl === undefined) {
     return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
   }
-  return { k: "object", decl, fields, type, span: ctxSpan(ctx, node) }
+  return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+}
+
+/** The contextual record declaration when an object literal with exactly
+ * these field names can be that record: every literal name is a field, and
+ * every required field is given. */
+function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly string[]): TypeId | undefined {
+  const mapped = contextualType(ctx, node)
+  if (mapped === undefined || mapped.k !== "ref") return undefined
+  const record = ctx.types.decls.get(mapped.decl)
+  if (record === undefined || record.k !== "record") return undefined
+  const declared = new Set(record.fields.map((f) => f.name))
+  if (names.some((n) => !declared.has(n))) return undefined
+  const given = new Set(names)
+  if (record.fields.some((f) => !f.optional && !given.has(f.name))) return undefined
+  return mapped.decl
+}
+
+/** The mapped contextual type of an expression (declared return type,
+ * parameter type, annotation), when it maps without a diagnostic. */
+function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
+  const contextual = ctx.checker.getContextualType(node as never)
+  if (contextual === undefined) return undefined
+  const mapped = mapType(ctx.types, contextual, node, 0) as TsirType | Diagnostic
+  return isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
 function propertyNameText(nameNode: Node): string {
@@ -581,7 +676,18 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
     if (isDiagnostic(lowered)) return lowered
     items.push({ k: "item", value: lowered })
   }
-  const type = typeAt(ctx, node)
+  let type = typeAt(ctx, node)
+  if (findEmbeddedDiagnostic(type) !== undefined) {
+    // `[]` is typed `never[]`, which has no TSIR type: the element type is
+    // the one the context demands (`const s: State = { xs: [] }`).
+    const contextual = contextualType(ctx, node)
+    if (contextual === undefined || findEmbeddedDiagnostic(contextual) !== undefined) {
+      const embedded = findEmbeddedDiagnostic(type)!
+      ctx.diagnostics.push(embedded)
+      return embedded
+    }
+    type = contextual
+  }
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
 }
 

@@ -38,7 +38,7 @@ def applyCredit (accounts : (List Record_RecordAccountBalance)) (account : TsLea
         pure (a.account == account))
     let hit := es_ReadonlyArray_prototype_find_1
     if (hit).isNone then
-      return (accounts ++ (TsLean.List.ofArray [({ balance := amount } : Record_RecordAccountBalance)]))
+      return (accounts ++ (TsLean.List.ofArray [({ account := account, balance := amount } : Record_RecordAccountBalance)]))
     let es_ReadonlyArray_prototype_map_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_cbdc28fc (fun (a : Record_RecordAccountBalance) => do
         let cond_3 ← if (a.account == account) then do
             let add_2 ← TsLean.JsNum.add a.balance amount

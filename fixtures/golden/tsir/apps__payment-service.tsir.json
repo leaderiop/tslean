@@ -13,7 +13,85 @@
       }
     }
   ],
-  "constants": [],
+  "constants": [
+    {
+      "exported": true,
+      "id": "v:apps/payment-service.ts#initialPaymentState",
+      "name": "initialPaymentState",
+      "span": {
+        "column": 1,
+        "end": 1396,
+        "file": "apps/payment-service.ts",
+        "line": 42,
+        "start": 1318
+      },
+      "type": {
+        "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+        "k": "ref"
+      },
+      "value": {
+        "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+        "fields": [
+          {
+            "name": "charges",
+            "value": {
+              "items": [],
+              "k": "array",
+              "span": {
+                "column": 61,
+                "end": 1380,
+                "file": "apps/payment-service.ts",
+                "line": 42,
+                "start": 1378
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            }
+          },
+          {
+            "name": "payments",
+            "value": {
+              "items": [],
+              "k": "array",
+              "span": {
+                "column": 75,
+                "end": 1394,
+                "file": "apps/payment-service.ts",
+                "line": 42,
+                "start": 1392
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            }
+          }
+        ],
+        "k": "object",
+        "span": {
+          "column": 50,
+          "end": 1396,
+          "file": "apps/payment-service.ts",
+          "line": 42,
+          "start": 1367
+        },
+        "type": {
+          "decl": "t:apps/payment-service.ts#RecordChargesPayments",
+          "k": "ref"
+        }
+      }
+    }
+  ],
   "externals": [
     {
       "id": "x:es/ReadonlyArray#prototype.find",
@@ -473,7 +551,42 @@
                       "k": "item",
                       "value": {
                         "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
-                        "fields": [],
+                        "fields": [
+                          {
+                            "name": "paymentId",
+                            "value": {
+                              "k": "var",
+                              "ref": "l:paymentId",
+                              "span": {
+                                "column": 35,
+                                "end": 2729,
+                                "file": "apps/payment-service.ts",
+                                "line": 78,
+                                "start": 2720
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            }
+                          },
+                          {
+                            "name": "receipt",
+                            "value": {
+                              "k": "var",
+                              "ref": "l:receipt",
+                              "span": {
+                                "column": 46,
+                                "end": 2738,
+                                "file": "apps/payment-service.ts",
+                                "line": 78,
+                                "start": 2731
+                              },
+                              "type": {
+                                "k": "str"
+                              }
+                            }
+                          }
+                        ],
                         "k": "object",
                         "span": {
                           "column": 33,

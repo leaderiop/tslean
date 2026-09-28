@@ -311,12 +311,6 @@
       ]
     },
     {
-      "decl": "v:apps/payment-service.ts#initialPaymentState",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
       "decl": "v:apps/payment-service.ts#processPayment",
       "codes": [
         "TSL-E101"
@@ -359,25 +353,7 @@
       ]
     },
     {
-      "decl": "v:apps/policy-field-options.ts#fieldsKey",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/policy-history-options.ts#fieldsKey",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/policy-relationship-signature.ts#depthKey",
-      "codes": [
-        "TSL-E214"
-      ]
-    },
-    {
-      "decl": "v:apps/policy-relationship-signature.ts#fieldsKey",
+      "decl": "v:apps/policy-relationship-signature.ts#hasRelationship",
       "codes": [
         "TSL-E214"
       ]
@@ -710,12 +686,6 @@
       "decl": "v:apps/tagged-data-union.ts#stampSubjectId",
       "codes": [
         "TSL-E111"
-      ]
-    },
-    {
-      "decl": "v:apps/void-and-return-record.ts#fieldsKey",
-      "codes": [
-        "TSL-E214"
       ]
     }
   ],
@@ -1561,12 +1531,12 @@
       }
     },
     {
-      "code": "TSL-E213",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/payment-port.ts",
-        "start": 2353,
-        "end": 2362,
-        "line": 70,
+        "start": 1428,
+        "end": 1470,
+        "line": 47,
         "column": 24
       }
     },
@@ -1591,6 +1561,16 @@
       }
     },
     {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 1428,
+        "end": 1470,
+        "line": 47,
+        "column": 24
+      }
+    },
+    {
       "code": "TSL-E213",
       "span": {
         "file": "apps/payment-port.ts",
@@ -1601,13 +1581,13 @@
       }
     },
     {
-      "code": "TSL-E214",
+      "code": "TSL-E213",
       "span": {
-        "file": "apps/payment-service.ts",
-        "start": 1367,
-        "end": 1396,
-        "line": 42,
-        "column": 50
+        "file": "apps/payment-port.ts",
+        "start": 2353,
+        "end": 2362,
+        "line": 70,
+        "column": 24
       }
     },
     {
@@ -1618,16 +1598,6 @@
         "end": 1982,
         "line": 61,
         "column": 73
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/payment-service.ts",
-        "start": 1367,
-        "end": 1396,
-        "line": 42,
-        "column": 50
       }
     },
     {
@@ -1783,121 +1753,21 @@
     {
       "code": "TSL-E214",
       "span": {
-        "file": "apps/policy-field-options.ts",
-        "start": 1428,
-        "end": 1430,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-field-options.ts",
-        "start": 1428,
-        "end": 1430,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-field-options.ts",
-        "start": 1428,
-        "end": 1430,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-field-options.ts",
-        "start": 1428,
-        "end": 1430,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-history-options.ts",
-        "start": 1289,
-        "end": 1291,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-history-options.ts",
-        "start": 1289,
-        "end": 1291,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-history-options.ts",
-        "start": 1289,
-        "end": 1291,
-        "line": 32,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-history-options.ts",
-        "start": 1289,
-        "end": 1291,
-        "line": 32,
-        "column": 26
+        "file": "apps/policy-relationship-signature.ts",
+        "start": 2756,
+        "end": 2785,
+        "line": 63,
+        "column": 3
       }
     },
     {
       "code": "TSL-E214",
       "span": {
         "file": "apps/policy-relationship-signature.ts",
-        "start": 2409,
-        "end": 2411,
-        "line": 51,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 2409,
-        "end": 2411,
-        "line": 51,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 2530,
-        "end": 2532,
-        "line": 54,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 2530,
-        "end": 2532,
-        "line": 54,
-        "column": 26
+        "start": 2756,
+        "end": 2785,
+        "line": 63,
+        "column": 3
       }
     },
     {
@@ -1934,40 +1804,20 @@
       "code": "TSL-E214",
       "span": {
         "file": "apps/policy-relationship-signature.ts",
-        "start": 2409,
-        "end": 2411,
-        "line": 51,
-        "column": 85
+        "start": 2756,
+        "end": 2785,
+        "line": 63,
+        "column": 3
       }
     },
     {
       "code": "TSL-E214",
       "span": {
         "file": "apps/policy-relationship-signature.ts",
-        "start": 2409,
-        "end": 2411,
-        "line": 51,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 2530,
-        "end": 2532,
-        "line": 54,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 2530,
-        "end": 2532,
-        "line": 54,
-        "column": 26
+        "start": 2756,
+        "end": 2785,
+        "line": 63,
+        "column": 3
       }
     },
     {
@@ -2331,6 +2181,16 @@
       }
     },
     {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2096,
+        "end": 2120,
+        "line": 38,
+        "column": 25
+      }
+    },
+    {
       "code": "TSL-E108",
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -2351,6 +2211,16 @@
       }
     },
     {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2096,
+        "end": 2120,
+        "line": 38,
+        "column": 25
+      }
+    },
+    {
       "code": "TSL-E108",
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -2641,6 +2511,26 @@
       }
     },
     {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1086,
+        "end": 1130,
+        "line": 31,
+        "column": 25
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1152,
+        "end": 1190,
+        "line": 32,
+        "column": 22
+      }
+    },
+    {
       "code": "TSL-E213",
       "span": {
         "file": "apps/service-port.ts",
@@ -2658,6 +2548,26 @@
         "end": 1750,
         "line": 49,
         "column": 25
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1086,
+        "end": 1130,
+        "line": 31,
+        "column": 25
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1152,
+        "end": 1190,
+        "line": 32,
+        "column": 22
       }
     },
     {
@@ -3098,46 +3008,6 @@
         "end": 5538,
         "line": 127,
         "column": 32
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/void-and-return-record.ts",
-        "start": 1875,
-        "end": 1877,
-        "line": 37,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/void-and-return-record.ts",
-        "start": 1875,
-        "end": 1877,
-        "line": 37,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/void-and-return-record.ts",
-        "start": 1875,
-        "end": 1877,
-        "line": 37,
-        "column": 85
-      }
-    },
-    {
-      "code": "TSL-E214",
-      "span": {
-        "file": "apps/void-and-return-record.ts",
-        "start": 1875,
-        "end": 1877,
-        "line": 37,
-        "column": 85
       }
     }
   ]

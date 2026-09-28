@@ -287,6 +287,36 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("lowers shorthand properties as { name, value: var } in source order (T-P0-24)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const both = asExpr(lowerByName("shortA")) as unknown as { k: string; fields: { name: string; value: TsirExpr }[] }
+      expect(both.k).toBe("object")
+      expect(both.fields.map((f) => f.name)).toEqual(["a", "b"])
+      expect(both.fields[0]?.value).toMatchObject({ k: "var", ref: "l:a" })
+      expect(both.fields[1]?.value).toMatchObject({ k: "var", ref: "l:b" })
+      const mixed = asExpr(lowerByName("shortMixed")) as unknown as { fields: { name: string; value: TsirExpr }[] }
+      expect(mixed.fields.map((f) => f.name)).toEqual(["a", "b"])
+      expect(mixed.fields[0]?.value).toMatchObject({ k: "var", ref: "l:a" })
+      expect(mixed.fields[1]?.value).toMatchObject({ k: "lit", value: 1 })
+      const spread = asExpr(lowerByName("shortSpread")) as unknown as { k: string; fields: { name: string; value: TsirExpr }[] }
+      expect(spread.k).toBe("spreadUpdate")
+      expect(spread.fields.map((f) => f.name)).toEqual(["a"])
+      expect(spread.fields[0]?.value).toMatchObject({ k: "var", ref: "l:a" })
+    })
+  })
+
+  it("refuses object-literal members it cannot lower instead of dropping them (T-P0-24)", async () => {
+    await exprFixture(({ lowerByName, diagnostics }) => {
+      const multi = lowerByName("twoSpreads")
+      expect(multi).toMatchObject({ code: "TSL-E214" })
+      expect((multi as Diagnostic).message).toContain("more than one spread")
+      const accessor = lowerByName("withMethod")
+      expect(accessor).toMatchObject({ code: "TSL-E214" })
+      expect((accessor as Diagnostic).message).toContain("unsupported object literal member")
+      expect(diagnostics.filter((d) => d.code === "TSL-E214")).toHaveLength(2)
+    })
+  })
+
   it("lowers element access, field access and optional chains", async () => {
     await exprFixture(({ lowerByName }) => {
       expect(asExpr(lowerByName("elemAccess"))).toMatchObject({ k: "index" })

@@ -238,7 +238,7 @@
                   }
                 }
               ],
-              "callee": "v:apps/security-label.ts#covers",
+              "callee": "v:apps/label-lattice.ts#covers",
               "k": "call",
               "span": {
                 "column": 40,
@@ -421,7 +421,7 @@
                   }
                 }
               ],
-              "callee": "v:apps/security-label.ts#covers",
+              "callee": "v:apps/label-lattice.ts#covers",
               "k": "call",
               "span": {
                 "column": 40,
@@ -1323,6 +1323,23 @@
             "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
             "fields": [
               {
+                "name": "level",
+                "value": {
+                  "k": "var",
+                  "ref": "l:level",
+                  "span": {
+                    "column": 12,
+                    "end": 2491,
+                    "file": "apps/label-lattice.ts",
+                    "line": 59,
+                    "start": 2486
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
                 "name": "compartments",
                 "value": {
                   "items": [
@@ -1509,7 +1526,7 @@
                     }
                   }
                 ],
-                "callee": "v:apps/security-label.ts#compareLabels",
+                "callee": "v:apps/label-lattice.ts#compareLabels",
                 "k": "call",
                 "span": {
                   "column": 3,
@@ -1587,7 +1604,7 @@
                     }
                   }
                 ],
-                "callee": "v:apps/security-label.ts#compareLabels",
+                "callee": "v:apps/label-lattice.ts#compareLabels",
                 "k": "call",
                 "span": {
                   "column": 38,
@@ -1856,6 +1873,23 @@
           "value": {
             "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
             "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "k": "var",
+                  "ref": "l:level",
+                  "span": {
+                    "column": 12,
+                    "end": 2881,
+                    "file": "apps/label-lattice.ts",
+                    "line": 69,
+                    "start": 2876
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
               {
                 "name": "compartments",
                 "value": {

@@ -24,6 +24,7 @@ end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
+def initialPaymentState : Record_RecordChargesPayments := ({ charges := (TsLean.List.ofArray []), payments := (TsLean.List.ofArray []) } : Record_RecordChargesPayments)
 def findReceipt (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsString) :=
   do
     let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_46f2713e (fun (p : Record_RecordPaymentIdReceipt) => do
@@ -39,7 +40,7 @@ def makeReceipt {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsStr
     return (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") (TsLean.JsString.ofUtf16 str_3))
 def withStoredReceipt {ε : Type} (state : Record_RecordChargesPayments) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε Record_RecordChargesPayments :=
   do
-    return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ } : Record_RecordPaymentIdReceipt)])) } : Record_RecordChargesPayments)
+    return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : Record_RecordPaymentIdReceipt)])) } : Record_RecordChargesPayments)
 end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService

@@ -122,3 +122,28 @@ export function refuseExpr(
   ctx.diagnostics.push(diagnostic)
   return diagnostic
 }
+
+/** A type-mapper diagnostic embedded where a `TsirType` belongs. `typeAt`
+ * casts `mapType`'s diagnostic result to a type, so an unmappable type
+ * (`never[]`, an untagged union) can ride into the IR unnoticed. Anything
+ * lowered must be free of these: the front-end refuses, it never emits a
+ * diagnostic-shaped type (KPI TSL-S1). Returns the first one, in key order. */
+export function findEmbeddedDiagnostic(value: unknown): Diagnostic | undefined {
+  if (value === null || typeof value !== "object") return undefined
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = findEmbeddedDiagnostic(item)
+      if (hit !== undefined) return hit
+    }
+    return undefined
+  }
+  const record = value as Record<string, unknown>
+  if (record["category"] === "error" && typeof record["code"] === "string" && typeof record["message"] === "string") {
+    return record as unknown as Diagnostic
+  }
+  for (const key of Object.keys(record)) {
+    const hit = findEmbeddedDiagnostic(record[key])
+    if (hit !== undefined) return hit
+  }
+  return undefined
+}

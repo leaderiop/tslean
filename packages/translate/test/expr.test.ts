@@ -105,6 +105,17 @@ describe("emission shapes", () => {
     expect(t).toBe("(Option.map (fun o => o.next) x)")
   })
 
+  it("emits optional chaining over an optional field as Option.bind with the option FIRST (Lean core argument order)", () => {
+    const rec: TsirType = { k: "ref", decl: "t:input.ts#R" }
+    const obj = expr({ k: "var", ref: "l:o", type: { k: "option", none: "undef", some: rec } })
+    const e = expr({ k: "field", obj, name: "next", optionalChain: true })
+    const decls = new Map([
+      ["t:input.ts#R", { k: "record", id: "t:input.ts#R", name: "R", exact: true, fields: [{ name: "next", type: NUM, optional: true }] }],
+    ])
+    const { doc } = emitExpr(e, { ...ctx(), decls } as never)
+    expect(print(doc)).toBe("(Option.bind o (fun o => o.next))")
+  })
+
   it("emits a spread update as a record update", () => {
     const e = expr({
       k: "spreadUpdate",

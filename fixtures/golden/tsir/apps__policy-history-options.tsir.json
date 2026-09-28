@@ -8,6 +8,174 @@
         {
           "k": "return",
           "value": {
+            "else": {
+              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "fields": [
+                {
+                  "name": "fields",
+                  "value": {
+                    "k": "var",
+                    "ref": "l:fields",
+                    "span": {
+                      "column": 33,
+                      "end": 1302,
+                      "file": "apps/policy-history-options.ts",
+                      "line": 32,
+                      "start": 1296
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 31,
+                "end": 1304,
+                "file": "apps/policy-history-options.ts",
+                "line": 32,
+                "start": 1294
+              },
+              "type": {
+                "decl": "t:apps/policy-history-options.ts#RecordFields",
+                "k": "ref"
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 3,
+              "end": 1304,
+              "file": "apps/policy-history-options.ts",
+              "line": 32,
+              "start": 1266
+            },
+            "test": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:fields",
+                "span": {
+                  "column": 3,
+                  "end": 1272,
+                  "file": "apps/policy-history-options.ts",
+                  "line": 32,
+                  "start": 1266
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 14,
+                  "end": 1286,
+                  "file": "apps/policy-history-options.ts",
+                  "line": 32,
+                  "start": 1277
+                },
+                "type": {
+                  "k": "undef"
+                }
+              },
+              "span": {
+                "column": 3,
+                "end": 1286,
+                "file": "apps/policy-history-options.ts",
+                "line": 32,
+                "start": 1266
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "fields": [],
+              "k": "object",
+              "span": {
+                "column": 26,
+                "end": 1291,
+                "file": "apps/policy-history-options.ts",
+                "line": 32,
+                "start": 1289
+              },
+              "type": {
+                "decl": "t:apps/policy-history-options.ts#RecordFields",
+                "k": "ref"
+              }
+            },
+            "type": {
+              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/policy-history-options.ts#fieldsKey",
+      "name": "fieldsKey",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:fields",
+          "name": "fields",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/policy-history-options.ts#RecordFields",
+        "k": "ref"
+      },
+      "span": {
+        "column": 19,
+        "end": 1304,
+        "file": "apps/policy-history-options.ts",
+        "line": 31,
+        "start": 1203
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
             "base": {
               "args": [
                 {
@@ -53,7 +221,7 @@
                   }
                 }
               ],
-              "callee": "v:apps/void-and-return-record.ts#fieldsKey",
+              "callee": "v:apps/policy-history-options.ts#fieldsKey",
               "k": "call",
               "span": {
                 "column": 6,
@@ -84,6 +252,23 @@
                     "value": "HasActed"
                   },
                   "value": "HasActed"
+                }
+              },
+              {
+                "name": "event",
+                "value": {
+                  "k": "var",
+                  "ref": "l:event",
+                  "span": {
+                    "column": 3,
+                    "end": 1431,
+                    "file": "apps/policy-history-options.ts",
+                    "line": 36,
+                    "start": 1426
+                  },
+                  "type": {
+                    "k": "str"
+                  }
                 }
               },
               {
@@ -225,6 +410,25 @@
   "path": "apps/policy-history-options.ts",
   "types": [
     {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-history-options.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
+    },
+    {
       "id": "t:apps/policy-history-options.ts#EnumAnyResource",
       "k": "enum",
       "members": [
@@ -263,25 +467,6 @@
       "id": "t:apps/policy-history-options.ts#RecordFieldsScope",
       "k": "record",
       "name": "RecordFieldsScope"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-history-options.ts#RecordFields",
-      "k": "record",
-      "name": "RecordFields"
     },
     {
       "exact": true,

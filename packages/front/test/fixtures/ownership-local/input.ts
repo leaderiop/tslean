@@ -17,7 +17,7 @@
 export const buildTails = (
   tails: ReadonlyArray<ReadonlyArray<string>>,
 ): ReadonlyArray<number> => {
-  const out: Array<string | number> = [];
+  const out: Array<number> = [];
   let n = 0;
   for (const tail of tails) {
     out[n] = tail.length;

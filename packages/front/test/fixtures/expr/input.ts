@@ -67,3 +67,23 @@ export function argsFn(): unknown {
 }
 export const objIs = Object.is(1, 1)
 export const simpleMap = new Map<string, number>()
+
+// T-P0-24: object-literal shorthand, conditional record literals, empty arrays.
+export interface Pair {
+  readonly a: number
+  readonly b: number
+}
+export interface Bag {
+  readonly xs: ReadonlyArray<number>
+}
+export interface OptFields {
+  readonly fields?: ReadonlyArray<string>
+}
+export const shortA = (a: number, b: number): Pair => ({ a, b })
+export const shortMixed = (a: number): Pair => ({ a, b: 1 })
+export const shortSpread = (s: Pair, a: number) => ({ ...s, a })
+export const twoSpreads = (s: Pair, t: Pair) => ({ ...s, ...t })
+export const withMethod = (a: number) => ({ a, get b() { return a } })
+export const emptyOrRecord = (f: ReadonlyArray<string> | undefined): OptFields =>
+  f === undefined ? {} : { fields: f }
+export const emptyBag = (): Bag => ({ xs: [] })

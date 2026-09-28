@@ -25,7 +25,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { declareLocal, makeLowerContext, refuseExpr, type LowerContext } from "./context.ts"
+import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, refuseExpr, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -186,6 +186,14 @@ export function buildProgram(
 
   for (const file of sorted) {
     const rel = relPath(repoRoot, file)
+    // A module's own top-level names shadow same-named declarations of other
+    // modules (`declNames` is program-wide and last-writer-wins: a module's
+    // private helper must never resolve to another module's same-named export).
+    const moduleDeclNames = new Map(declNames)
+    for (const name of moduleLevelNames(file)) {
+      if (mono.genericDeclNames.has(name)) continue
+      moduleDeclNames.set(name, `v:${rel}#${name}`)
+    }
     const moduleDiagnostics: Diagnostic[] = []
     const moduleAssumptions: Assumption[] = []
     const context = makeLowerContext({
@@ -194,7 +202,7 @@ export function buildProgram(
       sf: file,
       sourceFiles: project.sourceFiles,
       repoRoot,
-      declNames,
+      declNames: moduleDeclNames,
       diagnostics: moduleDiagnostics,
       assumptions: moduleAssumptions,
       registry,
@@ -525,6 +533,11 @@ function lowerFunctionLikeBound(
   const loweredResult = view.type === undefined ? typeAt(ctx, node) : typeAt(ctx, view.type)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
+  // Safety net (TSL-S1): no unmappable type may ride into the IR inside a
+  // lowered function. The site-specific fallbacks (conditional, array
+  // literal) run first; anything left is refused here, never emitted.
+  const embedded = findEmbeddedDiagnostic([params, statements, result])
+  if (embedded !== undefined) return embedded
   const externals = collectExternals(ctx, node)
   const effects = effectSummary(statements, paramIds)
   return {
@@ -651,6 +664,12 @@ function lowerModuleConst(
     const lowered = lowerExpr(ctx, initializer)
     if ("code" in lowered) {
       outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      continue
+    }
+    const embedded = findEmbeddedDiagnostic(lowered)
+    if (embedded !== undefined) {
+      ctx.diagnostics.push(embedded)
+      outcomes.push({ decl: id, status: "refused", codes: [embedded.code as DiagnosticCode] })
       continue
     }
     const constType = typeAt(ctx, nameNode)

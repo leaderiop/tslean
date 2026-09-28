@@ -284,6 +284,23 @@
                       "decl": "t:apps/ledger-service.ts#RecordAccountBalance",
                       "fields": [
                         {
+                          "name": "account",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:account",
+                            "span": {
+                              "column": 28,
+                              "end": 1501,
+                              "file": "apps/ledger-service.ts",
+                              "line": 43,
+                              "start": 1494
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        },
+                        {
                           "name": "balance",
                           "value": {
                             "k": "var",

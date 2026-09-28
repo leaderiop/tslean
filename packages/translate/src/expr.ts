@@ -312,7 +312,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         // `o?.f`: map the projection over the option (bind when `f` is itself optional).
         const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
         const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
-        return { bindings: obj.bindings, doc: raw(`(Option.${combinator} (fun o => o.${projName(expr.name)}) ${arg(obj.doc)})`) }
+        // Lean core: `Option.map f o` but `Option.bind o f` (option first).
+        const projection = `(fun o => o.${projName(expr.name)})`
+        const call = combinator === "bind" ? `${arg(obj.doc)} ${projection}` : `${projection} ${arg(obj.doc)}`
+        return { bindings: obj.bindings, doc: raw(`(Option.${combinator} ${call})`) }
       }
       if (expr.name === "length" && expr.obj.type.k === "array") {
         return { bindings: obj.bindings, doc: raw(`(TsLean.Array.length ${arg(obj.doc)})`) }
