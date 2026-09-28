@@ -583,6 +583,14 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
         // (Option) fields across two spreads is not defined by TSIR v0.
         return refuseExpr(ctx, "TSL-E214", property, "object literal with more than one spread")
       }
+      if (fields.length > 0 && spreadMayOverride(ctx, lowered.type, fields.map((f) => f.name))) {
+        // `{ a: 1, ...s }`: the spread comes LATER, so its keys override `a`.
+        // `spreadUpdate` applies its fields over the base (`{ s with a := 1 }`),
+        // which is the opposite precedence: refuse, never guess (KPI TSL-S1).
+        // A spread that provably has none of the earlier keys (`{ _tag, role,
+        // ...optionsOf(x) }`, disjoint keys) has no overlap, so order is moot.
+        return refuseExpr(ctx, "TSL-E214", property, "object literal with a property before a spread that may override it")
+      }
       spreadBase = lowered
       continue
     }
@@ -628,6 +636,16 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
   }
   return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+}
+
+/** Whether the spread of a value of `type` can carry a key named in `names`.
+ * Only a spread of a known record type with none of them is provably safe. */
+function spreadMayOverride(ctx: LowerContext, type: TsirType, names: readonly string[]): boolean {
+  if (type.k !== "ref") return true
+  const record = ctx.types.decls.get(type.decl)
+  if (record === undefined || record.k !== "record") return true
+  const keys = new Set(record.fields.map((f) => f.name))
+  return names.some((n) => keys.has(n))
 }
 
 /** The contextual record declaration when an object literal with exactly

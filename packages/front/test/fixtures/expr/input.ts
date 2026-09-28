@@ -87,3 +87,9 @@ export const withMethod = (a: number) => ({ a, get b() { return a } })
 export const emptyOrRecord = (f: ReadonlyArray<string> | undefined): OptFields =>
   f === undefined ? {} : { fields: f }
 export const emptyBag = (): Bag => ({ xs: [] })
+export const propBeforeSpread = (s: Pair, a: number): Pair => ({ a, ...s })
+// Reviewer (T-P0-24): a local whose declared type has no TSIR shape must be refused, never lowered with a diagnostic-shaped type.
+export const mixedLocal = (): number => {
+  const out: Array<string | number> = []
+  return out.length
+}
