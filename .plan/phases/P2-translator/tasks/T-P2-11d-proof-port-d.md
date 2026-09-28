@@ -3,9 +3,9 @@ id: T-P2-11d
 title: "Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey"
 phase: P2
 lane: translate
-status: claimed
-owner: omp-lean-p1-06
-claimed_at: 2026-09-28T13:30Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
