@@ -3,9 +3,9 @@ id: T-P0-23
 title: "Front-end: keep the receiver of member-call extCalls"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-p0-24
+claimed_at: 2026-09-28T20:09Z
 size: S
 priority: critical-path
 depends_on: [T-P0-14]
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-S5]
 adrs: [ADR-EL-005]
 evidence: []
+ccr: CCR-EL-141
 ---
 
 # T-P0-23 — Front-end: keep the receiver of member-call extCalls
