@@ -3,9 +3,10 @@ id: T-P5-01
 title: "Effect adapter semantics spec"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-06
+claimed_at: 2026-09-28T12:40Z
+ccr: CCR-EL-140
 size: M
 priority: normal
 depends_on: [T-P2-06, T-M0-10c]
