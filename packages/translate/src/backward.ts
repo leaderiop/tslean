@@ -1,0 +1,181 @@
+import type { LocalId, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+
+/** Backward-function emission (T-P3-05, spec 007 §4 R-UniqueParam).
+ *
+ * A function whose parameter is mutated — accepted by
+ * `analyzeParamOwnership` only under proven per-call-site uniqueness — is
+ * translated as a backward function: the callee returns
+ * `(result, updatedParam…)`, and the caller rebinds the argument from the
+ * returned pair. This is Aeneas's `&mut` technique adapted to JS
+ * (.research/07 §2).
+ *
+ * The v0 emission spans the bare-rebind subset: every parameter write is
+ * a whole-value reassignment of the parameter itself (`p := e`), and the
+ * body uses `let`, bare assigns, and `return`. Field-deep parameter
+ * mutation needs the record-update encoding and lands with the
+ * translator's record work; unsupported statement forms throw here (the
+ * front-side analysis marks the rest for later phases, and an unsupported
+ * shape must never silently emit a wrong translation).
+ *
+ * Unlike the forward emission (which types parameters `TsLean.Value`),
+ * backward functions carry their REAL parameter types: the updated-value
+ * tuple is what the caller's rebinding and the caller-sees-the-update
+ * proof consume. */
+
+/** The backward body's expression renderer. Deliberately narrow and
+ * self-contained: num literals render as `(.int n)` and checked num ops as
+ * `TsLean.JsNum.<op>` — the namespace the library actually defines (the
+ * forward emitter's `TsLean.Num.*` path and its `Num.ofInt` literal do not
+ * exist in the library; flagged to the translator owners, T-P2-06
+ * follow-up). Anything outside the bare-rebind subset throws. */
+function renderExpr(expr: TsirExpr): { readonly term: string } {
+  if (expr.k === "lit" && typeof expr.value === "number" && Number.isSafeInteger(expr.value)) {
+    return { term: `(.int ${expr.value})` }
+  }
+  if (expr.k === "var") {
+    const ref = String(expr.ref)
+    if (ref.startsWith("l:")) return { term: paramName(ref as LocalId, ref) }
+    throw new Error(`backward: non-local reference ${ref} is outside the v0 backward subset`)
+  }
+  if (expr.k === "num") {
+    const target = FORWARD_NUM_OPS[expr.op]
+    if (target === undefined) throw new Error(`backward: num op ${expr.op} is outside the v0 backward subset`)
+    const parts = expr.args.map((arg) => {
+      const rendered = renderExpr(arg)
+      return rendered.term
+    })
+    return { term: `(${target} ${parts.join(" ")})` }
+  }
+  throw new Error(`backward: expression ${expr.k} is outside the v0 backward subset`)
+}
+
+const FORWARD_NUM_OPS: Readonly<Record<string, string>> = {
+  add: "TsLean.JsNum.add",
+  sub: "TsLean.JsNum.sub",
+  mul: "TsLean.JsNum.mul",
+  lt: "TsLean.JsNum.lt",
+  le: "TsLean.JsNum.le",
+  gt: "TsLean.JsNum.gt",
+  ge: "TsLean.JsNum.ge",
+  eq: "TsLean.JsNum.eq",
+  ne: "TsLean.JsNum.ne",
+}
+
+export interface BackwardEmission {
+  readonly name: string
+  readonly lines: readonly string[]
+}
+
+function scalarType(type: { readonly k: string; readonly decl?: string }): string {
+  if (type.k === "ref") return type.decl!.replace(/^t:[^#]*#/, "")
+  const scalar: Record<string, string> = {
+    num: "TsLean.JsNum",
+    bigint: "Int",
+    str: "TsLean.JsString",
+    bool: "Bool",
+    undef: "Unit",
+    null: "Unit",
+    void: "Unit",
+  }
+  return scalar[type.k] ?? "TsLean.Value"
+}
+
+function paramName(id: LocalId, fallback: string): string {
+  return String(id).replace(/^l:/, "").replace(/^.*[/#]/, "") || fallback
+}
+
+function throwUnionDecl(fn: TsirFunction): readonly string[] {
+  if (fn.throws === null || fn.throws.k !== "opaque") return []
+  const name = `Thrown_${fn.name.replaceAll(/[^a-zA-Z0-9_]/g, "_")}`
+  return [`inductive ${name} where`, `  | thrown (value : TsLean.Value)`, `  deriving Repr, BEq, Inhabited`]
+}
+
+function errorTypeName(fn: TsirFunction): string {
+  if (fn.throws === null) return "Empty"
+  if (fn.throws.k === "ref") return fn.throws.decl.replace(/^t:[^#]*#/, "")
+  return `Thrown_${fn.name.replaceAll(/[^a-zA-Z0-9_]/g, "_")}`
+}
+
+/** Emit one backward function. `mutated` lists the parameter ids the
+ * ownership analysis accepted. */
+export function emitBackwardFunction(fn: TsirFunction, mutated: readonly LocalId[]): BackwardEmission {
+  const mutatedSet = new Set(mutated)
+  const params = fn.params.map((p) => ({ name: paramName(p.id, p.name), type: scalarType(p.type as { k: string; decl?: string }), id: p.id }))
+  const mutatedParams = params.filter((p) => mutatedSet.has(p.id))
+  if (mutatedParams.length === 0) throw new Error(`backward: ${fn.name} has no accepted mutated parameter`)
+  const resultType = scalarType(fn.result as { k: string; decl?: string })
+  const ε = errorTypeName(fn)
+  const tuple = [resultType, ...mutatedParams.map((p) => p.type)].join(" × ")
+  const signature = `def ${fn.name} (${params
+    .map((p) => `${p.name} : ${p.type}`)
+    .join(" ")}) : TsLean.JsResult ${ε} (${tuple}) := do`
+
+  const lines: string[] = [...throwUnionDecl(fn), signature]
+  for (const p of mutatedParams) lines.push(`  let mut ${p.name} := ${p.name}`)
+  emitBody(fn.body, mutatedParams.map((p) => p.name), lines, "  ")
+  return { name: fn.name, lines }
+}
+
+function emitBody(
+  body: readonly TsirStmt[],
+  mutatedNames: readonly string[],
+  lines: string[],
+  indent: string,
+): void {
+  for (const statement of body) {
+    emitStmt(statement, mutatedNames, lines, indent)
+  }
+}
+
+function emitStmt(
+  statement: TsirStmt,
+  mutatedNames: readonly string[],
+  lines: string[],
+  indent: string,
+): void {
+  switch (statement.k) {
+    case "let": {
+      const name = String(statement.id).replace(/^l:/, "").replace(/^.*[/#]/, "") || statement.name
+      if (statement.init === null) {
+        lines.push(`${indent}${name} := (.int 0)`)
+        return
+      }
+      const bind = statement.init.k === "num" ? "←" : ":="
+      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.init).term}`)
+      return
+    }
+    case "assign": {
+      // The supported subset: bare-local rebinds (the parameter itself, or
+      // a local). A field/index place needs the record-update encoding.
+      if (statement.target.k !== "local") {
+        throw new Error(`backward: field/index parameter writes are outside the v0 backward subset (${statement.target.k})`)
+      }
+      const name = String(statement.target.local).replace(/^l:/, "").replace(/^.*[/#]/, "")
+      const bind = statement.value.k === "num" ? "←" : ":="
+      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.value).term}`)
+      return
+    }
+    case "return": {
+      const value = statement.value === null ? "(.int 0)" : renderExpr(statement.value).term
+      lines.push(`${indent}pure (${[value, ...mutatedNames].join(", ")})`)
+      return
+    }
+    default:
+      throw new Error(`backward: statement ${statement.k} is outside the v0 backward subset`)
+  }
+}
+
+/** The caller side: bind the call's result tuple and rebind each mutated
+ * argument from it. `callText` is the rendered call (arguments included);
+ * `fresh` supplies deterministic fresh names. */
+export function emitBackwardCall(
+  callText: string,
+  mutatedNames: readonly string[],
+  fresh: (base: string) => string,
+): readonly string[] {
+  const names = [fresh("result"), ...mutatedNames.map((n) => fresh(`${n}_updated`))]
+  const binding = `let (${names.join(", ")}) ← ${callText}`
+  const rebinds = mutatedNames.map((n, i) => `${n} := ${names[i + 1]}`)
+  return [binding, ...rebinds]
+}
+
