@@ -1,5 +1,6 @@
 import type { Assumption, AssumptionId, TsirType } from "@ts-lean/tsir"
 import type { Checker, Node, SourceFile } from "./tsapi.ts"
+import { SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
 
 /** Trust annotator (T-P0-10, TSL-S4): every silent trust point becomes an
@@ -54,6 +55,13 @@ export function scanAnyTypedValues(sourceFile: SourceFile, checker: Checker, rep
   const assumptions: Assumption[] = []
   const seenSpans = new Set<string>()
   const walk = (node: Node): void => {
+    // Import declarations are never `any`-typed values, and querying the
+    // type of a type-only import clause panics the TS 7 checker (its symbol
+    // carries no value declared type — nil deref in
+    // tryGetDeclaredTypeOfSymbol). Skip the subtree wholesale (T-P1-14).
+    if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
+      return
+    }
     const type = (checker.getTypeAtLocation([node])[0] ?? {}) as { intrinsicName?: string }
     if (type.intrinsicName === "any") {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`

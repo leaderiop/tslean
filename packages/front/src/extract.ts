@@ -39,6 +39,14 @@ export interface ExtractResult {
 export interface FrontExtractOptions {
   readonly repoRoot: string
   readonly numberInputs?: NumberInputPolicy
+  /** Census support (T-P0-13/T-P1-14): lower only the module at this
+   * repo-relative path (the project still opens whole, so cross-file
+   * symbols resolve). The wrapper MUST forward this — a rewrite once
+   * dropped it and every census worker lowered its whole import closure. */
+  readonly onlyModule?: string
+  /** Census support: observed once the project is open, before lowering
+   * (the census reads checker advisories off it). */
+  readonly onLoaded?: (project: LoadedProject) => void
 }
 
 export async function extractProgram(
@@ -49,6 +57,13 @@ export async function extractProgram(
   const registry = await libraryRegistry
   return extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
+    // Census plumbing (T-P0-13): the per-file workers restrict lowering to
+    // their assigned module and read checker advisories off the loaded
+    // project. DROPPED once by a wrapper rewrite (T-PS-02 merge) — every
+    // census worker then lowered its whole import closure and the panic
+    // attribution was wrong; hardening.test.ts pins the forwarding.
+    onlyModule: options.onlyModule,
+    onLoaded: options.onLoaded,
     annotate: (program, project) => {
       refineThrowEffects(program)
       const analysis = analyzeThrownTypes(program, registry)

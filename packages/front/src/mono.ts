@@ -155,6 +155,8 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
  * type parameter appears, add the mapped actual type at the same structural
  * position to that parameter's candidates. Returns false when a parameter
  * cannot be bound. */
+const UNIFY_MAX_DEPTH = 16
+
 function unifyAgainst(
   checker: Checker,
   formal: CheckerType,
@@ -163,7 +165,15 @@ function unifyAgainst(
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
   at: Node,
+  depth = 0,
+  seen = new Set<CheckerType>(),
 ): boolean {
+  // Depth + cycle guards: Effect-heavy formals carry structurally recursive
+  // types, and an unbounded structural walk spun for minutes on Qadi.ts
+  // (T-P1-14 class 2). Beyond the bound the tuple is honestly unresolvable.
+  if (depth > UNIFY_MAX_DEPTH) return false
+  if (seen.has(formal)) return true
+  seen.add(formal)
   if (isTypeParameter(formal)) {
     const name = typeParameterName(formal)
     if (name === undefined) return false
@@ -180,7 +190,7 @@ function unifyAgainst(
     return formalArgs.every((f, i) => {
       const actualArg = actualArgs[i]
       if (actualArg === undefined) return false
-      return unifyAgainst(checker, f, actualArg, candidates, mapArg, file, at)
+      return unifyAgainst(checker, f, actualArg, candidates, mapArg, file, at, depth + 1, seen)
     })
   }
   const formalUnion = unionConstituents(formal)
@@ -215,7 +225,7 @@ function unifyAgainst(
     const snapshot: Candidates = new Map()
     for (const [name, list] of candidates) snapshot.set(name, [...list])
     for (const constituent of actualUnion) {
-      const ok = constituent !== undefined && unifyAgainst(checker, formal, constituent, candidates, mapArg, file, at)
+      const ok = constituent !== undefined && unifyAgainst(checker, formal, constituent, candidates, mapArg, file, at, depth + 1, seen)
       if (!ok) {
         candidates.clear()
         for (const [name, list] of snapshot) candidates.set(name, list)
@@ -235,7 +245,7 @@ function unifyAgainst(
       const actualType = actualProperty.type
       if (formalType === undefined || actualType === undefined) continue
       matched = true
-      if (!unifyAgainst(checker, formalType, actualType, candidates, mapArg, file, at)) return false
+      if (!unifyAgainst(checker, formalType, actualType, candidates, mapArg, file, at, depth + 1, seen)) return false
     }
     if (matched) return true
   }

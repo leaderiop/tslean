@@ -141,9 +141,16 @@ export function buildProgram(
   // type-argument tuples of every generic call site; the per-file lowering
   // then emits one concrete instance per tuple instead of refusing.
   const monoTypeContexts = new Map<Node, TypeMapContext>()
+  // With onlyModule (census workers), the planner walks the target module
+  // only: the unfiltered closure made the planner pay for files this worker
+  // never lowers (Qadi.ts worker: >4 min of RPC-bound walking). Cross-file
+  // call sites into the target are a per-file-isolation trade-off the census
+  // accepts by construction.
+  const planSourceFiles =
+    onlyModule === undefined ? sorted : sorted.filter((f) => relPath(repoRoot, f) === onlyModule)
   const mono = planMonomorphizationSafe({
     checker: project.checker,
-    sourceFiles: sorted,
+    sourceFiles: planSourceFiles,
     cap: DEFAULT_INSTANCE_CAP,
     mapArg: (file, type, at) => {
       const fileKey = file as unknown as Node

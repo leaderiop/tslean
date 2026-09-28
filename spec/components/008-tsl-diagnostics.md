@@ -156,6 +156,14 @@ Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 Registered by T-P0-09 (CCR-EL-122). Emitted by
 `packages/front/src/lower/gen.ts` and `packages/front/src/lower/expr.ts`.
 
+> **Revision 1.6 note (T-P1-14, CCR-EL-131):** no codes added or changed.
+> The P1 hardening round fixed two native-checker fault classes behind the
+> registered refusals — the trust scanner queried the type of type-only
+> import clauses (checker nil deref; import subtrees are now skipped), and
+> the monomorphization unifier walked structurally recursive types without
+> a depth bound (bounded at depth 16; beyond it the tuple refuses honestly
+> under TSL-E122). The qadi cold-extraction failure set fell 31 → 0.
+
 ## Thrown-type and catch-policy block (`TSL-E239`–`TSL-E240`)
 
 | Code | Block | Meaning | Example | Fix hint |
