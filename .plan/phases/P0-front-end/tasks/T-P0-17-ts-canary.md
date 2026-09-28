@@ -3,7 +3,7 @@ id: T-P0-17
 title: "TypeScript 7.x canary"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T03:35:00Z
 size: S
