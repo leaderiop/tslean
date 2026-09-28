@@ -3,7 +3,7 @@ id: T-PS-08
 title: "`ts-lean analyze` CLI, bench and analyze report"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T08:47:58Z
 size: M
