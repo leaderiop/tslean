@@ -3,7 +3,7 @@ id: T-P3-04
 title: "Exactness analysis for reflective operations"
 phase: P3
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T09:20Z
 size: M
