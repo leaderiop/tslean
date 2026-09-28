@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 63 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 100 |
+| `done` | 101 |
 | `dropped` | 0 |
 | **total** | **166** |
 
@@ -76,7 +76,7 @@ Sizes: S = 50, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-23](phases/P0-front-end/tasks/T-P0-23-extcall-receiver.md) | Front-end: keep the receiver of member-call extCalls | front | S | ★ | T-P0-14 |  | `done` | omp-front-p0-24 |
 | [T-P0-24](phases/P0-front-end/tasks/T-P0-24-object-shorthand-dropped.md) | Front-end: object-literal shorthand properties and silently unlowered exports | front | S | ★ | T-P0-14 |  | `done` | omp-front-p0-24 |
 | [T-P0-25](phases/P0-front-end/tasks/T-P0-25-multi-spread-records.md) | Front-end/translator: object literals with several spreads and optional-field override across spreads | front | M |  | T-P0-24, T-P0-23 |  | `claimed` | omp-front-p0-25 |
-| [T-P0-26](phases/P0-front-end/tasks/T-P0-26-imported-callee-identity.md) | Front-end: resolve imported callees and identifiers by symbol, not by name | front | S |  | T-P0-24 |  | `claimed` | omp-front-p0-25 |
+| [T-P0-26](phases/P0-front-end/tasks/T-P0-26-imported-callee-identity.md) | Front-end: resolve imported callees and identifiers by symbol, not by name | front | S |  | T-P0-24 |  | `done` | omp-front-p0-25 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
