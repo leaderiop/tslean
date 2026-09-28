@@ -3,9 +3,9 @@ id: T-P0-25
 title: "Front-end/translator: object literals with several spreads and optional-field override across spreads"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-p0-25
+claimed_at: 2026-09-29T09:00:00Z
 size: M
 priority: normal
 depends_on: [T-P0-24, T-P0-23]
@@ -28,6 +28,7 @@ touches:
 kpis: [TSL-S5, TSL-S1]
 adrs: [ADR-EL-005]
 evidence: []
+ccr: CCR-EL-142
 ---
 
 # T-P0-25 — Object literals with several spreads, and optional-field override across spreads
