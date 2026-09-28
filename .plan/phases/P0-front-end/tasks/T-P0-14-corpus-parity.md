@@ -3,7 +3,7 @@ id: T-P0-14
 title: "Corpus TSIR goldens and the parity report"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-04
 claimed_at: 2026-09-28T00:56:53Z
 size: M
