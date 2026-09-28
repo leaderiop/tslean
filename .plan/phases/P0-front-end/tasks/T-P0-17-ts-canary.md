@@ -3,9 +3,9 @@ id: T-P0-17
 title: "TypeScript 7.x canary"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proc-m0-06
+claimed_at: 2026-09-28T03:35:00Z
 size: S
 priority: normal
 depends_on: [T-P0-14]
@@ -17,6 +17,7 @@ touches:
 kpis: [TSL-S6]
 adrs: [ADR-EL-003]
 evidence: []
+ccr: CCR-EL-127
 ---
 
 # T-P0-17 — TypeScript 7.x canary
