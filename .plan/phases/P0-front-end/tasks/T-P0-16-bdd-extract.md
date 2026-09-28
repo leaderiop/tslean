@@ -3,9 +3,9 @@ id: T-P0-16
 title: "BDD scenarios for `ts-lean extract`"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-28T00:10:57Z
 size: S
 priority: normal
 depends_on: [T-P0-12]
