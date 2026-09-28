@@ -3,7 +3,7 @@ id: T-P2-09-F1
 title: "F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proc-m0-06
 claimed_at: 2026-09-28T14:35:00Z
 size: M
@@ -24,7 +24,7 @@ evidence: []
 
 # T-P2-09-F1 — Facade functions the corpus references
 
-> **Status:** `claimed` · **Size:** M · **Lane:** translate · **Priority:** high
+> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** high
 > **Depends on:** [T-P2-09](T-P2-09-corpus-lean.md)
 > **Unblocks:** the corpus modules blocked only on these functions
 
@@ -58,3 +58,11 @@ Land the missing facade functions the generated corpus references, with real imp
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-28T20:30Z · omp-proc-m0-06 · claimed → review
+- Did: new `lean/TsLean/Logic.lean` (`Logic.Nullish` class + `Logic.nullish l (r : Unit → α)`, instances for `Option α` and `TslValue` where only `undef` is nullish); new `lean/TsLean/List.lean` (`List.ofArray` over a list literal, `List.ofArrayData` over `Array`); `String.lean`: `JsString.ofUtf16` (class `ToUtf16`, instances `String` -> `ofString`, `JsString` -> id, so strConcat's `ofUtf16 (d)` also typechecks) and `instance : Append JsString` (the emitter lowers string `+` to `++`); `Object.lean`: `TsLean.Record.update base { f := v, … }` as a macro to `{ base with f := v, … }` (a plain function cannot take a partial field patch); `Value.lean`: `instance : Inhabited TslValue := ⟨.undef⟩`; `TsLean.lean` imports Value, List, Logic; `lean/TsLean/Tests/Facade.lean` (#guard tests) imported from `Tests.lean`.
+- Acceptance: `~/.elan/bin/lake build TsLean TsLean.Tests` → exit 0; `~/.elan/bin/lake build TsLean` → exit 0; `node scripts/check-lean-axioms.mjs TsLean` → exit 0 ("29 source files, 869 declarations, clean"); `pnpm check` → exit 1 at step 10 (plan-lint) only, on `.plan` files already on main: `T-P2-09-F1`/`T-P2-09-F2` ids fail `/^T-[A-Z0-9]+-(?:\d+[a-z]*|EXIT)$/` and F1's `priority: high` is not in {critical-path, normal}; a scratch copy of `scripts/run-check.mjs` with only step 10 filtered out (deleted afterwards, not committed) → exit 0 across every other gate (lake builds, corpus, proofs, regeneration guard: 48 corpus files byte-identical).
+- Evidence: commit on branch `tsl/T-P2-09-F1-facade-functions`.
+- Deviations: (1) `Record.update` is a macro, not a `def` (syntax token `TsLean.Record.update`), needed so `{ _tag := … }` patches type-check against the base record; (2) added `Append JsString` (not in the task list, needed by the emitted `++`); (3) `pnpm check` red on main-resident plan files as above, not weakened or edited.
+- Open: EMITTER BUG (P106/F3 slice): the corpus emits `«TsLean.List.ofArray»`, `«TsLean.Logic.nullish»`, `«TsLean.Record.update»`, `«TsLean.JsString.ofUtf16»`; guillemets make a single-component name `TsLean.Logic.nullish` that resolves to nothing, and `Record.update` as a macro token requires the plain unescaped dotted spelling. `packages/translate/src/leandoc.ts` must render dotted library idents unescaped. Also the zero-arg lambda renders `fun  =>`; nullish expects `fun () =>`. Plan-lint id regex should accept `-F1` suffix ids (gate fix task needed) and priority `high` is invalid.
+- Next: after the emitter fix, regenerate the corpus and rebuild `TsLeanCorpus`.

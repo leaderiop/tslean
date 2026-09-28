@@ -1,0 +1,25 @@
+/-!
+Array-literal construction. A JavaScript array of modeled elements is a
+`List α` (EL-COMP-014, `TsLean.Array`); the translator lowers an array
+literal `[a, b]` to `TsLean.List.ofArray [a, b]`.
+-/
+namespace TsLean
+
+namespace List
+
+/-- JS array literal `[e₀, …, eₙ]` (ECMA-262 §13.2.4): the dense array of the
+element values in order. The literal's elements are already a Lean list, so
+this is the identity on the element order — it exists so the lowered form
+names the JS construct and gives the array model one construction point. -/
+def ofArray (elements : _root_.List α) : _root_.List α := elements
+
+/-- The `Array` form of a lowered array literal converts in order. -/
+def ofArrayData (elements : _root_.Array α) : _root_.List α := elements.toList
+
+@[simp] theorem ofArray_eq (elements : _root_.List α) : ofArray elements = elements := rfl
+
+@[simp] theorem ofArrayData_eq (elements : _root_.Array α) :
+    ofArrayData elements = elements.toList := rfl
+
+end List
+end TsLean

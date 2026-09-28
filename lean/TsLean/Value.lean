@@ -41,6 +41,10 @@ inductive TslValue where
   | ref (slot : Nat)
   deriving Repr
 
+/-- The default captured value is `undef` (JS `undefined`); generated
+`Thrown_*` exception types derive `Inhabited` through it. -/
+instance : Inhabited TslValue := ⟨.undef⟩
+
 namespace TslValue
 
 /-- Decode UTF-16 units into a Lean `String` by pairing surrogate units into

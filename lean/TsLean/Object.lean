@@ -1,3 +1,4 @@
+import Lean
 import TsLean.Num
 /-!
 The v0 model of `Object.keys` / `Object.values` / `Object.entries` /
@@ -47,4 +48,14 @@ def get (r : JsRecord α) (k : String) : Option α :=
   | none => none
 
 end Object
+
+/-- JS object spread update `{ ...base, f: v, … }` (ECMA-262 §13.2.5.5) on an
+exact record (ADR-EL-012): `TsLean.Record.update base { f := v, … }` is Lean's
+structure update `{ base with f := v, … }` — every field not listed keeps
+`base`'s value, listed fields take the new values, and the result has
+`base`'s type. Being syntax, the patch is checked against the record's own
+fields, so an unknown field is a Lean error, not a silent add. -/
+macro "TsLean.Record.update " base:term:max "{" fields:Lean.Parser.Term.structInstField,* "}" : term =>
+  `({ $base with $fields,* })
+
 end TsLean

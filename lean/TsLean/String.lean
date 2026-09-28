@@ -55,6 +55,20 @@ string literals to (§1). -/
 def ofString (s : String) : JsString :=
   ⟨(s.toList.flatMap encodeChar).toArray⟩
 
+/-- Sources `ofUtf16` accepts: the source text of a literal (`String`) or an
+already-modeled `JsString`. -/
+class ToUtf16 (α : Type) where
+  toJsString : α → JsString
+
+instance : ToUtf16 String := ⟨ofString⟩
+instance : ToUtf16 JsString := ⟨id⟩
+
+/-- `JsString.ofUtf16 "text"`: source text to the UTF-16-unit `JsString`
+(ECMA-262 §6.1.4, §11.8.4) — the form the translator emits for string
+literals and template-literal parts. On a `String` it is `ofString`; on a
+`JsString` (a template part that is already a string) it is the identity. -/
+def ofUtf16 [ToUtf16 α] (source : α) : JsString := ToUtf16.toJsString source
+
 /-- Decode a single unit, or a valid surrogate pair, into a scalar value. -/
 private def decodeChars : List UInt16 → Option (List Char)
   | [] => some []
@@ -449,6 +463,10 @@ def endsWith (s t : JsString) (e : Option JsNum) : JsResult ε Bool :=
 /-- `s + t` and template-literal assembly (§5): concatenation of the unit
 arrays; numbers go through the JsNum `String()` row first. -/
 def append (a b : JsString) : JsString := ⟨a.units ++ b.units⟩
+
+/-- `a ++ b` on `JsString` is `append` (the emitter lowers `+` on strings and
+template literals to `++`). -/
+instance : Append JsString := ⟨append⟩
 
 /-- Segments between successive non-overlapping matches of a non-empty
 separator, cut once `remaining` pieces are owed; the fuel counts the scan

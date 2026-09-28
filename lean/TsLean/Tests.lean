@@ -6,6 +6,7 @@ import TsLean.Tests.GridArray
 import TsLean.Tests.GridNumBoundary
 import TsLean.Tests.GridCollections
 import TsLean.Tests.Value
+import TsLean.Tests.Facade
 
 /-!
 Import-only aggregator for TsLean test modules.
