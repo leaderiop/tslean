@@ -318,3 +318,22 @@ export function heapShapedFor(
     return value
   })
 }
+
+/** The `--smt-inputs` integration (T-PS-05): mix SMT-enumerated
+ * precondition-satisfying inputs (see `enumerateInputs` in
+ * `@ts-lean/smt`) into a random generator stream. `weight` (per 100
+ * samples) is drawn from `smtInputs` and the rest from `random`. Both
+ * sides are deterministic for a given seed: fast-check draws are
+ * seed-driven and the enumerator is deterministic by construction. */
+export function withSmtInputs<T>(
+  random: fc.Arbitrary<T>,
+  smtInputs: readonly T[],
+  weight = 50,
+): fc.Arbitrary<T> {
+  if (smtInputs.length === 0) return random
+  const share = Math.min(100, Math.max(0, weight))
+  // An fc.nat index keeps the arbitrary pure and seed-replayable (a
+  // stateful cursor inside a map would break fast-check's determinism).
+  const smt = fc.nat(smtInputs.length - 1).map((i) => smtInputs[i]!)
+  return fc.oneof({ weight: share, arbitrary: smt }, { weight: 100 - share, arbitrary: random })
+}
