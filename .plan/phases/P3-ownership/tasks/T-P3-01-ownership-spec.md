@@ -3,7 +3,7 @@ id: T-P3-01
 title: "Ownership & identity semantics spec"
 phase: P3
 lane: front
-status: review
+status: done
 owner: omp-lean-p1-06
 claimed_at: 2026-09-28T06:05Z
 ccr: CCR-EL-132
