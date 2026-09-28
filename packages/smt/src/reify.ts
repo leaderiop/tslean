@@ -73,10 +73,15 @@ function readSexpr(text: string, start: number): { readonly text: string; readon
   return { text: text.slice(begin, i), end: i }
 }
 
-function decodeInt(value: string, what: string): number {
+function decodeInt(rawValue: string, what: string): number {
+  // The encoder's JS-number encoding wraps integers as (jsInt N); Z3 also
+  // renders negative Ints as (- N). Strip both wrappers.
+  const jsInt = /^\(jsInt\s+(-?\d+)\)$/.exec(rawValue)
+  const neg = /^\(-\s*(\d+)\)$/.exec(rawValue)
+  const value = jsInt !== null ? jsInt[1]! : neg !== null ? `-${neg[1]!}` : rawValue
   const n = Number(value)
   if (!Number.isSafeInteger(n)) {
-    throw new EncoderBug(`${what}: model assigned a non-safe-integer ${value} to a num input`)
+    throw new EncoderBug(`${what}: model assigned a non-safe-integer ${rawValue} to a num input`)
   }
   return n
 }

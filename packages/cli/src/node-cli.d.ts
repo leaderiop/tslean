@@ -41,6 +41,7 @@ declare module "node:child_process" {
 declare const process: {
   readonly execPath: string
   readonly argv: readonly string[]
+  hrtime: { readonly bigint: () => bigint }
   exit(code: number): never
 }
 

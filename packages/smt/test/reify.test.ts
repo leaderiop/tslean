@@ -75,6 +75,12 @@ describe("reifyArgs", () => {
     expect(reifyArgs(SCALAR_MODEL, fn)).toEqual([4, true, "hi"])
   })
 
+  it("decodes the encoder's (jsInt N) and Z3's (- N) model shapes", () => {
+    const fn = scalarFn([{ name: "x", type: NUM }])
+    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  (jsInt 4503599627370496))", fn)).toEqual([4503599627370496])
+    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  (- 5))", fn)).toEqual([-5])
+  })
+
   it("decodes bigint as a real BigInt and literal constants by value type", () => {
     const fn = scalarFn([
       { name: "x", type: { k: "bigint" } },
