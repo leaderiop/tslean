@@ -3,9 +3,9 @@ id: T-P2-05
 title: "Statement and loop emission"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-p1-04
+claimed_at: 2026-09-28T16:10:46Z
 size: L
 priority: critical-path
 depends_on: [T-P2-04]

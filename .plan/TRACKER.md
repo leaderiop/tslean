@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 69 |
-| `claimed` | 1 |
+| `todo` | 68 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -107,7 +107,7 @@ Sizes: S = 44, M = 78, L = 34 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-02](phases/P2-translator/tasks/T-P2-02-names-layout.md) | Name mangling and generated file layout | translate | S | ★ | T-P2-01 |  | `done` | omp-lean-p1-04 |
 | [T-P2-03](phases/P2-translator/tasks/T-P2-03-emit-types.md) | Type emission | translate | M | ★ | T-P2-02, T-P1-08 |  | `done` | omp-lean-p1-04 |
 | [T-P2-04](phases/P2-translator/tasks/T-P2-04-emit-expressions.md) | Expression emission | translate | L | ★ | T-P2-03, T-P1-07 |  | `done` | omp-lean-p1-04 |
-| [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `todo` | — |
+| [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `claimed` | omp-lean-p1-04 |
 | [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `todo` | — |
 | [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `done` | omp-lean-p1-06 |
 | [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
