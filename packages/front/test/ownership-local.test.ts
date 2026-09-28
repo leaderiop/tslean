@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest"
+import { analyzeLocalMutation } from "../src/ownership/local.ts"
+import { extractProgram } from "../src/extract.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const OWNERSHIP_TSCONFIG = "packages/front/test/fixtures/ownership-local/tsconfig.json"
+
+async function extractOwnershipFixture() {
+  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot() })
+}
+
+async function analyzed() {
+  const { program } = await extractOwnershipFixture()
+  return { program, analysis: analyzeLocalMutation(program) }
+}
+
+function fnResult(
+  program: Awaited<ReturnType<typeof extractOwnershipFixture>>["program"],
+  analysis: ReturnType<typeof analyzeLocalMutation>,
+  name: string,
+) {
+  const module = program.modules.find((m) => m.functions.some((f) => f.name === name))
+  const fn = module?.functions.find((f) => f.name === name)
+  if (fn === undefined) throw new Error(`fixture function ${name} not extracted`)
+  return {
+    ownership: analysis.ownershipByFn.get(fn.id),
+    pending: analysis.pendingParams.get(fn.id),
+    violations: analysis.violations.filter((v) => v.decl === fn.id),
+  }
+}
+
+describe("local mutation analysis (T-P3-02)", () => {
+  it("accepts the qadi-style local builders", async () => {
+    // The group-by-head shape (fixtures/apps/group-by-head.ts): a locally
+    // allocated array filled by index writes inside a for-of and moved out
+    // as the root of the return. The move is not an escape (spec 007 §3).
+    const { program, analysis } = await analyzed()
+    const builder = fnResult(program, analysis, "buildTails")
+    expect(builder.violations).toEqual([])
+    expect(builder.ownership?.ownedLocals.length).toBeGreaterThan(0)
+
+    // The role-names shape (fixtures/apps/iterative-role-names.ts): a
+    // locally allocated record folded inside a for-of.
+    const tally = fnResult(program, analysis, "tallyNames")
+    expect(tally.violations).toEqual([])
+    expect(tally.ownership?.ownedLocals.length).toBeGreaterThan(0)
+  })
+
+  it("refuses the index-write live-iteration case with TSL-E306", async () => {
+    // spec 007 §7 (R-LiveIteration): `a[0] = y` inside `for (const y of a)`.
+    const { program, analysis } = await analyzed()
+    const live = fnResult(program, analysis, "liveIndexWrite")
+    expect(live.violations.map((v) => v.code)).toEqual(["TSL-E306"])
+  })
+
+  it("refuses the push-form live-iteration case with TSL-E306", async () => {
+    // The task pitfall: `arr.push(x)` inside `for (const y of arr)`. The v0
+    // lowering drops member-call receivers, so the push cannot be proven
+    // not to hit the iterated array — refused per spec 007 §12.
+    const { program, analysis } = await analyzed()
+    const push = fnResult(program, analysis, "pushInForOf")
+    expect(push.violations.map((v) => v.code)).toEqual(["TSL-E306"])
+  })
+
+  it("refuses mutation after a non-move escape with TSL-E300", async () => {
+    const { program, analysis } = await analyzed()
+    // `o` is stored into `bag` (another value) before `o.v = 1`.
+    const escape = fnResult(program, analysis, "escapeThenMutate")
+    expect(escape.violations.map((v) => v.code)).toEqual(["TSL-E300"])
+
+    // `inner` is stored inside the returned record before its write.
+    const wrap = fnResult(program, analysis, "wrapEscape")
+    expect(wrap.violations.map((v) => v.code)).toEqual(["TSL-E300"])
+  })
+
+  it("refuses mutation through a name bound to another value with TSL-E300", async () => {
+    // `alias` is bound to `src`; the storage belongs to `src`'s owner.
+    const { program, analysis } = await analyzed()
+    const alias = fnResult(program, analysis, "aliasMutate")
+    expect(alias.violations.map((v) => v.code)).toEqual(["TSL-E300"])
+  })
+
+  it("marks parameter field mutation for T-P3-05 instead of refusing", async () => {
+    const { program, analysis } = await analyzed()
+    const param = fnResult(program, analysis, "paramMutation")
+    expect(param.violations).toEqual([])
+    expect(param.pending?.length).toBe(1)
+    expect(param.pending?.[0]).toMatch(/^l:/)
+    // The parameter is excluded from owned and from borrowed (it is
+    // pending for T-P3-05's backward-function translation).
+    expect(param.pending?.[0]).toBe("l:b")
+    expect(param.ownership?.ownedLocals).not.toContain("l:b")
+    expect(param.ownership?.borrowedLocals).not.toContain("l:b")
+  })
+
+  it("classifies ownership facts with disjoint lists", async () => {
+    const { program, analysis } = await analyzed()
+    for (const [decl, facts] of analysis.ownershipByFn) {
+      void decl
+      const seen = new Set([...facts.ownedLocals, ...facts.borrowedLocals, ...facts.escapingLocals])
+      expect(seen.size).toBe(facts.ownedLocals.length + facts.borrowedLocals.length + facts.escapingLocals.length)
+    }
+  })
+})
