@@ -1,0 +1,66 @@
+/**
+ * Fixtures for the exactness analysis (T-P3-04, spec 007 §6 R-Exact): the
+ * reflective operations (`Object.keys/values/entries`, object spread,
+ * `JSON.stringify`) are accepted only on values whose runtime key set
+ * provably equals the static type — literal-built in verified code, or
+ * carried through a declared exact boundary (`//@ exact <param>`, wired as
+ * an analysis option until the annotation scanner lands with T-P3-08).
+ */
+
+export interface Point {
+  readonly x: number
+  readonly y: number
+}
+
+/** Literal-built: Object.keys is exact. */
+export const keysOfLiteral = (): ReadonlyArray<string> => {
+  const p: Point = { x: 1, y: 2 };
+  return Object.keys(p);
+};
+
+/** Spread construction over a literal-built base stays exact. */
+export const keysOfSpread = (): ReadonlyArray<string> => {
+  const p: Point = { x: 1, y: 2 };
+  const shifted = { ...p, x: 3 };
+  return Object.keys(shifted);
+};
+
+/** Reflective over a parameter: refused (structural subtypes can carry
+ * runtime excess). */
+export const keysOfParam = (p: Point): ReadonlyArray<string> => {
+  return Object.keys(p);
+};
+
+/** The pitfall: spread construction reflects over the base's runtime keys. */
+export const spreadOfParam = (p: Point): Point => {
+  return { ...p, x: 3 };
+};
+
+/** JSON.stringify is reflective too: refused on a parameter. */
+export const stringifyParam = (p: Point): string => {
+  return JSON.stringify(p);
+};
+
+/** Exact through a declared boundary: an ASSUMED exactness boundary, not a
+ * refusal (the `//@ exact p` annotation, passed via the analysis options). */
+export const keysOfExactParam = (p: Point): ReadonlyArray<string> => {
+  return Object.keys(p);
+};
+
+/** An alias of an exact value is exact; a rebinding to an unknown origin
+ * (a call result) loses exactness. */
+export const keysOfAlias = (): ReadonlyArray<string> => {
+  const p: Point = { x: 1, y: 2 };
+  const alias = p;
+  return Object.keys(alias);
+};
+
+export const keysOfCallResult = (): ReadonlyArray<string> => {
+  const p: Point = { x: 1, y: 2 };
+  const copy = makePoint(p);
+  return Object.keys(copy);
+};
+
+const makePoint = (p: Point): Point => {
+  return { x: p.x, y: p.y };
+};
