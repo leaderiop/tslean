@@ -44,3 +44,6 @@ entries:
   - id: "EL-COMP-007"
     file: "007-ownership-tier1.md"
     title: "Tier-1 ownership and identity semantics: places, escape, uniqueness, identity on primitives, exactness, live iteration, throw paths, captures and realm assumptions"
+  - id: "EL-COMP-018"
+    file: "009-discriminated-unions.md"
+    title: "Discriminated unions in TSIR (v0 capability): recursive self-refs, Schema.Union/Struct-derived aliases, refusal classes"

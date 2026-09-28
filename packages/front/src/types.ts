@@ -453,11 +453,24 @@ function mapAliasTargetNode(
     return { k: "ref", decl: id }
   }
   if (targetNode.kind === SyntaxKind.TypeQuery) {
-    // `typeof value.Type` resolves through the property symbol: the schema
-    // wrapper hides the carried type from every other relation on this
-    // checker.
+    // `typeof value.Type` on a `Schema.Union([...])` const maps from the
+    // call's SYNTAX: the schema wrapper hides the carried type from every
+    // checker relation, so the member structs are read off the initializer
+    // (T-P1-15). Anything but a literal-tagged member struct refuses.
     const query = targetNode as unknown as { exprName?: Node }
-    const exprName = query.exprName
+    const exprName: Node | undefined = query.exprName
+    const exprText = qualifiedTextOf(exprName) ?? ""
+    if (exprText.endsWith(".Type")) {
+      const schemaCall = schemaUnionCallOf(ctx, exprText.slice(0, -".Type".length))
+      if (schemaCall !== undefined) {
+        if (schemaCall.startsWith("Schema.Union(")) {
+          return mapSchemaUnionMembers(ctx, schemaCall, at, depth, nameHint)
+        }
+        // Schema.Struct consts map to a single record ref.
+        const record = mapSchemaTypeText(ctx, schemaCall, at, depth)
+        if (record !== undefined && !isDiagnostic(record)) return record
+      }
+    }
     const symbol = exprName === undefined ? undefined : ctx.checker.getSymbolAtLocation(exprName)
     const resolved = symbol === undefined ? undefined : ctx.checker.getTypeOfSymbol(symbol)
     if (resolved === undefined) return undefined
@@ -684,7 +697,10 @@ function mapUnion(
       return { k: "bool" }
     }
     if (literals.every((v) => typeof v === "string")) {
-      const name = nameHint ?? synthesizedName("Enum", [...literals].sort())
+      // Enums keep the T-P0-05 synthesized name (member-derived): the alias
+      // nameHint is reserved for unions, where recursion needs the stable
+      // self-ref name.
+      const name = synthesizedName("Enum", [...literals].sort())
       const id = declIdFor(ctx, ctx.sourceFile, name)
       if (!ctx.decls.has(id)) {
         ctx.decls.set(id, { k: "enum", id, name, members: [...literals].sort() })
@@ -721,23 +737,44 @@ function mapDiscriminatedUnion(
     return typeDiagnostic(ctx, "TSL-E103", at, "union without members")
   }
   for (const tagField of ["_tag", "kind", "type"] as const) {
-    const variants: TsirVariant[] = []
-    const tags: string[] = []
-    const memberDecls: TsirTypeDecl[] = []
-    let usable = true
+    // Pass 1 — tag scan only: every member must carry a unique string
+    // literal tag. Knowing the union is discriminable BEFORE mapping fields
+    // lets the union's own name pre-register, so a member field that
+    // references the union itself (Matcher.matcher, Predicate.predicates)
+    // maps to the self ref instead of re-expanding (T-P1-15). The checker
+    // prints the alias name for such a field's type
+    // (typeToString(matcher) === "Matcher"), which is the discriminator;
+    // the equality drives the ref, so nothing type-derived reaches the
+    // output.
+    const tagValues: string[] = []
     for (const member of members) {
       const props = ctx.checker.getPropertiesOfType(member)
       const tagSymbol = props.find((p) => p.name === tagField)
       if (tagSymbol === undefined) {
-        usable = false
+        tagValues.length = 0
         break
       }
       const tagType = ctx.checker.getTypeOfSymbol(tagSymbol)
       const tagValue = tagType === undefined ? undefined : literalValue(tagType)
-      if (typeof tagValue !== "string" || variants.some((v) => v.tag === tagValue)) {
-        usable = false
+      if (typeof tagValue !== "string" || tagValues.includes(tagValue)) {
+        tagValues.length = 0
         break
       }
+      tagValues.push(tagValue)
+    }
+    if (tagValues.length === 0) continue
+
+    const name = nameHint ?? synthesizedName("Union", tagValues)
+    const id = declIdFor(ctx, ctx.sourceFile, name)
+    ctx.ids.set(name, id)
+
+    // Pass 2 — fields, with the self ref already registered.
+    const variants: TsirVariant[] = []
+    const tags: string[] = []
+    const memberDecls: TsirTypeDecl[] = []
+    let usable = true
+    for (const [memberIndex, member] of members.entries()) {
+      const props = ctx.checker.getPropertiesOfType(member)
       const fields: TsirField[] = []
       for (const prop of props) {
         if (prop.name === tagField) continue
@@ -745,6 +782,10 @@ function mapDiscriminatedUnion(
         if (propType === undefined) {
           usable = false
           break
+        }
+        if (nameHint !== undefined && ctx.checker.typeToString(propType) === nameHint) {
+          fields.push({ name: prop.name, type: { k: "ref", decl: id }, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+          continue
         }
         const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
         if (isDiagnostic(mapped)) {
@@ -754,21 +795,23 @@ function mapDiscriminatedUnion(
         fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
       }
       if (!usable) break
-      const name = nameHint === undefined
+      const tagValue = tagValues[memberIndex]!
+      const recordName = nameHint === undefined
         ? synthesizedName("Record", [tagValue])
         : `${nameHint}${capitalize(tagValue)}`
-      const id = declIdFor(ctx, ctx.sourceFile, name)
-      variants.push({ tag: tagValue, record: id })
+      const recordId = declIdFor(ctx, ctx.sourceFile, recordName)
+      variants.push({ tag: tagValue, record: recordId })
       tags.push(tagValue)
-      memberDecls.push({ k: "record", id, name, fields, exact: true })
+      memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
     }
     if (usable && variants.length > 0) {
-      const name = nameHint ?? synthesizedName("Union", tags)
-      const id = declIdFor(ctx, ctx.sourceFile, name)
       for (const decl of memberDecls) ctx.decls.set(decl.id, decl)
       ctx.decls.set(id, { k: "union", id, name, tagField, variants })
       return { k: "ref", decl: id }
     }
+    // Not mappable after all: undo the pre-registration so a later tag
+    // field attempt starts clean.
+    ctx.ids.delete(name)
   }
   return typeDiagnostic(
     ctx,
@@ -1132,7 +1175,7 @@ export function collectTypeDecls(
     const aliasDecl = entry.declaration as TypeAliasDeclaration
     const targetNode = aliasDecl.type
     if (targetNode === undefined) continue
-    const mapped = mapAliasTargetNode(ctx, targetNode, entry.declaration, 1)
+    const mapped = mapAliasTargetNode(ctx, targetNode, entry.declaration, 1, entry.name)
     if (mapped === undefined) continue
     if (isDiagnostic(mapped)) {
       ctx.diagnostics.push(mapped)
@@ -1188,3 +1231,234 @@ export function collectTypeDecls(
   }
   return ctx.decls
 }
+
+// --- Schema.Union-derived alias targets (T-P1-15) ---------------------------
+//
+// `export type ValueRef = typeof ValueRef.Type` where
+// `const ValueRef = Schema.Union([...])`: the schema wrapper hides the
+// carried type from every checker relation, so the member structs are read
+// off the initializer call's SYNTAX. Members must be
+// `Schema.Struct({ _tag: Schema.Literal(tag), ... })` with schema-primitive
+// property values; anything else refuses with TSL-E103 (sharp detail).
+
+function qualifiedTextOf(node: Node | undefined): string | undefined {
+  if (node === undefined) return undefined
+  // Remote handles serve fields through a proxy trap: direct access works
+  // while `in` reports the key absent. QualifiedName uses left/right;
+  // PropertyAccess uses expression/name.
+  const view = node as unknown as { text?: string; expression?: Node; name?: Node; left?: Node; right?: Node }
+  if (view.text !== undefined) return view.text
+  if (view.left !== undefined && view.right !== undefined) {
+    const base = qualifiedTextOf(view.left)
+    const prop = qualifiedTextOf(view.right)
+    if (base !== undefined && prop !== undefined) return `${base}.${prop}`
+  }
+  const left = qualifiedTextOf(view.expression)
+  const right = qualifiedTextOf(view.name)
+  if (left !== undefined && right !== undefined) return `${left}.${right}`
+  return right ?? left
+}
+
+interface SchemaStructProperty {
+  name: string
+  valueText: string
+}
+
+/** Split a comma-separated list at depth zero (brackets, braces, parens and
+ * string literals respected). */
+function splitTopLevel(text: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let inString: string | undefined
+  let current = ""
+  for (const ch of text) {
+    if (inString !== undefined) {
+      current += ch
+      if (ch === inString) inString = undefined
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      inString = ch
+      current += ch
+      continue
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth += 1
+    if (ch === ")" || ch === "]" || ch === "}") depth -= 1
+    if (ch === "," && depth === 0) {
+      parts.push(current)
+      current = ""
+      continue
+    }
+    current += ch
+  }
+  if (current.trim() !== "") parts.push(current)
+  return parts
+}
+
+function schemaStructProperties(structText: string): readonly SchemaStructProperty[] | undefined {
+  const open = structText.indexOf("(")
+  const close = structText.lastIndexOf(")")
+  if (open === -1 || close <= open) return undefined
+  const body = structText.slice(open + 1, close).trim()
+  if (!(body.startsWith("{") && body.endsWith("}"))) return undefined
+  const inner = body.slice(1, -1)
+  const out: SchemaStructProperty[] = []
+  for (const part of splitTopLevel(inner)) {
+    const colon = part.indexOf(":")
+    if (colon === -1) return undefined
+    const name = part.slice(0, colon).trim()
+    const valueText = part.slice(colon + 1).trim()
+    if (name === "" || valueText === "") return undefined
+    out.push({ name, valueText })
+  }
+  return out
+}
+
+function schemaLiteralValue(literalText: string): string | number | boolean | undefined {
+  const open = literalText.indexOf("(")
+  const close = literalText.lastIndexOf(")")
+  if (open === -1 || close <= open) return undefined
+  const raw = literalText.slice(open + 1, close).trim()
+  if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw)
+  if (raw === "true") return true
+  if (raw === "false") return false
+  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) return raw.slice(1, -1)
+  return undefined
+}
+
+/** Schema value text → TsirType (T-P1-15). `undefined` = outside the
+ * subset → the caller refuses with TSL-E103. */
+function mapSchemaTypeText(
+  ctx: TypeMapContext,
+  text: string,
+  at: Node,
+  depth: number,
+): TsirType | Diagnostic | undefined {
+  if (depth > 16) return typeDiagnostic(ctx, "TSL-E118", at, "type nesting exceeded the mapper depth bound")
+  const trimmed = text.trim()
+  if (trimmed === "Schema.String") return { k: "str" }
+  if (trimmed === "Schema.Finite" || trimmed === "Schema.Number") return { k: "num" }
+  if (trimmed === "Schema.Boolean") return { k: "bool" }
+  if (trimmed.startsWith("Schema.Literal(")) {
+    const value = schemaLiteralValue(trimmed)
+    if (value === undefined) return undefined
+    return { k: "lit", value }
+  }
+  if (trimmed.startsWith("Schema.Array(")) {
+    const inner = trimmed.slice("Schema.Array(".length, -1).trim()
+    const mapped = mapSchemaTypeText(ctx, inner, at, depth + 1)
+    if (mapped === undefined || isDiagnostic(mapped)) return mapped
+    return { k: "array", elem: mapped, readonly: false }
+  }
+  if (trimmed.startsWith("Schema.Struct(")) {
+    const props = schemaStructProperties(trimmed)
+    if (props === undefined) return undefined
+    const fields: TsirField[] = []
+    for (const prop of props) {
+      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
+      if (mapped === undefined || isDiagnostic(mapped)) return mapped
+      fields.push({ name: prop.name, type: mapped, optional: false })
+    }
+    const name = synthesizedName("Record", fields.map((f) => f.name).sort())
+    const id = declIdFor(ctx, ctx.sourceFile, name)
+    ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+    return { k: "ref", decl: id }
+  }
+  return undefined
+}
+
+function schemaUnionCallOf(ctx: TypeMapContext, head: string): string | undefined {
+  for (const statement of ctx.sourceFile.statements ?? []) {
+    const view = statement as unknown as {
+      declarationList?: { declarations: readonly { name?: Node; initializer?: Node }[] }
+    }
+    for (const declaration of view.declarationList?.declarations ?? []) {
+      const nameNode: Node | undefined = declaration.name
+      if (nameNode === undefined || propertyNameOf(nameNode) !== head) continue
+      const initializer: Node | undefined = declaration.initializer
+      if (initializer === undefined) continue
+      const callText = (initializer as unknown as { getText?: () => string }).getText?.() ?? ""
+      if (callText.startsWith("Schema.Union(") || callText.startsWith("Schema.Struct(")) return callText
+    }
+  }
+  return undefined
+}
+
+function mapSchemaUnionMembers(
+  ctx: TypeMapContext,
+  unionText: string,
+  at: Node,
+  depth: number,
+  nameHint?: string,
+): TsirType | Diagnostic {
+  // Schema.Union([m1, m2, …]) — the members array literal between the
+  // outer parens' first "[" and its matching "]".
+  const openBracket = unionText.indexOf("[")
+  const closeParen = unionText.lastIndexOf(")")
+  if (openBracket === -1 || closeParen <= openBracket) {
+    return typeDiagnostic(ctx, "TSL-E103", at, "Schema.Union without a member array literal")
+  }
+  const arrayText = unionText.slice(openBracket + 1, unionText.lastIndexOf("]", closeParen))
+  const memberTexts = splitTopLevel(arrayText)
+  const tagField = "_tag"
+  const tagValues: string[] = []
+  const memberList: (readonly SchemaStructProperty[])[] = []
+  for (const memberText of memberTexts) {
+    const props = schemaStructProperties(memberText.trim())
+    if (props === undefined) {
+      memberList.length = 0
+      break
+    }
+    const tagProperty = props.find((p) => p.name === tagField)
+    const tagValue: string | number | boolean | undefined =
+      tagProperty === undefined ? undefined : schemaLiteralValue(tagProperty.valueText)
+    if (typeof tagValue !== "string" || tagValues.includes(tagValue)) {
+      tagValues.length = 0
+      break
+    }
+    tagValues.push(tagValue)
+    memberList.push(props)
+  }
+  if (memberList.length === 0) {
+    return typeDiagnostic(ctx, "TSL-E103", at, "Schema.Union without literal _tag members")
+  }
+  const name = nameHint ?? synthesizedName("Union", tagValues)
+  const id = declIdFor(ctx, ctx.sourceFile, name)
+  ctx.ids.set(name, id)
+  const variants: TsirVariant[] = []
+  const tags: string[] = []
+  const memberDecls: TsirTypeDecl[] = []
+  for (const [index, props] of memberList.entries()) {
+    const fields: TsirField[] = []
+    let usable = true
+    for (const prop of props) {
+      if (prop.name === tagField) continue
+      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
+      if (mapped === undefined) {
+        usable = false
+        break
+      }
+      if (isDiagnostic(mapped)) {
+        usable = false
+        break
+      }
+      fields.push({ name: prop.name, type: mapped, optional: false })
+    }
+    if (!usable) {
+      ctx.ids.delete(name)
+      const tagValue = tagValues[index] ?? "?"
+      return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Union member ${tagValue} has a property outside the schema subset`)
+    }
+    const tagValue = tagValues[index]!
+    const recordName = nameHint === undefined ? synthesizedName("Record", [tagValue]) : `${nameHint}${capitalize(tagValue)}`
+    const recordId = declIdFor(ctx, ctx.sourceFile, recordName)
+    variants.push({ tag: tagValue, record: recordId })
+    tags.push(tagValue)
+    memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
+  }
+  for (const decl of memberDecls) ctx.decls.set(decl.id, decl)
+  ctx.decls.set(id, { k: "union", id, name, tagField, variants })
+  return { k: "ref", decl: id }
+}
+
+// --- end Schema.Union-derived alias targets// --- end Schema.Union-derived alias targets ---------------------------------
