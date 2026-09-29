@@ -1,0 +1,143 @@
+{
+  "entries": [
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES",
+      "leanLine": 23,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3329,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 94,
+        "start": 3090
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#ERROR_CODES"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/evaluator-kernels.ts#EnumDenyPermit"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 3088,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 89,
+        "start": 3011
+      },
+      "tsirId": "t:apps/evaluator-kernels.ts#ErrorCode"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Record_RecordCodeTag",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/evaluator-kernels.ts#RecordCodeTag"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.allOf",
+      "leanLine": 24,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 22,
+        "end": 2706,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 69,
+        "start": 2544
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#allOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.anyOf",
+      "leanLine": 32,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 22,
+        "end": 2890,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 77,
+        "start": 2729
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#anyOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.hasActedPolicy",
+      "leanLine": 40,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1814,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 38,
+        "start": 1707
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#hasActedPolicy"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.hasNotActedPolicy",
+      "leanLine": 45,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2026,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 46,
+        "start": 1916
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#hasNotActedPolicy"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.historyUnknown",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1614,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 35,
+        "start": 1560
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#historyUnknown"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.notHasActedNaive",
+      "leanLine": 50,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 33,
+        "end": 2361,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 57,
+        "start": 2215
+      },
+      "tsirId": "v:apps/evaluator-kernels.ts#notHasActedNaive"
+    }
+  ],
+  "module": "apps/evaluator-kernels.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

@@ -1,0 +1,93 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.Enum_EnumDenyPermit",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/combining-algorithms.ts#EnumDenyPermit"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.Record_RecordAppliesEffect",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/combining-algorithms.ts#RecordAppliesEffect"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/combining-algorithms.ts",
+        "line": 28,
+        "start": 1239
+      },
+      "tsirId": "t:apps/combining-algorithms.ts#Rule"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.batchDecide",
+      "leanLine": 25,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 2688,
+        "file": "apps/combining-algorithms.ts",
+        "line": 78,
+        "start": 2589
+      },
+      "tsirId": "v:apps/combining-algorithms.ts#batchDecide"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.denyOverrides",
+      "leanLine": 31,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 2130,
+        "file": "apps/combining-algorithms.ts",
+        "line": 51,
+        "start": 1857
+      },
+      "tsirId": "v:apps/combining-algorithms.ts#denyOverrides"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.firstApplicable",
+      "leanLine": 44,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 1691,
+        "file": "apps/combining-algorithms.ts",
+        "line": 39,
+        "start": 1549
+      },
+      "tsirId": "v:apps/combining-algorithms.ts#firstApplicable"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.soloDecision",
+      "leanLine": 20,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 2409,
+        "file": "apps/combining-algorithms.ts",
+        "line": 67,
+        "start": 2313
+      },
+      "tsirId": "v:apps/combining-algorithms.ts#soloDecision"
+    }
+  ],
+  "module": "apps/combining-algorithms.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

@@ -1,0 +1,150 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/rule-policy-mutual.ts#EnumDenyPermit"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_Record_tagRole",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/rule-policy-mutual.ts#Record_tagRole"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1408,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 24,
+        "start": 1324
+      },
+      "tsirId": "t:apps/rule-policy-mutual.ts#Rule"
+    }
+  ],
+  "module": "apps/rule-policy-mutual.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1928,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 37,
+        "start": 1833
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#allOf"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1759,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 35,
+        "start": 1683
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#hasRole"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2582,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 48,
+        "start": 2456
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#isRules"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2115,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 40,
+        "start": 2019
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#makeRule"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1832,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 36,
+        "start": 1760
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#not"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2884,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 59,
+        "start": 2751
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#ruleCount"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2316,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 44,
+        "start": 2257
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#ruleEffect"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2017,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 38,
+        "start": 1929
+      },
+      "tsirId": "v:apps/rule-policy-mutual.ts#rules"
+    }
+  ],
+  "version": "tsl-map/1"
+}

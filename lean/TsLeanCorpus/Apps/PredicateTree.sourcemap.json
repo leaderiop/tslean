@@ -1,0 +1,49 @@
+{
+  "entries": [],
+  "module": "apps/predicate-tree.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2739,
+        "file": "apps/predicate-tree.ts",
+        "line": 30,
+        "start": 1788
+      },
+      "tsirId": "v:apps/predicate-tree.ts#evalTree"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3858,
+        "file": "apps/predicate-tree.ts",
+        "line": 72,
+        "start": 3036
+      },
+      "tsirId": "v:apps/predicate-tree.ts#evalTreeDirect"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 4281,
+        "file": "apps/predicate-tree.ts",
+        "line": 110,
+        "start": 4043
+      },
+      "tsirId": "v:apps/predicate-tree.ts#explainTree"
+    }
+  ],
+  "version": "tsl-map/1"
+}

@@ -1,0 +1,102 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordChargesPayments",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#RecordChargesPayments"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceipt",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#RecordPaymentIdReceipt"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_Record_tagChargesIssuedReceiptState",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#Record_tagChargesIssuedReceiptState"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PaymentService.findReceipt",
+      "leanLine": 21,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1633,
+        "file": "apps/payment-service.ts",
+        "line": 44,
+        "start": 1425
+      },
+      "tsirId": "v:apps/payment-service.ts#findReceipt"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.PaymentService.initialPaymentState",
+      "leanLine": 20,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1396,
+        "file": "apps/payment-service.ts",
+        "line": 42,
+        "start": 1318
+      },
+      "tsirId": "v:apps/payment-service.ts#initialPaymentState"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PaymentService.makeReceipt",
+      "leanLine": 30,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1706,
+        "file": "apps/payment-service.ts",
+        "line": 52,
+        "start": 1662
+      },
+      "tsirId": "v:apps/payment-service.ts#makeReceipt"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PaymentService.withStoredReceipt",
+      "leanLine": 34,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2745,
+        "file": "apps/payment-service.ts",
+        "line": 76,
+        "start": 2596
+      },
+      "tsirId": "v:apps/payment-service.ts#withStoredReceipt"
+    }
+  ],
+  "module": "apps/payment-service.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 61,
+        "start": 1881
+      },
+      "tsirId": "v:apps/payment-service.ts#processPayment"
+    }
+  ],
+  "version": "tsl-map/1"
+}

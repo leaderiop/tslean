@@ -3,7 +3,7 @@ id: T-P2-08
 title: "Source maps: Lean declaration ↔ TS span"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-translate-08
 claimed_at: 2026-09-29T09:00:00Z
 size: S
@@ -15,6 +15,15 @@ touches:
   - "packages/translate/test/sourcemap.test.ts"
   - "spec/components/004-source-maps.md"
   - "spec/README.md"
+  - "packages/translate/src/index.ts"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/check-corpus-sourcemaps.mjs"
+  - "scripts/check-steps/79-source-maps.mjs"
+  - "scripts/gen-tsir-goldens.mjs"
+  - "fixtures/golden/tsir/manifest.json"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
+  - "lean/TsLeanCorpus/Apps/*.sourcemap.json"
 kpis: []
 adrs: []
 evidence: []
@@ -51,9 +60,9 @@ PRD §113: failures must surface the source-level reason. The legacy pipeline ha
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/translate/test/sourcemap.test.ts` passes
-- [ ] spec gates exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm vitest run packages/translate/test/sourcemap.test.ts` passes
+- [x] spec gates exit 0
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -66,3 +75,11 @@ PRD §113: failures must surface the source-level reason. The legacy pipeline ha
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T10:00Z · omp-translate-08 · claimed → review
+- Did: `packages/translate/src/sourcemap.ts` (`tsl-map/1`: `buildSourceMap`, `renderSourceMap`, `leanToTs`, `tsToLean`, `verifySourceMap`, `summarize`); `scripts/gen-corpus-lean.mjs` writes `lean/TsLeanCorpus/Apps/<Module>.sourcemap.json` (47 files); `scripts/check-corpus-sourcemaps.mjs` + check-step `79-source-maps.mjs` + DoD merge-gate 32 (planned reservations re-pointed 32-37 -> 33-38); EL-COMP-004 rev 1.1 ts-lean section, CCR-EL-143. Front end: `DeclarationOutcome` gains an optional statement `span` (one site, `lowerModuleDeclarations`); the golden manifest gains `typeSpans` and a `span` on each `refused` row (the 47 module goldens are unchanged).
+- Acceptance: `pnpm vitest run packages/translate/test/sourcemap.test.ts` -> 15 passed; `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` -> exit 0; `pnpm check` -> exit 0 (two earlier runs failed only on load-induced timeouts, `lower-module.test.ts` 5 s and `smt/inputs.test.ts` solver budget, load average 65; both pass alone; third full run exit 0); `gen-corpus-lean --check` and `gen-tsir-goldens --check` twice -> byte-identical; `lake build TsLeanCorpus` -> success; `check-lean-axioms TsLeanCorpus` -> clean; `check-plan` -> 166 valid.
+- Evidence: step 79 output: 47 modules round-trip: 68 functions + 6 constants spanned from TSIR; 95 types (22 with a statement span, 73 synthesized without one); 103 front-end refusals and 0 translator refusals reported. Red gate: shifting one committed span by 1 -> exit 1 ("span says 49:28 but offset 1500 is 49:29"); removing one entry -> exit 1 ("findReceipt is neither mapped nor reported refused"); both reverted (regenerated, `--check` identical).
+- Deviations: (1) The task assumes `<Module>/SourceMap.json` beside per-module `Types/Funs` files; the generator merges them into ONE Lean file per module, so the map is `Apps/<Module>.sourcemap.json`. (2) TSIR type declarations carry no span, and 73 of 95 corpus types are synthesized by the type mapper (no source statement): they map with `ts: null`, are counted, and are not hidden; the 22 named types get the top-level statement span from the front end (added to the manifest). "Every extracted declaration maps to a TS span" therefore holds for all functions and constants (TSIR spans) and named types, NOT for synthesized types. (3) A function bound as `const f = (..) =>` has the arrow's TSIR span (identifier precedes it on the line); documented in 004. (4) Refusal spans are top-level statement spans (a `const a, b` statement gives both the statement span). (5) Touched beyond `touches` (added to it): packages/front/src/{extract,lower/module}.ts, scripts/gen-tsir-goldens.mjs, fixtures/golden/tsir/manifest.json, spec/process/definitions-of-done.md (merge-gate row), scripts/check-* files.
+- Open: proposed follow-up (not created, needs a TRACKER row on main): TSIR `TsirTypeDecl.span` (EL-COMP-005 change) so synthesized types get the use-site type-node span. Externals are corpus-global (`External.lean`, signature-keyed, no TS declaration), so not mapped. 0 translator refusals in the corpus today; the mechanism (refusal comments) is unit-tested.
+- Next: T-P2-10 can render reports from `<Module>.sourcemap.json` (`leanToTs`/`tsToLean`); T-P2-14 builds on the generator's determinism.

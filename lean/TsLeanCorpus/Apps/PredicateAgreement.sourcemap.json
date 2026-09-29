@@ -1,0 +1,257 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumEqGteLtNeq",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumGteLt",
+      "leanLine": 19,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/predicate-agreement.ts#EnumGteLt"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumGteLtNeq",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/predicate-agreement.ts#EnumGteLtNeq"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_Compare",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1435,
+        "file": "apps/predicate-agreement.ts",
+        "line": 29,
+        "start": 1357
+      },
+      "tsirId": "t:apps/predicate-agreement.ts#Compare"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_RecordBoundOp",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/predicate-agreement.ts#RecordBoundOp"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_RecordOpValue",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/predicate-agreement.ts#RecordOpValue"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter",
+      "leanLine": 23,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1588,
+        "file": "apps/predicate-agreement.ts",
+        "line": 35,
+        "start": 1508
+      },
+      "tsirId": "t:apps/predicate-agreement.ts#RowFilter"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.compileLeaf",
+      "leanLine": 28,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1749,
+        "file": "apps/predicate-agreement.ts",
+        "line": 41,
+        "start": 1692
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#compileLeaf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalAll2",
+      "leanLine": 44,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 2908,
+        "file": "apps/predicate-agreement.ts",
+        "line": 81,
+        "start": 2732
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#evalAll2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalAny2",
+      "leanLine": 53,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 3337,
+        "file": "apps/predicate-agreement.ts",
+        "line": 99,
+        "start": 3177
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#evalAny2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalMatcher",
+      "leanLine": 31,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 2088,
+        "file": "apps/predicate-agreement.ts",
+        "line": 44,
+        "start": 1851
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#evalMatcher"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalNegate",
+      "leanLine": 61,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 3698,
+        "file": "apps/predicate-agreement.ts",
+        "line": 116,
+        "start": 3565
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#evalNegate"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainAll2",
+      "leanLine": 72,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 4313,
+        "file": "apps/predicate-agreement.ts",
+        "line": 134,
+        "start": 4138
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#explainAll2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainAny2",
+      "leanLine": 79,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 4517,
+        "file": "apps/predicate-agreement.ts",
+        "line": 140,
+        "start": 4342
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#explainAny2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainCompare",
+      "leanLine": 68,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 4109,
+        "file": "apps/predicate-agreement.ts",
+        "line": 130,
+        "start": 4036
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#explainCompare"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainNegate",
+      "leanLine": 86,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 4657,
+        "file": "apps/predicate-agreement.ts",
+        "line": 146,
+        "start": 4548
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#explainNegate"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.runAll2",
+      "leanLine": 104,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 2706,
+        "file": "apps/predicate-agreement.ts",
+        "line": 72,
+        "start": 2530
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#runAll2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.runAny2",
+      "leanLine": 113,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3151,
+        "file": "apps/predicate-agreement.ts",
+        "line": 91,
+        "start": 2991
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#runAny2"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.runFilter",
+      "leanLine": 91,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 2426,
+        "file": "apps/predicate-agreement.ts",
+        "line": 58,
+        "start": 2187
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#runFilter"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateAgreement.runNegate",
+      "leanLine": 121,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 3537,
+        "file": "apps/predicate-agreement.ts",
+        "line": 108,
+        "start": 3404
+      },
+      "tsirId": "v:apps/predicate-agreement.ts#runNegate"
+    }
+  ],
+  "module": "apps/predicate-agreement.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

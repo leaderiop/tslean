@@ -1,0 +1,58 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaAliasWidening.Enum_EnumDenyOverridesFirstApplicablePermitOverrides",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-alias-widening.ts#EnumDenyOverridesFirstApplicablePermitOverrides"
+    }
+  ],
+  "module": "apps/schema-alias-widening.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E107"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2120,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 38,
+        "start": 2072
+      },
+      "tsirId": "v:apps/schema-alias-widening.ts#RoleName"
+    },
+    {
+      "codes": [
+        "TSL-E108"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2330,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 43,
+        "start": 2225
+      },
+      "tsirId": "v:apps/schema-alias-widening.ts#describeRole"
+    },
+    {
+      "codes": [
+        "TSL-E208"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2070,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 36,
+        "start": 1959
+      },
+      "tsirId": "v:apps/schema-alias-widening.ts#segmentBrand"
+    }
+  ],
+  "version": "tsl-map/1"
+}

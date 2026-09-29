@@ -1,0 +1,35 @@
+{
+  "entries": [],
+  "module": "apps/json-depth-guard.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3423,
+        "file": "apps/json-depth-guard.ts",
+        "line": 56,
+        "start": 3307
+      },
+      "tsirId": "v:apps/json-depth-guard.ts#exceedsJsonDepth"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3305,
+        "file": "apps/json-depth-guard.ts",
+        "line": 47,
+        "start": 2892
+      },
+      "tsirId": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
+    }
+  ],
+  "version": "tsl-map/1"
+}

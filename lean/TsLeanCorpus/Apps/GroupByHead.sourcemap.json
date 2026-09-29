@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.GroupByHead.groupByHead",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 2250,
+        "file": "apps/group-by-head.ts",
+        "line": 27,
+        "start": 1499
+      },
+      "tsirId": "v:apps/group-by-head.ts#groupByHead"
+    }
+  ],
+  "module": "apps/group-by-head.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

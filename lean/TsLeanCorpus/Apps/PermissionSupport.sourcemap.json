@@ -1,0 +1,58 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResource",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/permission-support.ts#RecordActionResource"
+    }
+  ],
+  "module": "apps/permission-support.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E122"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 795,
+        "file": "apps/permission-support.ts",
+        "line": 15,
+        "start": 629
+      },
+      "tsirId": "t:apps/permission-support.ts#Permission"
+    },
+    {
+      "codes": [
+        "TSL-E122"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 627,
+        "file": "apps/permission-support.ts",
+        "line": 10,
+        "start": 498
+      },
+      "tsirId": "t:apps/permission-support.ts#PermissionKey"
+    },
+    {
+      "codes": [
+        "TSL-E110"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1047,
+        "file": "apps/permission-support.ts",
+        "line": 24,
+        "start": 852
+      },
+      "tsirId": "v:apps/permission-support.ts#permissionKey__str_str"
+    }
+  ],
+  "version": "tsl-map/1"
+}

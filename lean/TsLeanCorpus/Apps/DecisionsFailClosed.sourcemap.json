@@ -1,0 +1,86 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.Enum_EnumAllowDeny",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/decisions-fail-closed.ts#EnumAllowDeny"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.attributeStoreOutage",
+      "leanLine": 16,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1047,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 22,
+        "start": 985
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#attributeStoreOutage"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.evaluate",
+      "leanLine": 17,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 1349,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 29,
+        "start": 1253
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#evaluate"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverAnonymous",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 1656,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 40,
+        "start": 1621
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#resolverAnonymous"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.resolverNever",
+      "leanLine": 25,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 1505,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 37,
+        "start": 1467
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#resolverNever"
+    }
+  ],
+  "module": "apps/decisions-fail-closed.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2092,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 47,
+        "start": 1850
+      },
+      "tsirId": "v:apps/decisions-fail-closed.ts#resolveAttribute"
+    }
+  ],
+  "version": "tsl-map/1"
+}

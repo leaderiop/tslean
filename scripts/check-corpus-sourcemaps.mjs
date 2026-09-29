@@ -1,0 +1,99 @@
+// Corpus source-map round trip (T-P2-08, EL-COMP-004, step 79).
+//
+// For each `lean/TsLeanCorpus/Apps/<Module>.lean` the committed
+// `<Module>.sourcemap.json` must (a) verify against the real Lean text and the
+// real TS source (`verifySourceMap`: declaration at its Lean line, span inside
+// the file with agreeing line/column, span text names the identifier, forward
+// and reverse lookups agree), and (b) account for EVERY declaration of the
+// module's TSIR golden and of the golden manifest: each TSIR function,
+// constant and type is an entry (or a translator refusal), each front-end
+// refusal is in `refused`. That second half is an oracle independent of the
+// map builder, so a builder that silently dropped a declaration fails here.
+//
+// Byte-identity of the maps with a fresh translation is `gen-corpus-lean.mjs
+// --check` (step 74). Writes nothing.
+//
+// Run: node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs
+
+import { readFileSync, readdirSync, existsSync } from "node:fs"
+import { resolve } from "node:path"
+import { summarize, verifySourceMap } from "../packages/translate/src/sourcemap.ts"
+import { declName, leanName } from "../packages/translate/src/types.ts"
+import { namespacePrefix } from "../packages/translate/src/layout.ts"
+
+const GOLDEN_DIR = "fixtures/golden/tsir"
+const CORPUS_DIR = "lean/TsLeanCorpus"
+const pascal = (segment) => segment.split(/[-_.]/).map((w) => (w === "" ? "" : w[0].toUpperCase() + w.slice(1))).join("")
+const leanBase = (modulePath) => modulePath.replace(/\.ts$/, "").split("/").map(pascal).join("/")
+
+export function checkCorpusSourceMaps() {
+  const problems = []
+  const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
+  const maps = []
+  const seenMapFiles = new Set()
+  for (const name of readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()) {
+    const mod = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+    if (!mod.path.startsWith("apps/")) continue
+    const base = `${CORPUS_DIR}/${leanBase(mod.path)}`
+    const mapPath = `${base}.sourcemap.json`
+    seenMapFiles.add(mapPath)
+    if (!existsSync(resolve(mapPath))) {
+      problems.push(`missing source map: ${mapPath}`)
+      continue
+    }
+    const map = JSON.parse(readFileSync(resolve(mapPath), "utf8"))
+    maps.push(map)
+    const leanText = readFileSync(resolve(`${base}.lean`), "utf8")
+    const readSource = (file) => {
+      try {
+        return readFileSync(resolve("fixtures", file), "utf8")
+      } catch {
+        return undefined
+      }
+    }
+    for (const p of verifySourceMap(map, { leanText, readSource })) problems.push(`${mod.path}: ${p}`)
+
+    // Oracle: every TSIR declaration is accounted for.
+    const prefix = namespacePrefix(mod.path)
+    const mapped = new Set(map.entries.map((e) => e.tsirId))
+    const refusedIds = new Set(map.refused.map((r) => r.tsirId))
+    const need = [
+      ...mod.functions.map((f) => [f.id, `${prefix}.${leanName(f.name)}`]),
+      ...mod.constants.map((c) => [c.id, `${prefix}.${leanName(c.name)}`]),
+      ...mod.types.map((t) => [t.id, `${prefix}.${declName(t.id, t.k)}`]),
+    ]
+    for (const [id, lean] of need) {
+      if (!mapped.has(id) && !refusedIds.has(id)) problems.push(`${mod.path}: ${id} is neither mapped nor reported refused`)
+      const entry = map.entries.find((e) => e.tsirId === id)
+      if (entry !== undefined && entry.lean !== lean) problems.push(`${mod.path}: ${id} maps to ${entry.lean}, expected ${lean}`)
+    }
+    for (const e of map.entries) {
+      if (!need.some(([id]) => id === e.tsirId)) problems.push(`${mod.path}: map entry ${e.tsirId} is not a TSIR declaration`)
+    }
+    for (const f of [...mod.functions, ...mod.constants]) {
+      const entry = map.entries.find((e) => e.tsirId === f.id)
+      if (entry !== undefined && JSON.stringify(entry.ts) !== JSON.stringify(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
+    }
+    for (const r of manifest.refused.filter((row) => row.decl.slice(row.decl.indexOf(":") + 1, row.decl.indexOf("#")) === mod.path)) {
+      if (!map.refused.some((m) => m.reporter === "front" && m.tsirId === r.decl)) problems.push(`${mod.path}: front refusal ${r.decl} is missing from the map`)
+    }
+  }
+  const committed = readdirSync(resolve(CORPUS_DIR, "Apps")).filter((f) => f.endsWith(".sourcemap.json")).map((f) => `${CORPUS_DIR}/Apps/${f}`)
+  for (const f of committed) if (!seenMapFiles.has(f)) problems.push(`orphan source map: ${f}`)
+  return { problems, maps }
+}
+
+if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].split("/").pop() ?? "")) {
+  const { problems, maps } = checkCorpusSourceMaps()
+  if (problems.length > 0) {
+    console.error(`check-corpus-sourcemaps: ${problems.length} problem(s):`)
+    for (const p of problems.slice(0, 40)) console.error(`  ${p}`)
+    process.exit(1)
+  }
+  const t = summarize(maps)
+  console.log(
+    `check-corpus-sourcemaps: ${maps.length} modules round-trip: ${t.functions} functions + ${t.constants} constants spanned from TSIR; ` +
+      `${t.types} types (${t.typesWithSpan} with a statement span, ${t.typesWithoutSpan} synthesized without one); ` +
+      `${t.refusedFront} front-end refusals and ${t.refusedTranslator} translator refusals reported`,
+  )
+}

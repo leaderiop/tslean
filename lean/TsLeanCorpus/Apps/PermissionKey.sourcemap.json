@@ -1,0 +1,51 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionKey.Record_RecordActionResource",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/permission-key.ts#RecordActionResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionKey.Record_RecordAllowedKey",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/permission-key.ts#RecordAllowedKey"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PermissionKey.grantOf",
+      "leanLine": 21,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 1254,
+        "file": "apps/permission-key.ts",
+        "line": 30,
+        "start": 1160
+      },
+      "tsirId": "v:apps/permission-key.ts#grantOf"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PermissionKey.permissionKey",
+      "leanLine": 18,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 998,
+        "file": "apps/permission-key.ts",
+        "line": 22,
+        "start": 944
+      },
+      "tsirId": "v:apps/permission-key.ts#permissionKey"
+    }
+  ],
+  "module": "apps/permission-key.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

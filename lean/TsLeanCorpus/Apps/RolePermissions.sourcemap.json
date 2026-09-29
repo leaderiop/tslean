@@ -1,0 +1,35 @@
+{
+  "entries": [],
+  "module": "apps/role-permissions.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1023,
+        "file": "apps/role-permissions.ts",
+        "line": 19,
+        "start": 832
+      },
+      "tsirId": "v:apps/role-permissions.ts#flattenPermissions"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1198,
+        "file": "apps/role-permissions.ts",
+        "line": 24,
+        "start": 1025
+      },
+      "tsirId": "v:apps/role-permissions.ts#roleNames"
+    }
+  ],
+  "version": "tsl-map/1"
+}

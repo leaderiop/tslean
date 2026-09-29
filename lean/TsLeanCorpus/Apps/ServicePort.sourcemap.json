@@ -1,0 +1,114 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_AuditService",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1061,
+        "file": "apps/service-port.ts",
+        "line": 28,
+        "start": 980
+      },
+      "tsirId": "t:apps/service-port.ts#AuditService"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_DatabaseService",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 906,
+        "file": "apps/service-port.ts",
+        "line": 23,
+        "start": 826
+      },
+      "tsirId": "t:apps/service-port.ts#DatabaseService"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_RecordActiveIdName",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/service-port.ts#RecordActiveIdName"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_User",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 778,
+        "file": "apps/service-port.ts",
+        "line": 16,
+        "start": 707
+      },
+      "tsirId": "t:apps/service-port.ts#User"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.ServicePort.inactiveUser",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1278,
+        "file": "apps/service-port.ts",
+        "line": 36,
+        "start": 1232
+      },
+      "tsirId": "v:apps/service-port.ts#inactiveUser"
+    }
+  ],
+  "module": "apps/service-port.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1190,
+        "file": "apps/service-port.ts",
+        "line": 32,
+        "start": 1131
+      },
+      "tsirId": "v:apps/service-port.ts#Audit"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1130,
+        "file": "apps/service-port.ts",
+        "line": 31,
+        "start": 1062
+      },
+      "tsirId": "v:apps/service-port.ts#Database"
+    },
+    {
+      "codes": [
+        "TSL-E213"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2038,
+        "file": "apps/service-port.ts",
+        "line": 44,
+        "start": 1547
+      },
+      "tsirId": "v:apps/service-port.ts#activate"
+    }
+  ],
+  "version": "tsl-map/1"
+}

@@ -15,6 +15,9 @@
 // shape; per-module `Record_X` are abbrevs of it, so a record value crosses
 // module boundaries (TS records are structural).
 //
+// `Apps/<Module>.sourcemap.json` (T-P2-08): one source map per module, Lean
+// declaration <-> TS span, refused declarations reported (spec 004).
+//
 // Lake-build status (check-step 75): see .plan/reports/P2-corpus-frontier.md.
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
@@ -26,6 +29,7 @@ import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
 import { moduleDependencies, translateProgram } from "../packages/translate/src/emit.ts"
 import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
 import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
+import { buildSourceMap, renderSourceMap } from "../packages/translate/src/sourcemap.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -44,6 +48,7 @@ function goldenModuleFiles() {
 /** Translate the golden modules (one Lean file per app module — lake maps a
  * module name to exactly one file). */
 export function buildCorpus() {
+  const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
   const files = {}
   const modules = []
   const covered = []
@@ -70,6 +75,18 @@ export function buildCorpus() {
       .map((file) => file.content)
       .join("\n")}`
     files[`${segments.join("/")}.lean`] = merged
+    // Type declarations carry no span in TSIR; the manifest's statement spans
+    // (front-end census outcomes) locate the named ones. Refused declarations
+    // come from the same manifest.
+    const ofModule = (row) => row.decl.slice(row.decl.indexOf(":") + 1, row.decl.indexOf("#")) === modulePath
+    files[`${segments.join("/")}.sourcemap.json`] = renderSourceMap(
+      buildSourceMap({
+        module: program.modules[0],
+        leanText: merged,
+        frontRefused: manifest.refused.filter(ofModule),
+        typeSpans: manifest.typeSpans.filter(ofModule),
+      }),
+    )
     modules.push(modulePath)
   }
   modules.sort()

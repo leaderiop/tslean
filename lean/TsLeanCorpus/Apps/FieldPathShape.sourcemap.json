@@ -1,0 +1,145 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessA",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/field-path-shape.ts#EnumALessBBLessA"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessAEqualIncomparable",
+      "leanLine": 19,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBIncomparable",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/field-path-shape.ts#EnumALessBIncomparable"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumBLessAIncomparable",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/field-path-shape.ts#EnumBLessAIncomparable"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Record_RecordPathReach",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/field-path-shape.ts#RecordPathReach"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1216,
+        "file": "apps/field-path-shape.ts",
+        "line": 20,
+        "start": 1122
+      },
+      "tsirId": "t:apps/field-path-shape.ts#SpecShape"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths",
+      "leanLine": 90,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2967,
+        "file": "apps/field-path-shape.ts",
+        "line": 63,
+        "start": 2873
+      },
+      "tsirId": "v:apps/field-path-shape.ts#compareFieldPaths"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.compareShapes",
+      "leanLine": 50,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 2838,
+        "file": "apps/field-path-shape.ts",
+        "line": 49,
+        "start": 2393
+      },
+      "tsirId": "v:apps/field-path-shape.ts#compareShapes"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix",
+      "leanLine": 38,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 2106,
+        "file": "apps/field-path-shape.ts",
+        "line": 42,
+        "start": 1942
+      },
+      "tsirId": "v:apps/field-path-shape.ts#isStrictPrefix"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.parseFieldPath",
+      "leanLine": 68,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1378,
+        "file": "apps/field-path-shape.ts",
+        "line": 27,
+        "start": 1322
+      },
+      "tsirId": "v:apps/field-path-shape.ts#parseFieldPath"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.samePath",
+      "leanLine": 26,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 18,
+        "end": 1917,
+        "file": "apps/field-path-shape.ts",
+        "line": 39,
+        "start": 1784
+      },
+      "tsirId": "v:apps/field-path-shape.ts#samePath"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.shapeOf",
+      "leanLine": 72,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 1765,
+        "file": "apps/field-path-shape.ts",
+        "line": 29,
+        "start": 1403
+      },
+      "tsirId": "v:apps/field-path-shape.ts#shapeOf"
+    }
+  ],
+  "module": "apps/field-path-shape.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

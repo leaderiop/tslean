@@ -5,11 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-004 |
-> | Revision       | 1.0 |
+> | Revision       | 1.1 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
+> | Change History | 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
 
 Two traceability artifacts, both gate-checked (DoD 14):
 
@@ -27,3 +27,62 @@ Two traceability artifacts, both gate-checked (DoD 14):
 
 Together: requirement → scenario → generated definition (el-map) → theorem
 (proofSpan) → axiom base, one unbroken chain per invariant (§91.7 at scale).
+
+## ts-lean source maps (`tsl-map/1`, T-P2-08)
+
+The ts-lean pipeline (`packages/translate/src/sourcemap.ts`) carries the same
+idea forward for the TSIR translator. The corpus generator
+(`scripts/gen-corpus-lean.mjs`) writes one map next to each generated module,
+`lean/TsLeanCorpus/Apps/<Module>.sourcemap.json` (the emitter's per-module
+`Types/Funs/FunsExternal_Template` files are merged into one Lean file per
+module by the generator, so the map is per module, not per file).
+
+```json
+{
+  "version": "tsl-map/1",
+  "module": "apps/payment-port.ts",
+  "entries": [
+    { "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt", "kind": "function",
+      "tsirId": "v:apps/payment-port.ts#findReceipt", "leanLine": 22,
+      "spanSource": "tsir", "ts": { "file": "apps/payment-port.ts", "start": 1499, "end": 1707, "line": 49, "column": 28 } }
+  ],
+  "refused": [
+    { "tsirId": "v:apps/payment-port.ts#…", "reporter": "front", "codes": ["TSL-E101"], "ts": { "…": "…" } }
+  ]
+}
+```
+
+- **Entries** are sorted by Lean name (code-point order). `kind` is `function`,
+  `constant` or `type`; `leanLine` is the 1-based line of the declaration in
+  the module's Lean file. Spans are the front end's UTF-16 `SourceSpan`s and
+  are never recomputed.
+- **Span provenance** (`spanSource`): `tsir` for functions and constants (the
+  TSIR node's own span; for a function bound as `const f = (..) => ..` that is
+  the arrow's span, the identifier precedes it on its first line);
+  `statement` for a named type (the span of the top-level `interface` / `type`
+  / `enum` statement, from the golden manifest's `typeSpans`); `null` with
+  `ts: null` for a type the type mapper synthesized (inline object types,
+  string-literal unions): TSIR type declarations carry no span and there is no
+  source statement, so the gap is recorded and counted (`summarize`), never
+  hidden. Giving TSIR type declarations a span is a TSIR contract change
+  (EL-COMP-005), out of scope for the map.
+- **Refused declarations are reported, never absent.** `refused` lists every
+  declaration that did not reach Lean: `reporter: "front"` rows come from the
+  front end's census outcomes (the golden manifest's `refused` rows, whose
+  `span` is the top-level statement span; a `const a = .., b = ..` statement
+  gives all its bindings the statement span), `reporter: "translator"` rows
+  from `-- TSL-E5xx:` refusal comments in the Lean text (a constant with a
+  fallible initialiser is not a Lean declaration, so it is a refusal, not an
+  entry; a comment inside a function body is attributed to the enclosing
+  declaration and carries its `leanLine`).
+- **Determinism**: canonical JSON, no timestamps, no absolute paths.
+  `gen-corpus-lean.mjs --check` (check-step 74) byte-compares the maps with a
+  fresh translation.
+- **Round trip** (`scripts/check-corpus-sourcemaps.mjs`, check-step 79):
+  `verifySourceMap` proves each entry's Lean declaration sits at `leanLine`,
+  each span lies inside its source file with line/column agreeing with the
+  UTF-16 offsets and names the declaration's identifier, and forward
+  (`leanToTs`) and reverse (`tsToLean`, innermost span containing an offset)
+  lookups agree; an oracle built from the TSIR goldens and the manifest proves
+  every TSIR function, constant and type is an entry (or a reported refusal)
+  and every front-end refusal appears in `refused`.

@@ -1,0 +1,206 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tag",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/matcher-union.ts#Record_tag"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValue",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/matcher-union.ts#Record_tagValue"
+    }
+  ],
+  "module": "apps/matcher-union.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3200,
+        "file": "apps/matcher-union.ts",
+        "line": 57,
+        "start": 3133
+      },
+      "tsirId": "v:apps/matcher-union.ts#eq"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3763,
+        "file": "apps/matcher-union.ts",
+        "line": 64,
+        "start": 3673
+      },
+      "tsirId": "v:apps/matcher-union.ts#everyMatch"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3328,
+        "file": "apps/matcher-union.ts",
+        "line": 59,
+        "start": 3271
+      },
+      "tsirId": "v:apps/matcher-union.ts#exists"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3583,
+        "file": "apps/matcher-union.ts",
+        "line": 62,
+        "start": 3471
+      },
+      "tsirId": "v:apps/matcher-union.ts#fieldMatch"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 4601,
+        "file": "apps/matcher-union.ts",
+        "line": 85,
+        "start": 4462
+      },
+      "tsirId": "v:apps/matcher-union.ts#fieldMatchField"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3400,
+        "file": "apps/matcher-union.ts",
+        "line": 60,
+        "start": 3329
+      },
+      "tsirId": "v:apps/matcher-union.ts#gte"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 4297,
+        "file": "apps/matcher-union.ts",
+        "line": 70,
+        "start": 4046
+      },
+      "tsirId": "v:apps/matcher-union.ts#isLeafMatcher"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3470,
+        "file": "apps/matcher-union.ts",
+        "line": 61,
+        "start": 3401
+      },
+      "tsirId": "v:apps/matcher-union.ts#lt"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5169,
+        "file": "apps/matcher-union.ts",
+        "line": 97,
+        "start": 4857
+      },
+      "tsirId": "v:apps/matcher-union.ts#matcherDepth"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5853,
+        "file": "apps/matcher-union.ts",
+        "line": 113,
+        "start": 5468
+      },
+      "tsirId": "v:apps/matcher-union.ts#matcherKind"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3270,
+        "file": "apps/matcher-union.ts",
+        "line": 58,
+        "start": 3201
+      },
+      "tsirId": "v:apps/matcher-union.ts#neq"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3672,
+        "file": "apps/matcher-union.ts",
+        "line": 63,
+        "start": 3584
+      },
+      "tsirId": "v:apps/matcher-union.ts#someMatch"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 6679,
+        "file": "apps/matcher-union.ts",
+        "line": 140,
+        "start": 6256
+      },
+      "tsirId": "v:apps/matcher-union.ts#valueRefKind"
+    }
+  ],
+  "version": "tsl-map/1"
+}

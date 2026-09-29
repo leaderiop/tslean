@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_RecordIdName",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/class-service-port.ts#RecordIdName"
+    }
+  ],
+  "module": "apps/class-service-port.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1079,
+        "file": "apps/class-service-port.ts",
+        "line": 25,
+        "start": 900
+      },
+      "tsirId": "t:apps/class-service-port.ts#Directory"
+    },
+    {
+      "codes": [
+        "TSL-E213"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1265,
+        "file": "apps/class-service-port.ts",
+        "line": 29,
+        "start": 1081
+      },
+      "tsirId": "v:apps/class-service-port.ts#lookupName"
+    }
+  ],
+  "version": "tsl-map/1"
+}

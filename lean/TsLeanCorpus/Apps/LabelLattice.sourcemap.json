@@ -1,0 +1,107 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.Enum_EnumDominatedByDominatesEqualIncomparable",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.Record_RecordCompartmentsLevel",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/label-lattice.ts#RecordCompartmentsLevel"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.Record_SecLabel",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 925,
+        "file": "apps/label-lattice.ts",
+        "line": 18,
+        "start": 824
+      },
+      "tsirId": "t:apps/label-lattice.ts#SecLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.compareLabels",
+      "leanLine": 28,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 1729,
+        "file": "apps/label-lattice.ts",
+        "line": 32,
+        "start": 1364
+      },
+      "tsirId": "v:apps/label-lattice.ts#compareLabels"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.covers",
+      "leanLine": 20,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1190,
+        "file": "apps/label-lattice.ts",
+        "line": 24,
+        "start": 1005
+      },
+      "tsirId": "v:apps/label-lattice.ts#covers"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.joinLabel",
+      "leanLine": 51,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 2540,
+        "file": "apps/label-lattice.ts",
+        "line": 56,
+        "start": 2282
+      },
+      "tsirId": "v:apps/label-lattice.ts#joinLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.labelDominates",
+      "leanLine": 61,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 3187,
+        "file": "apps/label-lattice.ts",
+        "line": 73,
+        "start": 3076
+      },
+      "tsirId": "v:apps/label-lattice.ts#labelDominates"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LabelLattice.meetLabel",
+      "leanLine": 70,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 2980,
+        "file": "apps/label-lattice.ts",
+        "line": 67,
+        "start": 2768
+      },
+      "tsirId": "v:apps/label-lattice.ts#meetLabel"
+    }
+  ],
+  "module": "apps/label-lattice.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

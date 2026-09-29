@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VisibleFields.unionFields",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1111,
+        "file": "apps/visible-fields.ts",
+        "line": 19,
+        "start": 951
+      },
+      "tsirId": "v:apps/visible-fields.ts#unionFields"
+    }
+  ],
+  "module": "apps/visible-fields.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

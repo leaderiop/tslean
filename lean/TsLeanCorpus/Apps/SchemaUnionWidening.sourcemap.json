@@ -1,0 +1,122 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tag",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tag"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPath",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tagPath"
+    }
+  ],
+  "module": "apps/schema-union-widening.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2079,
+        "file": "apps/schema-union-widening.ts",
+        "line": 37,
+        "start": 2018
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#action"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2934,
+        "file": "apps/schema-union-widening.ts",
+        "line": 59,
+        "start": 2826
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#isPathRef"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2189,
+        "file": "apps/schema-union-widening.ts",
+        "line": 39,
+        "start": 2105
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#literal"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2688,
+        "file": "apps/schema-union-widening.ts",
+        "line": 43,
+        "start": 2325
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#refText"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1962,
+        "file": "apps/schema-union-widening.ts",
+        "line": 35,
+        "start": 1879
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#resource"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1707,
+        "file": "apps/schema-union-widening.ts",
+        "line": 31,
+        "start": 1626
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#subject"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1823,
+        "file": "apps/schema-union-widening.ts",
+        "line": 33,
+        "start": 1756
+      },
+      "tsirId": "v:apps/schema-union-widening.ts#subjectId"
+    }
+  ],
+  "version": "tsl-map/1"
+}

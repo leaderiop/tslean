@@ -1,0 +1,49 @@
+{
+  "entries": [],
+  "module": "apps/json-get-by-path.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2880,
+        "file": "apps/json-get-by-path.ts",
+        "line": 52,
+        "start": 2738
+      },
+      "tsirId": "v:apps/json-get-by-path.ts#getByPath"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2736,
+        "file": "apps/json-get-by-path.ts",
+        "line": 39,
+        "start": 2281
+      },
+      "tsirId": "v:apps/json-get-by-path.ts#getByPathAt"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2279,
+        "file": "apps/json-get-by-path.ts",
+        "line": 36,
+        "start": 2133
+      },
+      "tsirId": "v:apps/json-get-by-path.ts#isPlainObject"
+    }
+  ],
+  "version": "tsl-map/1"
+}

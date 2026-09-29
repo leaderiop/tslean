@@ -53,7 +53,14 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
 
   const refused = outcomes
     .filter((o) => o.status === "refused" && o.decl.slice(o.decl.indexOf(":") + 1, o.decl.indexOf("#")).startsWith(APPS_PREFIX))
-    .map((o) => ({ decl: o.decl, codes: o.codes.map((c) => String(c)) }))
+    .map((o) => ({ decl: o.decl, codes: o.codes.map((c) => String(c)), span: o.span }))
+  // Type-only declarations carry the only span a named type has (TSIR type
+  // declarations are span-less); the source maps (T-P2-08) resolve named
+  // types through it. Synthesized types (inline literals, literal unions)
+  // have no source statement and are absent.
+  const typeSpans = outcomes
+    .filter((o) => o.status === "typeOnly" && o.span !== undefined && o.decl.slice(o.decl.indexOf(":") + 1, o.decl.indexOf("#")).startsWith(APPS_PREFIX))
+    .map((o) => ({ decl: o.decl, span: o.span }))
   const errorDiagnostics = program.diagnostics.filter((d) => d.category === "error")
 
   const manifest = {
@@ -62,6 +69,7 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
     scope: "fixtures/apps",
     modules: covered.sort(),
     refused,
+    typeSpans,
     errorDiagnostics: errorDiagnostics.map((d) => ({ code: d.code, span: d.span })),
     // contentHash deliberately NOT recorded: it covers the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript patch

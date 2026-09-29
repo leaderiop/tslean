@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/void-and-return-record.ts#RecordFields"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey",
+      "leanLine": 16,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 1891,
+        "file": "apps/void-and-return-record.ts",
+        "line": 35,
+        "start": 1744
+      },
+      "tsirId": "v:apps/void-and-return-record.ts#fieldsKey"
+    }
+  ],
+  "module": "apps/void-and-return-record.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

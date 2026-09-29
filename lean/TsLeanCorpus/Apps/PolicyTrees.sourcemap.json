@@ -1,0 +1,21 @@
+{
+  "entries": [],
+  "module": "apps/policy-trees.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1495,
+        "file": "apps/policy-trees.ts",
+        "line": 23,
+        "start": 1081
+      },
+      "tsirId": "v:apps/policy-trees.ts#evalChain"
+    }
+  ],
+  "version": "tsl-map/1"
+}

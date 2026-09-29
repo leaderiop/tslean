@@ -1,0 +1,35 @@
+{
+  "entries": [],
+  "module": "apps/iterative-json-depth-guard.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3330,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 49,
+        "start": 2660
+      },
+      "tsirId": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2585,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 45,
+        "start": 2438
+      },
+      "tsirId": "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+    }
+  ],
+  "version": "tsl-map/1"
+}

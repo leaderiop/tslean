@@ -1,0 +1,78 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.grantsWhole",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 21,
+        "end": 4835,
+        "file": "apps/field-path-project.ts",
+        "line": 86,
+        "start": 4667
+      },
+      "tsirId": "v:apps/field-path-project.ts#grantsWhole"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.groupByHead",
+      "leanLine": 33,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 21,
+        "end": 4484,
+        "file": "apps/field-path-project.ts",
+        "line": 68,
+        "start": 4028
+      },
+      "tsirId": "v:apps/field-path-project.ts#groupByHead"
+    }
+  ],
+  "module": "apps/field-path-project.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 4985,
+        "file": "apps/field-path-project.ts",
+        "line": 89,
+        "start": 4838
+      },
+      "tsirId": "v:apps/field-path-project.ts#isPlainObject"
+    },
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 6806,
+        "file": "apps/field-path-project.ts",
+        "line": 129,
+        "start": 6536
+      },
+      "tsirId": "v:apps/field-path-project.ts#project"
+    },
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 6534,
+        "file": "apps/field-path-project.ts",
+        "line": 92,
+        "start": 4987
+      },
+      "tsirId": "v:apps/field-path-project.ts#projectRec"
+    }
+  ],
+  "version": "tsl-map/1"
+}

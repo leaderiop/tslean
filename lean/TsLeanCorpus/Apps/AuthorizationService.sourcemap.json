@@ -1,0 +1,72 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Execution",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 948,
+        "file": "apps/authorization-service.ts",
+        "line": 26,
+        "start": 864
+      },
+      "tsirId": "t:apps/authorization-service.ts#Execution"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Grant",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 615,
+        "file": "apps/authorization-service.ts",
+        "line": 14,
+        "start": 535
+      },
+      "tsirId": "t:apps/authorization-service.ts#Grant"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/authorization-service.ts#RecordPermissionUser"
+    },
+    {
+      "kind": "constant",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.authorizationDenied",
+      "leanLine": 20,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 785,
+        "file": "apps/authorization-service.ts",
+        "line": 23,
+        "start": 716
+      },
+      "tsirId": "v:apps/authorization-service.ts#authorizationDenied"
+    }
+  ],
+  "module": "apps/authorization-service.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1319,
+        "file": "apps/authorization-service.ts",
+        "line": 31,
+        "start": 950
+      },
+      "tsirId": "v:apps/authorization-service.ts#authorize"
+    }
+  ],
+  "version": "tsl-map/1"
+}

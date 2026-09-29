@@ -1,0 +1,21 @@
+{
+  "entries": [],
+  "module": "apps/matcher-refs.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1775,
+        "file": "apps/matcher-refs.ts",
+        "line": 24,
+        "start": 1369
+      },
+      "tsirId": "v:apps/matcher-refs.ts#referencesTag"
+    }
+  ],
+  "version": "tsl-map/1"
+}

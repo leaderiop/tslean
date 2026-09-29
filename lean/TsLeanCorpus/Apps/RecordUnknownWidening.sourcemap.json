@@ -1,0 +1,35 @@
+{
+  "entries": [],
+  "module": "apps/record-unknown-widening.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1528,
+        "file": "apps/record-unknown-widening.ts",
+        "line": 32,
+        "start": 1462
+      },
+      "tsirId": "v:apps/record-unknown-widening.ts#resourceIdentity"
+    },
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1460,
+        "file": "apps/record-unknown-widening.ts",
+        "line": 30,
+        "start": 1347
+      },
+      "tsirId": "v:apps/record-unknown-widening.ts#stamp"
+    }
+  ],
+  "version": "tsl-map/1"
+}

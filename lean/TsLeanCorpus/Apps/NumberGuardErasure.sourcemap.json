@@ -1,0 +1,63 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1849,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 34,
+        "start": 1789
+      },
+      "tsirId": "v:apps/number-guard-erasure.ts#clampDepth"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue",
+      "leanLine": 18,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1761,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 31,
+        "start": 1650
+      },
+      "tsirId": "v:apps/number-guard-erasure.ts#isBoundedValue"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits",
+      "leanLine": 32,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 33,
+        "end": 2416,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 43,
+        "start": 2343
+      },
+      "tsirId": "v:apps/number-guard-erasure.ts#isInvalidPermits"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits",
+      "leanLine": 41,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1618,
+        "file": "apps/number-guard-erasure.ts",
+        "line": 29,
+        "start": 1548
+      },
+      "tsirId": "v:apps/number-guard-erasure.ts#isValidPermits"
+    }
+  ],
+  "module": "apps/number-guard-erasure.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

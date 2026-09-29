@@ -1,0 +1,72 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_RecordActionResource",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/iterative-role-names.ts#RecordActionResource"
+    }
+  ],
+  "module": "apps/iterative-role-names.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E122"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3730,
+        "file": "apps/iterative-role-names.ts",
+        "line": 60,
+        "start": 3557
+      },
+      "tsirId": "t:apps/iterative-role-names.ts#Role"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5774,
+        "file": "apps/iterative-role-names.ts",
+        "line": 106,
+        "start": 5551
+      },
+      "tsirId": "v:apps/iterative-role-names.ts#flattenAll"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5487,
+        "file": "apps/iterative-role-names.ts",
+        "line": 88,
+        "start": 4979
+      },
+      "tsirId": "v:apps/iterative-role-names.ts#flattenPermissions"
+    },
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 6884,
+        "file": "apps/iterative-role-names.ts",
+        "line": 125,
+        "start": 6437
+      },
+      "tsirId": "v:apps/iterative-role-names.ts#roleNames"
+    }
+  ],
+  "version": "tsl-map/1"
+}

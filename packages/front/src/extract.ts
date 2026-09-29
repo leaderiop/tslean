@@ -7,7 +7,7 @@
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import type { Assumption, Diagnostic, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal } from "./lower/module.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
@@ -29,6 +29,10 @@ export interface DeclarationOutcome {
   readonly decl: string
   readonly status: "extracted" | "refused" | "reexport" | "typeOnly"
   readonly codes: readonly DiagnosticCode[]
+  /** Span of the top-level statement the outcome came from (T-P2-08): the
+   * only place a refused declaration or a type-only declaration is located,
+   * because neither becomes a TSIR node with a span. */
+  readonly span?: SourceSpan
 }
 
 export interface ExtractResult {

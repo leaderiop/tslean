@@ -1,0 +1,35 @@
+{
+  "entries": [],
+  "module": "apps/cross-module-tagged-error.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1753,
+        "file": "apps/cross-module-tagged-error.ts",
+        "line": 31,
+        "start": 1540
+      },
+      "tsirId": "t:apps/cross-module-tagged-error.ts#AccessFailure"
+    },
+    {
+      "codes": [
+        "TSL-E111"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1834,
+        "file": "apps/cross-module-tagged-error.ts",
+        "line": 38,
+        "start": 1755
+      },
+      "tsirId": "v:apps/cross-module-tagged-error.ts#failureSubjectId"
+    }
+  ],
+  "version": "tsl-map/1"
+}

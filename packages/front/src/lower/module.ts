@@ -3,6 +3,7 @@ import type {
   DeclId,
   Diagnostic,
   ExternalId,
+  SourceSpan,
   LocalId,
   Place,
   TsirConst,
@@ -58,6 +59,8 @@ export interface DeclarationOutcome {
   readonly decl: string
   readonly status: "extracted" | "refused" | "reexport" | "typeOnly"
   readonly codes: readonly DiagnosticCode[]
+  /** Span of the top-level statement the outcome came from (T-P2-08). */
+  readonly span?: SourceSpan
 }
 
 export interface ExtractResult {
@@ -307,11 +310,7 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
     const outcome = lowerTopLevel(ctx, statement, rel, functions, constants, externals)
     diagnostics.push(...ctx.diagnostics.slice(before))
-    for (const entry of outcome) {
-      outcomes.push(entry.codes.length > 0 || entry.status !== "extracted"
-        ? entry
-        : entry)
-    }
+    for (const entry of outcome) outcomes.push({ ...entry, span: span(ctx, statement) })
     void name
   }
   return { functions, constants, externals, diagnostics, outcomes }

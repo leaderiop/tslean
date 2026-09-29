@@ -1,0 +1,49 @@
+{
+  "entries": [],
+  "module": "apps/schema-struct-widening.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1957,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 42,
+        "start": 1841
+      },
+      "tsirId": "v:apps/schema-struct-widening.ts#describeObligation"
+    },
+    {
+      "codes": [
+        "TSL-E108"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2072,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 44,
+        "start": 1959
+      },
+      "tsirId": "v:apps/schema-struct-widening.ts#describeSignature"
+    },
+    {
+      "codes": [
+        "TSL-E208"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1617,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 32,
+        "start": 1506
+      },
+      "tsirId": "v:apps/schema-struct-widening.ts#segmentBrand"
+    }
+  ],
+  "version": "tsl-map/1"
+}

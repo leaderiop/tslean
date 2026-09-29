@@ -1,0 +1,51 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountId",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/inline-object-param.ts#RecordCountId"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/inline-object-param.ts#RecordLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.InlineObjectParam.makeStamp",
+      "leanLine": 18,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 1447,
+        "file": "apps/inline-object-param.ts",
+        "line": 26,
+        "start": 1368
+      },
+      "tsirId": "v:apps/inline-object-param.ts#makeStamp"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.InlineObjectParam.stampLabel",
+      "leanLine": 21,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1554,
+        "file": "apps/inline-object-param.ts",
+        "line": 28,
+        "start": 1475
+      },
+      "tsirId": "v:apps/inline-object-param.ts#stampLabel"
+    }
+  ],
+  "module": "apps/inline-object-param.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

@@ -1,0 +1,21 @@
+{
+  "entries": [],
+  "module": "apps/decision-fold.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2257,
+        "file": "apps/decision-fold.ts",
+        "line": 26,
+        "start": 1349
+      },
+      "tsirId": "v:apps/decision-fold.ts#evalNode"
+    }
+  ],
+  "version": "tsl-map/1"
+}

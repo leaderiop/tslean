@@ -1,0 +1,200 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumAllowDeny",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#EnumAllowDeny"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Record",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#Record"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_RecordLabelPolicyTag",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
+      "leanLine": 20,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 4918,
+        "file": "apps/tagged-data-union.ts",
+        "line": 110,
+        "start": 4883
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#traceLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
+      "leanLine": 23,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 4989,
+        "file": "apps/tagged-data-union.ts",
+        "line": 112,
+        "start": 4950
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#tracePolicyTag"
+    }
+  ],
+  "module": "apps/tagged-data-union.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3279,
+        "file": "apps/tagged-data-union.ts",
+        "line": 73,
+        "start": 3156
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Allow"
+    },
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1894,
+        "file": "apps/tagged-data-union.ts",
+        "line": 35,
+        "start": 1725
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#CircularRoleInheritance"
+    },
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3394,
+        "file": "apps/tagged-data-union.ts",
+        "line": 78,
+        "start": 3281
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Deny"
+    },
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2015,
+        "file": "apps/tagged-data-union.ts",
+        "line": 42,
+        "start": 1896
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#InvalidBoundedPermits"
+    },
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1723,
+        "file": "apps/tagged-data-union.ts",
+        "line": 31,
+        "start": 1594
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#MissingResource"
+    },
+    {
+      "codes": [
+        "TSL-E121"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5501,
+        "file": "apps/tagged-data-union.ts",
+        "line": 125,
+        "start": 5449
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Stamp"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3154,
+        "file": "apps/tagged-data-union.ts",
+        "line": 62,
+        "start": 2906
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#errorCode"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3834,
+        "file": "apps/tagged-data-union.ts",
+        "line": 90,
+        "start": 3761
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#isAllow"
+    },
+    {
+      "codes": [
+        "TSL-E111"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2659,
+        "file": "apps/tagged-data-union.ts",
+        "line": 56,
+        "start": 2578
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#missingAttribute"
+    },
+    {
+      "codes": [
+        "TSL-E111"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 5572,
+        "file": "apps/tagged-data-union.ts",
+        "line": 127,
+        "start": 5503
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#stampSubjectId"
+    }
+  ],
+  "version": "tsl-map/1"
+}

@@ -1,0 +1,63 @@
+{
+  "entries": [],
+  "module": "apps/json-predicates.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2979,
+        "file": "apps/json-predicates.ts",
+        "line": 49,
+        "start": 2731
+      },
+      "tsirId": "v:apps/json-predicates.ts#containsValue"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2536,
+        "file": "apps/json-predicates.ts",
+        "line": 41,
+        "start": 2431
+      },
+      "tsirId": "v:apps/json-predicates.ts#isObject"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2429,
+        "file": "apps/json-predicates.ts",
+        "line": 38,
+        "start": 2276
+      },
+      "tsirId": "v:apps/json-predicates.ts#isPlainObject"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2729,
+        "file": "apps/json-predicates.ts",
+        "line": 43,
+        "start": 2538
+      },
+      "tsirId": "v:apps/json-predicates.ts#lengthOf"
+    }
+  ],
+  "version": "tsl-map/1"
+}

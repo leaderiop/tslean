@@ -1,0 +1,67 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Enum_EnumAnyResource",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/policy-history-options.ts#EnumAnyResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/policy-history-options.ts#RecordFields"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFieldsScope",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/policy-history-options.ts#RecordFieldsScope"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScope",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 19,
+        "end": 1304,
+        "file": "apps/policy-history-options.ts",
+        "line": 31,
+        "start": 1203
+      },
+      "tsirId": "v:apps/policy-history-options.ts#fieldsKey"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.hasActed",
+      "leanLine": 30,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 1507,
+        "file": "apps/policy-history-options.ts",
+        "line": 34,
+        "start": 1330
+      },
+      "tsirId": "v:apps/policy-history-options.ts#hasActed"
+    }
+  ],
+  "module": "apps/policy-history-options.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

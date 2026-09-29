@@ -1,0 +1,82 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordAuthCode",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-port.ts#RecordAuthCode"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordChargesPayments",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-port.ts#RecordChargesPayments"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordPaymentIdReceipt",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-port.ts#RecordPaymentIdReceipt"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_Record_tagChargesIssuedReceiptState",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-port.ts#Record_tagChargesIssuedReceiptState"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1707,
+        "file": "apps/payment-port.ts",
+        "line": 49,
+        "start": 1499
+      },
+      "tsirId": "v:apps/payment-port.ts#findReceipt"
+    }
+  ],
+  "module": "apps/payment-port.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1470,
+        "file": "apps/payment-port.ts",
+        "line": 47,
+        "start": 1405
+      },
+      "tsirId": "v:apps/payment-port.ts#Gateway"
+    },
+    {
+      "codes": [
+        "TSL-E213"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2680,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1973
+      },
+      "tsirId": "v:apps/payment-port.ts#checkout"
+    }
+  ],
+  "version": "tsl-map/1"
+}

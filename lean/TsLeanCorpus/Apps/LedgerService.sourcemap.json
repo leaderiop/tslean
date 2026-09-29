@@ -1,0 +1,110 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Enum_EnumFailedTransferred",
+      "leanLine": 19,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#EnumFailedTransferred"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Enum_EnumInsufficientFundsInvalidAmount",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#EnumInsufficientFundsInvalidAmount"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_Account",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 668,
+        "file": "apps/ledger-service.ts",
+        "line": 15,
+        "start": 586
+      },
+      "tsirId": "t:apps/ledger-service.ts#Account"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordAccountBalance",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#RecordAccountBalance"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_Record_tagAccountsError",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#Record_tagAccountsError"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1058,
+        "file": "apps/ledger-service.ts",
+        "line": 24,
+        "start": 784
+      },
+      "tsirId": "t:apps/ledger-service.ts#TransferOutcome"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LedgerService.applyCredit",
+      "leanLine": 26,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1639,
+        "file": "apps/ledger-service.ts",
+        "line": 40,
+        "start": 1313
+      },
+      "tsirId": "v:apps/ledger-service.ts#applyCredit"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.LedgerService.lookupBalance",
+      "leanLine": 41,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 1284,
+        "file": "apps/ledger-service.ts",
+        "line": 32,
+        "start": 1089
+      },
+      "tsirId": "v:apps/ledger-service.ts#lookupBalance"
+    }
+  ],
+  "module": "apps/ledger-service.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 48,
+        "start": 1641
+      },
+      "tsirId": "v:apps/ledger-service.ts#transfer"
+    }
+  ],
+  "version": "tsl-map/1"
+}

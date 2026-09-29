@@ -1,0 +1,21 @@
+{
+  "entries": [],
+  "module": "apps/matcher-eval.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E118"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1861,
+        "file": "apps/matcher-eval.ts",
+        "line": 28,
+        "start": 1424
+      },
+      "tsirId": "v:apps/matcher-eval.ts#evaluateMExpr"
+    }
+  ],
+  "version": "tsl-map/1"
+}
