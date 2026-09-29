@@ -3,9 +3,9 @@ id: T-P0-40
 title: "`EffectSummary.mutatesParams` misses receiver-mutating calls on a parameter and mutation through a callee, so E301/E307/backward never see them"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-own
+claimed_at: 2026-09-29T17:37Z
 size: S
 priority: critical-path
 depends_on: [T-P0-39]
