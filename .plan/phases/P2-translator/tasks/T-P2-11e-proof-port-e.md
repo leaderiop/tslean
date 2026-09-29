@@ -15,7 +15,6 @@ touches:
   - "proof/TsLeanProofs/RulePolicyMutual.lean"
   - "proof/TsLeanProofs/ChainSafety.lean"
   - ".plan/reports/P2-proof-port/T-P2-11e.md"
-  - ".plan/phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md"
   - ".plan/phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md"
   - ".plan/phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md"
 kpis: [TSL-E3, TSL-S2]
@@ -32,6 +31,8 @@ evidence: [EV-04, EV-11]
 ## Goal
 
 Each legacy theorem in **RolePermissions, RulePolicyMutual, ChainSafety** (21 theorems) has a counterpart in `proof/TsLeanProofs/<Name>.lean` over the generated `TsLeanCorpus` model, proved through `TsLean.Spec`, **or** is documented as obsolete in `.plan/reports/P2-proof-port/T-P2-11e.md` with the reason and (for Nat artefacts) the divergence witness.
+
+> **Reviewer amendment (omp-reviewer, 2026-09-29, PROTOCOL §10):** the counterparts turned out to be impossible on the current front end (all 11 functions are `refused`; a record with a refused field is emitted without it). Blocked is not obsolete, so the original goal is **not** met by this task; it is transferred, unchanged, to **T-P2-19** (which depends on T-P0-28 and T-P0-29), and **T-P2-EXIT now depends on T-P2-19** so the 21 theorems cannot be dropped from the phase exit. What THIS task delivers, and what `done` means here: the reproduced blocking analysis, the 21-theorem table with a per-theorem plan and divergence analysis (D1-D3), honest BLOCKED stubs (docstring only, no `sorry`), and the follow-up tasks T-P0-28, T-P0-29, T-P2-19.
 
 ## Why
 
@@ -56,10 +57,13 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of RolePermissions, RulePolicyMutual, ChainSafety is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+Amended by the reviewer (see the Goal amendment); the original counterpart criterion moved to T-P2-19.
+
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of RolePermissions, RulePolicyMutual, ChainSafety is listed in the report file, each with status and reason (21/21 BLOCKED)
+- [x] the blocking evidence is reproduced against `main` and the follow-up tasks exist (T-P0-28, T-P0-29, T-P2-19) and T-P2-EXIT depends on T-P2-19
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -75,7 +79,7 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
 
 ### 2026-09-29T10:45Z · omp-proof-11e · claimed → review (BLOCKED outcome: 0 of 21 theorems portable)
-- Did: reproduced why nothing can be proved: all 13 functions of role-permissions, policy-trees (ChainSafety) and rule-policy-mutual are `refused` (TSL-E118 x3, TSL-E103 x8, `fixtures/golden/tsir/manifest.json`), the emitted corpus modules contain no function. Root cause 1 (front-end lowers functions before collecting type decls, `ids` empty, recursive interfaces expand to the depth bound; recursive union refuses E103). Root cause 2 (soundness bug): a record with a refused field is emitted without it and the diagnostic is dropped (`Rule`, `PolicyRule` lose `condition`). Wrote `.plan/reports/P2-proof-port/T-P2-11e.md` (21-theorem table, per-theorem plan, divergence analysis D1-D3), updated the three stub docstrings, filed T-P0-28, T-P0-29, T-P2-19. No theorem, no hypothesis, no shared file edited (proof/TsLeanProofs.lean untouched).
+- Did: reproduced why nothing can be proved: all 13 functions [sic, see reviewer entry: 11] of role-permissions, policy-trees (ChainSafety) and rule-policy-mutual are `refused` (TSL-E118 x3, TSL-E103 x8, `fixtures/golden/tsir/manifest.json`), the emitted corpus modules contain no function. Root cause 1 (front-end lowers functions before collecting type decls, `ids` empty, recursive interfaces expand to the depth bound; recursive union refuses E103). Root cause 2 (soundness bug): a record with a refused field is emitted without it and the diagnostic is dropped (`Rule`, `PolicyRule` lose `condition`). Wrote `.plan/reports/P2-proof-port/T-P2-11e.md` (21-theorem table, per-theorem plan, divergence analysis D1-D3), updated the three stub docstrings, filed T-P0-28, T-P0-29, T-P2-19. No theorem, no hypothesis, no shared file edited (proof/TsLeanProofs.lean untouched).
 - Acceptance: "every theorem listed in the report" met (21/21 listed, all BLOCKED with reason); `lake build TsLeanProofs` exit 0 (55 jobs); `check-lean-axioms TsLeanProofs`: 32 files, 186 declarations, clean; `pnpm check` result recorded below. The criterion "each legacy theorem has a counterpart or is documented obsolete" is NOT satisfied for the counterpart half: they are blocked, not obsolete, with the exact obstruction and follow-ups (PROTOCOL §10, task Pitfalls). Reviewer decides whether that closes T-P2-11e or T-P2-EXIT waits on T-P2-19.
 - Evidence: report above; commit on branch `tsl/T-P2-11e-proof-port-e`.
 - Deviations: touches extended with the three follow-up task files (new task files, PROTOCOL §6.5). Temporary debug print in `packages/front/src/types.ts` for the E118 trace was reverted (`git status` clean for packages/front).
