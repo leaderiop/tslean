@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-29): CCR-EL-156 — T-P5-02 implements the front-end half: §10 (new) fixes the TSIR encoding of every admitted form — the `lib` types (`pkg:effect/Effect#Effect [A, E, R]` with `never` as `lib:ts/never#type`, the services record as a record with one field per port key, `Result`/`Option`/`Layer`), the `Effect.gen` `libCall` around a `genBlock` lambda, `yield*` typed by the success channel, the data-first row `libCall`s, the port read `pkg:effect/Context#Service`, the port operation `pkg:effect/Context#Service.op`, class-form static accessors as functions and `Tag.use`/`Tag.useSync` as `flatMap`/`map` of the read, tagged data classes as records — and the gate: until the translator emits `TsLean.Lib.Effect` (T-P5-03b) an Effect computation is withheld with `TSL-E400`. §9 replaces "no new codes" by the adapter block `TSL-E400`–`TSL-E405` registered in EL-COMP-008. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-154 — T-P5-01b aligns the text with the merged Lean model `TsLean.Lib.Effect` (T-P5-03a) and with the pinned runtime (`effect@4.0.0-rc.117`; every behavioural claim re-run under Node): §2 names the three failure channels (typed failure `EffFault.fail`, defect `EffFault.die (defect : TslValue)`, out-of-model `JsFault.model`), states that the last two are uncatchable, that a JavaScript exception raised inside an `Effect.gen` body or a row's callback is a defect, that interruption is not modelled and unreachable, and that a closed effect is emitted as `EffM Unit E A` (not η-collapsed); §4 gives each row its pinned data-first JavaScript spelling (`Effect.orElse` and `Effect.either` are not exports of the pinned version: those rows are spelled `Effect.catch` and `Effect.result`) and its exact Lean term (`sync` receives the services record, `catchTag` takes the selector `sel : E → Option T` built from the `_tag` discriminant and keeps `E`, `catch`/`orElse`/`result`/`option` have a free result error type `E'`, `Empty` at an emitted signature), pins `Result.Result` ↦ `TsLean.Lib.Effect.Either` and `Option.Option` ↦ `Option`, and makes `die`/`outOfModel`/`service`/`ofJs` library-internal; §7 lowers `Effect.all` over a tuple to a left-to-right `flatMapM` chain with no combinator row. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-140 — T-P5-01 establishes the adapter's Lean semantics: the `EffM` carrier, typed-failure versus defect channels, `Effect.gen` block semantics, the combinator surface, service ports as `R` record fields (generalizing the legacy svc-0 ports), `Layer.succeed` as an ASSUMED binding, `Data`/`Schema` classifications, and the sequential-only assumption; every fixture-used Effect API carries a modelled/opaque/refused row. |
 
@@ -327,9 +328,87 @@ without validation (§6).
 
 ## 9. Refusal posture
 
-Everything outside §4–§6 refuses with a located, registered diagnostic — the
-adapter adds no new codes in v0 (the registry's unregistered-member and
-unsupported-row diagnostics name the row that is missing). The matrix
+Everything outside §4–§7 refuses with a located, registered diagnostic of the
+adapter block ([EL-COMP-008](008-tsl-diagnostics.md), `TSL-E400`–`TSL-E499`);
+nothing Effect-originated becomes an opaque external or an approximation:
+
+- `TSL-E401` — an Effect export or type outside the admitted surface: an
+  export that is not a §4/§7 row (`Effect.die`, `Effect.orDie`,
+  `Effect.interrupt`, `Effect.void`, `Effect.forEach`, …), a data-last or
+  `pipe` form (`Effect.map(f)`, `ea.pipe(…)`, `pipe(ea, …)`), `Effect.all`
+  with options or over a record, `catchTag` with an array of tags or a fourth
+  argument, `Effect.gen(options, …)` or a generator that is not written
+  inline, `yield*` of a value that is not an Effect (a yieldable error, an
+  `Option`), a data class that declares members, a read of a data class's
+  Error/Pipeable member, and a type of the runtime modules (`Exit`, `Cause`,
+  `Fiber`, `Scope`, `Stream`, …) other than the ones §2/§4 map;
+- `TSL-E402` — Layer wiring (§5): a `Layer.*` call, and a declaration whose
+  value or result is a `Layer`;
+- `TSL-E403` — a service port outside its shape (§5): a tag used as a value
+  outside `yield*`, a tag member other than `use`/`useSync`/a static
+  accessor, a requirement that is not a port of the project, two ports with
+  one key and different operation records, a service class used as a value
+  type or declaring members other than `static readonly` accessor functions;
+- `TSL-E404` — `throw` or `try` inside an `Effect.gen` body (§2: a
+  JavaScript exception there is a defect, and `finally` runs on generator
+  finalization; v0 lowers neither);
+- `TSL-E405` — composed channels that do not embed (§4 "Composition widens
+  the channels"): `catchTag` off a `_tag` union with the tag, a handler whose
+  success type is not the protected effect's or whose error type does not
+  embed.
+
+`TSL-E400` is not a refusal of the form: it withholds an ADMITTED Effect
+computation (§10) whose Lean emission does not exist yet (T-P5-03b), so the
+corpus never carries an Effect computation the translator would emit as
+something else. A declaration is withheld when its lowered parameters, body
+or result use the adapter's runtime surface (a `pkg:effect/…` row or type,
+`lib:ts/never#type`, a `genBlock`, a `yieldStar`); type declarations are not
+withheld. Code the gen body calls stays extractable on its own.
+
+The Schema rows of §6 keep the type mapper's own refusals (`TSL-E1xx`,
+e.g. `TSL-E101` for a `Schema.Unknown` or `Schema.Defect()` field). The matrix
 ([EL-COMP-001](001-effect-adapter-matrix.md)) remains the version-governance
 record; this document is the semantics record. Where the two disagree, the
 matrix governs recognition and this document governs meaning.
+
+## 10. TSIR encoding
+
+The front-end lowers every admitted form to the following TSIR
+([EL-COMP-005](005-tsir-v0.md)); the model ids are the registry entries of
+`packages/front/src/registry/effect.ts` (status `adapter`). Recognition is by
+declaration origin (a symbol declared in `effect/dist/<Module>.d.ts`) and the
+EXPORT name (`Effect.catch` is declared `catch_` and exported as `catch`).
+
+**Types.**
+
+| TypeScript | TSIR |
+| --- | --- |
+| `Effect.Effect<A, E, R>` | `{ k: "lib", model: "pkg:effect/Effect#Effect", args: [A, E, R] }` |
+| `never` in an Effect channel | `{ k: "lib", model: "lib:ts/never#type", args: [] }` (Lean `Empty`; `Unit` in the `R` position) |
+| `R` (a union of port identifiers) | `ref` to a synthesized record `Services<Keys>` of the module: one field per port KEY (sorted; two tags with one key are one field), typed by the port's operations record |
+| `Result.Result<A, E>` | `{ k: "lib", model: "pkg:effect/Result#Result", args: [A, E] }` |
+| `Option.Option<A>` | `{ k: "lib", model: "pkg:effect/Option#Option", args: [A] }` |
+| `Layer.Layer<…>` | `{ k: "lib", model: "pkg:effect/Layer#Layer", args: [] }` (opaque) |
+| a tagged data class (§6) | the `record` of its declared data fields, plus `_tag` for the tagged forms (a union of them is a `_tag` union) |
+
+A port's operations record (its Shape) must be a NAMED type (an interface or
+alias): it is what identifies a port value in an operation call.
+
+**Expressions.**
+
+| Source | TSIR |
+| --- | --- |
+| `Effect.gen(function* () { body })` | `libCall pkg:effect/Effect#gen` (type: the Effect), one argument: a zero-parameter `lambda` (type `() => Effect`, captures: the locals the block reads and does not bind) whose body is `[genBlock { lib: "pkg:effect/Effect#gen", body }]` |
+| `yield* eff` (inside a `genBlock`) | `yieldStar { arg: eff }` typed by `eff`'s success channel `A`; `eff`'s error and requirement channels embed into the block's (§4) |
+| `Effect.<row>(args)` (§4, §7) | `libCall pkg:effect/Effect#<row>`, `receiver: null`, the arguments in JavaScript (data-first) order: `succeed(a)`, `fail(e)`, `sync(thunk)`, `map(ea, f)`, `flatMap(ea, f)`, `catchTag(ea, lit "Tag", handler)`, `catch(ea, handler)`, `result(ea)`, `option(ea)`, `all(array)` (the tuple literal typed as the tuple of its members) |
+| `yield* Tag` (a port read) | `libCall pkg:effect/Context#Service` with one argument, the key literal; typed `Effect<Shape, never, Services{key}>` |
+| `port.op(args)` (a port operation) | `libCall pkg:effect/Context#Service.op` whose `receiver` is the `field` read of the operation (a function value) and whose arguments are the call's |
+| `Tag.use(f)` / `Tag.useSync(f)` | `libCall pkg:effect/Effect#flatMap` / `#map` over the port read and `f` (the runtime's `use(f)` is `f` applied to the read service) |
+| `Tag.op(args)` (class-form static accessor) | `call` of the function `v:<module>#Tag.op`, lowered from the accessor's arrow |
+
+**Declarations.** A const-form `Context.Service` declaration and a class-form
+service class are ports (census `typeOnly`); each `static readonly op = (…) =>
+…` of a class-form service is the function `Tag.op`. A tagged data class with
+an empty body is a record (`typeOnly`). `new` of a data class stays refused
+(`TSL-E205`): a `Schema.TaggedError` constructor decodes its input and throws
+on an invalid one (a decode boundary, §6).

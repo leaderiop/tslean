@@ -196,8 +196,12 @@ describe("corpus source maps (47 modules)", () => {
     }
   })
 
-  it("totals: 90 functions, 6 constants, 115 types (54 spanned), 98 front refusals, no translator refusals", () => {
+  // T-P5-02 (Effect adapter): +4 functions (the tagged data classes'
+  // errorCode, isAllow, missingAttribute, stampSubjectId), +31 types (data-class
+  // records and unions, service operation records, services records), 21 fewer
+  // front refusals (data classes, ports and Effect-typed records now map).
+  it("totals: 94 functions, 6 constants, 146 types (68 spanned), 77 front refusals, no translator refusals", () => {
     const maps = modules.map((m) => JSON.parse(load(m).committed))
-    expect(summarize(maps)).toEqual({ functions: 90, constants: 6, types: 115, typesWithSpan: 54, typesWithoutSpan: 61, refusedFront: 98, refusedTranslator: 0 })
+    expect(summarize(maps)).toEqual({ functions: 94, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 77, refusedTranslator: 0 })
   })
 })

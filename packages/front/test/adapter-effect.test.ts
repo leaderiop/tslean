@@ -147,7 +147,7 @@ describe("T-P5-02 admitted rows lower to the EL-COMP-011 §10 encoding", () => {
       expect(lowered.type).toEqual(effectType({ k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: false }, NEVER, NEVER))
     })
     // The declaration itself refuses: its declared `[number, string]` meets the
-    // type mapper's tuple refusal (T-P0-52), not an adapter rule.
+    // type mapper's tuple refusal (T-P0-53), not an adapter rule.
     expect(outcomeOf(await keptFixture(), "rows.ts", "allRow")).toMatchObject({ status: "refused", codes: ["TSL-E115"] })
   })
 })

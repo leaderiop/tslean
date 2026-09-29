@@ -1,8 +1,9 @@
-import type { Diagnostic, LibModelId, LocalId, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { Diagnostic, LibModelId, LocalId, Place, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
+import { walkStmts } from "../tsir-walk.ts"
 import { effectChannels, enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
 import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
@@ -93,30 +94,32 @@ export function lowerGeneratorFunction(
 }
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop
- * bindings, catch bindings and nested lambda parameters), in first-reference
- * order. Read off the TSIR rather than the scope map, whose names outlive the
- * function that declared them. */
+ * bindings, catch bindings and nested lambda parameters), in walk order. Read
+ * off the TSIR through the total walker (`tsir-walk.ts`) rather than the scope
+ * map, whose names outlive the function that declared them. */
 function tsirCaptures(body: readonly TsirStmt[]): LocalId[] {
   const referenced: LocalId[] = []
-  const bound = new Set<string>()
-  const visit = (value: unknown): void => {
-    if (value === null || typeof value !== "object") return
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item)
-      return
-    }
-    const node = value as Record<string, unknown>
-    if (node["k"] === "let" && typeof node["id"] === "string") bound.add(node["id"])
-    if (node["k"] === "forOf" && typeof node["binding"] === "string") bound.add(node["binding"])
-    if (node["k"] === "try" && typeof node["catchBinding"] === "string") bound.add(node["catchBinding"])
-    if (node["k"] === "lambda") for (const param of (node["params"] as readonly { id: string }[] | undefined) ?? []) bound.add(param.id)
-    for (const key of ["ref", "callee", "local"] as const) {
-      const id = node[key]
-      if (typeof id === "string" && id.startsWith("l:") && !referenced.includes(id as LocalId)) referenced.push(id as LocalId)
-    }
-    for (const child of Object.values(node)) visit(child)
+  const bound = new Set<LocalId>()
+  const use = (id: string): void => {
+    if (id.startsWith("l:") && !referenced.includes(id as LocalId)) referenced.push(id as LocalId)
   }
-  visit(body)
+  walkStmts(body, {
+    stmt: (statement) => {
+      if (statement.k === "let") bound.add(statement.id)
+      if (statement.k === "forOf") bound.add(statement.binding)
+      if (statement.k === "try" && statement.catchBinding !== null) bound.add(statement.catchBinding)
+      if (statement.k === "assign") {
+        let place: Place = statement.target
+        while (place.k !== "local") place = place.base
+        use(place.local)
+      }
+    },
+    expr: (expr) => {
+      if (expr.k === "var") use(expr.ref)
+      if (expr.k === "call") use(expr.callee)
+      if (expr.k === "lambda") for (const param of expr.params) bound.add(param.id)
+    },
+  })
   return referenced.filter((id) => !bound.has(id))
 }
 

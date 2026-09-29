@@ -926,7 +926,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
 /** The tuple literal `[ea, eb, …]` of `Effect.all`, lowered member by member
  * and typed as the tuple of the members' types (the literal's own checker type
  * would go through the type mapper's tuple rule, which refuses every tuple
- * today, T-P0-52). */
+ * today, T-P0-53). */
 function lowerTuple(ctx: LowerContext, list: Node): TsirExpr[] | Diagnostic {
   const elements = (n(list)["elements"] as readonly Node[] | undefined) ?? []
   const items = lowerArgs(ctx, elements)

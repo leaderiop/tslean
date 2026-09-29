@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.15 |
+> | Revision | 1.16 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.16 (2026-09-29): CCR-EL-156 — T-P5-02 opens the adapter block (`TSL-E400`–`TSL-E499`, CONVENTIONS §5) for the Effect adapter (EL-COMP-011 §9): `TSL-E400` withholds an Effect computation whose lowering is admitted but whose Lean emission does not exist yet (the translator's Effect adapter, T-P5-03b) — refused, never emitted as something else; `TSL-E401` an Effect API or type outside the admitted surface (a non-row export, a data-last or `pipe` form, `Effect.all` with options or over a record, `catchTag` with an array of tags or a fallback, the options form of `Effect.gen`, `yield*` of a non-Effect, a data class with members, an Error/Pipeable member of a data class, an Effect runtime type such as `Exit`); `TSL-E402` Layer wiring (recognized, never verified); `TSL-E403` a service port outside its admitted shape (a tag used as a value, a tag member other than `use`/`useSync`/a static accessor, a requirement that is not a port, two ports sharing a key with different operations, a service class used as a value type or declaring other members); `TSL-E404` `throw`/`try` inside an `Effect.gen` body (the defect channel and generator finalization are not lowered); `TSL-E405` composed channels that do not embed (`catchTag` off a `_tag` union, a handler whose success or error type does not embed). `TSL-E406`–`TSL-E499` stay reserved. |
 > | Change History | 1.15 (2026-09-29): CCR-EL-152 — T-P3-08 produces `TSL-E300`, `TSL-E301`, `TSL-E304`, `TSL-E306` and `TSL-E307` in extraction (the ownership passes of EL-COMP-007 §13 refuse their declaration after lowering, located at its span; its users get `TSL-E217`). `TSL-E305` is computed and reported but produced only under the extraction option `enforceExactness` until human gate H-12 (T-P3-11). No code is added or changes meaning. |
 > | Change History | 1.14 (2026-09-29): CCR-EL-151 — T-P0-47 registers `TSL-E313` (a built-in that mutates its receiver — `xs.push(v)`, `m.set(k, v)`, `s.add(v)`, `xs.sort()`, `Object.assign(target, …)` — is called on a value that is not a fresh temporary) and produces it in the lowering (`packages/front/src/lower/receiver-mutation.ts`). The mutation is not carried by the value semantics of the emitted Lean, so `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extracted to functions that could only return the empty map; both are now refused. `TSL-E314` (an interior assignment `o.f = v` / `xs[i] = v` / `xs.length = n`) is registered with it: the emitted Lean rebinds only the root name, so an aliased `let` local built and kept the value from before the assignment (`let p = o; o.n = 2; p.n` is 2 in JavaScript, 1 in Lean). See EL-COMP-007 §4a. |
 > | Change History | 1.13 (2026-09-29): CCR-EL-148 — T-P0-37 registers `TSL-E123` (a type that admits both `null` and `undefined` alongside a non-nullish member, including an optional field `x?: T \| null`): the model has one absent value per type and `null === undefined` is false, so `T \| null \| undefined` is refused instead of mapped to a conflating option. `T \| undefined` and `T \| null` keep mapping to `option`. The same task refuses a parameter with a default value under `TSL-E230` (the initializer was dropped, so an omitted or `undefined` argument would not select it: for `T \| null` the model read that `undefined` as the carried `null`). |
@@ -173,6 +174,28 @@ Registered by T-P0-37 (CCR-EL-148). Emitted by `packages/front/src/types.ts` (`m
 
 Registered by T-P0-09 (CCR-EL-122). Emitted by
 `packages/front/src/lower/gen.ts` and `packages/front/src/lower/expr.ts`.
+
+## Adapter block (`TSL-E400`–`TSL-E499`): the Effect adapter (`TSL-E400`–`TSL-E405`)
+
+The library-adapter lane (ADR-EL-016, CONVENTIONS §5) owns this block; the
+Effect adapter's refusal posture is EL-COMP-011 §9. Every row is a located
+`error`-category diagnostic.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E400` | adapters | An Effect computation has no Lean emission in this version: the declaration's lowering is admitted (EL-COMP-011 §10), the translator's Effect adapter does not emit it yet, so it is withheld. | `const f = () => Effect.gen(function* () { … })` | Keep the logic you want verified in plain functions that the Effect.gen body calls; the Effect computation itself is emitted once the translator's Effect adapter (T-P5-03b) lands. |
+| `TSL-E401` | adapters | Effect API or type outside the admitted surface (EL-COMP-011 §4–§7). | `Effect.die(e)`; `Effect.map(f)` (data-last); `ea.pipe(…)`; `Effect.all([a, b], { concurrency: 2 })`; `Effect.catchTag(ea, ["A", "B"], h)`; `yield* new NotFound(…)`; `e.message` on a `Data.TaggedError`; an `Exit` parameter | Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple). |
+| `TSL-E402` | adapters | A Layer construction is dependency-injection wiring: recognized, never verified (EL-COMP-011 §5). | `const Live: Layer.Layer<Db> = Layer.succeed(Db, impl)` | Keep Layer wiring outside the verified functions: verified code reaches a port only through `yield*`, and proofs quantify over the services record. |
+| `TSL-E403` | adapters | A service port is used outside its admitted shape (EL-COMP-011 §5). | `const t = DbTag`; `DbTag.key`; `Store.of(impl)`; `Effect.Effect<A, E, Plain>` with `Plain` not a port; two tags with one key and different operations | Declare ports with Context.Service (const or class form) and reach them through `yield* Tag`, a static accessor defined with `Tag.use`, or `Tag.use`/`Tag.useSync`. |
+| `TSL-E404` | adapters | `throw` or `try` inside an Effect.gen body is outside v0 (a JavaScript exception there is a defect; `finally` runs on generator finalization). | `Effect.gen(function* () { if (bad) throw new Error("x") })` | Fail on the typed channel with `return yield* Effect.fail(e)`; move exception handling into a plain function. |
+| `TSL-E405` | adapters | The channels of a composed Effect do not embed (EL-COMP-011 §4, composition widening). | `Effect.catchTag(ea, "A", h)` where the error type is not a `_tag` union with an `"A"` variant, or `h` succeeds with another type | Make the error type of every composed effect `never` or a sub-union of the enclosing one, catch a tag only on a `_tag` union that has it, and keep a handler's success type equal to the protected effect's. |
+
+Registered by T-P5-02 (CCR-EL-156). Emitted by
+`packages/front/src/adapters/effect.ts`, `packages/front/src/lower/gen.ts`,
+`packages/front/src/lower/stmt.ts` and `packages/front/src/lower/module.ts`;
+each row has a negative test in `packages/front/test/adapter-effect.test.ts`.
+`TSL-E406`–`TSL-E499` are reserved for the adapter lane and MUST NOT be
+emitted until registered here.
 
 > **Revision 1.6 note (T-P1-14, CCR-EL-131):** no codes added or changed.
 > The P1 hardening round fixed two native-checker fault classes behind the
