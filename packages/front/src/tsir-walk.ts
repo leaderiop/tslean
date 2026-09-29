@@ -6,8 +6,9 @@ import type { ObjectSource, Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
  * thrown-type analysis and its catch policy) walks through here instead of
  * hand-listing the statement positions it happens to know. Each `switch` below
  * ends in `assertNever`, so adding a node kind to `TsirStmt` / `TsirExpr`
- * (or a child position to an existing one) is a COMPILE error here until the
- * new position is visited: a position cannot be forgotten silently, which is
+ * is a COMPILE error here until the new kind is
+ * visited (a new OPTIONAL child field on an existing kind is not caught by the
+ * compiler: a `schema.ts` change that adds a child field must update this file). A kind cannot be forgotten silently, which is
  * how `if` conditions, assignment values, loop conditions, iterables and
  * switch discriminants were once invisible to the thrown-type analysis.
  *

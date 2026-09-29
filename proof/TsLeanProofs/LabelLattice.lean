@@ -177,9 +177,9 @@ theorem joinLabel_run (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_SecL
   simp only [Option.bind_some, run_pure]
   by_cases h : n ≤ m <;> simp [h]
 
-theorem meetLabel_run {ε : Type} (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_SecLabel)
+theorem meetLabel_run (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_SecLabel)
     (m n : Int) (ha : a.level = .int m) (hb : b.level = .int n) :
-    run (meetLabel (ε := ε) a b) = some (.ok
+    run (meetLabel a b) = some (.ok
       ({ level := if n ≤ m then b.level else a.level,
          compartments := a.compartments.filter (fun c => decide (c ∈ b.compartments)) }
         : Record_SecLabel)) := by
@@ -187,8 +187,8 @@ theorem meetLabel_run {ε : Type} (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b :
   unfold ExtFilterSpec at hl
   have hp : ∀ c : JsString,
       run (do
-        let f ← TsLean.Array.findM (ε := ε) (fun x => (pure (x == c) : JsResult ε Bool)) b.compartments
-        pure (!f.isNone) : JsResult ε Bool) = some (.ok (decide (c ∈ b.compartments))) := by
+        let f ← TsLean.Array.findM (ε := TslValue) (fun x => (pure (x == c) : JsResult TslValue Bool)) b.compartments
+        pure (!f.isNone) : JsResult TslValue Bool) = some (.ok (decide (c ∈ b.compartments))) := by
     intro c
     simp only [run_bind, TsLean.Array.findM_pure_total _ (fun x => x == c) (fun x => run_pure _) b.compartments]
     simp only [Option.bind_some, run_pure, find_isNone_iff]
@@ -405,7 +405,7 @@ theorem join_upper_bound (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_S
 
 theorem meet_lower_bound (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_SecLabel)
     (m n : Int) (ha : a.level = .int m) (hb : b.level = .int n) :
-    ∃ g : Record_SecLabel, run (meetLabel (ε := TslValue) a b) = some (.ok g)
+    ∃ g : Record_SecLabel, run (meetLabel a b) = some (.ok g)
       ∧ run (labelDominates a g) = some (.ok true)
       ∧ run (labelDominates b g) = some (.ok true) := by
   refine ⟨_, meetLabel_run hf hl a b m n ha hb, ?_⟩
@@ -424,7 +424,7 @@ theorem meet_lower_bound (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_S
 
 theorem join_meet_absorption (hf : ExtFindSpec) (hl : ExtFilterSpec) (a b : Record_SecLabel)
     (m n : Int) (ha : a.level = .int m) (hb : b.level = .int n) :
-    ∃ g j : Record_SecLabel, run (meetLabel (ε := TslValue) a b) = some (.ok g)
+    ∃ g j : Record_SecLabel, run (meetLabel a b) = some (.ok g)
       ∧ run (joinLabel a g) = some (.ok j)
       ∧ run (labelDominates j a) = some (.ok true)
       ∧ run (labelDominates a j) = some (.ok true) := by

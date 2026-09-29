@@ -372,7 +372,7 @@ hypotheses on the externals. -/
 theorem meet_eq (hF : FilterSpec TslValue) (hH : SetHasSpec)
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    meet (ε := TslValue) a b = pure
+    meet a b = pure
       ({ level := .int (if i ≤ j then i else j),
          compartments := dedupStrings
            (a.compartments.filter (fun c => decide (c ∈ b.compartments))) } :
