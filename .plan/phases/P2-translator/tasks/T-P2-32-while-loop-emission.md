@@ -3,7 +3,7 @@ id: T-P2-32
 title: "Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: omp-translate-32
 claimed_at: 2026-09-29T12:00:00Z
 size: M
@@ -81,9 +81,9 @@ Probe: `pnpm vitest run packages/translate/test/oracle.test.ts -t "known disagre
 
 ## Acceptance criteria
 
-- [ ] no emitted Lean contains the placeholder — `grep -rn "loop: emitted" packages/translate/src` is empty
-- [ ] `pnpm vitest run packages/translate/test/oracle.test.ts packages/translate/test/stmt.test.ts` passes with the flipped rows
-- [ ] `lake build TsLeanCorpus tsl-oracle`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
+- [x] no emitted Lean contains the placeholder — `grep -rn "loop: emitted" packages/translate/src` is empty
+- [x] `pnpm vitest run packages/translate/test/oracle.test.ts packages/translate/test/stmt.test.ts` passes with the flipped rows
+- [x] `lake build TsLeanCorpus tsl-oracle`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
 
 ## Pitfalls
 
@@ -97,3 +97,12 @@ Probe: `pnpm vitest run packages/translate/test/oracle.test.ts -t "known disagre
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29T23:55Z · omp-translate-32 · in-progress → review
+- Did (commit 0d4a298, refuse-first): `refusal.ts` (TSL-E500–E508 table, `TranslatorRefusal`, `assertNever`, refusal line); every construct without an exact emission refuses its whole declaration (`funs.ts` catches, places `-- TSL-E5NN: function|constant <name>: …` instead of the `def`, closes `TSL-E507` over same-module users); total switches end in `assertNever` (`stmt.ts`, `expr.ts`, `emit.ts` decls, `loops.ts`). Placeholder audit — was a comment / ill-typed / silent miscompile, now: `loop` (comment) → emitted; nested `break`/`continue` (comment `TSL-E5xx`) → emitted; `return`/`throw` in `finally` (comment) → `TSL-E504`; `genBlock` (comment) → `TSL-E500`; `yieldStar` (nonexistent `TsLean.Generator.yieldStar`) → `TSL-E500`; undecided `typeTest` (nonexistent `TsLean.Value.*`) → `TSL-E500`; `libConst`/`libCall` without a facade row (mangled nonexistent name) → `TSL-E500`; index-place assignment (nonexistent `TsLean.List.set`) → `TSL-E500`; `let x: T;` (`TsLean.TslValue.undef : T`, ill-typed) → `TSL-E508`; `return` inside a `try` body (left only the `do` term: SILENT miscompile) → emitted; non-closing `switch` `break` inside `for…of` (left the loop: SILENT) → restructured; `try … finally` (finalizer skipped on throw: SILENT when it throws/diverges) → `TsLean.tryFinally`; `try` assigning an enclosing local (ill-typed) → `TSL-E505`; parameter reassignment (ill-typed) → `let mut` copy; T-P3-08 `mutatesParams` `TSL-E5xx` → `TSL-E501`; fallible constant → `TSL-E502`; alias recursion → `TSL-E503`. Kept (not placeholders): `-- assumeCast` marker (value emitted), file headers, `-- extern` lines of the template file. Source map reads refused functions; the oracle takes the refusals from `moduleRefusals` (no duplicated logic).
+- Did (8fdc513, 4bc78ef): `lean/TsLean/Loop.lean` — `Loop.Ctl`/`Step`, `Loop.run` (`partial_fixpoint`), `monotone_run`, `run_eq_none_of_invariant` (divergence), `tryFinally`, `monotone_tryCatch`, `monotone_tryFinally`; `Tests/Loop.lean` (#guards + a divergence theorem). `stmt.ts` rewritten around frames/targets: `while`/`for (;;)`/`do … while` → `Loop.run` over the carried locals (a `for` initialiser's locals live only in the loop state), test first (do-while after the body), `continue` runs the update / the do-while test; `return`/`break`/`continue` (labelled) across loops and `try` are `Ctl` outcomes re-dispatched per frame; labelled jump from a nested loop makes `for…of` a `Loop.run` over the rest of the list; `for…of` over sets; early switch `break` restructured.
+- Acceptance: `grep -rn "loop: emitted" packages/translate/src` → empty; `pnpm vitest run packages/translate` → 26 files / 252+ tests passed; `oracle.test.ts` native fixture: `sumBelow(4)` agree (6), `forever(1)` timeout on both sides (`outside:div?`), `forever(NaN)` agree, `sumBelow(0.5)` `outside:fail:nonIntegral`, seeded (0x5eed4020) differential over `sumBelow`/`breakContinue`/`firstAbove` × 12 ints → agree or timeout on both sides (negative `firstAbove` = `unsafeNumber`, Node timeout); `loops.test.ts` → 55 rows / 23 functions, real Lean `#guard` vs a fresh Node run, controls (pre-fix `sumBelow(4)=0`, do-while `continue` restarting the body) rejected, `forever(1).run = none` proved (`#print axioms` no `sorryAx`); `pnpm check` → exit 0 (3684 vitest tests; 229 s, load ~98 from other agents); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean --check` ×2 → 128 files byte-identical, `gen-tsir-goldens --check` ×2 → 48 byte-identical (no corpus loop); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → 0; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanCorpus.Oracle/TsLeanProofs → clean; spec gates (registries/links/ccr) → 0; `check-plan` → 0.
+- Deviations: (1) loops lower to ONE combinator (`TsLean.Loop.run` + lambda) instead of a per-loop helper `def` (pitfall 1 is answered by `monotone_run`; tested: recursion from a loop body, `pow2`). (2) The task said "nested-loop early exit stays refused"; the dispatcher required labelled `break`/`continue` and early `return` — implemented, and ADR-EL-010 (still Proposed) amended under CCR-EL-159 (title + decision; `.plan/decisions/README.md` catalogue row). Reviewer/human: confirm the ADR amendment at T-P2-EXIT. (3) touches extended (listed in front matter): refusal.ts/expr.ts/emit.ts/sourcemap.ts/oracle.ts (placeholder audit), facade Loop.lean + tests, spec 004/008/README, ADR-EL-010 + index, follow-up task files. Overlap: spec/008 + spec/README with T-P5-02/T-P5-01b are append-only (CCR entry revision 1.156, 008 rev 1.16 — renumber on rebase if theirs lands first).
+- Open: T-P0-55 (front: `x++`/`x--` refused E215; `for (…; …; i += 1)` CRASHES extraction with `node.getStart is not a function`; label stack gives spurious E237); T-P2-33 (try state threading, narrow E505); T-P2-34 (cross-module E507); T-P2-35 (Loop.run termination/value reasoning); T-P2-36 (narrow E500/E508). Tracker rows to be regenerated on main.
+- Next: reviewer merges; TRACKER regeneration adds the five new tasks.
+
