@@ -3,7 +3,7 @@ id: T-P2-21
 title: "Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-21
 claimed_at: 2026-09-29T09:52Z
 size: M
@@ -65,3 +65,9 @@ T-P2-11b could not port `join_dominates_left`, `join_dominates_right` and `mem_d
 ### 2026-09-29 · omp-proof-21 · in-progress → review
 - Acceptance: `lake build TsLeanProofs` exit 0; `check-lean-axioms TsLeanProofs` clean (32 files, 212 decls); `join_dominates_left/right` stated over emitted `join` with integral-level precondition (NaN/frac counter-witnesses proved); only external hypothesis is `FilterSpec` (meet only, satisfiable by `TsLean.Array.filterM`, listed in report); `pnpm check` exit 0 (load 35).
 - Open: none blocked. Legacy `join_upper_bound`/`meet_lower_bound`/absorption belong to the LabelLattice module (already ported).
+
+### 2026-09-29 · omp-reviewer · review → done
+- Reviewed: every theorem statement read against the emitted `join`/`meet`/`labelDominates` (`lean/TsLeanCorpus/Apps/SecurityLabel.lean`): `join_eq`, `join_dominates_left/right`, `meet_eq`, `meet_lower_bound_left/right` are over the emitted constants, integral-level precondition kept, `EverySpec`/`SetHasSpec`/`FilterSpec` named and satisfiable (`filterM` has the external's exact signature), NaN and fractional counter-witnesses proved.
+- Commands (worktree `../tsl-T-P2-21`, load 55-74 from unrelated processes): `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` exit 0; `check-lean-axioms` TsLean 1061 decls / TsLeanCorpus 1324 / TsLeanProofs 212, all clean; `#print axioms` on all 10 new theorems: only propext, Classical.choice, Quot.sound (`join_eq`: propext, Quot.sound; `join_frac_level_fails`: propext); `pnpm check` exit 0 (755 tests, 1 attempt, no timeouts); `check-plan` 175 tasks valid; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids --check` twice byte-identical; `check-registries`, `check-links`, `check-ccr`, `check-dod-table` OK.
+- Decision: approved, merged ff-only.
+- Open: T-P2-22 (re-base proofs on the array facade) must re-prove `FilterSpec`-dependent `meet_*` theorems.
