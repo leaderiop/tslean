@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-29): CCR-EL-154 — T-P5-01b aligns the text with the merged Lean model `TsLean.Lib.Effect` (T-P5-03a) and with the pinned runtime (`effect@4.0.0-rc.117`; every behavioural claim re-run under Node): §2 names the three failure channels (typed failure `EffFault.fail`, defect `EffFault.die (defect : TslValue)`, out-of-model `JsFault.model`), states that the last two are uncatchable, that a JavaScript exception raised inside an `Effect.gen` body or a row's callback is a defect, that interruption is not modelled and unreachable, and that a closed effect is emitted as `EffM Unit E A` (not η-collapsed); §4 gives each row its pinned data-first JavaScript spelling (`Effect.orElse` and `Effect.either` are not exports of the pinned version: those rows are spelled `Effect.catch` and `Effect.result`) and its exact Lean term (`sync` receives the services record, `catchTag` takes the selector `sel : E → Option T` built from the `_tag` discriminant and keeps `E`, `catch`/`orElse`/`result`/`option` have a free result error type `E'`, `Empty` at an emitted signature), pins `Result.Result` ↦ `TsLean.Lib.Effect.Either` and `Option.Option` ↦ `Option`, and makes `die`/`outOfModel`/`service`/`ofJs` library-internal; §7 lowers `Effect.all` over a tuple to a left-to-right `flatMapM` chain with no combinator row. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-140 — T-P5-01 establishes the adapter's Lean semantics: the `EffM` carrier, typed-failure versus defect channels, `Effect.gen` block semantics, the combinator surface, service ports as `R` record fields (generalizing the legacy svc-0 ports), `Layer.succeed` as an ASSUMED binding, `Data`/`Schema` classifications, and the sequential-only assumption; every fixture-used Effect API carries a modelled/opaque/refused row. |
 
 This document defines the Lean meaning of the supported Effect surface. It
@@ -34,29 +35,59 @@ a behavioral change in a newer RC is a matrix event, not a silent model update.
 ## 2. The carrier
 
 ```lean
-EffM (R : Type) (E : Type) (A : Type) := R → JsResult (EffFault E) A
+inductive EffFault (E : Type) where
+  | fail (error : E)          -- typed failure
+  | die (defect : TslValue)   -- defect
+
+def EffM (R E A : Type) : Type := R → JsResult (EffFault E) A
 ```
 
-`Effect<A, E, R>` maps to `EffM R E A`: a function from the services record to
-a `JsResult` carrying either a **typed failure** of `E` or a **defect**.
+`Effect<A, E, R>` maps to `EffM R E A` (`TsLean.Lib.Effect.EffM`): a function
+from the services record to a `JsResult` whose failure type is `EffFault E`.
+A run of an `EffM` ends in success, in divergence, or in exactly one of
+**three failure channels**, which the model keeps distinct:
 
-- **Typed failures** (`Effect.fail`, typed `E`) are ordinary values of the
-  union `E`: the carrier's `throw` channel, catchable by the combinators
-  (§4) and by translated `catchTag`/`orElse`/`either` rows only — a
-  translated `try`/`catch` MUST NOT catch a typed failure (JS never throws
-  one).
-- **Defects** (untyped `throw`, `Schema.Defect`-annotated values) are the
-  model-failure channel: they are observable, classified (D-8's out-of-model
-  rows), and never catchable inside verified code in v0.
+- **Typed failures** are `JsFault.thrown (EffFault.fail e)` with `e : E`, a
+  value of the mapped error union (`Effect.fail`, §4). They are the only
+  channel the catching rows of §4 (`catchTag`, `catch`/*orElse*,
+  `result`/*either*, `option`) observe. A translated `try`/`catch` MUST NOT
+  catch a typed failure (JavaScript never throws one).
+- **Defects** are `JsFault.thrown (EffFault.die d)`; the payload `d` is the
+  untyped thrown value as a `TslValue` (`Schema.Defect`-annotated values flow
+  here, never into `E`). A defect is observable and propagates unchanged
+  through every combinator; no §4 row catches it in v0. In the pinned
+  runtime a JavaScript exception raised while an effect runs (inside an
+  `Effect.gen` body, a `sync` thunk, a `map`/`flatMap` callback, or a
+  `catch`/`catchTag` handler) becomes a defect (`Cause` reason `Die`), never
+  a typed failure. A translation MUST route such an exception to
+  `EffFault.die` or refuse the form; it MUST NOT route it to `EffFault.fail`.
+- **Out-of-model failures** are the core's own `JsFault.model m`
+  (`TsLean.failModel`, lifted by `outOfModel`): execution left the verified
+  model. They are a third channel of the underlying `JsResult`, not an
+  `EffFault` constructor; like defects, no combinator catches them and every
+  combinator propagates them.
+- **Interruption** (Effect's fourth `Cause` reason, `Interrupt`) is not
+  modelled. It is unreachable in the admitted surface: every construct that
+  can introduce it (`Effect.interrupt`, fibers, races, timeouts) refuses
+  (§7). The pinned runtime's `catch`, `result` and `option` do not capture it
+  either, so no admitted row could turn it into a success or a typed failure.
+
+The two `EffFault` constructors are distinct (`EffFault.fail_ne_die`,
+`run_throwEffect_ne_die`); no combinator turns a defect into a typed failure
+or back.
+
 - **`R`** is the services record: one field per `Context.Service` port the
   function's body dereferences (§5). A function whose body names no port is
-  closed: `R` is `Unit` and the carrier is `JsResult (EffFault E) A` after
-  η-collapsing the record argument.
+  closed: `R` is `Unit` and the emitted carrier is `EffM Unit E A`, which
+  applied to `()` is the plain `JsResult (EffFault E) A` (`closed_eq`). The
+  record argument is kept, not η-collapsed, so closed and open effects
+  compose with the same combinators.
 
 The result type `A` and the error union `E` map through the ordinary TSIR
 type mapping ([EL-COMP-005](005-tsir-v0.md)); `Effect<A>` (one type argument)
 means `E = never`, whose union is uninhabited — `.error` is unreachable and
-the emitted error type is `Empty`.
+the emitted error type is `Empty`. Likewise `R = never` (no requirement) is
+emitted as `R = Unit`.
 
 ## 3. `Effect.gen` blocks
 
@@ -79,20 +110,108 @@ style lifted iteration refuse in v0 (§9).
 
 ## 4. Combinator surface
 
-Each row: TSIR lowering and the Lean meaning under `TsLean.Lib.Effect`.
-`lift` below embeds a pure value or computation into `EffM`.
+Each row: the pinned JavaScript spelling (recognized by declaration origin
+`pkg:effect/Effect#<export>`, §1), what it models, and the Lean term under
+`TsLean.Lib.Effect`. The JavaScript column uses the **data-first** form (the
+effect first, then the function: `Effect.map(ea, f)`), which is the form the
+v0 adapter admits. The data-last (curried) forms (`Effect.map(f)` applied
+later, `pipe(ea, Effect.map(f))`, `ea.pipe(…)`) denote the same rows but are
+not admitted in v0: they refuse with a located diagnostic. The Lean column
+keeps the model's argument order (`mapM f ea`).
 
-| API | Modelled as | Lean meaning |
+| API (pinned spelling) | Modelled as | Lean term |
 | --- | --- | --- |
-| `Effect.succeed(a)` | pure lift | `fun _ => pure a` |
-| `Effect.fail(e)` | typed failure | `fun _ => throwEffect e` — `e` flows to the `E` channel |
-| `Effect.sync(f)` | pure computation lift | `fun r => pure (f r)` — `f` is a verified pure function; effects inside `f` refuse |
+| `Effect.succeed(a)` | pure lift | `succeed a` (`= fun _ => pure a`) |
+| `Effect.fail(e)` | typed failure | `throwEffect e`, also spelled `fail e` (`= fun _ => throwJs (.fail e)`) — `e` flows to the `E` channel |
+| `Effect.sync(thunk)` | pure computation lift | `sync f` with `f : R → A` (`= fun r => pure (f r)`) — see **`sync`** below |
 | `Effect.map(ea, f)` | functor map | `mapM f ea` |
-| `Effect.flatMap(f, ea)` | monadic bind | `flatMapM f ea` |
-| `Effect.catchTag(tag, handler, ea)` | tagged-failure catch | match on the failure's tag: the `tag` variant runs `handler`, every other typed failure rethrows, defects propagate untouched |
-| `Effect.orElse(fst, snd)` | failure fallback | run `fst`; a typed failure runs `snd`; a defect propagates |
-| `Effect.either(ea)` | result embedding | a typed failure becomes `Either.left`; success `Either.right`; defects propagate |
-| `Effect.option(ea)` | failure erasure | a typed failure becomes `none`; success `some a`; defects propagate |
+| `Effect.flatMap(ea, f)` | monadic bind | `flatMapM f ea` |
+| `Effect.catchTag(ea, "Tag", handler)` | tagged-failure catch | `catchTag sel handler ea` — see **`catchTag`** below |
+| `Effect.catch(ea, h)` | typed-failure catch | `catchFail ea h` with `h : E → EffM R E' A` |
+| `Effect.catch(fst, () => snd)` (the *orElse* row) | failure fallback | `orElse fst snd` (`= catchFail fst (fun _ => snd)`) |
+| `Effect.result(ea)` (the *either* row) | result embedding | `either ea : EffM R E' (Either E A)` — a typed failure becomes `Either.left e`, success `Either.right a` |
+| `Effect.option(ea)` | failure erasure | `option ea : EffM R E' (Option A)` — a typed failure becomes `none`, success `some a` |
+
+In every row a defect or an out-of-model failure of the protected effect
+propagates unchanged (the model's `*_die` and `*_outOfModel` lemmas), and a
+typed failure short-circuits `map` and `flatMap` (`mapM_throwEffect`,
+`flatMapM_throwEffect`).
+
+**Composition widens the channels.** JavaScript unions the error and
+requirement channels of composed effects (`Effect.flatMap(ea, f)` has error
+type `E | E1` and requirements `R | R1`); an `EffM` has one `E` and one `R`.
+Every composed effect is therefore emitted at the enclosing effect's `E` and
+`R`: an error type `E1` that is `never` or a sub-union of `E` is embedded by
+`catchFail ea (fun e => throwEffect (ι e))`, with `ι : E1 → E` the union
+injection (`Empty.elim` for `never`); this changes no run except by
+re-tagging the typed failure, and defects and out-of-model failures pass
+unchanged (`catchFail_die`, `catchFail_outOfModel`). A requirement set `R1`
+that is a subset of `R` is embedded by precomposing with the projection
+`π : R → R1` of the services record (`fun r => ea (π r)`). A composition
+whose channels do not embed this way refuses.
+
+**Names in the pinned version.** Effect 4 renamed two rows of the Effect 3
+surface. `Effect.orElse` and `Effect.either` are **not** exports of
+`4.0.0-rc.117` (a reference to either is a TypeScript error, so `TSL-E001`
+refuses it before any adapter rule applies). The rows are spelled
+`Effect.catch`, with a handler that ignores its argument for the *orElse*
+row, and `Effect.result`. The Lean names `orElse` and `either` stay the
+model's names for those rows.
+
+**`sync`.** In the model `f : R → A` receives the services record. The
+JavaScript argument is a zero-argument thunk `() => e`, which the translator
+lowers to `sync (fun _ => e)`. A JavaScript thunk cannot read the services
+context (a port is reached only through `yield*`, §3, whose result is an
+ordinary captured local), so the record argument is unused in every
+translated `sync`; the record-taking signature is the model's generality
+(`sync_eq_bind_service`). The model's `sync` cannot fail, so the thunk body
+MUST lower to a pure, total term: a thunk that may throw (a defect in the
+runtime) or that calls a fallible function refuses.
+
+**`catchTag`.** The Lean form is
+
+```lean
+catchTag (sel : E → Option T) (handler : T → EffM R E A) (ea : EffM R E A) : EffM R E A
+```
+
+`sel` is the tag projection of the mapped error union: it returns the tagged
+variant's payload (the variant's record, of type `T`) when the failure's
+`_tag` is the literal `"Tag"`, and `none` otherwise. The runtime matches on
+the `_tag` field only, so `catchTag` is admitted only when `E` maps to a TSIR
+union discriminated by `_tag` that has a `"Tag"` variant; the translator
+builds `sel` from that discriminant. The array-of-tags form
+(`catchTag(ea, ["A", "B"], h)`) and the optional fourth argument refuse in
+v0. The result keeps the error type `E`. JavaScript narrows it to
+`E1 | Exclude<E, "Tag">` (`E1` is the handler's error type); the model keeps
+the wider `E`, which is sound because a wider error type only adds
+unreachable variants. Consequently the handler's JavaScript error type `E1`
+MUST be `never` or a sub-union of `E`, and its success type MUST be `A`; any
+other handler refuses.
+
+**Free result error type.** `catchFail`, `orElse`, `either` and `option` are
+typed `EffM R E' _` for a free `E'`. For `Effect.catch` the handler's error
+type fixes `E'` (JavaScript's `E2`), and the handler's success type MUST be
+`A`. `Effect.result` and `Effect.option` have JavaScript error type `never`,
+so `E' = Empty` at an emitted signature; the model proves that neither
+produces a typed failure (`either_no_typed_failure`,
+`option_no_typed_failure`).
+
+**`Result` and `Option` types.** The type mapper recognizes Effect's
+`Result.Result<A, E>` (origin `pkg:effect/Result#Result`; runtime variants
+`_tag: "Success"` with field `success`, and `_tag: "Failure"` with field
+`failure`) as `TsLean.Lib.Effect.Either E A`, with `Failure` ↦ `left` and
+`Success` ↦ `right`. It recognizes Effect's `Option.Option<A>` (origin
+`pkg:effect/Option#Option`; `_tag: "Some"` with field `value`, and
+`_tag: "None"`) as Lean's `Option A`. `Either` is defined by the adapter
+module (`TsLean.Lib.Effect.Either`); the core has none.
+
+**Library-internal constructors.** No §4 row introduces a defect or an
+out-of-model failure. `die`, `outOfModel`, `service` and `ofJs` are
+constructors of the model: `service` is the translation target of the port
+reads of §3/§5, and `die`, `outOfModel` and `ofJs` serve tests, proofs and
+out-of-model classification. None is a surface row. `Effect.die`,
+`Effect.orDie` and every other defect-introducing API are outside the v0
+surface and refuse (§9).
 
 Rows marked with no fixture use yet (§8) are part of the supported surface and
 carry the same normative force; their negative tests land with their first
@@ -152,10 +271,13 @@ Every report of a module using this adapter states, verbatim:
 > on one logical thread.
 
 `Effect.forEach`-style concurrent combinators, `Effect.fork*`, `Effect.all`
-with concurrency options, `Scope`, and `Stream.*` refuse with the registry's
-unsupported-row diagnostic. `Effect.all` over a TUPLE of effects with
-default (sequential) semantics is the accepted spelling of parallel-looking
-syntax and lowers to sequential binds.
+with concurrency options, `Effect.interrupt`, `Scope`, and `Stream.*` refuse
+with the registry's unsupported-row diagnostic. `Effect.all` over a TUPLE of
+effects with default (sequential) semantics is the accepted spelling of
+parallel-looking syntax and lowers to sequential binds: a left-to-right chain
+of `flatMapM` whose last continuation returns the tuple of the bound values,
+so the first typed failure (or defect) short-circuits the rest, as in the
+pinned runtime. It has no combinator row of its own and none in the model.
 
 ## 8. Fixture API coverage
 
@@ -196,7 +318,8 @@ the section above. Counts are fixture usages.
 
 Supported-surface combinators with no fixture use yet (rows required by this
 spec regardless): `Effect.sync`, `Effect.map`, `Effect.flatMap`,
-`Effect.catchTag`, `Effect.orElse`, `Effect.either`, `Effect.option` (§4).
+`Effect.catchTag`, `Effect.catch` (and its *orElse* instance),
+`Effect.result` (the *either* row), `Effect.option` (§4).
 Refused on first use (not present in any fixture): fibers and concurrency
 (§7), `Scope`/resources (§7), `Stream.*` (§7), schema-decode crossings
 without validation (§6).
