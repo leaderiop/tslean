@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 68 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 136 |
+| `done` | 137 |
 | `dropped` | 0 |
 | **total** | **210** |
 
@@ -100,7 +100,7 @@ Sizes: S = 62, M = 110, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): model it as an opaque `TslValue` payload or keep the refusal with a documented reason | front | M |  | — |  | `todo` | — |
 | [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `done` | omp-front-mut |
 | [T-P0-48](phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md) | Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then | front | S |  | T-P0-47 |  | `todo` | — |
-| [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `claimed` | omp-front-own |
+| [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
