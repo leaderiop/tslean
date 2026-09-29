@@ -11,6 +11,7 @@ import TsLean.Fixpoint
 import TsLean.Value
 import TsLean.List
 import TsLean.Logic
+import TsLean.Lib.Effect
 
 /-!
 The root module for the TsLean foundational library.
