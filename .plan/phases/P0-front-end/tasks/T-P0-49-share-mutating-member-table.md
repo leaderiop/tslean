@@ -3,9 +3,9 @@ id: T-P0-49
 title: "One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-own
+claimed_at: 2026-09-29T12:00Z
 size: S
 priority: normal
 depends_on: [T-P0-47]
