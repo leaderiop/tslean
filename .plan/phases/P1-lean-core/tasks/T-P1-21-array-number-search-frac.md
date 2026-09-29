@@ -3,7 +3,7 @@ id: T-P1-21
 title: "Array includes/indexOf over numbers: erased fractional values compare equal (silently wrong meaning)"
 phase: P1
 lane: lean
-status: claimed
+status: review
 owner: omp-lean-21
 claimed_at: 2026-09-29T13:37Z
 size: M
@@ -13,6 +13,13 @@ human_gate: null
 touches:
   - "lean/TsLean/Array.lean"
   - "lean/TsLean/Map.lean"
+  - "lean/TsLean/Set.lean"
+  - "lean/TsLean/Tests/GridCollections.lean"
+  - "scripts/grids/collections.mjs"
+  - "packages/translate/test/frac-search.test.ts"
+  - "packages/translate/test/fixtures/frac-search/**"
+  - "packages/translate/test/eq-audit.test.ts"
+  - "spec/components/015-jscollections-semantics.md"
   - "lean/TsLean/Tests/Array.lean"
   - "lean/TsLean/Tests/GridArray.lean"
   - "scripts/grids/array.mjs"
@@ -28,7 +35,7 @@ ccr: CCR-EL-149
 
 # T-P1-21 — Array includes/indexOf over numbers: erased fractional values compare equal
 
-> **Status:** `todo` · **Size:** M · **Lane:** lean · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** lean · **Priority:** critical-path
 > **Depends on:** T-P0-30
 
 ## Goal
@@ -57,8 +64,8 @@ Lean: `incFrac` = `some (Except.ok true)`, `idxFrac` = `some (Except.ok (JsNum.i
 
 ## Acceptance criteria
 
-- [ ] the three probes above no longer answer a Boolean/index for erased fractional operands (fail `nonIntegral`); integral, NaN, +-0, infinity rows unchanged (Node-derived grids)
-- [ ] `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests`, `node scripts/check-lean-axioms.mjs` for the three libraries, spec gates, `pnpm check` exit 0
+- [x] the three probes above no longer answer a Boolean/index for erased fractional operands (fail `nonIntegral`); integral, NaN, +-0, infinity rows unchanged (Node-derived grids)
+- [x] `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests`, `node scripts/check-lean-axioms.mjs` for the three libraries, spec gates, `pnpm check` exit 0
 
 ## Out of scope
 
@@ -70,3 +77,21 @@ Lean: `incFrac` = `some (Except.ok true)`, `idxFrac` = `some (Except.ok (JsNum.i
 
 ### 2026-09-29 · omp-reviewer · created (finding of the T-P0-35 review)
 - Evidence: probe above (translate test harness, real Lean `#eval`); `lean/TsLean/Array.lean:91-102`, `lean/TsLean/Num.lean` (`strictEq`).
+
+### 2026-09-29T16:05Z · omp-lean-21 · claimed → review
+- Did: `TsLean.Array.sameValueZeroNum`/`strictNum` REMOVED; `sameValueZeroNumM`/`strictNumM : JsNum → JsNum → JsResult ε Bool` (over `JsNum.strictEq`: frac/frac fails `nonIntegral`; NaN, ±0, infinities, integers unchanged) and `includesM`/`indexOfM`/`lastIndexOfM` (JS order, stop at first hit; a frac-vs-frac comparison reached before a hit fails, a hit before it answers). The generic pure `includes`/`indexOf`/`lastIndexOf` stay for exact element types, docstrings forbid number elements. Same flaw in `JsKey.sameValueZero` (used by `JsMap`/`JsSet`; `new Set([0.5, 0.7])` had ONE element in Lean, two in JS): added `JsKey.sameValueZeroM`, `JsMap.hasM/getM/setM/deleteM/ofEntriesM`, `JsSet.hasM/addM/deleteM/ofValuesM`; the pure forms remain (exact for string/boolean and integral/NaN/infinite keys, documented not for frac keys). Translator: rows `includes`/`indexOf` -> `TsLean.Array.includesM sameValueZeroNumM` / `indexOfM strictNumM` (monadic), `Set` constructor over a NUMBER element type -> `TsLean.JsSet.ofValuesM` (string/boolean sets keep pure `ofValues`); `libRow` picks the row per expression. Spec 014 §5/§6.3/§9, 015 §1/§7, README, CCR-EL-149.
+- Failing-first: new `packages/translate/test/frac-search.test.ts` (fixture `fixtures/frac-search/input.ts`, the two task probes plus `incFracArg`, `idxFracArg`, `setNums`, `setOne`) run on the UNFIXED code (`git stash` of lean/TsLean + translator src, then `lake build TsLean`): both tests failed; the emitted Lean was `TsLean.Array.indexOf TsLean.Array.strictNum ...` and the control (`#guard (incFrac).run = some (.ok true)`) COMPILED AND PASSED, i.e. real Lean answered `[0.5].includes(0.7) = true`. After the fix: 3 passed.
+- Node outputs (v22.22.0, fresh run, `.../scratchpad/node-probe.txt`): `[0.5].includes(0.7)=false`, `[0.5].indexOf(0.7)=-1`, `includes([0.5],0.5)=true`, `([0.5],1)=false`, `([1,0.5],1)=true`, `([0.5,1],1)=true`, `([NaN],NaN)=true`, `indexOf([NaN],NaN)=-1`, `includes([0],-0)=true`, `indexOf([-0],0)=0`, `([Infinity],Infinity)=true`, `indexOf([-Infinity,Infinity],Infinity)=1`, `includes([0.5],NaN)=false`, `indexOf([0.5],Infinity)=-1`, `indexOf([0.5,1,0.7],1)=1`, `indexOf([1,0.5,1],1)=1->0`, safe edge `includes([2^53-1],2^53-1)=true`, `([2^53-1],2^53-2)=false`, `indexOf([-(2^53-1),2^53-1],2^53-1)=1`, `[...new Set([0.5,0.7])]=[0.5,0.7]`, `[0.5,0.5]->[0.5]`, `[1,1]->[1]`, `[NaN,NaN]->[NaN]`, `[0,-0]->[0]`, `[0.5,1]->[0.5,1]`. Lean: frac/frac rows fail `nonIntegral` (the JS answer depends on the erased value); every other row equals Node.
+- Grids: `scripts/grids/array.mjs` (13 arrays x 13 keys x {includes,indexOf,lastIndexOf} = 507 search rows, was 15, with 2.5 as a second frac stand-in, ±0, ±Infinity, ±(2^53-1), 2^53-2, empty array; each row's non-fault answer is checked equal to Node's, each fault row checked to have frac operands on both sides) -> `GridArray.lean` 692 guards; `scripts/grids/collections.mjs` gains 355 number-key rows (`hasM/addM/deleteM/ofValuesM`, `Map hasM/getM/setM/deleteM/ofEntriesM`, each non-fault row checked against Node's own Set/Map) -> `GridCollections.lean` 623 guards; hand tests in `lean/TsLean/Tests/Array.lean`. Pure grid callbacks that used `strictNum`/`sameValueZeroNum` now use `decide (x = .int k)` / `strictNumM`.
+- Acceptance / commands (all in /Users/mohammadalmechkor/Projects/Perso/tsl-T-P1-21, branch tsl/T-P1-21-array-number-search-frac; machine load average 15-60 from unrelated processes, no timeouts hit):
+  - `lake build TsLean TsLean.Tests TsLeanCorpus TsLeanProofs` -> Build completed successfully (113 jobs), log `scratchpad/lake-full-omp21-1.log`, 0 `error`.
+  - `node scripts/check-lean-axioms.mjs TsLean|TsLeanCorpus|TsLeanProofs` -> clean (1076 / 1788 / 432 declarations).
+  - 47/47 `lake build TsLeanCorpus.Apps.<M>` -> 0 failures (`scratchpad/mod-omp21-*.log`).
+  - `node scripts/gen-lean-grids.mjs --check`, `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, each twice -> up to date / 48 goldens / 97 corpus files byte-identical.
+  - `spec/scripts/check-registries|check-links|check-ccr` -> OK; `node scripts/check-plan.mjs` -> exit 0.
+  - `pnpm vitest run packages/translate` -> 21 files, 220 tests passed (before adding the corpus-scan test); `pnpm check` -> exit 0 (second run; the first run failed only on a TS typing error in my new test, fixed in the next commit), log `scratchpad/pnpm-check-omp21-2.log`.
+- Corpus effect: NONE. `gen-tsir-goldens` and `gen-corpus-lean` regenerated with zero diffs; no corpus declaration uses `includes`/`indexOf` over numbers or a numeric `Set` (a test now scans lean/TsLeanCorpus for the old names). Hard-coded totals unchanged (48 goldens, 97 corpus files, 47 modules).
+- Proof effect: NONE to statements. Dumped `pp.all` types of all 288 `TsLeanProofs` theorems on the base commit 323cdc8 and on the branch: identical; `Lean.collectAxioms` of the same 288: identical (only `propext`/`Classical.choice`/`Quot.sound` subsets). No proof edit was needed (the only proof touching these, `TsLeanProofs.SecurityLabel`, uses `JsKey.sameValueZero` on string keys; its `simp [JsKey.sameValueZero]` still works). The only differing constants are the auto-generated equation lemmas `TsLean.JsKey.sameValueZero.eq_N` (5 instead of 4; the library definition's num branch is now inline).
+- Audit: `Array.sameValueZeroNum`/`strictNum` (fixed, removed), `lastIndexOf` (model fixed via `lastIndexOfM`; there is no registry entry so the front-end keeps it the opaque external, no translator hazard today), `JsKey.sameValueZero`/`JsMap`/`JsSet` (fixed with M forms; translator emits `ofValuesM` for number sets; `Set/Map.has/get/set/add` calls are opaque externals with no model so no wrong meaning), `ReadonlyArray.includes/indexOf` (unregistered, opaque), `Object` keys are strings (exact), `JsNum.strictEq` already sound. There is no `Array.sameValueZero` definition (only the Num variant). Residual: the pure `JsSet.has/add/ofValues`, `JsMap.has/get/set/delete/ofEntries` and pure `Array.includes/indexOf/lastIndexOf` still accept a frac key/element if hand-written Lean calls them; documented, not emitted. No follow-up task filed (nothing left unfixed on the emitted path).
+- Deviations: added paths to `touches` (Set.lean, GridCollections.lean, scripts/grids/collections.mjs, spec 015, frac-search test + fixture, eq-audit comment); checked no other in-flight task touches them (T-P0-37/38 are packages/front; T-P0-37 also lists packages/translate/test/** and spec/README.md, append-only/disjoint files). The CCR revision bump to 1.150 will need re-bumping at merge if T-P0-37 (CCR-EL-148) lands first (PROTOCOL §8). Left `Array.includes/indexOf/lastIndexOf` pure generic forms in place (allowed by the task).
+- Open: none. Reviewer: rebase, rerun `pnpm check`, merge ff-only, `status: done`, regenerate TRACKER.
