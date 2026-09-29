@@ -1,5 +1,5 @@
-import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirProgram, TsirStmt } from "@ts-lean/tsir"
-import { walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
+import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { stmtParts, walkStmts } from "../tsir-walk.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -15,11 +15,21 @@ import { walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
  *
  * The origin rule is flow-insensitive: a local is exact when EVERY reaching
  * definition binds an exact value (an object literal, a spread over exact
- * bases, or a direct alias of an exact local). Parameters are NOT exact by
+ * bases, a conditional or logical choice between exact values, a direct alias
+ * of an exact local, or a call to a same-program function whose every return
+ * is exact — a greatest fixpoint, T-P3-08). Parameters are NOT exact by
  * default — structural typing lets a subtype with extra fields flow into
- * the supertype-typed parameter (review T4). Field/index reads and call
- * results are unknown origins (v0; depth-sensitive exactness is P5-07's
- * schema-validated lane). */
+ * the supertype-typed parameter (review T4), and a spread copies only OWN
+ * enumerable properties, so an inherited declared field vanishes (Node:
+ * `{ ...Object.create({ effect: "Deny" }) }.effect` is `undefined`).
+ * Field/index reads, module constants and external / library call results
+ * are unknown origins (depth-sensitive exactness is P5-07's schema-validated
+ * lane).
+ *
+ * The finding is about the reflected VALUE (T-P3-08): the T-P3-04 version
+ * blamed the locals mentioned inside the value's expression, which refused
+ * `{ ...fieldsKey(options?.fields) }` (a call that returns only literals) and
+ * accepted `{ ...SHARED }` / `Object.keys(pick())` (no local at all). */
 
 export interface ExactnessViolation {
   readonly decl: DeclId
@@ -37,6 +47,11 @@ export interface ExactnessAssumption {
 export interface ExactnessAnalysis {
   /** Locals classified exact per function (deterministic order). */
   readonly exactLocalsByFn: ReadonlyMap<DeclId, readonly LocalId[]>
+  /** Same-program functions whose every return value is exact (T-P3-08): a
+   * call to one is an exact origin. The greatest fixpoint, so a recursive
+   * path does not make a result exact by itself (a value is only ever
+   * returned through a finite chain that ends at a literal). Sorted. */
+  readonly exactResults: readonly DeclId[]
   /** Reflective operations on unknown origins. */
   readonly violations: readonly ExactnessViolation[]
   /** Reflective operations accepted through a declared `//@ exact`
@@ -75,25 +90,142 @@ function reflectionOf(expr: TsirExpr): boolean {
   return false
 }
 
-const isObjectLiteralOrigin = (expr: TsirExpr): boolean => expr.k === "object"
-
-/** Local ids referenced anywhere inside the expression (total walk: object
- * fields, conditions and lambda bodies included). */
-function referencedLocals(root: TsirExpr, into: Set<LocalId>): void {
-  walkTsirExpr(root, {
-    expr: (expr) => {
-      if (expr.k !== "var") return
-      const ref = String(expr.ref)
-      if (ref.startsWith("l:")) into.add(ref as LocalId)
-    },
-  })
-}
-
 /** Every `spread` value of a `spreadMerge`, through the branches of its `when`s. */
 function spreadValues(sources: ReadonlyArray<ObjectSource>): TsirExpr[] {
   return sources.flatMap((source): TsirExpr[] =>
     source.k === "spread" ? [source.value] : source.k === "when" ? [...spreadValues(source.then), ...spreadValues(source.else)] : [],
   )
+}
+
+/** The value a reflective call reflects over: the receiver the lowering keeps
+ * on a `libCall`, otherwise the first argument (`Object.keys(p)`,
+ * `JSON.stringify(v, replacer, space)`: the later arguments are not reflected). */
+function reflectedValue(expr: Extract<TsirExpr, { k: "libCall" | "extCall" }>): TsirExpr | undefined {
+  const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? null
+  return receiver ?? expr.args[0]
+}
+
+/** Human description of a reflected value for the finding: the finding names
+ * the VALUE (T-P3-08), not the locals mentioned inside its expression. */
+function describeValue(expr: TsirExpr): string {
+  switch (expr.k) {
+    case "var":
+      return String(expr.ref)
+    case "call":
+      return `the result of ${String(expr.callee)}`
+    case "extCall":
+      return `the result of ${expr.ext}`
+    case "libCall":
+      return `the result of ${expr.model}`
+    case "field":
+      return `the field read .${expr.name}`
+    case "index":
+      return "an element read"
+    default:
+      return `a ${expr.k} expression`
+  }
+}
+
+/** The `return` values of a function body, lambdas excluded (a lambda's
+ * return belongs to the lambda). */
+function returnValues(body: readonly TsirStmt[], out: TsirExpr[]): void {
+  for (const statement of body) {
+    if (statement.k === "return") {
+      if (statement.value !== null) out.push(statement.value)
+      continue
+    }
+    for (const part of stmtParts(statement)) if (Array.isArray(part)) returnValues(part as readonly TsirStmt[], out)
+  }
+}
+
+interface Classification {
+  readonly exact: ReadonlySet<LocalId>
+  readonly order: readonly LocalId[]
+}
+
+/** Whether `expr` evaluates to an exact value: an allocation in verified code
+ * (object or array literal), a spread construction over exact values, a
+ * conditional / logical choice between exact values, an exact local, or the
+ * result of a same-program function in `exactFns`. A parameter, a field or
+ * index read, a module constant, a cast, and every external or library call
+ * are unknown origins. */
+/** A set view: only membership is asked. */
+interface Members<T> {
+  readonly has: (value: T) => boolean
+}
+
+function originExact(expr: TsirExpr, exactLocals: Members<LocalId>, exactFns: Members<string>): boolean {
+  switch (expr.k) {
+    case "object":
+    case "array":
+      return true
+    case "spreadUpdate":
+      return originExact(expr.base, exactLocals, exactFns)
+    case "spreadMerge":
+      return spreadValues(expr.sources).every((value) => originExact(value, exactLocals, exactFns))
+    case "cond":
+      return originExact(expr.then, exactLocals, exactFns) && originExact(expr.else, exactLocals, exactFns)
+    case "logic":
+      return originExact(expr.l, exactLocals, exactFns) && originExact(expr.r, exactLocals, exactFns)
+    case "var": {
+      const ref = String(expr.ref)
+      return ref.startsWith("l:") && exactLocals.has(ref as LocalId)
+    }
+    case "call":
+      return exactFns.has(String(expr.callee))
+    default:
+      return false
+  }
+}
+
+/** Classify the locals of one function: a local is exact when every reaching
+ * definition binds an exact value (flow-insensitive: any non-exact definition
+ * anywhere taints it everywhere). */
+function classifyLocals(fn: TsirFunction, exactFns: ReadonlySet<string>): Classification {
+  const exact = new Set<LocalId>()
+  const inexact = new Set<LocalId>()
+  const order: LocalId[] = []
+  const view: Members<LocalId> = { has: (l) => exact.has(l) && !inexact.has(l) }
+  walkStmts(fn.body, {
+    stmt: (statement) => {
+      if (statement.k === "let") {
+        if (statement.init === null) return
+        if (!order.includes(statement.id)) order.push(statement.id)
+        if (originExact(statement.init, view, exactFns)) exact.add(statement.id)
+        else inexact.add(statement.id)
+        return
+      }
+      if (statement.k === "assign" && statement.target.k === "local") {
+        // A rebinding of a bare local: its origin decides exactness.
+        const local = statement.target.local
+        if (originExact(statement.value, view, exactFns)) exact.add(local)
+        else inexact.add(local)
+      }
+    },
+  })
+  return { exact: new Set(order.filter((l) => exact.has(l) && !inexact.has(l))), order }
+}
+
+/** The greatest fixpoint of "every return value is exact" over the program's
+ * functions: start from all, drop a function with a non-exact return until
+ * nothing changes. Sound because a returned value is built by a finite chain
+ * of returns that ends at a non-call expression. */
+function exactResultFunctions(functions: readonly TsirFunction[]): Set<string> {
+  const exactFns = new Set<string>(functions.map((fn) => fn.id))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const fn of functions) {
+      if (!exactFns.has(fn.id)) continue
+      const { exact } = classifyLocals(fn, exactFns)
+      const returns: TsirExpr[] = []
+      returnValues(fn.body, returns)
+      if (!returns.every((value) => originExact(value, exact, exactFns))) {
+        exactFns.delete(fn.id)
+        changed = true
+      }
+    }
+  }
+  return exactFns
 }
 
 /** Analyze every function of the program. Pure and order-stable. */
@@ -104,123 +236,49 @@ export function analyzeExactness(
   const exactLocalsByFn = new Map<DeclId, LocalId[]>()
   const violations: ExactnessViolation[] = []
   const assumptions: ExactnessAssumption[] = []
+  const functions = program.modules.flatMap((m) => m.functions)
+  const exactFns = exactResultFunctions(functions)
 
-  for (const module of program.modules) {
-    for (const fn of module.functions) {
-      const paramsByName = new Map(fn.params.map((p) => [p.name, p.id] as const))
-      const declaredExactNames = options.exactParamNames?.get(fn.id) ?? []
-      const declaredExact = new Set<LocalId>()
-      for (const name of declaredExactNames) {
-        const id = paramsByName.get(name)
-        if (id !== undefined) declaredExact.add(id)
-      }
-
-      // A local is exact when every reaching definition binds an exact
-      // value. Flow-insensitive: any non-exact assignment anywhere makes
-      // the local unknown-origin everywhere.
-      const exact = new Set<LocalId>()
-      const inexact = new Set<LocalId>()
-      const reflectOverUnknown: LocalId[] = []
-
-      const originExact = (expr: TsirExpr): boolean => {
-        // Allocations in verified code are exact by construction.
-        if (isObjectLiteralOrigin(expr) || expr.k === "array") return true
-        // A spread construction is exact exactly when its base is.
-        if (expr.k === "spreadUpdate") return originExact(expr.base)
-        if (expr.k === "spreadMerge") return spreadValues(expr.sources).every(originExact)
-        // A direct alias carries the origin; anything else (a call
-        // result, a field or index read) is an unknown origin.
-        if (expr.k === "var") {
-          const ref = String(expr.ref)
-          if (!ref.startsWith("l:")) return false
-          const local = ref as LocalId
-          if (inexact.has(local)) return false
-          return exact.has(local)
-        }
-        return false
-      }
-
-      const checkReflectiveArg = (expr: TsirExpr): void => {
-        const refs = new Set<LocalId>()
-        referencedLocals(expr, refs)
-        for (const ref of refs) {
-          if (inexact.has(ref) || (!exact.has(ref) && !declaredExact.has(ref))) {
-            reflectOverUnknown.push(ref)
-          } else if (declaredExact.has(ref) && !exact.has(ref)) {
-            assumptions.push({
-              decl: fn.id,
-              param: ref,
-              note: `reflective operation on ${ref} accepted through the declared exact boundary (ASSUMED exact; spec 007 §6)`,
-            })
-          }
-        }
-      }
-
-      const checkExpr = (expr: TsirExpr): void => {
-        if (reflectionOf(expr)) {
-          if (expr.k === "libCall" || expr.k === "extCall") {
-            // The reflected value is the receiver (preserved on
-            // libCalls) or the first local-bearing argument.
-            const receiver = (expr as { receiver?: TsirExpr | null }).receiver ?? null
-            if (receiver !== null) checkReflectiveArg(receiver)
-            for (const arg of expr.args) checkReflectiveArg(arg)
-          }
-        }
-        if (expr.k === "spreadUpdate" || expr.k === "spreadMerge") {
-          // The pitfall: object spread construction reflects over each
-          // source's runtime keys.
-          const bases = expr.k === "spreadUpdate" ? [expr.base] : spreadValues(expr.sources)
-          for (const base of bases) {
-            if (originExact(base) === true) continue
-            const refs = new Set<LocalId>()
-            referencedLocals(base, refs)
-            for (const ref of refs) {
-              if (!exact.has(ref) && !declaredExact.has(ref)) {
-                reflectOverUnknown.push(ref)
-              } else if (declaredExact.has(ref) && !exact.has(ref)) {
-                assumptions.push({
-                  decl: fn.id,
-                  param: ref,
-                  note: `spread construction over ${ref} accepted through the declared exact boundary (ASSUMED exact; spec 007 §6)`,
-                })
-              }
-            }
-          }
-        }
-      }
-
-      // One total walk: a statement is announced before its expressions, in
-      // source order, so a `let` is classified before its later uses.
-      walkStmts(fn.body, {
-        stmt: (statement) => {
-          if (statement.k === "let") {
-            if (statement.init === null) return
-            if (originExact(statement.init)) exact.add(statement.id)
-            else inexact.add(statement.id)
-            return
-          }
-          if (statement.k === "assign" && statement.target.k === "local") {
-            // A rebinding of a bare local: its origin decides exactness.
-            if (originExact(statement.value)) exact.add(statement.target.local)
-            else inexact.add(statement.target.local)
-          }
-        },
-        expr: checkExpr,
-      })
-
-      for (const ref of reflectOverUnknown) {
-        violations.push({
-          decl: fn.id,
-          code: "TSL-E305",
-          message: `reflective operation on ${ref} whose runtime key set is not provably the static type (spec 007 R-Exact)`,
-        })
-      }
-      exactLocalsByFn.set(
-        fn.id,
-        [...exact].filter((l) => !inexact.has(l)),
-      )
+  for (const fn of functions) {
+    const paramsByName = new Map(fn.params.map((p) => [p.name, p.id] as const))
+    const declaredExact = new Set<LocalId>()
+    for (const name of options.exactParamNames?.get(fn.id) ?? []) {
+      const id = paramsByName.get(name)
+      if (id !== undefined) declaredExact.add(id)
     }
+    const { exact } = classifyLocals(fn, exactFns)
+
+    const check = (value: TsirExpr, what: string): void => {
+      if (originExact(value, exact, exactFns)) return
+      if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
+        assumptions.push({
+          decl: fn.id,
+          param: String(value.ref) as LocalId,
+          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact; spec 007 §6)`,
+        })
+        return
+      }
+      violations.push({
+        decl: fn.id,
+        code: "TSL-E305",
+        message: `${what} on ${describeValue(value)}, whose runtime key set is not provably the static type (spec 007 R-Exact)`,
+      })
+    }
+
+    // One total walk: every reflective call and every spread construction,
+    // in every position (T-P0-38).
+    walkStmts(fn.body, {
+      expr: (expr) => {
+        if ((expr.k === "libCall" || expr.k === "extCall") && reflectionOf(expr)) {
+          const value = reflectedValue(expr)
+          if (value !== undefined) check(value, "reflective operation")
+        }
+        if (expr.k === "spreadUpdate") check(expr.base, "spread construction")
+        if (expr.k === "spreadMerge") for (const value of spreadValues(expr.sources)) check(value, "spread construction")
+      },
+    })
+    exactLocalsByFn.set(fn.id, [...exact])
   }
 
-  return { exactLocalsByFn, violations, assumptions }
+  return { exactLocalsByFn, exactResults: [...exactFns].sort() as DeclId[], violations, assumptions }
 }

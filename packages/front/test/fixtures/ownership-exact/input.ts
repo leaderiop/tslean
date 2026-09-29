@@ -141,3 +141,94 @@ export const posExactInIf = (): number => {
   if (Object.keys(p).length > 0) return 1;
   return 0;
 };
+
+// --- T-P3-08 (1): sound precision — the spread VALUE decides, not the locals
+// mentioned inside its base expression.
+
+export interface Opts {
+  readonly fields?: ReadonlyArray<string>
+}
+
+/** Every return is an object literal: its result is exact. */
+const fieldsKey = (fields: ReadonlyArray<string> | undefined): Opts => (fields === undefined ? {} : { fields })
+
+export interface RolePolicy {
+  readonly _tag: string
+  readonly role: string
+  readonly fields?: ReadonlyArray<string>
+}
+
+/** The qadi `hasRole` shape: a spread of a same-program call that returns only
+ * fresh literals. Accepted (the old analysis blamed `options`). */
+export const spreadOfFreshHelper = (role: string, options: Opts | undefined): RolePolicy => ({
+  _tag: "HasRole",
+  role,
+  ...fieldsKey(options?.fields),
+})
+
+/** Both arms of the conditional are literals: accepted. */
+export const spreadOfCondLiterals = (role: string, signer: string | undefined) => ({
+  role,
+  ...(signer === undefined ? {} : { signer }),
+})
+
+/** A spread base that is a conditional of two literals: exact. */
+export const spreadOfCondBase = (c: boolean): Point => ({ ...(c ? { x: 1, y: 2 } : { x: 3, y: 4 }), x: 0 })
+
+/** A helper that returns its parameter is not exact: refused, and the finding
+ * names the spread value (the call), not the local inside it. */
+const passThrough = (p: Point): Point => p
+
+export const spreadOfPassThrough = (p: Point): Point => ({ ...passThrough(p), x: 3 })
+
+// --- T-P3-08 (2): holes the old analysis let through silently.
+
+const SHARED: Point = { x: 1, y: 2 }
+const HOLDER = { inner: SHARED }
+const pickShared = (): Point => SHARED
+
+/** A spread over a value of unknown origin that mentions no local. */
+export const spreadOfModuleConst = (): Point => ({ ...SHARED, x: 3 })
+
+/** `Object.keys` over a call result that mentions no local. */
+export const keysOfUnknownCall = (): ReadonlyArray<string> => Object.keys(pickShared())
+
+/** `Object.keys` over a field read that mentions no local. */
+export const keysOfConstField = (): ReadonlyArray<string> => Object.keys(HOLDER.inner)
+
+/** `JSON.stringify` is deep: a literal local holding a parameter is refused. */
+export const stringifyHolder = (p: Point): string => {
+  const h = { inner: p }
+  return JSON.stringify(h)
+}
+
+/** Control: a deeply literal value stringifies. */
+export const stringifyDeepLiteral = (): string => {
+  const h = { a: 1, inner: { b: [1, 2] } }
+  return JSON.stringify(h)
+}
+
+/** A rebinding later in a loop reaches an earlier reflective read on the next
+ * iteration: flow order inside the body does not make it exact. */
+export const keysBeforeLoopRebind = (p: Point, n: number): number => {
+  let a: Point = { x: 1, y: 2 }
+  let total = 0
+  let i = 0
+  while (i < n) {
+    total = total + Object.keys(a).length
+    a = p
+    i = i + 1
+  }
+  return total
+}
+
+/** A local whose declared type is wider than its value's: the runtime keys
+ * include `z`, the static type does not. */
+export const keysOfWidenedAlias = (): ReadonlyArray<string> => {
+  const wide = { x: 1, y: 2, z: 3 }
+  const narrow: Point = wide
+  return Object.keys(narrow)
+}
+
+/** `Object.getOwnPropertyNames` reflects like `Object.keys`. */
+export const ownNamesOfParam = (p: Point): ReadonlyArray<string> => Object.getOwnPropertyNames(p)

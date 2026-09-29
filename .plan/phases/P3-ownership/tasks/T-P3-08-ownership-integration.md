@@ -3,7 +3,7 @@ id: T-P3-08
 title: "Integrate ownership passes into extract, TSIR and the translator"
 phase: P3
 lane: front
-status: blocked
+status: in-progress
 owner: omp-front-p308
 claimed_at: 2026-09-29T19:30:00Z
 size: M
@@ -18,6 +18,20 @@ touches:
   - "packages/front/test/ownership-integration.test.ts"
   - "fixtures/golden/tsir/**"
   - "spec/README.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/fixtures/ownership-exact/**"
+  - "packages/front/test/fixtures/ownership-integration/**"
+  - "packages/translate/src/**"
+  - "packages/translate/test/**"
+  - "packages/tsir/test/**"
+  - "lean/TsLeanCorpus/**"
+  - ".plan/DECISIONS-NEEDED.md"
+  - ".plan/phases/P3-ownership/tasks/T-P3-11-*.md"
 kpis: []
 adrs: [ADR-EL-012]
 evidence: []

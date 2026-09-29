@@ -81,15 +81,13 @@ describe("exactness analysis (T-P3-04)", () => {
     ])
   })
 
-  it("refuses reflection on a call result with TSL-E305", async () => {
-    // A call result is an unknown origin in v0 (P5-07 owns the
-    // schema-validated lane).
+  it("accepts reflection on the result of a same-program function that returns only literals (T-P3-08)", async () => {
+    // `makePoint` returns `{ x: p.x, y: p.y }` on every path: a fresh exact
+    // value (the v0 analysis treated every call result as unknown).
     const { program, analysis } = await analyzed()
     const call = fnId(program, "keysOfCallResult")
-    expect(analysis.violations.map((v) => [v.decl === call, v.code])).toContainEqual([
-      true,
-      "TSL-E305",
-    ])
+    expect(analysis.violations.filter((v) => v.decl === call)).toEqual([])
+    expect(analysis.exactLocalsByFn.get(call)).toContain("l:copy")
   })
 
   it("accepts a declared exact boundary as an ASSUMED exactness, not a refusal", async () => {
@@ -174,5 +172,58 @@ describe("exactness walk reaches every position (T-P0-38)", () => {
     for (const name of ["posExactInField", "posExactInIf"]) {
       expect(refused.has(fnId(program, name)), name).toBe(false)
     }
+  })
+})
+
+/** T-P3-08: the spread VALUE decides (precision), which also closes the hole
+ * of an unknown origin that mentions no local (`{ ...SHARED }`,
+ * `Object.keys(pick())`: the T-P3-04 analysis only looked at locals). */
+describe("exactness precision and holes (T-P3-08)", () => {
+  const codesOf = (analysis: ReturnType<typeof analyzeExactness>, decl: string): readonly string[] =>
+    analysis.violations.filter((v) => v.decl === decl).map((v) => v.code)
+
+  it.each(["spreadOfFreshHelper", "spreadOfCondLiterals", "spreadOfCondBase", "stringifyDeepLiteral", "keysOfLiteral", "keysOfSpread", "keysOfMerge", "keysOfAlias"])(
+    "accepts %s (every value it reflects over is literal-built)",
+    async (name) => {
+      const { program, analysis } = await analyzed()
+      expect(codesOf(analysis, fnId(program, name))).toEqual([])
+    },
+  )
+
+  it.each([
+    "spreadOfPassThrough",
+    "spreadOfModuleConst",
+    "keysOfUnknownCall",
+    "keysOfConstField",
+  ])("refuses %s with TSL-E305", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(codesOf(analysis, fnId(program, name))).toEqual(["TSL-E305"])
+  })
+
+  it("blames the spread value, not a local mentioned inside its base", async () => {
+    const { program, analysis } = await analyzed()
+    const [finding] = analysis.violations.filter((v) => v.decl === fnId(program, "spreadOfPassThrough"))
+    expect(finding?.message).toContain("passThrough")
+    expect(finding?.message).not.toContain("l:p ")
+  })
+
+  it("a helper that returns a parameter is not exact, one that returns literals on every path is", async () => {
+    const { program, analysis } = await analyzed()
+    expect(analysis.exactResults).toContain(fnId(program, "fieldsKey"))
+    expect(analysis.exactResults).toContain(fnId(program, "makePoint"))
+    expect(analysis.exactResults).not.toContain(fnId(program, "passThrough"))
+    expect(analysis.exactResults).not.toContain(fnId(program, "pickShared"))
+  })
+
+  it("recursion does not make a result exact by itself: the greatest fixpoint keeps only literal paths", () => {
+    const self = { k: "call", callee: "v:input.ts#f", args: [], ...meta } as unknown as TsirExpr
+    const literal = { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta } as unknown as TsirExpr
+    const param = { k: "var", ref: "l:f_x", ...meta } as unknown as TsirExpr
+    const exactOf = (ret: TsirExpr) =>
+      analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: [
+        { k: "if", cond: { k: "var", ref: "l:f_x", ...meta }, then: [{ k: "return", value: self } as never], else: [{ k: "return", value: ret } as never] } as never,
+      ] }])).exactResults
+    expect(exactOf(literal)).toContain("v:input.ts#f")
+    expect(exactOf(param)).toEqual([])
   })
 })
