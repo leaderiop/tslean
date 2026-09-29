@@ -3,7 +3,7 @@ id: T-P2-11e
 title: "Proof port: RolePermissions, RulePolicyMutual, ChainSafety"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-11e
 claimed_at: 2026-09-29T08:29Z
 size: M
@@ -87,3 +87,9 @@ Amended by the reviewer (see the Goal amendment); the original counterpart crite
 - Open: T-P0-28, T-P0-29, T-P2-19 (not in TRACKER on this branch; merger regenerates). T-P2-EXIT depends on T-P2-11e only; consider adding T-P2-19 to it.
 - Next: a front-end agent takes T-P0-28 (S) then T-P0-29 (L), coordinating with T-P2-18 on packages/front.
 - Gates (addendum, same entry): `pnpm check` on the branch, load avg 160-180: first run failed ONLY `packages/front/test/lower-module.test.ts` "produces a TsirProgram that validates against the tsir schema" (5000 ms timeout, 7.8 s under load; the test file belongs to T-M0-21's timing work); the rerun of the whole `pnpm check` exited 0 (102 files, 746 tests passed, check-plan 173 tasks valid, steps 10-79 green). `~/.elan/bin/lake build TsLeanProofs` exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs`: 32 files, 186 declarations, clean.
+
+### 2026-09-29T11:50Z · omp-reviewer · review → done (decision recorded)
+- Verified against main: `fixtures/golden/tsir/manifest.json` `refused` holds exactly the functions the report names (TSL-E118 x3: flattenPermissions, roleNames, evalChain; TSL-E103 x8: hasRole, not, allOf, rules, makeRule, ruleEffect, isRules, ruleCount). That is **11** functions, not 13 as the report and this task's first entry state (miscount; the two report cells were corrected by the reviewer, this append-only entry above kept as written). `Rule.fields = [effect]` and `PolicyRule.fields = [effect]` in the goldens while the TS interfaces also have `condition`: confirmed. Legacy theorem counts 7+8+6 = 21: confirmed.
+- Decision: `done`, on the conditions the reviewer applied in commit "reviewer amendments": (1) the Goal and acceptance were converted to what was delivered (analysis, reproduced blocking evidence, 21-theorem table, honest stubs, follow-ups) because blocked is not obsolete; (2) the original counterpart-or-obsolete goal is carried unchanged by T-P2-19 (depends on T-P2-11e, T-P0-29); (3) T-P2-19 was added to `T-P2-EXIT.depends_on` (and its Depends-on line), so the 21 theorems cannot silently drop out of the P2 exit; (4) the branch's duplicate T-P0-28 task file was dropped on rebase (main's claimed version kept) and removed from touches.
+- Re-run after rebase on main 683ea0c (load 32-40): `pnpm check` -> exit 0 (attempt 1, ~3 min); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` -> 112 jobs OK; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1036 / TsLeanProofs 186 declarations clean (stubs are docstring-only, no sorry); gen-tsir-goldens --check x2 (48), gen-corpus-lean --check x2 (97); check-registries/links/ccr/dod-table OK; check-plan 173 tasks valid.
+- Note: T-P0-28 (main, claimed by omp-front-28) will invalidate the `Rule`/`PolicyRule` divergence evidence in the report (records will be refused instead of truncated); T-P2-19 must re-measure.

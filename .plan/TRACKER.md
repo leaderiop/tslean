@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 59 |
-| `claimed` | 3 |
+| `todo` | 61 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 109 |
+| `done` | 110 |
 | `dropped` | 0 |
-| **total** | **171** |
+| **total** | **173** |
 
-Sizes: S = 52, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 52, M = 85, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -80,6 +80,7 @@ Sizes: S = 52, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-26](phases/P0-front-end/tasks/T-P0-26-imported-callee-identity.md) | Front-end: resolve imported callees and identifiers by symbol, not by name | front | S |  | T-P0-24 |  | `done` | omp-front-p0-25 |
 | [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `todo` | — |
 | [T-P0-28](phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md) | A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface) | front | S |  | — |  | `claimed` | omp-front-28 |
+| [T-P0-29](phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md) | Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted | front | L |  | T-P0-28 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -130,7 +131,7 @@ Sizes: S = 52, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11b |
 | [T-P2-11c](phases/P2-translator/tasks/T-P2-11c-proof-port-c.md) | Proof port: DecisionFold, PredicateAgreement | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11d](phases/P2-translator/tasks/T-P2-11d-proof-port-d.md) | Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
-| [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-11e |
+| [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11e |
 | [T-P2-11f](phases/P2-translator/tasks/T-P2-11f-proof-port-f.md) | Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11g](phases/P2-translator/tasks/T-P2-11g-proof-port-g.md) | Proof port: JsonPredicates | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
@@ -145,7 +146,8 @@ Sizes: S = 52, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
 | [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
 | [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `claimed` | omp-front-18 |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
+| [T-P2-19](phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md) | Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus | translate | M |  | T-P2-11e, T-P0-29 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
