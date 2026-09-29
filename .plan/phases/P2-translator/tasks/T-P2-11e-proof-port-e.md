@@ -3,7 +3,7 @@ id: T-P2-11e
 title: "Proof port: RolePermissions, RulePolicyMutual, ChainSafety"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-11e
 claimed_at: 2026-09-29T08:29Z
 size: M
@@ -15,6 +15,9 @@ touches:
   - "proof/TsLeanProofs/RulePolicyMutual.lean"
   - "proof/TsLeanProofs/ChainSafety.lean"
   - ".plan/reports/P2-proof-port/T-P2-11e.md"
+  - ".plan/phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md"
+  - ".plan/phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -70,3 +73,11 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T10:45Z · omp-proof-11e · claimed → review (BLOCKED outcome: 0 of 21 theorems portable)
+- Did: reproduced why nothing can be proved: all 13 functions of role-permissions, policy-trees (ChainSafety) and rule-policy-mutual are `refused` (TSL-E118 x3, TSL-E103 x8, `fixtures/golden/tsir/manifest.json`), the emitted corpus modules contain no function. Root cause 1 (front-end lowers functions before collecting type decls, `ids` empty, recursive interfaces expand to the depth bound; recursive union refuses E103). Root cause 2 (soundness bug): a record with a refused field is emitted without it and the diagnostic is dropped (`Rule`, `PolicyRule` lose `condition`). Wrote `.plan/reports/P2-proof-port/T-P2-11e.md` (21-theorem table, per-theorem plan, divergence analysis D1-D3), updated the three stub docstrings, filed T-P0-28, T-P0-29, T-P2-19. No theorem, no hypothesis, no shared file edited (proof/TsLeanProofs.lean untouched).
+- Acceptance: "every theorem listed in the report" met (21/21 listed, all BLOCKED with reason); `lake build TsLeanProofs` exit 0 (55 jobs); `check-lean-axioms TsLeanProofs`: 32 files, 186 declarations, clean; `pnpm check` result recorded below. The criterion "each legacy theorem has a counterpart or is documented obsolete" is NOT satisfied for the counterpart half: they are blocked, not obsolete, with the exact obstruction and follow-ups (PROTOCOL §10, task Pitfalls). Reviewer decides whether that closes T-P2-11e or T-P2-EXIT waits on T-P2-19.
+- Evidence: report above; commit on branch `tsl/T-P2-11e-proof-port-e`.
+- Deviations: touches extended with the three follow-up task files (new task files, PROTOCOL §6.5). Temporary debug print in `packages/front/src/types.ts` for the E118 trace was reverted (`git status` clean for packages/front).
+- Open: T-P0-28, T-P0-29, T-P2-19 (not in TRACKER on this branch; merger regenerates). T-P2-EXIT depends on T-P2-11e only; consider adding T-P2-19 to it.
+- Next: a front-end agent takes T-P0-28 (S) then T-P0-29 (L), coordinating with T-P2-18 on packages/front.

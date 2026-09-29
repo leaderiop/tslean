@@ -1,8 +1,11 @@
 /-!
-# ChainSafety — proof port stub (T-P2-11 series)
+# ChainSafety — proof port BLOCKED (T-P2-11e)
 
-The ChainSafety proofs land here when T-P2-11's port for this module claims
-its file: the translated corpus functions under proof, the legacy
-theorem restated over the JsResult carrier, and the axiom audit clean.
-A stub contains only this docstring — no `sorry`, nothing to build.
+Nothing in this module can be proved yet: the front-end refuses every declaration
+of `fixtures/apps/policy-trees.ts` that the legacy theorems talk about, so the emitted corpus
+module `TsLeanCorpus.Apps.PolicyTrees` contains no function.
+Causes and the follow-up tasks (T-P0-29, then T-P2-19 for the proofs) are in
+`.plan/reports/P2-proof-port/T-P2-11e.md`. A theorem here would have to be about a
+re-derived definition, which the port rules forbid, so this file stays a stub
+(no `sorry`, nothing to build).
 -/
