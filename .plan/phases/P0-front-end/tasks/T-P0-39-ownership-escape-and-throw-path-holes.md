@@ -3,7 +3,7 @@ id: T-P0-39
 title: "Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-39
 claimed_at: 2026-09-29T14:52:00Z
 size: S
@@ -60,8 +60,8 @@ Accepted v0 limit (NOT part of this task): `params.ts` last-use ignores a write 
 
 ## Acceptance criteria
 
-- [ ] `e2d` and `c6` probes report TSL-E300 / TSL-E307 (front-end tests, fail before)
-- [ ] `pnpm check` exit 0
+- [x] `e2d` and `c6` probes report TSL-E300 / TSL-E307 (front-end tests, fail before)
+- [x] `pnpm check` exit 0
 
 ## Out of scope
 
@@ -73,3 +73,13 @@ Accepted v0 limit (NOT part of this task): `params.ts` last-use ignores a write 
 
 ### 2026-09-29 · omp-reviewer · created (finding of the T-P0-38 review)
 - Evidence: probes above (reviewer scratch fixture; `analyzeLocalMutation` -> e2d clean, `analyzeParamOwnership` -> c6 E301 only).
+
+### 2026-09-29T17:15Z · omp-front-39 · claimed → review
+- Did: (1) `local.ts`: a call's result type no longer decides escape. Primitive-typed calls (and calls nested in primitive-typed expressions or in the object of a field/index read) are examined per callee: an external escapes its arguments unless it is a known non-retaining ES built-in (`externalRetainsArgs`: String/Number/Boolean/BigInt/Math/JSON/Array/Map/Set members and the read-only `Object` statics, never `push/unshift/splice/set/add/fill`); a user function escapes exactly the parameters its own body lets escape (`retentionFixpoint`, monotone, transitive, recursion-safe); a local function value or a callee outside the program is unknown. A mutated PARAMETER that also escapes is now TSL-E300 (spec 007 section 3 counterexample `result.push(o); o.timeout = 0`), and an escaping parameter is no longer listed as borrowed (`ownedLocals`/`borrowedLocals`/`escapingLocals` stay disjoint). (2) `params.ts`: loop back-edge for TSL-E307 (a throw statement or throwing call anywhere in the repeated region condition/update/body of a `loop`/`forOf`, together with a parameter mutation in the same region, in either order, nested loops and never-reached guards included; `init` and the for-of iterable run once and are outside), through the total visitor; throwing callees are now identified by declaration id instead of by name.
+- Acceptance: `pnpm vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-params.test.ts` -> 560 passed (285 + 275); against the untouched src the same tests give 168 failed, 388 passed (failing first, log kept in the session scratchpad). `pnpm tsc -p packages/tsconfig.json` -> clean. `pnpm check` -> exit 0 (121 test files, 1781 tests; machine load average about 5-7 from unrelated processes, no timeout failures, about 3 min). `node scripts/gen-tsir-goldens.mjs --check` and `node scripts/gen-corpus-lean.mjs --check`, each run twice -> 48 goldens / 97 corpus files byte-identical, so the per-module `lake build` is not needed (no generated output changed). `node scripts/check-plan.mjs` -> 192 tasks valid.
+- Census (no production caller, verified): `grep -rnE "analyzeLocalMutation|analyzeParamOwnership" packages scripts src proof lean` outside `packages/front/test` -> only the two definitions and a comment in `packages/translate/src/backward.ts`; neither is exported from `packages/front/src/index.ts`. Running both passes over the 47 golden modules (92 functions) before and after: identical, 0 violations, 0 pending, 0 backward functions (no corpus function mutates a parameter: `mutatesParams` is empty everywhere). The 2 `push` and 2 `Map#set` extCalls of the corpus store no local that is mutated.
+- Probes before -> after (fixture `ownership-local/input.ts`): e2d, unshiftEscape, pushInArithmetic, pushInComparison, viaKeep, viaKeepTransitive, paramStoredThenMutated: clean -> TSL-E300; spliceEscape/setEscape/addEscape/fillEscape: TSL-E300 before and after (result type was not primitive; kept as regressions); c6, c6ForOf, c6While: TSL-E301 only -> TSL-E307; controls viaPeek, pureReads (Math.max, includes, length, string methods), guardBeforeLoop, loopNoThrow stay accepted. Position tables (`stmtPositions`, `exprPositions`, `blockHosts`) cover a retaining call, a non-retaining call and a throwing call in every position for both passes.
+- Accepted v0 residual re-checked: `x.f = 1` after `f(x)` stays accepted (the callee returns the rebound value, no alias observes it). The probes did show a sibling hole (an argument aliased or stored BEFORE the call), filed as T-P0-43.
+- Follow-ups filed (all `lane: front`, added to T-P3-08 `depends_on` when silent-wrong): T-P0-40 `mutatesParams` blind to `b.items.push(1)` on a parameter and to mutation through a callee; T-P0-41 E307 does not treat opaque externals as throw sites (`b.n = 1; s.indexOf(x)`); T-P0-42 mutation through a container that holds an escaped local (`w.inner.n = 5` then read `item`); T-P0-43 R-UniqueParam accepts a last-use argument aliased earlier (`const y = x; touch(x); return y.n`); T-P0-44 (normal, loud over-refusal only, not a T-P3-08 dependency) order-insensitive escape refuses `it.n = 1; out.push(it)` and `for (const it of xs) it.n++`.
+- Deviation: a mutated parameter that escapes is now refused (TSL-E300) although the task text named only locals; it is the same R-Escape rule and the spec's own counterexample. E307 also compares callees by id (a same-name function of another module was matched by name before).
+- Open: flow-insensitivity of escape is unchanged (T-P0-44).
