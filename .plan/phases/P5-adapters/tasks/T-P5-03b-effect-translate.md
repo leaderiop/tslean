@@ -15,6 +15,8 @@ touches:
   - "packages/translate/src/emit.ts"
   - "lean/TsLeanCorpus/**"
   - "fixtures/golden/tsir/**"
+  - "packages/front/src/lower/module.ts"
+  - "lean/TsLean/Lib/Effect.lean"
 kpis: []
 adrs: [ADR-EL-016]
 evidence: []
@@ -44,7 +46,9 @@ It completes the Effect path end to end.
 
 ## Instructions
 
-1. —
+1. Target EL-COMP-011 rev 1.2 §10 (the TSIR encoding T-P5-02 produces). Remove the TSL-E400 gate (`effectComputationUse` in `packages/front/src/lower/module.ts`) in the same change that adds the emission, regenerate goldens/corpus, and list every status change.
+2. (T-P5-02 review) Enforce what the front-end does not check yet: a `sync` thunk body must lower to a pure, total term (a thunk that may throw or calls a fallible function refuses, §4 `sync`), and a JavaScript exception raised in an `Effect.gen` body or a row's callback (including through a call of a plain function that throws) is routed to `EffFault.die` or refused, never to `EffFault.fail` (§2). Each with a negative test.
+3. (T-P5-01b review) Update the docstrings of `lean/TsLean/Lib/Effect.lean` to the pinned rev-1.1 spellings (`Effect.flatMap(ea, f)`, `Effect.catch(fst, () => snd)` for `orElse`, `Effect.result(ea)` for `either`, `Effect.catchTag(ea, "Tag", handler)`); docstrings only, no change to a definition.
 
 ## Acceptance criteria
 

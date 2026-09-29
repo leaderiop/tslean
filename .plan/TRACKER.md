@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 66 |
-| `claimed` | 5 |
+| `todo` | 68 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 144 |
+| `done` | 145 |
 | `dropped` | 0 |
-| **total** | **216** |
+| **total** | **218** |
 
-Sizes: S = 65, M = 113, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 67, M = 113, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -103,6 +103,8 @@ Sizes: S = 65, M = 113, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
 | [T-P0-50](phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md) | The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing | front | S |  | T-P0-41 |  | `todo` | — |
 | [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `todo` | — |
+| [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
+| [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -243,7 +245,7 @@ Sizes: S = 65, M = 113, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 |---|---|---|---|---|---|---|---|---|
 | [T-P5-01](phases/P5-adapters/tasks/T-P5-01-effect-adapter-spec.md) | Effect adapter semantics spec | adapters | M |  | T-P2-06, T-M0-10c |  | `done` | omp-lean-p1-06 |
 | [T-P5-01b](phases/P5-adapters/tasks/T-P5-01b-effect-spec-clarifications.md) | Effect adapter spec clarifications from the Lean model | adapters | S |  | T-P5-03a |  | `done` | omp-adapters |
-| [T-P5-02](phases/P5-adapters/tasks/T-P5-02-effect-adapter-front.md) | Effect adapter in the front-end (registry and lowering) | adapters | L |  | T-P5-01, T-P0-09 |  | `claimed` | omp-adapters |
+| [T-P5-02](phases/P5-adapters/tasks/T-P5-02-effect-adapter-front.md) | Effect adapter in the front-end (registry and lowering) | adapters | L |  | T-P5-01, T-P0-09 |  | `done` | omp-adapters |
 | [T-P5-03a](phases/P5-adapters/tasks/T-P5-03a-effect-lean-model.md) | `TsLean.Lib.Effect` Lean model and spec lemmas | adapters | L |  | T-P5-01, T-P1-09 |  | `done` | omp-adapters-03a |
 | [T-P5-03b](phases/P5-adapters/tasks/T-P5-03b-effect-translate.md) | Translator Effect adapter and corpus regeneration | adapters | M |  | T-P5-02, T-P5-03a, T-P5-01b, T-P2-09, T-P3-08 |  | `todo` | — |
 | [T-P5-03c](phases/P5-adapters/tasks/T-P5-03c-effect-drt.md) | DRT support for Effect functions | adapters | M |  | T-P5-02, T-P4-05 |  | `todo` | — |
