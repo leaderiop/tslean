@@ -3,9 +3,9 @@ id: T-P1-21
 title: "Array includes/indexOf over numbers: erased fractional values compare equal (silently wrong meaning)"
 phase: P1
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-21
+claimed_at: 2026-09-29T13:37Z
 size: M
 priority: critical-path
 depends_on: [T-P0-30]
@@ -23,7 +23,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-149
 ---
 
 # T-P1-21 — Array includes/indexOf over numbers: erased fractional values compare equal
