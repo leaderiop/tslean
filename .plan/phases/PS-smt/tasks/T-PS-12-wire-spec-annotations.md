@@ -3,7 +3,7 @@ id: T-PS-12
 title: "Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them"
 phase: PS
 lane: front
-status: review
+status: done
 owner: omp-smt
 claimed_at: 2026-09-29T19:55:00Z
 size: M
@@ -28,7 +28,7 @@ ccr: CCR-EL-157
 
 # T-PS-12 — Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** [T-PS-02](T-PS-02-spec-annotations.md), [T-PS-03](T-PS-03-smt-planner.md)
 > **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md), [T-PS-EXIT](T-PS-EXIT-ps-exit.md)
 
@@ -102,3 +102,11 @@ export function score(a: number, b: number): number {
 - Overlap for the reviewer: `packages/front/src/extract.ts` was also in T-P3-08's touches; T-P3-08 has since merged and this stack is rebased onto main (8015aee): the diff there is the `attachSpecAnnotations` import plus the final `return` wrapped in `attachSpecAnnotations(…)` (keeps `exactnessFindings`). `packages/front/src/lower/module.ts` (T-P5-02) was NOT touched. `packages/front/src/diagnostics.ts` (T-P5-02) was not touched either: the E26x diagnostics are built directly, and registered in spec 008.
 - Deviations: the "REFUTED with a = 6546435456" half of criterion 2 needs T-PS-11 (stacked on this branch; verified there: the CLI test pins `REFUTED`). `materializeSpecFile` (T-PS-02) is left as is but unused by the pipeline (it types `__result` with the first parameter's type — wrong for a mixed signature; the new pass types it from the result).
 - Residual: specs cannot name module-level constants or record-typed parameters' fields (the wrappers see only the parameters; a use fails type-checking with a located TSL-E262, never silently).
+
+### 2026-09-30T00:25Z · omp-reviewer · review → done (approved with a reviewer fix)
+- Rebased onto main 2ac4fa9 (after T-PS-10): EL-COMP-008 revision renumbered 1.16 → **1.17** (T-P5-02 holds 1.16), spec/README 1.157 → **1.159**; CCR-EL-157 unique.
+- **Fixed (reviewer commit 4283bd0): misattachment.** A block matched any extracted function with the name on the next line: `//@ ensures __result > 100` above a nested `const g = (z) => z` inside `h` was attached to the top-level `export function g` (the analyzer would then judge `g` against a spec its author never wrote for it). Now the function must be declared on the line after the block (or the next one after a trailing `=`); otherwise `TSL-E261` names the line. Regression test in `packages/front/test/specs-wiring.test.ts` (fails before, passes after).
+- Probes (never silently ignored): malformed keyword/expression → E260; unbalanced parens → E260 (TS1005); type error → E262; above a refused function (overloads E230, switch fall-through) → E261; inside a class → E261 "no declaration follows"; inside a block comment → E261; multi-line `export const f =` arrow → attached.
+- Temp directory: none left on success or failure paths (tests + probes). **SIGINT and SIGTERM mid-pass leave `<root>/.ts-lean-specs-XXXXXX/{specs.ts,tsconfig.json}`** (measured on a 400-function annotated project; `finally` does not run under the default signal handlers). A leftover does not change later extractions (dot-directory; outputs identical with and without it). Follow-up T-PS-13.
+- User files never written (tsconfig and directory listing asserted). Determinism: two runs with E260/E262 diagnostics byte-identical (messages never contain the random path); a program without annotations is returned unchanged, and modules without annotations are the same objects when others are annotated; `gen-tsir-goldens --check` byte-identical.
+- Gates on 4283bd0 (load 4.7 → 11.4): `pnpm check` → 0 (132 files / 3790 tests, 291 s; TSIR determinism step 71 OK); `pnpm tsc -p packages/tsconfig.json` → 0; goldens ×2 (48) and corpus ×2 (128) byte-identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → OK; axioms clean (4 libs); `check-registries`/`check-links`/`check-ccr` (155/155)/`check-dod-table` → OK; `check-plan` → OK.
