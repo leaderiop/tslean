@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 2 |
+| `todo` | 62 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
@@ -153,7 +153,7 @@ Sizes: S = 58, M = 98, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11i](phases/P2-translator/tasks/T-P2-11i-proof-port-i.md) | Proof port: MatcherEval, MatcherRefs, FieldPathShape | translate | M |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-C |
 | [T-P2-11j](phases/P2-translator/tasks/T-P2-11j-proof-port-j.md) | Proof port: PredicateTree | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
-| [T-P2-11k](phases/P2-translator/tasks/T-P2-11k-proof-port-k.md) | Proof port: GroupByHead, IterativeRoleNames | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
+| [T-P2-11k](phases/P2-translator/tasks/T-P2-11k-proof-port-k.md) | Proof port: GroupByHead, IterativeRoleNames | translate | L |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-D |
 | [T-P2-11l](phases/P2-translator/tasks/T-P2-11l-proof-port-l.md) | Proof port: RecordUnknownWidening, NumberGuardErasure | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11m](phases/P2-translator/tasks/T-P2-11m-proof-port-m.md) | Proof port: FieldPathProject, PermissionProvenance (if landed by H-2) | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-12](phases/P2-translator/tasks/T-P2-12-census-e2e-bdd.md) | End-to-end census and BDD scenarios for translate/verify | translate | M |  | T-P2-10, T-P0-13 |  | `todo` | — |

@@ -3,9 +3,9 @@ id: T-P2-11k
 title: "Proof port: GroupByHead, IterativeRoleNames"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-D
+claimed_at: 2026-09-29T15:42Z
 size: L
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
