@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 59 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
-| `review` | 0 |
+| `review` | 1 |
 | `done` | 108 |
 | `dropped` | 0 |
 | **total** | **171** |
@@ -45,7 +45,7 @@ Sizes: S = 52, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-M0-18](phases/M0-stabilize/tasks/T-M0-18-untrack-lake-artifacts.md) | Untrack stale .lake/build EffectLean artifacts | legacy | S |  | T-M0-07 |  | `done` | omp-proc-m0-06 |
 | [T-M0-19](phases/M0-stabilize/tasks/T-M0-19-settle-generatedat-tension.md) | Settle the committed-dashboard generatedAt tension | legacy | S |  | T-M0-EXIT |  | `done` | omp-lean-p1-04 |
 | [T-M0-20](phases/M0-stabilize/tasks/T-M0-20-frontier-slice-ids.md) | Plan lint: accept frontier-slice ids (T-<phase>-<NN>-F<k>) and normalise their priority | process | S | ★ | — |  | `done` | omp-orchestrator |
-| [T-M0-21](phases/M0-stabilize/tasks/T-M0-21-test-suite-timing-hardening.md) | Harden the test suite against load: memoize corpus extraction, budget-independent SMT determinism test | process | M |  | — |  | `claimed` | omp-process-21 |
+| [T-M0-21](phases/M0-stabilize/tasks/T-M0-21-test-suite-timing-hardening.md) | Harden the test suite against load: memoize corpus extraction, budget-independent SMT determinism test | process | M |  | — |  | `review` | omp-process-21 |
 | [T-M0-EXIT](phases/M0-stabilize/tasks/T-M0-EXIT-m0-exit.md) | M0 exit: baseline KPIs, report, ADR-EL-001 Accepted | process | S |  | T-M0-03, T-M0-05, T-M0-06, T-M0-07, T-M0-08, T-M0-09, T-M0-10c, T-M0-12, T-M0-14, T-M0-15, T-M0-16, T-M0-11 |  | `done` | omp-proc-m0-06 |
 
 ## P0 — Front-end on the TS 7 checker → TSIR v0
