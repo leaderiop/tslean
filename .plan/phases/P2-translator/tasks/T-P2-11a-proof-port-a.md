@@ -3,9 +3,9 @@ id: T-P2-11a
 title: "Proof port: LabelLattice"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-11a
+claimed_at: 2026-09-29T00:18:54Z
 size: L
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
