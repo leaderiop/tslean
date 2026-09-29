@@ -17,6 +17,7 @@ touches:
   - ".plan/reports/P2-proof-port/T-P2-11e.md"
   - ".plan/phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md"
   - ".plan/phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
