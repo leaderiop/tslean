@@ -3,7 +3,7 @@ id: T-PS-11
 title: "Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-smt
 claimed_at: 2026-09-29T20:50:00Z
 size: S
@@ -29,7 +29,7 @@ ccr: CCR-EL-158
 
 # T-PS-11 — Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded
 
-> **Status:** `review` · **Size:** S · **Lane:** smt · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** smt · **Priority:** normal
 > **Depends on:** [T-PS-04](T-PS-04-smt-replay.md)
 > **Unblocks:** [T-PS-EXIT](T-PS-EXIT-ps-exit.md)
 
@@ -90,3 +90,13 @@ Every unconfirmed entry costs a real finding (TSL-S8 keeps it out of the report,
 - Acceptance: `pnpm vitest run packages/smt/test/replay-inputs.test.ts` → 4 passed (`score(a, b)` REFUTED at `[6546435456, 0]`, `defaulted: ["b"]`, real `-1`; the `a*a + b*b + 1` variant REFUTED on an exact NaN counterexample; `0 < a < 1` REFUTED with representative `0.5`; `-1 < a < 0` REFUTED on the second set with `-0.5`) · `pnpm vitest run packages/smt/test/reify.test.ts` → 25 passed (literal type `1` given `jsNaN` → EncoderBug "the literal type 1 cannot hold"; missing module → unconfirmed, replay status `error`; requires excluded → unconfirmed) · `pnpm vitest run packages/drt/test/tsrunner.test.ts` → 15 passed · `pnpm ts-lean analyze --bench` → 4/4 REFUTED (wrong-arithmetic-op, emod-vs-tmod, off-by-one-bound on an exact `x = NaN`, dropped-negation via `(- 1)`), median 1.35 s (the replay runs a real worker per entry; TSL-E5's soft target is < 1 s — recorded, not tuned) · `pnpm vitest run packages/cli/test/analyze.test.ts` → 7 passed (bench pinned 4/4; score → `REFUTED`) · harness → 28 passed · spec gates OK (152 CCRs) · `pnpm tsc -p packages/tsconfig.json` → 0 · `pnpm check` → exit 0 (129 files / 3662 tests).
 - Touches added (none claimed by an in-flight task): `packages/drt/src/tsrunner.ts` + its test (the false-REFUTED root cause), `packages/cli/src/commands/analyze.ts` + `packages/cli/test/**` (bench modules, query/exact plumbing), `packages/smt/src/index.ts` (exports), spec 010 + README (CCR). `encode.ts` needed no change.
 - Residual: a havoc counterexample that no representative set confirms stays `unconfirmed`; the driver does not yet block it and re-solve for another model (CEGAR-style retry) — bug-finding only, no verdict soundness impact.
+
+### 2026-09-30T00:45Z · omp-reviewer · review → done (approved with reviewer fixes)
+- Rebased onto main c4ba5b2 (after T-PS-10 and T-PS-12): spec/README revision renumbered 1.158 → **1.160**; EL-COMP-010 1.2 kept above the amended 1.1; CCR-EL-158 unique.
+- The false REFUTED on main is confirmed: before this task the TS runner reported an import failure as a throw and `analyze --bench` replayed against a `bench.ts` that never existed.
+- **Another false-confirmation route found and fixed (reviewer commit 3e53b5f):** the worker posted the call's outcome INSIDE the call's `try`, so a normal return whose value the structured clone rejects (an accessor that throws, a function) came back as `thrown`, and replay confirms throws. Posting is now outside it (`status: "error"`, "cannot post the outcome"). Regression test in `packages/drt/test/tsrunner.test.ts` (fails before: `getterThrows: expected 'thrown' to be 'error'`). Not reachable from today's encodable results (numbers, strings, booleans, arrays, plain records), but it is the same class of defect this task fixed.
+- Other replay routes probed: worker `process.exit(0)` → `timeout` (unconfirmed), `process.exit(1)` → `error`, infinite loop → `timeout`, stack overflow → a real `RangeError` throw (recursion is an unsupported form, so the encoder never sends it to replay); requires violated by decoded inputs → unconfirmed (tests); record inputs → EncoderBug → unconfirmed (T-PS-15); fraction representatives only ever confirm through real execution (REFUTED requires the decoded inputs to satisfy the requires AND Node to violate an ensures / return a non-safe integer / throw).
+- Reviewer fix 2 (b1: after the T-PS-10 amendment made unsafe-integer inputs non-exact): that model-fail term is recorded at a parameter's first read, so an unused parameter stays out of the script and replay still defaults it (`score(a, b)` → `(6546435456, 0)`, `defaulted: ["b"]`); caught by this task's own acceptance tests on the first gate run.
+- Differential harness: **+24 reviewer shapes** (nested loops with labelled break, continue in for/do…while, break in do…while, parameter loop bounds at and past the unroll limit, `%` with negative/NaN/infinite operands, three −0 shapes, `!(a < b)` vs `a >= b` with and without NaN, string concatenation/length, unsafe integers, three shadowing shapes, fraction literal, out-of-bounds escape, try/finally, `Math.random`, `Date.now`, `Math.floor(x)`), NUM_GRID gains −0 and 2^55, and a test pins that BOUNDED(3) does not cover `countToBeyond(4)` (Node: 4 ≥ 4). 53/53 pass; against the pre-review encoder 6 fail (3 BOUNDED contradicted by Node: negZeroDiv(0, −0), negZeroLit, shadow(1); 3 non-confirming exact counterexamples).
+- TSL-E5 (soft): `pnpm ts-lean analyze --bench` ×3 on 3e53b5f (load ≈ 20–37 from unrelated processes) → 4/4 REFUTED by real replay, medians 1222 / 1213 / 1185 ms. **Soft-KPI miss** (target < 1 s), recorded per KPI-GATES with remediation task T-PS-14 (filed on main).
+- Gates on the tip: `pnpm check` → 0 (133 files / 3827 tests, 285 s, load 14.8 → 22.1; the first run failed on this review's own additions — the two replay pins above and a front-hygiene hit on the word "transfer" in `tsrunner.ts` — both fixed, no gate touched); `pnpm tsc -p packages/tsconfig.json` → 0; goldens ×2 (48) and corpus ×2 (128) byte-identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → OK; axioms clean (4 libs); `check-registries`/`check-links`/`check-ccr` (156/156)/`check-dod-table` → OK; `check-plan` → OK.
