@@ -3,7 +3,7 @@ id: T-P0-37
 title: "`T | null | undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-37
 claimed_at: 2026-09-29T13:36:46Z
 size: M
@@ -33,7 +33,7 @@ ccr: CCR-EL-148
 
 # T-P0-37 — `T | null | undefined` maps to a single `none`: `null` and `undefined` are conflated
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** T-P0-35
 
 ## Goal
@@ -73,3 +73,10 @@ Extract + real Lean of `(a: number | null | undefined): boolean => a === undefin
 - Acceptance: `pnpm vitest run packages/front/test/null-undef.test.ts` failed 23/23 on the pre-change `types.ts`, 23/23 pass now; `packages/translate/test/null-undef.test.ts` 5 pass (108 real-Lean `#guard`s generated from Node output on the fixture, three negative controls that the conflating answers are rejected). `pnpm check` exit 0 (load average 11 at start, log `scratchpad/check37-a1.log`): 119 files / 1062 tests. Generators `--check` twice: 48 goldens, 97 corpus files byte-identical; source maps round-trip 47 modules; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `lake build TsLeanCorpus TsLeanProofs` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 declarations clean; spec `check-registries`, `check-links`, `check-ccr` exit 0.
 - Status changes: none. The regenerated goldens, `lean/TsLeanCorpus/**`, source maps and `proof/**` are byte-identical to main, so no theorem statement or `#print axioms` output can differ (empty `git diff main -- lean proof fixtures`).
 - Open: `T | null` inside `Map`/array element positions is refused only because its READ types include `undefined` (both); a `Map<K, T | null>` whose values are never read stays extractable. Loose-equality `x == null` stays refused (TSL-E200).
+
+### 2026-09-29T16:45Z · omp-reviewer · review → done (merged ff-only)
+- Re-run: `pnpm check` exit 0 twice (4m04s at load 28-44 from unrelated processes; 2m36s at load ~6 after the reviewer fix); generators `--check` x2 (48 goldens, 97 corpus files, grids) byte-identical, `git diff main -- lean proof fixtures` empty; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 clean; check-registries/links/ccr/dod-table/check-plan exit 0; `pnpm tsc -p packages/tsconfig.json` clean; per-module 47/47. CCR-EL-148 registered once (README 1.150, cited in 005/008/009/016); no task-id collision.
+- Verified: the 108 `#guard`s against a FRESH Node run (independent harness `scratchpad/rev/nodecheck37.mjs` mapping each Lean argument to the JS value of the parameter's absent kind): 108/108 agree; perturbing `recOptNull ... := false` to `true` makes the Lean compile fail (guards live). No over-refusal: `fixtures/golden/tsir/manifest.json`, goldens, corpus and source maps unchanged; the only `| null` optional fields in `fixtures/` are in the third-party zod generality corpus (`precision?: number | null`, now correctly refused). E230 for defaults: no corpus function uses one; class methods with defaults are refused as classes anyway.
+- Adversarial probes (fixture deleted, probes kept as regression cases): `unknown`/`any` refused (E100/E101); `a?.b` with `b: T | null` refused (E123), `a?.b` over a non-nullable `b` exact; `??` on `T | null` exact; destructuring (defaults included) refused wholesale (E230); `Map<K, T | null>.get`, `(T | null)[]` index/find/pop refused; `void | undefined` unchanged, `T | void` E103.
+- FINDING FIXED BY THE REVIEWER (silent wrong meaning, in scope of the claim "generics instantiated with null|undefined"): a type parameter bound to an absent-able type reaches `mapUnion` as a nested option the checker never shows, so E123 did not fire: `idU = <T>(x: T | undefined) => x === undefined; idU<number | null>(null)` extracted as `Option (Option JsNum)` with the argument `null` passed as the OUTER `none` and returned true (JS: false); same for `idU<null>(null)`, `idN<number | undefined>(undefined)` (`T | null`), and `void | null` (`void` is `undefined`; `x === undefined` answered statically false). `absentKinds` in `packages/front/src/types.ts`: a `T | <absent>` union whose payload already admits the OTHER absent kind is refused TSL-E123 (same-kind nests such as `T = number | undefined` under `| undefined` and `void | undefined` stay exact). Tests: `packages/front/test/null-undef.test.ts` (new case fails on the pre-fix `types.ts`, passes now) over new fixture functions `nestU/callNestU/callNestUNull/nestN/callNestN/voidNull/voidNullRet` and controls `nestOk/callNestOk/callNestOkUndef`; spec 008 row/paragraph and the README 1.150 narrative updated. Not reachable, left as is: an optional field `x?: T` with `T = number | null` (generic interfaces/intersections refuse earlier: E122/E108).
+- Open: none.
