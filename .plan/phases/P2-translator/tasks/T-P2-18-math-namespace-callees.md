@@ -3,7 +3,7 @@ id: T-P2-18
 title: "Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: omp-front-18
 claimed_at: 2026-09-29T08:29Z
 size: M
@@ -76,3 +76,11 @@ Evidence (T-P2-11b): `fixtures/golden/tsir/manifest.json` refuses both declarati
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29T11:00Z · omp-front-18 · in-progress → review
+- Did: root cause was in `lowerCall` (`lower/expr.ts`): a registry hit on a STATIC library member (`lib:es/Math#max`, origin without `#prototype.`) lowered the callee object `Math` as a receiver expression, which refused with TSL-E213. Static lib members now have `receiver: null`. User namespaces are untouched (their origin is `local`; `callee-identity.test.ts` still pins the `NsA.f(x)` TSL-E213 refusal). Translator: `LIB_CALL_TABLE` rows for `Math#max/min/floor/abs` onto `TsLean.Math.*`; `max`/`min` receive the argument LIST (`TsLean.Math.max [a, b]`, variadic in JS). `join`/`meet` are now in the SecurityLabel golden and build.
+- Math members with no registry entry / not used by the corpus (`ceil`, `trunc`, `round`, `sign`, `pow`, others) are unchanged: still `extCall` (opaque external), not guessed. Facade models exist for ceil/trunc/round/sign/pow; registering them is a one-line follow-up each.
+- Other TSL-E213 refusals (6 more, total 8): `class-service-port#lookupName`, `payment-port#checkout`, `service-port#activate`, `signature-history#SignatureHistoryNone`, `#signatureHistoryFromSignatures`, `#signatureCount`. Not Math: Effect `Context.Service` classes / service tags (`Directory.findUser`, `yield* Gateway`, `yield* Database`, `SignatureHistory` as a value). They belong to the Effect adapter work (T-P5), left refused.
+- Acceptance: `join`/`meet` absent from `refused` (manifest refused 103 -> 101, functions 68 -> 70); 47/47 `lake build TsLeanCorpus.Apps.<M>`; `lake build TsLeanCorpus` ok; `check-lean-axioms TsLeanCorpus` 50 files, 1040 declarations, clean; `lake build TsLean.Tests` ok (new `lean/TsLean/Tests/MathCallee.lean`: 18 `#guard`s, no-args, NaN anywhere, folded zero, infinities, frac failure); generators `--check` twice byte-identical; `pnpm check` exit 0 (third run; runs 1 and 2 failed only on 5000 ms test timeouts at load 90-130, each passed alone; run 1 also had the sourcemap totals, updated).
+- NOT done here by instruction: the proofs (`join_dominates_left/right`, `mem_dedupStrings`) belong to a proof-port task; the acceptance rows about them and `TsLeanProofs` are not claimed by this branch.
+- Open: `join` is now statable: `join a b = do let m <- Math.max [a.level, b.level]; pure {level := m, compartments := <filterMap over JsSet.values (JsSet.ofValues (map .str (a.compartments ++ b.compartments)))>}`, no external. `join_dominates_left/right` need `LevelGe`/integral levels plus `EverySpec`/`SetHasSpec`; `mem_dedup` becomes a fact about `JsSet.values (ofValues ..)` membership (`has_ofValues_str` exists). `meet` additionally uses the opaque `ext_es_ReadonlyArray_prototype_filter_52a44e9a`.
