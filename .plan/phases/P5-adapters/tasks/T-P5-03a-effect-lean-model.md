@@ -3,7 +3,7 @@ id: T-P5-03a
 title: "`TsLean.Lib.Effect` Lean model and spec lemmas"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: omp-adapters-03a
 claimed_at: 2026-09-29T00:18Z
 size: L
@@ -22,7 +22,7 @@ evidence: []
 
 # T-P5-03a — `TsLean.Lib.Effect` Lean model and spec lemmas
 
-> **Status:** `todo` · **Size:** L · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** L · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-01](T-P5-01-effect-adapter-spec.md), [T-P1-09](../../P1-lean-core/tasks/T-P1-09-spec-facade.md)
 > **Unblocks:** [T-P5-03b](T-P5-03b-effect-translate.md)
 
@@ -78,3 +78,9 @@ The Effect-based pilot theorems need a faithful and provable model (ADR-EL-016).
   6. §4 lists `Effect.fail` as `throwEffect e`, but no combinator introduces defects (`die`), and `Effect.die`/`Effect.orDie` are not surface rows; `die`/`outOfModel` are library-internal constructors for tests and proofs.
   7. `Effect.all` over a tuple (§7) has no combinator row in §4; it lowers to `flatMapM` chains so needs none in the model.
 - Open: none for this task. Next: T-P5-03b can target `TsLean.Lib.Effect` names above.
+
+### 2026-09-29T04:00Z · omp-reviewer · review → done
+- Reviewed against Deliverables/Out of scope/touches: diff limited to `lean/TsLean/Lib/Effect.lean`, `lean/TsLean/Tests/Effect.lean`, the two import lines, the task file. 77 theorems counted; matches the spec's §2/§4 carrier and combinator surface (EffFault fail/die distinct, succeed/fail/sync/map/flatMap/catchTag/orElse/either/option, service, ofJs, die, outOfModel).
+- Re-ran on the rebased branch (main 46bdd7b): `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` → exit 0; `check-lean-axioms.mjs TsLean|TsLeanCorpus|TsLeanProofs` → clean (1061/1036/0 declarations); `#print axioms` on flatMapM_assoc, mapM_mapM, catchFail_throwEffect, run_throwEffect_ne_die, sync_spec, flatMapM_spec → only propext/Quot.sound (fail_ne_die: none); generators `--check` (gen-corpus-lean, gen-tsir-goldens, gen-lean-grids) twice → exit 0; check-registries/check-links/check-ccr, `check-plan` → exit 0; `pnpm check` → exit 0 (4m39s, under machine load ~65: 12 orphaned `yes` processes were saturating all cores).
+- Spec findings 1–7 accepted as genuine ambiguities; the spec was NOT edited. Findings 2 (sync takes `R`) and 3 (catchTag selector) affect translation. Follow-up task created: T-P5-01b (spec clarifications, rev 1.1, needs its own CCR at claim), and added as a dependency of T-P5-03b.
+- Open: none for this task.
