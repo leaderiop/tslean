@@ -3,7 +3,7 @@ id: T-P2-19
 title: "Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-19
 claimed_at: 2026-09-29T00:00:00Z
 size: M
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P2-19 — Proof port E re-run
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate
+> **Status:** `done` · **Size:** M · **Lane:** translate
 > **Depends on:** [T-P2-11e](T-P2-11e-proof-port-e.md) (which found every declaration refused), [T-P0-29](../../P0-front-end/tasks/T-P0-29-recursive-named-types.md)
 
 ## Goal
@@ -50,3 +50,9 @@ Prove the 21 legacy theorems (RolePermissions 7, RulePolicyMutual 8, ChainSafety
 - Acceptance: `lake build TsLeanProofs` -> Build completed successfully; `node scripts/check-lean-axioms.mjs TsLeanProofs` -> "32 source files, 314 declarations, clean" (the 3 new files add no axiom/sorry); `pnpm check` -> exit 0 (log `../pnpm-check-T-P2-19-run1.log`, load average 37-53 during the run, no timeouts).
 - Refused declarations in the three fixtures: none (manifest `refused` has 0 entries for them).
 - Open: none. shared file `proof/TsLeanProofs.lean` untouched (imports already present).
+
+### 2026-09-29 · omp-reviewer · review → done (approved, merged ff-only)
+- Read the STATEMENTS against the emitted Lean (`lean/TsLeanCorpus/Apps/{RolePermissions,RulePolicyMutual,PolicyTrees}.lean`). `Record_RNode` is a plain `structure` with `inherits : List Record_RNode` (nested inductive, no cyclic constructor), so the "inherited results are ok" premise really is unnecessary: `flattenPermissions_total`/`roleNames_total` are proved by strong induction on `sizeOf` (`termination_by sizeOf self`, `mapM_total`, the `partial_fixpoint` unfolding equation), `#print axioms` = `[propext, Classical.choice, Quot.sound]`, no sorry. The report and module docstring state that cyclic TS graphs (`a.inherits = [a]`) are unrepresentable, so the theorems say nothing about them (the legacy claim over ALL TS graphs is false there).
+- Hypotheses: every premise is `JsNum.le/lt/strictEq b f = pure v`; `ChainSafety.hypotheses_satisfiable` proves each satisfiable (both truth values); `nan_breaks_trichotomy` + `two_gte_nan_denies`/`two_lt_nan_denies` cover NaN; no `omega` on `JsNum` remains (the two `omega` calls are on `Nat` sizeOf and on the `Int` payloads inside `le_false_of_lt`). `#print axioms` on key theorems: total theorems, `three_level_witness`, `chain_two_agrees_nested_or`, `evalChain_total_ints` = the three allowed axioms; `nan_breaks_trichotomy`, `hypotheses_satisfiable`, `le_false_of_lt` = `[propext]`.
+- Re-ran: `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` -> success; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 314 declarations, clean; `check-registries`, `check-links`, `check-ccr`, `check-dod-table`, `check-plan` -> 0; `gen-corpus-lean|gen-tsir-goldens|gen-lean-grids --check` twice each -> 0; per-module `lake build TsLeanCorpus.Apps.<M>` -> 47/47; `pnpm check` -> exit 0 (attempt 1, log `../rev-pnpm-check-19-a1.log`, load average 11-15, 3m20s, no timeout).
+- Note for T-P2-22: `pure_inj` / `bind_eq_pure` (and `mapM_eq_pure`/`mapM_total` style helpers) are re-proved inside `RolePermissions.lean` and again in the T-P2-11c files; move them to `TsLean.Spec` (library) and delete the copies.
