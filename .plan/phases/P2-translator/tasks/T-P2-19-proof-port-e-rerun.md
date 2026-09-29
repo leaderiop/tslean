@@ -3,9 +3,9 @@ id: T-P2-19
 title: "Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-19
+claimed_at: 2026-09-29T00:00:00Z
 size: M
 priority: normal
 depends_on: [T-P2-11e, T-P0-29]
