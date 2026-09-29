@@ -3,9 +3,9 @@ id: T-P2-22
 title: "Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-22
+claimed_at: 2026-09-29T14:51Z
 size: M
 priority: normal
 depends_on: [T-P0-29, T-P2-21]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: []
-ccr: null
+ccr: CCR-EL-150
 ---
 
 # T-P2-22 — Re-base proofs on the Array facade
