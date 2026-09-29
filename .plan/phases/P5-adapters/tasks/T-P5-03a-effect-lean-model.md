@@ -3,9 +3,9 @@ id: T-P5-03a
 title: "`TsLean.Lib.Effect` Lean model and spec lemmas"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-adapters-03a
+claimed_at: 2026-09-29T00:18Z
 size: L
 priority: normal
 depends_on: [T-P5-01, T-P1-09]
