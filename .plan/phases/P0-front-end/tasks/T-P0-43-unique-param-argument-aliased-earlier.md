@@ -3,9 +3,9 @@ id: T-P0-43
 title: "R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-own
+claimed_at: 2026-09-29T18:30Z
 size: M
 priority: critical-path
 depends_on: [T-P0-39]
