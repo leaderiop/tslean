@@ -3,9 +3,9 @@ id: T-P0-35
 title: "Strict equality with an optional operand: NaN (number | undefined) and the remaining structural-equality audit"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-34
+claimed_at: 2026-09-29T13:04Z
 size: S
 priority: critical-path
 depends_on: [T-P0-30]

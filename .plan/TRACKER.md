@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 2 |
+| `todo` | 62 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
@@ -86,7 +86,7 @@ Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-32](phases/P0-front-end/tasks/T-P0-32-permission-provenance-visit.md) | permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused) | front | S |  | T-P0-30 | H-11 | `needs-human` | — |
 | [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `claimed` | omp-front-33 |
 | [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `claimed` | omp-front-34 |
-| [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `todo` | — |
+| [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `claimed` | omp-front-34 |
 | [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
