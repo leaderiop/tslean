@@ -13,24 +13,24 @@
         "start": 4667
       },
       "tsirId": "v:apps/field-path-project.ts#grantsWhole"
-    },
-    {
-      "kind": "function",
-      "lean": "TsLeanCorpus.Apps.FieldPathProject.groupByHead",
-      "leanLine": 33,
-      "spanSource": "tsir",
-      "ts": {
-        "column": 21,
-        "end": 4484,
-        "file": "apps/field-path-project.ts",
-        "line": 68,
-        "start": 4028
-      },
-      "tsirId": "v:apps/field-path-project.ts#groupByHead"
     }
   ],
   "module": "apps/field-path-project.ts",
   "refused": [
+    {
+      "codes": [
+        "TSL-E313"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 4485,
+        "file": "apps/field-path-project.ts",
+        "line": 68,
+        "start": 4008
+      },
+      "tsirId": "v:apps/field-path-project.ts#groupByHead"
+    },
     {
       "codes": [
         "TSL-E101"

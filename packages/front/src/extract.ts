@@ -51,6 +51,9 @@ export interface FrontExtractOptions {
   /** Census support: observed once the project is open, before lowering
    * (the census reads checker advisories off it). */
   readonly onLoaded?: (project: LoadedProject) => void
+  /** TEST ONLY (T-P0-47): keep the declarations TSL-E313 refuses, for the
+   * ownership-pass tests. See `ExtractOptions.keepReceiverMutation`. */
+  readonly keepReceiverMutation?: boolean
 }
 
 export async function extractProgram(
@@ -68,6 +71,7 @@ export async function extractProgram(
     // attribution was wrong; hardening.test.ts pins the forwarding.
     onlyModule: options.onlyModule,
     onLoaded: options.onLoaded,
+    keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project) => {
       refineThrowEffects(program)
       const analysis = analyzeThrownTypes(program, registry)

@@ -144,6 +144,19 @@
       }
     },
     {
+      "decl": "v:apps/field-path-project.ts#groupByHead",
+      "codes": [
+        "TSL-E313"
+      ],
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 4008,
+        "end": 4485,
+        "line": 68,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/field-path-project.ts#isPlainObject",
       "codes": [
         "TSL-E101"
@@ -179,6 +192,19 @@
         "start": 6536,
         "end": 6806,
         "line": 129,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:apps/group-by-head.ts#groupByHead",
+      "codes": [
+        "TSL-E313"
+      ],
+      "span": {
+        "file": "apps/group-by-head.ts",
+        "start": 1472,
+        "end": 2251,
+        "line": 27,
         "column": 1
       }
     },
@@ -2325,6 +2351,16 @@
       }
     },
     {
+      "code": "TSL-E313",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 4406,
+        "end": 4430,
+        "line": 77,
+        "column": 33
+      }
+    },
+    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/field-path-project.ts",
@@ -2352,6 +2388,16 @@
         "end": 6564,
         "line": 129,
         "column": 25
+      }
+    },
+    {
+      "code": "TSL-E313",
+      "span": {
+        "file": "apps/group-by-head.ts",
+        "start": 2172,
+        "end": 2196,
+        "line": 40,
+        "column": 33
       }
     },
     {

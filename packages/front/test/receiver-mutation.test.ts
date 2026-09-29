@@ -1,0 +1,308 @@
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { MUTATING_MEMBERS, mutatingMemberOf } from "../src/mutating-members.ts"
+import { findReceiverMutations, isFreshTemporary, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { walkStmts } from "../src/tsir-walk.ts"
+import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
+import { exprPositions, lit, meta, stmtPositions } from "./support/tsir-positions.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const REL = "packages/front/test/fixtures/receiver-mutation/input.ts"
+
+/** T-P0-47 (TSL-E313): a receiver-mutating built-in on anything but a fresh
+ * temporary is refused at lowering. The Lean value semantics has no in-place
+ * update, so `groups.set(k, v)` on a local builder emitted an opaque call whose
+ * result was dropped, and the function could only return the empty map
+ * (`fixtures/apps/group-by-head.ts`, found by the T-P2-11k proof port). */
+describe("T-P0-47 receiver mutation: the fixture", async () => {
+  const { program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot())
+  const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+  const source = readFileSync(resolve(repositoryRoot(), REL), "utf8").split("\n")
+  const lineOf = (name: string) => source.findIndex((l) => l.startsWith(`export const ${name} `)) + 1
+  /** The TSL-E313 message whose span lies inside the declaration `name` (it runs to the next `export`). */
+  const message = (name: string) => {
+    const start = lineOf(name)
+    const next = source.findIndex((l, i) => i + 1 > start && l.startsWith("export "))
+    const end = next < 0 ? source.length + 1 : next
+    return program.diagnostics.find((d) => d.code === "TSL-E313" && d.span.line >= start && d.span.line <= end)?.message ?? ""
+  }
+
+  it("refuses every mutating member on a LOCAL receiver (failing before T-P0-47: all extracted)", () => {
+    for (const name of [
+      "localPush", "localUnshift", "localPop", "localShift", "localSplice", "localSort", "localReverse", "localFill",
+      "localCopyWithin", "localMapSet", "localMapDelete", "localMapClear", "localSetAdd", "localSetDelete", "localSetClear",
+      "localAssign", "localPushLength", "localSortResult",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+      expect(message(name), name).toContain("the local `")
+    }
+  })
+
+  it("refuses the group-by-head shape: a Map builder filled in a loop and returned", () => {
+    expect(status("groupBuilder")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    const text = message("groupBuilder")
+    expect(text).toContain("`Map#set`")
+    expect(text).toContain("the local `groups`")
+    expect(text).toContain("and 1 more")
+  })
+
+  it("refuses every mutating member on a PARAMETER receiver, whatever the result is used for", () => {
+    for (const name of [
+      "paramPush", "paramSort", "paramReverse", "paramSplice", "paramMapSet", "paramMapDelete", "paramSetAdd", "paramAssign", "paramFreeze",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+      expect(message(name), name).toContain("the parameter `")
+    }
+    expect(message("paramAssign")).toContain("first argument")
+    expect(message("paramAssign")).toContain("`ObjectConstructor.assign`")
+  })
+
+  it("refuses receivers reached FROM a parameter, a local, a call or a module constant", () => {
+    for (const name of [
+      "fieldOfParamPush", "fieldOfParamMapSet", "elementOfParamPush", "viaLoopBinding", "viaLambdaParam", "viaLambdaBlock",
+      "viaGetResult", "viaModuleConst", "viaCondition", "viaCastOfLocal",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    }
+    expect(message("fieldOfParamPush")).toContain("the field `items` of the parameter `b`")
+    expect(message("elementOfParamPush")).toContain("an element of the parameter `xss`")
+    expect(message("viaGetResult")).toContain("the result of a call")
+    expect(message("viaModuleConst")).toContain("the module constant `shared`")
+  })
+
+  it("refuses an indirect invocation of a mutating member (`xs.push.call(xs, 1)`: the pushed-to array is an argument, `push` is not in the IR)", () => {
+    for (const name of ["indirectCall", "indirectApply", "indirectBind"]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+      expect(message(name), name).toContain("invokes a function value the IR does not carry")
+    }
+  })
+
+  it("sees the call in every statement and expression position it can stand in", () => {
+    for (const name of ["insideIf", "insideSwitch", "insideWhile", "insideCondition", "asArgument", "asTemplate", "inObjectField", "inArrayItem"]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    }
+  })
+
+  it("refuses a class method and a module constant initialiser too", () => {
+    expect(status("Pusher.push")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    expect(status("pushedLength")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+  })
+
+  it("accepts a FRESH TEMPORARY (negative controls: these must keep extracting)", () => {
+    for (const name of [
+      "tempSpreadSort", "tempSliceSort", "tempSpreadReverse", "tempLiteralPush", "tempSetSpread", "tempSortReverse",
+      "tempFilterSort", "tempMapSort", "tempConcatSort", "tempSplitSort", "tempNewMapSet", "tempNewSetAdd",
+      "tempObjectAssign", "tempSpreadObjectAssign", "tempFrozenLiteral", "tempLiteralInBranch", "sortedTable",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "extracted" })
+    }
+  })
+
+  it("accepts non-mutating members on locals and parameters (negative controls)", () => {
+    for (const name of [
+      "readSlice", "readConcat", "readMap", "readSetHas", "readIncludes", "readToSorted", "readToReversed",
+      "readSpreadUpdate", "readMapNew", "readLocalBuilderByFold", "shared",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "extracted" })
+    }
+  })
+})
+
+describe("T-P0-47 the corpus", async () => {
+  const root = repositoryRoot()
+  const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
+
+  it("refuses both copies of groupByHead with TSL-E313 and nothing else", () => {
+    const refused = outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl).sort()
+    expect(refused).toEqual(["v:apps/field-path-project.ts#groupByHead", "v:apps/group-by-head.ts#groupByHead"])
+    for (const decl of refused) expect(outcomes.find((o) => o.decl === decl)?.status).toBe("refused")
+    const diagnostics = program.diagnostics.filter((d) => d.code === "TSL-E313")
+    expect(diagnostics.length).toBeGreaterThanOrEqual(2)
+    for (const d of diagnostics) expect(d.message).toContain("`Map#set` mutates its receiver, the local `groups`")
+  })
+
+  it("accounts for every receiver-mutating call of every extracted declaration: each is on a fresh temporary", () => {
+    // The census over the emitted IR, unfiltered: a mutating call with its operand kind.
+    const census: string[] = []
+    const inspect = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
+      const visit = (e: TsirExpr): void => {
+        if (e.k !== "extCall" && e.k !== "libCall") return
+        const id = e.k === "extCall" ? e.ext : e.model
+        const member = mutatingMemberOf(id)
+        if (member === undefined) return
+        const operand = member.operand === "receiver" ? e.receiver : e.args[0]
+        census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshTemporary(operand) ? "fresh" : "SHARED"}`)
+      }
+      if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
+      else visit(body as TsirExpr)
+    }
+    for (const module of program.modules) {
+      for (const fn of module.functions) {
+        inspect(fn.id, fn.body)
+        // The same walk the lowering uses must agree that nothing is left.
+        expect(findReceiverMutations(fn.body), fn.id).toEqual([])
+        expect(refuseReceiverMutation(fn.body), fn.id).toBeUndefined()
+      }
+      for (const constant of module.constants) {
+        expect(findReceiverMutations(constant.value), constant.id).toEqual([])
+      }
+    }
+    expect(census.filter((line) => !line.endsWith(" fresh"))).toEqual([])
+    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields.
+    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields x:es/Array#prototype.sort fresh"])
+  })
+})
+
+// --- synthetic TSIR: every table member x operand kind x position -----------------
+
+const idOf = (member: (typeof MUTATING_MEMBERS)[number]): string => {
+  // Iterator owners are matched by pattern, not listed; the table entries are concrete owners.
+  return member.operand === "receiver" ? `x:es/${member.owner}#prototype.${member.member}` : `x:es/${member.owner}#${member.member}`
+}
+
+const varOf = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, ...meta })
+const freshArray: TsirExpr = { k: "array", items: [{ k: "spread", value: varOf("l:src") }], ...meta }
+const call = (id: string, operand: TsirExpr, member: (typeof MUTATING_MEMBERS)[number]): TsirExpr =>
+  member.operand === "receiver"
+    ? { k: "extCall", ext: id as never, receiver: operand, args: [lit(1)], ...meta }
+    : { k: "extCall", ext: id as never, args: [operand, lit(1)], ...meta }
+
+const PARAMS = new Set(["l:p"])
+const SHARED_OPERANDS: ReadonlyArray<readonly [string, TsirExpr, string]> = [
+  ["local", varOf("l:out"), "the local `out`"],
+  ["parameter", varOf("l:p"), "the parameter `p`"],
+  ["field of parameter", { k: "field", obj: varOf("l:p"), name: "items", optionalChain: false, ...meta }, "the field `items` of the parameter `p`"],
+  ["element of local", { k: "index", arr: varOf("l:out"), index: lit(0), ...meta }, "an element of the local `out`"],
+  ["module constant", varOf("v:input.ts#shared"), "the module constant `shared`"],
+  ["user call result", { k: "call", callee: "v:input.ts#f" as never, args: [], ...meta }, "the result of a call"],
+  ["conditional with a shared arm", { k: "cond", test: lit(1), then: freshArray, else: varOf("l:out"), ...meta }, "a value that is not a fresh temporary"],
+  ["cast of a local", { k: "assumeCast", arg: varOf("l:out"), to: { k: "num" }, assumption: "a:1" as never, ...meta }, "the local `out`"],
+]
+const FRESH_OPERANDS: ReadonlyArray<readonly [string, TsirExpr]> = [
+  ["array literal", freshArray],
+  ["object literal", { k: "object", decl: "t:r" as never, fields: [], ...meta }],
+  ["spread update", { k: "spreadUpdate", base: varOf("l:p"), fields: [], ...meta }],
+  ["new Map", { k: "libCall", model: "lib:es/Map#constructor" as never, receiver: null, args: [], ...meta }],
+  ["slice copy", { k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice" as never, receiver: varOf("l:p"), args: [], ...meta }],
+  ["map result", { k: "libCall", model: "lib:es/ReadonlyArray#prototype.map" as never, receiver: varOf("l:p"), args: [], ...meta }],
+  ["cast of a literal", { k: "assumeCast", arg: freshArray, to: { k: "num" }, assumption: "a:1" as never, ...meta }],
+  ["conditional of literals", { k: "cond", test: lit(1), then: freshArray, else: freshArray, ...meta }],
+]
+
+describe("T-P0-47 the check over TSIR: every table member x operand kind", () => {
+  it("refuses each mutating member on each shared operand, naming the operand", () => {
+    for (const member of MUTATING_MEMBERS) {
+      for (const [kind, operand, what] of SHARED_OPERANDS) {
+        const found = findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS)
+        expect(found, `${member.owner}.${member.member} on ${kind}`).toHaveLength(1)
+        expect(found[0]?.what).toBe(what)
+        const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS)
+        expect(diagnostic?.code).toBe("TSL-E313")
+        expect(diagnostic?.category).toBe("error")
+      }
+    }
+  })
+
+  it("refuses the libCall form of a mutating model as well", () => {
+    const expr: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.push" as never, receiver: varOf("l:out"), args: [lit(1)], ...meta }
+    expect(findReceiverMutations([{ k: "expr", expr }])).toHaveLength(1)
+  })
+
+  it("refuses an instance member whose receiver the lowering did not keep", () => {
+    const expr: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.push" as never, args: [lit(1)], ...meta }
+    const found = findReceiverMutations([{ k: "expr", expr }])
+    expect(found).toHaveLength(1)
+    expect(found[0]?.what).toBe("a receiver the lowering did not keep")
+  })
+
+  it("refuses an indirect invocation whatever it is called on: the invoked function is not in the IR", () => {
+    // The real lowering keeps NO receiver for `xs.push.call(xs, 1)`: the pushed-to array is an argument.
+    for (const id of ["x:es/CallableFunction#call", "x:es/CallableFunction#apply", "x:es/CallableFunction#bind", "x:es/NewableFunction#call", "x:es/Function#prototype.call", "x:es/Reflect#apply"]) {
+      const expr: TsirExpr = { k: "extCall", ext: id as never, args: [varOf("l:xs"), lit(1)], ...meta }
+      const found = findReceiverMutations([{ k: "expr", expr }])
+      expect(found, id).toHaveLength(1)
+      expect(refuseReceiverMutation([{ k: "expr", expr }])?.message, id).toContain("invokes a function value the IR does not carry")
+      const onFresh: TsirExpr = { k: "extCall", ext: id as never, receiver: freshArray, args: [freshArray, lit(1)], ...meta }
+      expect(findReceiverMutations([{ k: "expr", expr: onFresh }]), `${id} on a fresh operand`).toHaveLength(1)
+    }
+  })
+
+  it("accepts each mutating member on each fresh temporary", () => {
+    for (const member of MUTATING_MEMBERS.filter((m) => m.indirect !== true)) {
+      for (const [kind, operand] of FRESH_OPERANDS) {
+        expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on ${kind}`).toEqual([])
+      }
+    }
+  })
+
+  it("keeps a fresh receiver fresh through the mutators that return it, and no further", () => {
+    const sort = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: operand, args: [], ...meta })
+    const reverse = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.reverse" as never, receiver: operand, args: [], ...meta })
+    const pop = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.pop" as never, receiver: operand, args: [], ...meta })
+    expect(findReceiverMutations(reverse(sort(freshArray)))).toEqual([])
+    // Both calls mutate the shared local: sort's receiver, and reverse's (the local itself, returned by sort).
+    expect(findReceiverMutations(reverse(sort(varOf("l:out"))))).toHaveLength(2)
+    // `pop` returns an ELEMENT, not the array: reversing what it returned is not on a fresh array.
+    expect(findReceiverMutations(reverse(pop(freshArray)))).toHaveLength(1)
+  })
+
+  it("does not flag reads of a local or parameter, or a package external", () => {
+    for (const id of ["x:es/ReadonlyArray#prototype.slice", "x:es/Map#prototype.get", "x:es/ReadonlySet#prototype.has", "x:es/ObjectConstructor#keys", "x:effect/Ref#set", "lib:es/Math#max"]) {
+      const expr: TsirExpr = { k: "extCall", ext: id as never, receiver: varOf("l:out"), args: [varOf("l:p")], ...meta }
+      expect(findReceiverMutations([{ k: "expr", expr }]), id).toEqual([])
+    }
+  })
+
+  it("finds the call in every statement and expression child position of the total walker", () => {
+    const shared = call("x:es/Array#prototype.push", varOf("l:out"), MUTATING_MEMBERS.find((m) => m.member === "push")!)
+    for (const [name, place] of stmtPositions) {
+      expect(findReceiverMutations([place(shared)]), `statement position ${name}`).toHaveLength(1)
+    }
+    for (const [name, wrap] of exprPositions) {
+      expect(findReceiverMutations([{ k: "expr", expr: wrap(shared) }]), `expression position ${name}`).toHaveLength(1)
+    }
+  })
+
+  it("reports the first offending call's span and counts the others", () => {
+    const a: TsirExpr = { ...call("x:es/Array#prototype.push", varOf("l:out"), MUTATING_MEMBERS.find((m) => m.member === "push")!), span: { file: "input.ts", start: 1, end: 2, line: 3, column: 4 } }
+    const b: TsirExpr = { ...call("x:es/Map#prototype.set", varOf("l:m"), MUTATING_MEMBERS.find((m) => m.member === "set" && m.owner === "Map")!), span: { file: "input.ts", start: 5, end: 6, line: 7, column: 8 } }
+    const diagnostic = refuseReceiverMutation([{ k: "expr", expr: a }, { k: "expr", expr: b }])
+    expect(diagnostic?.span.line).toBe(3)
+    expect(diagnostic?.message).toContain("and 1 more")
+  })
+})
+
+describe("T-P0-47 the test-only opt-out", () => {
+  it("keeps the declarations the lowering refuses, for the ownership-pass tests only", async () => {
+    const kept = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true })
+    const status = (name: string) => kept.outcomes.find((o) => o.decl === `v:${REL}#${name}`)?.status
+    expect(status("localPush")).toBe("extracted")
+    expect(status("groupBuilder")).toBe("extracted")
+    expect(status("pushedLength")).toBe("extracted")
+    // and it is the only difference: the default is to refuse
+    const refused = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot() })
+    expect(refused.outcomes.find((o) => o.decl === `v:${REL}#localPush`)?.status).toBe("refused")
+  })
+
+  it("is set by no production source: not the CLI, not a generator, not a script", () => {
+    const root = repositoryRoot()
+    const users: string[] = []
+    const scan = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        if (name === "node_modules" || name === ".lake" || name === ".git" || name === "test" || name === "tests") continue
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) scan(path)
+        else if (/\.(?:ts|mts|mjs|js)$/.test(name) && readFileSync(path, "utf8").includes("keepReceiverMutation")) users.push(path.slice(root.length + 1))
+      }
+    }
+    for (const dir of ["packages", "scripts"]) scan(join(root, dir))
+    // The plumbing (option, context field, wrapper) and nothing else.
+    expect(users.sort()).toEqual(["packages/front/src/extract.ts", "packages/front/src/lower/context.ts", "packages/front/src/lower/module.ts"])
+  })
+})

@@ -43,6 +43,8 @@ export interface LowerContext {
    * declaration, the instance each call site resolves to, and the names of
    * instance-backed generics. Absent when the module has no generics. */
   readonly mono?: MonoPlan | undefined
+  /** TEST ONLY (T-P0-47): do not refuse receiver-mutating calls (TSL-E313). */
+  readonly keepReceiverMutation?: boolean | undefined
 }
 
 /** The id of a module-level value declaration: `v:<repo-relative file>#<name>`. */
@@ -107,6 +109,7 @@ export function makeLowerContext(inputs: {
   registry: LibraryRegistry
   types: TypeMapContext
   mono?: MonoPlan
+  keepReceiverMutation?: boolean
 }): LowerContext {
   return {
     checker: inputs.checker,
@@ -123,6 +126,7 @@ export function makeLowerContext(inputs: {
     assumeCounter: { n: 0 },
     genDepth: { value: 0 },
     mono: inputs.mono,
+    keepReceiverMutation: inputs.keepReceiverMutation === true,
   }
 }
 

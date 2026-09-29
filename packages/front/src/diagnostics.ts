@@ -197,6 +197,14 @@ export const CODES = {
     title: "`===`/`!==` on a non-primitive-typed operand",
     hint: "Compare a primitive key (an id field), or restructure the check.",
   },
+  // T-P0-47 (CCR-EL-151): a receiver-mutating built-in on anything but a fresh
+  // temporary. The value semantics cannot carry the update (backward functions,
+  // T-P3-05/T-P3-08), so the declaration is refused instead of losing it.
+  "TSL-E313": {
+    block: "ownership",
+    title: "A built-in that mutates its receiver is called on a value that is not a fresh temporary",
+    hint: "Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator); an in-place update is only carried once backward functions land (T-P3-05).",
+  },
   "TSL-E302": {
     block: "ownership",
     title: "A closure mutates a captured local, or the capture is observed through another path",

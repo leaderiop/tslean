@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-29): CCR-EL-151 — T-P0-47 adds §4a (receiver-mutating built-ins) and the `TSL-E313` row. `Map#set`, `Array#push`, `sort`, `Object.assign(target, …)` and the rest of the ECMA-262 table change the value they are called on; the value semantics of the emitted Lean has no such update, so the mutation vanished (`fixtures/apps/group-by-head.ts` extracted to a function that could only return the empty map). Until backward functions carry the update (T-P3-05, T-P3-08), the lowering refuses the enclosing declaration unless the mutated operand is a fresh temporary. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-147 — T-P0-34: §9 R-Capture states which half is enforced where. The write half (a closure assigning a capture, or writing through one) and the read half (an enclosing-function assignment the closure would observe differently, `lateCapturedWrite`) are both enforced at the lowering (`lowerLambda`) as `TSL-E302`; the read half refuses an assignment textually after the closure or in a loop that also creates it, exempting a callback consumed in place. T-P3-08 must not duplicate either check. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 wires two rules into the lowering ahead of T-P3-08: R-Identity for `===`/`!==` (`TSL-E303`, `packages/front/src/lower/expr.ts` through `checkIdentityEquality`) and the write half of R-Capture for block-bodied lambdas (`TSL-E302`). The `Map`/`Set` key and `includes`/`indexOf` halves (`TSL-E304`) stay with T-P3-08; the array `includes`/`indexOf` rows model number elements only, so an object-typed membership test is the opaque external until then. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-132 — T-P3-01 establishes the Tier-1 rule set: the place/allocation/escape model over TSIR, the uniqueness obligation for mutating parameters, the identity rule on primitives only, exactness for reflective operations, the live-iteration rule, the throw-path rule, the callback/capture and external-contract rules, the realm assumptions, and the `TSL-E300`–`TSL-E312` diagnostic block registered in EL-COMP-008 (revision 1.6). |
@@ -126,6 +127,45 @@ unknown-owner argument somewhere is refused — not downgraded per site.
 > ```ts
 > function touch(c: Config) { c.timeout = 5 }
 > const config: Config = load(); const alias = config; touch(config); alias.timeout // 5 in JS, stale in a rebind-only model
+> ```
+
+## 4a. Receiver-mutating built-ins
+
+**R-ReceiverMutation.** Precondition: a call to a built-in that writes its receiver
+(`push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`, `copyWithin`;
+`Map`/`Set`/`WeakMap`/`WeakSet` `set`, `add`, `delete`, `clear`, `getOrInsert*`; typed
+array, `Date`, `DataView`, `ArrayBuffer` writers; iterator advance; and the statics
+`Object.assign`/`defineProperty`/`freeze`/… and `Reflect`/`Atomics` writers, whose
+mutated operand is the FIRST argument) is admitted only when the mutated operand is a
+**fresh temporary**: an expression that allocates the value the call mutates, so no
+name, parameter, field or other expression can observe the update. The table is
+`packages/front/src/mutating-members.ts`, checked member by member against the TypeScript
+lib declarations. Every other operand (a local, a parameter, a field or element reached
+through either, a module constant, the result of a call, a conditional with a shared arm)
+is refused: `TSL-E313`.
+
+The fresh temporaries are an array literal (spread included), an object literal or
+spread, `new Map()`/`new Set()`, the result of a built-in that allocates its result
+(`slice`, `map`, `filter`, `concat`, `flat`, `split`, `Object.keys`, `Array.from`, the
+`to*` copies, …), a cast of one, and a chain of mutators that return their operand over
+one (`[...xs].sort().reverse()`). A local that holds a fresh value is not tracked: it is a
+local receiver.
+
+*Why a refusal and not R-Escape/R-UniqueParam.* Those rules describe when an update may be
+carried by a backward function. The translator does not thread the update today
+(T-P3-05, T-P3-08), so accepting the local builder that §3 admits would drop the
+mutation in the emitted Lean: a `let` cannot be rebound, and the call lowers to an opaque
+external whose result is discarded. The refusal is the sound minimum until the emission
+exists; when it does, `TSL-E313` narrows to the shapes §2–§4 still refuse.
+
+> Counterexample (the builder that vanished): JS returns `Map {a => [[x],[z]], b => [[y]]}`;
+> the emitted Lean returned the empty map.
+>
+> ```ts
+> const groups = new Map<string, string[][]>()
+> for (const tail of tails) { const h = tail[0]; if (h === undefined) continue
+>   const e = groups.get(h); if (e === undefined) groups.set(h, [tail.slice(1)]); else e.push(tail.slice(1)) }
+> return groups
 > ```
 
 ## 5. The identity rule
@@ -286,10 +326,10 @@ method body that mutates through `this` is translated only when every call site 
 uniquely-owned receiver, refused with `TSL-E311` otherwise (the v0 module shape admits
 records with methods only, so this rule guards the record-method form).
 
-## 11. Diagnostics `TSL-E300`–`TSL-E312`
+## 11. Diagnostics `TSL-E300`–`TSL-E313`
 
 The block is registered in [EL-COMP-008 §Ownership](008-tsl-diagnostics.md) with one row
-per code; `TSL-E313`–`TSL-E399` are reserved and MUST NOT be emitted. Summary of the
+per code; `TSL-E314`–`TSL-E399` are reserved and MUST NOT be emitted. Summary of the
 allocation, all in the `ownership` block:
 
 | Code | Rule | Fires when |
@@ -307,6 +347,7 @@ allocation, all in the `ownership` block:
 | `TSL-E310` | realm | a data type requires an accessor or `valueOf` observable by the model |
 | `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |
 | `TSL-E312` | §2 | mutation of a place rooted at a borrowed local |
+| `TSL-E313` | §4a | a receiver-mutating built-in on anything but a fresh temporary |
 
 ## 12. Refusal posture
 

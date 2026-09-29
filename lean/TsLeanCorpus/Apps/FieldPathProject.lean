@@ -30,32 +30,8 @@ def grantsWhole {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsR
             pure (cond_6 == (TsLean.JsString.ofUtf16 "**"))) tails
         pure someM_7
     return or_8
-def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
-  do
-    let groups := TsLean.JsMap.empty
-    for tail in tails do
-      let idx_9 ← TsLean.Array.atIndex tail (TsLean.JsNum.int 0)
-      let head := idx_9
-      if (head).isNone then
-        continue
-      let es_ReadonlyArray_prototype_slice_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_slice_fe09fd66 tail (TsLean.JsNum.int 1)
-      let rest := es_ReadonlyArray_prototype_slice_10
-      let head_some_11 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let es_Map_prototype_get_12 ← TsLeanCorpus.External.ext_es_Map_prototype_get_f5d10786 groups head_some_11
-      let existing := es_Map_prototype_get_12
-      if (existing).isNone then
-        let head_some_13 ← head.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        let es_Map_prototype_set_14 ← TsLeanCorpus.External.ext_es_Map_prototype_set_4366b6c9 groups head_some_13 (TsLean.List.ofArray [rest])
-      else
-        let existing_some_15 ← existing.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        let es_Array_prototype_push_16 ← TsLeanCorpus.External.ext_es_Array_prototype_push_2f5c53a3 existing_some_15 rest
-    return groups
 end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject
 -- extern signatures for apps/field-path-project.ts (T-P2-07 regeneration)
--- extern x:es/ReadonlyArray#prototype.slice
--- extern x:es/Map#prototype.get
--- extern x:es/Map#prototype.set
--- extern x:es/Array#prototype.push
 end TsLeanCorpus.Apps.FieldPathProject

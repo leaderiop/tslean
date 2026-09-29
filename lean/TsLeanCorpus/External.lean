@@ -15,17 +15,8 @@ Types local to a module are generalised to the variables `α0 α1 …`.
 
 namespace TsLeanCorpus.External
 
-/-- `x:es/Array#prototype.push` -/
-opaque ext_es_Array_prototype_push_2f5c53a3 {ε : Type} (p0 : (List (List TsLean.JsString))) (p1 : (List TsLean.JsString)) : TsLean.JsResult ε TsLean.JsNum
-
 /-- `x:es/Array#prototype.sort` -/
 opaque ext_es_Array_prototype_sort_c2bfd8c6 {ε : Type} (p0 : (List TsLean.JsString)) : TsLean.JsResult ε (List TsLean.JsString)
-
-/-- `x:es/Map#prototype.get` -/
-opaque ext_es_Map_prototype_get_f5d10786 {ε : Type} (p0 : (TsLean.JsMap (List (List TsLean.JsString)))) (p1 : TsLean.JsString) : TsLean.JsResult ε (Option (List (List TsLean.JsString)))
-
-/-- `x:es/Map#prototype.set` -/
-opaque ext_es_Map_prototype_set_4366b6c9 {ε : Type} (p0 : (TsLean.JsMap (List (List TsLean.JsString)))) (p1 : TsLean.JsString) (p2 : (List (List TsLean.JsString))) : TsLean.JsResult ε (TsLean.JsMap (List (List TsLean.JsString)))
 
 /-- `x:es/NumberConstructor#isFinite` -/
 opaque ext_es_NumberConstructor_isFinite_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
@@ -41,8 +32,5 @@ opaque ext_es_ReadonlyArray_prototype_every_6b4deab0 {ε : Type} (p0 : (List TsL
 
 /-- `x:es/ReadonlyArray#prototype.slice` -/
 opaque ext_es_ReadonlyArray_prototype_slice_06b01382 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : TsLean.JsNum) (p2 : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsString)
-
-/-- `x:es/ReadonlyArray#prototype.slice` -/
-opaque ext_es_ReadonlyArray_prototype_slice_fe09fd66 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsString)
 
 end TsLeanCorpus.External

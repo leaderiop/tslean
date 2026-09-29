@@ -28,6 +28,7 @@ import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
+import { refuseReceiverMutation } from "./receiver-mutation.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -91,6 +92,13 @@ export interface ExtractOptions {
    * lowering — the census reads checker-level semantic diagnostics
    * (advisory Effect LSP codes, EV-20) from it. */
   readonly onLoaded?: ((project: LoadedProject) => void) | undefined
+  /** TEST ONLY (T-P0-47). Keep the declarations TSL-E313 refuses. Their Lean
+   * would drop the mutation (see `receiver-mutation.ts`), so nothing that emits
+   * or reports on the program may set this: it exists so the ownership passes
+   * (`ownership/*`, unwired until T-P3-08) can still be tested on real lowered
+   * IR that mutates a receiver. `receiver-mutation.test.ts` pins that no
+   * production source sets it. */
+  readonly keepReceiverMutation?: boolean | undefined
 }
 
 export async function extractProgram(
@@ -102,7 +110,7 @@ export async function extractProgram(
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
   return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
     options?.onLoaded?.(project)
-    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule)
+    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true)
     options?.annotate?.(result.program, project)
     return { program: withContentHash(result.program), outcomes: result.outcomes }
   })
@@ -126,6 +134,7 @@ export function buildProgram(
   tsconfigPath: string,
   repoRoot: string,
   onlyModule?: string | undefined,
+  keepReceiverMutation = false,
 ): ExtractResult {
   const sourceFiles = project.sourceFiles.filter(
     (file) =>
@@ -205,6 +214,7 @@ export function buildProgram(
       registry,
       types: typeContext(project, file, repoRoot),
       mono,
+      keepReceiverMutation,
     })
     // Two-phase named types (T-P0-29): every named declaration of the module
     // is registered (ids, then bodies) BEFORE any signature maps, so a
@@ -664,6 +674,13 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const statements = lowerFunctionBody(ctx, view.body)
   if (isDiagnostic(statements)) return statements
+  // A receiver-mutating built-in on a non-temporary vanishes from the value
+  // semantics (T-P0-47): refuse before the body is emitted as a different program.
+  const mutation = ctx.keepReceiverMutation ? undefined : refuseReceiverMutation(statements, new Set<string>(paramIds))
+  if (mutation !== undefined) {
+    ctx.diagnostics.push(mutation)
+    return mutation
+  }
   const loweredResult = view.type === undefined ? typeAt(ctx, node) : typeAt(ctx, view.type)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
@@ -804,6 +821,13 @@ function lowerModuleConst(
     if (embedded !== undefined) {
       ctx.diagnostics.push(embedded)
       outcomes.push({ decl: id, status: "refused", codes: [embedded.code as DiagnosticCode] })
+      continue
+    }
+    // A constant's initialiser is a body too (T-P0-47): `const n = shared.push(1)`.
+    const mutation = ctx.keepReceiverMutation ? undefined : refuseReceiverMutation(lowered)
+    if (mutation !== undefined) {
+      ctx.diagnostics.push(mutation)
+      outcomes.push({ decl: id, status: "refused", codes: [mutation.code as DiagnosticCode] })
       continue
     }
     const constType = typeAt(ctx, nameNode)

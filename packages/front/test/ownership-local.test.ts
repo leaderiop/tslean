@@ -10,8 +10,12 @@ function repositoryRoot(): string {
 
 const OWNERSHIP_TSCONFIG = "packages/front/test/fixtures/ownership-local/tsconfig.json"
 
+/** The fixture is lowered with `keepReceiverMutation`: these tests analyse the IR the
+ * ownership passes will see once T-P3-08 wires them, and that IR contains the
+ * receiver-mutating calls (`out.push(x)`, `m.set(k, v)`) the lowering refuses
+ * for emission since T-P0-47 (TSL-E313). The assertions are unchanged. */
 async function extractOwnershipFixture() {
-  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot() })
+  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true })
 }
 
 async function analyzed() {
