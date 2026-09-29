@@ -3,7 +3,7 @@ id: T-P2-27
 title: "Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-front-32
 claimed_at: 2026-09-30T00:45:00Z
 size: M
