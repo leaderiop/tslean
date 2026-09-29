@@ -178,12 +178,18 @@ function placeRootAndDepth(place: Place): { readonly root: LocalId; readonly dep
  * caller each argument can reach. */
 export interface MutationEdge {
   readonly callee: DeclId
+  /** The call expression itself (a mutation site when the callee mutates). */
+  readonly site: TsirExpr
   readonly argParams: ReadonlyArray<ReadonlySet<LocalId>>
 }
 
 export interface ParamMutationFacts {
   /** Parameters the body mutates itself, in declaration order. */
   readonly direct: readonly LocalId[]
+  /** Every statement (an assignment) and expression (a mutating-table call)
+   * that mutates parameters itself, with the parameters it can reach: the
+   * mutation SITES the throw-path rule orders throws against (spec 007 §8). */
+  readonly sites: ReadonlyMap<TsirStmt | TsirExpr, ReadonlySet<LocalId>>
   readonly edges: readonly MutationEdge[]
 }
 
@@ -288,8 +294,12 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
   } while (changed)
 
   const direct = new Set<LocalId>()
-  const mark = (values: ReadonlySet<LocalId>): void => {
-    for (const value of values) if (params.has(value)) direct.add(value)
+  const sites = new Map<TsirStmt | TsirExpr, ReadonlySet<LocalId>>()
+  const mark = (site: TsirStmt | TsirExpr, values: ReadonlySet<LocalId>): void => {
+    const reached = new Set([...values].filter((value) => params.has(value)))
+    if (reached.size === 0) return
+    for (const value of reached) direct.add(value)
+    sites.set(site, reached)
   }
   const edges: MutationEdge[] = []
   walkStmts(statements, {
@@ -298,19 +308,19 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
       const { root, depth } = placeRootAndDepth(statement.target)
       if (depth === 0) return
       // A slot of the root's own storage; deeper, possibly a value it holds.
-      mark(depth === 1 ? isParams(root) : reachParams(root))
+      mark(statement, depth === 1 ? isParams(root) : reachParams(root))
     },
     expr: (expr) => {
       const call = mutatingCallOf(expr)
       if (call !== undefined && call.member.indirect !== true && call.operand !== null && !isFreshTemporary(call.operand)) {
-        mark(resolve(valueFlow(call.operand)).is)
+        mark(expr, resolve(valueFlow(call.operand)).is)
       }
       if (expr.k === "call" && String(expr.callee).startsWith("v:")) {
-        edges.push({ callee: expr.callee as DeclId, argParams: expr.args.map((arg) => new Set([...reachOf(valueFlow(arg))].filter((p) => params.has(p)))) })
+        edges.push({ callee: expr.callee as DeclId, site: expr, argParams: expr.args.map((arg) => new Set([...reachOf(valueFlow(arg))].filter((p) => params.has(p)))) })
       }
     },
   })
-  return { direct: paramIds.filter((id) => direct.has(id)), edges }
+  return { direct: paramIds.filter((id) => direct.has(id)), sites, edges }
 }
 
 /** Resolve mutation through callees (T-P0-40): a function mutates a parameter

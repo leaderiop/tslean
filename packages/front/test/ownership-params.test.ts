@@ -433,3 +433,70 @@ describe("throw-path rule across loop back-edges (T-P0-39)", () => {
     expect(codesOf("loopNoThrow")).toEqual([])
   })
 })
+
+/** T-P0-40: every way `mutatesParams` can mark a parameter is a mutation SITE
+ * of the throw-path rule (spec 007 §8); before, only an assignment rooted at
+ * the parameter was, so `b.items.push(1); boom()` and `inner(b); boom()` were
+ * accepted with the partial mutation dropped on the throw path. */
+describe("throw-path rule over every mutation site (T-P0-40)", () => {
+  const at = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
+  const num = { k: "num" } as const
+  const ref = { k: "ref", decl: "t:input.ts#Rec" } as const
+  const lit = (value: number, start: number): TsirExpr => ({ k: "lit", value, type: num, span: at(start) })
+  const boomCall = (start: number): TsirExpr => ({ k: "call", callee: "v:input.ts#boom" as never, args: [], type: num, span: at(start) })
+  const pVar = (start: number): TsirExpr => ({ k: "var", ref: "l:mut_p" as never, type: ref, span: at(start) })
+  const pushOnP = (start: number): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: { k: "field", obj: pVar(start), name: "items", optionalChain: false, type: ref, span: at(start) }, args: [lit(1, start + 1)], type: num, span: at(start) })
+  const callTo = (callee: string, start: number): TsirExpr => ({ k: "call", callee: `v:input.ts#${callee}` as never, args: [pVar(start + 1)], type: num, span: at(start) })
+  const owned = new Map<DeclId, string[]>([["v:input.ts#mut" as DeclId, ["p"]]])
+  const program = (body: readonly TsirStmt[]) =>
+    syntheticProgram([
+      { name: "boom", exported: false, throws: true, body: [{ k: "throw", value: lit(1, 1) }] },
+      { name: "inner", exported: false, params: [{ name: "q" }], mutated: ["q"], body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:inner_q" as never }, name: "f" }, value: lit(1, 2) }] },
+      { name: "reader", exported: false, params: [{ name: "q" }], body: [{ k: "return", value: { k: "field", obj: { k: "var", ref: "l:reader_q" as never, type: ref, span: at(3) }, name: "f", optionalChain: false, type: num, span: at(3) } }] },
+      { name: "mut", exported: true, params: [{ name: "p" }], mutated: ["p"], body },
+    ])
+  const codes = (body: readonly TsirStmt[]): readonly string[] =>
+    analyzeParamOwnership(program(body), { ownsParamNames: owned }).violations.filter((v) => v.decl === "v:input.ts#mut").map((v) => v.code)
+  const expr = (e: TsirExpr): TsirStmt => ({ k: "expr", expr: e })
+  const whileLoop = (body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "while", init: [], cond: lit(1, 0), update: [], body, label: null })
+
+  it("a mutating-table call on the parameter, then a throw: TSL-E307; the throw first: accepted", () => {
+    expect(codes([expr(pushOnP(20)), expr(boomCall(50))])).toEqual(["TSL-E307"])
+    expect(codes([expr(boomCall(5)), expr(pushOnP(20))])).toEqual([])
+  })
+
+  it("a call to a callee that mutates the parameter, then a throw: TSL-E307; the throw first: accepted", () => {
+    expect(codes([expr(callTo("inner", 20)), expr(boomCall(50))])).toEqual(["TSL-E307"])
+    expect(codes([expr(boomCall(5)), expr(callTo("inner", 20))])).toEqual([])
+  })
+
+  it("a write through a local alias of the parameter, then a throw: TSL-E307", () => {
+    const alias: TsirStmt = { k: "let", id: "l:mut_c" as never, name: "c", type: ref, mutable: false, init: pVar(10) }
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_c" as never }, name: "f" }, value: lit(1, 20) }
+    expect(codes([alias, write, expr(boomCall(50))])).toEqual(["TSL-E307"])
+    expect(codes([expr(boomCall(5)), alias, write])).toEqual([])
+  })
+
+  it("the loop back-edge: a throw before a mutating call or callee in the same loop body is TSL-E307", () => {
+    expect(codes([whileLoop([expr(boomCall(5)), expr(pushOnP(20))])])).toEqual(["TSL-E307"])
+    expect(codes([whileLoop([expr(boomCall(5)), expr(callTo("inner", 20))])])).toEqual(["TSL-E307"])
+  })
+
+  it("control: a read-only callee after the first mutation site is no mutation, a throw before it stays accepted", () => {
+    const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: lit(1, 20) }
+    expect(codes([expr(boomCall(5)), store, expr(callTo("reader", 30))])).toEqual([])
+    expect(codes([whileLoop([expr(boomCall(5)), expr(callTo("reader", 20))]), store])).toEqual([])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in statement position %s is a mutation site", (_name, mk) => {
+    expect(codes([mk(pushOnP(20)), expr(boomCall(50))])).toEqual(["TSL-E307"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in expression position %s is a mutation site", (_name, mk) => {
+    expect(codes([expr(mk(pushOnP(20))), expr(boomCall(50))])).toEqual(["TSL-E307"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating callee call in expression position %s is a mutation site", (_name, mk) => {
+    expect(codes([expr(mk(callTo("inner", 20))), expr(boomCall(50))])).toEqual(["TSL-E307"])
+  })
+})

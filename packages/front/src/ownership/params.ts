@@ -1,4 +1,5 @@
 import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { paramMutationFacts } from "../effects.ts"
 import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
@@ -19,7 +20,10 @@ import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../ts
  * the backward `JsResult` would drop the updated state (review T5c). A
  * `throw` statement, or a call to a same-module function that throws,
  * positioned after the first mutation (span order), refuses the function
- * with TSL-E307. A loop adds a back-edge: every statement of the loop's
+ * with TSL-E307. A mutation is any site `mutatesParams` is built from
+ * (T-P0-40): an assignment rooted at the parameter or at a local alias of
+ * it, a call of the mutating-member table, a call to a function that mutates
+ * the parameter it is handed. A loop adds a back-edge: every statement of the loop's
  * repeated region (condition, update, body) runs again after the mutations of
  * the previous iteration, so a throwing statement/call ANYWHERE in that region
  * is "after" a mutation in it whatever the source order (T-P0-39). The rule is
@@ -153,6 +157,38 @@ function mutatedRoot(target: unknown, mutatedParams: ReadonlySet<LocalId>): bool
   return false
 }
 
+/** Every node of `fn`'s body that mutates one of `mutatedParams` (T-P0-40): an
+ * assignment rooted at the parameter, and every site `paramMutationFacts`
+ * finds — an assignment through a local alias, a call of the mutating-member
+ * table (`b.items.push(x)`), and a call to a same-program function that mutates
+ * the parameter it is handed (`inner(b)`, from the callee's refined
+ * `mutatesParams`). `mutatesParams` is built from exactly these sites, so a
+ * parameter the summary marks is never mutated at a position this rule
+ * cannot see. */
+function mutationSites(
+  fn: TsirFunction,
+  mutatedParams: ReadonlySet<LocalId>,
+  byId: ReadonlyMap<DeclId, TsirFunction>,
+): ReadonlySet<object> {
+  const sites = new Set<object>()
+  const reaches = (params: ReadonlySet<LocalId>): boolean => [...params].some((p) => mutatedParams.has(p))
+  const facts = paramMutationFacts(fn.body, fn.params.map((p) => p.id))
+  for (const [site, params] of facts.sites) if (reaches(params)) sites.add(site)
+  for (const edge of facts.edges) {
+    const callee = byId.get(edge.callee)
+    if (callee === undefined) continue
+    callee.params.forEach((param, index) => {
+      if (callee.effects.mutatesParams.includes(param.id) && reaches(edge.argParams[index] ?? new Set())) sites.add(edge.site)
+    })
+  }
+  walkStmts(fn.body, {
+    stmt: (statement) => {
+      if (statement.k === "assign" && mutatedRoot(statement.target, mutatedParams)) sites.add(statement)
+    },
+  })
+  return sites
+}
+
 /** A call to a same-program function that throws (by declaration id: a name
  * is not unique across modules, and a monomorphized instance carries its own
  * id). */
@@ -165,7 +201,7 @@ const isThrowingCall = (expr: TsirExpr, throwingCallees: ReadonlySet<string>): b
  * iteration runs the throw after the previous iteration's mutation. */
 function loopThrowsAfterMutation(
   loop: TsirStmt,
-  mutatedParams: ReadonlySet<LocalId>,
+  sites: ReadonlySet<object>,
   throwingCallees: ReadonlySet<string>,
 ): boolean {
   if (loop.k !== "loop" && loop.k !== "forOf") return false
@@ -175,10 +211,11 @@ function loopThrowsAfterMutation(
   let throws = false
   const visitor = {
     stmt: (statement: TsirStmt): void => {
-      if (statement.k === "assign" && mutatedRoot(statement.target, mutatedParams)) mutates = true
+      if (sites.has(statement)) mutates = true
       if (statement.k === "throw") throws = true
     },
     expr: (expr: TsirExpr): void => {
+      if (sites.has(expr)) mutates = true
       if (isThrowingCall(expr, throwingCallees)) throws = true
     },
   }
@@ -198,7 +235,7 @@ function loopThrowsAfterMutation(
  * operands (`p.x = f()` evaluates `f()` before the store). */
 function throwAfterMutation(
   fn: TsirFunction,
-  mutatedParams: ReadonlySet<LocalId>,
+  sites: ReadonlySet<object>,
   throwingCallees: ReadonlySet<string>,
 ): { readonly firstMutation: number | null; readonly throwsLater: boolean } {
   let firstMutation: number | null = null
@@ -213,15 +250,17 @@ function throwAfterMutation(
 
   const visitExpr = (expr: TsirExpr): void => {
     visitParts(exprParts(expr))
-    if (firstMutation === null) return
-    if (spanStartOf(expr) < firstMutation) return
-    if (isThrowingCall(expr, throwingCallees)) throwsLater = true
+    const start = spanStartOf(expr)
+    if (firstMutation !== null && start >= firstMutation && isThrowingCall(expr, throwingCallees)) throwsLater = true
+    // A mutating call's own throw is ordered before its write (its operands and
+    // any check it makes run first): it is recorded as a mutation afterwards.
+    if (sites.has(expr) && (firstMutation === null || start < firstMutation)) firstMutation = start
   }
 
   const visitStmt = (statement: TsirStmt): void => {
     const start = statementStart(statement)
     visitParts(stmtParts(statement))
-    if (statement.k === "assign" && mutatedRoot(statement.target, mutatedParams)) {
+    if (sites.has(statement)) {
       if (firstMutation === null || start < firstMutation) firstMutation = start
     }
     if (statement.k === "throw" && firstMutation !== null && start >= firstMutation) {
@@ -236,7 +275,7 @@ function throwAfterMutation(
   if (!throwsLater) {
     walkStmts(fn.body, {
       stmt: (statement) => {
-        if (!throwsLater && loopThrowsAfterMutation(statement, mutatedParams, throwingCallees)) throwsLater = true
+        if (!throwsLater && loopThrowsAfterMutation(statement, sites, throwingCallees)) throwsLater = true
       },
     })
   }
@@ -285,7 +324,7 @@ export function analyzeParamOwnership(
     if (mutated.length === 0) continue
 
     // Throw-path rule first: independent of callers.
-    if (throwAfterMutation(fn, new Set(mutated), throwingCallees).throwsLater) {
+    if (throwAfterMutation(fn, mutationSites(fn, new Set(mutated), byId), throwingCallees).throwsLater) {
       violations.push({
         decl: fn.id,
         code: "TSL-E307",

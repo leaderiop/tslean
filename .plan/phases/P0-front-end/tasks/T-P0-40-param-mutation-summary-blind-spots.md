@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/effects.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/ownership/params.ts"
+  - "packages/front/test/ownership-params.test.ts"
   - "packages/front/test/effects-trust.test.ts"
   - "packages/front/test/fixtures/effects/**"
   - "fixtures/golden/tsir/*.tsir.json"
