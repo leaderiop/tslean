@@ -3,9 +3,9 @@ id: T-PS-11
 title: "Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt
+claimed_at: 2026-09-30T00:05:00Z
 size: S
 priority: normal
 depends_on: [T-PS-04]
@@ -17,6 +17,7 @@ touches:
 kpis: [TSL-S8, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-158
 ---
 
 # T-PS-11 — Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded
