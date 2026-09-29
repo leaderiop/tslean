@@ -3,7 +3,7 @@ id: T-P2-11g
 title: "Proof port: JsonPredicates"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-B
 claimed_at: 2026-09-29T15:43:24Z
 size: L
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "proof/TsLeanProofs/JsonPredicates.lean"
   - ".plan/reports/P2-proof-port/T-P2-11g.md"
+  - ".plan/phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-23-proof-port-gh-rerun.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -68,3 +70,9 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T17:50Z · omp-proof-B · claimed → review (BLOCKED outcome: 0 of 24 theorems portable)
+- Did: reproduced why nothing can be proved: all 4 functions of `json-predicates.ts` (`isPlainObject`, `isObject`, `lengthOf`, `containsValue`) are `refused` with TSL-E101 in `fixtures/golden/tsir/manifest.json`, the emitted module `TsLeanCorpus.Apps.JsonPredicates` has no definition. Probed the chain behind E101 (`Record<string,T>` is E106, `typeof`/`Array.isArray` over a plain union is E103, `TsLean.Value.*` predicates do not exist, no `Object.*` registry rows; loops are fine). Wrote `.plan/reports/P2-proof-port/T-P2-11g.md` (24-theorem table with per-theorem plans, divergence table D1-D5 Node-checked against the real fixture), updated the stub docstring, filed T-P0-45 (front/translate/facade) and T-P2-23 (proofs G+H). No theorem, no hypothesis, no shared file edited.
+- Acceptance: "every theorem listed in the report" met (24/24 listed, all BLOCKED with reason); `lake build TsLeanProofs` -> Build completed successfully (60 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` -> 32 source files, 367 declarations, clean; `node scripts/check-plan.mjs` -> 194 tasks valid; `pnpm check` -> exit 0 (load average 5-6, no timeout). The criterion "each legacy theorem has a counterpart or is documented obsolete" is NOT satisfied for the counterpart half: they are blocked, not obsolete (PROTOCOL §10, task Pitfalls); T-P2-23 is the re-run.
+- Deviations: touches extended with the two follow-up task files (new task files, PROTOCOL §6.5). T-P2-EXIT should wait on T-P2-23 as it does on T-P2-19.
+- Open: T-P0-45, T-P2-23 (not in TRACKER on this branch; merger regenerates).
