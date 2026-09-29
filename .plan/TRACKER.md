@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 69 |
-| `claimed` | 6 |
+| `todo` | 70 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 146 |
+| `done` | 147 |
 | `dropped` | 0 |
-| **total** | **221** |
+| **total** | **222** |
 
-Sizes: S = 69, M = 114, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 70, M = 114, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -238,7 +238,8 @@ Sizes: S = 69, M = 114, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
 | [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `done` | omp-smt |
 | [T-PS-11](phases/PS-smt/tasks/T-PS-11-replay-unbound-and-nan-inputs.md) | Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded | smt | S |  | T-PS-04 |  | `claimed` | omp-smt |
-| [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `claimed` | omp-smt |
+| [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `done` | omp-smt |
+| [T-PS-13](phases/PS-smt/tasks/T-PS-13-spec-tempdir-signal-cleanup.md) | The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted | front | S |  | T-PS-12 |  | `todo` | — |
 | [T-PS-15](phases/PS-smt/tasks/T-PS-15-smt-precision-followups.md) | SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model) | smt | M |  | T-PS-11 |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
