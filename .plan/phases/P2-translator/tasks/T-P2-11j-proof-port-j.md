@@ -3,9 +3,9 @@ id: T-P2-11j
 title: "Proof port: PredicateTree"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-C
+claimed_at: 2026-09-29T16:08Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
