@@ -3,7 +3,7 @@ id: T-P2-11a
 title: "Proof port: LabelLattice"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-11a
 claimed_at: 2026-09-29T00:18:54Z
 size: L
@@ -68,3 +68,8 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-proof-11a · in-progress → review
+- Did: `proof/TsLeanProofs/LabelLattice.lean` proves all 27 legacy theorems over the emitted `covers`/`compareLabels`/`joinLabel`/`labelDominates`/`meetLabel`, plus 2 new NaN/frac divergence theorems. Externals enter only through the named hypotheses `ExtFindSpec` / `ExtFilterSpec`. Report: `.plan/reports/P2-proof-port/T-P2-11a.md`.
+- Acceptance: `lake build TsLeanProofs` → ok; `check-lean-axioms TsLeanProofs` → 32 files, 84 declarations, clean; `pnpm check` → two full runs each failed only on 5 s vitest timeouts (load average ~63; different tests each run); those files pass alone.
+- Open: none blocked. `ExtFindSpec` / `ExtFilterSpec` stay assumptions until T-P5 interprets the externals.
