@@ -17,6 +17,7 @@ import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+import { attachSpecAnnotations } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 export { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
@@ -133,7 +134,14 @@ export async function extractProgram(
       }
     },
   })
-  return { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings }
+  // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
+  // extra project pass, only when some module carries an annotation).
+  return attachSpecAnnotations(
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings },
+    tsconfigPath,
+    options.repoRoot,
+    registry,
+  )
 }
 
 /** Attach trust assumptions per module: ts-ignore comment scans, `any`-typed

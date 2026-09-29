@@ -1,7 +1,15 @@
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import type { Node } from "./tsapi.ts"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { withContentHash } from "@ts-lean/tsir"
+import type { Assumption, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { SyntaxKind } from "./tsapi.ts"
+import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
-import type { LowerContext } from "./lower/context.ts"
+import { makeLowerContext, type LowerContext } from "./lower/context.ts"
+import { withProject } from "./project.ts"
+import { collectTypeDecls, type TypeMapContext } from "./types.ts"
+import type { LibraryRegistry } from "./registry/index.ts"
+import type { ExtractResult } from "./extract.ts"
 
 /** The collected `//@` annotations of one function, as raw expression texts. */
 export interface SpecAnnotations {
@@ -155,3 +163,425 @@ export function specWrapperInputs(
 /** Placeholder keeping the type imports meaningful for the lowered specs'
  * consumer: spec expressions are ordinary TSIR expressions. */
 export type SpecExpressions = readonly TsirExpr[]
+
+// ---------------------------------------------------------------------------
+// The extraction spec pass (T-PS-12): `//@ requires` / `//@ ensures` lines
+// reach `TsirFunction.specs`.
+//
+// 1. Every module's source text is scanned for `//@` lines. A malformed line
+//    (unknown keyword, empty expression) is TSL-E260; a block that does not
+//    sit directly above an extracted function is TSL-E261; an annotated
+//    function with a parameter named `__result` is TSL-E263. Each is a
+//    located diagnostic — an annotation is never silently ignored.
+// 2. One synthetic file holds a Boolean wrapper per annotation whose
+//    parameters are `__result` (typed by the function's result) and the
+//    function's parameters, rendered from their TSIR types. It lives in a
+//    fresh dot-directory under the repository root (TypeScript's include
+//    globs skip dot-directories) with a generated tsconfig that `extends` the
+//    user's and lists only the synthetic file — the user's tsconfig and
+//    source tree are never written. ONE extra project pass per program
+//    lowers every wrapper; the directory is removed in `finally`.
+// 3. A wrapper that does not parse (TypeScript syntactic error) is TSL-E260;
+//    one that does not type-check or whose expression the lowering refuses
+//    (a call: side-effect-free specs) is TSL-E262, naming the cause. Any
+//    failure leaves that function's `specs: null` (all or nothing: a
+//    partially attached spec would drop an ensures silently).
+// 4. Lowered expressions are re-located onto the annotation text (file,
+//    offsets, line, column), so the TSIR never mentions the synthetic file
+//    and stays byte-deterministic (TSL-S6); assumptions the lowering records
+//    (`!`, `as`) move to the module under `a:spec.<fn>.<kind><i>.…` ids.
+// ---------------------------------------------------------------------------
+
+/** One parsed `//@` line. Offsets are UTF-16 indexes into the source text. */
+export interface SpecAnnotationLine {
+  readonly kind: "requires" | "ensures"
+  readonly expression: string
+  readonly line: number
+  readonly lineStart: number
+  readonly exprStart: number
+  readonly exprEnd: number
+}
+
+interface AnnotationBlock {
+  readonly lines: readonly SpecAnnotationLine[]
+  readonly malformed: readonly Diagnostic[]
+  /** The name the declaration after the block binds, if it declares one. */
+  readonly declName: string | undefined
+  readonly span: SourceSpan
+}
+
+const RESULT_NAME = "__result"
+
+function specDiagnostic(code: `TSL-E${string}`, message: string, span: SourceSpan, hint: string): Diagnostic {
+  return { code, category: "error", message, span, hint }
+}
+
+function lineSpan(file: string, line: number, lineStart: number, start: number, end: number): SourceSpan {
+  return { file, start, end, line, column: start - lineStart + 1 }
+}
+
+/** Scan one module's source text for annotation blocks (exported for tests). */
+export function scanSpecAnnotations(file: string, text: string): readonly AnnotationBlock[] {
+  const blocks: AnnotationBlock[] = []
+  const lines: { text: string; start: number }[] = []
+  let offset = 0
+  for (const raw of text.split("\n")) {
+    lines.push({ text: raw, start: offset })
+    offset += raw.length + 1
+  }
+  let index = 0
+  while (index < lines.length) {
+    const first = lines[index]!
+    if (!first.text.trimStart().startsWith("//@")) {
+      index += 1
+      continue
+    }
+    const parsed: SpecAnnotationLine[] = []
+    const malformed: Diagnostic[] = []
+    const blockStart = first.start + (first.text.length - first.text.trimStart().length)
+    let blockEnd = blockStart
+    let cursor = index
+    for (; cursor < lines.length; cursor += 1) {
+      const { text: lineText, start } = lines[cursor]!
+      const trimmed = lineText.trim()
+      if (trimmed === "" || (trimmed.startsWith("//") && !trimmed.startsWith("//@"))) continue
+      if (!trimmed.startsWith("//@")) break
+      const lineNo = cursor + 1
+      const at = start + lineText.indexOf("//@")
+      blockEnd = start + lineText.trimEnd().length
+      const match = /^\/\/@[ \t]*(\S*)[ \t]*(.*?)\s*$/.exec(lineText.slice(lineText.indexOf("//@")))
+      const keyword = match?.[1] ?? ""
+      const expression = match?.[2] ?? ""
+      if (keyword !== "requires" && keyword !== "ensures") {
+        malformed.push(specDiagnostic(
+          "TSL-E260",
+          `Malformed spec annotation: \`${trimmed}\` — the keyword must be \`requires\` or \`ensures\`${keyword === "" ? "" : `, not \`${keyword}\``}`,
+          lineSpan(file, lineNo, start, at, blockEnd),
+          "Write `//@ requires <boolean expression>` or `//@ ensures <boolean expression over __result and the parameters>`.",
+        ))
+        continue
+      }
+      if (expression === "") {
+        malformed.push(specDiagnostic(
+          "TSL-E260",
+          `Malformed spec annotation: \`//@ ${keyword}\` has no expression`,
+          lineSpan(file, lineNo, start, at, blockEnd),
+          "Write the Boolean expression after the keyword on the same line.",
+        ))
+        continue
+      }
+      const exprStart = start + lineText.indexOf(expression, lineText.indexOf(keyword, lineText.indexOf("//@")) + keyword.length)
+      parsed.push({ kind: keyword, expression, line: lineNo, lineStart: start, exprStart, exprEnd: exprStart + expression.length })
+    }
+    const next = lines[cursor]
+    const declName = next === undefined
+      ? undefined
+      : /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/.exec(next.text)?.[1]
+    blocks.push({
+      lines: parsed,
+      malformed,
+      declName,
+      span: lineSpan(file, index + 1, first.start, blockStart, blockEnd),
+    })
+    index = cursor
+  }
+  return blocks
+}
+
+function renderWrapperType(type: TsirType, module: TsirModule, depth = 0): string | undefined {
+  if (depth > 8) return undefined
+  switch (type.k) {
+    case "num": return "number"
+    case "bigint": return "bigint"
+    case "str": return "string"
+    case "bool": return "boolean"
+    case "undef": return "undefined"
+    case "null": return "null"
+    case "void": return "void"
+    case "lit": return JSON.stringify(type.value)
+    case "array": {
+      const elem = renderWrapperType(type.elem, module, depth + 1)
+      return elem === undefined ? undefined : `${type.readonly ? "readonly " : ""}(${elem})[]`
+    }
+    case "tuple": {
+      const elems = type.elems.map((elem) => renderWrapperType(elem, module, depth + 1))
+      if (elems.some((elem) => elem === undefined)) return undefined
+      return `${type.readonly ? "readonly " : ""}[${elems.join(", ")}]`
+    }
+    case "option": {
+      const some = renderWrapperType(type.some, module, depth + 1)
+      if (some === undefined) return undefined
+      const none = type.none === "undef" ? "undefined" : type.none === "null" ? "null" : "undefined | null"
+      return `(${some}) | ${none}`
+    }
+    case "ref": {
+      const decl = module.types.find((d) => d.id === type.decl)
+      return decl?.k === "alias" ? renderWrapperType(decl.target, module, depth + 1) : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+interface Wrapper {
+  readonly module: TsirModule
+  readonly fn: TsirFunction
+  readonly annotation: SpecAnnotationLine
+  readonly name: string
+  /** Offsets of the wrapper and of its expression in the synthetic file. */
+  readonly start: number
+  readonly end: number
+  readonly exprStart: number
+}
+
+function relocate(value: unknown, synthetic: string, wrapper: Wrapper): unknown {
+  if (Array.isArray(value)) return value.map((item) => relocate(item, synthetic, wrapper))
+  if (value === null || typeof value !== "object") return value
+  const out: Record<string, unknown> = {}
+  for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+    if (key === "span" && field !== null && typeof field === "object" && (field as SourceSpan).file === synthetic) {
+      const span = field as SourceSpan
+      const a = wrapper.annotation
+      const clamp = (n: number): number => Math.min(a.exprEnd, Math.max(a.exprStart, a.exprStart + (n - wrapper.exprStart)))
+      const start = clamp(span.start)
+      out[key] = { file: wrapper.module.path, start, end: Math.max(start, clamp(span.end)), line: a.line, column: start - a.lineStart + 1 }
+    } else {
+      out[key] = relocate(field, synthetic, wrapper)
+    }
+  }
+  return out
+}
+
+function findWrapperExpression(sf: SourceFile, name: string): Node | undefined {
+  let found: Node | undefined
+  sf.forEachChild(function visit(node: Node) {
+    if (found !== undefined) return
+    if ((node as unknown as { name?: { text?: string } }).name?.text === name) {
+      const statements = (node as unknown as { body?: { statements?: readonly Node[] } }).body?.statements ?? []
+      found = (statements[0] as unknown as { expression?: Node } | undefined)?.expression
+    }
+    if (found === undefined) node.forEachChild(visit)
+  })
+  // Unwrap the parentheses the wrapper puts around the user's text.
+  while (found !== undefined && found.kind === SyntaxKind.ParenthesizedExpression) {
+    found = (found as unknown as { expression: Node }).expression
+  }
+  return found
+}
+
+/** Attach the `//@` specs of every annotated function of an extracted
+ * program (one extra project pass when any annotation exists). Returns the
+ * input unchanged when the program carries no annotation. */
+export function attachSpecAnnotations(
+  result: ExtractResult,
+  tsconfigPath: string,
+  repoRoot: string,
+  registry: LibraryRegistry,
+): ExtractResult {
+  const root = resolve(repoRoot)
+  const diagnostics: Diagnostic[] = []
+  const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
+  for (const module of result.program.modules) {
+    let text: string
+    try {
+      text = readFileSync(join(root, module.path), "utf8")
+    } catch {
+      continue
+    }
+    if (!text.includes("//@")) continue
+    for (const block of scanSpecAnnotations(module.path, text)) {
+      diagnostics.push(...block.malformed)
+      const fn = block.declName === undefined ? undefined : module.functions.find((f) => f.name === block.declName)
+      if (fn === undefined) {
+        diagnostics.push(specDiagnostic(
+          "TSL-E261",
+          block.declName === undefined
+            ? "Spec annotation is not attached to a function: no declaration follows the `//@` block"
+            : `Spec annotation is not attached to an extracted function: \`${block.declName}\` is not a function the front-end extracted (refused, or not a function)`,
+          block.span,
+          "Put the `//@` lines directly above the function they specify, and make sure that function extracts.",
+        ))
+        continue
+      }
+      if (block.malformed.length > 0 || block.lines.length === 0) continue
+      if (fn.params.some((p) => p.name === RESULT_NAME)) {
+        diagnostics.push(specDiagnostic(
+          "TSL-E263",
+          `Spec annotation on \`${fn.name}\`, whose parameter is named \`__result\`: the name is reserved for the function's result in specs`,
+          block.span,
+          "Rename the parameter.",
+        ))
+        continue
+      }
+      annotated.push({ module, fn, lines: block.lines, span: block.span })
+    }
+  }
+  if (annotated.length === 0 && diagnostics.length === 0) return result
+
+  const specs = new Map<TsirFunction, { requires: TsirExpr[]; ensures: TsirExpr[]; failed: boolean }>()
+  const assumptionsByFn = new Map<TsirFunction, Assumption[]>()
+  if (annotated.length > 0) {
+    const wrappers: Wrapper[] = []
+    let content = ""
+    for (const entry of annotated) {
+      specs.set(entry.fn, { requires: [], ensures: [], failed: false })
+      const resultType = renderWrapperType(entry.fn.result, entry.module) ?? "unknown"
+      const params = [`${RESULT_NAME}: ${resultType}`, ...entry.fn.params.map((p) => `${p.name}: ${renderWrapperType(p.type, entry.module) ?? "unknown"}`)]
+      for (const annotation of entry.lines) {
+        const name = `__tsl_spec_${wrappers.length}`
+        const start = content.length
+        const head = `export function ${name}(${params.join(", ")}): boolean {\n  return (\n`
+        const exprStart = start + head.length
+        content += `${head}${annotation.expression}\n  )\n}\n`
+        wrappers.push({ module: entry.module, fn: entry.fn, annotation, name, start, end: content.length, exprStart })
+      }
+    }
+    const dir = mkdtempSync(join(root, ".ts-lean-specs-"))
+    const syntheticPath = join(dir, "specs.ts")
+    // The directory is created under the root, so the path is root-relative.
+    const synthetic = syntheticPath.slice(root.length + 1).replaceAll("\\", "/")
+    const fail = (fn: TsirFunction): void => {
+      const entry = specs.get(fn)
+      if (entry !== undefined) entry.failed = true
+    }
+    const annotationSpan = (w: Wrapper): SourceSpan =>
+      lineSpan(w.module.path, w.annotation.line, w.annotation.lineStart, w.annotation.exprStart, w.annotation.exprEnd)
+    try {
+      writeFileSync(syntheticPath, content)
+      writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify({
+        extends: resolve(root, tsconfigPath),
+        compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
+        files: ["specs.ts"],
+        include: [],
+      }, null, 2)}\n`)
+      withProject({ repoRoot: root, tsconfig: join(dir, "tsconfig.json") }, (project) => {
+        const sf = project.sourceFiles.find((file) => file.fileName.replaceAll("\\", "/").endsWith(`${synthetic}`))
+        if (sf === undefined) throw new Error("the synthetic spec file was not loaded")
+        const broken = new Set<Wrapper>()
+        for (const error of project.errors) {
+          const owner = error.span.file === synthetic ? wrappers.find((w) => error.span.start >= w.start && error.span.start < w.end) : undefined
+          const tsCode = (error as { typescriptCode?: number }).typescriptCode
+          const detail = error.message.replace(/^Ill-typed file: /, "")
+          if (owner === undefined) {
+            for (const w of wrappers) {
+              if (broken.has(w)) continue
+              broken.add(w)
+              fail(w.fn)
+              diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: the spec project reported ${detail}`, annotationSpan(w), "Fix the project configuration error, then re-run."))
+            }
+            continue
+          }
+          if (broken.has(owner)) continue
+          broken.add(owner)
+          fail(owner.fn)
+          const syntactic = tsCode !== undefined && tsCode < 2000
+          diagnostics.push(specDiagnostic(
+            syntactic ? "TSL-E260" : "TSL-E262",
+            syntactic
+              ? `Malformed spec annotation on \`${owner.fn.name}\`: \`${owner.annotation.expression}\` does not parse as an expression (${detail})`
+              : `Spec annotation on \`${owner.fn.name}\` does not type-check: \`${owner.annotation.expression}\` (${detail})`,
+            annotationSpan(owner),
+            "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
+          ))
+        }
+        const types: TypeMapContext = {
+          checker: project.checker,
+          sourceFile: sf,
+          sourceFiles: project.sourceFiles,
+          repoRoot: root,
+          decls: new Map(),
+          ids: new Map(),
+          aliases: new Map(),
+          refusedEnums: new Set<string>(),
+          diagnostics: [],
+        }
+        collectTypeDecls(types, [sf])
+        for (const w of wrappers) {
+          if (broken.has(w)) continue
+          const node = findWrapperExpression(sf, w.name)
+          if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
+          const assumptions: Assumption[] = []
+          const ctx = makeLowerContext({
+            checker: project.checker,
+            program: project.program,
+            sf,
+            sourceFiles: project.sourceFiles,
+            repoRoot: root,
+            declIds: new Set(),
+            diagnostics: [],
+            assumptions,
+            registry,
+            types,
+          })
+          ctx.scope.set(RESULT_NAME, `l:${RESULT_NAME}`)
+          for (const p of w.fn.params) ctx.scope.set(p.name, p.id)
+          const lowered = lowerSpecExpression(ctx, node)
+          if ("refusal" in lowered) {
+            fail(w.fn)
+            diagnostics.push(specDiagnostic(
+              "TSL-E262",
+              `Spec annotation on \`${w.fn.name}\` is refused: \`${w.annotation.expression}\` — ${lowered.refusal.code}: ${lowered.refusal.message}`,
+              annotationSpan(w),
+              "Specs are side-effect-free expressions in the verified subset: no calls.",
+            ))
+            continue
+          }
+          const index = wrappers.filter((x) => x.fn === w.fn && x.annotation.kind === w.annotation.kind).indexOf(w)
+          const prefix = `a:spec.${w.fn.name}.${w.annotation.kind}${index}.`
+          const renamed = new Map(assumptions.map((a) => [a.id, `${prefix}${a.id.slice(2)}`]))
+          let expr = relocate(lowered.expr, synthetic, w) as TsirExpr
+          expr = renameAssumptions(expr, renamed) as TsirExpr
+          if (JSON.stringify(expr).includes(synthetic)) {
+            fail(w.fn)
+            diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation on \`${w.fn.name}\` refers to a type only the spec wrapper declares: \`${w.annotation.expression}\``, annotationSpan(w), "Restrict specs to numbers, strings, booleans, literals and arrays of them."))
+            continue
+          }
+          const fnAssumptions = assumptionsByFn.get(w.fn) ?? []
+          for (const a of assumptions) fnAssumptions.push(relocate({ ...a, id: renamed.get(a.id)! }, synthetic, w) as Assumption)
+          assumptionsByFn.set(w.fn, fnAssumptions)
+          specs.get(w.fn)![w.annotation.kind].push(expr)
+        }
+      })
+    } catch (error) {
+      for (const w of wrappers) {
+        if (specs.get(w.fn)?.failed === true) continue
+        fail(w.fn)
+        diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${error instanceof Error ? error.message : String(error)}`, annotationSpan(w), "Report this with the annotated source."))
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  const modules = result.program.modules.map((module) => {
+    const attached = (fn: TsirFunction): boolean => specs.get(fn)?.failed === false
+    const touched = module.functions.some((fn) => specs.has(fn))
+    if (!touched) return module
+    return {
+      ...module,
+      functions: module.functions.map((fn) => {
+        const entry = specs.get(fn)
+        if (entry === undefined || !attached(fn)) return fn
+        return { ...fn, specs: { requires: entry.requires, ensures: entry.ensures } }
+      }),
+      // The assumptions a spec's lowering recorded belong to the module only
+      // when that function's specs are attached.
+      assumptions: [...module.assumptions, ...module.functions.filter(attached).flatMap((fn) => assumptionsByFn.get(fn) ?? [])],
+    }
+  })
+  const { contentHash: _previous, ...rest } = result.program
+  return {
+    ...result,
+    program: withContentHash({ ...rest, modules, diagnostics: [...result.program.diagnostics, ...diagnostics] }),
+  }
+}
+
+function renameAssumptions(value: unknown, renamed: ReadonlyMap<string, string>): unknown {
+  if (Array.isArray(value)) return value.map((item) => renameAssumptions(item, renamed))
+  if (value === null || typeof value !== "object") return value
+  const out: Record<string, unknown> = {}
+  for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = key === "assumption" && typeof field === "string" ? (renamed.get(field) ?? field) : renameAssumptions(field, renamed)
+  }
+  return out
+}

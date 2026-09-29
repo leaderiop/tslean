@@ -3,7 +3,7 @@ id: T-PS-12
 title: "Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them"
 phase: PS
 lane: front
-status: claimed
+status: in-progress
 owner: omp-smt
 claimed_at: 2026-09-29T22:50:00Z
 size: M
