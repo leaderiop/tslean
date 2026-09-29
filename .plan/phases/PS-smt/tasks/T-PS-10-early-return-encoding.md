@@ -3,7 +3,7 @@ id: T-PS-10
 title: "SMT encoder: early returns guard the rest of the body (a false BOUNDED today)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: omp-smt
 claimed_at: 2026-09-29T12:00:00Z
 size: M
@@ -27,7 +27,7 @@ ccr: CCR-EL-155
 
 # T-PS-10 — SMT encoder: early returns guard the rest of the body (a false BOUNDED today)
 
-> **Status:** `todo` · **Size:** M · **Lane:** smt · **Priority:** critical-path
+> **Status:** `review` · **Size:** M · **Lane:** smt · **Priority:** critical-path
 > **Depends on:** [T-PS-03](T-PS-03-smt-planner.md)
 > **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md), [T-PS-EXIT](T-PS-EXIT-ps-exit.md)
 
@@ -81,13 +81,13 @@ Root cause: `lowerStatement` `case "return"` (`packages/smt/src/encode.ts`, the 
 
 ## Acceptance criteria
 
-- [ ] `earlyReturn` above with `ensures __result > 0` → `spec` query is a counterexample with `a = 6546435456`, and `replayCounterexample` returns `REFUTED` (real result `-1`) — new test in `packages/smt/test/`
-- [ ] the same function with `ensures __result === 1 || __result === -1` → BOUNDED (the fix does not over-approximate)
-- [ ] nested early return (`if (a) { if (b) return 0 } return 1`, ensures `__result > 0`) → REFUTED with `a` and `b` truthy
-- [ ] early return inside a `for` loop body at iteration 2 of 3 → found within `--depth 3`
-- [ ] dead code after an unconditional `return` does not make a sat query unsat
+- [x] `earlyReturn` above with `ensures __result > 0` → `spec` query is a counterexample with `a = 6546435456`, and `replayCounterexample` returns `REFUTED` (real result `-1`) — new test in `packages/smt/test/`
+- [x] the same function with `ensures __result === 1 || __result === -1` → BOUNDED (the fix does not over-approximate)
+- [x] nested early return (`if (a) { if (b) return 0 } return 1`, ensures `__result > 0`) → REFUTED with `a` and `b` truthy
+- [x] early return inside a `for` loop body at iteration 2 of 3 → found within `--depth 3`
+- [x] dead code after an unconditional `return` does not make a sat query unsat
 - [ ] `pnpm ts-lean analyze --bench` still confirms at least the two seeded bugs it confirms today (`wrong-arithmetic-op`, `off-by-one-bound`)
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -106,3 +106,14 @@ Root cause: `lowerStatement` `case "return"` (`packages/smt/src/encode.ts`, the 
 
 ### 2026-09-29 · Claude (owner session) · created
 - Found while recording a real `ts-lean analyze` run for the TSLean intro page (`docs/tslean-intro.html`). Repro scripts called `extractProgram`, attached the ensures by hand (see T-PS-12), then `planQueries` / `solveQueries` / `replayCounterexample` directly. Four shapes tested: early return → BOUNDED (wrong); if/else and ternary → counterexample found (replay then fails on the unused `b`, see T-PS-11).
+
+### 2026-09-29T22:40Z · omp-smt · claimed → review
+- Did: rewrote `packages/smt/src/encode.ts` as a guarded symbolic executor (live-path guards; `return` asserts `(=> live (= result v))` and ends its path; `if`/`switch`/`for`/`while`/`do…while`/`for…of` fork and merge only normally-completing paths with `ite` over mutually exclusive guards; `break`/`continue` with labels; dead code not lowered; one shared `unsupported` list, counter and memo across branches). Audit of the other constructs, each fixed: fork-lost unsupported entries (a `call` inside a branch excluded the branch → false BOUNDED); `for…of` bodies ran past the array length; `switch` unsupported → now encoded; `!==` ignored `negate`; `&&`/`||`/`?:` narrow the evaluation guard (escapes/failures only where evaluated) and return the deciding operand for non-Bool values; `??` is unsupported (not `or`); comparisons were `false` for every non-integer operand (`NaN !== NaN` false, `Infinity > 0` false, `0.5 > 0` false) → all operators now follow the spec 006 tables with memoized **havoc** on the `fail` rows (`jsFrac` carries an identity witness `fid`, no magnitude); unsafe integer arithmetic was exact (`2^54 + 1 === 2^54`) → havoc; negative literals were `(jsInt -5)`; the spec query negated each ensures separately (needed a violation of all of them) → negates the conjunction; out-of-bounds reads are **model escapes**; local reassignment (`x = x + 1`) is now supported; field/index writes, `throw`, `try`, calls, type tests, object/array literals, object `===` stay unsupported (→ `unknown`). `plan.ts`: specs lowered in the encoder context; `solve.ts`: exact → havoc → escape tiers, `exact` flag on counterexamples, solver errors → `unknown`.
+- Touches added (no overlap with in-flight tasks at claim time): `packages/smt/src/plan.ts`, `packages/smt/src/solve.ts` (spec lowering and the tiers live there), `packages/cli/test/smt-differential.test.ts` (needs the real front-end), `spec/components/010-smt-analyzer.md` + `spec/README.md` (CCR-EL-155), and the follow-up task file below.
+- Probes (real extraction, `ensures __result > 0` attached, depth 3; Node confirms each input violates): before → earlyReturn, forOfEarly, callInBranch, selfNe (`a !== a`), infMinus (`a - a !== 0`), unitInterval (`0 < a && a < 1`), rounding (`a*a + 1 === a*a`) all **BOUNDED** (7 false BOUNDED); nested/whileEarly/breakLoop crashed Z3 (sort error / unknown constant); strNe gave a wrong counterexample. After → every one a counterexample (exact except unitInterval: havoc, confirmed by replay at 0.5), callInBranch `unknown`.
+- Differential harness `packages/cli/test/smt-differential.test.ts`: 21 fixture functions + 5 must-stay-BOUNDED controls; BOUNDED re-checked on a deterministic in-bound input grid under Node, exact counterexamples decoded and replayed (isolated runner, 10 s cap) and MUST confirm, pinned verdict per query. On the 1.0 encoder it fails 24/27 (7 "BOUNDED contradicted by execution"); now 27/27 (≈24 s).
+- Acceptance: `pnpm vitest run packages/smt` → 49 passed; `pnpm vitest run packages/cli/test/smt-differential.test.ts` → 27 passed; `pnpm tsc -p packages/tsconfig.json` → exit 0; spec gates (`check-registries`, `check-links`, `check-ccr`: 150 registered/cited) → exit 0; `node scripts/check-plan.mjs` → OK; `pnpm check` → exit 0 (127 files / 3642 tests, all Lean steps).
+- Deviations: (1) criterion 1's `replayCounterexample` REFUTED is pinned on the one-parameter form (`early-return.test.ts`): with the two-parameter form the unused `b` is absent from Z3's model and `reifyArgs` refuses it — that defaulting is T-PS-11's deliverable; the harness already confirms `(6546435456, 0)` → `-1` by execution. (2) `analyze --bench` now confirms wrong-arithmetic-op and **emod-vs-tmod** (was `unknown`: `numMod` undefined); off-by-one-bound's counterexample is now an *exact* `x = NaN` (`NaN - 1 >= NaN` is false: a genuine JavaScript counterexample the old encoding could not see), which `decodeInt` rejects until T-PS-11. Both criteria close with T-PS-11 stacked on this branch: review/merge T-PS-10 and T-PS-11 together.
+- Semantics change reviewers should know: fraction inputs are in the domain (spec 006 §1), so `requires |x| <= 2^51` no longer makes `x + x` no-fail BOUNDED (only a havoc counterexample exists: `plan.test.ts` updated); BOUNDED is correspondingly stronger (all JavaScript numbers).
+- Follow-up filed: T-P0-52 (front): `for (…; …; i += 1)` makes `extractProgram` throw `TypeError: node.getStart is not a function` (and `i++` there is refused E215).
+- Open: none for soundness. Record writes and aliasing stay unsupported by design (P3/P8 territory).
