@@ -22,6 +22,27 @@ end TsLeanCorpus.Apps.PermissionProvenance
 
 namespace TsLeanCorpus.Apps.PermissionProvenance
 -- generated from apps/permission-provenance.ts — do not edit
+def visit {ε : Type} (role : Record_Role) (seen : (List Record_Role)) (path : (List TsLean.JsString)) : TsLean.JsResult ε Record_WalkState :=
+  do
+    let someM_1 ← TsLean.Array.someM (fun (r : Record_Role) => do
+        pure (r.name == role.name)) seen
+    if someM_1 then
+      return ({ seen := seen, grants := (TsLean.List.ofArray []) } : Record_WalkState)
+    let here := (path ++ (TsLean.List.ofArray [role.name]))
+    let seen1 := (seen ++ (TsLean.List.ofArray [role]))
+    let mapM_2 ← TsLean.Array.mapM (fun (p : Record_Permission) => do
+        pure ({ permission := (TsLean.JsString.append (TsLean.JsString.append p.resource (TsLean.JsString.ofUtf16 ":")) p.action), grantedBy := role.name, path := here } : Record_PermissionGrant)) role.permissions
+    let ownGrants := mapM_2
+    let reduceM_4 ← TsLean.Array.reduceM (fun (state : Record_WalkState) (parent : Record_Role) => do
+        let visit_3 ← visit parent state.seen here
+        let child := visit_3
+        return ({ seen := child.seen, grants := (state.grants ++ child.grants) } : Record_WalkState)) ({ seen := seen1, grants := ownGrants } : Record_WalkState) role.inherits
+    return reduceM_4
+partial_fixpoint
+def permissionProvenance {ε : Type} (self : Record_Role) : TsLean.JsResult ε (List Record_PermissionGrant) :=
+  do
+    let visit_5 ← visit self (TsLean.List.ofArray []) (TsLean.List.ofArray [])
+    return visit_5.grants
 end TsLeanCorpus.Apps.PermissionProvenance
 
 namespace TsLeanCorpus.Apps.PermissionProvenance

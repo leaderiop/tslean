@@ -17,41 +17,24 @@
  * double-report a genuinely shared diamond subtree — a realistic shape,
  * not a contrived edge case, so it isn't sound here.
  *
- * This reformulation resolves that by threading `seen` as a plain,
- * PURELY FUNCTIONAL accumulator (a `ReadonlyArray<Role>`) rather than a
- * closure-mutated `Set`, but keeps the SAME comparison operator real qadi's
- * own `seen.has(role)` uses: `seen.some((r) => r === role)`. AS
- * TYPESCRIPT/JAVASCRIPT, this `===` is reference equality, byte-identical
- * to real qadi's own `Set<Role>` — this reformulation is a change in DATA-
- * FLOW STYLE only (no closure, no mutation), not in comparison semantics,
- * so at the JS level it is unconditionally faithful to real qadi on every
- * input (confirmed by the differential test's own adversarial case,
- * `tests/differential/permission-provenance.differential.test.ts`, which
- * constructs two independently-built, structurally-identical-but-distinct
- * `Role` objects and shows both implementations agree).
- *
- * The divergence risk is real, but it lives one level further down, ONLY
- * in the LEAN EXTRACTION: Lean's inductive values have no reference
- * identity at all — `seen.some((r) => r === role)` necessarily lowers to
- * STRUCTURAL equality there (`roleEq`, SUB-R-207 below), since that is the
- * only equality Lean can express over an algebraic value. That
- * substitution is faithful — not merely convenient — for the ENTIRE
- * domain that matters: `resolveRoleGraph` (`Role.ts`'s own name-indexed
- * graph resolver, the only sanctioned constructor of a CONNECTED `Role`
- * graph in the real app) rejects a `DuplicateRoleDefinition` — two roles
- * sharing a `name` can never coexist in a graph it produces. Since
- * `Role.name` is part of the value's own structure, structural `Role`
- * equality therefore provably COINCIDES with JS reference identity for
- * any graph `resolveRoleGraph` actually produces: the one case where they
- * could diverge (two structurally-identical-but-distinct `Role` objects)
- * requires two roles with the same name, which `resolveRoleGraph` already
- * forbids. This is a DOMAIN argument about the LEAN MODEL specifically,
- * not something a JS-level differential test can check empirically (Lean
- * cannot even construct the "two distinct-but-equal" input JS reference
- * identity would distinguish) — `proof/Proof/PermissionProvenance.lean`'s
- * `visit_seen_guard` theorem is the Lean-side half of this argument; see
- * the differential test's own closing note for the full reasoning on why
- * no third test bridges this specific gap.
+ * This reformulation threads `seen` as a plain, PURELY FUNCTIONAL
+ * accumulator (a `ReadonlyArray<Role>`) rather than a closure-mutated
+ * `Set`, and — since T-P0-32 (gate H-11, option A, decided by the owner
+ * 2026-09-30) — keys the guard on the role's NAME:
+ * `seen.some((r) => r.name === role.name)`. Until T-P0-32 it compared
+ * references (`r === role`, qadi's own `seen.has(role)`), which the new
+ * pipeline refuses (TSL-E303, R-Identity, spec 007 §5): a functional model
+ * has no reference identity to compare. THIS IS A DEVIATION FROM QADI, and
+ * a behavioral one: the fixture now treats two DISTINCT `Role` objects
+ * sharing a name as the same role, so the second one's grants are dropped
+ * (qadi's own `flattenPermissions` doc comment names exactly that as the
+ * bug its identity key fixed, for by-value graphs built with `role()`).
+ * The two agree on every graph in which a name determines the role object:
+ * in particular on every graph `resolveRoleGraph` produces, which fails
+ * with `DuplicateRoleDefinition` on a repeated name and memoizes one
+ * object per name (`resolved`). Provenance row: `fixtures/README.md`;
+ * Node witness of the divergence:
+ * `packages/translate/test/permission-provenance.test.ts`.
  * The "path so far" (real qadi's own local `PathLink` — a singly-linked
  * list, built purely to avoid O(n²) array-copying inside the loop) is
  * threaded here as a plain `ReadonlyArray<string>` instead: a real
@@ -73,19 +56,11 @@
  * after the fact) — this fold's real "point" (dedup ordering, first-path-
  * wins) is exactly what an independent per-child map cannot express.
  *
- * `seen.some((r) => r === role)` is SUB-R-207: recognized
- * (via `someAsSetHas`, `src/extract.ts`) as structurally IDENTICAL to
- * `.has()`'s own shape, reusing `setHas`'s existing `List.contains`
- * emission — which in turn needs `Role`'s own `BEq` instance. `deriving
- * DecidableEq`/`BEq` FAILS for a structure self-referential through `List`
- * (confirmed by hand against the real compiler — even the minimal
- * `structure Foo where xs : List Foo deriving DecidableEq` repro fails the
- * same way, Lean 4.34.0, no mathlib), so SUB-R-207 generates a
- * hand-written, well-founded-recursive `roleEq` function instead, with its
- * own termination proof (the SAME `.zip.attach`-membership-proof recipe as
- * `foldAttach`'s own, generalized to a pairwise list comparison via
- * `List.of_mem_zip`) — spiked and verified by hand before either template
- * was written into the emitter.
+ * Historical (legacy pipeline, CCR-EL-089, SUB-R-207): the reference
+ * comparison `seen.some((r) => r === role)` was lowered to a hand-written
+ * structural `roleEq` (Lean derives no `BEq` for a structure recursive
+ * through `List`). The name comparison needs neither: both pipelines emit a
+ * string comparison of the `name` fields.
  */
 // `Permission`/`Role` declared LOCALLY rather than imported from
 // `./permission-support.ts` — mirrors `iterative-role-names.ts`'s own
@@ -124,7 +99,7 @@ interface WalkState {
 }
 
 const visit = (role: Role, seen: ReadonlyArray<Role>, path: ReadonlyArray<string>): WalkState => {
-  if (seen.some((r) => r === role)) {
+  if (seen.some((r) => r.name === role.name)) {
     return { seen: seen, grants: [] }
   }
   const here: ReadonlyArray<string> = [...path, role.name]

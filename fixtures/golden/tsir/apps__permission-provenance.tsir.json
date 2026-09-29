@@ -63,7 +63,1297 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "grants",
+            "obj": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 9,
+                    "end": 6409,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 119,
+                    "start": 6405
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-provenance.ts#Role",
+                    "k": "ref"
+                  }
+                },
+                {
+                  "items": [],
+                  "k": "array",
+                  "span": {
+                    "column": 15,
+                    "end": 6413,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 119,
+                    "start": 6411
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "items": [],
+                  "k": "array",
+                  "span": {
+                    "column": 19,
+                    "end": 6417,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 119,
+                    "start": 6415
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              ],
+              "callee": "v:apps/permission-provenance.ts#visit",
+              "k": "call",
+              "span": {
+                "column": 3,
+                "end": 6418,
+                "file": "apps/permission-provenance.ts",
+                "line": 119,
+                "start": 6399
+              },
+              "type": {
+                "decl": "t:apps/permission-provenance.ts#WalkState",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 3,
+              "end": 6425,
+              "file": "apps/permission-provenance.ts",
+              "line": 119,
+              "start": 6399
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": true
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/permission-provenance.ts#permissionProvenance",
+      "name": "permissionProvenance",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/permission-provenance.ts#Role",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 37,
+        "end": 6425,
+        "file": "apps/permission-provenance.ts",
+        "line": 118,
+        "start": 6349
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "field",
+                    "name": "name",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:r",
+                      "span": {
+                        "column": 24,
+                        "end": 5710,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 102,
+                        "start": 5709
+                      },
+                      "type": {
+                        "decl": "t:apps/permission-provenance.ts#Role",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 24,
+                      "end": 5715,
+                      "file": "apps/permission-provenance.ts",
+                      "line": 102,
+                      "start": 5709
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "field",
+                    "name": "name",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:role",
+                      "span": {
+                        "column": 35,
+                        "end": 5724,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 102,
+                        "start": 5720
+                      },
+                      "type": {
+                        "decl": "t:apps/permission-provenance.ts#Role",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 35,
+                      "end": 5729,
+                      "file": "apps/permission-provenance.ts",
+                      "line": 102,
+                      "start": 5720
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 24,
+                    "end": 5729,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 102,
+                    "start": 5709
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:role"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:r",
+                    "name": "r",
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 17,
+                  "end": 5729,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 102,
+                  "start": 5702
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.some",
+            "receiver": {
+              "k": "var",
+              "ref": "l:seen",
+              "span": {
+                "column": 7,
+                "end": 5696,
+                "file": "apps/permission-provenance.ts",
+                "line": 102,
+                "start": 5692
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/permission-provenance.ts#Role",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 5730,
+              "file": "apps/permission-provenance.ts",
+              "line": 102,
+              "start": 5692
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "decl": "t:apps/permission-provenance.ts#WalkState",
+                "fields": [
+                  {
+                    "name": "seen",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:seen",
+                      "span": {
+                        "column": 20,
+                        "end": 5757,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 103,
+                        "start": 5753
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/permission-provenance.ts#Role",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  },
+                  {
+                    "name": "grants",
+                    "value": {
+                      "items": [],
+                      "k": "array",
+                      "span": {
+                        "column": 34,
+                        "end": 5769,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 103,
+                        "start": 5767
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 12,
+                  "end": 5771,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 103,
+                  "start": 5745
+                },
+                "type": {
+                  "decl": "t:apps/permission-provenance.ts#WalkState",
+                  "k": "ref"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "l:here",
+          "init": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:path",
+                  "span": {
+                    "column": 43,
+                    "end": 5822,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 105,
+                    "start": 5818
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "k": "field",
+                  "name": "name",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:role",
+                    "span": {
+                      "column": 49,
+                      "end": 5828,
+                      "file": "apps/permission-provenance.ts",
+                      "line": 105,
+                      "start": 5824
+                    },
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 49,
+                    "end": 5833,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 105,
+                    "start": 5824
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 39,
+              "end": 5834,
+              "file": "apps/permission-provenance.ts",
+              "line": 105,
+              "start": 5814
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "here",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:seen1",
+          "init": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:seen",
+                  "span": {
+                    "column": 42,
+                    "end": 5880,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 106,
+                    "start": 5876
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:role",
+                  "span": {
+                    "column": 48,
+                    "end": 5886,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 106,
+                    "start": 5882
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-provenance.ts#Role",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 38,
+              "end": 5887,
+              "file": "apps/permission-provenance.ts",
+              "line": 106,
+              "start": 5872
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/permission-provenance.ts#Role",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "seen1",
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#Role",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:ownGrants",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                  "fields": [
+                    {
+                      "name": "permission",
+                      "value": {
+                        "k": "strConcat",
+                        "parts": [
+                          {
+                            "k": "field",
+                            "name": "resource",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:p",
+                              "span": {
+                                "column": 20,
+                                "end": 5991,
+                                "file": "apps/permission-provenance.ts",
+                                "line": 108,
+                                "start": 5990
+                              },
+                              "type": {
+                                "decl": "t:apps/permission-provenance.ts#Permission",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 20,
+                              "end": 6000,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 108,
+                              "start": 5990
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          },
+                          {
+                            "k": "lit",
+                            "span": {
+                              "column": 17,
+                              "end": 6014,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 108,
+                              "start": 5987
+                            },
+                            "type": {
+                              "k": "str"
+                            },
+                            "value": ":"
+                          },
+                          {
+                            "k": "field",
+                            "name": "action",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:p",
+                              "span": {
+                                "column": 34,
+                                "end": 6005,
+                                "file": "apps/permission-provenance.ts",
+                                "line": 108,
+                                "start": 6004
+                              },
+                              "type": {
+                                "decl": "t:apps/permission-provenance.ts#Permission",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 34,
+                              "end": 6012,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 108,
+                              "start": 6004
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 17,
+                          "end": 6014,
+                          "file": "apps/permission-provenance.ts",
+                          "line": 108,
+                          "start": 5987
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    },
+                    {
+                      "name": "grantedBy",
+                      "value": {
+                        "k": "field",
+                        "name": "name",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:role",
+                          "span": {
+                            "column": 16,
+                            "end": 6035,
+                            "file": "apps/permission-provenance.ts",
+                            "line": 109,
+                            "start": 6031
+                          },
+                          "type": {
+                            "decl": "t:apps/permission-provenance.ts#Role",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 16,
+                          "end": 6040,
+                          "file": "apps/permission-provenance.ts",
+                          "line": 109,
+                          "start": 6031
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    },
+                    {
+                      "name": "path",
+                      "value": {
+                        "k": "var",
+                        "ref": "l:here",
+                        "span": {
+                          "column": 11,
+                          "end": 6056,
+                          "file": "apps/permission-provenance.ts",
+                          "line": 110,
+                          "start": 6052
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      }
+                    }
+                  ],
+                  "k": "object",
+                  "span": {
+                    "column": 82,
+                    "end": 6061,
+                    "file": "apps/permission-provenance.ts",
+                    "line": 107,
+                    "start": 5969
+                  },
+                  "type": {
+                    "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                    "k": "ref"
+                  }
+                },
+                "captures": [
+                  "l:role",
+                  "l:path",
+                  "l:here"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:p",
+                    "name": "p",
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#Permission",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 74,
+                  "end": 6062,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 107,
+                  "start": 5961
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/permission-provenance.ts#Permission",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                    "k": "ref"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
+            "receiver": {
+              "k": "field",
+              "name": "permissions",
+              "obj": {
+                "k": "var",
+                "ref": "l:role",
+                "span": {
+                  "column": 53,
+                  "end": 5944,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 107,
+                  "start": 5940
+                },
+                "type": {
+                  "decl": "t:apps/permission-provenance.ts#Role",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 53,
+                "end": 5956,
+                "file": "apps/permission-provenance.ts",
+                "line": 107,
+                "start": 5940
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/permission-provenance.ts#Permission",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 53,
+              "end": 6063,
+              "file": "apps/permission-provenance.ts",
+              "line": 107,
+              "start": 5940
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "ownGrants",
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "id": "l:child",
+                    "init": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:parent",
+                          "span": {
+                            "column": 25,
+                            "end": 6173,
+                            "file": "apps/permission-provenance.ts",
+                            "line": 113,
+                            "start": 6167
+                          },
+                          "type": {
+                            "decl": "t:apps/permission-provenance.ts#Role",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "field",
+                          "name": "seen",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:state",
+                            "span": {
+                              "column": 33,
+                              "end": 6180,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 113,
+                              "start": 6175
+                            },
+                            "type": {
+                              "decl": "t:apps/permission-provenance.ts#WalkState",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 33,
+                            "end": 6185,
+                            "file": "apps/permission-provenance.ts",
+                            "line": 113,
+                            "start": 6175
+                          },
+                          "type": {
+                            "elem": {
+                              "decl": "t:apps/permission-provenance.ts#Role",
+                              "k": "ref"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:here",
+                          "span": {
+                            "column": 45,
+                            "end": 6191,
+                            "file": "apps/permission-provenance.ts",
+                            "line": 113,
+                            "start": 6187
+                          },
+                          "type": {
+                            "elem": {
+                              "k": "str"
+                            },
+                            "k": "array",
+                            "readonly": true
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/permission-provenance.ts#visit",
+                      "k": "call",
+                      "span": {
+                        "column": 19,
+                        "end": 6192,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 113,
+                        "start": 6161
+                      },
+                      "type": {
+                        "decl": "t:apps/permission-provenance.ts#WalkState",
+                        "k": "ref"
+                      }
+                    },
+                    "k": "let",
+                    "mutable": false,
+                    "name": "child",
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                      "k": "ref"
+                    }
+                  },
+                  {
+                    "k": "return",
+                    "value": {
+                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                      "fields": [
+                        {
+                          "name": "seen",
+                          "value": {
+                            "k": "field",
+                            "name": "seen",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:child",
+                              "span": {
+                                "column": 20,
+                                "end": 6217,
+                                "file": "apps/permission-provenance.ts",
+                                "line": 114,
+                                "start": 6212
+                              },
+                              "type": {
+                                "decl": "t:apps/permission-provenance.ts#WalkState",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 20,
+                              "end": 6222,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 114,
+                              "start": 6212
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/permission-provenance.ts#Role",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          }
+                        },
+                        {
+                          "name": "grants",
+                          "value": {
+                            "items": [
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "grants",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:state",
+                                    "span": {
+                                      "column": 44,
+                                      "end": 6241,
+                                      "file": "apps/permission-provenance.ts",
+                                      "line": 114,
+                                      "start": 6236
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 44,
+                                    "end": 6248,
+                                    "file": "apps/permission-provenance.ts",
+                                    "line": 114,
+                                    "start": 6236
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                                      "k": "ref"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              },
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "grants",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:child",
+                                    "span": {
+                                      "column": 61,
+                                      "end": 6258,
+                                      "file": "apps/permission-provenance.ts",
+                                      "line": 114,
+                                      "start": 6253
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 61,
+                                    "end": 6265,
+                                    "file": "apps/permission-provenance.ts",
+                                    "line": 114,
+                                    "start": 6253
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                                      "k": "ref"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              }
+                            ],
+                            "k": "array",
+                            "span": {
+                              "column": 40,
+                              "end": 6266,
+                              "file": "apps/permission-provenance.ts",
+                              "line": 114,
+                              "start": 6232
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": false
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 12,
+                        "end": 6268,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 114,
+                        "start": 6204
+                      },
+                      "type": {
+                        "decl": "t:apps/permission-provenance.ts#WalkState",
+                        "k": "ref"
+                      }
+                    }
+                  }
+                ],
+                "captures": [
+                  "l:seen",
+                  "l:here"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:state",
+                    "name": "state",
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                      "k": "ref"
+                    }
+                  },
+                  {
+                    "id": "l:parent",
+                    "name": "parent",
+                    "type": {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 31,
+                  "end": 6272,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 112,
+                  "start": 6094
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:apps/permission-provenance.ts#WalkState",
+                      "k": "ref"
+                    },
+                    {
+                      "decl": "t:apps/permission-provenance.ts#Role",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "decl": "t:apps/permission-provenance.ts#WalkState",
+                    "k": "ref"
+                  },
+                  "throws": null
+                }
+              },
+              {
+                "decl": "t:apps/permission-provenance.ts#WalkState",
+                "fields": [
+                  {
+                    "name": "seen",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:seen1",
+                      "span": {
+                        "column": 14,
+                        "end": 6287,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 115,
+                        "start": 6282
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/permission-provenance.ts#Role",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  },
+                  {
+                    "name": "grants",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:ownGrants",
+                      "span": {
+                        "column": 29,
+                        "end": 6306,
+                        "file": "apps/permission-provenance.ts",
+                        "line": 115,
+                        "start": 6297
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 6,
+                  "end": 6308,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 115,
+                  "start": 6274
+                },
+                "type": {
+                  "decl": "t:apps/permission-provenance.ts#WalkState",
+                  "k": "ref"
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.reduce",
+            "receiver": {
+              "k": "field",
+              "name": "inherits",
+              "obj": {
+                "k": "var",
+                "ref": "l:role",
+                "span": {
+                  "column": 10,
+                  "end": 6077,
+                  "file": "apps/permission-provenance.ts",
+                  "line": 112,
+                  "start": 6073
+                },
+                "type": {
+                  "decl": "t:apps/permission-provenance.ts#Role",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 10,
+                "end": 6086,
+                "file": "apps/permission-provenance.ts",
+                "line": 112,
+                "start": 6073
+              },
+              "type": {
+                "elem": {
+                  "decl": "t:apps/permission-provenance.ts#Role",
+                  "k": "ref"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 6309,
+              "file": "apps/permission-provenance.ts",
+              "line": 112,
+              "start": 6073
+            },
+            "type": {
+              "decl": "t:apps/permission-provenance.ts#WalkState",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.some",
+          "lib:es/ReadonlyArray#prototype.map",
+          "lib:es/ReadonlyArray#prototype.reduce"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/permission-provenance.ts#visit",
+      "name": "visit",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:seen",
+          "l:path",
+          "l:role",
+          "l:here",
+          "l:parent",
+          "l:state",
+          "l:child",
+          "l:seen1",
+          "l:ownGrants"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:role",
+          "name": "role",
+          "type": {
+            "decl": "t:apps/permission-provenance.ts#Role",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:seen",
+          "name": "seen",
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#Role",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:path",
+          "name": "path",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/permission-provenance.ts#WalkState",
+        "k": "ref"
+      },
+      "span": {
+        "column": 15,
+        "end": 6311,
+        "file": "apps/permission-provenance.ts",
+        "line": 101,
+        "start": 5601
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/permission-provenance.ts",
   "types": [
     {

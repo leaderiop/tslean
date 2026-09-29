@@ -3,7 +3,7 @@ id: T-P0-32
 title: "permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-32
 claimed_at: 2026-09-29T21:56:07Z
 size: S
@@ -17,6 +17,8 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "packages/translate/test/**"
   - ".plan/reports/P2-corpus-frontier.md"
+  - "proof/Proof/PermissionProvenance.lean"
+  - "tests/differential/permission-provenance.differential.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
@@ -25,7 +27,7 @@ ccr: null
 
 # T-P0-32 — permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)
 
-> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-30
 
 ## Goal

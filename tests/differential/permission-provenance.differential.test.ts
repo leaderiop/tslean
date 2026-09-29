@@ -9,25 +9,23 @@
  * two different parents' own `inherits` arrays, exactly how a graph built
  * through `resolveRoleGraph` would look).
  *
- * The curated fixture is TypeScript, run here as ordinary JavaScript — its
- * own `seen.some((r) => r === role)` guard uses JS's `===`, which IS
- * reference equality, byte-identical to real qadi's own `Set<Role>`. So at
- * THIS level (the TS source, executed directly) the fixture is fully,
- * unconditionally faithful to real qadi on every input, adversarial or
- * not — confirmed by the last test case below, which deliberately
- * constructs two independently-built, structurally-identical-but-JS-
- * distinct `Role` objects and shows both implementations agree (both
- * visit them separately). The structural-vs-identity divergence
- * `permission-provenance.ts`'s own doc comment discusses is a property of
- * the LEAN TRANSLATION specifically (Lean values have no reference
- * identity at all), not of this TypeScript source — see the note at the
- * bottom of this file for the full argument.
+ * T-P0-32 (gate H-11, option A, 2026-09-30): the curated fixture's `visit`
+ * keys its `seen` guard on the role NAME (`r.name === role.name`), no longer
+ * on the reference (`r === role`, qadi's `Set<Role>`). The two agree on every
+ * graph in which a name determines the role object, in particular on every
+ * graph `resolveRoleGraph` produces (it fails with `DuplicateRoleDefinition`
+ * on a repeated name and memoizes one object per name): the seeded sweep over
+ * resolved catalogues below checks exactly that against the real function.
+ * They DISAGREE on a by-value graph holding two DISTINCT roles with one name:
+ * the adversarial case below pins that divergence (it used to pin agreement).
  *
  * Deterministic: fixed grid, no randomness (DP-M16 discipline).
  */
 import { describe, expect, it } from "vitest"
-import { role, type Role as RealRole } from "../../../qadi/packages/core/src/Role.ts"
+import { role, resolveRoleGraph, type Role as RealRole, type RoleDefinition } from "../../../qadi/packages/core/src/Role.ts"
 import { permissionProvenance as realPermissionProvenance } from "../../../qadi/packages/core/src/Role.ts"
+// qadi's own copy of `effect` runs qadi's `resolveRoleGraph` (effect-lean pins another release).
+import * as QadiEffect from "../../../qadi/packages/core/node_modules/effect/dist/Effect.js"
 import {
   permissionProvenance as fixturePermissionProvenance,
   type Role as FixtureRole,
@@ -136,49 +134,71 @@ describe("CCR-EL-089 differential: curated functional-seen permissionProvenance 
     expect(grants(realPermissionProvenance(real))).toEqual(grants(fixturePermissionProvenance(mine)))
   })
 
-  it("two independently-built, structurally-identical-but-JS-distinct Role objects are STILL visited separately by the curated fixture too, matching real qadi exactly — the TS/JS source's own `===` is reference equality, identically to real qadi's, for every input; see the note below on where the structural-vs-identity divergence actually lives", () => {
+  it("T-P0-32 divergence: two DISTINCT roles sharing a name are both visited by real qadi, but the name-keyed fixture drops the second one's grants", () => {
     const grandCopy1 = role({ name: "grand", permissions: [{ resource: "doc", action: "read" }] })
-    const grandCopy2 = role({ name: "grand", permissions: [{ resource: "doc", action: "read" }] }) // a SEPARATE object, same shape
+    const grandCopy2 = role({ name: "grand", permissions: [{ resource: "doc", action: "write" }] }) // a SEPARATE object, same name
     const real = role({ name: "child", inherits: [grandCopy1, grandCopy2] })
 
     const mineGrandCopy1: FixtureRole = { name: "grand", permissions: [{ resource: "doc", action: "read" }], inherits: [] }
-    const mineGrandCopy2: FixtureRole = { name: "grand", permissions: [{ resource: "doc", action: "read" }], inherits: [] }
+    const mineGrandCopy2: FixtureRole = { name: "grand", permissions: [{ resource: "doc", action: "write" }], inherits: [] }
     const mine: FixtureRole = { name: "child", permissions: [], inherits: [mineGrandCopy1, mineGrandCopy2] }
 
-    const expected = [
+    expect(grants(realPermissionProvenance(real))).toEqual([
       { permission: "doc:read", grantedBy: "grand", path: ["child", "grand"] },
-      { permission: "doc:read", grantedBy: "grand", path: ["child", "grand"] },
-    ]
-    expect(grants(realPermissionProvenance(real))).toEqual(expected)
-    expect(grants(fixturePermissionProvenance(mine))).toEqual(expected)
+      { permission: "doc:write", grantedBy: "grand", path: ["child", "grand"] },
+    ])
+    expect(grants(fixturePermissionProvenance(mine))).toEqual([{ permission: "doc:read", grantedBy: "grand", path: ["child", "grand"] }])
+  })
+
+  it("resolveRoleGraph refuses the divergent input: a repeated role name fails with DuplicateRoleDefinition", () => {
+    const exit = QadiEffect.runSync(QadiEffect.exit(resolveRoleGraph([{ name: "grand" }, { name: "grand" }])))
+    expect(JSON.stringify(exit)).toContain("DuplicateRoleDefinition")
+  })
+
+  it("agrees with real qadi on every role of 400 seeded resolveRoleGraph catalogues (seed 3203)", () => {
+    // mulberry32: deterministic, seed recorded in the test name.
+    let state = 3203
+    const rand = () => {
+      state = (state + 0x6d2b79f5) | 0
+      let x = Math.imul(state ^ (state >>> 15), 1 | state)
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+    const pick = <A,>(xs: ReadonlyArray<A>): A => xs[Math.floor(rand() * xs.length)]!
+    const NAMES = ["r0", "r1", "r2", "r3", "r4", "r5", "missing"]
+    let compared = 0
+    let resolved = 0
+    for (let n = 0; n < 400; n += 1) {
+      const size = 1 + Math.floor(rand() * 6)
+      const definitions: ReadonlyArray<RoleDefinition> = NAMES.slice(0, size).map((name) => ({
+        name,
+        permissions: Array.from({ length: Math.floor(rand() * 3) }, () => ({ resource: pick(["doc", "ledger"]), action: pick(["read", "write"]) })),
+        inherits: Array.from({ length: Math.floor(rand() * 3) }, () => pick(NAMES)),
+      }))
+      const exit = QadiEffect.runSync(QadiEffect.exit(resolveRoleGraph(definitions, { onUnknownParent: () => undefined })))
+      if (exit._tag !== "Success") continue // a cycle (CircularRoleInheritance): no graph to walk
+      resolved += 1
+      for (const r of exit.value) {
+        expect(grants(fixturePermissionProvenance(r as FixtureRole)), JSON.stringify(definitions)).toEqual(grants(realPermissionProvenance(r)))
+        compared += 1
+      }
+    }
+    expect(resolved).toBeGreaterThan(100)
+    expect(compared).toBeGreaterThan(300)
   })
 })
 
 /**
- * A note on where the structural-vs-identity divergence actually lives.
+ * A note on where the divergence lives (T-P0-32).
  *
- * `permission-provenance.ts`'s own doc comment argues that a Lean-level
- * structural "seen" is faithful to real qadi's reference-identity "seen"
- * for any `resolveRoleGraph`-produced graph, and that the one case where
- * they COULD diverge (two structurally-identical-but-distinct `Role`
- * objects) is exactly the case `resolveRoleGraph` already forbids. It is
- * tempting to try to demonstrate that divergence with a THIRD test case
- * here, constructing two separate-but-equal `Role` objects and asserting
- * the fixture and real qadi disagree — that test would fail, and rightly
- * so: the fixture is TypeScript, executed here as ordinary JavaScript, so
- * its own `seen.some((r) => r === role)` uses JS's `===`, which IS
- * reference equality, byte-identical to real qadi's own `Set<Role>` — the
- * test directly above confirms this agreement even on the adversarial
- * input. The divergence this file's own module doc discusses is a
- * property of the LEAN TRANSLATION specifically (Lean's inductive values
- * have no reference identity at all — two structurally-equal `Role`
- * VALUES in Lean are not merely equal, they are the same term, so
- * "distinct-but-equal" isn't even constructible there), not of the
- * curated TypeScript source, which is fully, unconditionally faithful to
- * real qadi on every input this test file's own grid — including the
- * adversarial one — already covers. `proof/Proof/PermissionProvenance.lean`'s
- * `visit_seen_guard` theorem is the Lean-side half of this argument; there
- * is no third, empirical test that could check the JS-vs-Lean gap itself,
- * since Lean cannot even construct the input JS's own reference-distinct-
- * but-structurally-equal objects would represent.
+ * Before T-P0-32 the fixture compared references and ran identically to real
+ * qadi on every input; the divergence lived only in the LEGACY Lean model
+ * (a structural `roleEq`), where "two distinct but equal roles" cannot even be
+ * built. H-11 option A moved it into the TypeScript source itself: the fixture
+ * and both Lean models now compare names, so the model and the program agree
+ * with each other on every input (the new pipeline's
+ * `packages/translate/test/permission-provenance.test.ts` #guards the emitted
+ * Lean against Node), and the program differs from qadi exactly on graphs with
+ * two distinct roles of one name: pinned above, and outside what
+ * `resolveRoleGraph` can produce (also checked above).
  */

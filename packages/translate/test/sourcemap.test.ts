@@ -203,8 +203,11 @@ describe("corpus source maps (47 modules)", () => {
   // errorCode, isAllow, missingAttribute, stampSubjectId), +31 types (data-class
   // records and unions, service operation records, services records), 21 fewer
   // front refusals (data classes, ports and Effect-typed records now map).
-  it("totals: 94 functions, 6 constants, 146 types (68 spanned), 77 front refusals, no translator refusals", () => {
+  // T-P0-32 (H-11 option A): permission-provenance#visit compares `seen` by
+  // `name`, so visit (was TSL-E303) and permissionProvenance (was TSL-E217)
+  // extract: +2 functions, 2 fewer front refusals.
+  it("totals: 96 functions, 6 constants, 146 types (68 spanned), 75 front refusals, no translator refusals", () => {
     const maps = modules.map((m) => JSON.parse(load(m).committed))
-    expect(summarize(maps)).toEqual({ functions: 94, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 77, refusedTranslator: 0 })
+    expect(summarize(maps)).toEqual({ functions: 96, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 75, refusedTranslator: 0 })
   })
 })

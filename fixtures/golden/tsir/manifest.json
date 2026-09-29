@@ -625,32 +625,6 @@
       }
     },
     {
-      "decl": "v:apps/permission-provenance.ts#visit",
-      "codes": [
-        "TSL-E303"
-      ],
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 7326,
-        "end": 8040,
-        "line": 126,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/permission-provenance.ts#permissionProvenance",
-      "codes": [
-        "TSL-E217"
-      ],
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 8042,
-        "end": 8154,
-        "line": 143,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/permission-support.ts#PermissionKey",
       "codes": [
         "TSL-E122"
@@ -1529,9 +1503,9 @@
       "decl": "t:apps/permission-provenance.ts#Permission",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 6839,
-        "end": 6926,
-        "line": 104,
+        "start": 5100,
+        "end": 5187,
+        "line": 79,
         "column": 1
       }
     },
@@ -1539,9 +1513,9 @@
       "decl": "t:apps/permission-provenance.ts#Role",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 6928,
-        "end": 7071,
-        "line": 109,
+        "start": 5189,
+        "end": 5332,
+        "line": 84,
         "column": 1
       }
     },
@@ -1549,9 +1523,9 @@
       "decl": "t:apps/permission-provenance.ts#PermissionGrant",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 7073,
-        "end": 7210,
-        "line": 115,
+        "start": 5334,
+        "end": 5471,
+        "line": 90,
         "column": 1
       }
     },
@@ -1559,9 +1533,9 @@
       "decl": "t:apps/permission-provenance.ts#WalkState",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 7212,
-        "end": 7324,
-        "line": 121,
+        "start": 5473,
+        "end": 5585,
+        "line": 96,
         "column": 1
       }
     },
@@ -2608,16 +2582,6 @@
       }
     },
     {
-      "code": "TSL-E303",
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 7448,
-        "end": 7458,
-        "line": 127,
-        "column": 24
-      }
-    },
-    {
       "code": "TSL-E122",
       "span": {
         "file": "apps/permission-support.ts",
@@ -2935,16 +2899,6 @@
         "end": 3463,
         "line": 82,
         "column": 31
-      }
-    },
-    {
-      "code": "TSL-E217",
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 8078,
-        "end": 8154,
-        "line": 143,
-        "column": 37
       }
     }
   ]

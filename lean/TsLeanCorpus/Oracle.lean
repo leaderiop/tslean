@@ -15,6 +15,7 @@ import TsLeanCorpus.Apps.NumberGuardErasure.Oracle
 import TsLeanCorpus.Apps.PaymentPort.Oracle
 import TsLeanCorpus.Apps.PaymentService.Oracle
 import TsLeanCorpus.Apps.PermissionKey.Oracle
+import TsLeanCorpus.Apps.PermissionProvenance.Oracle
 import TsLeanCorpus.Apps.PolicyFieldOptions.Oracle
 import TsLeanCorpus.Apps.PolicyHistoryOptions.Oracle
 import TsLeanCorpus.Apps.PolicyRelationshipSignature.Oracle
@@ -54,6 +55,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.PaymentPort.table
   ++ TsLeanCorpus.Oracle.Apps.PaymentService.table
   ++ TsLeanCorpus.Oracle.Apps.PermissionKey.table
+  ++ TsLeanCorpus.Oracle.Apps.PermissionProvenance.table
   ++ TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.table
   ++ TsLeanCorpus.Oracle.Apps.PolicyHistoryOptions.table
   ++ TsLeanCorpus.Oracle.Apps.PolicyRelationshipSignature.table

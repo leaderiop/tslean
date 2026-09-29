@@ -7,10 +7,10 @@
       "spanSource": "statement",
       "ts": {
         "column": 1,
-        "end": 6926,
+        "end": 5187,
         "file": "apps/permission-provenance.ts",
-        "line": 104,
-        "start": 6839
+        "line": 79,
+        "start": 5100
       },
       "tsirId": "t:apps/permission-provenance.ts#Permission"
     },
@@ -21,10 +21,10 @@
       "spanSource": "statement",
       "ts": {
         "column": 1,
-        "end": 7210,
+        "end": 5471,
         "file": "apps/permission-provenance.ts",
-        "line": 115,
-        "start": 7073
+        "line": 90,
+        "start": 5334
       },
       "tsirId": "t:apps/permission-provenance.ts#PermissionGrant"
     },
@@ -35,10 +35,10 @@
       "spanSource": "statement",
       "ts": {
         "column": 1,
-        "end": 7071,
+        "end": 5332,
         "file": "apps/permission-provenance.ts",
-        "line": 109,
-        "start": 6928
+        "line": 84,
+        "start": 5189
       },
       "tsirId": "t:apps/permission-provenance.ts#Role"
     },
@@ -49,44 +49,43 @@
       "spanSource": "statement",
       "ts": {
         "column": 1,
-        "end": 7324,
+        "end": 5585,
         "file": "apps/permission-provenance.ts",
-        "line": 121,
-        "start": 7212
+        "line": 96,
+        "start": 5473
       },
       "tsirId": "t:apps/permission-provenance.ts#WalkState"
-    }
-  ],
-  "module": "apps/permission-provenance.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E217"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.permissionProvenance",
+      "leanLine": 42,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 8154,
+        "column": 37,
+        "end": 6425,
         "file": "apps/permission-provenance.ts",
-        "line": 143,
-        "start": 8042
+        "line": 118,
+        "start": 6349
       },
       "tsirId": "v:apps/permission-provenance.ts#permissionProvenance"
     },
     {
-      "codes": [
-        "TSL-E303"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.visit",
+      "leanLine": 25,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 8040,
+        "column": 15,
+        "end": 6311,
         "file": "apps/permission-provenance.ts",
-        "line": 126,
-        "start": 7326
+        "line": 101,
+        "start": 5601
       },
       "tsirId": "v:apps/permission-provenance.ts#visit"
     }
   ],
+  "module": "apps/permission-provenance.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }
