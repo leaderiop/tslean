@@ -3,9 +3,9 @@ id: T-P2-11e
 title: "Proof port: RolePermissions, RulePolicyMutual, ChainSafety"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-11e
+claimed_at: 2026-09-29T08:29Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
