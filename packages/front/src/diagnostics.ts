@@ -205,6 +205,12 @@ export const CODES = {
     title: "A built-in that mutates its receiver is called on a value that is not a fresh temporary",
     hint: "Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator); an in-place update is only carried once backward functions land (T-P3-05).",
   },
+  // T-P0-47 reviewer finding: an interior assignment rebinds only the root name.
+  "TSL-E314": {
+    block: "ownership",
+    title: "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold",
+    hint: "Rebuild the value instead (`o = { ...o, f: v }`, `xs = [...xs.slice(0, i), v, ...xs.slice(i + 1)]`); an in-place update is only carried once backward functions land (T-P3-05).",
+  },
   "TSL-E302": {
     block: "ownership",
     title: "A closure mutates a captured local, or the capture is observed through another path",

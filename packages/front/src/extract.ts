@@ -51,7 +51,7 @@ export interface FrontExtractOptions {
   /** Census support: observed once the project is open, before lowering
    * (the census reads checker advisories off it). */
   readonly onLoaded?: (project: LoadedProject) => void
-  /** TEST ONLY (T-P0-47): keep the declarations TSL-E313 refuses, for the
+  /** TEST ONLY (T-P0-47): keep the declarations TSL-E313/TSL-E314 refuse, for the
    * ownership-pass tests. See `ExtractOptions.keepReceiverMutation`. */
   readonly keepReceiverMutation?: boolean
 }

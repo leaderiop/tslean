@@ -68,10 +68,12 @@ describe("T-P0-30 front-end", async () => {
       expect(diagnostic?.message).toContain('"n"')
     })
 
-    it("refuses a write through a captured object and through the lambda's own parameter, accepts one to the lambda's own local", () => {
+    it("refuses a write through a captured object and through the lambda's own parameter, refuses one to the lambda's own local (an interior assignment, TSL-E314)", () => {
       expect(status("blockWritesCapturedField")).toMatchObject({ status: "refused", codes: ["TSL-E302"] })
       expect(status("blockWritesParamField")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
-      expect(status("blockWritesOwnLocal")?.status).toBe("extracted")
+      // A write to the lambda's own `const` local is an interior assignment: Lean rejects the rebinding of a
+      // `const` (loud) and a `let` would keep a stale alias, so TSL-E314 refuses it (T-P0-47 review).
+      expect(status("blockWritesOwnLocal")).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     })
 
     it("refuses a lambda that assigns its own parameter with the statement it cannot model, not a wrong value", () => {

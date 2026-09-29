@@ -1,6 +1,6 @@
 ---
 id: T-P0-48
-title: "Interior assignment (`p.f = v`, `xs[i] = v`, `xs.length = 0`) on a parameter or a `const` local extracts and emits `x := …` on an immutable binder: refuse or translate before an emitter change makes it silent"
+title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
 status: todo
@@ -21,32 +21,33 @@ evidence: []
 ccr: null
 ---
 
-# T-P0-48 — Interior assignment is loud today; keep it from becoming silent
+# T-P0-48 — Re-admit the unaliased interior assignment
 
 > **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
-> **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions)
+> **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
-## Why (probed 2026-09-29 by T-P0-47, scratch fixture, `extractProgram` then `translateProgram`)
+## Why
+
+Review of T-P0-47 (omp-reviewer, 2026-09-29) probed interior assignment and found it was NOT loud for a `let` local, contrary to the implementer's note. The emission is a rebinding of the root name (`o := { o with n := 2 }`); a `const` or parameter root is rejected by Lean ("Variable `o` cannot be mutated", loud), but a `let` root builds and the update reaches only that name:
 
 ```ts
-type Bag = { items: number[]; n: number }
-export const paramFieldAssign = (b: Bag): void => { b.n = 1 }        // extracted; Lean: `b := { b with n := 1 }` on the parameter binder
-export const paramIndexAssign = (xs: number[]): void => { xs[0] = 1 } // extracted; Lean: `xs := TsLean.List.set xs 0 1`
-export const paramLength = (xs: number[]): void => { xs.length = 0 }  // extracted; Lean: `xs := { xs with length := 0 }` (also ill-typed)
-export const localFieldAssign = (): Bag => { const b: Bag = { items: [], n: 0 }; b.n = 1; return b } // `let b := …; b := …`
+export const aliasInterior = (): number => { let o = { n: 1 }; const p = o; o.n = 2; return p.n }            // JS 2, emitted Lean 1
+export const aliasInteriorArr = (): number => { let a = [1, 2]; const b = a; a[0] = 9; return b[0] ?? 0 }   // JS 9, Lean 1
+export const aliasParamLet = (q: { n: number }): number => { let o = q; o.n = 2; return q.n }               // JS 2, Lean q.n unchanged
+export const aliasInLambda = (): number => { let o = { n: 1 }; const f = () => o.n; o.n = 5; return f() }   // JS 5, Lean 1
+export const nested = (): number => { let o = { a: { n: 1 } }; const e = o.a; o.a.n = 7; return e.n }       // JS 7, Lean 1
 ```
 
-Every one is LOUD today (Lean: `Variable b cannot be mutated`), so nothing silent ships, but it is the same class as the receiver mutation T-P0-47 refuses (TSL-E313): the caller-visible update of a parameter's interior cannot be carried by the value semantics, and the moment the emitter declares such binders `let mut` (or T-P3-05's backward functions land partially) the parameter form would type-check and DROP the update the caller observes.
+Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sound minimum to the T-P0-47 branch: **TSL-E314 refuses every interior assignment** (any root, any depth, compound forms), fixtures `interior*` in `packages/front/test/fixtures/receiver-mutation/input.ts`. Corpus census: 0 changes (`fixtures/apps` has none).
 
-## Deliverables
+## Deliverables (optional narrowing; the soundness fix is already in)
 
-- an assignment to a place rooted at a PARAMETER (field, index, `length`), and to a place of a local that is not declared with `let`, is refused at lowering with the ownership code that fits (`TSL-E313` reworded to cover it, or `TSL-E312` for a borrowed parameter), unless T-P3-05 translates it;
-- an assignment to a place of a `let` local stays extracted only if the emission is a `let mut` rebinding (probe with the real-Lean probe `packages/translate/test/support/lean-probe.ts`);
-- probes for each of the four shapes, corpus census (0 changes expected: `fixtures/apps` has no such assignment).
+- re-admit a depth-1 interior assignment on a `let` local that is initialised by a fresh temporary (`isFreshTemporary`), is never captured by a lambda, and whose every other occurrence is the base of a field/index read, the receiver of a read-only built-in, or the operand of `return` (no alias, no element view, no closure) — emitted as the `let mut` rebinding it already is, with Node-derived `#guard`s; every other shape stays TSL-E314;
+- or, if T-P3-02's escape facts are wired first, use them instead of the syntactic rule.
 
 ## Acceptance criteria
 
-- [ ] the four probes are refused with a registered code, or elaborate in Lean and `#guard`-evaluate to the ECMAScript value
+- [ ] each of the five probes above stays refused (TSL-E314), and the re-admitted shape `let o = { n: 0 }; o.n += 1; return o` evaluates to the ECMAScript value in Lean (`#guard`)
 - [ ] `pnpm check` exits 0
 
 ## Handoff log

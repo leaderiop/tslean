@@ -129,3 +129,24 @@ export const readToReversed = (xs: readonly number[]): number[] => xs.toReversed
 export const readSpreadUpdate = (b: { n: number }): { n: number } => ({ ...b, n: 2 })
 export const readMapNew = (xs: readonly number[]): number[] => xs.map((x) => x + 1)
 export const readLocalBuilderByFold = (xs: readonly number[]): number[] => xs.reduce((acc: number[], x) => [...acc, x], [])
+
+// --- refused: an interior assignment (TSL-E314). Lean rebinds only the ROOT name: a `let` local
+// builds and silently keeps the old value in every alias, element view and closure; a `const` or a
+// parameter is rejected by Lean today (loud) and is refused here so an emitter change cannot make it silent.
+
+export const interiorAliasField = (): number => { let o = { n: 1 }; const p = o; o.n = 2; return p.n }
+export const interiorAliasIndex = (): number => { let a = [1, 2]; const b = a; a[0] = 9; return b[0] ?? 0 }
+export const interiorAliasParam = (q: { n: number }): number => { let o = q; o.n = 2; return q.n }
+export const interiorAliasClosure = (): number => { let o = { n: 1 }; const f = () => o.n; o.n = 5; return f() }
+export const interiorNested = (): number => { let o = { a: { n: 1 } }; const e = o.a; o.a.n = 7; return e.n }
+export const interiorConst = (): number => { const o = { n: 1 }; o.n = 2; return o.n }
+export const interiorParamField = (b: Bag): number => { b.n = 5; return b.n }
+export const interiorParamIndex = (xs: number[]): void => { xs[0] = 1 }
+export const interiorLength = (): number => { const a = [1, 2]; a.length = 0; return a.length }
+export const interiorCompound = (): number => { let o = { n: 1 }; o.n += 1; return o.n }
+export const interiorInLambda = (): number[] => [1, 2].map((x) => { const o = { n: 0 }; o.n = x; return o.n })
+
+// --- accepted: a whole-local rebinding is the emission, and a rebuilt value carries the update ---
+
+export const rebindWhole = (): number => { let o = { n: 1 }; o = { n: 2 }; return o.n }
+export const rebindSpread = (): number => { let o = { n: 1 }; const p = o; o = { ...o, n: 2 }; return p.n + o.n }

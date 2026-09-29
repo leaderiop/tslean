@@ -19,7 +19,7 @@ touches:
   - "packages/front/test/ownership-local.test.ts"
   - "packages/front/test/support/node-stubs.d.ts"
   - "packages/translate/test/sourcemap.test.ts"
-  - ".plan/phases/P2-translator/tasks/T-P2-30-local-builder-rebinding.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md"
   - ".plan/phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md"
   - ".plan/phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md"
   - ".plan/phases/P3-ownership/tasks/T-P3-10-external-and-callback-mutation.md"
@@ -74,4 +74,4 @@ ccr: CCR-EL-151
 - Did: `TSL-E313` refusal at lowering (`packages/front/src/lower/receiver-mutation.ts`, table `packages/front/src/mutating-members.ts` checked against the TS lib by `mutating-members.test.ts`); wired into `lowerFunctionLikeBound` and module constants. Two declarations change status: `group-by-head#groupByHead`, `field-path-project#groupByHead` (extracted -> refused TSL-E313). Test-only opt-out `keepReceiverMutation` so the unwired ownership passes keep their tests on real IR (pinned: no production source sets it).
 - Acceptance: `pnpm vitest run packages/front/test/receiver-mutation.test.ts packages/front/test/mutating-members.test.ts` -> 32 passed (8 fail on the old wiring); generators `--check` x2 byte-identical; 47/47 `lake build TsLeanCorpus.Apps.<M>`; `lake build TsLeanCorpus TsLeanProofs` ok; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanProofs clean; `pnpm tsc -p packages/tsconfig.json` exit 0; `pnpm check` exit 0 (second run; the first stopped at the front-hygiene corpus-name gate, fixed by rewording); spec checks + `check-plan` ok.
 - Evidence: .plan/reports/P0-front-end/T-P0-47.md
-- Open: follow-ups T-P2-30, T-P0-48, T-P0-49, T-P3-10. Unmerged branches k (T-P2-23) and m (T-P2-28 proof) reference removed externals: they must be redone.
+- Open: follow-ups T-P2-31, T-P0-48, T-P0-49, T-P3-10. Unmerged branches k (T-P2-23) and m (T-P2-28 proof) reference removed externals: they must be redone.

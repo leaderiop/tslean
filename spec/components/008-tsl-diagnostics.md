@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.14 (2026-09-29): CCR-EL-151 — T-P0-47 registers `TSL-E313` (a built-in that mutates its receiver — `xs.push(v)`, `m.set(k, v)`, `s.add(v)`, `xs.sort()`, `Object.assign(target, …)` — is called on a value that is not a fresh temporary) and produces it in the lowering (`packages/front/src/lower/receiver-mutation.ts`). The mutation is not carried by the value semantics of the emitted Lean, so `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extracted to functions that could only return the empty map; both are now refused. See EL-COMP-007 §4a. |
+> | Change History | 1.14 (2026-09-29): CCR-EL-151 — T-P0-47 registers `TSL-E313` (a built-in that mutates its receiver — `xs.push(v)`, `m.set(k, v)`, `s.add(v)`, `xs.sort()`, `Object.assign(target, …)` — is called on a value that is not a fresh temporary) and produces it in the lowering (`packages/front/src/lower/receiver-mutation.ts`). The mutation is not carried by the value semantics of the emitted Lean, so `fixtures/apps/group-by-head.ts#groupByHead` and its copy in `field-path-project.ts` extracted to functions that could only return the empty map; both are now refused. `TSL-E314` (an interior assignment `o.f = v` / `xs[i] = v` / `xs.length = n`) is registered with it: the emitted Lean rebinds only the root name, so an aliased `let` local built and kept the value from before the assignment (`let p = o; o.n = 2; p.n` is 2 in JavaScript, 1 in Lean). See EL-COMP-007 §4a. |
 > | Change History | 1.13 (2026-09-29): CCR-EL-148 — T-P0-37 registers `TSL-E123` (a type that admits both `null` and `undefined` alongside a non-nullish member, including an optional field `x?: T \| null`): the model has one absent value per type and `null === undefined` is false, so `T \| null \| undefined` is refused instead of mapped to a conflating option. `T \| undefined` and `T \| null` keep mapping to `option`. The same task refuses a parameter with a default value under `TSL-E230` (the initializer was dropped, so an omitted or `undefined` argument would not select it: for `T \| null` the model read that `undefined` as the carried `null`). |
 > | Change History | 1.12 (2026-09-29): CCR-EL-147 — T-P0-34: `TSL-E302` now also fires for the READ half of R-Capture: a lambda that reads a captured local the enclosing function assigns after the lambda is created (or in a loop that also creates it). A callback consumed in place by an `Array` method is exempt. See EL-COMP-007 §9. |
 > | Change History | 1.11 (2026-09-29): CCR-EL-146 — T-P0-30: the lowering itself now produces two rows of the ownership block: `TSL-E302` for a block-bodied lambda that assigns a captured local (`n = …`, `n += …`, `n++`) or writes through a captured object, and `TSL-E303` for `===`/`!==` on a non-primitive-typed operand (`isPrimitiveIdentityType`: numbers, strings, booleans, literals, string enums, aliases of primitives and options of them; a comparison with `undefined`/`null` is a nullness test). A lambda that assigns its own parameter, or a field of it, is `TSL-E230`. `TSL-E214` no longer covers block-bodied lambdas. A `throw` and a `try` inside a block-bodied lambda count for the enclosing function (`TSL-E239` when its thrown union includes the unknown). |
@@ -192,10 +192,10 @@ Registered by T-P0-18 (CCR-EL-126). Emitted by the thrown-type analysis in
 `packages/front/src/throws.ts`; each row has a negative test in
 `packages/front/test/throws.test.ts`.
 
-## Ownership block (`TSL-E300`–`TSL-E313`)
+## Ownership block (`TSL-E300`–`TSL-E314`)
 
 The Tier-1 ownership and identity rules of
-[EL-COMP-007 §11](007-ownership-tier1.md#11-diagnostics-tsl-e300tsl-e312) allocate this
+[EL-COMP-007 §11](007-ownership-tier1.md#11-diagnostics-tsl-e300tsl-e314) allocate this
 block. Every row is a located `error`-category diagnostic.
 
 | Code | Block | Meaning | Example | Fix hint |
@@ -214,8 +214,9 @@ block. Every row is a located `error`-category diagnostic.
 | `TSL-E311` | ownership | `this`-mutation without a uniquely-owned receiver at every call site. | a method body assigns through `this` on a shared instance | Return the updated receiver and rebind it at each call. |
 | `TSL-E312` | ownership | Mutation of a place rooted at a borrowed local. | writing a field of a read-only borrowed parameter | Request ownership (and satisfy R-UniqueParam) instead of borrowing. |
 | `TSL-E313` | ownership | A built-in that mutates its receiver (or, for a static, its first argument) is called on a value that is not a fresh temporary. | `const groups = new Map(); groups.set(k, v)`; `xs.push(v)` on a parameter; `xs.sort()`; `Object.assign(target, patch)` | Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator); an in-place update is only carried once backward functions land (T-P3-05). |
+| `TSL-E314` | ownership | An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`, compound forms) updates a value other names may hold: the emitted Lean rebinds only the root name. | `let p = o; o.n = 2; p.n`; `a[0] = 9` after `const b = a`; a closure reading `o` created before `o.n = 5`; `b.n = 5` on a parameter | Rebuild the value instead (`o = { ...o, f: v }`); an in-place update is only carried once backward functions land (T-P3-05). |
 
-Registered by T-P3-01 (CCR-EL-132); `TSL-E313` by T-P0-47 (CCR-EL-151), produced by the lowering. `TSL-E313`–`TSL-E399` are reserved for the
+Registered by T-P3-01 (CCR-EL-132); `TSL-E313` and `TSL-E314` by T-P0-47 (CCR-EL-151), produced by the lowering. `TSL-E315`–`TSL-E399` are reserved for the
 ownership lane and MUST NOT be emitted until registered here; consumers are
 T-P3-02 (the analysis), T-P3-03/T-P3-04 (identity and exactness refinement), and the
 negative fixtures of T-P3-07.

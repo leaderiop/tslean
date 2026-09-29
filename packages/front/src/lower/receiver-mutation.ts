@@ -1,4 +1,4 @@
-import type { Diagnostic, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import type { Diagnostic, Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
 import { mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
 import { walkExpr, walkStmts } from "../tsir-walk.ts"
@@ -157,4 +157,72 @@ export function refuseReceiverMutation(
     span: first.call.span,
     hint: registered.hint,
   }
+}
+
+/** An interior assignment (`o.n = v`, `xs[i] = v`, `xs.length = 0`, and their
+ * compound forms) changes a value other names may hold (T-P0-47 reviewer
+ * finding, TSL-E314).
+ *
+ * The emission is a rebinding of the ROOT name: `o := { o with n := v }`. A
+ * `const` or a parameter cannot be rebound, so today Lean rejects the module
+ * (loud). A `let` local CAN, and then the update reaches only that name:
+ * `let o = {n: 1}; const p = o; o.n = 2; return p.n` is `2` in JavaScript and
+ * `1` in the emitted Lean, which builds; the same for an element
+ * (`const b = a; a[0] = 9; b[0]`), a closure that reads the local
+ * (`const f = () => o.n; o.n = 5; f()`), a `let` initialised from a parameter,
+ * and every nested place (`o.items[0] = 1` under an earlier `const e = o.items`).
+ * Deciding that a given place is unaliased needs the escape analysis of
+ * T-P3-02/T-P3-08, which is not wired. Until it is, every interior assignment
+ * is refused; rebuild the value instead (`o = { ...o, n: 2 }`). */
+export interface InteriorAssignment {
+  readonly stmt: Extract<TsirStmt, { k: "assign" }>
+  /** The place, rendered for the message (`o.n`, `xs[…]`, `b.items[…]`). */
+  readonly place: string
+}
+
+function renderPlace(place: Place, names: ReadonlyMap<string, string>): string {
+  switch (place.k) {
+    case "local":
+      return names.get(String(place.local)) ?? String(place.local).replace(/^.*[:#]/, "")
+    case "field":
+      return `${renderPlace(place.base, names)}.${place.name}`
+    case "index":
+      return `${renderPlace(place.base, names)}[…]`
+  }
+}
+
+/** Every assignment whose target is not a whole local, in walk order. */
+export function findInteriorAssignments(root: readonly TsirStmt[] | TsirExpr): InteriorAssignment[] {
+  const found: InteriorAssignment[] = []
+  const names = new Map<string, string>()
+  const stmt = (s: TsirStmt): void => {
+    if (s.k === "let") names.set(String(s.id), s.name)
+    if (s.k === "assign" && s.target.k !== "local") found.push({ stmt: s, place: "" })
+  }
+  if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt })
+  else walkExpr(root as TsirExpr, { stmt })
+  return found.map((f) => ({ stmt: f.stmt, place: renderPlace(f.stmt.target, names) }))
+}
+
+/** The TSL-E314 refusal of the first interior assignment in `root`. */
+export function refuseInteriorAssignment(root: readonly TsirStmt[] | TsirExpr): Diagnostic | undefined {
+  const [first, ...rest] = findInteriorAssignments(root)
+  if (first === undefined) return undefined
+  const registered = CODES["TSL-E314"]
+  const more = rest.length === 0 ? "" : ` (and ${rest.length} more in this declaration)`
+  return {
+    code: "TSL-E314",
+    category: "error",
+    message: `${registered.title}: \`${first.place}\` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment${more}`,
+    span: first.stmt.value.span,
+    hint: registered.hint,
+  }
+}
+
+/** Both refusals of an in-place update the value semantics cannot carry. */
+export function refuseInPlaceMutation(
+  root: readonly TsirStmt[] | TsirExpr,
+  params: ReadonlySet<string> = new Set(),
+): Diagnostic | undefined {
+  return refuseReceiverMutation(root, params) ?? refuseInteriorAssignment(root)
 }

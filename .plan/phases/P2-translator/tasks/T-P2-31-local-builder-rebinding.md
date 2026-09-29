@@ -1,5 +1,5 @@
 ---
-id: T-P2-30
+id: T-P2-31
 title: "Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems"
 phase: P2
 lane: translate
@@ -25,7 +25,7 @@ evidence: []
 ccr: null
 ---
 
-# T-P2-30 — Thread local builder mutation as a rebinding
+# T-P2-31 — Thread local builder mutation as a rebinding
 
 > **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** T-P0-47 (the refusal this task narrows), T-P3-02 (ownership classification of locals)

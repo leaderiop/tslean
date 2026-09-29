@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.3 (2026-09-29): CCR-EL-151 — T-P0-47 adds §4a (receiver-mutating built-ins) and the `TSL-E313` row. `Map#set`, `Array#push`, `sort`, `Object.assign(target, …)` and the rest of the ECMA-262 table change the value they are called on; the value semantics of the emitted Lean has no such update, so the mutation vanished (`fixtures/apps/group-by-head.ts` extracted to a function that could only return the empty map). Until backward functions carry the update (T-P3-05, T-P3-08), the lowering refuses the enclosing declaration unless the mutated operand is a fresh temporary. |
+> | Change History | 1.3 (2026-09-29): CCR-EL-151 — T-P0-47 adds §4a (receiver-mutating built-ins) and the `TSL-E313` row. `Map#set`, `Array#push`, `sort`, `Object.assign(target, …)` and the rest of the ECMA-262 table change the value they are called on; the value semantics of the emitted Lean has no such update, so the mutation vanished (`fixtures/apps/group-by-head.ts` extracted to a function that could only return the empty map). Until backward functions carry the update (T-P3-05, T-P3-08), the lowering refuses the enclosing declaration unless the mutated operand is a fresh temporary. Reviewer amendment: §4a also states R-InteriorAssignment (`TSL-E314`): an interior assignment `o.f = v` / `xs[i] = v` rebinds only the root name, so an aliased `let` local kept the stale value in Lean. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-147 — T-P0-34: §9 R-Capture states which half is enforced where. The write half (a closure assigning a capture, or writing through one) and the read half (an enclosing-function assignment the closure would observe differently, `lateCapturedWrite`) are both enforced at the lowering (`lowerLambda`) as `TSL-E302`; the read half refuses an assignment textually after the closure or in a loop that also creates it, exempting a callback consumed in place. T-P3-08 must not duplicate either check. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 wires two rules into the lowering ahead of T-P3-08: R-Identity for `===`/`!==` (`TSL-E303`, `packages/front/src/lower/expr.ts` through `checkIdentityEquality`) and the write half of R-Capture for block-bodied lambdas (`TSL-E302`). The `Map`/`Set` key and `includes`/`indexOf` halves (`TSL-E304`) stay with T-P3-08; the array `includes`/`indexOf` rows model number elements only, so an object-typed membership test is the opaque external until then. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-132 — T-P3-01 establishes the Tier-1 rule set: the place/allocation/escape model over TSIR, the uniqueness obligation for mutating parameters, the identity rule on primitives only, exactness for reflective operations, the live-iteration rule, the throw-path rule, the callback/capture and external-contract rules, the realm assumptions, and the `TSL-E300`–`TSL-E312` diagnostic block registered in EL-COMP-008 (revision 1.6). |
@@ -157,6 +157,16 @@ carried by a backward function. The translator does not thread the update today
 mutation in the emitted Lean: a `let` cannot be rebound, and the call lowers to an opaque
 external whose result is discarded. The refusal is the sound minimum until the emission
 exists; when it does, `TSL-E313` narrows to the shapes §2–§4 still refuse.
+
+**R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
+`xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.
+The emission of such an assignment is a rebinding of the ROOT name (`o := { o with f := v }`),
+which reaches no other name, element view or closure holding the value. A `const` local or
+a parameter cannot be rebound (Lean rejects the module); a `let` local can, and then builds
+with the stale value in every alias (`let p = o; o.f = 2; p.f`; `const b = a; a[0] = 9; b[0]`;
+`const g = () => o.f; o.f = 5; g()`; a `let` initialised from a parameter). Proving a place
+unaliased is the escape analysis of T-P3-02/T-P3-08; the refusal is the sound minimum until
+it is wired. Rebuild the value (`o = { ...o, f: v }`) instead.
 
 > Counterexample (the builder that vanished): JS returns `Map {a => [[x],[z]], b => [[y]]}`;
 > the emitted Lean returned the empty map.
@@ -326,10 +336,10 @@ method body that mutates through `this` is translated only when every call site 
 uniquely-owned receiver, refused with `TSL-E311` otherwise (the v0 module shape admits
 records with methods only, so this rule guards the record-method form).
 
-## 11. Diagnostics `TSL-E300`–`TSL-E313`
+## 11. Diagnostics `TSL-E300`–`TSL-E314`
 
 The block is registered in [EL-COMP-008 §Ownership](008-tsl-diagnostics.md) with one row
-per code; `TSL-E314`–`TSL-E399` are reserved and MUST NOT be emitted. Summary of the
+per code; `TSL-E315`–`TSL-E399` are reserved and MUST NOT be emitted. Summary of the
 allocation, all in the `ownership` block:
 
 | Code | Rule | Fires when |
@@ -348,6 +358,7 @@ allocation, all in the `ownership` block:
 | `TSL-E311` | §10 | `this`-mutation without a uniquely-owned receiver at every call site |
 | `TSL-E312` | §2 | mutation of a place rooted at a borrowed local |
 | `TSL-E313` | §4a | a receiver-mutating built-in on anything but a fresh temporary |
+| `TSL-E314` | §4a | an interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) |
 
 ## 12. Refusal posture
 

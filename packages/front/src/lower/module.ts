@@ -28,7 +28,7 @@ import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
-import { refuseReceiverMutation } from "./receiver-mutation.ts"
+import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -92,7 +92,7 @@ export interface ExtractOptions {
    * lowering — the census reads checker-level semantic diagnostics
    * (advisory Effect LSP codes, EV-20) from it. */
   readonly onLoaded?: ((project: LoadedProject) => void) | undefined
-  /** TEST ONLY (T-P0-47). Keep the declarations TSL-E313 refuses. Their Lean
+  /** TEST ONLY (T-P0-47). Keep the declarations TSL-E313/TSL-E314 refuse. Their Lean
    * would drop the mutation (see `receiver-mutation.ts`), so nothing that emits
    * or reports on the program may set this: it exists so the ownership passes
    * (`ownership/*`, unwired until T-P3-08) can still be tested on real lowered
@@ -676,7 +676,7 @@ function lowerFunctionLikeBound(
   if (isDiagnostic(statements)) return statements
   // A receiver-mutating built-in on a non-temporary vanishes from the value
   // semantics (T-P0-47): refuse before the body is emitted as a different program.
-  const mutation = ctx.keepReceiverMutation ? undefined : refuseReceiverMutation(statements, new Set<string>(paramIds))
+  const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(statements, new Set<string>(paramIds))
   if (mutation !== undefined) {
     ctx.diagnostics.push(mutation)
     return mutation
@@ -824,7 +824,7 @@ function lowerModuleConst(
       continue
     }
     // A constant's initialiser is a body too (T-P0-47): `const n = shared.push(1)`.
-    const mutation = ctx.keepReceiverMutation ? undefined : refuseReceiverMutation(lowered)
+    const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(lowered)
     if (mutation !== undefined) {
       ctx.diagnostics.push(mutation)
       outcomes.push({ decl: id, status: "refused", codes: [mutation.code as DiagnosticCode] })

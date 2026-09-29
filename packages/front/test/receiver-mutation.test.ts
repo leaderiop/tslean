@@ -114,6 +114,25 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
   })
 })
 
+describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () => {
+  const { program, outcomes } = await extractCached("packages/front/test/fixtures/receiver-mutation/tsconfig.json", repositoryRoot())
+  const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+
+  it("refuses every interior assignment, whatever the root (the aliased `let` shapes built and returned the stale value in Lean)", () => {
+    for (const name of [
+      "interiorAliasField", "interiorAliasIndex", "interiorAliasParam", "interiorAliasClosure", "interiorNested",
+      "interiorConst", "interiorParamField", "interiorParamIndex", "interiorLength", "interiorCompound", "interiorInLambda",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
+    }
+    expect(program.diagnostics.some((d) => d.code === "TSL-E314" && d.message.includes("`o.n`"))).toBe(true)
+  })
+
+  it("keeps a whole-local rebinding extracted (the emission carries it)", () => {
+    for (const name of ["rebindWhole", "rebindSpread"]) expect(status(name), name).toMatchObject({ status: "extracted" })
+  })
+})
+
 describe("T-P0-47 the corpus", async () => {
   const root = repositoryRoot()
   const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))

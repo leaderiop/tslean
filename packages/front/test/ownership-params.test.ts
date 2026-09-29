@@ -420,7 +420,7 @@ describe("throw-path rule across loop back-edges (T-P0-39)", () => {
 
   it("the extracted probes: c6 (for), for-of and while shapes are TSL-E307; the guard-before-loop and no-throw shapes are not", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root })
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
     const byName = (name: string) => extracted.modules.flatMap((m) => m.functions).find((f) => f.name === name)
     const ownsAll = new Map<DeclId, string[]>()
     for (const name of ["c6", "c6ForOf", "c6While", "guardBeforeLoop", "loopNoThrow"]) ownsAll.set(byName(name)!.id, ["b"])

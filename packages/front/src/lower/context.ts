@@ -43,7 +43,7 @@ export interface LowerContext {
    * declaration, the instance each call site resolves to, and the names of
    * instance-backed generics. Absent when the module has no generics. */
   readonly mono?: MonoPlan | undefined
-  /** TEST ONLY (T-P0-47): do not refuse receiver-mutating calls (TSL-E313). */
+  /** TEST ONLY (T-P0-47): do not refuse receiver-mutating calls or interior assignments (TSL-E313, TSL-E314). */
   readonly keepReceiverMutation?: boolean | undefined
 }
 
