@@ -3,7 +3,7 @@ id: T-P2-11l
 title: "Proof port: RecordUnknownWidening, NumberGuardErasure"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-D
 claimed_at: 2026-09-29T15:54Z
 size: M
@@ -14,6 +14,8 @@ touches:
   - "proof/TsLeanProofs/RecordUnknownWidening.lean"
   - "proof/TsLeanProofs/NumberGuardErasure.lean"
   - ".plan/reports/P2-proof-port/T-P2-11l.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -69,3 +71,12 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T18:05Z · omp-proof-D · claimed → review
+- Did: `proof/TsLeanProofs/NumberGuardErasure.lean` (all 8 legacy theorems over the emitted `isValidPermits`/`isInvalidPermits`/`isBoundedValue`/`clampDepth`, for every `JsNum`; the guard-erasure claim is false over `JsNum` and witnessed: `isValidPermits_guard_not_erased`, `isBoundedValue_guard_not_erased`, `clampDepth_nan`, `isValidPermits_frac`, `isBoundedValue_frac_faults`); `proof/TsLeanProofs/RecordUnknownWidening.lean` (docstring + import: all four declarations refused TSL-E106, generated module empty); report `.plan/reports/P2-proof-port/T-P2-11l.md` with the 12-theorem table.
+- Acceptance: `~/.elan/bin/lake build TsLeanProofs` exit 0 (62 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` clean (32 files, 397 declarations); `#print axioms` key theorems propext/Quot.sound only; `pnpm check` exit 0 (3m53s, load average 13); `node scripts/check-plan.mjs` valid; every theorem of both modules is in the report.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11l.md`.
+- Deviations: `touches` gained the two follow-up task files. Hypotheses only on the three `Number.is*` externals (named, satisfiable, listed).
+- Open: T-P2-25 (open records over `unknown`: model or permanent refusal, then port RecordUnknownWidening), T-P2-26 (interpret `Number.is*` through `JsNum.isInteger/isFinite/isNaN`, delete the hypotheses). TRACKER rows for both to be added by the merger.
+- Next: reviewer merges.
+

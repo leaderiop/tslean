@@ -1,0 +1,49 @@
+---
+id: T-P2-25
+title: "Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening"
+phase: P2
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P2-11l]
+human_gate: null
+touches:
+  - "packages/front/src/types.ts"
+  - "packages/front/test/**"
+  - "packages/translate/src/**"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "proof/TsLeanProofs/RecordUnknownWidening.lean"
+  - ".plan/reports/P2-proof-port/T-P2-25.md"
+kpis: [TSL-S2, TSL-E3]
+adrs: [ADR-EL-005]
+evidence: []
+ccr: null
+---
+
+# T-P2-25 — `Record<string, unknown>` open bags
+
+> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Depends on:** [T-P2-11l](T-P2-11l-proof-port-l.md) (the blocked-theorem table)
+
+## Goal
+
+`apps/record-unknown-widening.ts` (`Resource = Readonly<Record<string, unknown>>`, `Stamped { id; attributes: Readonly<Record<string, unknown>> }`, `stamp`, `resourceIdentity`) is refused entirely with TSL-E106 (`fixtures/golden/tsir/manifest.json`); the generated module is empty, so T-P2-11l could port none of its four legacy theorems (`resourceIdentity_id`, `stamp_id`, `stamp_attributes`, `stamp_concrete_id`). Decide and record (ADR note or human gate if it touches the value model) whether an open record over `unknown` maps to a `TslValue`-valued dictionary (e.g. `JsMap`/`TslValue.object`, with `unknown` a `TslValue` and NO type-based facts about it), or stays refused by design with a sharper code than E106; then extract it and port the four theorems over the emitted definitions, or mark the module a permanent refusal in the report and P2 exit.
+
+## Facts to build on
+
+- The legacy theorems are identity/projection facts (`resourceIdentity self = self`, `(stamp id a).id = id`, `(stamp id a).attributes = a`); they are provable by `rfl` once the types exist.
+- T-P1-17 finding C1: unknown-typed fields and `Record<string, unknown>` members are refused until an opaque/JSON model exists.
+- Tag/brand facts must go through field values, never a record's Lean type.
+
+## Acceptance criteria
+
+- [ ] either the four declarations are absent from `refused` and the four theorems are stated over the emitted `stamp`/`resourceIdentity` in `proof/TsLeanProofs/RecordUnknownWidening.lean`, or the refusal is a registered, message-sharpened code with a negative test and the report lists the module as refused by design
+- [ ] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
