@@ -37,7 +37,7 @@ No function changed status: the green count is not hiding a drop. The 24 newly r
 
 `Rule` (rule-policy-mutual), `PolicyRule` (simplify-policy), `DatabaseService`, `AuditService` (service-port).
 
-### Records added (they existed in TS, and were never emitted; 33 total)
+### Records added (they existed in TS, and were never emitted; 33 declarations = 32 records + 1 synthesized enum `payment-service#EnumChargedStored`; reviewer-corrected count)
 
 `class-service-port#User`, `decision-fold#PNode`, `iterative-role-names#Permission`, `matcher-eval#MExpr`, `matcher-refs#MNode`, `payment-port#{Charge,GatewayResult,PaymentOutcome,PaymentState}`, `payment-service#{Charge,EnumChargedStored,PaymentOutcome,PaymentRecord,PaymentState}`, `permission-key#{Grant,Permission}`, `permission-provenance#{Permission,PermissionGrant,Role,WalkState}`, `policy-field-options#{FieldOptions,RolePolicy}`, `policy-history-options#{FieldOptions,HistoryOptions,HistoryPolicy}`, `policy-trees#PChain`, `predicate-tree#PNode`, `role-permissions#RNode`, `signature-history#{SignatureInput,SignatureQuery}`, `tagged-data-union#{StampInput,Trace}`, `void-and-return-record#Sink`.
 
