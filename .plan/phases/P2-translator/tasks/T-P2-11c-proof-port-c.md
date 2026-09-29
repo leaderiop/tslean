@@ -3,7 +3,7 @@ id: T-P2-11c
 title: "Proof port: DecisionFold, PredicateAgreement"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-11c
 claimed_at: 2026-09-29T11:18Z
 size: L
@@ -52,10 +52,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of DecisionFold, PredicateAgreement is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of DecisionFold, PredicateAgreement is listed in the report file
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -69,3 +69,8 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T13:45Z · omp-proof-11c · claimed → review
+- Did: `proof/TsLeanProofs/DecisionFold.lean` (evalNode, `partial_fixpoint`, structural induction over `Record_PNode` from `evalNode.eq_1`) and `proof/TsLeanProofs/PredicateAgreement.lean`; report `.plan/reports/P2-proof-port/T-P2-11c.md` (30 of 30 legacy theorems restated and proved, 0 blocked; divergences D1-D4, E1-E2 with witness theorems; no external hypotheses; no shared file touched, `proof/TsLeanProofs.lean` already imports both).
+- Acceptance: `~/.elan/bin/lake build TsLeanProofs` → exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0 (32 files, 330 declarations, clean); every theorem listed in the report; `pnpm check` → exit 0 (5m25s, load ~40); `node scripts/check-plan.mjs` → 178 tasks valid.
+- Open: none. `bind_eq_pure_iff`/`pure_inj` are duplicated in proof files and belong in `TsLean.Spec` (noted in the report).
