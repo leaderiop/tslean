@@ -3,9 +3,9 @@ id: T-P2-32
 title: "Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-32
+claimed_at: 2026-09-29T12:00:00Z
 size: M
 priority: critical-path
 depends_on: []
@@ -19,6 +19,7 @@ touches:
 kpis: [TSL-S2, TSL-S3]
 adrs: [ADR-EL-010, ADR-EL-007]
 evidence: []
+ccr: CCR-EL-159
 ---
 
 # T-P2-32 — Emit TSIR `loop` statements (while / for(;;) / do-while)
