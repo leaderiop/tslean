@@ -373,6 +373,12 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
     if (literal === undefined) {
       return refuseStmt(ctx, "TSL-E235", clause, "switch cases must be string/number/boolean literals — the IR matches literal values only")
     }
+    // A fractional label would compare `frac` (the model's value-erased finite
+    // non-integer) with `frac` structurally: `x === 0.5` would hold for every
+    // fractional `x` (JsNum.strictEq fails `nonIntegral` there instead).
+    if (typeof literal === "number" && !Number.isInteger(literal)) {
+      return refuseStmt(ctx, "TSL-E235", clause, "a fractional number label cannot be compared exactly by the model (finite non-integers are value-erased) — compare with an integer or restructure the switch")
+    }
     pending.push(literal)
     if (caseView.statements.length === 0) continue // empty-case grouping
     const lowered = lowerStmtList(ctx, caseView.statements)

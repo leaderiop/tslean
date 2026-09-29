@@ -3,7 +3,7 @@ id: T-P0-35
 title: "Strict equality with an optional operand: NaN (number | undefined) and the remaining structural-equality audit"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-34
 claimed_at: 2026-09-29T13:04Z
 size: S
@@ -12,6 +12,8 @@ depends_on: [T-P0-30]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/ownership/identity.ts"
   - "packages/front/test/**"

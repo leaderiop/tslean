@@ -146,19 +146,36 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       // needs constructor patterns, so the chain is if/else.
       const subject = emitExpr(stmt.scrutinee, ctx)
       const lines: string[] = [...subject.bindings]
-      stmt.cases.forEach((c, i) => {
-        const values = c.match.values
-        const tests = values.map((v) =>
+      const arms = stmt.cases.map((c) => {
+        const tests = c.match.values.map((v) =>
           emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
         )
-        const body = block(emitStmts(c.body, ctx, loopDepth).lines)
-        const joined = tests.map((t) => renderDoc(t.doc)).join(" || ")
-        lines.push(i === 0 ? `if ${joined} then` : `else if ${joined} then`)
-        lines.push(...body)
+        return {
+          // A test may bind (an optional number compares through `JsNum.strictEq`,
+          // T-P0-35): its bindings run before the `if` that reads it, inside the
+          // `else` of the previous arm.
+          bindings: tests.flatMap((t) => t.bindings),
+          joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
+          body: block(emitStmts(c.body, ctx, loopDepth).lines),
+        }
+      })
+      // The first arm's bindings go before the chain; a later arm with bindings
+      // opens a nested `else` block so they are only run when reached.
+      let depth = 0
+      const pad = (ls: readonly string[]): string[] => ls.map((l) => "  ".repeat(depth) + l)
+      arms.forEach((arm, i) => {
+        if (i === 0) lines.push(...arm.bindings, `if ${arm.joined} then`)
+        else if (arm.bindings.length === 0) lines.push(...pad([`else if ${arm.joined} then`]))
+        else {
+          lines.push(...pad(["else"]))
+          depth += 1
+          lines.push(...pad([...arm.bindings, `if ${arm.joined} then`]))
+        }
+        lines.push(...pad(arm.body))
       })
       if (stmt.default !== null) {
-        lines.push("else")
-        lines.push(...block(emitStmts(stmt.default, ctx, loopDepth).lines))
+        lines.push(...pad(["else"]))
+        lines.push(...pad(block(emitStmts(stmt.default, ctx, loopDepth).lines)))
       }
       return lines
     }

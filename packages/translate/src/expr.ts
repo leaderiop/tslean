@@ -408,6 +408,29 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         const test = `(${arg(other.doc)}).isNone`
         return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
       }
+      // Strict equality with a NUMBER payload on an `option` side. Lean `==` on
+      // `Option JsNum` is structural: `some NaN == some NaN` is `true` (and two
+      // different erased `frac` payloads are equal), while JS `NaN === NaN` is
+      // `false` (ECMA-262 §7.2.14). Present/present therefore goes through
+      // `JsNum.strictEq` (the `num` relation, fallible on `frac`), absent/absent is
+      // equal, mixed is unequal; a plain-number side is a present value (T-P0-35).
+      if (optionalNumberComparison(expr.l.type, expr.r.type)) {
+        const bound = bindMonadic("eq", "", ctx)
+        const lifted = (e: Emission, type: TsirType): string => (type.k === "option" ? arg(e.doc) : `(some ${arg(e.doc)})`)
+        const x = ctx.fresh("eqx")
+        const y = ctx.fresh("eqy")
+        const value = expr.negate ? raw(`(!${bound.name})`) : ident(bound.name)
+        return {
+          bindings: [
+            ...bindings,
+            `${bound.binding}match ${lifted(l, expr.l.type)}, ${lifted(r, expr.r.type)} with`,
+            `  | some ${x}, some ${y} => TsLean.JsNum.strictEq ${x} ${y}`,
+            "  | none, none => pure true",
+            "  | _, _ => pure false",
+          ],
+          doc: value,
+        }
+      }
       return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
     }
     case "not": {
@@ -804,6 +827,18 @@ function fieldValue(doc: LeanDoc, type: TsirType, optional: boolean): string {
   if (!optional) return arg(doc)
   if (isNilType(type)) return "none"
   return isOptionType(type) ? arg(doc) : `(some ${arg(doc)})`
+}
+
+/** `number` or a number-literal type. */
+function isNumberPayload(type: TsirType): boolean {
+  return type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+}
+
+/** A strict comparison whose operands are numbers, at least one of them optional
+ * (the pair of plain numbers is the `num` relation, decided by the front-end). */
+function optionalNumberComparison(l: TsirType, r: TsirType): boolean {
+  const numeric = (t: TsirType): boolean => isNumberPayload(t) || (t.k === "option" && isNumberPayload(t.some))
+  return numeric(l) && numeric(r) && (l.k === "option" || r.k === "option")
 }
 
 function isUndefinedConst(expr: TsirExpr): boolean {
