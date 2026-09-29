@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-P4-02, T-P4-03, T-P4-04]
+depends_on: [T-P4-02, T-P4-03, T-P4-04, T-P4-10]
 human_gate: null
 touches:
   - "packages/drt/src/compare.ts"

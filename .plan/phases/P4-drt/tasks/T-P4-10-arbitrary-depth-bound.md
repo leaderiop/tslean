@@ -1,0 +1,57 @@
+---
+id: T-P4-10
+title: "Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound)"
+phase: P4
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/test/arbitrary.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+kpis: [TSL-S3]
+adrs: [ADR-EL-014]
+evidence: []
+---
+
+# T-P4-10 — Arbitrary deriver: depth-exhausted refs generate ill-typed `undefined`
+
+> **Status:** `todo` · **Size:** S · **Lane:** drt · **Priority:** critical-path (blocks a meaningful T-P4-05 gate)
+> **Found by:** T-P4-02 (the Lean DRT oracle rejects the samples as malformed), 2026-09-29, omp-drt-p402.
+
+## Goal
+
+Every sample `arbitraryFor(ty, ctx)` produces inhabits `ty`: at the depth bound a `ref` yields a value of the referenced declaration (a non-recursive variant / empty collections), never `undefined`.
+
+## Why
+
+`packages/drt/src/arbitrary.ts` returns `fc.constant(undefined)` for `case "ref"` when `level <= 0` (both `buildTypeAt` and `fromType`). For a required field of record/union/enum type that is not a value of the declared type: with seed `0x5eed4020` and 12 samples per corpus function, 92 of the samples (`PNode.children[i]`, `Policy` in `AllOf.policies`, `Rule.condition`, `RNode.inherits[i]`, `SimplifyPolicy.fieldStrategy`) carried `undefined` where a record, variant or enum member is required. The Lean oracle rejects them (`{"error":"malformed argument: expected a record, got {\"undef\":true}"}`), while Node runs them and throws `TypeError`s. Fed to the T-P4-05 comparator these are **false disagreements** (or, worse, get filtered as harness noise and hide real ones).
+
+Probe: `packages/translate/test/oracle.test.ts` ("agrees with Node on every exported corpus function") type-checks every derived sample with `inhabits` and counts the ill-typed ones; today it skips them and records the count — after this task the count must be 0 (flip the assertion there).
+
+## Deliverables
+
+- `arbitrary.ts`: at the bound, a record ref builds the record with its recursive fields cut (optional → absent, arrays/sets/maps → empty, options → none); a union picks among variants whose record is finite at the bound; an enum/alias ref builds its declaration; a required, unavoidably recursive field is a refusal (a thrown `tsl-value:` error), never `undefined`.
+- tests: a property over every corpus TSIR param type: every sample inhabits its type (the `inhabits` checker from `oracle.test.ts` moved into `@ts-lean/drt`).
+
+## Acceptance criteria
+
+- [ ] `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` passes, with the ill-typed-sample count asserted `0`
+- [ ] `pnpm check` exits 0
+
+## Pitfalls
+
+- Mutually recursive unions (`RulePolicyMutual.Policy` ↔ `Rule`): the "finite at the bound" check is a fixpoint over the declaration graph, not a one-step look.
+
+## Out of scope
+
+- The comparator (T-P4-05).
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

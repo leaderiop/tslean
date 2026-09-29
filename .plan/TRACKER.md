@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 66 |
+| `todo` | 67 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 141 |
 | `dropped` | 0 |
-| **total** | **213** |
+| **total** | **214** |
 
-Sizes: S = 64, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 65, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -209,11 +209,12 @@ Sizes: S = 64, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P4-02](phases/P4-drt/tasks/T-P4-02-lean-oracle.md) | Lean oracle generation | drt | L | ★ | T-P4-01, T-P2-09 |  | `claimed` | omp-drt-p402 |
 | [T-P4-03](phases/P4-drt/tasks/T-P4-03-arbitraries.md) | Arbitrary deriver: TSIR types → fast-check | drt | L |  | T-P4-01 |  | `done` | omp-lean-p1-04 |
 | [T-P4-04](phases/P4-drt/tasks/T-P4-04-ts-runner.md) | TS runner: call the real module, capture results and post-state | drt | M |  | T-P4-01 |  | `done` | omp-lean-p1-04 |
-| [T-P4-05](phases/P4-drt/tasks/T-P4-05-drt-gate.md) | Comparator, classification, shrinking and the `ts-lean drt` gate | drt | L | ★ | T-P4-02, T-P4-03, T-P4-04 |  | `todo` | — |
+| [T-P4-05](phases/P4-drt/tasks/T-P4-05-drt-gate.md) | Comparator, classification, shrinking and the `ts-lean drt` gate | drt | L | ★ | T-P4-02, T-P4-03, T-P4-04, T-P4-10 |  | `todo` | — |
 | [T-P4-06](phases/P4-drt/tasks/T-P4-06-test262-subset.md) | Curated test262 subset for the built-in models | drt | M |  | T-P4-05, T-M0-03 | H-1 | `todo` | — |
 | [T-P4-07](phases/P4-drt/tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M |  | T-P4-05 |  | `todo` | — |
 | [T-P4-08](phases/P4-drt/tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M |  | T-P4-05, T-P0-17, T-P1-11, T-M0-14 | H-10 | `todo` | — |
 | [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `todo` | — |
+| [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
