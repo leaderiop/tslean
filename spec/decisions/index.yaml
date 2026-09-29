@@ -40,7 +40,7 @@ entries:
     status: Accepted
   - id: "ADR-EL-010"
     file: "010-loop-lowering.md"
-    title: "`for…of` over finite collections becomes Lean `for`; other loops become `partial_fixpoint` definitions; early exit across nested loops is refused"
+    title: "`for…of` over finite collections becomes Lean `for`; other loops become the `partial_fixpoint` loop combinator; early exits are loop outcomes"
     status: Proposed
   - id: "ADR-EL-011"
     file: "011-tslean-spec-facade.md"

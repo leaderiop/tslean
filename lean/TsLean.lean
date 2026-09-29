@@ -13,6 +13,7 @@ import TsLean.List
 import TsLean.Logic
 import TsLean.Lib.Effect
 import TsLean.Oracle
+import TsLean.Loop
 
 /-!
 The root module for the TsLean foundational library.

@@ -1,0 +1,202 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { errorTypeName, throwingFunctions } from "../src/funs.ts"
+import { namespacePrefix } from "../src/layout.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P2-32: `while`, `for (;;)`, `do … while` and `for…of` in the real Lean
+ * compiler against a FRESH Node run of the same TypeScript.
+ *
+ * Every row runs the fixture function in Node (this process imports the
+ * fixture) and turns the outcome into a `#guard` on the emitted Lean: a value,
+ * or the thrown record's tag. Rows marked `model` are where the model leaves
+ * JavaScript on purpose — a finite non-integer compared or floored has no
+ * magnitude in `JsNum` (`frac`), so the emitted Lean fails `nonIntegral`
+ * instead of guessing; the Node value is still computed and documented.
+ * Divergence (`forever`) is checked by the native oracle (`oracle.test.ts`:
+ * the request times out), never by evaluating it here. */
+
+const REL = "packages/translate/test/fixtures/loops/input.ts"
+
+interface Row {
+  readonly fn: string
+  readonly args: readonly unknown[]
+  /** Node's documented answer (checked against the fresh run). */
+  readonly node: unknown
+  /** The model's answer when it is not Node's value. */
+  readonly model?: "nonIntegral"
+}
+
+const THROWS = { thrown: "Zero" }
+
+const ROWS: readonly Row[] = [
+  // while: the test before every iteration.
+  { fn: "sumBelow", args: [4], node: 6 },
+  { fn: "sumBelow", args: [0], node: 0 },
+  { fn: "sumBelow", args: [-3], node: 0 },
+  { fn: "sumBelow", args: [NaN], node: 0 },
+  { fn: "sumBelow", args: [0.5], node: 0, model: "nonIntegral" },
+  // for: initialiser scoped to the loop, update after the body.
+  { fn: "forTwice", args: [4], node: 18 },
+  { fn: "forTwice", args: [0], node: 0 },
+  { fn: "forNoDecl", args: [7], node: 9 },
+  { fn: "forNoDecl", args: [0], node: 0 },
+  // do…while runs once before the test; its `continue` goes to the test.
+  { fn: "doOnce", args: [5], node: 6 },
+  { fn: "doOnce", args: [-3], node: 0 },
+  { fn: "doContinue", args: [5], node: 12 },
+  { fn: "doContinue", args: [0], node: 0 },
+  // break / continue (with the update) / labelled break from a nested loop.
+  { fn: "breakContinue", args: [10], node: 8 },
+  { fn: "breakContinue", args: [3], node: 1 },
+  { fn: "labelled", args: [5], node: 13 },
+  { fn: "labelled", args: [3], node: 6 },
+  // early return from `while (true)`.
+  { fn: "firstAbove", args: [3, 20], node: 24 },
+  { fn: "firstAbove", args: [50, 20], node: 50 },
+  { fn: "firstAbove", args: [0.5, 3], node: 4, model: "nonIntegral" },
+  // a throw inside a loop.
+  { fn: "firstZeroAt", args: [[1, 2, 3]], node: 6 },
+  { fn: "firstZeroAt", args: [[1, 0, 3]], node: THROWS },
+  { fn: "firstZeroAt", args: [[]], node: 0 },
+  // a callback capturing a per-iteration const.
+  { fn: "closures", args: [3], node: 69 },
+  // NaN in a test is false; a fraction is a model failure.
+  { fn: "countUp", args: [0, 10], node: 3 },
+  { fn: "countUp", args: [NaN, 10], node: 0 },
+  { fn: "countUp", args: [5, 2], node: 0 },
+  { fn: "countUp", args: [0.5, 3], node: 3, model: "nonIntegral" },
+  // short-circuit in the test: the fraction is compared only when reached.
+  { fn: "shortCircuit", args: [1], node: 1 },
+  { fn: "shortCircuit", args: [3], node: 3, model: "nonIntegral" },
+  // switch in a loop: `break` leaves the switch (early break skips the rest).
+  { fn: "switchInLoop", args: [5, false], node: 33 },
+  { fn: "switchInLoop", args: [5, true], node: 13 },
+  // for…of with continue / break / return; labelled break from a nested while.
+  { fn: "scan", args: [[1, -2, 3]], node: 4 },
+  { fn: "scan", args: [[1, 200, 3]], node: -1 },
+  { fn: "scan", args: [[5, 50, 7]], node: 5 },
+  { fn: "scan", args: [[]], node: 0 },
+  { fn: "nestedOf", args: [[3, 5, 2]], node: 7 },
+  { fn: "nestedOf", args: [[1, 1]], node: 2 },
+  // try in a loop: break / continue / return out of the try block.
+  { fn: "tryInLoop", args: [3], node: 100 },
+  { fn: "tryInLoop", args: [4], node: 300 },
+  { fn: "tryInLoop", args: [8], node: 15 },
+  // finally after a return; its throw replaces the outcome.
+  { fn: "finallyThrows", args: [5], node: 5 },
+  { fn: "finallyThrows", args: [1], node: THROWS },
+  { fn: "finallyThrows", args: [0], node: THROWS },
+  // a reassigned parameter; Math.floor of a fraction is a model failure.
+  { fn: "halvings", args: [16], node: 4 },
+  { fn: "halvings", args: [1], node: 0 },
+  { fn: "halvings", args: [NaN], node: 0 },
+  { fn: "halvings", args: [10], node: 3, model: "nonIntegral" },
+  // a loop inside a callback; recursion from a loop body; shadowing.
+  { fn: "counts", args: [[3, 0, 2]], node: [3, 0, 2] },
+  { fn: "pow2", args: [0], node: 1 },
+  { fn: "pow2", args: [5], node: 32 },
+  { fn: "shadow", args: [3], node: 7 },
+  // rebinding across iterations; for…of over an array its body rebinds.
+  { fn: "rebind", args: [3], node: [0, 1, 2, 0, 10, 20] },
+  { fn: "rebind", args: [0], node: [] },
+]
+
+/** A JS value as a Lean term of the model. */
+function term(v: unknown): string {
+  if (typeof v === "boolean") return v ? "true" : "false"
+  if (typeof v === "number") {
+    if (Number.isNaN(v)) return "TsLean.JsNum.nan"
+    if (v === Infinity) return "TsLean.JsNum.posInf"
+    if (v === -Infinity) return "TsLean.JsNum.negInf"
+    if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
+    return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+  }
+  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
+  throw new Error(`no Lean term for ${String(v)}`)
+}
+
+/** Node's outcome of one row: the value, or the thrown record's tag. */
+function nodeOutcome(exports: Record<string, unknown>, row: Row): unknown {
+  try {
+    return (exports[row.fn] as (...xs: unknown[]) => unknown)(...row.args)
+  } catch (error) {
+    return { thrown: (error as { _tag: string })._tag }
+  }
+}
+
+function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string {
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`
+  const doc = `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}`
+  // A `match` rather than `=`: a thrown record type has no `DecidableEq`.
+  if (row.model !== undefined) return `${doc}; model: ${row.model}\n#guard (match ${call}.run with | some (.error (.model .${row.model})) => true | _ => false)`
+  if (node !== null && typeof node === "object" && "thrown" in node) {
+    return `${doc}\n#guard (match ${call}.run with | some (.error (.thrown r)) => r._tag == TsLean.JsString.ofUtf16 ${JSON.stringify((node as { thrown: string }).thrown)} | _ => false)`
+  }
+  return `${doc}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node)}) | _ => false)`
+}
+
+async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
+  const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/loops/tsconfig.json", { repoRoot: REPO })
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
+  const mod = program.modules.find((m) => m.path === REL) as TsirModule
+  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+  const throwers = throwingFunctions(mod)
+  const generic = new Set(mod.functions.filter((f) => errorTypeName(f, decls, throwers) === null).map((f) => f.name))
+  return { mod, generic }
+}
+
+describe("loops in the real Lean compiler against fresh Node runs (T-P2-32)", () => {
+  it("every loop shape agrees with Node (or fails the model where JS computes a fraction)", { timeout: 600000 }, async () => {
+    const { mod, generic } = await fixture()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+    const guards = ROWS.map((row) => {
+      const node = nodeOutcome(exports, row)
+      // The documented Node answer is the fresh one.
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      return guardFor(row, node, generic)
+    })
+    const emitted = moduleText(mod).join("\n")
+    // Every loop reached Lean: no refusal line, no comment in place of a statement.
+    expect(emitted).not.toMatch(/-- (TSL-E5|loop:)/)
+    expect(emitted).toContain("TsLean.Loop.run")
+    expect(emitted).toContain("TsLean.tryFinally")
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("forever(1) provably denotes `none` (divergence), never a value", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    const proof = [
+      "theorem forever_diverges : (forever (ε := Empty) (TsLean.JsNum.int 1)).run = none := by",
+      "  unfold forever",
+      "  dsimp only",
+      "  rw [TsLean.Loop.run_eq_none_of_invariant _ (fun s => s = TsLean.JsNum.int 1) ?h _ rfl]",
+      "  · rfl",
+      "  · intro s hs",
+      "    subst hs",
+      "    exact ⟨_, rfl, rfl⟩",
+      "#print axioms forever_diverges",
+    ].join("\n")
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${proof}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.output).not.toContain("sorryAx")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the pre-fix answers (sumBelow(4) = 0, the loop dropped) are rejected by the same probe", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    for (const wrong of [
+      "#guard (match (sumBelow (ε := Empty) (TsLean.JsNum.int 4)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 0) | _ => false)",
+      // `continue` in do…while must go to the test, not restart the body.
+      "#guard (match (doContinue (ε := Empty) (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 3) | _ => false)",
+    ]) {
+      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
+      expect(result.status, wrong).not.toBe(0)
+    }
+  })
+})

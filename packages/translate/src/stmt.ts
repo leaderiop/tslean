@@ -1,30 +1,60 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { leanDo, raw } from "./leandoc.ts"
+import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
-import type { EmitContext } from "./expr.ts"
-import { coerceTo, emitExpr, emitIndex, indentBlock, tyOf } from "./expr.ts"
+import type { Emission, EmitContext } from "./expr.ts"
+import { coerceTo, emitExpr, emitIndex, indentBlock, iterableList, tyOf } from "./expr.ts"
 import { isNilType, isOptionType, leanName, localName } from "./types.ts"
-import { assignedOuterLocals } from "./loops.ts"
+import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 const NUM: TsirType = { k: "num" }
 const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 
-/** Statement emission: TsirStmt → `do`-block lines (T-P2-05, ADR-EL-010).
+/** Statement emission: TsirStmt → `do`-block lines (T-P2-05, ADR-EL-010,
+ * T-P2-32).
  *
  * Every element of `lines` is one physical line, indented relative to the
  * block it belongs to (multi-line expression bindings are split here), so a
  * parent block can re-indent a child block uniformly with `indentBlock`.
  *
- * `forOf` over an array becomes Lean's `for x in xs do`. Every construct this
- * emitter cannot translate exactly is a registered refusal (`refusal.ts`,
- * `TSL-E5NN`) of the whole declaration — never a comment in place of the
- * statement, which would compile and compute as if it were absent (T-P2-32):
- * `while`/`for (;;)`/`do … while` loops, `break`/`continue` naming a loop
- * other than the innermost one, a `break` that leaves a `switch` case early,
- * `return`/`break`/`continue` out of a `try` block (its body is a separate
- * `do` term), `try … finally`, and a `try` that assigns an enclosing local. */
+ * **Control flow.** A `do` block that is its own `return` scope is a FRAME:
+ * the function (or lambda) body, the one-iteration body of a loop, a `try`
+ * body/handler. Lean's `return` leaves only the innermost frame, and a frame
+ * cannot assign the mutable locals of the enclosing one, so:
+ *
+ *  - `while`/`for (;;)`/`do … while` become `TsLean.Loop.run` (a
+ *    `partial_fixpoint`, `lean/TsLean/Loop.lean`) over a lambda running ONE
+ *    iteration on the loop state: the locals the loop assigns that are
+ *    declared outside it, plus a `for` initialiser's own locals. The lambda
+ *    rebinds them as `let mut`, runs the test, the body and the update, and
+ *    ends with `Step.next state`; the call site rebinds the carried locals
+ *    from the final state. A loop that never ends is `none` (divergence),
+ *    never a value.
+ *  - a jump out of a frame (`return v`, `break`/`continue` of an enclosing
+ *    loop) ends the frame with that outcome (`Step.done (.ret v) state`,
+ *    `Ctl.brk n`, …); after the loop or `try` the enclosing frame dispatches
+ *    on it (`match ctl with | .ret r => return r | .brk n => break | …`),
+ *    re-resolving the jump in its own frame. Loops are numbered per function.
+ *  - `for…of` over an array or a set is Lean's `for x in xs do` (its `break`/
+ *    `continue` are Lean's), unless a labelled jump from a nested loop leaves
+ *    it: then it is a `TsLean.Loop.run` whose state also holds the rest of the
+ *    list.
+ *  - a `switch` is an `if` chain; a `break` that leaves a case early is
+ *    removed by moving the rest of the case into the other branch of the `if`
+ *    that holds it (`stripSwitchBreaks`); one that cannot be moved is
+ *    `TSL-E506`.
+ *  - `try`/`catch`/`finally` are `TsLean.tryCatch`/`TsLean.tryFinally` over
+ *    `do` terms returning the jump outcome. An assignment to an enclosing
+ *    local inside a `try` is `TSL-E505` (the throw path would lose it); a jump
+ *    out of a `finally` block is `TSL-E504`.
+ *
+ * JS evaluation order is kept: the loop test is evaluated before each
+ * iteration of `while`/`for` (after the body for `do … while`, which runs once
+ * first), the update after the body and on `continue`, short-circuit operands
+ * only on the path that reaches them (`expr.ts`). Numeric tests go through the
+ * checked `JsNum` relations: a `frac` operand fails `nonIntegral` instead of
+ * guessing, NaN compares false. */
 
 export interface StmtEmission {
   /** `do`-block lines (already rendered text, LeanDoc-ready). */
@@ -32,12 +62,12 @@ export interface StmtEmission {
 }
 
 /** Can control reach the end of this statement list? Conservative: `true`
- * unless the list ends in a `return`/`throw`, or an `if` whose branches both
- * cannot complete. */
+ * unless the list ends in a `return`/`throw`/`break`/`continue`, or an `if`
+ * whose branches both cannot complete. */
 export function completesNormally(stmts: readonly TsirStmt[]): boolean {
   const last = stmts[stmts.length - 1]
   if (last === undefined) return true
-  if (last.k === "return" || last.k === "throw") return false
+  if (last.k === "return" || last.k === "throw" || last.k === "break" || last.k === "continue") return false
   if (last.k === "if") return completesNormally(last.then) || completesNormally(last.else)
   return true
 }
@@ -45,10 +75,11 @@ export function completesNormally(stmts: readonly TsirStmt[]): boolean {
 /** The terminal element of a value-returning body whose end control flow can
  * reach: TypeScript accepted the program, so a function whose result type has
  * no `undefined` cannot fall off its end (an exhaustive `if`/`switch` chain
- * over a union has no final `else`); Lean's `do` still needs a term of the
- * result type there. It is unreachable, and a model failure if it is ever
- * reached (never a wrong value). Empty for void/undefined-carrying results
- * and for bodies that always leave through `return`/`throw`. */
+ * over a union has no final `else`, a `while (true)` leaves only through
+ * `return`); Lean's `do` still needs a term of the result type there. It is
+ * unreachable, and a model failure if it is ever reached (never a wrong
+ * value). Empty for void/undefined-carrying results and for bodies that always
+ * leave through `return`/`throw`. */
 export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
   if (result === undefined || !completesNormally(stmts)) return []
   if (isNilType(result) || isOptionType(result)) return []
@@ -67,8 +98,7 @@ function block(lines: readonly string[], by = 2): readonly string[] {
   return indentBlock(lines.length === 0 ? ["pure ()"] : lines, by)
 }
 
-/** Render one assignment place: locals as names, field chains as `.field`,
- * index places through the array set operation. */
+/** Render one assignment place: locals as names, field chains as `.field`. */
 export function placeText(place: Place, ctx: EmitContext): string {
   switch (place.k) {
     case "local":
@@ -93,61 +123,157 @@ function placeRoot(place: Place): string {
  * `a := { a with b := { a.b with c := v } }`. */
 function assignPlace(place: Place, value: string, ctx: EmitContext): string {
   if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
-  if (place.k === "index") return `${placeRoot(place)} := ${placeText(place, ctx)} ${value}`
+  if (place.k === "index") return placeText(place, ctx)
   const update = (p: Place, v: string): string =>
     p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${leanName(p.name)} := ${v} }`) : v
   return `${placeRoot(place)} := ${update(place, value)}`
 }
 
-/** Where a statement sits: the enclosing Lean `for` loops (translated
- * `for…of`, label per loop, innermost last), whether the innermost statement an
- * unlabeled `break` leaves is a `switch`, and whether it is inside a `try`
- * body or handler (a separate `do` term: `return` would leave only that term). */
-interface Scope {
-  readonly labels: readonly (string | null)[]
-  readonly loopsInTry: number
-  readonly inSwitch: boolean
-  readonly inTry: boolean
+/* ------------------------------------------------------------------ *
+ * Frames and jump targets
+ * ------------------------------------------------------------------ */
+
+/** A `do` block that is its own `return` scope. */
+interface Frame {
+  /** `inline`: a `for` initialiser or update (a `do` term with no jumps). */
+  readonly kind: "fn" | "loop" | "try" | "finally" | "inline"
+  /** `loop`: the loop this frame runs one iteration of. */
+  readonly owner: Target | null
+  /** `loop`: the current state tuple (the carried locals by name). */
+  readonly state: string
+  /** `loop`: the lines that end an iteration normally (the `for` update, the
+   * `do … while` test) with the given keyword (`return` mid-block). */
+  readonly tail: ((keyword: "return" | "pure") => readonly string[]) | null
+  /** The jumps that leave this frame (`ret`, `brk:<n>`, `cont:<n>`), for the
+   * dispatch after it. */
+  readonly escapes: Set<string>
 }
 
-const ROOT: Scope = { labels: [], loopsInTry: 0, inSwitch: false, inTry: false }
+/** A statement a `break`/`continue` can target. `frame` is the frame the
+ * statement itself is emitted in. */
+interface Target {
+  readonly id: number
+  readonly label: string | null
+  /** `for`: a Lean `for` (its body is in `frame`); `loop`: a `Loop.run`
+   * (its body is its own frame); `switch`: a `break` target only. */
+  readonly kind: "for" | "loop" | "switch"
+  readonly frame: Frame
+}
 
-/** Emit a statement list to `do` lines (a function or lambda body). */
+interface Flow {
+  readonly frame: Frame
+  /** Enclosing targets, innermost last. */
+  readonly targets: readonly Target[]
+  /** Per-function loop numbering. */
+  readonly counter: { next: number }
+  /** The `Ctl` payload type (the enclosing function's result type). */
+  readonly retType: string
+}
+
+const newFrame = (kind: Frame["kind"], owner: Target | null = null, state = "()", tail: Frame["tail"] = null): Frame =>
+  ({ kind, owner, state, tail, escapes: new Set() })
+
+/** Emit a statement list to `do` lines (a function or lambda body: a new
+ * frame, loops numbered from 1). */
 export function emitStmts(stmts: readonly TsirStmt[], ctx: EmitContext): StmtEmission {
-  return emitIn(stmts, ctx, ROOT)
+  const flow: Flow = { frame: newFrame("fn"), targets: [], counter: { next: 1 }, retType: ctx.resultType === undefined ? "Unit" : tyOf(ctx.resultType, ctx) }
+  return emitIn(stmts, ctx, flow)
 }
 
-function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, scope: Scope): StmtEmission {
+function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, scope)))
+  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, flow)))
   return { lines }
 }
 
-/** A `break`/`continue` must leave exactly the innermost Lean `for` (Lean's
- * own `break`/`continue`), from the same `do` block. */
-function jump(kind: "break" | "continue", label: string | null, scope: Scope): readonly string[] {
-  if (kind === "break" && label === null && scope.inSwitch) {
-    return refuse("TSL-E506", "a `break` leaves a `switch` case before its end")
+/** `value` is the returned term as written after `return`; `arg` is the same
+ * term as an application argument. */
+type Jump = { readonly k: "ret"; readonly value: string; readonly arg: string } | { readonly k: "brk" | "cont"; readonly target: Target }
+
+/** The lines that perform `jump` from the current frame. */
+function jumpLines(jump: Jump, flow: Flow): readonly string[] {
+  const frame = flow.frame
+  if (jump.k === "ret") {
+    switch (frame.kind) {
+      case "fn":
+        return [`return ${jump.value}`]
+      case "loop":
+        frame.escapes.add("ret")
+        return [`return (TsLean.Loop.Step.done (.ret ${jump.arg}) ${frame.state})`]
+      case "try":
+        frame.escapes.add("ret")
+        return [`return (TsLean.Loop.Ctl.ret ${jump.arg})`]
+      case "finally":
+        return refuse("TSL-E504", "`return` inside a `finally` block")
+      case "inline":
+        throw new Error("ts-lean internal error: `return` inside a `for` initialiser or update")
+      default:
+        return assertNever(frame.kind, "frame")
+    }
   }
-  const innermost = scope.labels[scope.labels.length - 1]
-  if (innermost === undefined) return refuse("TSL-E500", `\`${kind}\` outside a translated loop has no emission`)
-  if (label !== null && innermost !== label) {
-    return refuse("TSL-E500", `\`${kind} ${label}\` leaves a loop other than the innermost one`)
+  const target = jump.target
+  const word = jump.k === "brk" ? "break" : "continue"
+  if (target.kind === "switch") return refuse("TSL-E506", "a `break` leaves a `switch` case from a position that cannot be restructured")
+  if (target.frame === frame && target.kind === "for") return [word]
+  if (frame.kind === "loop" && frame.owner === target) {
+    return jump.k === "brk" ? [`return (TsLean.Loop.Step.done .normal ${frame.state})`] : frame.tail!("return")
   }
-  if (scope.inTry && scope.loopsInTry === 0) {
-    return refuse("TSL-E500", `\`${kind}\` out of a \`try\` block has no emission`)
+  switch (frame.kind) {
+    case "loop":
+      frame.escapes.add(`${jump.k}:${target.id}`)
+      return [`return (TsLean.Loop.Step.done (.${jump.k} ${target.id}) ${frame.state})`]
+    case "try":
+      frame.escapes.add(`${jump.k}:${target.id}`)
+      return [`return (TsLean.Loop.Ctl.${jump.k} ${target.id})`]
+    case "finally":
+      return refuse("TSL-E504", `\`${word}\` out of a \`finally\` block`)
+    case "inline":
+    case "fn":
+      throw new Error(`ts-lean internal error: \`${word}\` to loop ${target.id} crosses no frame yet has no Lean jump`)
+    default:
+      return assertNever(frame.kind, "frame")
   }
-  return [kind]
 }
 
-/** A case body without its closing `break` (the `switch`'s own exit, a no-op
- * at the end of the case). */
-function withoutClosingBreak(body: readonly TsirStmt[]): readonly TsirStmt[] {
-  const last = body[body.length - 1]
-  return last !== undefined && last.k === "break" && last.label === null ? body.slice(0, -1) : body
+/** After a child frame (a loop or a `try`) that ended with `ctl`: redo each
+ * jump that left it in the current frame. Empty when none left it. */
+function dispatch(ctl: string, escapes: ReadonlySet<string>, flow: Flow, targets: ReadonlyMap<number, Target>, ctx: EmitContext): readonly string[] {
+  if (escapes.size === 0) return []
+  const keys = [...escapes].sort((a, b) => order(a) - order(b) || (a < b ? -1 : a > b ? 1 : 0))
+  const lines = [`match ${ctl} with`]
+  for (const key of keys) {
+    if (key === "ret") {
+      const value = ctx.fresh("ret")
+      lines.push(`| .ret ${value} =>`, ...indentBlock(jumpLines({ k: "ret", value, arg: value }, flow), 4))
+      continue
+    }
+    const [kind, id] = key.split(":") as ["brk" | "cont", string]
+    const target = targets.get(Number(id))
+    if (target === undefined) throw new Error(`ts-lean internal error: jump to unknown loop ${id}`)
+    lines.push(`| .${kind} ${id} =>`, ...indentBlock(jumpLines({ k: kind, target }, flow), 4))
+  }
+  lines.push("| _ => pure ()")
+  return lines
 }
 
-function emitStmt(stmt: TsirStmt, ctx: EmitContext, scope: Scope): readonly string[] {
+const order = (key: string): number => (key === "ret" ? 0 : Number(key.split(":")[1]))
+
+/** The target of `break`/`continue` (label, or the innermost breakable). */
+function targetOf(kind: "break" | "continue", label: string | null, flow: Flow): Target {
+  for (let i = flow.targets.length - 1; i >= 0; i--) {
+    const t = flow.targets[i]!
+    if (label !== null ? t.label === label && t.kind !== "switch" : kind === "break" || t.kind !== "switch") return t
+  }
+  return refuse("TSL-E500", `\`${kind}${label === null ? "" : ` ${label}`}\` has no enclosing loop`)
+}
+
+const targetMap = (flow: Flow): ReadonlyMap<number, Target> => new Map(flow.targets.map((t) => [t.id, t]))
+
+/* ------------------------------------------------------------------ *
+ * Statements
+ * ------------------------------------------------------------------ */
+
+function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string[] {
   switch (stmt.k) {
     case "let": {
       const name = localName(String(stmt.id)) || stmt.name
@@ -177,8 +303,8 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, scope: Scope): readonly stri
     }
     case "if": {
       const cond = emitExpr(stmt.cond, ctx)
-      const thenLines = emitIn(stmt.then, ctx, scope).lines
-      const elseLines = stmt.else.length === 0 ? [] : emitIn(stmt.else, ctx, scope).lines
+      const thenLines = emitIn(stmt.then, ctx, flow).lines
+      const elseLines = stmt.else.length === 0 ? [] : emitIn(stmt.else, ctx, flow).lines
       return [
         ...cond.bindings,
         `if ${renderDoc(cond.doc)} then`,
@@ -186,86 +312,27 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, scope: Scope): readonly stri
         ...(stmt.else.length === 0 ? [] : ["else", ...block(elseLines)]),
       ]
     }
-    case "switch": {
-      // SwitchCase matches are literal (CaseMatch k: literal) — Lean's match
-      // needs constructor patterns, so the chain is if/else.
-      const subject = emitExpr(stmt.scrutinee, ctx)
-      const lines: string[] = [...subject.bindings]
-      const caseScope: Scope = { ...scope, inSwitch: true }
-      const arms = stmt.cases.map((c) => {
-        const tests = c.match.values.map((v) =>
-          emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
-        )
-        return {
-          // A test may bind (an optional number compares through `JsNum.strictEq`,
-          // T-P0-35): its bindings run before the `if` that reads it, inside the
-          // `else` of the previous arm.
-          bindings: tests.flatMap((t) => t.bindings),
-          joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
-          body: block(emitIn(withoutClosingBreak(c.body), ctx, caseScope).lines),
-        }
-      })
-      // The first arm's bindings go before the chain; a later arm with bindings
-      // opens a nested `else` block so they are only run when reached.
-      let depth = 0
-      const pad = (ls: readonly string[]): string[] => ls.map((l) => "  ".repeat(depth) + l)
-      arms.forEach((arm, i) => {
-        if (i === 0) lines.push(...arm.bindings, `if ${arm.joined} then`)
-        else if (arm.bindings.length === 0) lines.push(...pad([`else if ${arm.joined} then`]))
-        else {
-          lines.push(...pad(["else"]))
-          depth += 1
-          lines.push(...pad([...arm.bindings, `if ${arm.joined} then`]))
-        }
-        lines.push(...pad(arm.body))
-      })
-      if (stmt.default !== null) {
-        lines.push(...pad(["else"]))
-        lines.push(...pad(block(emitIn(withoutClosingBreak(stmt.default), ctx, caseScope).lines)))
-      }
-      return lines
-    }
+    case "switch":
+      return emitSwitch(stmt, ctx, flow)
     case "forOf":
-      return emitForOf(stmt.binding, stmt.iterable, stmt.body, stmt.label, ctx, scope)
+      return emitForOf(stmt, ctx, flow)
     case "loop":
-      return refuse("TSL-E500", `a \`${stmt.kind === "doWhile" ? "do … while" : stmt.kind === "for" ? "for (;;)" : "while"}\` loop has no emission yet (T-P2-32)`)
+      return emitLoop(stmt, ctx, flow)
     case "break":
+      return jumpLines({ k: "brk", target: targetOf("break", stmt.label, flow) }, flow)
     case "continue":
-      return jump(stmt.k, stmt.label, scope)
+      return jumpLines({ k: "cont", target: targetOf("continue", stmt.label, flow) }, flow)
     case "return": {
-      if (scope.inTry) return refuse("TSL-E500", "`return` out of a `try` block has no emission")
-      if (stmt.value === null) return ["return ()"]
+      if (stmt.value === null) return jumpLines({ k: "ret", value: "()", arg: "()" }, flow)
       const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType, ctx)
-      return [...e.bindings, `return ${renderDoc(e.doc)}`]
+      return [...e.bindings, ...jumpLines({ k: "ret", value: renderDoc(e.doc), arg: renderDoc(paren(e.doc)) }, flow)]
     }
     case "throw": {
       const e = emitExpr(stmt.value, ctx)
       return [...e.bindings, `throwJs ${renderDoc(e.doc).startsWith("(") ? renderDoc(e.doc) : `(${renderDoc(e.doc)})`}`]
     }
-    case "try": {
-      // The body and the handler are separate `do` terms: an assignment to an
-      // enclosing local inside them cannot reach the enclosing block (and on
-      // the throw path the post-state would be lost), a `return` would leave
-      // only the term. `finally` must run on the throw path too, which a
-      // sequenced finalizer does not.
-      const writes = assignedOuterLocals([stmt])
-      if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
-      if (stmt.finalizer !== null) return refuse("TSL-E500", "`try … finally` has no emission yet (the finalizer must also run on the throw path)")
-      const inner: Scope = { ...scope, loopsInTry: 0, inTry: true, inSwitch: false }
-      const bodyLines = emitIn(stmt.body, ctx, inner).lines
-      if (stmt.handler === null) return bodyLines
-      const handlerLines = emitIn(stmt.handler, ctx, inner).lines
-      const binding = stmt.catchBinding === null ? "e" : leanName(localName(String(stmt.catchBinding)))
-      return [
-        "TsLean.tryCatch",
-        "  (do",
-        ...indentBlock([...bodyLines, "pure ()"], 4),
-        "  )",
-        `  (fun ${binding} => do`,
-        ...indentBlock([...handlerLines, "pure ()"], 4),
-        "  )",
-      ]
-    }
+    case "try":
+      return emitTry(stmt, ctx, flow)
     case "genBlock":
       return refuse("TSL-E500", `a generator block (\`${stmt.lib}\`) has no emission (library adapters, P5)`)
     default:
@@ -273,18 +340,271 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, scope: Scope): readonly stri
   }
 }
 
-function emitForOf(binding: string, iterable: TsirExpr, body: readonly TsirStmt[], label: string | null, ctx: EmitContext, scope: Scope): readonly string[] {
-  if (iterable.type.k !== "array") return refuse("TSL-E500", `\`for…of\` over a ${iterable.type.k} value has no emission (only arrays)`)
-  const iterableEmission = emitExpr(iterable, ctx)
-  const name = localName(String(binding))
-  if (ctx.locals !== undefined) ctx.locals.set(name, iterable.type.elem)
-  const iter = renderDoc(iterableEmission.doc)
-  const inner: Scope = { ...scope, labels: [...scope.labels, label], loopsInTry: scope.loopsInTry + 1, inSwitch: false }
-  return [
-    ...iterableEmission.bindings,
-    `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
-    ...block(emitIn(body, ctx, inner).lines),
+function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+  // SwitchCase matches are literal (CaseMatch k: literal) — Lean's match
+  // needs constructor patterns, so the chain is if/else.
+  const subject = emitExpr(stmt.scrutinee, ctx)
+  const lines: string[] = [...subject.bindings]
+  // An unlabeled `break` left inside a case (after `stripSwitchBreaks`) names
+  // the switch: `jumpLines` refuses it.
+  const inner: Flow = { ...flow, targets: [...flow.targets, { id: 0, label: null, kind: "switch", frame: flow.frame }] }
+  const arms = stmt.cases.map((c) => {
+    const tests = c.match.values.map((v) =>
+      emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
+    )
+    return {
+      // A test may bind (an optional number compares through `JsNum.strictEq`,
+      // T-P0-35): its bindings run before the `if` that reads it, inside the
+      // `else` of the previous arm.
+      bindings: tests.flatMap((t) => t.bindings),
+      joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
+      body: block(emitIn(stripSwitchBreaks(c.body), ctx, inner).lines),
+    }
+  })
+  // The first arm's bindings go before the chain; a later arm with bindings
+  // opens a nested `else` block so they are only run when reached.
+  let depth = 0
+  const pad = (ls: readonly string[]): string[] => ls.map((l) => "  ".repeat(depth) + l)
+  arms.forEach((arm, i) => {
+    if (i === 0) lines.push(...arm.bindings, `if ${arm.joined} then`)
+    else if (arm.bindings.length === 0) lines.push(...pad([`else if ${arm.joined} then`]))
+    else {
+      lines.push(...pad(["else"]))
+      depth += 1
+      lines.push(...pad([...arm.bindings, `if ${arm.joined} then`]))
+    }
+    lines.push(...pad(arm.body))
+  })
+  if (stmt.default !== null) {
+    lines.push(...pad(["else"]))
+    lines.push(...pad(block(emitIn(stripSwitchBreaks(stmt.default), ctx, inner).lines)))
+  }
+  return lines
+}
+
+/** Does `stmts` hold an unlabeled `break` that leaves the enclosing `switch`
+ * (not one of a nested loop or `switch`)? */
+function hasSwitchBreak(stmts: readonly TsirStmt[]): boolean {
+  return stmts.some((s) => {
+    switch (s.k) {
+      case "break":
+        return s.label === null
+      case "if":
+        return hasSwitchBreak(s.then) || hasSwitchBreak(s.else)
+      case "try":
+        return hasSwitchBreak(s.body) || (s.handler !== null && hasSwitchBreak(s.handler)) || (s.finalizer !== null && hasSwitchBreak(s.finalizer))
+      case "genBlock":
+        return hasSwitchBreak(s.body)
+      default:
+        return false
+    }
+  })
+}
+
+/** A case body without the `break`s that leave the `switch` (JS: the rest of
+ * the case is skipped): the statements after an `if` that may break move into
+ * both of its branches, where they follow each branch's own statements, and a
+ * `break` drops the rest of its list. Exact, and it duplicates only the rest
+ * of the case. A `break` inside a `try` stays (`TSL-E506` at emission). */
+export function stripSwitchBreaks(stmts: readonly TsirStmt[]): readonly TsirStmt[] {
+  const out: TsirStmt[] = []
+  for (let i = 0; i < stmts.length; i++) {
+    const s = stmts[i]!
+    if (s.k === "break" && s.label === null) return out
+    if (s.k === "if" && hasSwitchBreak([s])) {
+      const rest = stmts.slice(i + 1)
+      out.push({ ...s, then: stripSwitchBreaks([...s.then, ...rest]), else: stripSwitchBreaks([...s.else, ...rest]) })
+      return out
+    }
+    out.push(s)
+  }
+  return out
+}
+
+/* ------------------------------------------------------------------ *
+ * Loops
+ * ------------------------------------------------------------------ */
+
+/** A state tuple of names: `()`, `a`, `(a, b, c)`. */
+const tuple = (names: readonly string[]): string => (names.length === 0 ? "()" : names.length === 1 ? names[0]! : `(${names.join(", ")})`)
+
+/** The projection of the `i`-th of `n` components of a right-nested tuple. */
+function projection(state: string, i: number, n: number): string {
+  if (n === 1) return state
+  return `${state}${".2".repeat(i)}${i === n - 1 ? "" : ".1"}`
+}
+
+/** The `Loop.run` call: rebinding the state, the iteration lines, and after
+ * it the carried locals rebound and the escaping jumps dispatched. */
+function runLoop(
+  names: { readonly base: string },
+  state0: string,
+  stateVars: readonly string[],
+  carriedOuter: readonly string[],
+  iteration: readonly string[],
+  frame: Frame,
+  ctx: EmitContext,
+  flow: Flow,
+): readonly string[] {
+  const { base } = names
+  const err = ctx.errName ?? "ε"
+  const bind = stateVars.map((v, i) => `let mut ${v} := ${projection(base, i, stateVars.length)}`)
+  const ctlName = frame.escapes.size === 0 ? "_" : `${base}_ctl`
+  const stName = carriedOuter.length === 0 ? "_" : `${base}_st`
+  const lines = [
+    `let (${ctlName}, ${stName}) ← TsLean.Loop.run (ε := ${err}) (ρ := ${flow.retType}) (fun (${base} : type_of% ${state0}) => do`,
+    ...indentBlock([...bind, ...iteration], 4),
+    `  ) ${state0}`,
   ]
+  // Only the locals declared outside the loop outlive it; a `for`
+  // initialiser's own locals are scoped to the loop (JS block scoping).
+  carriedOuter.forEach((v) => {
+    const i = stateVars.indexOf(v)
+    lines.push(`${v} := ${projection(`${base}_st`, i, stateVars.length)}`)
+  })
+  const after = dispatch(`${base}_ctl`, frame.escapes, flow, targetMap(flow), ctx)
+  return [...lines, ...(after.length === 0 ? ["pure ()"] : after)]
+}
+
+/** `while (c) b`, `for (init; c; u) b`, `do b while (c)` as `Loop.run`. */
+function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+  const id = flow.counter.next++
+  const base = ctx.fresh("loop")
+  const lines: string[] = []
+  // `for` initialiser: an expression list runs in the enclosing block; a
+  // declaration list is evaluated in a `do` term whose locals are the loop's.
+  const initLets = stmt.init.filter((s): s is Extract<TsirStmt, { readonly k: "let" }> => s.k === "let")
+  const initOther = stmt.init.filter((s) => s.k !== "let")
+  lines.push(...emitIn(initOther, ctx, flow).lines)
+  const initNames = initLets.map((s) => leanName(declaredName(String(s.id), s.name)))
+  const carriedOuter = assignedOuterLocals([stmt]).map(leanName)
+  const stateVars = [...carriedOuter, ...initNames.filter((n) => !carriedOuter.includes(n))]
+  let state0 = tuple(carriedOuter)
+  if (initLets.length > 0) {
+    state0 = `${base}_s0`
+    const initFlow: Flow = { ...flow, frame: newFrame("inline") }
+    lines.push(`let ${state0} ← (do`, ...indentBlock([...emitIn(initLets, ctx, initFlow).lines, `pure ${tuple(stateVars)}`], 4), "  )")
+  }
+  const state = tuple(stateVars)
+  const cond = (): Emission | null => (stmt.cond === null ? null : emitExpr(stmt.cond, ctx))
+  const target: Target = { id, label: stmt.label, kind: "loop", frame: flow.frame }
+  const tail = (keyword: "return" | "pure"): readonly string[] => {
+    if (stmt.kind === "doWhile") {
+      const c = cond()
+      if (c === null) return [`${keyword} (TsLean.Loop.Step.next ${state})`]
+      return [...c.bindings, `${keyword} (if ${renderDoc(c.doc)} then TsLean.Loop.Step.next ${state} else TsLean.Loop.Step.done .normal ${state})`]
+    }
+    return [...emitIn(stmt.update, ctx, { ...flow, frame: newFrame("inline") }).lines, `${keyword} (TsLean.Loop.Step.next ${state})`]
+  }
+  const frame = newFrame("loop", target, state, tail)
+  const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
+  const iteration: string[] = []
+  if (stmt.kind !== "doWhile") {
+    const c = cond()
+    if (c !== null) iteration.push(...c.bindings, `if !${renderDoc(paren(c.doc))} then`, `  return (TsLean.Loop.Step.done .normal ${state})`)
+  }
+  iteration.push(...emitIn(stmt.body, ctx, inner).lines)
+  if (completesNormally(stmt.body)) iteration.push(...tail("pure"))
+  return [...lines, ...runLoop({ base }, state0, stateVars, carriedOuter, iteration, frame, ctx, flow)]
+}
+
+/** Does a labelled `break`/`continue` naming `label` sit inside a nested loop
+ * of `body` (Lean's `break` would leave only that nested loop)? */
+function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, nested: boolean): boolean {
+  return body.some((s) => {
+    switch (s.k) {
+      case "break":
+      case "continue":
+        return nested && s.label === label
+      case "if":
+        return labelledJumpFromNestedLoop(s.then, label, nested) || labelledJumpFromNestedLoop(s.else, label, nested)
+      case "switch":
+        return s.cases.some((c) => labelledJumpFromNestedLoop(c.body, label, nested)) || (s.default !== null && labelledJumpFromNestedLoop(s.default, label, nested))
+      case "try":
+        return labelledJumpFromNestedLoop(s.body, label, nested) || (s.handler !== null && labelledJumpFromNestedLoop(s.handler, label, nested)) || (s.finalizer !== null && labelledJumpFromNestedLoop(s.finalizer, label, nested))
+      case "forOf":
+        return labelledJumpFromNestedLoop(s.body, label, true)
+      case "loop":
+        return labelledJumpFromNestedLoop([...s.init, ...s.update, ...s.body], label, true)
+      case "genBlock":
+        return labelledJumpFromNestedLoop(s.body, label, nested)
+      default:
+        return false
+    }
+  })
+}
+
+function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+  const iterable = iterableList(stmt.iterable, ctx)
+  const name = localName(String(stmt.binding))
+  const elem = stmt.iterable.type.k === "array" || stmt.iterable.type.k === "set" ? stmt.iterable.type.elem : undefined
+  if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(name, elem)
+  const id = flow.counter.next++
+  if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
+    // Lean's `for` over the list: its `break`/`continue` are the loop's own.
+    const target: Target = { id, label: stmt.label, kind: "for", frame: flow.frame }
+    const iter = iterable.text
+    return [
+      ...iterable.bindings,
+      `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
+      ...block(emitIn(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines),
+    ]
+  }
+  // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
+  // rest of the list, so the jump is an outcome like any other.
+  const base = ctx.fresh("loop")
+  const carriedOuter = assignedOuterLocals([stmt]).map(leanName)
+  const rest = `${base}_rest`
+  const stateVars = [...carriedOuter, `${base}_xs`]
+  const state = tuple([...carriedOuter, rest])
+  const target: Target = { id, label: stmt.label, kind: "loop", frame: flow.frame }
+  const tail = (keyword: "return" | "pure"): readonly string[] => [`${keyword} (TsLean.Loop.Step.next ${state})`]
+  const frame = newFrame("loop", target, state, tail)
+  const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
+  const iteration = [
+    `let ${leanName(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
+    ...emitIn(stmt.body, ctx, inner).lines,
+    ...(completesNormally(stmt.body) ? tail("pure") : []),
+  ]
+  const state0 = tuple([...carriedOuter, iterable.text.startsWith("(") || /^[\w.«»']+$/.test(iterable.text) ? iterable.text : `(${iterable.text})`])
+  return [...iterable.bindings, ...runLoop({ base }, state0, stateVars, carriedOuter, iteration, frame, ctx, flow)]
+}
+
+/* ------------------------------------------------------------------ *
+ * try / catch / finally
+ * ------------------------------------------------------------------ */
+
+function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+  // The body, the handler and the finalizer are separate `do` terms: they
+  // cannot assign the enclosing block's locals, and an assignment made before
+  // a throw would be lost on the throw path.
+  const writes = assignedOuterLocals([stmt])
+  if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
+  const frame = newFrame("try")
+  const inner: Flow = { ...flow, frame }
+  const bodyLines = emitIn(stmt.body, ctx, inner).lines
+  const handlerLines = stmt.handler === null ? null : emitIn(stmt.handler, ctx, inner).lines
+  // A block that always leaves (`return`/`throw`/jump) needs no closing term.
+  const closed = (lines: readonly string[], stmts: readonly TsirStmt[], end: string): readonly string[] => (completesNormally(stmts) ? [...lines, end] : lines)
+  const finalizerLines = stmt.finalizer === null ? null : emitIn(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally") }).lines
+  const withCtl = frame.escapes.size > 0
+  const end = withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"
+  const binding = stmt.catchBinding === null ? "e" : leanName(localName(String(stmt.catchBinding)))
+  // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
+  // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
+  const caught: readonly string[] = handlerLines === null
+    ? ["(do", ...indentBlock(closed(bodyLines, stmt.body, end), 4), "  )"]
+    : ["(TsLean.tryCatch", "  (do", ...indentBlock(closed(bodyLines, stmt.body, end), 6), "    )", `  (fun ${binding} => do`, ...indentBlock(closed(handlerLines, stmt.handler ?? [], end), 6), "    ))"]
+  let term: readonly string[]
+  if (finalizerLines === null) {
+    // `(TsLean.tryCatch …)` without its outer parentheses.
+    term = [caught[0]!.slice(1), ...caught.slice(1, -1), caught[caught.length - 1]!.slice(0, -1)]
+  } else {
+    term = ["TsLean.tryFinally", ...indentBlock(caught, 2), "  (do", ...indentBlock([...finalizerLines, "pure ()"], 4), "  )"]
+  }
+  if (!withCtl) return term
+  const ctl = ctx.fresh("try")
+  return [`let ${ctl} ← ${term[0]}`, ...indentBlock(term.slice(1), 2), ...dispatch(ctl, frame.escapes, flow, targetMap(flow), ctx)]
 }
 
 /** Emit a statement list as a complete LeanDoc `do` block. */

@@ -151,11 +151,10 @@ export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: bo
     const writes = fn.effects.mutatesParams.map((p) => `its parameter ${String(p)}`)
     refuse("TSL-E501", `writes ${writes.join(", ")}; the forward emission would drop the update (spec 007 §4, backward functions)`)
   }
+  // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a
+  // `let mut` copy (a Lean parameter is immutable).
   const paramNames = new Set(fn.params.map((p) => localName(String(p.id)) || p.name))
   const reassigned = assignedOuterLocals(fn.body).filter((name) => paramNames.has(name))
-  if (reassigned.length > 0) {
-    refuse("TSL-E500", `assigns its parameter ${reassigned.map((n) => `\`${n}\``).join(", ")} (a Lean parameter is immutable)`)
-  }
   const locals = new Map<string, TsirType>()
   const errorType = errorTypeName(fn, ctx.decls, ctx.throwers)
   const inner: EmitContext = { ...ctx, locals, resultType: fn.result, errName: errorType ?? "ε" }
@@ -174,7 +173,8 @@ export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: bo
     lines.push("  do")
     const body = emitStmts(fn.body, inner)
     const closing = unreachableEnd(fn.body, fn.result)
-    for (const line of body.lines.length === 0 ? ["pure ()"] : [...body.lines, ...closing]) lines.push(`    ${line}`)
+    const copies = reassigned.map((n) => `let mut ${leanName(n)} := ${leanName(n)}`)
+    for (const line of body.lines.length === 0 ? ["pure ()"] : [...copies, ...body.lines, ...closing]) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
   void module

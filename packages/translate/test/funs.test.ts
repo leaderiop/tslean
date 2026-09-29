@@ -203,6 +203,17 @@ describe("a parameter-mutating function is refused, not emitted forward (T-P3-08
     ]))
   })
 
+  it("a reassigned parameter is a mutable copy (a Lean parameter is immutable)", () => {
+    const halve = fn("halve", [
+      { k: "assign", target: { k: "local", local: "l:halve_x" }, value: numOp("sub", expr({ k: "var", ref: "l:halve_x" }), lit(1)) },
+      { k: "return", value: expr({ k: "var", ref: "l:halve_x" }) },
+    ])
+    const { lines } = emitFunction(halve, module([halve]), false, ctx() as never)
+    expect(lines[2]).toBe("    let mut halve_x := halve_x")
+    // A parameter that is only read is not copied.
+    expect(emitFunction(fnDouble(), module([fnDouble()]), false, ctx() as never).lines.join("\n")).not.toContain("let mut")
+  })
+
   it("mutatesCaptures alone is not a refusal (the front-end sets it for any local reassignment)", () => {
     const counted = writes("counts", { mutatesCaptures: true })
     const { lines } = emitFunction(counted, module([counted]), false, ctx() as never)

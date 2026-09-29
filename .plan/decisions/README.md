@@ -15,7 +15,7 @@
 | ADR-EL-007 | Translated code lives in `JsResult ε α := ExceptT (JsFault ε) Option α`; recursion and general loops use `partial_fixpoint` | EV-07/21/22 | T-M0-10b | T-P1-12 | T-P1-EXIT |
 | ADR-EL-008 | JS numbers are `JsNum = int \| frac \| nan \| posInf \| negInf` with checked safe-integer arithmetic; −0 folds into 0 and sign-observing operations are refused | EV-04, EV-17 | T-M0-10b | T-P1-12 | T-P1-EXIT |
 | ADR-EL-009 | JS strings are sequences of UTF-16 code units | EV-11 | T-M0-10b | T-P1-12 | T-P1-EXIT |
-| ADR-EL-010 | `for…of` over finite collections becomes Lean `for`; other loops become `partial_fixpoint` definitions; early exit across nested loops is refused | 08 D-1 | T-M0-10b | T-P2-17 | T-P2-EXIT |
+| ADR-EL-010 | `for…of` over finite collections becomes Lean `for`; other loops become the `partial_fixpoint` loop combinator; early exits are loop outcomes (amended by T-P2-32, CCR-EL-159) | 08 D-1 | T-M0-10b | T-P2-17 | T-P2-EXIT |
 | ADR-EL-011 | Proofs reach verification-condition generation only through the `TsLean.Spec` facade | EV-12/21 | T-M0-10b | T-P1-12 | T-P1-EXIT |
 | ADR-EL-012 | Tier-1 ownership: functional translation only under proven uniqueness; identity operations on primitives only; reflective operations require exactness; realm assumptions are declared | 08 D-4/5/6 | T-M0-10c | T-P3-09 | T-P3-EXIT |
 | ADR-EL-013 | Generated, External and Proof files are separate; regeneration never overwrites hand-written files; no `axiom` in generated or library code | 07 §2, ARCHITECTURE §4 | T-M0-10c | T-P2-17 | T-P2-EXIT |

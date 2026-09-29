@@ -35,3 +35,20 @@ export const sumBelow = (n: number): number => {
   }
   return s
 }
+
+export const breakContinue = (n: number): number => {
+  let s = 0
+  for (let i = 0; i < n; i = i + 1) {
+    if (i === 2) continue
+    if (i === 5) break
+    s = s + i
+  }
+  return s
+}
+
+export const firstAbove = (x: number, limit: number): number => {
+  while (true) {
+    if (x > limit) return x
+    x = x * 2
+  }
+}

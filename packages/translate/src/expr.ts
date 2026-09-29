@@ -9,6 +9,7 @@ import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
+import { assignedOuterLocals } from "./loops.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -722,7 +723,12 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const inner: EmitContext = { ...ctx, locals, ...(result === undefined ? {} : { resultType: result }) }
       const lines: string[] = []
       if (Array.isArray(expr.body)) {
-        lines.push(...emitStmts(expr.body as readonly TsirStmt[], inner).lines, ...unreachableEnd(expr.body as readonly TsirStmt[], result))
+        // A parameter the body reassigns is a mutable local (a Lean
+        // parameter is not); the front-end refuses it today (TSL-E230).
+        const body = expr.body as readonly TsirStmt[]
+        const reassigned = new Set(assignedOuterLocals(body))
+        lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${leanName(n)} := ${leanName(n)}`))
+        lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
       } else {
         const body = expr.body as TsirExpr
         const e = coerceTo(emitExpr(body, inner), body.type, result, inner)
@@ -997,6 +1003,17 @@ function neverNullish(type: TsirType, ctx: EmitContext): boolean {
     default:
       return false
   }
+}
+
+/** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, or
+ * a set's values in insertion order. Other iterables (strings by code point,
+ * maps by entry) have no emission. */
+export function iterableList(expr: TsirExpr, ctx: EmitContext): { readonly bindings: readonly string[]; readonly text: string } {
+  if (expr.type.k !== "array" && expr.type.k !== "set") {
+    return refuse("TSL-E500", `\`for…of\` over a \`${expr.type.k}\` value has no emission (arrays and sets only)`)
+  }
+  const e = emitExpr(expr, ctx)
+  return { bindings: e.bindings, text: expr.type.k === "set" ? setValues(arg(e.doc), expr.type.elem) : render(e.doc) }
 }
 
 /** The elements of a `JsSet` as a `List` of the element type: `JsSet.values`

@@ -95,13 +95,27 @@ describe("statement emission", () => {
     expect(out).toContain("  (fun e => do")
   })
 
-  it("refuses what a separate try `do` term cannot carry: return out of it, enclosing writes, finally", () => {
+  it("a return out of a try block is its outcome, re-dispatched after the try; finally is tryFinally", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
-    expect(refusal([tryOf([stmt({ k: "return", value: lit(1) })])])).toMatch(/^TSL-E500: `return` out of a `try` block/)
+    const returned = lines([tryOf([stmt({ k: "return", value: lit(1) })])])
+    expect(returned[0]).toMatch(/^let try_\d+ ← TsLean\.tryCatch$/)
+    expect(returned).toContain("        return (TsLean.Loop.Ctl.ret (TsLean.JsNum.int 1))")
+    expect(returned.join("\n")).toMatch(/\n\| \.ret (ret_\d+) =>\n {4}return \1\n\| _ => pure \(\)$/)
+    const finalized = lines([tryOf([call], [call])])
+    expect(finalized[0]).toBe("TsLean.tryFinally")
+    expect(finalized).toContain("  (TsLean.tryCatch")
+  })
+
+  it("refuses what a try `do` term cannot carry: an enclosing write (TSL-E505), a jump out of finally (TSL-E504)", () => {
+    const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })
+    const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
+      stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
     expect(refusal([tryOf([stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })])])).toMatch(/^TSL-E505: .*`total`/)
-    expect(refusal([tryOf([call], [call])])).toMatch(/^TSL-E500: `try … finally`/)
+    expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])])).toMatch(/^TSL-E504: `return` inside a `finally` block/)
+    const inLoop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [tryOf([call], [stmt({ k: "break", label: null })])] })
+    expect(refusal([inLoop])).toMatch(/^TSL-E504: `break` out of a `finally` block/)
     // A local declared inside the try is its own.
     expect(refusal([tryOf([stmt({ k: "let", id: "l:t", name: "t", type: NUM, mutable: true, init: lit(0) }), stmt({ k: "assign", target: { k: "local", local: "l:t" }, value: lit(1) })])])).toBe("emitted")
   })
@@ -147,7 +161,7 @@ describe("statement emission", () => {
     expect(lines([stmt({ k: "let", id: "l:o", name: "o", type: { k: "option", some: NUM, none: "undef" }, mutable: true, init: null })])).toEqual(["let mut o : (Option TsLean.JsNum) := none"])
   })
 
-  it("a switch case's closing break is the switch's own exit; an earlier one is refused (TSL-E506)", () => {
+  it("a switch case's break leaves the switch: a closing one is dropped, an early one restructures the case", () => {
     const sw = (body: readonly TsirStmt[]) => stmt({
       k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null,
       body: [stmt({ k: "switch", scrutinee: X, cases: [{ match: { k: "literal", values: [1] }, body, fallsThrough: false }], default: null })],
@@ -155,7 +169,13 @@ describe("statement emission", () => {
     const closing = lines([sw([stmt({ k: "expr", expr: X }), stmt({ k: "break", label: null })])])
     // The closing `break` leaves the switch, not the enclosing loop.
     expect(closing.some((l) => l.trim() === "break")).toBe(false)
-    expect(refusal([sw([stmt({ k: "if", cond: X, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "break", label: null })])])).toMatch(/^TSL-E506/)
+    // `case 1: if (x) break; f(); break` → `if x then pure () else f()`.
+    const early = lines([sw([stmt({ k: "if", cond: X, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) }), stmt({ k: "break", label: null })])])
+    expect(early.some((l) => l.trim() === "break")).toBe(false)
+    expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let f_\d+ ← f/)
+    // One inside a `try` cannot be moved.
+    const inTry = stmt({ k: "try", body: [stmt({ k: "break", label: null })], catchBinding: null, handler: [], finalizer: null })
+    expect(refusal([sw([inTry, stmt({ k: "break", label: null })])])).toMatch(/^TSL-E506/)
     // `continue` inside the switch continues the loop.
     expect(lines([sw([stmt({ k: "continue", label: null })])]).some((l) => l.trim() === "continue")).toBe(true)
   })
@@ -173,8 +193,26 @@ describe("loops (T-P2-32)", () => {
     label: null,
   })
 
-  it("a while/for/do-while loop is refused, never replaced by a comment", () => {
-    expect(refusal([loop])).toMatch(/^TSL-E500: a `while` loop has no emission yet/)
+  it("a while loop is a Loop.run over its carried locals, rebound after it (never a comment)", () => {
+    const out = lines([loop]).join("\n")
+    expect(out).not.toContain("--")
+    expect(out).toContain("let (_, loop_1_st) ← TsLean.Loop.run (ε := ε) (ρ := Unit) (fun (loop_1 : type_of% (total, x)) => do")
+    expect(out).toMatch(/let mut total := loop_1\.1\n\s+let mut x := loop_1\.2\n/)
+    // The test comes first: a false test leaves with the state.
+    expect(out).toMatch(/if !lt_\d+ then\n\s+return \(TsLean\.Loop\.Step\.done \.normal \(total, x\)\)/)
+    // The update runs after the body; the iteration ends with the next state.
+    expect(out).toMatch(/total := add_\d+\n[^]*x := add_\d+\n\s+pure \(TsLean\.Loop\.Step\.next \(total, x\)\)\n\s+\) \(total, x\)\ntotal := loop_1_st\.1\nx := loop_1_st\.2\npure \(\)$/)
+  })
+
+  it("do…while tests after the body; a for initialiser's locals are the loop's own", () => {
+    const doWhile = lines([stmt({ ...(loop as object), kind: "doWhile", update: [] })]).join("\n")
+    expect(doWhile).not.toMatch(/if !/)
+    // (without the update, `x` is not carried: only `total` is assigned)
+    expect(doWhile).toMatch(/total := add_\d+\n\s+let lt_\d+ ← TsLean\.JsNum\.lt x \(TsLean\.JsNum\.int 3\)\n\s+pure \(if lt_\d+ then TsLean\.Loop\.Step\.next total else TsLean\.Loop\.Step\.done \.normal total\)/)
+    const forLoop = lines([stmt({ ...(loop as object), kind: "for", init: [stmt({ k: "let", id: "l:i", name: "i", type: NUM, mutable: true, init: lit(0) })] })]).join("\n")
+    expect(forLoop).toMatch(/^let loop_1_s0 ← \(do\n\s+let mut i := \(TsLean\.JsNum\.int 0\)\n\s+pure \(total, x, i\)/)
+    // `i` is not rebound after the loop (JS scopes it to the loop).
+    expect(forLoop).not.toMatch(/\ni := /)
   })
 
   it("collects the locals a loop assigns that are declared outside it (JS block scoping)", () => {
@@ -183,13 +221,26 @@ describe("loops (T-P2-32)", () => {
     expect(assignedOuterLocals([shadowing])).toEqual(["x"])
   })
 
-  it("break/continue leave the innermost for…of; a labelled jump past it is refused", () => {
+  it("break/continue leave the innermost for…of; a labelled jump past it makes the outer one a Loop.run", () => {
     const nested = (jump: TsirStmt) => [stmt({
       k: "forOf", binding: "l:i", iterable: XS, label: "outer",
       body: [stmt({ k: "forOf", binding: "l:j", iterable: XS, body: [jump], label: null })],
     })]
-    expect(lines(nested(stmt({ k: "break", label: null }))).some((l) => l.trim() === "break")).toBe(true)
-    expect(refusal(nested(stmt({ k: "break", label: "outer" })))).toMatch(/^TSL-E500: `break outer` leaves a loop other than the innermost/)
-    expect(refusal(nested(stmt({ k: "continue", label: "outer" })))).toMatch(/^TSL-E500: `continue outer`/)
+    const inner = lines(nested(stmt({ k: "break", label: null })))
+    expect(inner.some((l) => l.trim() === "break")).toBe(true)
+    expect(inner[0]).toBe("for i in xs do")
+    const outer = lines(nested(stmt({ k: "break", label: "outer" }))).join("\n")
+    expect(outer).toMatch(/let i :: loop_1_rest := loop_1_xs \| return \(TsLean\.Loop\.Step\.done \.normal loop_1_xs\)/)
+    expect(outer).toContain("  for j in xs do\n      return (TsLean.Loop.Step.done .normal loop_1_rest)")
+    const cont = lines(nested(stmt({ k: "continue", label: "outer" }))).join("\n")
+    expect(cont).toContain("return (TsLean.Loop.Step.next loop_1_rest)")
+  })
+
+  it("a jump out of a nested loop is its outcome, re-dispatched by the enclosing loop", () => {
+    const inner = stmt({ k: "loop", kind: "while", init: [], cond: null, update: [], body: [stmt({ k: "break", label: "outer" })], label: null })
+    const outer = stmt({ k: "loop", kind: "while", init: [], cond: null, update: [], body: [inner], label: "outer" })
+    const out = lines([outer]).join("\n")
+    expect(out).toContain("return (TsLean.Loop.Step.done (.brk 1) ())")
+    expect(out).toMatch(/match loop_2_ctl with\n\s+\| \.brk 1 =>\n\s+return \(TsLean\.Loop\.Step\.done \.normal \(\)\)\n\s+\| _ => pure \(\)/)
   })
 })

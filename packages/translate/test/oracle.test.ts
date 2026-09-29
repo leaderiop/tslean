@@ -558,16 +558,47 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     expect(oracle.exited).toBe(false)
   }, 30000)
 
-  it("a loop the translator cannot emit is a registered refusal, never a wrong value (T-P2-32)", async () => {
+  it("loops agree with Node; a divergent loop is a timeout, never a value (T-P2-32)", async () => {
     // Before T-P2-32 the emitted Lean replaced the `while` with a comment:
     // `sumBelow(4)` answered 0 (TS: 6) and `forever(1)` answered 1 (TS
-    // diverges). A refused declaration has no oracle entry to run.
+    // diverges). A FRESH process: the one above is still spinning.
     oracle.close()
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
-    for (const name of ["sumBelow", "forever"]) {
-      const entry = table.find((e) => e.key === key(name))!
-      expect(entry.refused).toMatch(/^the translator refused it \(TSL-E500: a `while` loop has no emission yet/)
-      expect((await run(name, [{ int: "4" }])).lean).toMatchObject({ k: "error", message: expect.stringContaining("TSL-E500") })
+    for (const name of ["sumBelow", "forever", "breakContinue", "firstAbove"]) expect(table.find((e) => e.key === key(name))!.refused).toBeNull()
+    expect(await compare("sumBelow", [{ int: "4" }])).toMatchObject({ lean: { k: "ok", v: { int: "6" } }, node: { k: "ok", v: { int: "6" } }, verdict: "agree" })
+    // NaN never enters the loop: both return NaN.
+    expect(await compare("forever", ["NaN"])).toMatchObject({ verdict: "agree" })
+    // A fraction in the loop test: the model fails instead of guessing.
+    expect(await compare("sumBelow", [{ frac: "0.5" }])).toMatchObject({ lean: { k: "fail", reason: "nonIntegral" }, verdict: "outside:fail:nonIntegral" })
+    // A seeded differential over the loop functions (seed logged): agreement,
+    // or a timeout on BOTH sides for the inputs where the JS loop never ends.
+    const rand = mulberry32(SEED)
+    const ints = Array.from({ length: 12 }, () => Math.floor(rand() * 25) - 6)
+    console.log(`loop oracle seed: ${SEED}, inputs ${JSON.stringify(ints)}`)
+    for (const n of ints) {
+      for (const [name, args] of [["sumBelow", [n]], ["breakContinue", [n]], ["firstAbove", [n, 20]]] as const) {
+        const outcome = await compare(name, args.map((a) => ({ int: String(a) })))
+        if (outcome.lean.k === "timeout") {
+          // Restart: the timed-out request leaves the process spinning (EL-COMP-009 §7).
+          oracle.close()
+          oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+          expect(outcome.node, `${name}(${JSON.stringify(args)})`).toEqual({ k: "timeout" })
+        } else if (outcome.lean.k === "fail") {
+          // Doubling a negative number leaves the safe integers (JS reaches
+          // -Infinity and then loops forever): the model stops there.
+          expect([name, outcome.lean.reason, outcome.node.k], `${name}(${JSON.stringify(args)})`).toEqual(["firstAbove", "unsafeNumber", "timeout"])
+        } else {
+          expect(outcome.verdict, `${name}(${JSON.stringify(args)})`).toBe("agree")
+        }
+      }
     }
-  }, 60000)
+    // `forever(1)` diverges in TS (the runner times out) and in the model:
+    // the oracle's request times out (div?), never answers a value.
+    const div = await compare("forever", [{ int: "1" }])
+    expect(div).toMatchObject({ lean: { k: "timeout" }, node: { k: "timeout" }, verdict: "outside:div?" })
+    oracle.close()
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+    // `firstAbove(0, 20)`: 0 * 2 = 0 forever.
+    expect(await compare("firstAbove", [{ int: "0" }, { int: "20" }])).toMatchObject({ lean: { k: "timeout" }, node: { k: "timeout" } })
+  }, 300000)
 })

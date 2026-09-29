@@ -1,8 +1,8 @@
-# ADR-EL-010: `for…of` over finite collections becomes Lean `for`; other loops become `partial_fixpoint` definitions; early exit across nested loops is refused
+# ADR-EL-010: `for…of` over finite collections becomes Lean `for`; other loops become the `partial_fixpoint` loop combinator; early exits are loop outcomes
 > **Status:** Proposed
 > **Date:** 2026-09-26
 > **Extracted-from:** [Research review D-1](../../.research/08-review.md#5-design-decisions-resolving-the-contradictions) and [EV-07/EV-22](../../.research/evidence/EVIDENCE-LOG.md#ev-07-lean-434-capabilities-the-blueprint-relies-on)
-> **Change:** CCR-EL-094
+> **Change:** CCR-EL-094; amended by CCR-EL-159 (T-P2-32: the implemented lowering carries early exits as outcomes instead of refusing them)
 
 ## Context
 
@@ -14,15 +14,19 @@ EV-22 proved that a TS-shaped finite `for…of` loop with checked effects works 
 
 A `for…of` over a finite array, list, tuple, or statically bounded range lowers to Lean `for` in `JsResult`. Loop-carried mutable locals become the Lean loop state, and proofs supply invariants through the `TsLean.Spec` facade.
 
-`while`, `do…while`, `for (;;)` and recursion without a structural decrease lower to local `partial_fixpoint` definitions over `JsResult`. Their `.run = none` case remains divergence, and termination is proved separately under an explicit measure or precondition.
+`while`, `do…while` and `for (;;)` lower to `TsLean.Loop.run` (`lean/TsLean/Loop.lean`), one `partial_fixpoint` definition over `JsResult` applied to a function that runs one iteration on the loop state (the loop-carried mutable locals); recursion without a structural decrease lowers to `partial_fixpoint` definitions. The `.run = none` case remains divergence (`run_eq_none_of_invariant` proves it for a loop that never leaves), and termination is proved separately under an explicit measure or precondition. `monotone_run` lets a `partial_fixpoint` function call itself from inside a loop body, so no per-loop local definition is needed.
 
-V1 refuses control flow whose meaning cannot be preserved by this lowering: `return` that exits from inside a nested loop, labeled `break` or `continue` targeting an outer loop, and other non-local early exits across loop boundaries. It also refuses a `for…of` loop whose body can mutate the array being iterated. JavaScript array iteration is live and can observe appended elements, while the Tier-1 model iterates a finite snapshot; accepting such a loop would silently change its trace.
+An iteration ends with `Step.next state` or with a control outcome (`Ctl`: normal, `return v`, `break`/`continue` of an enclosing loop numbered per function). The statement list around the loop re-dispatches the outcome in its own frame, so `return` from inside a nested loop, labeled `break`/`continue` targeting an outer loop, and jumps out of a `try` block keep their JavaScript meaning (amendment, T-P2-32: the original v1 refused them because the lowering then had no way to carry them). A `for…of` whose body is left by a labeled jump from a nested loop is itself lowered through `TsLean.Loop.run` over the remaining list.
+
+V1 refuses control flow whose meaning cannot be preserved by this lowering (EL-COMP-008 translator block): a jump out of a `finally` block (`TSL-E504`), a `try` that assigns a local declared outside it (`TSL-E505`: the throw path would lose the assignment), and a `switch` `break` that cannot be restructured (`TSL-E506`). It also refuses a `for…of` loop whose body can mutate the array being iterated (`TSL-E306`). JavaScript array iteration is live and can observe appended elements, while the Tier-1 model iterates a finite snapshot; accepting such a loop would silently change its trace.
 
 ## Alternatives considered
 
 - **Rewrite every loop into a collection fold.** This lost because many loops have early exits or multiple loop-carried values, and source-specific fold recognition repeats the frozen idiom strategy.
 - **Use Lean `for` for every loop.** This lost because unbounded `while` and general recursion are not justified as finite iteration.
 - **Use `partial_fixpoint` for every finite loop.** This lost because it discards structural finiteness and makes ordinary invariant proofs unnecessarily indirect.
+- **One local `partial_fixpoint` helper definition per loop, taking every free variable as a parameter.** This lost (T-P2-32) to the single combinator: the helper would need the type of every captured local and a place in the enclosing function's `mutual` block, while `TsLean.Loop.run` is one definition with one monotonicity lemma and one reasoning principle.
+- **Refuse non-local early exits (the original v1).** Superseded (T-P2-32): the outcome encoding preserves them exactly, and refusing them excluded most real loops (`return` from a search loop).
 - **Model live array iterators in Tier 1.** This lost because it requires aliasing and heap mutation semantics reserved for later ownership work.
 
 ## Consequences
