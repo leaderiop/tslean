@@ -3,7 +3,7 @@ id: T-P0-32
 title: "permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)"
 phase: P0
 lane: front
-status: needs-human
+status: todo
 owner: null
 claimed_at: null
 size: S
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P0-32 — permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)
 
-> **Status:** `needs-human` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-30
 
 ## Goal
@@ -37,7 +37,9 @@ Decide, then do, what happens to `apps/permission-provenance.ts#visit` and `#per
 - Census before/after T-P0-30 over the whole corpus: exactly one status change, `visit` TSL-E214 -> TSL-E303; `permissionProvenance` stays TSL-E217. The corpus Lean is byte-identical.
 - The translate test fixture `packages/translate/test/fixtures/lambda/input.ts` holds the same function with the identity test on the primitive key (`seen: ReadonlyArray<string>`, `r === role.name`): it extracts, is a `partial_fixpoint` through `monotone_reduceM`, type-checks and `#guard`-evaluates (diamond graph: `d` granted once through the first path).
 
-## Decision needed (human gate H-11, options and consequences in `.plan/DECISIONS-NEEDED.md`)
+## Decision (human gate H-11 — RESOLVED 2026-09-30: option A, change the fixture)
+
+## Options that were considered (human gate H-11, options and consequences in `.plan/DECISIONS-NEEDED.md`)
 
 - **A. Change the fixture** to compare by the primitive key (`r.name === role.name`, or keep a `seen` list of names). Consequence: the corpus function no longer equals qadi's real reference comparison; the two agree exactly when no two DISTINCT `Role` objects of one graph share a name (qadi's `resolveRoleGraph` forbids duplicate names); the fixture gets a provenance note in `fixtures/README.md`; `visit` and `permissionProvenance` become extracted, emitted, provable (a new proof-port task would follow); the census gains 2 extracted functions.
 - **B. Admit an explicit identity-by-structure assumption** for `Role` (ledger entry with the domain argument, emitted `BEq` for the recursive record, theorems stated under "no two distinct roles are structurally equal"). Consequence: R-Identity gets a scoped, audited exception; translator work (derive `BEq` for a nested-inductive record, `eq` emission for it); the emitted `visit` is faithful only under the assumption (a diamond of two distinct but structurally equal roles behaves differently in JS and the model); every future exception needs the same review.
@@ -68,3 +70,6 @@ Decide, then do, what happens to `apps/permission-provenance.ts#visit` and `#per
 
 ### 2026-09-29 · omp-reviewer · created (moved from T-P0-30's first acceptance criterion)
 - Created while approving T-P0-30 with an amended acceptance. Waiting on H-11.
+
+### 2026-09-30 · omp-orchestrator · H-11 resolved
+- The human owner chose **option A** (change the fixture to compare by `name`). Recorded in `.plan/DECISIONS-NEEDED.md` (resolution log). Status needs-human → todo. Implement A per Deliverables; keep R-Identity/TSL-E303 untouched; add the provenance row; then T-P2-27 ports the 14 PermissionProvenance theorems.
