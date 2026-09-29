@@ -31,7 +31,7 @@ import { stmtParts, walkStmts } from "../tsir-walk.ts"
  *
  * The finding is about the reflected VALUE (T-P3-08): the T-P3-04 version
  * blamed the locals mentioned inside the value's expression, which refused
- * `{ ...fieldsKey(options?.fields) }` (a call that returns only literals) and
+ * `{ ...key(options?.fields) }` (a call that returns only literals) and
  * accepted `{ ...SHARED }` / `Object.keys(pick())` (no local at all). */
 
 export interface ExactnessViolation {

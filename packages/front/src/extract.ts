@@ -63,8 +63,8 @@ export interface FrontExtractOptions {
   readonly keepReceiverMutation?: boolean
   /** Refuse the R-Exact findings (`TSL-E305`) instead of only reporting them
    * in `exactnessFindings`. Off by default until T-P3-11's human gate decides:
-   * enforcing refuses `simplify-policy#simplify`, the subject of 25 merged
-   * theorems (a spread over a parameter-derived record, which JavaScript
+   * enforcing refuses a corpus declaration that is the subject of 25 merged
+   * theorems (H-12) (a spread over a parameter-derived record, which JavaScript
    * copies own-property-wise). */
   readonly enforceExactness?: boolean
   /** TEST ONLY (T-P3-08): run the ownership passes but refuse nothing, so the

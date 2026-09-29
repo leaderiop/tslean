@@ -26,8 +26,8 @@ import { analyzeParamOwnership } from "./params.ts"
  *    T-P0-34) and are not repeated here.
  *
  * R-Exact (`exact.ts`, `TSL-E305`) is COMPUTED and returned but not enforced:
- * enforcing it refuses `simplify-policy#simplify`, the subject of 25 merged
- * theorems, and that is a decision for the owner (T-P3-11, its human gate).
+ * enforcing it refuses a corpus declaration that is the subject of 25 merged
+ * theorems (H-12), and that is a decision for the owner (T-P3-11, its human gate).
  * `enforceExactness` turns the findings into refusals once it is taken.
  *
  * Today the lowering already refuses every in-place write (`TSL-E313`,
