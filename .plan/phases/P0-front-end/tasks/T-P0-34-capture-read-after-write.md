@@ -3,9 +3,9 @@ id: T-P0-34
 title: "R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-34
+claimed_at: 2026-09-29T12:48Z
 size: M
 priority: critical-path
 depends_on: [T-P0-30]
@@ -23,7 +23,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null  # reserve the next free CCR-EL-NNN in the claim commit (spec 007 changes)
+ccr: CCR-EL-147
 ---
 
 # T-P0-34 — R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today)
