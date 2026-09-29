@@ -3,7 +3,7 @@ id: T-P0-28
 title: "A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-28
 claimed_at: 2026-09-29T08:55:09Z
 size: S
@@ -73,3 +73,8 @@ A translation that silently drops a field is an unsound translation (a proof abo
 - Acceptance: `pnpm vitest run packages/front/test/record-field-accounting.test.ts` -> 6 passed (3 of the new tests fail on the old source); `pnpm vitest run packages/front` -> 27 files / 230 tests passed (before the new tests); `pnpm check` -> exit 0 (log check-t-p0-28-b.log); `gen-tsir-goldens --check` and `gen-corpus-lean --check` twice -> byte-identical; `lake build TsLeanCorpus` -> ok; `check-lean-axioms TsLeanCorpus` -> 50 files, 1320 declarations, clean; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47 before and after; `check-plan` -> 171 valid.
 - Evidence: .plan/reports/P2-proof-port/T-P0-28-frontier.md (before/after, every newly refused declaration with its code).
 - Open: T-P0-29 (recursive named types: `Policy`, `Rule`, `Matcher` refuse E103). Merge notes: this file was added to main by the claim commit (same id) while tsl/T-P2-11e-proof-port-e also adds it: resolve the add/add by keeping the version of this branch. Goldens/corpus conflict mechanically with T-P2-18 (regenerate with the two generators). `packages/translate/test/sourcemap.test.ts` totals were updated (124 types, 50 spanned, 127 front refusals).
+
+### 2026-09-29T12:05Z · omp-reviewer · review → done
+- Verified: failing-first (src of types.ts/lower/module.ts reverted to main, `record-field-accounting.test.ts` -> 3 failed / 3 passed: the whole-corpus accounting test and the two refusal tests); the accounting test compares the checker's own property table (independent of the implementation's output) with each golden record by name and optionality and requires emitted + refused == interfaces (> 20) and emitted > 15, so it cannot pass vacuously; transitive fixpoint reviewed (records, synthesized union/enum decls, aliases; refusal published through `ctx.aliases` so references re-refuse; generic interfaces no longer registered). No function changed status: all 68 function bodies byte-identical in the goldens before/after, the 91 refused `v:` declarations identical with identical codes; type refusals 12 -> 36 (the 12 old ones all still present). Method-only interfaces `DatabaseService`, `AuditService` are now refused E101 (they were emitted as zero-field records). Independent text-level comparison of every record in the goldens vs its TS interface (50 records): all equal, optionality included (the two differences are `extends FieldOptions` inheritance, correctly flattened). 33 newly emitted declarations = 32 records + 1 synthesized enum (`payment-service#EnumChargedStored`); the "33 records" wording was corrected in both reports.
+- `matcher-union.ts` header comment ("`Matcher` extracts") describes the LEGACY extractor (still live until P7), for which it is true; the new pipeline refuses `Matcher` E103 (T-P0-29). Fixture left untouched (input, source of truth); recorded here.
+- Re-run after rebase on main f8845ec (load 28-45): `pnpm check` -> exit 0 (attempt 1, ~4 min); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` -> 112 jobs OK; check-lean-axioms TsLean 1061 / TsLeanCorpus 1320 / TsLeanProofs 186 clean; gen-tsir-goldens --check x2 (48), gen-corpus-lean --check x2 (97); spec gates OK; check-plan valid.
