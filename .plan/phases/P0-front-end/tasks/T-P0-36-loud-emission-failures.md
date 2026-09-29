@@ -62,3 +62,6 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 
 ### 2026-09-29 · omp-reviewer · created (findings of the T-P0-30 review)
 - Items 1 and 2 were reported by the T-P0-30 implementer; 3 and 4 were found by the reviewer's probes.
+
+### 2026-09-29T21:15Z · omp-reviewer · addendum (found in the T-P0-41 review)
+- A fifth loud shape: a `catch` HANDLER whose body assigns or binds is emitted as a bare lambda body, `(fun e => r := (TsLean.JsNum.int 7))` / `(fun e => let neg_4 ← … ; r := neg_4)`, which does not parse ("unexpected token ':='", "unexpected token '←'"). Probe: `let r = 0; try { r = f() } catch { r = -1 } return r` (reviewer scratchpad `rv-50`, `rv-50b`). No corpus module uses `tryCatch` today. T-P0-50's catch probes depend on this being fixed.
