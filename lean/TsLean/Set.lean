@@ -35,12 +35,12 @@ def has (s : JsSet) (k : JsKey) : Bool :=
   s.entries.any (·.sameValueZero k)
 
 /-- JS `s.add(v)` (§3) as a functional update: a present value keeps its
-position and the set is unchanged; a fresh value is appended. -/
+position and the set is unchanged; a fresh value is appended. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `addM` (see `JsKey.sameValueZero`). -/
 def add (s : JsSet) (k : JsKey) : JsSet :=
   if s.has k then s else ⟨s.entries ++ [k]⟩
 
 /-- JS `s.delete(v)` (§3) as a functional update. A later `add` of the
-deleted value appends it at the end. -/
+deleted value appends it at the end. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `deleteM` (see `JsKey.sameValueZero`). -/
 def delete (s : JsSet) (k : JsKey) : JsSet :=
   ⟨s.entries.filter (·.sameValueZero k |>.not)⟩
 
@@ -70,7 +70,7 @@ def values (s : JsSet) : List JsKey := s.entries
 
 /-- JS `new Set(values)` (§3): seeds the set by `add`-ing each value in
 order, so a duplicated value keeps its first position — the insertion-order
-rule. -/
+rule. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `ofValuesM` (see `JsKey.sameValueZero`). -/
 def ofValues (xs : List JsKey) : JsSet :=
   xs.foldl add empty
 

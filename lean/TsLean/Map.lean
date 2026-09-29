@@ -72,14 +72,14 @@ def has (m : JsMap α) (k : JsKey) : Bool :=
   m.entries.any (fun p => p.1.sameValueZero k)
 
 /-- JS `m.get(k)` (§2): the value at the first entry with key `k`, else
-`none` (undefined). -/
+`none` (undefined). PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `getM` (see `JsKey.sameValueZero`). -/
 def get (m : JsMap α) (k : JsKey) : Option α :=
   match m.entries.find? (fun p => p.1.sameValueZero k) with
   | some p => some p.2
   | none => none
 
 /-- JS `m.set(k, v)` (§2) as a functional update: an existing key keeps its
-position and receives the new value; a fresh key is appended. -/
+position and receives the new value; a fresh key is appended. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `setM` (see `JsKey.sameValueZero`). -/
 def set (m : JsMap α) (k : JsKey) (v : α) : JsMap α :=
   if m.has k then
     ⟨m.entries.map (fun p => if p.1.sameValueZero k then (p.1, v) else p)⟩
@@ -87,7 +87,7 @@ def set (m : JsMap α) (k : JsKey) (v : α) : JsMap α :=
     ⟨m.entries ++ [(k, v)]⟩
 
 /-- JS `m.delete(k)` (§2) as a functional update. A later `set` of the
-deleted key appends it at the end — the instruction-1 ordering row. -/
+deleted key appends it at the end — the instruction-1 ordering row. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `deleteM` (see `JsKey.sameValueZero`). -/
 def delete (m : JsMap α) (k : JsKey) : JsMap α :=
   ⟨m.entries.filter (fun p => !p.1.sameValueZero k)⟩
 
@@ -135,7 +135,7 @@ def entriesOf (m : JsMap α) : List (JsKey × α) := m.entries
 
 /-- JS `new Map(entries)` (§2): seeds the map by `set`-ting each pair in
 order, so a duplicated key keeps its first position while its value is
-overwritten — the instruction-1 rule. -/
+overwritten — the instruction-1 rule. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `ofEntriesM` (see `JsKey.sameValueZero`). -/
 def ofEntries (xs : List (JsKey × α)) : JsMap α :=
   xs.foldl (fun acc p => set acc p.1 p.2) empty
 
