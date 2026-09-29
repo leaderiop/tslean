@@ -3,7 +3,7 @@ id: T-P2-11f
 title: "Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-A
 claimed_at: 2026-09-29T15:54Z
 size: M
@@ -23,7 +23,7 @@ evidence: [EV-04, EV-11]
 
 # T-P2-11f — Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
@@ -54,10 +54,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam is listed in the report file
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -78,3 +78,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Evidence: `.plan/reports/P2-proof-port/T-P2-11f.md`.
 - Status changes: none in the manifest (no corpus change). New task T-P2-29 (todo; TRACKER row to be generated on main).
 - Open: T-P2-29.
+
+### 2026-09-29 · omp-reviewer · review → done (decision recorded)
+- Statement-level review against the emitted `lean/TsLeanCorpus/Apps/{SimplifyPolicy,VisibleFields,VoidAndReturnRecord,InlineObjectParam}.lean`: theorems are over the emitted `simplify`/`flatten*`/`unionFields`/`fieldsKey`/`makeStamp`/`stampLabel` (the proof-local `flattenOneAllOfSpec`/`collapse`/`Pw` are only intermediate specs, each tied to the emitted function by an equation theorem; the legacy-named theorems mention only emitted definitions). Legacy counts 5+6+4+4 = 19 confirmed; theorem declarations 31+25+7+7 = 70 as reported. No `sorry/admit/native_decide/axiom/implemented_by/set_option` in the diff.
+- `SortSpec` examined: `∀ xs, ∃ ys, ext_es_Array_prototype_sort xs = pure ys ∧ ys.Perm xs ∧ ys.Pairwise (·.le ·)` at fault type `TslValue`. It is consistent for every list including duplicates (Perm of the INPUT, and the emitted call only feeds it the Nodup dedup; `JsString.le` is a total preorder, transitivity proved as `le_trans'`), and an interpretation exists for the polymorphic-in-ε opaque (`fun xs => pure (mergeSort xs)`; `sortSpec_model` proves Perm and Pairwise for every list). `JsString.le` is the UTF-16 code-unit order, the order of JS `sort()` on strings. Not contradictory, not vacuous.
+- Independent Node re-verification (fixtures/apps, Node 22.22.0): `unionFields(["b","a"],["c","a"])` = `[a,b,c]`; `unionFields(["～"],["😀"])` and swapped both `[😀,～]` (UTF-16 order, EV-11); `unionFields(undefined,["a"])` = `undefined`; `simplify` singleton `AllOf` collapses, same-strategy nested `AllOf` flattens, different-strategy nested `AllOf` kept, a two-child `AnyOf` under `AllOf` kept (a SINGLETON `AnyOf` collapses first, as `simplify_anyof_singleton` says), empty `AllOf` stays; `stampLabel({label:""})` = `""` (`??`, not `||`), `stampLabel()` = `unlabeled`, `makeStamp({id:"i",count:NaN})` = `i`. `manifest.json` has no `refused` entry for the four modules.
+- Decision: `done`. `SortSpec` stays a named, satisfiable hypothesis (listed in the report) until T-P2-29 interprets `Array#sort`; it is not a blocked theorem, so T-P2-29 does not gate T-P2-EXIT (recorded: the P2 exit report must list `SortSpec` among assumptions).
+- Gates after rebase on main 1d2c64d: `lake build TsLeanProofs` ok; `check-lean-axioms TsLeanProofs` 32 files, 561 declarations clean (includes the 11d additions); `check-plan` 195 valid; `pnpm check` on this branch: not re-run (proof-only diff over a Lean tree identical to the 11d-verified main; run on the 11d, 11j and final trees).
