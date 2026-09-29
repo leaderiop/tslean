@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitTypeDecls } from "../src/emit.ts"
+import { collectShapes, renderShapesFile } from "../src/shapes.ts"
 import { emitExpr } from "../src/expr.ts"
 import { print } from "../src/print.ts"
 
@@ -116,7 +117,9 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
     const lines = emitTypeDecls(m, DECLS)
     const defs = CASES.map(([, expr], i) => `def case${i} : Record_R := ${emit(expr)}`)
     const guards = CASES.map(([name, , expected], i) => `#guard case${i} == ${expected} -- ${name}`)
-    const lean = `import TsLean\n\n${lines.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
+    // Every record is an abbrev of a canonical shape (T-P2-09-F4): declare them inline.
+    const shapes = renderShapesFile(collectShapes([m])).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\n${lines.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
     const dir = mkdtempSync(join(tmpdir(), "spread-merge-"))
     const file = join(dir, "SpreadMergeProbe.lean")
     writeFileSync(file, lean)
