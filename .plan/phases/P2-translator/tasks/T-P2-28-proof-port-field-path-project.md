@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P2-11m]
+depends_on: [T-P2-11m, T-P2-25, T-P2-31]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/FieldPathProject.lean"
@@ -22,11 +22,11 @@ ccr: null
 # T-P2-28 — FieldPathProject: `project` over the emitted definitions
 
 > **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
-> **Depends on:** [T-P2-11m](T-P2-11m-proof-port-m.md); in practice also T-P2-25 (`Record<string, unknown>` model; filed by T-P2-11l, kept out of `depends_on` so this branch's `check-plan` does not depend on merge order: a claimer must check T-P2-25 is `done` first)
+> **Depends on:** [T-P2-11m](T-P2-11m-proof-port-m.md) (the blocked-theorem table), [T-P2-25](T-P2-25-record-unknown-widening-model.md) (`Record<string, unknown>` model: `isPlainObject`, `projectRec`, `project`), [T-P2-31](T-P2-31-local-builder-rebinding.md) (`groupByHead`, called by `projectRec`, is refused TSL-E313 until local builders extract as rebindings)
 
 ## Goal
 
-In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<string, unknown>`, TSL-E101), `projectRec` and `project` (TSL-E106) are refused; T-P2-11m proved the two extracted helpers (`grantsWhole`, and the mutation-dropping `groupByHead`) but the single legacy theorem `project_empty_specs` (`project (Json.obj [("a", Json.str "x")]) [] = Json.obj []`) has nothing to be stated over. When the open-record model of T-P2-25 (and the `Object.entries` / `Object.fromEntries` rows) extracts them, state `project_empty_specs` over the emitted `project` (a `JsResult`; `specs = []` gives `Object.fromEntries([])`), plus the structural facts the differential tests leave open: the branch order `childTails === undefined` -> `grantsWhole` -> non-object -> recurse. If T-P2-23 makes `groupByHead` faithful first, `projectRec` becomes provable through it; until then any theorem through `groupByHead` is about the empty map (T-P2-11m `groupByHead_ok_empty`), and this task must not claim a projection result that depends on it.
+In `apps/field-path-project.ts`, `isPlainObject` (type predicate to `Record<string, unknown>`, TSL-E101), `projectRec` and `project` (TSL-E106) and, since T-P0-47, `groupByHead` (TSL-E313) are refused; T-P2-11m proved the one extracted helper (`grantsWhole`, closed form) but the single legacy theorem `project_empty_specs` (`project (Json.obj [("a", Json.str "x")]) [] = Json.obj []`) has nothing to be stated over. When the open-record model of T-P2-25 (and the `Object.entries` / `Object.fromEntries` rows) and the local-builder rebinding of T-P2-31 extract them, state `project_empty_specs` over the emitted `project` (a `JsResult`; `specs = []` gives `Object.fromEntries([])`), plus the structural facts the differential tests leave open: the branch order `childTails === undefined` -> `grantsWhole` -> non-object -> recurse. `projectRec` goes through `groupByHead`: its grouping theorems are re-ported by T-P2-31 (the pre-T-P0-47 emission returned only the empty map, T-P2-11m historical evidence), and a projection result must be stated over the faithful emission only.
 
 ## Acceptance criteria
 

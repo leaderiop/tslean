@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P0-47, T-P3-02, T-P2-11k]
+depends_on: [T-P0-47, T-P3-02, T-P2-11k, T-P2-11m]
 human_gate: null
 touches:
   - "packages/translate/src/**"
@@ -29,7 +29,7 @@ ccr: null
 # T-P2-31 — Thread local builder mutation as a rebinding
 
 > **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
-> **Depends on:** T-P0-47 (the refusal this task narrows), T-P3-02 (ownership classification of locals), [T-P2-11k](T-P2-11k-proof-port-k.md) (the GroupByHead theorem table and the historical divergence evidence)
+> **Depends on:** T-P0-47 (the refusal this task narrows), T-P3-02 (ownership classification of locals), [T-P2-11k](T-P2-11k-proof-port-k.md) (the GroupByHead theorem table and the historical divergence evidence), [T-P2-11m](T-P2-11m-proof-port-m.md) (the same evidence for `field-path-project#groupByHead`)
 
 ## Goal
 
