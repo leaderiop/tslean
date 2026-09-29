@@ -69,8 +69,13 @@ describe("Set.prototype.has is a library row (T-P2-22)", () => {
     const of = (name: string) => calls(mod.functions.find((f) => f.name === name)?.body)
     for (const name of ["hasStr", "hasNum", "hasBool"]) expect(of(name)).toEqual(["lib:es/ReadonlySet#prototype.has"])
     for (const name of ["builtStr", "builtNum"]) expect(of(name).sort()).toEqual(["lib:es/Set#constructor", "lib:es/Set#prototype.has"])
-    expect(of("hasRole")).toEqual(["x:es/ReadonlySet#prototype.has"])
-    expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
+    // A Set of records compares its elements by reference: R-Identity's
+    // collection half (TSL-E304) refuses it since T-P3-08 wired the rule
+    // (until then it stayed the opaque external, CCR-EL-146).
+    expect(of("hasRole")).toEqual([])
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([
+      { decl: `v:${REL}#hasRole`, status: "refused", codes: ["TSL-E304"], span: expect.anything() },
+    ])
   })
 
   it("emits the pure row for strings and booleans, the fallible one for numbers, over the key the element names", async () => {

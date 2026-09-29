@@ -175,3 +175,35 @@ describe("the acceptance grep", () => {
     }
   })
 })
+
+/** T-P3-08: the translator consumes the effect/ownership facts. A function
+ * whose summary says it writes a parameter has an update the
+ * forward `def` cannot return: JavaScript's caller sees it, a Lean caller would
+ * not. The front-end refuses every such function today (TSL-E313/E314 at
+ * lowering, TSL-E300/E301/E307 in extraction), so this is the consumer's own
+ * refusal for any other producer: never a silent forward emission. */
+describe("a parameter-mutating function is refused, not emitted forward (T-P3-08)", () => {
+  const writes = (name: string, effects: Partial<TsirModule["functions"][number]["effects"]>): TsirModule["functions"][number] => {
+    const base = fn(name, [{ k: "return", value: X }])
+    return { ...base, effects: { ...base.effects, ...effects } } as TsirModule["functions"][number]
+  }
+
+  it("mutatesParams: a TSL-E5xx refusal comment and no def", () => {
+    const touched = writes("touch", { mutatesParams: ["l:touch_x" as never] })
+    const { lines } = emitFunction(touched, module([touched]), false, ctx() as never)
+    expect(lines.some((l) => l.startsWith("def "))).toBe(false)
+    expect(lines.join("\n")).toMatch(/^-- TSL-E5xx: touch writes its parameter l:touch_x/m)
+  })
+
+  it("mutatesCaptures alone is not a refusal (the front-end sets it for any local reassignment)", () => {
+    const counted = writes("counts", { mutatesCaptures: true })
+    const { lines } = emitFunction(counted, module([counted]), false, ctx() as never)
+    expect(lines[0]).toMatch(/^def counts/)
+  })
+
+  it("control: a function with no write is emitted", () => {
+    const plain = fnDouble()
+    const { lines } = emitFunction(plain, module([plain]), false, ctx() as never)
+    expect(lines[0]).toMatch(/^def double/)
+  })
+})

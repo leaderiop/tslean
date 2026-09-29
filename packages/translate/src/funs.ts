@@ -134,6 +134,22 @@ export function mutualGroups(module: TsirModule): readonly (readonly string[])[]
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence. */
 export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
+  // The effect summary is the ownership contract the translator consumes
+  // (T-P3-08, spec 007 §4): a write into a parameter's value is an update the
+  // caller observes in JavaScript, which a forward `def` returning only the
+  // result would drop. The backward emission (`backward.ts`, T-P3-05) carries
+  // it once the front-end admits such a function (T-P2-31 / T-P0-48 narrow
+  // TSL-E313/E314); until then any producer that hands one over gets a loud
+  // refusal (a caller then fails to elaborate), never a silent forward def.
+  // (`mutatesCaptures` is not consulted: the front-end sets it for any local
+  // reassignment, and R-Capture is enforced at lowering, TSL-E302.)
+  if (fn.effects.mutatesParams.length > 0) {
+    const writes = fn.effects.mutatesParams.map((p) => `its parameter ${String(p)}`)
+    return {
+      name: fn.name,
+      lines: [`-- TSL-E5xx: ${fn.name} writes ${writes.join(", ")}; the forward emission would drop the update (spec 007 §4, backward functions)`],
+    }
+  }
   const locals = new Map<string, TsirType>()
   const errorType = errorTypeName(fn, ctx.decls, ctx.throwers)
   const inner: EmitContext = { ...ctx, locals, resultType: fn.result, errName: errorType ?? "ε" }
