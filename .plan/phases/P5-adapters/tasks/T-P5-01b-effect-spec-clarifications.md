@@ -3,9 +3,10 @@ id: T-P5-01b
 title: "Effect adapter spec clarifications from the Lean model"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-adapters
+claimed_at: 2026-09-29T19:32Z
+ccr: CCR-EL-154
 size: S
 priority: normal
 depends_on: [T-P5-03a]
