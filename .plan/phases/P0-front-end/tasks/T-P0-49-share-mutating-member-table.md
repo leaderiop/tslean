@@ -3,7 +3,7 @@ id: T-P0-49
 title: "One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-own
 claimed_at: 2026-09-29T17:17Z
 size: S
@@ -55,3 +55,11 @@ T-P0-47 added `packages/front/src/mutating-members.ts`, the ECMA-262 table of re
 - Probes: none listed in the task. Extraction level: unchanged (every shape above is refused at lowering since T-P0-47 by TSL-E313/E314; the pass fix is what T-P3-08 needs when it drops those blanket refusals).
 - Open: none new. Residual (existing, owned elsewhere): a mutating call through a call result that returns an alias (`pick(b).push(1)`) cannot be attributed to a local: E306 in a loop (conservative), otherwise not a deep mutation of `b` (T-P0-40 covers the `mutatesParams` side conservatively; the escape side is T-P0-42/T-P0-43's alias-through-calls work); uncontracted externals mutating arguments are T-P3-10 (E309).
 - Next: T-P0-40 reads `mutatingCallOf` for `mutatesParams`.
+
+### 2026-09-29T21:05Z · omp-reviewer · review → done
+- Rebased onto `main` (5ca893d) as the first of the five stacked branches (T-P0-49 → T-P0-40 → T-P0-41 → T-P0-42 → T-P0-43).
+- Failing first: `ownership/local.ts`, `mutating-members.ts`, `lower/receiver-mutation.ts` reverted to `main` → `ownership-local.test.ts` 769 failed / 578 passed (0 timeouts); restored → passes.
+- Probes (reviewer, pass level with `keepReceiverMutation`, `main` vs branch): `const y = xs.sort(); xs[0] = 9; return y[0]` accepted → TSL-E300; discarded `xs.sort();` stays accepted (control); `const m2 = m.set(…)` then `m.set(…)` → TSL-E300; `const b = a; b.push(1)` → TSL-E300; `const w = { ys }; ys.push(1)` → TSL-E300; `const p = o; Object.assign(p, …)` → TSL-E300 (all accepted on `main`).
+- Tests: `git diff main -- packages/front/test` removes no line (additions only; T-P0-33/38/39/47 tests untouched).
+- Gates on the rebased branch: `pnpm check` → exit 0 (151 s, vitest 2886 passed; load 3.5–8.9); `pnpm tsc -p packages/tsconfig.json` → 0; `check-plan` → 210 valid (overlap warnings: the stacked tasks only); `gen-tsir-goldens --check` ×2 → 48 byte-identical; `gen-corpus-lean --check` ×2 → 97 byte-identical; census (both passes over every golden module) → 90 functions, 0 violations, 0 backward.
+- Decision: approved, merged fast-forward.
