@@ -3,7 +3,7 @@ id: T-P2-11k
 title: "Proof port: GroupByHead, IterativeRoleNames"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-D
 claimed_at: 2026-09-29T15:42Z
 size: L
@@ -86,3 +86,9 @@ Amended by the reviewer (see the Goal amendment); the original counterpart crite
 - Deviations: `touches` gained the two follow-up task files. Only one hypothesis family per reachable external (`SliceSpec`, `MapGetSpec`, `MapSetSpec`); `Array#push` needs none (unreachable branch).
 - Open: T-P2-31 (filed here as T-P2-23, renumbered at merge: that id is main's JSON re-run; fix or refuse the dropped receiver mutation, then re-port the grouping theorems), T-P2-24 (IterativeRoleNames port after T-P0-31). TRACKER not edited on the branch (rows for both new tasks to be added by the merger with `check-plan --write`).
 - Next: reviewer merges; TRACKER regeneration adds T-P2-24 (the T-P2-23 file was superseded by T-P2-31 and dropped at merge).
+
+### 2026-09-29T19:30Z · omp-reviewer · review → done
+- Rebased onto `main` after T-P0-47 (CCR-EL-151). `fixtures/golden/tsir/manifest.json` now refuses `v:apps/group-by-head.ts#groupByHead` with TSL-E313, so the emitted module has no definition and the branch's 16 theorems (and 5 defs, and the `SliceSpec`/`MapGetSpec`/`MapSetSpec` hypotheses on removed externals) were about a declaration that no longer exists: RETIRED. `proof/TsLeanProofs/GroupByHead.lean` is a docstring + import stub stating BLOCKED by E313, pointing to T-P2-31; no theorem, no `sorry`. The report keeps the analysis (silent empty-map defect, Node witness re-run: `[["a",[["x"],["z"]]],["b",[["y"]]]]`, legacy grouping theorems false of the old emission) under "Historical evidence (superseded: fixed by refusal in T-P0-47)", with the retired list.
+- Id collision: the branch's `T-P2-23-local-builder-mutation-dropped.md` collided with main's T-P2-23 (JSON re-run). Dropped from the branch (superseded by T-P2-31); every reference in this task file and the report repointed to T-P2-31. T-P2-31 amended: depends on T-P2-11k, re-ports all 9 legacy theorems (not 6) with a report `.plan/reports/P2-proof-port/T-P2-31.md`. T-P2-24 (id free on main) kept; added to `T-P2-EXIT.depends_on`.
+- Verified: `iterative-role-names` E118 x3 + E122 unchanged on main; `grep -c ^theorem` GroupByHead 0, IterativeRoleNames 0; `~/.elan/bin/lake build TsLeanProofs` -> Build completed successfully (76 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` -> 32 source files, 811 declarations, clean; environment audit (`Lean.collectAxioms` over every `TsLeanProofs.*` constant, canary with `sorry` detected) -> 673 declarations, 581 theorems, 0 outside {propext, Classical.choice, Quot.sound}; diff has no `sorry`/`admit`/`native_decide`/`axiom`; `node scripts/check-plan.mjs` -> valid. `pnpm check` is run once on the main-equivalent tree after T-P2-11m (both branches are proof/plan-only).
+- Decision: `done` on the reviewer conditions (T-P2-11e precedent): Goal and acceptance amended to what was delivered; obligation carried by T-P2-31 and T-P2-24, both in `T-P2-EXIT.depends_on`.
