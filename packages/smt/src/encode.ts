@@ -301,6 +301,9 @@ class Encoder {
   private readonly depth: number
   private resultSort = ""
   private counter = 0
+  /** Number inputs, and those already read (see `expr`, case "var"). */
+  private readonly numInputs = new Set<string>()
+  private readonly readInputs = new Set<string>()
 
   constructor(tsir: TsirModule, depth: number) {
     this.records = recordDeclsOf(tsir)
@@ -363,10 +366,7 @@ class Encoder {
     if (sort === undefined) return { t: name, s: "" }
     this.declarations.push(`(declare-const ${name} ${sort})`)
     if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${this.depth}))`)
-    // The Int payload is unbounded, so a num input may be an integer no
-    // binary64 value represents (2^53 + 1): not a JavaScript input, so a
-    // model that uses one is not exact (replay refuses to decode it).
-    if (sort === JS_NUM) this.fail("true", unrepresentable(name))
+    if (sort === JS_NUM) this.numInputs.add(name)
     if (type.k === "lit") {
       const lit = this.literal(type.value)
       if (lit !== undefined) this.assertions.push(`(assert (= ${name} ${lit.t}))`)
@@ -893,6 +893,15 @@ class Encoder {
         if (bound.s === "") {
           this.reportUnsupported(`read of ${ref}, whose type is outside the encoded subset`)
           return OPAQUE
+        }
+        // The Int payload is unbounded, so a num input may be an integer no
+        // binary64 value represents (2^53 + 1): not a JavaScript input, so a
+        // model that uses one is not exact (replay refuses to decode it).
+        // Recorded at the first read, so an unused parameter stays out of
+        // the script and replay defaults it (T-PS-11).
+        if (this.numInputs.has(bound.t) && !this.readInputs.has(bound.t)) {
+          this.readInputs.add(bound.t)
+          this.fail("true", unrepresentable(bound.t))
         }
         return bound
       }
