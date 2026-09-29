@@ -133,7 +133,8 @@ keeps the model's argument order (`mapM f ea`).
 | `Effect.option(ea)` | failure erasure | `option ea : EffM R E' (Option A)` — a typed failure becomes `none`, success `some a` |
 
 In every row a defect or an out-of-model failure of the protected effect
-propagates unchanged (the model's `*_die` and `*_outOfModel` lemmas), and a
+propagates unchanged (the model's `*_die` and `*_outOfModel` lemmas; `mapM`
+has no `_outOfModel` lemma, its propagation holds by `rfl`), and a
 typed failure short-circuits `map` and `flatMap` (`mapM_throwEffect`,
 `flatMapM_throwEffect`).
 
