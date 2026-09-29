@@ -283,3 +283,29 @@ export const forever = (n: number): number => {
   }
   return i
 }
+
+export interface Err {
+  readonly _tag: "Err"
+  readonly code: number
+}
+
+/** Throws a record carrying `n` when `n > 0`. */
+export const failWith = (n: number): number => {
+  if (n > 0) {
+    throw { _tag: "Err", code: n } as Err
+  }
+  return 0
+}
+
+/** `catch { … }` without a binding: the handler reads the user's local `e`,
+ * not the thrown value (reviewer finding: the handler's binder was named `e`
+ * and shadowed it, so `catchShadow(5)` returned 5). */
+export const catchShadow = (n: number): number => {
+  const e: Err = { _tag: "Err", code: -1 }
+  try {
+    failWith(n)
+  } catch {
+    return e.code
+  }
+  return 0
+}

@@ -593,7 +593,10 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
   const finalizerLines = stmt.finalizer === null ? null : emitIn(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally") }).lines
   const withCtl = frame.escapes.size > 0
   const end = withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"
-  const binding = stmt.catchBinding === null ? "e" : leanName(localName(String(stmt.catchBinding)))
+  // `catch { … }` binds nothing: a named binder (`e`) would shadow a user
+  // local of that name in the handler (`catch { return e.code }` returned the
+  // THROWN value's field; reviewer finding, T-P2-32).
+  const binding = stmt.catchBinding === null ? "_" : leanName(localName(String(stmt.catchBinding)))
   // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
   // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
   const caught: readonly string[] = handlerLines === null

@@ -104,6 +104,9 @@ const ROWS: readonly Row[] = [
   // rebinding across iterations; for…of over an array its body rebinds.
   { fn: "rebind", args: [3], node: [0, 1, 2, 0, 10, 20] },
   { fn: "rebind", args: [0], node: [] },
+  // `catch { … }` binds nothing: the handler reads the user's `e` (reviewer).
+  { fn: "catchShadow", args: [5], node: -1 },
+  { fn: "catchShadow", args: [0], node: 0 },
 ]
 
 /** A JS value as a Lean term of the model. */
