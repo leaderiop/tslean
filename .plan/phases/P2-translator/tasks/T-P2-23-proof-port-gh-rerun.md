@@ -46,3 +46,7 @@ satisfiable hypotheses for any remaining `ext_*`, coarse shape types, `partial_f
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · omp-reviewer · id-collision note (binding for the later reviewer of T-P2-11k)
+- The id T-P2-23 was allocated twice by unmerged branches: here (proofs for the JSON modules, from T-P2-11g) and on branch `tsl/T-P2-11k-proof-port-k` (`T-P2-23-local-builder-mutation-dropped.md`: thread the dropped receiver mutation or refuse it, then re-port the grouping theorems). Ids are permanent and this one merged first, so **T-P2-23 = the JSON theorems (this file)**.
+- Required of the reviewer of T-P2-11k (held, not merged, branch untouched by this review): rebase that branch, rename its follow-up file to the next free T-P2 id (`ls .plan/phases/*/tasks | grep -E 'T-P2-[0-9]+'`; at the time of this note T-P2-24, T-P2-27, T-P2-28 (11k/11m branches), T-P2-25, T-P2-26, T-P2-29, T-P2-30 are taken), and update every reference to `T-P2-23` in the 11k and 11m task files and reports (`.plan/reports/P2-proof-port/T-P2-11k.md`, `T-P2-11m.md`, their handoff logs, `depends_on`/`touches` lines). Consider first whether the receiver-mutation fix task T-P0-47 (omp-front-mut, refuses/threads the dropped mutation at lowering) supersedes that follow-up: if so, drop it (`status: dropped` with the reason) instead of renumbering, and point the grouping-theorem re-port at T-P0-47.
