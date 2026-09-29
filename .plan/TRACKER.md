@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 66 |
-| `claimed` | 6 |
+| `todo` | 67 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
-| `needs-human` | 1 |
+| `needs-human` | 2 |
 | `review` | 0 |
-| `done` | 141 |
+| `done` | 142 |
 | `dropped` | 0 |
-| **total** | **214** |
+| **total** | **216** |
 
-Sizes: S = 65, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 66, M = 112, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -196,9 +196,11 @@ Sizes: S = 65, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `done` | omp-lean-p1-06 |
 | [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `done` | omp-lean-p1-04 |
 | [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `todo` | — |
-| [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38, T-P0-39, T-P0-40, T-P0-41, T-P0-42, T-P0-43 |  | `claimed` | omp-front-p308 |
+| [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38, T-P0-39, T-P0-40, T-P0-41, T-P0-42, T-P0-43 |  | `done` | omp-front-p308 |
 | [T-P3-09](phases/P3-ownership/tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S |  | T-P3-07 |  | `todo` | — |
 | [T-P3-10](phases/P3-ownership/tasks/T-P3-10-external-and-callback-mutation.md) | Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments | front | M |  | T-P0-47, T-P3-06 |  | `todo` | — |
+| [T-P3-11](phases/P3-ownership/tasks/T-P3-11-exactness-enforcement.md) | Enforce R-Exact (TSL-E305) in extraction once H-12 decides simplify/withStoredReceipt | front | S |  | T-P3-08 | H-12 | `needs-human` | — |
+| [T-P3-12](phases/P3-ownership/tasks/T-P3-12-realm-refusals.md) | Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations | front | M |  | T-P3-08 |  | `todo` | — |
 | [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT |  | `todo` | — |
 
 ## P4 — Differential random testing (translation validation)
