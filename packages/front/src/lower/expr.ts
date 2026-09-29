@@ -343,7 +343,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     // parameter, a `flat` depth) stays an OPAQUE external, as before the
     // facade rows existed (T-P0-29): never the one-argument form, which would
     // be a different program.
-    if (model !== undefined && unmodelledCallShape(model, view.arguments) === undefined) {
+    if (model !== undefined && unmodelledCallShape(model, view.arguments) === undefined && (ctx.recursiveDecl?.value === true || !model.startsWith("lib:es/ReadonlyArray#"))) {
       let receiver: TsirExpr | null = null
       // A static library member (`Math.max`) is called on the global namespace
       // object, which is a qualifier and not a value: it has no receiver and

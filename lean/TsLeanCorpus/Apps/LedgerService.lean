@@ -21,26 +21,26 @@ end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
-def applyCredit {ε : Type} (accounts : (List Record_Account)) (account : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult ε (List Record_Account) :=
+def applyCredit (accounts : (List Record_Account)) (account : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue (List Record_Account) :=
   do
-    let findM_1 ← TsLean.Array.findM (fun (a : Record_Account) => do
-        pure (a.account == account)) accounts
-    let hit := findM_1
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 accounts (fun (a : Record_Account) => do
+        pure (a.account == account))
+    let hit := es_ReadonlyArray_prototype_find_1
     if (hit).isNone then
       return (accounts ++ (TsLean.List.ofArray [({ account := account, balance := amount } : Record_Account)]))
-    let mapM_4 ← TsLean.Array.mapM (fun (a : Record_Account) => do
+    let es_ReadonlyArray_prototype_map_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_9d2cbee3 accounts (fun (a : Record_Account) => do
         let cond_3 ← if (a.account == account) then do
             let add_2 ← TsLean.JsNum.add a.balance amount
             pure ({ account := a.account, balance := add_2 } : Record_Account)
           else do
             pure a
-        pure cond_3) accounts
-    return mapM_4
-def lookupBalance {ε : Type} (accounts : (List Record_Account)) (account : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsNum) :=
+        pure cond_3)
+    return es_ReadonlyArray_prototype_map_4
+def lookupBalance (accounts : (List Record_Account)) (account : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsNum) :=
   do
-    let findM_5 ← TsLean.Array.findM (fun (a : Record_Account) => do
-        pure (a.account == account)) accounts
-    let hit := findM_5
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 accounts (fun (a : Record_Account) => do
+        pure (a.account == account))
+    let hit := es_ReadonlyArray_prototype_find_5
     if (hit).isNone then
       return none
     let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)

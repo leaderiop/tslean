@@ -660,7 +660,16 @@ function lowerFunctionLikeBound(
     return refuseExpr(ctx, "TSL-E230", node, `function ${name} has no body`)
   }
   const before = ctx.diagnostics.length
-  const statements = lowerFunctionBody(ctx, view.body)
+  const recursiveBefore = ctx.recursiveDecl?.value ?? false
+  if (ctx.recursiveDecl !== undefined) {
+    ctx.recursiveDecl.value = new RegExp(`(?<![\\w$.])${name.replace(/[^\w$]/g, "\\$&")}\\s*\\(`).test(view.body.getText())
+  }
+  let statements: ReturnType<typeof lowerFunctionBody>
+  try {
+    statements = lowerFunctionBody(ctx, view.body)
+  } finally {
+    if (ctx.recursiveDecl !== undefined) ctx.recursiveDecl.value = recursiveBefore
+  }
   if (isDiagnostic(statements)) return statements
   const loweredResult = view.type === undefined ? typeAt(ctx, node) : typeAt(ctx, view.type)
   if ("code" in loweredResult) return loweredResult

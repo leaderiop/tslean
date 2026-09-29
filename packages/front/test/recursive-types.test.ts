@@ -38,6 +38,24 @@ describe("recursive and mutually recursive named types (T-P0-29)", async () => {
     expect(module.functions.find((f) => f.name === "kidNames")?.params[0]?.type).toEqual(refTo("Tree"))
   })
 
+  it("interprets read-only array callbacks only in a directly recursive function", () => {
+    const models = (name: string): string[] => {
+      const found: string[] = []
+      const walk = (value: unknown): void => {
+        if (value === null || typeof value !== "object") return
+        if (Array.isArray(value)) return value.forEach(walk)
+        const node = value as Record<string, unknown>
+        if (node["k"] === "libCall" && typeof node["model"] === "string") found.push(node["model"])
+        if (node["k"] === "extCall" && typeof node["ext"] === "string") found.push(node["ext"])
+        for (const key of Object.keys(node)) walk(node[key])
+      }
+      walk(module.functions.find((f) => f.name === name)?.body)
+      return found.sort()
+    }
+    expect(models("allNames")).toEqual(["lib:es/Array#prototype.flat", "lib:es/ReadonlyArray#prototype.map"])
+    expect(models("kidNames")).toEqual(["x:es/ReadonlyArray#prototype.map"])
+  })
+
   it("maps a nullable self-link to an option of its own ref", () => {
     expect(fields("Chain")).toEqual([
       { name: "n", optional: false, type: { k: "num" } },

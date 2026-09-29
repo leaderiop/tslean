@@ -26,11 +26,11 @@ end TsLeanCorpus.Apps.PaymentService
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
 def initialPaymentState : Record_PaymentState := ({ charges := (TsLean.List.ofArray []), payments := (TsLean.List.ofArray []) } : Record_PaymentState)
-def findReceipt {ε : Type} (state : Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
+def findReceipt (state : Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult TsLean.TslValue (Option TsLean.JsString) :=
   do
-    let findM_1 ← TsLean.Array.findM (fun (p : Record_PaymentRecord) => do
-        pure (p.paymentId == paymentId)) state.payments
-    let hit := findM_1
+    let es_ReadonlyArray_prototype_find_1 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 state.payments (fun (p : Record_PaymentRecord) => do
+        pure (p.paymentId == paymentId))
+    let hit := es_ReadonlyArray_prototype_find_1
     if (hit).isNone then
       return none
     let hit_some_2 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)

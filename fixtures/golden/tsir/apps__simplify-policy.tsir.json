@@ -107,8 +107,8 @@
                   }
                 }
               ],
-              "k": "libCall",
-              "model": "lib:es/ReadonlyArray#prototype.map",
+              "ext": "x:es/ReadonlyArray#prototype.map",
+              "k": "extCall",
               "receiver": {
                 "k": "var",
                 "ref": "l:policies",
@@ -171,7 +171,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": false,
       "id": "v:apps/simplify-policy.ts#flattenAllOf",
@@ -215,7 +215,13 @@
         "start": 3487
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -322,8 +328,8 @@
                   }
                 }
               ],
-              "k": "libCall",
-              "model": "lib:es/ReadonlyArray#prototype.map",
+              "ext": "x:es/ReadonlyArray#prototype.map",
+              "k": "extCall",
               "receiver": {
                 "k": "var",
                 "ref": "l:policies",
@@ -386,7 +392,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": false,
       "id": "v:apps/simplify-policy.ts#flattenAnyOf",
@@ -430,7 +436,13 @@
         "start": 3923
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -2654,7 +2666,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/simplify-policy.ts#simplify",
@@ -2682,7 +2694,13 @@
         "start": 4339
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

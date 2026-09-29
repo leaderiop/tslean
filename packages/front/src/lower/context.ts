@@ -39,6 +39,13 @@ export interface LowerContext {
    * an owned `function*` body lowers, so yield statements distinguish owned
    * `yield*` (lowers to yieldStar) from stray yields (E238). */
   genDepth: { value: number }
+  /** True while the lowered function mentions its own name in its body (direct
+   * recursion). Read-only-array callback methods are interpreted (the monadic
+   * facade, whose `partial_fixpoint` monotonicity is proven) only there, where a
+   * recursive call inside the callback needs it; elsewhere the pre-existing
+   * opaque external stays, so the proofs written against it are unchanged
+   * (T-P0-29; re-basing them is T-P2-22). */
+  recursiveDecl?: { value: boolean }
   /** Monomorphization plan (T-P0-19): the instances per generic
    * declaration, the instance each call site resolves to, and the names of
    * instance-backed generics. Absent when the module has no generics. */
@@ -122,6 +129,7 @@ export function makeLowerContext(inputs: {
     types: inputs.types,
     assumeCounter: { n: 0 },
     genDepth: { value: 0 },
+    recursiveDecl: { value: false },
     mono: inputs.mono,
   }
 }

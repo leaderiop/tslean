@@ -7,6 +7,11 @@ export interface Tree {
   readonly kids: ReadonlyArray<Tree>
 }
 
+// Directly recursive: the callbacks are interpreted (monadic facade), so the
+// recursive call inside `map` stays a partial_fixpoint. `kidNames` above is not
+// recursive and keeps the opaque external.
+export const allNames = (t: Tree): ReadonlyArray<string> => [t.name, ...t.kids.map((k) => allNames(k)).flat()]
+
 export const kidNames = (t: Tree): ReadonlyArray<string> => t.kids.map((k) => k.name)
 
 // Self-recursive through a nullable link.

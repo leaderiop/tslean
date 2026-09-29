@@ -116,7 +116,7 @@ differently declared record of the same fields is expected is rebuilt field by f
 union local read at one variant is narrowed with `tsAs_<Tag> … |>.getDM failModel`
 (a wrong narrowing is a model failure, never a wrong value); `x._tag` is `tsTag x`;
 `tagEq` compares it with the literal. A value-returning body whose end control flow can
-reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure.
+reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure. The read-only-array callback methods are interpreted (monadic facade) only inside a directly recursive function (its own name occurs in its body), where a recursive call inside the callback needs the proven monotone form; elsewhere the pre-existing opaque external stays, so the proofs written against `ext_*` are unchanged (re-basing them: T-P2-22).
 
 ## What still refuses (revision 1.4)
 

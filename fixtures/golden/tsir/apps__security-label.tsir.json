@@ -833,8 +833,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.every",
+            "ext": "x:es/ReadonlyArray#prototype.every",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:narrower",
@@ -1667,8 +1667,8 @@
                                 }
                               }
                             ],
-                            "k": "libCall",
-                            "model": "lib:es/ReadonlyArray#prototype.filter",
+                            "ext": "x:es/ReadonlyArray#prototype.filter",
+                            "k": "extCall",
                             "receiver": {
                               "k": "field",
                               "name": "compartments",

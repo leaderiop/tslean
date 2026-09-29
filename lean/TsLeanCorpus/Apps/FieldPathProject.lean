@@ -11,15 +11,15 @@ end TsLeanCorpus.Apps.FieldPathProject
 
 namespace TsLeanCorpus.Apps.FieldPathProject
 -- generated from apps/field-path-project.ts — do not edit
-def grantsWhole {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsResult ε Bool :=
+def grantsWhole (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let someM_2 ← TsLean.Array.someM (fun (tail : (List TsLean.JsString)) => do
+    let es_ReadonlyArray_prototype_some_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some_21477a74 tails (fun (tail : (List TsLean.JsString)) => do
         let eq_1 ← TsLean.JsNum.strictEq (TsLean.Array.length tail) (TsLean.JsNum.int 0)
-        pure eq_1) tails
-    let or_8 ← if someM_2 then do
+        pure eq_1)
+    let or_8 ← if es_ReadonlyArray_prototype_some_2 then do
         pure true
       else do
-        let someM_7 ← TsLean.Array.someM (fun (tail : (List TsLean.JsString)) => do
+        let es_ReadonlyArray_prototype_some_7 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_some_21477a74 tails (fun (tail : (List TsLean.JsString)) => do
             let eq_3 ← TsLean.JsNum.strictEq (TsLean.Array.length tail) (TsLean.JsNum.int 1)
             let cond_6 ← if eq_3 then do
                 let idx_4 ← TsLean.Array.atIndex tail (TsLean.JsNum.int 0)
@@ -27,8 +27,8 @@ def grantsWhole {ε : Type} (tails : (List (List TsLean.JsString))) : TsLean.JsR
                 pure idx_some_5
               else do
                 pure (TsLean.JsString.ofUtf16 "")
-            pure (cond_6 == (TsLean.JsString.ofUtf16 "**"))) tails
-        pure someM_7
+            pure (cond_6 == (TsLean.JsString.ofUtf16 "**")))
+        pure es_ReadonlyArray_prototype_some_7
     return or_8
 def groupByHead (tails : (List (List TsLean.JsString))) : TsLean.JsResult TsLean.TslValue (TsLean.JsMap (List (List TsLean.JsString))) :=
   do

@@ -25,6 +25,9 @@ touches:
   - "packages/front/src/diagnostics.ts"
   - "packages/front/src/registry/es.ts"
   - "packages/translate/src/unions.ts"
+  - "proof/TsLeanProofs/SecurityLabel.lean"
+  - "proof/TsLeanProofs/CombiningAlgorithms.lean"
+  - "packages/front/src/lower/context.ts"
   - "spec/README.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -82,5 +85,5 @@ Every declaration of `apps/role-permissions.ts` (`flattenPermissions`, `roleName
 - Acceptance: the 11 declarations extracted (record-field-accounting test + census); 92 functions extracted / 67 refused (70 / 89 before); 10 `partial_fixpoint` functions build; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `lake build TsLeanCorpus` ok; `check-lean-axioms TsLeanCorpus` 50 files, 1779 declarations, clean; generators `--check` twice byte-identical; `pnpm check` result recorded below by the final run.
 - Evidence: frontier report above; commits on `tsl/T-P0-29-recursive-named-types`.
 - Deviations: the T-P1-19/T-P1-20 server-state blocker did not reproduce, so no runner isolation; the blanket alias-level Map/Set/array refusal of T-P0-28 (false on `ReadonlyArray<Record>`) was replaced by a group positivity check; `packages/tsir` and the registry/diagnostics files were added to `touches`.
-- Open: T-P0-30 (block-bodied lambdas, remaining Array rows; `permission-provenance#visit`), T-P0-31 (generic recursive interfaces). Not merged, tracker untouched (reviewer adds the two rows).
+- Open: mechanical rename in two proof files (SecurityLabel.lean is also edited by T-P2-21: re-apply when branches meet); read-only-array facade gated to recursive functions, T-P2-22 lifts it; T-P0-30 (block-bodied lambdas, remaining Array rows; `permission-provenance#visit`), T-P0-31 (generic recursive interfaces). Not merged, tracker untouched (reviewer adds the two rows).
 - Next: T-P2-19 can restate the 21 theorems over `partial_fixpoint` functions and nominal unions (frontier report, "Not verified").

@@ -118,8 +118,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.find",
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:accounts",
@@ -564,8 +564,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.map",
+            "ext": "x:es/ReadonlyArray#prototype.map",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:accounts",
@@ -608,7 +608,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/ledger-service.ts#applyCredit",
@@ -658,7 +658,13 @@
         "start": 1313
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -763,8 +769,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.find",
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:accounts",
@@ -922,7 +928,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/ledger-service.ts#lookupBalance",
@@ -964,7 +970,13 @@
         "start": 1089
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

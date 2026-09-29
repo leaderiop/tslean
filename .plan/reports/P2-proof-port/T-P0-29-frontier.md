@@ -42,6 +42,10 @@ Type declarations no longer refused (7): `Rule`, `Policy` (rule-policy-mutual), 
 
 Codes that changed on declarations that stay refused (attribution only): `matcher-union#Matcher` E103 to E101, `tagged-data-union#Decision` and `#EvaluationError` E103 to E111, plus their functions. A union whose member field cannot map is now refused with THAT field's code and a message naming union, member and field; it used to say "no common string-literal tag property" although the union is discriminated.
 
+## Proof files touched (coupling found by `pnpm check`)
+
+The generated names the merged proofs mention changed with the named signatures: `SecurityLabel.lean` (`Record_RecordCompartmentsLevel` to `Record_SecurityLabel`, 6 lines) and `CombiningAlgorithms.lean` (`Record_RecordAppliesEffect` to `Record_Rule`, 15 lines) got a MECHANICAL rename; no statement or proof changed. `SecurityLabel.lean` is being edited by the concurrent T-P2-21 agent: the rename must be re-applied when the branches meet (both names denote the same `Shape_compartments_level_629e5a32`). `lake build TsLeanProofs` is green.
+
 ## Design decisions
 
 ### Front-end
@@ -52,7 +56,7 @@ Codes that changed on declarations that stay refused (attribution only): `matche
 * **Positivity** over groups: an edge through a `map`/`set` value, a `fn` or a `lib` argument that lands in the edge's own group refuses the declaration with TSL-E109. Measured on Lean 4.34.0 in scratch files: `structure R where m : JsMap R` and `m : Option (JsMap R)` are ACCEPTED by Lean (the Map/Set refusal is the ADR-EL-012 policy, kept), `f : Nat -> R` is accepted, `x : JsResult Unit R` is REJECTED (`(kernel) arg #1 of 'R.mk' contains a non valid occurrence of the datatypes being declared`: `JsResult` is a definition, not an inductive), `List R`, `Option R`, `R x R`, `Array R` are accepted.
 * **Generic or anonymous recursive type**: `mapObject` keeps an in-flight set of the checker type ids it is expanding; re-entering one refuses at once with TSL-E118 (`recursive type Role<string> has no non-generic declaration to refer to`) instead of exploring to the depth bound. The depth bound is untouched.
 * **TSL-E217** (new, registered): a function or constant that uses a declaration that is not in the program is refused, to a fixpoint over the call graph across modules, and the externals only it used are dropped. Before T-P0-29 this never fired (a caller of a refused function was refused for its own signature); `permission-provenance#permissionProvenance` is the one corpus case.
-* Array methods: `ReadonlyArray`/`Array` `map`, `filter`, `find`, `some`, `every`, `flat` are registered (`ReadonlyArray` owners were missing, so `xs.map(f)` on a read-only array was an opaque external). A call shape the facade does not model (`thisArg`, a callback that takes the index or the array, `flat(depth)`) stays the opaque external as before; it is never lowered as the one-argument form.
+* Array methods: `ReadonlyArray`/`Array` `map`, `filter`, `find`, `some`, `every`, `flat` are registered (`ReadonlyArray` owners were missing, so `xs.map(f)` on a read-only array was an opaque external). **The `ReadonlyArray` forms are interpreted only inside a directly recursive function** (its own name occurs in its body: `LowerContext.recursiveDecl`); elsewhere the opaque external stays. Reason: the merged proofs (`SecurityLabel`, `EvaluatorKernels`, `CombiningAlgorithms`, `LabelLattice`) mention 27 `ext_es_ReadonlyArray_*` constants, and interpreting every call broke them (measured). The rule keeps them building and gives the recursive functions the monotone facade they need. Consequence: a MUTUALLY recursive function that recurses only through a callback keeps the opaque external and fails `partial_fixpoint` monotonicity loudly (none in the corpus); non-recursive helpers such as `simplify-policy#flattenAllOf` stay opaque, so `simplify` type-checks but cannot be `#guard`-evaluated. Follow-up **T-P2-22** (re-base the proofs on the facade, then drop the rule). A call shape the facade does not model (`thisArg`, a callback that takes the index or the array, `flat(depth)`) stays the opaque external as before; it is never lowered as the one-argument form.
 * Identical diagnostics are listed once in `program.diagnostics`.
 
 ### Translator
@@ -67,7 +71,7 @@ Codes that changed on declarations that stay refused (attribution only): `matche
 
 ## The first corpus `partial_fixpoint` functions (10)
 
-`decision-fold#evalNode`, `matcher-refs#referencesTag`, `matcher-eval#evaluateMExpr`, `policy-trees#evalChain`, `predicate-tree#evalTree`/`#evalTreeDirect`/`#explainTree`, `role-permissions#flattenPermissions`/`#roleNames`, `simplify-policy#simplify`. They build in the corpus; `packages/translate/test/recursive.test.ts` compiles the emitted `role-permissions`, `policy-trees`, `rule-policy-mutual` and `simplify-policy` with the real compiler and `#guard`s their results on hand-built values: a three-level `RNode` flattens to `[r, w, x, y]` and `roleNames` puts parents first; `evalChain` grants at `Gte 3`/`Lt 10` for 5 and denies for an exhausted chain; `ruleCount` of a `Rules` policy is its length and 0 otherwise; `simplify (AllOf [HasRole a])` is `HasRole a`, a nested same-strategy `AllOf` flattens to three children. The divergences from the legacy proofs stay as recorded by T-P2-11e (D1: the emitted function is `partial_fixpoint` over `JsResult`, and cyclic `RNode` graphs are not Lean values).
+`decision-fold#evalNode`, `matcher-refs#referencesTag`, `matcher-eval#evaluateMExpr`, `policy-trees#evalChain`, `predicate-tree#evalTree`/`#evalTreeDirect`/`#explainTree`, `role-permissions#flattenPermissions`/`#roleNames`, `simplify-policy#simplify`. They build in the corpus; `packages/translate/test/recursive.test.ts` compiles the emitted `role-permissions`, `policy-trees`, `rule-policy-mutual` and `simplify-policy` with the real compiler and `#guard`s their results on hand-built values: a three-level `RNode` flattens to `[r, w, x, y]` and `roleNames` puts parents first; `evalChain` grants at `Gte 3`/`Lt 10` for 5 and denies for an exhausted chain; `ruleCount` of a `Rules` policy is its length and 0 otherwise; `simplify` type-checks (its flatten helpers map over an opaque external, see above). The divergences from the legacy proofs stay as recorded by T-P2-11e (D1: the emitted function is `partial_fixpoint` over `JsResult`, and cyclic `RNode` graphs are not Lean values).
 
 ## Tests that pinned the old behaviour (updated, each with the reason)
 
@@ -78,7 +82,7 @@ Codes that changed on declarations that stay refused (attribution only): `matche
 | `record-field-accounting.test.ts` (T-P0-28 refusal) | one TSL-E101 at the interface line | still one: identical diagnostics are deduplicated |
 | `types.test.ts` E109 | `SelfMap = Map<string, SelfRef>` is refused | `MapTree`/`FnChain` (cycles through a Map value / a function type) are refused, `SelfMap` maps |
 | `corpus-accounting.test.ts` cond | `{}` and `{ fields }` share one anonymous record | the declared result is the collected `OptFields`; the required-field literal is a different record, converted by the translator |
-| `lower-expr.test.ts` T-P0-23 | `find` on a read-only array is an extCall | a libCall that keeps its receiver; a callback with an index stays an extCall that keeps its receiver |
+| `lower-expr.test.ts` T-P0-23 | `find` on a read-only array is an extCall | unchanged for a non-recursive function (receiver kept); the index-callback case is added |
 | `origin.test.ts` | 29 registry entries, no `flat` | 36, `flat` and the `ReadonlyArray` methods registered |
 | `sourcemap.test.ts` totals | 70 functions, 124 types (50 spanned), 125 front refusals | 92 functions, 115 types (54 spanned), 96 front refusals |
 
@@ -212,6 +216,7 @@ Full list (`t:` are type declarations, `v:` functions and constants; reasons are
 | Task | Content |
 |---|---|
 | **T-P0-30** (front + translate, M) | block-bodied lambdas in expression position; `reduce`/`slice`/`concat`/`includes`/... facade rows or an opaque-external fallback so no `libCall` is emitted as an unknown name (a latent gap, none in the corpus today); `permission-provenance#visit`/`permissionProvenance` |
+| **T-P2-22** (translate/proof, M) | re-base the proofs that mention `ext_es_ReadonlyArray_*` on the monadic facade, then interpret read-only array callbacks everywhere |
 | **T-P0-31** (front, M) | generic recursive interfaces by named instantiation (`Role<TName>`); polymorphic recursion still refuses |
 
 ## Not verified here

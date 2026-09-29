@@ -20,30 +20,30 @@ def soloDecision {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Enum_
     if (role == (TsLean.JsString.ofUtf16 "admin")) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def batchDecide {ε : Type} (roles : (List TsLean.JsString)) : TsLean.JsResult ε (List Enum_EnumDenyPermit) :=
+def batchDecide (roles : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (List Enum_EnumDenyPermit) :=
   do
-    let mapM_2 ← TsLean.Array.mapM (fun (role : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_27d183f0 roles (fun (role : TsLean.JsString) => do
         let soloDecision_1 ← soloDecision role
-        pure soloDecision_1) roles
-    return mapM_2
-def denyOverrides {ε : Type} (rules : (List Record_Rule)) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+        pure soloDecision_1)
+    return es_ReadonlyArray_prototype_map_2
+def denyOverrides (rules : (List Record_Rule)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    let findM_3 ← TsLean.Array.findM (fun (r : Record_Rule) => do
-        pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny")))) rules
-    let denied := findM_3
+    let es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_Rule) => do
+        pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny"))))
+    let denied := es_ReadonlyArray_prototype_find_3
     if (!(denied).isNone) then
       return (TsLean.JsString.ofUtf16 "Deny")
-    let findM_4 ← TsLean.Array.findM (fun (r : Record_Rule) => do
-        pure r.applies) rules
-    let permitted := findM_4
+    let es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_Rule) => do
+        pure r.applies)
+    let permitted := es_ReadonlyArray_prototype_find_4
     if (!(permitted).isNone) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def firstApplicable {ε : Type} (rules : (List Record_Rule)) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+def firstApplicable (rules : (List Record_Rule)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
   do
-    let findM_5 ← TsLean.Array.findM (fun (r : Record_Rule) => do
-        pure r.applies) rules
-    let hit := findM_5
+    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_Rule) => do
+        pure r.applies)
+    let hit := es_ReadonlyArray_prototype_find_5
     if (hit).isNone then
       return (TsLean.JsString.ofUtf16 "Deny")
     let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)

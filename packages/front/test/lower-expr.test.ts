@@ -316,13 +316,12 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
 
   it("keeps the receiver of a member-call extCall; static members have none (T-P0-23)", async () => {
     await exprFixture(({ lowerByName }) => {
-      // `find` on a read-only array is a registered library method since
-      // T-P0-29 (a libCall, receiver kept); a call shape the facade does not
-      // model (an index parameter on the callback) stays an opaque extCall
-      // and keeps its receiver as before.
-      const find = asExpr(lowerByName("findFirst")) as unknown as { k: string; model: string; receiver?: TsirExpr; args: TsirExpr[] }
-      expect(find.k).toBe("libCall")
-      expect(find.model).toBe("lib:es/ReadonlyArray#prototype.find")
+      // `find` on a read-only array in a NON-recursive function stays the opaque
+      // external (the facade is used only where a recursive call sits in the
+      // callback, T-P0-29); the receiver is kept.
+      const find = asExpr(lowerByName("findFirst")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(find.k).toBe("extCall")
+      expect(find.ext).toBe("x:es/ReadonlyArray#prototype.find")
       expect(find.receiver).toMatchObject({ k: "var", ref: "l:xs" })
       expect(find.args).toHaveLength(1)
       expect(find.args[0]).toMatchObject({ k: "var", ref: "l:f" })

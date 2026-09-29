@@ -166,14 +166,14 @@ theorem covers_of_not_subset (hE : EverySpec) (hH : SetHasSpec) (wider narrower 
 /-- The precondition of the level comparison: both levels are integral numbers
 (always the case for real labels; NaN and non-integral levels are NOT, see
 `labelDominates_nan_level`) with `b`'s no larger than `a`'s. -/
-def LevelGe (a b : Record_RecordCompartmentsLevel) : Prop :=
+def LevelGe (a b : Record_SecurityLabel) : Prop :=
   ∃ i j : Int, a.level = .int i ∧ b.level = .int j ∧ j ≤ i
 
 /-- Legacy `labelDominates_of_dominates`: an integral level at least `b`'s and a
 covering compartment set make `labelDominates a b` return `true`, for every
 label. -/
 theorem labelDominates_of_dominates (hE : EverySpec) (hH : SetHasSpec)
-    (a b : Record_RecordCompartmentsLevel) (hlvl : LevelGe a b)
+    (a b : Record_SecurityLabel) (hlvl : LevelGe a b)
     (hcov : ∀ y, y ∈ b.compartments → y ∈ a.compartments) :
     labelDominates a b = pure true := by
   obtain ⟨i, j, ha, hb, hij⟩ := hlvl
@@ -193,12 +193,12 @@ theorem labelDominates_of_dominates (hE : EverySpec) (hH : SetHasSpec)
 /-- Legacy `labelDominates_refl`, restated with the precondition the TS program
 actually needs: a label whose level is an integral number dominates itself. -/
 theorem labelDominates_refl (hE : EverySpec) (hH : SetHasSpec)
-    (a : Record_RecordCompartmentsLevel) (i : Int) (hi : a.level = .int i) :
+    (a : Record_SecurityLabel) (i : Int) (hi : a.level = .int i) :
     labelDominates a a = pure true :=
   labelDominates_of_dominates hE hH a a ⟨i, i, hi, hi, Int.le_refl i⟩ (fun _ h => h)
 
 /-- Satisfiability witness for the reflexivity precondition. -/
-example : ∃ a : Record_RecordCompartmentsLevel, a.level = .int 3 :=
+example : ∃ a : Record_SecurityLabel, a.level = .int 3 :=
   ⟨{ compartments := [], level := .int 3 }, rfl⟩
 
 /-- The legacy (Nat) reflexivity is FALSE for the TS program: a label whose
@@ -206,7 +206,7 @@ level is NaN does not dominate itself (`NaN >= NaN` is `false`), so the
 `i` precondition of `labelDominates_refl` cannot be dropped.  Needs no
 assumption on the externals (`&&` short-circuits before `covers`). -/
 theorem labelDominates_nan_level (cs : List JsString) :
-    labelDominates ({ compartments := cs, level := .nan } : Record_RecordCompartmentsLevel)
+    labelDominates ({ compartments := cs, level := .nan } : Record_SecurityLabel)
       { compartments := cs, level := .nan } = pure false := by
   have h1 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Equal") = false := by decide
   have h2 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Dominates") = false := by decide
@@ -215,7 +215,7 @@ theorem labelDominates_nan_level (cs : List JsString) :
 /-- `compareLabels` is the identity on equal integral-level, mutually covering
 labels: "Equal". -/
 theorem compareLabels_equal (hE : EverySpec) (hH : SetHasSpec)
-    (a b : Record_RecordCompartmentsLevel) (i : Int)
+    (a b : Record_SecurityLabel) (i : Int)
     (ha : a.level = .int i) (hb : b.level = .int i)
     (h1 : ∀ y, y ∈ b.compartments → y ∈ a.compartments)
     (h2 : ∀ y, y ∈ a.compartments → y ∈ b.compartments) :

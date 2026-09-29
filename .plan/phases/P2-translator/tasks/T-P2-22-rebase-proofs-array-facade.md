@@ -1,0 +1,39 @@
+---
+id: T-P2-22
+title: "Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere"
+phase: P2
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P0-29, T-P2-21]
+human_gate: null
+touches:
+  - "proof/TsLeanProofs/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/context.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+kpis: [TSL-E3, TSL-S2]
+adrs: [ADR-EL-011]
+evidence: []
+ccr: null
+---
+
+# T-P2-22 — Re-base proofs on the Array facade
+
+## Goal
+
+T-P0-29 interprets `ReadonlyArray` `map`/`filter`/`find`/`some`/`every`/`flat` (monadic facade, proven `partial_fixpoint` monotonicity) only inside directly recursive functions (`LowerContext.recursiveDecl`), because `SecurityLabel`, `EvaluatorKernels`, `CombiningAlgorithms` and `LabelLattice` mention 27 `ext_es_ReadonlyArray_*` opaque constants and interpreting every call breaks them (measured). Re-prove those statements over the facade (`TsLean.Array.everyM` … are definitions with lemmas, the ext hypotheses become theorems), then remove the rule so every modelled call is interpreted; mutually recursive functions through callbacks then work too.
+
+## Acceptance criteria
+
+- [ ] no `ext_es_ReadonlyArray_*` constant is referenced by any proof; `LowerContext.recursiveDecl` and its gate are removed
+- [ ] `lake build TsLeanCorpus TsLeanProofs`, `check-lean-axioms` on both, `pnpm check` exit 0
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

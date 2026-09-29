@@ -382,8 +382,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.find",
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -523,7 +523,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#allOf",
@@ -553,7 +553,13 @@
         "start": 2544
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -639,8 +645,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.find",
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -780,7 +786,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#anyOf",
@@ -810,7 +816,13 @@
         "start": 2729
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {

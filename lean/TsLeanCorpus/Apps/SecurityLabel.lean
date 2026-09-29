@@ -23,10 +23,10 @@ def covers (wider : (List TsLean.JsString)) (narrower : (List TsLean.JsString)) 
     if eq_1 then
       return true
     let «have» := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str wider))
-    let everyM_3 ← TsLean.Array.everyM (fun (c : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_every_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_2e32d59c narrower (fun (c : TsLean.JsString) => do
         let es_Set_prototype_has_2 ← TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 «have» c
-        pure es_Set_prototype_has_2) narrower
-    return everyM_3
+        pure es_Set_prototype_has_2)
+    return es_ReadonlyArray_prototype_every_3
 def compareLabels (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult TsLean.TslValue Enum_EnumDominatedByDominatesEqualIncomparable :=
   do
     let ge_4 ← TsLean.JsNum.ge a.level b.level
@@ -63,10 +63,10 @@ def meet {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsL
   do
     let inB := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str b.compartments))
     let min_12 ← TsLean.Math.min [a.level, b.level]
-    let filterM_14 ← TsLean.Array.filterM (fun (c : TsLean.JsString) => do
+    let es_ReadonlyArray_prototype_filter_14 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a a.compartments (fun (c : TsLean.JsString) => do
         let es_Set_prototype_has_13 ← TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 inB c
-        pure es_Set_prototype_has_13) a.compartments
-    return ({ level := min_12, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str filterM_14)))) } : Record_SecurityLabel)
+        pure es_Set_prototype_has_13)
+    return ({ level := min_12, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str es_ReadonlyArray_prototype_filter_14)))) } : Record_SecurityLabel)
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel

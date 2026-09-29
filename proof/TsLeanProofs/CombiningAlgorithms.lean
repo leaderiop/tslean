@@ -47,8 +47,8 @@ def mapM' {ε α β : Type} : List α → (α → JsResult ε β) → JsResult �
 
 /-- ASSUMPTION: `find` at the rule record type agrees with `findM`. -/
 def FindSpec : Prop :=
-  ∀ (xs : List Record_RecordAppliesEffect)
-    (p : Record_RecordAppliesEffect → JsResult TslValue Bool),
+  ∀ (xs : List Record_Rule)
+    (p : Record_Rule → JsResult TslValue Bool),
     TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 xs p = findM xs p
 
 /-- ASSUMPTION: `map` at `string → Deny|Permit` agrees with `mapM'`. -/
@@ -71,13 +71,13 @@ theorem mapM'_pure {ε α β : Type} (xs : List α) (f : α → β) :
   | cons x xs ih => simp [mapM', ih]
 
 /-- The rule walk of `firstApplicable`, in closed form (all rule lists). -/
-theorem firstApplicable_eq (hF : FindSpec) (rules : List Record_RecordAppliesEffect) :
+theorem firstApplicable_eq (hF : FindSpec) (rules : List Record_Rule) :
     firstApplicable rules =
       pure (match rules.find? (fun r => r.applies) with
             | none => JsString.ofUtf16 "Deny"
             | some r => r.effect) := by
-  have hF' : ∀ (xs : List Record_RecordAppliesEffect)
-      (p : Record_RecordAppliesEffect → JsResult TslValue Bool),
+  have hF' : ∀ (xs : List Record_Rule)
+      (p : Record_Rule → JsResult TslValue Bool),
       TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 xs p = findM xs p := hF
   unfold firstApplicable
   simp only [hF', findM_pure]
@@ -87,20 +87,20 @@ theorem firstApplicable_eq (hF : FindSpec) (rules : List Record_RecordAppliesEff
 the head the walk decides with ITS effect and never consults the tail
 (symbolic in the effect and the tail). -/
 theorem first_applicable_stops_at_first (hF : FindSpec) (e : JsString)
-    (tail : List Record_RecordAppliesEffect) :
-    firstApplicable (({ applies := true, effect := e } : Record_RecordAppliesEffect) :: tail)
+    (tail : List Record_Rule) :
+    firstApplicable (({ applies := true, effect := e } : Record_Rule) :: tail)
       = pure e := by
   rw [firstApplicable_eq hF]; simp
 
 /-- The `denyOverrides` verdict in closed form. -/
-theorem denyOverrides_eq (hF : FindSpec) (rules : List Record_RecordAppliesEffect) :
+theorem denyOverrides_eq (hF : FindSpec) (rules : List Record_Rule) :
     denyOverrides rules =
       pure (if rules.any (fun r => r.applies && r.effect == JsString.ofUtf16 "Deny")
               then JsString.ofUtf16 "Deny"
             else if rules.any (fun r => r.applies) then JsString.ofUtf16 "Permit"
             else JsString.ofUtf16 "Deny") := by
-  have hF' : ∀ (xs : List Record_RecordAppliesEffect)
-      (p : Record_RecordAppliesEffect → JsResult TslValue Bool),
+  have hF' : ∀ (xs : List Record_Rule)
+      (p : Record_Rule → JsResult TslValue Bool),
       TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 xs p = findM xs p := hF
   unfold denyOverrides
   simp only [hF', findM_pure, pure_bind]
@@ -111,9 +111,9 @@ theorem denyOverrides_eq (hF : FindSpec) (rules : List Record_RecordAppliesEffec
 /-- INV-QD-017, DenyOverrides' stopping condition: with an applying Deny at the
 head the verdict is Deny regardless of everything after it (symbolic tail). -/
 theorem deny_overrides_stops_at_first_deny (hF : FindSpec)
-    (tail : List Record_RecordAppliesEffect) :
+    (tail : List Record_Rule) :
     denyOverrides (({ applies := true, effect := JsString.ofUtf16 "Deny" } :
-      Record_RecordAppliesEffect) :: tail) = pure (JsString.ofUtf16 "Deny") := by
+      Record_Rule) :: tail) = pure (JsString.ofUtf16 "Deny") := by
   rw [denyOverrides_eq hF]; simp
 
 /-- The fail-closed default carried into both algorithms: no rule denies. -/
@@ -123,7 +123,7 @@ theorem no_applying_rule_denies (hF : FindSpec) :
   exact ⟨by rw [firstApplicable_eq hF]; simp, by rw [denyOverrides_eq hF]; simp⟩
 
 /-- Fail-closed, general form: if no rule applies, both algorithms deny. -/
-theorem no_rule_applies_denies (hF : FindSpec) (rules : List Record_RecordAppliesEffect)
+theorem no_rule_applies_denies (hF : FindSpec) (rules : List Record_Rule)
     (h : ∀ r ∈ rules, r.applies = false) :
     firstApplicable rules = pure (JsString.ofUtf16 "Deny")
       ∧ denyOverrides rules = pure (JsString.ofUtf16 "Deny") := by
@@ -137,8 +137,8 @@ theorem no_rule_applies_denies (hF : FindSpec) (rules : List Record_RecordApplie
 
 /-- INV-QD-017's cost-profile content as a witness: a Permit followed by an
 applying Deny — FirstApplicable permits, DenyOverrides denies. -/
-def permitRule : Record_RecordAppliesEffect := { applies := true, effect := JsString.ofUtf16 "Permit" }
-def denyRule : Record_RecordAppliesEffect := { applies := true, effect := JsString.ofUtf16 "Deny" }
+def permitRule : Record_Rule := { applies := true, effect := JsString.ofUtf16 "Permit" }
+def denyRule : Record_Rule := { applies := true, effect := JsString.ofUtf16 "Deny" }
 
 theorem algorithms_distinguish_permit_then_deny (hF : FindSpec) :
     firstApplicable [permitRule, denyRule] = pure (JsString.ofUtf16 "Permit")

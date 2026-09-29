@@ -195,8 +195,8 @@
                   }
                 }
               ],
-              "k": "libCall",
-              "model": "lib:es/ReadonlyArray#prototype.some",
+              "ext": "x:es/ReadonlyArray#prototype.some",
+              "k": "extCall",
               "receiver": {
                 "k": "var",
                 "ref": "l:tails",
@@ -442,8 +442,8 @@
                   }
                 }
               ],
-              "k": "libCall",
-              "model": "lib:es/ReadonlyArray#prototype.some",
+              "ext": "x:es/ReadonlyArray#prototype.some",
+              "k": "extCall",
               "receiver": {
                 "k": "var",
                 "ref": "l:tails",
@@ -495,7 +495,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": false,
       "id": "v:apps/field-path-project.ts#grantsWhole",
@@ -529,7 +529,13 @@
         "start": 4667
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {

@@ -537,7 +537,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#compareLabels",
@@ -573,7 +573,13 @@
         "start": 1364
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -665,8 +671,8 @@
                         }
                       }
                     ],
-                    "k": "libCall",
-                    "model": "lib:es/ReadonlyArray#prototype.find",
+                    "ext": "x:es/ReadonlyArray#prototype.find",
+                    "k": "extCall",
                     "receiver": {
                       "k": "var",
                       "ref": "l:outer",
@@ -761,8 +767,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.find",
+            "ext": "x:es/ReadonlyArray#prototype.find",
+            "k": "extCall",
             "receiver": {
               "k": "var",
               "ref": "l:inner",
@@ -863,7 +869,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#covers",
@@ -904,7 +910,13 @@
         "start": 1005
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -1154,8 +1166,8 @@
                         }
                       }
                     ],
-                    "k": "libCall",
-                    "model": "lib:es/ReadonlyArray#prototype.find",
+                    "ext": "x:es/ReadonlyArray#prototype.find",
+                    "k": "extCall",
                     "receiver": {
                       "k": "field",
                       "name": "compartments",
@@ -1266,8 +1278,8 @@
                 }
               }
             ],
-            "k": "libCall",
-            "model": "lib:es/ReadonlyArray#prototype.filter",
+            "ext": "x:es/ReadonlyArray#prototype.filter",
+            "k": "extCall",
             "receiver": {
               "k": "field",
               "name": "compartments",
@@ -1451,7 +1463,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#joinLabel",
@@ -1487,7 +1499,13 @@
         "start": 2282
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -1669,7 +1687,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#labelDominates",
@@ -1704,7 +1722,13 @@
         "start": 3076
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -1976,8 +2000,8 @@
                               }
                             }
                           ],
-                          "k": "libCall",
-                          "model": "lib:es/ReadonlyArray#prototype.find",
+                          "ext": "x:es/ReadonlyArray#prototype.find",
+                          "k": "extCall",
                           "receiver": {
                             "k": "field",
                             "name": "compartments",
@@ -2088,8 +2112,8 @@
                       }
                     }
                   ],
-                  "k": "libCall",
-                  "model": "lib:es/ReadonlyArray#prototype.filter",
+                  "ext": "x:es/ReadonlyArray#prototype.filter",
+                  "k": "extCall",
                   "receiver": {
                     "k": "field",
                     "name": "compartments",
