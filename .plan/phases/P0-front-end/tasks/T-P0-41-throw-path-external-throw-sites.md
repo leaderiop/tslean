@@ -3,9 +3,9 @@ id: T-P0-41
 title: "E307 ignores opaque externals (and throwing library models) as throw sites: `b.n = 1; s.indexOf(x)` is accepted although the function summary says it throws"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-own
+claimed_at: 2026-09-29T18:07Z
 size: S
 priority: critical-path
 depends_on: [T-P0-39]
