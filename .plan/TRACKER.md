@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
-| `claimed` | 1 |
+| `todo` | 60 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -143,7 +143,7 @@ Sizes: S = 51, M = 84, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `done` | omp-translate-08 |
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
 | [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
-| [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `todo` | — |
+| [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `claimed` | omp-front-18 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness

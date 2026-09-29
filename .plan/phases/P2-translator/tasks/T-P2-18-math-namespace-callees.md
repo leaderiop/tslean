@@ -3,9 +3,9 @@ id: T-P2-18
 title: "Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-18
+claimed_at: 2026-09-29T08:29Z
 size: M
 priority: normal
 depends_on: [T-P2-11b]
