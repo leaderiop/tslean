@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 59 |
-| `claimed` | 3 |
+| `todo` | 60 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 105 |
+| `done` | 106 |
 | `dropped` | 0 |
-| **total** | **167** |
+| **total** | **168** |
 
-Sizes: S = 51, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 51, M = 82, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -124,7 +124,7 @@ Sizes: S = 51, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-09-F4](phases/P2-translator/tasks/T-P2-09-F4-structural-records.md) | F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity | translate | S | ★ | T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23 |  | `done` | omp-lean-p1-04 |
 | [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |
 | [T-P2-11a](phases/P2-translator/tasks/T-P2-11a-proof-port-a.md) | Proof port: LabelLattice | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11a |
-| [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-11b |
+| [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11b |
 | [T-P2-11c](phases/P2-translator/tasks/T-P2-11c-proof-port-c.md) | Proof port: DecisionFold, PredicateAgreement | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11d](phases/P2-translator/tasks/T-P2-11d-proof-port-d.md) | Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
@@ -141,7 +141,8 @@ Sizes: S = 51, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `claimed` | omp-translate-08 |
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
 | [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
+| [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
