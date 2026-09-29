@@ -7,11 +7,13 @@
 //   input that satisfies the requires must satisfy the goal (the ensures for
 //   `spec`, a safe-integer result for `no-fail`). A single violating input
 //   is a false BOUNDED: the test fails.
-// - exact counterexample (no havoc value on its path): the model is decoded
-//   and executed; the execution MUST violate the goal under the requires. A
-//   non-confirming exact counterexample is an encoder bug: the test fails.
+// - exact counterexample (no havoc value on its path): replayed with the
+//   production replay (`replayCounterexample`: decode, requires, isolated
+//   runner, goal); it MUST be REFUTED. A non-confirming exact counterexample
+//   is an encoder bug: the test fails. Every REFUTED is re-checked with the
+//   harness's own evaluator.
 // - havoc counterexample: may be an over-approximation artifact; it is
-//   decoded and executed, and the outcome is recorded (never asserted).
+//   replayed and the outcome recorded (never asserted).
 // - unknown: no claim, nothing to check.
 //
 // The pinned verdict table below also fixes, per function, which verdict the
@@ -27,8 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "@ts-lean/front"
-import { runTs } from "@ts-lean/drt"
-import { parseModel, solveQueries, symbolForParam, tslToJs } from "@ts-lean/smt"
+import { replayCounterexample, solveQueries } from "@ts-lean/smt"
 
 const DEPTH = 3
 // Generous per-query budget: verdicts must not depend on machine load
@@ -295,91 +296,6 @@ const CASES: Readonly<Record<string, Case>> = {
   modulo: { pinned: { spec: "exact", "no-fail": "cex" } },
 }
 
-// --- model decoding (faithful to the JsNum model; see T-PS-11) --------------
-
-const FRAC_REPRESENTATIVES = [0.5, 1.5, 2.5, 3.5, 4.5]
-
-function decodeNum(text: string, fracs: Map<string, number>): number {
-  const t = text.trim()
-  if (t === "jsNaN") return Number.NaN
-  if (t === "jsPosInf") return Number.POSITIVE_INFINITY
-  if (t === "jsNegInf") return Number.NEGATIVE_INFINITY
-  const int = /^\(jsInt\s+(?:(\d+)|\(-\s*(\d+)\))\)$/.exec(t)
-  if (int !== null) {
-    const big = int[1] !== undefined ? BigInt(int[1]) : -BigInt(int[2]!)
-    const value = Number(big)
-    if (BigInt(value) !== big) throw new Error(`model int ${t} is not a binary64 value`)
-    return value
-  }
-  const frac = /^\(jsFrac\s+(.+)\)$/.exec(t)
-  if (frac !== null) {
-    // The model erases a fraction's magnitude: equal identities denote
-    // equal values, so each identity gets its own representative.
-    const id = frac[1]!.trim()
-    if (!fracs.has(id)) fracs.set(id, FRAC_REPRESENTATIVES[fracs.size] ?? fracs.size + 0.5)
-    return fracs.get(id)!
-  }
-  throw new Error(`undecodable JsNum ${t}`)
-}
-
-function splitSeq(text: string): readonly string[] {
-  const t = text.trim()
-  if (t.startsWith("(as seq.empty")) return []
-  if (t.startsWith("(seq.unit ")) return [t.slice("(seq.unit ".length, -1)]
-  if (!t.startsWith("(seq.++ ")) throw new Error(`undecodable sequence ${t}`)
-  const items: string[] = []
-  let depth = 0
-  let start = -1
-  const body = t.slice("(seq.++ ".length, -1)
-  for (let i = 0; i < body.length; i += 1) {
-    const ch = body[i]!
-    if (ch === "(") {
-      if (depth === 0) start = i
-      depth += 1
-    } else if (ch === ")") {
-      depth -= 1
-      if (depth === 0) items.push(...splitSeq(body.slice(start, i + 1)))
-    }
-  }
-  return items
-}
-
-function decodeUnit(text: string): number {
-  const hex = /^#x([0-9a-fA-F]+)$/.exec(text.trim())
-  if (hex !== null) return Number.parseInt(hex[1]!, 16)
-  const bv = /^\(_ bv(\d+) 16\)$/.exec(text.trim())
-  if (bv !== null) return Number(bv[1])
-  throw new Error(`undecodable code unit ${text}`)
-}
-
-function decodeParam(text: string | undefined, type: TsirType, fracs: Map<string, number>): unknown {
-  switch (type.k) {
-    case "num":
-      return text === undefined ? 0 : decodeNum(text, fracs)
-    case "bool":
-      return text === undefined ? false : text.trim() === "true"
-    case "str":
-      return text === undefined ? "" : String.fromCharCode(...splitSeq(text).map(decodeUnit))
-    case "array":
-      if (type.elem.k !== "num") throw new Error("array element type outside the harness decoder")
-      return text === undefined ? [] : splitSeq(text).map((item) => decodeNum(item, fracs))
-    default:
-      throw new Error(`parameter type ${type.k} outside the harness decoder`)
-  }
-}
-
-function decodeModel(model: string, fn: TsirFunction): readonly unknown[] {
-  const entries = new Map(parseModel(model).map((e) => [e.name, e.value]))
-  const fracs = new Map<string, number>()
-  // A parameter absent from the model is unconstrained: any value works.
-  return fn.params.map((p) => decodeParam(entries.get(symbolForParam(p)), p.type, fracs))
-}
-
-/** The plain JavaScript value of a replayed result (unsafe integers too). */
-function plain(value: Parameters<typeof tslToJs>[0]): unknown {
-  return value.k === "int" ? Number(value.digits) : tslToJs(value)
-}
-
 // --- grid ----------------------------------------------------------------------
 
 function gridFor(fn: TsirFunction, override: Case["grid"]): readonly (readonly unknown[])[] {
@@ -463,14 +379,24 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
       }
       rows.push({ name: label, query: result.name, verdict: "bounded" })
     } else if (result.kind === "counterexample") {
-      const args = decodeModel(result.model, target)
-      // A counterexample may sit outside the bound in real execution (a havoc
-      // model can pick a huge trip count): replay in the isolated runner.
-      const replay = await runTs({ modulePath: join(dir, "index.ts"), exportName: fnName, args: [...args], timeoutMs: 10_000 })
-      const out = replay.status === "ok" ? plain(replay.result) : `<${replay.status}>`
-      const confirmed = replay.status === "ok" && requiresHold(target, args) && !goalHolds(result.name, target, args, out)
+      // The production replay (T-PS-11): decode the model (defaults for
+      // unbound parameters, fraction representatives), check the requires,
+      // run the real module in the isolated runner, check the goal.
+      const evidence = await replayCounterexample(join(dir, "index.ts"), mod, fnName, {
+        model: result.model,
+        depth: result.depth,
+        query: result.name === "no-fail" ? "no-fail" : "spec",
+        exact: result.exact,
+      })
+      const args = evidence.args
+      const out = evidence.replay.detail
+      const confirmed = evidence.verdict === "REFUTED"
+      if (confirmed && evidence.replay.status === "ok") {
+        // Independent re-check of the confirmation with the harness evaluator.
+        expect(requiresHold(target, args) && !goalHolds(result.name, target, args, out), `${label}/${result.name}: replay confirmed what the harness evaluator does not`).toBe(true)
+      }
       if (result.exact) {
-        expect(confirmed, `${label}/${result.name}: exact counterexample ${fnName}(${args.map(String).join(", ")}) = ${String(out)} not confirmed by execution\n${result.model}`).toBe(true)
+        expect(confirmed, `${label}/${result.name}: exact counterexample ${fnName}(${args.map(String).join(", ")}) = ${String(out)} not confirmed by execution (${evidence.reason ?? ""})\n${result.model}`).toBe(true)
       }
       rows.push({ name: label, query: result.name, verdict: result.exact ? "exact" : "havoc", note: `${fnName}(${args.map(String).join(", ")}) = ${String(out)}${confirmed ? " confirmed" : " not confirmed"}` })
     } else {

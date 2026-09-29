@@ -94,15 +94,14 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
     expect(spec).toMatchObject({ name: "spec", kind: "counterexample", exact: true, depth: 1 })
     if (spec?.kind !== "counterexample") return
     expect(binding(spec.model, "a")).toBe("(jsInt 6546435456)")
-    // Replay through the real runner (one-parameter form: the unused `b` is
-    // absent from the model and its defaulting is T-PS-11's replay fix).
+    // Replay through the real runner; the unused `b` is absent from the
+    // model and gets its default (T-PS-11).
     const dir = mkdtempSync(join(tmpdir(), "tslean-early-"))
     tempDirs.push(dir)
-    writeFileSync(join(dir, "index.ts"), "export function earlyReturn(a: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
-    const oneParam = moduleOf("earlyReturn", [{ name: "a" }], earlyReturnBody, [gt0])
-    const evidence = await replayCounterexample(join(dir, "index.ts"), oneParam, "earlyReturn", { model: spec.model, depth: spec.depth })
+    writeFileSync(join(dir, "index.ts"), "export function earlyReturn(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
+    const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth })
     expect(evidence.verdict).toBe("REFUTED")
-    expect(evidence.args).toEqual([6546435456])
+    expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
   }, 60_000)
 

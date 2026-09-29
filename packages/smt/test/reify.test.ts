@@ -9,7 +9,9 @@ import {
   EncoderBug,
   evalEnsures,
   parseModel,
+  FRACTION_SETS,
   reifyArgs,
+  reifyInputs,
   replayCounterexample,
   symbolForParam,
 } from "../src/reify.ts"
@@ -92,20 +94,68 @@ describe("reifyArgs", () => {
     expect(args[1]).toBe("fixed")
   })
 
-  it("throws EncoderBug for a non-decodable sort (arrays are outside v0)", () => {
-    const fn = scalarFn([{ name: "xs", type: { k: "array", elem: NUM, readonly: false } }])
-    expect(() => reifyArgs(SCALAR_MODEL, fn)).toThrow(EncoderBug)
+  it("decodes the encoder's Seq (_ BitVec 16) strings and Seq JsNum arrays", () => {
+    const fn = scalarFn([
+      { name: "s", type: STR },
+      { name: "xs", type: { k: "array", elem: NUM, readonly: false } },
+      { name: "e", type: STR },
+    ])
+    const model = [
+      "(define-fun l_input.ts_f_s () (Seq (_ BitVec 16))\n  (seq.++ (seq.unit #x0078) (seq.unit #x0079)))",
+      "(define-fun l_input.ts_f_xs () (Seq JsNum)\n  (seq.++ (seq.unit (jsInt (- 7))) (seq.unit jsNaN) (seq.unit jsPosInf)))",
+      "(define-fun l_input.ts_f_e () (Seq (_ BitVec 16))\n  (as seq.empty (Seq (_ BitVec 16))))",
+    ].join("\n")
+    expect(reifyArgs(model, fn)).toEqual(["xy", [-7, Number.NaN, Number.POSITIVE_INFINITY], ""])
   })
 
-  it("throws EncoderBug when the model has no binding for a parameter", () => {
-    const fn = scalarFn([{ name: "missing", type: NUM }])
-    expect(() => reifyArgs(SCALAR_MODEL, fn)).toThrow(EncoderBug)
+  it("decodes every JsNum constructor: negative ints, NaN, infinities, fraction representatives", () => {
+    const fn = scalarFn([
+      { name: "a", type: NUM },
+      { name: "b", type: NUM },
+      { name: "c", type: NUM },
+      { name: "d", type: NUM },
+      { name: "e", type: NUM },
+      { name: "f", type: NUM },
+    ])
+    const model = [
+      "(define-fun l_input.ts_f_a () JsNum\n  (jsInt (- 1)))",
+      "(define-fun l_input.ts_f_b () JsNum\n  jsNaN)",
+      "(define-fun l_input.ts_f_c () JsNum\n  jsNegInf)",
+      "(define-fun l_input.ts_f_d () JsNum\n  (jsFrac 4))",
+      "(define-fun l_input.ts_f_e () JsNum\n  (jsFrac (- 2)))",
+      "(define-fun l_input.ts_f_f () JsNum\n  (jsFrac 4))",
+    ].join("\n")
+    // Equal fraction identities get equal representatives, distinct ones
+    // distinct representatives; the magnitude is not the model's.
+    expect(reifyInputs(model, fn)).toEqual({ args: [-1, Number.NaN, Number.NEGATIVE_INFINITY, 0.5, 1.5, 0.5], defaulted: [], fractions: ["d=0.5", "e=1.5", "f=0.5"] })
+    expect(reifyInputs(model, fn, FRACTION_SETS[1]).args.slice(3)).toEqual([-0.5, -1.5, -0.5])
   })
 
-  it("throws EncoderBug for an unsafe integer assigned to num", () => {
+  it("gives a parameter absent from the model its type's default and records it", () => {
+    const fn = scalarFn([
+      { name: "x", type: NUM },
+      { name: "missing", type: NUM },
+      { name: "s", type: STR },
+      { name: "flag", type: BOOL },
+    ])
+    expect(reifyInputs("(define-fun l_input.ts_f_x () JsNum\n  (jsInt 3))", fn)).toEqual({ args: [3, 0, "", false], defaulted: ["missing", "s", "flag"], fractions: [] })
+  })
+
+  it("never defaults a parameter that is present with an undecodable value", () => {
     const fn = scalarFn([{ name: "x", type: NUM }])
-    const model = "(define-fun l_input.ts_f_x () Int\n  2305843009213693952)"
-    expect(() => reifyArgs(model, fn)).toThrow(EncoderBug)
+    expect(() => reifyArgs("(define-fun l_input.ts_f_x () JsNum\n  (jsWeird 1))", fn)).toThrow(EncoderBug)
+  })
+
+  it("accepts an unsafe integer binary64 represents and refuses one it does not", () => {
+    const fn = scalarFn([{ name: "x", type: NUM }])
+    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  2305843009213693952)", fn)).toEqual([2 ** 61])
+    expect(() => reifyArgs("(define-fun l_input.ts_f_x () Int\n  2305843009213693953)", fn)).toThrow(EncoderBug)
+  })
+
+  it("refuses a model value the parameter's literal type cannot hold", () => {
+    const fn = scalarFn([{ name: "one", type: { k: "lit", value: 1 } }])
+    expect(() => reifyArgs("(define-fun l_input.ts_f_one () JsNum\n  jsNaN)", fn)).toThrow(/literal type 1 cannot hold/)
+    expect(reifyArgs("(define-fun l_input.ts_f_one () JsNum\n  (jsInt 1))", fn)).toEqual([1])
   })
 
   it("builds the encoder's mangled symbol for a parameter", () => {
@@ -220,17 +270,48 @@ describe("replayCounterexample", () => {
       "export function dec(x: number): number {\n  if (x === 0) throw new RangeError('x must be positive')\n  return x - 1\n}\n",
       null,
     )
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.replay.status).toBe("thrown")
   })
 
   it("records reification failure as an unconfirmed encoder bug", async () => {
-    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
-    const badModel = "(define-fun something_else () Int\n  1)"
+    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
+    const badModel = "(define-fun l_index.ts_dec_x () JsNum\n  (jsWeird 1))"
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 })
     expect(evidence.verdict).toBe("unconfirmed")
-    expect(evidence.reason).toContain("no binding")
+    expect(evidence.reason).toContain("encoder bug")
+    expect(evidence.reason).toContain("not a JsNum value")
+  })
+
+  it("never confirms against a module that does not load (the runner's error is not a throw)", async () => {
+    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
+    const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.replay.status).toBe("error")
+    expect(evidence.reason).toContain("cannot load module")
+  })
+
+  it("confirms a no-fail counterexample only when the real result is not a safe integer", async () => {
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
+    const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun l_index.ts_dec_x () JsNum\n  jsNaN)", depth: 1, query: "no-fail" })
+    expect(nan.verdict).toBe("REFUTED")
+    expect(nan.replay).toEqual({ status: "ok", detail: Number.NaN })
+    const safe = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail", exact: false })
+    expect(safe.verdict).toBe("unconfirmed")
+    expect(safe.reason).toContain("not confirmed (havoc over-approximation)")
+  })
+
+  it("does not confirm inputs the requires exclude", async () => {
+    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
+    const fn = tsir.functions[0]!
+    const withRequires = { ...tsir, functions: [{ ...fn, specs: { requires: [{ k: "num", op: "gt", args: [numVar("x"), lit(5)], type: BOOL, span: SPAN }], ensures } }] } as unknown as TsirModule
+    const evidence = await replayCounterexample(join(dir, "index.ts"), withRequires, "dec", { model: MODEL, depth: 1 })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.reason).toContain("violate the requires")
   })
 
   it("records a missing ensures as unconfirmable", async () => {

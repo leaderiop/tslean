@@ -125,7 +125,14 @@ describe("ts-lean analyze CLI", () => {
     }
     const confirmed = bench["entries"].filter((e) => e.verdict === "REFUTED").length
     expect(bench["confirmedCount"]).toBe(confirmed)
-    if (confirmed === 0) expect(bench["medianMs"]).toBeNull()
+    // T-PS-11: every seeded bug is confirmed by replaying the real module
+    // (dropped-negation needed the (- 1) decode, off-by-one-bound the NaN one).
+    expect(bench["entries"].map((e) => [e.bug, e.verdict])).toEqual([
+      ["wrong-arithmetic-op", "REFUTED"],
+      ["emod-vs-tmod", "REFUTED"],
+      ["off-by-one-bound", "REFUTED"],
+      ["dropped-negation", "REFUTED"],
+    ])
   })
 
   it("respects the depth flag", { timeout: 30000 }, () => {
@@ -165,9 +172,9 @@ describe("ts-lean analyze CLI", () => {
     }
     const spec = report.functions.find((f) => f.fn === "score" && f.query === "spec")
     expect(spec, JSON.stringify(report.functions)).toBeDefined()
-    // A counterexample was found (a = 6546435456); REFUTED once replay
-    // defaults the unused `b` (T-PS-11).
-    expect(["REFUTED", "unconfirmed"]).toContain(spec?.verdict)
+    // The early-return counterexample a = 6546435456, replayed with the
+    // unused `b` defaulted (T-PS-10 guard, T-PS-11 replay).
+    expect(spec?.verdict).toBe("REFUTED")
     expect(report.specDiagnostics).toEqual([
       expect.objectContaining({ code: "TSL-E260", file: "index.ts", line: 6, column: 1 }),
     ])

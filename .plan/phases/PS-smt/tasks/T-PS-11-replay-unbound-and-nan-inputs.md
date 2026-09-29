@@ -3,9 +3,9 @@ id: T-PS-11
 title: "Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: omp-smt
-claimed_at: 2026-09-30T00:05:00Z
+claimed_at: 2026-09-29T20:50:00Z
 size: S
 priority: normal
 depends_on: [T-PS-04]
@@ -13,7 +13,14 @@ human_gate: null
 touches:
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/encode.ts"
+  - "packages/smt/src/index.ts"
   - "packages/smt/test/**"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/test/**"
+  - "spec/components/010-smt-analyzer.md"
+  - "spec/README.md"
 kpis: [TSL-S8, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []

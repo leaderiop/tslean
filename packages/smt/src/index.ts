@@ -7,10 +7,12 @@ export { solveQueries } from "./solve.ts"
 export { enumerateInputs } from "./inputs.ts"
 export {
   EncoderBug,
+  FRACTION_SETS,
   evalEnsures,
   evalExpr,
   parseModel,
   reifyArgs,
+  reifyInputs,
   replayCounterexample,
   symbolForParam,
   tslToJs,

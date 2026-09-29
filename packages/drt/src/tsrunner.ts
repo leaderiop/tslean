@@ -42,15 +42,28 @@ const DEFAULT_TIMEOUT_MS = 5000
 
 /** Eval-worker bootstrap: runs as CommonJS, so `require` is available; the
  * user module is imported by absolute file URL and type stripping applies by
- * extension. Errors (including import failures) come back as `done` messages
- * with `ok: false`; `args` echoes the possibly-mutated argument values. */
+ * extension. A throw of the called function comes back as a `done` message
+ * with `ok: false`; a module that fails to load is an `error` message; `args` echoes the possibly-mutated argument values. */
 const WORKER_SOURCE = `
 // The user module specifier is only known at call time (DRT imports arbitrary
 // captured modules), so a dynamic import is required here by design.
 const { workerData, parentPort } = require("node:worker_threads")
 async function main() {
+  // A module that fails to load (missing file, syntax error, a throwing
+  // top-level statement) is a runner error, never a "thrown" outcome of the
+  // called function: conflating them let a replay "confirm" a counterexample
+  // against a module that does not exist (T-PS-11).
+  let mod
   try {
-    const mod = await import(workerData.moduleUrl)
+    mod = await import(workerData.moduleUrl)
+  } catch (failure) {
+    parentPort.postMessage({
+      kind: "error",
+      message: "tsl-value: cannot load module: " + (failure instanceof Error ? failure.message : String(failure)),
+    })
+    return
+  }
+  try {
     const fn = mod[workerData.exportName]
     if (typeof fn !== "function") {
       parentPort.postMessage({

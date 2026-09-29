@@ -117,7 +117,7 @@ const numOp = (op: string, ...args: readonly TsirExpr[]) =>
  * scalar-numeric TSIR (the remaining classes — string order, slice
  * off-by-one on arrays, `??` short-circuit, evaluation order — need the
  * DRT lane's value coverage and are reported as skipped). */
-export function benchSet(): readonly { readonly bug: string; readonly tsir: TsirModule }[] {
+export function benchSet(): readonly { readonly bug: string; readonly tsir: TsirModule; readonly source: string }[] {
   const mk = (name: string, body: (x: TsirExpr) => TsirExpr, ensures: (x: TsirExpr) => TsirExpr) => {
     const paramId = `l:bench.ts_${name}_x`
     const x = benchVar(paramId)
@@ -128,23 +128,27 @@ export function benchSet(): readonly { readonly bug: string; readonly tsir: Tsir
       // wrong arithmetic op: the body multiplies, the ensures claims add.
       bug: "wrong-arithmetic-op",
       tsir: mk("wrongOp", (x) => numOp("mul", x, x), (x) => numOp("eq", RESULT, numOp("add", x, x))),
+      source: "export function wrongOp(x: number): number {\n  return x * x\n}\n",
     },
     {
       // Int.emod instead of Int.tmod: the body uses remainder, the ensures
       // claims the floored-division relation.
       bug: "emod-vs-tmod",
       tsir: mk("emodBug", (x) => numOp("mod", x, lit(3)), (x) => numOp("eq", RESULT, numOp("floorDiv", x, lit(3)))),
+      source: "export function emodBug(x: number): number {\n  return x % 3\n}\n",
     },
     {
       // off-by-one bound: the body decrements, the ensures claims the
       // result never drops below the input.
       bug: "off-by-one-bound",
       tsir: mk("offByOne", (x) => numOp("sub", x, lit(1)), (x) => numOp("ge", RESULT, x)),
+      source: "export function offByOne(x: number): number {\n  return x - 1\n}\n",
     },
     {
       // dropped negation: the body returns x, the ensures claims -x.
       bug: "dropped-negation",
       tsir: mk("droppedNeg", (x) => x, (x) => numOp("eq", RESULT, numOp("neg", x))),
+      source: "export function droppedNeg(x: number): number {\n  return x\n}\n",
     },
   ]
 }
@@ -173,7 +177,12 @@ async function analyzeModule(mod: TsirModule, repoRoot: string, depth: number, t
         } else if (s.kind === "unknown") {
           entries.push({ module: mod.path, fn: fn.name, verdict: "unknown", query: s.name, reason: s.reason, ms: 0 })
         } else {
-          const evidence = await replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, { model: s.model, depth: s.depth })
+          const evidence = await replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, {
+            model: s.model,
+            depth: s.depth,
+            query: s.name === "no-fail" ? "no-fail" : "spec",
+            exact: s.exact,
+          })
           const reason = evidence.reason ?? (evidence.verdict === "REFUTED" ? "replay-confirmed on real TypeScript" : undefined)
           entries.push({
             module: mod.path,
@@ -225,15 +234,29 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
   let bench: Record<string, unknown> | undefined
   if (args.bench) {
     const entries: Array<{ bug: string; verdict: string; ms: number }> = []
-    for (const { bug, tsir } of benchSet()) {
+    // Replay needs the real TypeScript: each seeded function is written to a
+    // scratch module (a missing module once "confirmed" every bench entry:
+    // the runner reported the import failure as a throw — T-PS-11).
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
+    try {
+    for (const { bug, tsir, source } of benchSet()) {
       const started = process.hrtime.bigint()
       let verdict = "unknown"
       let reason: string | undefined
       try {
         const solved = await solveQueries(tsir, tsir.functions[0]!.name, 3, { timeoutMs: args.timeoutMs })
-        const cex = solved.find((s) => s.kind === "counterexample")
+        const cex = solved.find((s) => s.name === "spec" && s.kind === "counterexample")
         if (cex !== undefined && cex.kind === "counterexample") {
-          const evidence = await replayCounterexample("bench.ts", tsir, tsir.functions[0]!.name, { model: cex.model, depth: cex.depth })
+          const modulePath = resolve(benchDir, `${bug}.ts`)
+          writeFileSync(modulePath, source)
+          const evidence = await replayCounterexample(modulePath, tsir, tsir.functions[0]!.name, {
+            model: cex.model,
+            depth: cex.depth,
+            query: cex.name === "no-fail" ? "no-fail" : "spec",
+            exact: cex.exact,
+          })
           verdict = evidence.verdict === "REFUTED" ? "REFUTED" : "unconfirmed"
           reason = evidence.reason
         } else if (solved.some((s) => s.kind === "bounded")) {
@@ -246,6 +269,9 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
         reason = error instanceof Error ? error.message : String(error)
       }
       entries.push({ bug, verdict, ms: Number(process.hrtime.bigint() - started) / 1e6, ...(reason === undefined ? {} : { reason }) })
+    }
+    } finally {
+      rmSync(benchDir, { recursive: true, force: true })
     }
     const confirmed = entries.filter((e) => e.verdict === "REFUTED").map((e) => e.ms).sort((a, b) => a - b)
     const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!

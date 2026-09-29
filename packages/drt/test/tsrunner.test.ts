@@ -28,6 +28,16 @@ const counterCtx: ValueTypeContext = {
 }
 
 describe("runTs results", () => {
+  it("reports a module that does not load as a runner error, never as a thrown outcome (T-PS-11)", async () => {
+    const missing = await runTs({ modulePath: fixturePath("does-not-exist.ts"), exportName: "add", args: [1, 2] })
+    expect(missing.status).toBe("error")
+    if (missing.status === "error") expect(missing.message).toContain("cannot load module")
+    const brokenPath = fixturePath("throws-on-load.ts")
+    writeFileSync(brokenPath, "throw new Error('top-level')\nexport function f(): number { return 1 }\n")
+    const broken = await runTs({ modulePath: brokenPath, exportName: "f", args: [] })
+    expect(broken.status).toBe("error")
+  })
+
   it("calls a pure function and encodes the result as tsl-value", async () => {
     const outcome = await runTs({
       modulePath: fixturePath("math.ts"),
