@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-09-29): CCR-EL-152 — T-P3-08: the front-end fills every function's `ownership` (spec 007 §2: `ownedLocals`, `borrowedLocals`, `escapingLocals`, disjoint) and gives every module the five `realm` assumptions of spec 007 §10; `mutatesParams` lists a parameter only when a place BELOW it is written (a whole-parameter rebinding is the callee's own name). No key, node or kind is added, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.5 (2026-09-29): CCR-EL-148 — T-P0-37: `option.none` may still say `both` on the wire, but the front-end never produces it (a type holding both `null` and `undefined` is refused, `TSL-E123`) and the translator refuses to emit it: the Lean `Option` has one `none`, and `null === undefined` is false. |
 > | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. |
@@ -223,7 +224,11 @@ literal.
 ## 7. Effects, assumptions, diagnostics, and models
 
 `EffectSummary` records `throws`, mutated parameter ids, capture mutation,
-async execution, and sorted library-effect ids. An assumption has an id, span,
+async execution, and sorted library-effect ids. A parameter is mutated when a place below it
+(a field, an element, or the storage a receiver-mutating built-in writes) is written, directly,
+through a local alias or through a callee; assigning the parameter itself rebinds the callee's
+name only and does not count. `ownership` is `null` only where the producer ran no ownership
+analysis; the front-end fills it for every function it emits (EL-COMP-007 §2, §13). An assumption has an id, span,
 note, and one of the following kinds: `cast`, `nonNull`, `any`, `tsIgnore`,
 `external`, `numberInput`, `realm`, or `compilerOption`.
 <!-- k:cast --> <!-- k:nonNull --> <!-- k:any --> <!-- k:tsIgnore -->
@@ -265,3 +270,15 @@ to refuse: `spreadMerge` (CCR-EL-142) replaces the `TSL-E214` refusal of an obje
 with several spreads, so no persisted `tsir/0` document contains a construct whose meaning
 changed, and a consumer that predates it fails to decode the new document (a refusal,
 never a reinterpretation).
+
+Populating a field that already exists with the meaning it already has keeps the spelling too:
+`TsirFunction.ownership` (CCR-EL-152) was always `OwnershipFacts | null` with the meaning of
+EL-COMP-007 §2, and the front-end wrote `null`; it now writes the facts. A decoder that predates
+this decodes the same shape (no key, node or literal is new) and, if it reads the facts, reads
+exactly what they always meant; the translator never read them. The `realm` assumptions use the
+existing kind. The `mutatesParams` refinement (a whole-parameter rebinding no longer counts)
+narrows an over-approximation that no persisted document exercised: no function of the
+regenerated goldens had a non-empty `mutatesParams`, and the entry of the hand-written exemplar
+`sample.tsir.json` still means a mutated parameter, so no persisted `tsir/0` document changes
+meaning; a consumer that trusted the old over-approximation refuses more than it needs, never
+less.

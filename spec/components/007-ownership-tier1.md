@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-09-29): CCR-EL-152 — T-P3-08 runs the ownership passes in extraction (§13). R-Escape, R-LiveIteration (`TSL-E300`, `TSL-E306`), R-UniqueParam, R-ThrowPath (`TSL-E301`, `TSL-E307`) and the collection half of R-Identity (`TSL-E304`, now enforced) refuse their declaration after lowering, with a located diagnostic, a `refused` outcome and the `TSL-E217` closure over its users; every surviving function carries its §2 facts in TSIR and every module the §10 realm assumptions. §6 is sharpened: exactness is a property of the reflected VALUE (a same-program function whose every return is exact is an exact origin, a greatest fixpoint; a conditional or logical choice between exact values is exact; a value that is not a fresh literal is exact only at its own declared type), `JSON.stringify` requires every nested value exact, and `Object.getOwnPropertyNames`, `getOwnPropertyDescriptors` and the sources of `Object.assign` are reflective reads. R-Exact is computed on every extraction but NOT yet enforced: on `fixtures/apps` it refuses `simplify-policy#simplify` (25 merged theorems) and `payment-service#withStoredReceipt`, which is human gate H-12 (T-P3-11). Two escape-rule gaps the lowering's `TSL-E313`/`TSL-E314` masked are closed (a non-primitive field read aliases its root; a module-level value written in place has escaped), a whole-parameter rebinding is no longer a parameter mutation, and `TSL-E313` does not narrow here (T-P2-31). |
 > | Change History | 1.3 (2026-09-29): CCR-EL-151 — T-P0-47 adds §4a (receiver-mutating built-ins) and the `TSL-E313` row. `Map#set`, `Array#push`, `sort`, `Object.assign(target, …)` and the rest of the ECMA-262 table change the value they are called on; the value semantics of the emitted Lean has no such update, so the mutation vanished (`fixtures/apps/group-by-head.ts` extracted to a function that could only return the empty map). Until backward functions carry the update (T-P3-05, T-P3-08), the lowering refuses the enclosing declaration unless the mutated operand is a fresh temporary. Reviewer amendment: §4a also states R-InteriorAssignment (`TSL-E314`): an interior assignment `o.f = v` / `xs[i] = v` rebinds only the root name, so an aliased `let` local kept the stale value in Lean. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-147 — T-P0-34: §9 R-Capture states which half is enforced where. The write half (a closure assigning a capture, or writing through one) and the read half (an enclosing-function assignment the closure would observe differently, `lateCapturedWrite`) are both enforced at the lowering (`lowerLambda`) as `TSL-E302`; the read half refuses an assignment textually after the closure or in a loop that also creates it, exempting a callback consumed in place. T-P3-08 must not duplicate either check. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 wires two rules into the lowering ahead of T-P3-08: R-Identity for `===`/`!==` (`TSL-E303`, `packages/front/src/lower/expr.ts` through `checkIdentityEquality`) and the write half of R-Capture for block-bodied lambdas (`TSL-E302`). The `Map`/`Set` key and `includes`/`indexOf` halves (`TSL-E304`) stay with T-P3-08; the array `includes`/`indexOf` rows model number elements only, so an object-typed membership test is the opaque external until then. |
@@ -156,7 +157,11 @@ carried by a backward function. The translator does not thread the update today
 (T-P3-05, T-P3-08), so accepting the local builder that §3 admits would drop the
 mutation in the emitted Lean: a `let` cannot be rebound, and the call lowers to an opaque
 external whose result is discarded. The refusal is the sound minimum until the emission
-exists; when it does, `TSL-E313` narrows to the shapes §2–§4 still refuse.
+exists; when it does, `TSL-E313` narrows to the shapes §2–§4 still refuse. The §2–§4 passes run
+in extraction since T-P3-08 (§13), so the narrowing (T-P2-31 for the receiver-mutating built-ins,
+T-P0-48 for interior assignment) only has to add the emission: with the lowering refusals off,
+the passes already refuse every `TSL-E313`/`TSL-E314` probe of T-P0-47 except the owned,
+unescaped local builders and the indirect invocations (`f.call(xs, …)`, T-P3-10).
 
 **R-InteriorAssignment.** An assignment whose target is not a whole local (`o.f = v`,
 `xs[i] = v`, `xs.length = n`, `o.f += v`, nested places included) is refused: `TSL-E314`.
@@ -194,6 +199,13 @@ current `===`-lowered-to-`=` pipeline is sound only because Tier 1 refuses the
 object-typed operand. The sort-order divergence (EV-11) is the string-comparison analogue
 and is governed by the JsString spec, not here.
 
+*Where it is enforced.* `===`/`!==` at the lowering (`TSL-E303`, T-P0-30). The collection
+half in extraction (`ownership/integrate.ts`, T-P3-08): an `Array`/`ReadonlyArray`
+`includes`/`indexOf`/`lastIndexOf` whose searched value is not primitive, and every `Map` key
+or `Set` element type that is not primitive wherever it occurs (a parameter, a result, a local,
+any expression, a module constant): a `Set` of records deduplicates by reference in JavaScript
+and structurally in the model before any membership test runs.
+
 > Counterexamples (identity must not become structure): JS prints `false` for the first
 > pair and `true` for the second; a structural model prints `true` and `false` — both
 > observations flipped.
@@ -216,6 +228,32 @@ record/union-of-exact-records, with no optional properties of unknown presence b
 the model represents, no index signatures except the registered `Record<string, V>` form,
 and no runtime-injected excess. A union is exact only if it is discriminated. Refusal
 otherwise: `TSL-E305`.
+
+*The exact origins (T-P3-08).* Exactness is decided on the reflected value, flow-insensitively
+(every definition of a local counts, whatever its position; a greatest fixpoint, so an alias
+re-taken after a rebinding in a loop is not exact). An exact value is an object or array literal
+in verified code, a spread construction over exact values, a conditional or logical choice
+between exact values, an exact local, or the result of a same-program function whose every
+return is exact (the greatest fixpoint over the program: a returned value is built by a finite
+chain of returns ending at a non-call). A value that is not a fresh literal is exact only at its
+own declared type: `const narrow: Point = wide` with `wide = { x, y, z }` is not (TypeScript's
+excess-property check guards only fresh literals). A parameter, a field or index read, a
+module constant, a cast, and every external or library result are not exact: structural typing
+admits extra keys, and a spread copies OWN enumerable properties only, so an inherited declared
+field vanishes (`{ ...Object.create({ effect: "Deny" }) }.effect` is `undefined`). A function
+that writes an object in place (a receiver-mutating built-in on a non-fresh operand, a call to a
+parameter-mutating function; for the deep reading also an interior assignment) has no exact
+local. The reflective reads are `Object.keys`/`values`/`entries`/`getOwnPropertyNames`/
+`getOwnPropertyDescriptors` (the value), the SOURCES of `Object.assign` (its own keys are
+copied), object spread (every spread value), and `JSON.stringify`, which serializes every nested
+own key: its argument must be exact and every nested value primitive or a literal-built exact
+value.
+
+*Enforcement (pending H-12).* Extraction computes R-Exact on every program
+(`ExtractResult.exactnessFindings`) and refuses with `TSL-E305` only under the option
+`enforceExactness`. Enforcing it by default refuses `simplify-policy#simplify` and
+`payment-service#withStoredReceipt` on `fixtures/apps`; which of the options of human gate H-12
+applies is T-P3-11's.
 
 > Counterexample (reflection observes an excess property): the JSON round-trip carries a
 > runtime property the static type does not name; the model's `Object.keys` misses it.
@@ -329,7 +367,9 @@ Two of the five are additionally enforced structurally where possible: a data ty
 declared member requires an accessor or exposes a `valueOf` coercion path is refused with
 `TSL-E310` (the model cannot observe the indirection), and a shared mutable value live
 across an `await` boundary in an async function is refused with `TSL-E308` (the resumption
-order is not modeled in v0). The remaining assumptions are reported, not enforced.
+order is not modeled in v0). The remaining assumptions are reported, not enforced. Every TSIR
+module carries the five as `realm` assumptions `a:realm.1`…`a:realm.5` (T-P3-08); the two
+structural refusals are T-P3-12 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
@@ -368,3 +408,31 @@ sharing per §2), the assumption is named in the report with the rule it substit
 the model never silently widens. Precision refinements (per-call-site uniqueness
 widening, capture-set joins, exactness derivations) belong to P8/Tier 2 and MUST NOT be
 assumed by Tier-1 consumers.
+
+## 13. Integration (T-P3-08)
+
+`extractProgram` runs, after the effect summaries and the thrown types are final:
+
+| Pass | Module | Codes | Enforced |
+| --- | --- | --- | --- |
+| R-Escape, R-LiveIteration | `packages/front/src/ownership/local.ts` | `TSL-E300`, `TSL-E306` | yes |
+| R-UniqueParam, R-ThrowPath | `packages/front/src/ownership/params.ts` | `TSL-E301`, `TSL-E307` | yes |
+| R-Identity (collections) | `packages/front/src/ownership/integrate.ts` | `TSL-E304` | yes |
+| R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | computed; refused only with `enforceExactness` (H-12, T-P3-11) |
+| R-Identity (`===`), R-Capture | the lowering (T-P0-30, T-P0-34) | `TSL-E303`, `TSL-E302` | yes (not repeated) |
+
+A finding refuses its declaration: the function or constant leaves its module (with the
+externals only it used), its outcome becomes `refused` with every code found for it, a located
+`error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
+transitively. Refusing can change another declaration's verdict (a call site disappears), so the
+passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
+into every surviving function's `ownership` field, and every module receives the five realm
+assumptions of §10. The translator consumes the effect summary: a function whose
+`mutatesParams` is non-empty is refused (a translator refusal comment, never a forward `def` that
+drops the update) until backward functions are emitted for it.
+
+A whole-parameter assignment (`x = x + 1`) rebinds the callee's own name and is not a parameter
+mutation (a write into a place below the parameter is). A non-primitive field or index read
+(`const e = o.a`) aliases the root's interior, so the root escapes like the value would. A
+module-level value written in place (`shared.push(4)`, in a function or in another constant's
+initializer) has escaped by definition (§3 case 2).

@@ -21,6 +21,13 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/ownership/integrate.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/test/effects-trust.test.ts"
+  - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/diagnostics.ts"
   - "packages/front/test/ownership-exact.test.ts"
@@ -32,6 +39,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - ".plan/DECISIONS-NEEDED.md"
   - ".plan/phases/P3-ownership/tasks/T-P3-11-*.md"
+  - ".plan/phases/P3-ownership/tasks/T-P3-12-*.md"
 kpis: []
 adrs: [ADR-EL-012]
 evidence: []
