@@ -3,7 +3,7 @@ id: T-P5-03a
 title: "`TsLean.Lib.Effect` Lean model and spec lemmas"
 phase: P5
 lane: adapters
-status: claimed
+status: review
 owner: omp-adapters-03a
 claimed_at: 2026-09-29T00:18Z
 size: L
@@ -64,3 +64,17 @@ The Effect-based pilot theorems need a faithful and provable model (ADR-EL-016).
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T02:40Z · omp-adapters-03a · claimed → review
+- Did: `lean/TsLean/Lib/Effect.lean` (`TsLean.Lib.Effect`): `EffFault E` (`fail`/`die`, distinct), `Either`, carrier `EffM R E A := R → JsResult (EffFault E) A` with `Monad`/`LawfulMonad`/`WP`/`WPMonad` and `Lean.Order` (`PartialOrder`/`CCPO`/`MonoBind`) instances transported from `ReaderT R (JsResult (EffFault E))`; constructors `succeed`, `throwEffect`/`fail`, `sync`, `service`, `ofJs`, `die`, `outOfModel`; combinators `mapM`, `flatMapM`, `catchFail` (shared core), `catchTag`, `orElse`, `either`, `option`. Re-exported from `lean/TsLean.lean`; tests `lean/TsLean/Tests/Effect.lean` imported from `lean/TsLean/Tests.lean`.
+- Lemmas (all axiom-clean): channel distinctness (`EffFault.fail_ne_die`, `fail_inj`, `run_throwEffect_ne_die`); application/run equations for every constructor; `mapM_eq_map`, `flatMapM_eq_bind`, `flatMapM_assoc`, `mapM_mapM` and short-circuit rules for typed failure, defect and model failure; per-combinator success/typed-failure/defect/model rules (`catchTag_*`, `orElse_*`, `either_*`, `option_*`, `catchFail_*`); `run_catchFail_none` (divergence), `catchTag_never`, `catchFail_no_typed_failure`, `either_no_typed_failure`, `option_no_typed_failure`; `@[tsl_spec]` triples `succeed_spec`, `service_spec`, `sync_spec`, `flatMapM_spec`, `mapM_spec`, `throwEffect_spec`, `die_spec`, `outOfModel_spec`; `partial_fixpoint` monotonicity `@[partial_fixpoint_monotone]` for `catchFail`, `mapM`, `flatMapM`, `catchTag`, `orElse`, `either`, `option` (bind/pure covered by core). Tests exercise recursion through each combinator with `partial_fixpoint`, `#guard`s for every §4 row and a `tsl_vcgen`/`tsl_finish` proof (`guarded_spec`) over an Effect.gen-style `do` block with a service port.
+- Acceptance: `lake build TsLean TsLean.Tests` → exit 0 (only the expected experimental-`mvcgen` warning and pre-existing `Fixpoint.lean` deprecations); `node scripts/check-lean-axioms.mjs TsLean` → clean (31 files, 1061 declarations); `pnpm check` → exit 0 on the second run (first run: two front tests, corpus-accounting and lower-module, timed out at 5000 ms under load average ~60; both pass alone with `--testTimeout=120000`, so timeout-only).
+- Spec findings / proposed corrections (no spec file edited; no CCR):
+  1. §2/§4 say defects are "the model-failure channel", but the carrier is `JsResult (EffFault E)`, so a defect must live inside `EffFault`, while `JsFault.model` is the core's separate channel. Implemented as `EffFault.die (defect : TslValue)` plus `JsFault.model` propagating through every combinator. Proposed wording: defects are `EffFault.die`; out-of-model failures (`JsFault.model`) are a third, also uncatchable channel. The spec does not say what a defect carries; `TslValue` (untyped thrown value) chosen, which costs `DecidableEq` on `EffFault`.
+  2. §4 `Effect.sync(f)` is `fun r => pure (f r)`: `f` takes the services record, whereas the JS argument is a thunk. Modelled literally as `sync (f : R → A)`; the translator (T-P5-03b) must supply the record-taking form. Proposed: state that `f` receives `R`.
+  3. §4 `catchTag`: JS narrows `E` by `Exclude<E, tag>`; Lean keeps `E` (sound, wider) and takes the tag discrimination as `sel : E → Option T`; the spec does not define how the tag is matched in Lean. Proposed: name `sel` as the mapped-union tag projection.
+  4. §4 `orElse`/`either`/`option` are typed with a free result error type `E'` (JS `orElse` changes `E`; `either`/`option` have `E = never`, i.e. `E' = Empty`); spec is silent.
+  5. §4 `Either.left/right`: no `Either` type exists in the core; defined as `TsLean.Lib.Effect.Either`. Effect 4 spells it `Result`; the translator's type map should pin the name.
+  6. §4 lists `Effect.fail` as `throwEffect e`, but no combinator introduces defects (`die`), and `Effect.die`/`Effect.orDie` are not surface rows; `die`/`outOfModel` are library-internal constructors for tests and proofs.
+  7. `Effect.all` over a tuple (§7) has no combinator row in §4; it lowers to `flatMapM` chains so needs none in the model.
+- Open: none for this task. Next: T-P5-03b can target `TsLean.Lib.Effect` names above.
