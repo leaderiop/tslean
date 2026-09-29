@@ -19,9 +19,36 @@ Node-derived grid lives in `TsLean.Tests.GridArray` and is generated. -/
   some (.ok (.int 7))
 
 
-#guard TsLean.Array.sameValueZeroNum .nan .nan
-#guard !TsLean.Array.strictNum .nan .nan
-#guard TsLean.Array.strictNum (.int 0) (.int 0)
+#guard run (TsLean.Array.sameValueZeroNumM .nan .nan : JsResult Unit Bool) = some (.ok true)
+#guard run (TsLean.Array.strictNumM .nan .nan : JsResult Unit Bool) = some (.ok false)
+#guard run (TsLean.Array.strictNumM (.int 0) (.int 0) : JsResult Unit Bool) = some (.ok true)
+
+/-! T-P1-21: two erased `frac` operands cannot be compared (`0.5` and `0.7` are
+both `frac`), so the number element equalities and every search built on them
+fail `nonIntegral` there instead of answering `true`. A `frac` against a
+non-`frac` is decided. -/
+
+#guard run (TsLean.Array.sameValueZeroNumM .frac .frac : JsResult Unit Bool) =
+  some (.error (.model .nonIntegral))
+#guard run (TsLean.Array.strictNumM .frac .frac : JsResult Unit Bool) =
+  some (.error (.model .nonIntegral))
+#guard run (TsLean.Array.strictNumM .frac (.int 1) : JsResult Unit Bool) = some (.ok false)
+#guard run (TsLean.Array.sameValueZeroNumM .nan .frac : JsResult Unit Bool) = some (.ok false)
+-- JS: [0.5].includes(0.7) = false, [0.5].indexOf(0.7) = -1, [0.5].lastIndexOf(0.7) = -1.
+#guard run (TsLean.Array.includesM TsLean.Array.sameValueZeroNumM [.frac] .frac : JsResult Unit Bool) =
+  some (.error (.model .nonIntegral))
+#guard run (TsLean.Array.indexOfM TsLean.Array.strictNumM [.frac] .frac : JsResult Unit JsNum) =
+  some (.error (.model .nonIntegral))
+#guard run (TsLean.Array.lastIndexOfM TsLean.Array.strictNumM [.frac] .frac : JsResult Unit JsNum) =
+  some (.error (.model .nonIntegral))
+-- A hit before the first frac-vs-frac comparison answers; the walk stops there.
+#guard run (TsLean.Array.includesM TsLean.Array.sameValueZeroNumM [.int 1, .frac] (.int 1) : JsResult Unit Bool) =
+  some (.ok true)
+#guard run (TsLean.Array.lastIndexOfM TsLean.Array.strictNumM [.frac, .int 1] (.int 1) : JsResult Unit JsNum) =
+  some (.ok (.int 1))
+-- lastIndexOf walks right to left: the frac at the end is compared first.
+#guard run (TsLean.Array.lastIndexOfM TsLean.Array.strictNumM [.int 1, .frac] .frac : JsResult Unit JsNum) =
+  some (.error (.model .nonIntegral))
 
 #guard run (TsLean.Array.cmpSign .nan : JsResult Unit Int) = some (.ok 0)
 #guard run (TsLean.Array.cmpSign .frac : JsResult Unit Int) =

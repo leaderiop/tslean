@@ -24,10 +24,13 @@ structure JsSet where
 
 namespace JsSet
 
+variable {ε : Type}
+
 /-- The empty set (`new Set()`). -/
 def empty : JsSet := ⟨[]⟩
 
-/-- Whether `k` is present (SameValueZero). -/
+/-- Whether `k` is present (SameValueZero). Pure: see `JsKey.sameValueZero`
+for the `.num .frac` caveat; number keys use `hasM`. -/
 def has (s : JsSet) (k : JsKey) : Bool :=
   s.entries.any (·.sameValueZero k)
 
@@ -41,6 +44,23 @@ deleted value appends it at the end. -/
 def delete (s : JsSet) (k : JsKey) : JsSet :=
   ⟨s.entries.filter (·.sameValueZero k |>.not)⟩
 
+/-- `s.has(v)` with the `frac` fault (§3): a comparison of two `frac` keys
+reached before a hit fails `nonIntegral`. -/
+def hasM (s : JsSet) (k : JsKey) : JsResult ε Bool :=
+  Array.someM (fun e => e.sameValueZeroM k) s.entries
+
+/-- `s.add(v)` with the `frac` fault (§3). -/
+def addM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do
+  let present ← s.hasM k
+  pure (if present then s else ⟨s.entries ++ [k]⟩)
+
+/-- `s.delete(v)` with the `frac` fault (§3). -/
+def deleteM (s : JsSet) (k : JsKey) : JsResult ε JsSet := do
+  let entries ← Array.filterM (fun e => do
+    let same ← e.sameValueZeroM k
+    pure !same) s.entries
+  pure ⟨entries⟩
+
 /-- JS `s.size` (§3): the number of values as `int`. -/
 def size (s : JsSet) : JsNum := .int s.entries.length
 
@@ -53,6 +73,13 @@ order, so a duplicated value keeps its first position — the insertion-order
 rule. -/
 def ofValues (xs : List JsKey) : JsSet :=
   xs.foldl add empty
+
+/-- `new Set(values)` with the `frac` fault (§3): seeds by `addM`, failing as
+soon as two `frac` keys are compared (JavaScript would tell `0.5` from `0.7`;
+the model erased both). This is the form the translator emits for a `Set` of
+numbers; `ofValues` is emitted for string and boolean elements only. -/
+def ofValuesM (xs : List JsKey) : JsResult ε JsSet :=
+  Array.reduceM (fun acc k => acc.addM k) empty xs
 
 end JsSet
 end TsLean

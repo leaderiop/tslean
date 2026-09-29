@@ -87,34 +87,41 @@ def concat (xs ys : List α) : List α := xs ++ ys
 /-! ## Element comparisons and search -/
 
 /-- SameValueZero on `JsNum` elements (ECMA-262 §7.2.11; §5): NaN equals NaN
-and either zero sign is equal. `Array.prototype.includes` uses this. -/
-def sameValueZeroNum (a b : JsNum) : Bool :=
+and either zero sign is equal. `Array.prototype.includes` uses this.
+
+Fallible exactly like `JsNum.strictEq`: two `frac` operands (finite
+non-integers whose value the model erased) fail `nonIntegral`, because `0.5`
+and `0.7` are both `frac` yet not equal. A `frac` against any other constructor
+is decided (`false`). -/
+def sameValueZeroNumM (a b : JsNum) : JsResult ε Bool :=
   match a, b with
-  | .nan, .nan => true
-  | _, _ => a == b
+  | .nan, .nan => pure true
+  | _, _ => JsNum.strictEq a b
 
 /-- Strict equality on `JsNum` elements (ECMA-262 §7.2.14; §5): NaN never
 equals anything. `Array.prototype.indexOf`/`lastIndexOf` use this —
-deliberately a different predicate than `includes` (§5). -/
-def strictNum (a b : JsNum) : Bool :=
-  match a, b with
-  | .nan, _ | _, .nan => false
-  | _, _ => a == b
+deliberately a different predicate than `includes` (§5). Fallible: `frac` vs
+`frac` fails `nonIntegral` (see `sameValueZeroNumM`). -/
+def strictNumM (a b : JsNum) : JsResult ε Bool := JsNum.strictEq a b
 
-/-- JS `a.includes(x)` (ECMA-262 §23.1.3.15; §5) with the element equality
-`eq`; the number instantiation passes `sameValueZeroNum`. -/
+/-- JS `a.includes(x)` (ECMA-262 §23.1.3.15; §5) with a PURE element equality
+`eq`. Do not use it for `number` elements: a pure `JsNum` equality must decide
+`frac == frac`, which the model cannot (the value is erased); use `includesM`
+with `sameValueZeroNumM`. -/
 def includes (eq : α → α → Bool) (xs : List α) (x : α) : Bool :=
   xs.any (eq x)
 
-/-- JS `a.indexOf(x)` (ECMA-262 §23.1.3.16; §5) with element equality `eq`:
-the first index as `int`, or `-1`. -/
+/-- JS `a.indexOf(x)` (ECMA-262 §23.1.3.16; §5) with a PURE element equality
+`eq`: the first index as `int`, or `-1`. Not for `number` elements (see
+`includes`); use `indexOfM` with `strictNumM`. -/
 def indexOf (eq : α → α → Bool) (xs : List α) (x : α) : JsNum :=
   match xs.findIdx? (eq x) with
   | some k => .int k
   | none => .int (-1)
 
-/-- JS `a.lastIndexOf(x)` (ECMA-262 §23.1.3.19; §5) with element equality
-`eq`: the last index as `int`, or `-1`. -/
+/-- JS `a.lastIndexOf(x)` (ECMA-262 §23.1.3.19; §5) with a PURE element
+equality `eq`: the last index as `int`, or `-1`. Not for `number` elements
+(see `includes`); use `lastIndexOfM` with `strictNumM`. -/
 def lastIndexOf (eq : α → α → Bool) (xs : List α) (x : α) : JsNum :=
   match xs.reverse.findIdx? (eq x) with
   | some k => .int (xs.length - 1 - k)
@@ -239,6 +246,31 @@ def everyM (p : α → JsResult ε Bool) : List α → JsResult ε Bool
   | x :: xs => do
     let ok ← p x
     if ok then everyM p xs else pure false
+
+/-- JS `a.includes(x)` with a fallible element equality (ECMA-262 §23.1.3.15;
+§5): the elements are compared in order and the walk stops at the first hit,
+so a failing comparison reached before a hit fails the whole call. Number
+elements pass `sameValueZeroNumM`. -/
+def includesM (eq : α → α → JsResult ε Bool) (xs : List α) (x : α) :
+    JsResult ε Bool :=
+  someM (eq x) xs
+
+/-- JS `a.indexOf(x)` with a fallible element equality (ECMA-262 §23.1.3.16;
+§5): the first hit's index as `int`, or `-1`; a failing comparison reached
+before a hit fails the call. Number elements pass `strictNumM`. -/
+def indexOfM (eq : α → α → JsResult ε Bool) (xs : List α) (x : α) :
+    JsResult ε JsNum :=
+  bind (findIdxAuxM (eq x) 0 xs) fun hit =>
+    pure (match hit with
+      | some k => .int k
+      | none => .int (-1))
+
+/-- JS `a.lastIndexOf(x)` with a fallible element equality (ECMA-262
+§23.1.3.19; §5): elements are compared right-to-left like JavaScript, so a
+failing comparison reached before the (last) hit fails the call. -/
+def lastIndexOfM (eq : α → α → JsResult ε Bool) (xs : List α) (x : α) :
+    JsResult ε JsNum :=
+  findLastIndexM (eq x) xs
 
 /-- JS `a.reduce(f, init)` with a monadic callback (§6). -/
 def reduceM (f : β → α → JsResult ε β) (init : β) : List α → JsResult ε β

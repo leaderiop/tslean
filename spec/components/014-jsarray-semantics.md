@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-29): CCR-EL-149 — T-P1-21 makes the number element equalities fallible (§5): two erased `frac` operands fail `nonIntegral` instead of comparing equal, so `[0.5].includes(0.7)` no longer answers `true`; the search rows of §6.3 use `includesM`/`indexOfM` and the pure number equalities are removed. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 adds §6.3, the translator rows and the exact call shapes each models (registry status contract; `reduce(f, init)`, `slice`, `concat`, `includes`, `indexOf`), and states which shapes stay the opaque external. |
 > | Change History | 1.0 (2026-09-27): The `List α` array model, dense-array input boundary, index/`at`/`slice` rules, SameValueZero versus strict search, the monadic callback operations with their `partial_fixpoint` monotonicity obligations, the lazy display boundary of the default sort, comparator sign rules with the inconsistency refusal, and the built-in TypeError vocabulary are established by CCR-EL-104. |
 
@@ -90,9 +91,23 @@ The two families deliberately differ on NaN, as JavaScript does:
 | `a.indexOf(x)` | strict (ECMA-262 §7.2.14): NaN is never found | first index as `int`, else `-1` |
 | `a.lastIndexOf(x)` | strict | last index as `int`, else `-1` |
 
-The number instantiations are `sameValueZeroNum` and `strictNum`; both fold
+The number instantiations are `sameValueZeroNumM` and `strictNumM`; both fold
 the zero signs (EL-COMP-006 §2). The `fromIndex` arguments are refused in v0
 (§10).
+
+**Erased fractions.** `frac` stands for every finite non-integer with its value
+erased, so `0.5` and `0.7` are both `frac`; a pure Boolean `frac == frac` would
+answer from the erased payload (`[0.5].includes(0.7)` would be `true`,
+`[0.5].indexOf(0.7)` would be `0`). The number equalities are therefore
+fallible, exactly like `JsNum.strictEq` (EL-COMP-006 §4): two `frac` operands
+fail `nonIntegral`; a `frac` against an integer, an infinity or NaN is decided
+(`false`); NaN, signed-zero, infinity and integer rows are unchanged. The
+searches (`includesM`, `indexOfM`, `lastIndexOfM`) compare elements in
+JavaScript order (left to right, right to left for `lastIndexOf`) and stop at
+the first hit, so a `frac`-versus-`frac` comparison REACHED before a hit fails
+the call, and a hit before it answers (`[1, 0.5].includes(1)` is `true`). The
+pure generic `includes`/`indexOf`/`lastIndexOf` remain for element types whose
+Boolean equality is exact and MUST NOT be used for `number` elements.
 
 ## 6. Callback operations
 
@@ -137,7 +152,7 @@ checker's signature and the operand types, never guessed:
 | `flat` | no argument (depth 1) | a depth argument |
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
-| `includes`, `indexOf` | one argument, number elements (`sameValueZeroNum`, `strictNum`, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
+| `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
 The `ReadonlyArray` forms of the callback rows are interpreted only inside a
@@ -236,7 +251,7 @@ boundary is governed by this section, EL-COMP-006, and ADR-EL-012.
 
 Reviews MUST include rows at: empty arrays, single-element arrays, negative
 and `nan`/`frac` indices, `slice` clamping and `e ≤ b`, the
-`includes`-versus-`indexOf` NaN divergence, `reduce` on the empty array, the
+`includes`-versus-`indexOf` NaN divergence, the `frac`-versus-`frac` failure rows of `includes`/`indexOf`/`lastIndexOf` beside a hit-before-frac row, `reduce` on the empty array, the
 `[10, 9, 1]` default-sort row, a NaN comparator result, and both deliberate
 sort failures. Each monadic combinator's monotonicity lemma is exercised by a
 compiled `partial_fixpoint` definition in `lean/TsLean/Tests/Array.lean`.

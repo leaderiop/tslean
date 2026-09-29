@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-29): CCR-EL-149 — T-P1-21 adds the `frac` fault to number keys (§1): two erased `frac` keys cannot be told apart, so the fallible `…M` operations fail `nonIntegral` and the translator emits `JsSet.ofValuesM` for a `Set` of numbers; the pure operations stay exact for string, boolean and integral/NaN/infinity keys only. |
 > | Change History | 1.0 (2026-09-27): The `JsKey` SameValueZero key vocabulary, insertion-ordered `JsMap`/`JsSet` functional-update rules including the first-position overwrite and delete-then-set reordering, the `Math` namespace as the EL-COMP-006 rows under JavaScript names, and the exact-record `Object` surface are established by CCR-EL-106. |
 
 This document is the normative contract for ECMAScript `Map`, `Set`, `Math`,
@@ -28,6 +29,19 @@ string (EL-COMP-012), or a `Bool`. Key equality is **SameValueZero**
 NaN, either zero sign matches, and only same-typed keys can be equal —
 `1`, `"1"`, and `true` are three distinct keys. Object keys, symbol keys,
 `WeakMap`, and `WeakSet` are refused by the front-end (§6).
+
+**Erased fractions.** A number key that is a finite non-integer is `frac` in
+the model with its value erased, so two `frac` keys cannot be told apart
+(`new Set([0.5, 0.7])` has two elements in JavaScript). Key equality over
+numbers is therefore fallible, like `JsNum.strictEq` (EL-COMP-006 §4): the
+`…M` operations (`JsKey.sameValueZeroM`; `JsMap.hasM/getM/setM/deleteM/
+ofEntriesM`; `JsSet.hasM/addM/deleteM/ofValuesM`) fail `nonIntegral` as soon as
+two `frac` keys are compared, and decide every other pair exactly. The pure
+`JsKey.sameValueZero` and the pure `has`/`get`/`set`/`add`/`delete`/`ofValues`
+forms are exact for string and boolean keys and for integral, NaN and infinite
+number keys, and MUST NOT be used with a key that may be `frac`: the
+translator emits `JsSet.ofValuesM` for a `Set` of numbers and the pure
+`ofValues` only for string and boolean sets.
 
 ## 2. `Map`
 
@@ -105,7 +119,7 @@ The model is validated against Node by the generated grid
 `scripts/grids/collections.mjs`): every row computes the real JavaScript
 result at generation time. Reviews MUST include rows at: the instruction-1
 Map rules (duplicate-key overwrite keeping the first position;
-delete-then-set reordering) and their Set analogues, the SameValueZero NaN
+delete-then-set reordering) and their Set analogues, the `frac`-versus-`frac` failure rows of the number-key `…M` operations beside the exact `frac`-versus-integer rows, the SameValueZero NaN
 and ±0 key rows, the cross-type `1` versus `"1"` key rows, a Math `frac`
 failure row beside the exact `abs` `frac` row, and empty collections. A
 mismatch between this document and Node is a specification defect and

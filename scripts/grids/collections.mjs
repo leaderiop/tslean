@@ -138,6 +138,127 @@ function encSetSize(ks) {
   return `#guard TsLean.JsSet.size ${setLiteral(ks)} = .int (${new Set(ks).size})`
 }
 
+// --- Number keys with the frac fault (T-P1-21) ---
+//
+// Two erased `frac` keys cannot be compared (0.5 and 0.7 are both `frac`, yet
+// JavaScript tells them apart), so the `…M` operations fail `nonIntegral` when
+// they compare two frac keys, and decide every other pair exactly. The pure
+// `has`/`add`/`ofValues` above stay exact for string, boolean, NaN, zero and
+// integer keys. Each non-failing row is checked against Node's own
+// Map/Set; each failing row is checked to involve a frac-vs-frac comparison.
+
+const isFracKey = (v) => typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)
+const svz = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
+const failFrac = `some (.error (.model .nonIntegral))`
+
+// The model's `someM` walk over the stored keys: left to right, stopping at
+// the first hit, failing on a frac-vs-frac comparison reached before it.
+function walkKeys(entries, k) {
+  for (let i = 0; i < entries.length; i += 1) {
+    if (isFracKey(entries[i]) && isFracKey(k)) return { fault: true, idx: -1 }
+    if (svz(entries[i], k)) return { fault: false, idx: i }
+  }
+  return { fault: false, idx: -1 }
+}
+
+const setMk = (ks) => `(TsLean.JsSet.mk ${keyList(ks)})`
+const resSet = (ks) => `some (.ok ${setMk(ks)})`
+
+function encSetHasM(entries, k) {
+  const w = walkKeys(entries, k)
+  const op = `(TsLean.JsSet.hasM ${setMk(entries)} ${key(k)} : JsResult Unit Bool).run`
+  if (w.fault) return `#guard ${op} = ${failFrac}`
+  check((w.idx >= 0) === new Set(entries).has(k), `Set.hasM row ${entries} ${k}`)
+  return `#guard ${op} = some (.ok ${w.idx >= 0})`
+}
+
+function encSetAddM(entries, k) {
+  const w = walkKeys(entries, k)
+  const op = `(TsLean.JsSet.addM ${setMk(entries)} ${key(k)} : JsResult Unit JsSet).run`
+  if (w.fault) return `#guard ${op} = ${failFrac}`
+  const s = new Set(entries)
+  s.add(k)
+  return `#guard ${op} = ${resSet([...s])}`
+}
+
+function encSetDeleteM(entries, k) {
+  const op = `(TsLean.JsSet.deleteM ${setMk(entries)} ${key(k)} : JsResult Unit JsSet).run`
+  if (entries.some(isFracKey) && isFracKey(k)) return `#guard ${op} = ${failFrac}`
+  const s = new Set(entries)
+  s.delete(k)
+  return `#guard ${op} = ${resSet([...s])}`
+}
+
+function encSetOfValuesM(ks) {
+  const op = `(TsLean.JsSet.ofValuesM ${keyList(ks)} : JsResult Unit JsSet).run`
+  const entries = []
+  for (const k of ks) {
+    const w = walkKeys(entries, k)
+    if (w.fault) return `#guard ${op} = ${failFrac}`
+    if (w.idx < 0) entries.push(k)
+  }
+  check(JSON.stringify([...new Set(ks)].map(String)) === JSON.stringify(entries.map(String)),
+    `Set.ofValuesM row ${ks}`)
+  return `#guard ${op} = ${resSet(entries)}`
+}
+
+const mapMk = (pairs) => `(TsLean.JsMap.mk ${numEntryList(pairs)})`
+const resMap = (pairs) => `some (.ok ${mapMk(pairs)})`
+
+function encMapHasM(pairs, k) {
+  const w = walkKeys(pairs.map((p) => p[0]), k)
+  const op = `(TsLean.JsMap.hasM ${mapMk(pairs)} ${key(k)} : JsResult Unit Bool).run`
+  if (w.fault) return `#guard ${op} = ${failFrac}`
+  check((w.idx >= 0) === new Map(pairs).has(k), `Map.hasM row ${pairs} ${k}`)
+  return `#guard ${op} = some (.ok ${w.idx >= 0})`
+}
+
+function encMapGetM(pairs, k) {
+  const w = walkKeys(pairs.map((p) => p[0]), k)
+  const op = `(TsLean.JsMap.getM ${mapMk(pairs)} ${key(k)} : JsResult Unit (Option JsNum)).run`
+  if (w.fault) return `#guard ${op} = ${failFrac}`
+  const js = new Map(pairs).get(k)
+  check((js === undefined) === (w.idx < 0), `Map.getM row ${pairs} ${k}`)
+  return `#guard ${op} = some (.ok ${js === undefined ? "none" : `(some (${litNum(js)}))`})`
+}
+
+function encMapSetM(pairs, k, v) {
+  const keys = pairs.map((p) => p[0])
+  const op = `(TsLean.JsMap.setM ${mapMk(pairs)} ${key(k)} (JsNum.int ${v}) : JsResult Unit (JsMap JsNum)).run`
+  const w = walkKeys(keys, k)
+  if (w.fault) return `#guard ${op} = ${failFrac}`
+  // Present: the model then maps over ALL entries, comparing each with k.
+  if (w.idx >= 0 && keys.some((e, i) => i > w.idx && isFracKey(e) && isFracKey(k))) {
+    return `#guard ${op} = ${failFrac}`
+  }
+  const m = new Map(pairs)
+  m.set(k, v)
+  return `#guard ${op} = ${resMap([...m.entries()])}`
+}
+
+function encMapDeleteM(pairs, k) {
+  const op = `(TsLean.JsMap.deleteM ${mapMk(pairs)} ${key(k)} : JsResult Unit (JsMap JsNum)).run`
+  if (pairs.some((p) => isFracKey(p[0])) && isFracKey(k)) return `#guard ${op} = ${failFrac}`
+  const m = new Map(pairs)
+  m.delete(k)
+  return `#guard ${op} = ${resMap([...m.entries()])}`
+}
+
+function encMapOfEntriesM(pairs) {
+  const op = `(TsLean.JsMap.ofEntriesM ${numEntryList(pairs)} : JsResult Unit (JsMap JsNum)).run`
+  // The model seeds by setM; replay the key walk on the growing key list.
+  const keys = []
+  for (const [k] of pairs) {
+    const w = walkKeys(keys, k)
+    if (w.fault) return `#guard ${op} = ${failFrac}`
+    if (w.idx >= 0 && keys.some((e, i) => i > w.idx && isFracKey(e) && isFracKey(k))) {
+      return `#guard ${op} = ${failFrac}`
+    }
+    if (w.idx < 0) keys.push(k)
+  }
+  return `#guard ${op} = ${resMap([...new Map(pairs).entries()])}`
+}
+
 // --- Math (§4): the EL-COMP-006 §3.1 rows under their JavaScript names ---
 
 const MATH_VALUES = [7, -7, 2.5, -2.5, 0, NaN, Infinity, -Infinity]
@@ -299,6 +420,33 @@ function generate() {
   }
   guards.push(encSetDelete([1, 2], 7))
 
+  // Number keys with the frac fault (T-P1-21).
+  guards.push(`-- Set/Map with number keys — frac-vs-frac fails nonIntegral, everything else exact, EL-COMP-015 §2-§3`)
+  const NUM_SET_ENTRIES = [[], [1], [1.5], [1, 1.5], [1.5, 1], [1.5, 2.5], [NaN, 0], [0, Infinity, -Infinity]]
+  const NUM_KEYS = [1, NaN, 0, -0, Infinity, 1.5, 2.5]
+  for (const entries of NUM_SET_ENTRIES) {
+    for (const k of NUM_KEYS) {
+      guards.push(encSetHasM(entries, k))
+      guards.push(encSetAddM(entries, k))
+      guards.push(encSetDeleteM(entries, k))
+    }
+  }
+  for (const ks of [[], [1, 1], [NaN, NaN], [0, -0], [1.5], [1.5, 1], [1, 1.5, 1], [1.5, 2.5], [1.5, 1.5], [NaN, 1.5, Infinity]]) {
+    guards.push(encSetOfValuesM(ks))
+  }
+  const NUM_MAP_PAIRS = [[], [[1, 10]], [[1.5, 10]], [[1, 10], [1.5, 20]], [[1.5, 10], [1, 20]], [[NaN, 10], [0, 20]]]
+  for (const pairs of NUM_MAP_PAIRS) {
+    for (const k of NUM_KEYS) {
+      guards.push(encMapHasM(pairs, k))
+      guards.push(encMapGetM(pairs, k))
+      guards.push(encMapSetM(pairs, k, 99))
+      guards.push(encMapDeleteM(pairs, k))
+    }
+  }
+  for (const pairs of [[], [[1, 1], [1, 2]], [[NaN, 1], [NaN, 2]], [[0, 1], [-0, 2]], [[1.5, 1]], [[1.5, 1], [1, 2]], [[1, 1], [1.5, 2], [1, 3]], [[1.5, 1], [2.5, 2]], [[1.5, 1], [1.5, 2]]]) {
+    guards.push(encMapOfEntriesM(pairs))
+  }
+
   // Math (§4): the admitted functions, straight from EL-COMP-006 §3.1.
   guards.push(`-- Math — EL-COMP-006 §3.1 rows under the JavaScript names, EL-COMP-015 §4`)
   for (const g of encMathUnop("floor", Math.floor)) guards.push(g)
@@ -328,7 +476,8 @@ function generate() {
     guards.push(encObjectGet(pairs, "zz"))
   }
 
-  const counts = `Grid: ${MAP_SEEDS.length * 2 + 5 + MAP_SEEDS.length * MAP_GET_KEYS.length * 2 + 1} Map rows, ${SET_SEEDS.length * 2 + 5 + SET_SEEDS.length * 5 + 1} Set rows, ${MATH_VALUES.length * 6 + 12 + 6} Math rows, and ${RECORDS.length * 7} Object rows.`
+  const numKeyRows = 8 * 7 * 3 + 10 + 6 * 7 * 4 + 9
+  const counts = `Grid: ${numKeyRows} number-key (frac fault) rows, ${MAP_SEEDS.length * 2 + 5 + MAP_SEEDS.length * MAP_GET_KEYS.length * 2 + 1} Map rows, ${SET_SEEDS.length * 2 + 5 + SET_SEEDS.length * 5 + 1} Set rows, ${MATH_VALUES.length * 6 + 12 + 6} Math rows, and ${RECORDS.length * 7} Object rows.`
   return {
     title: "GridCollections",
     intro: [

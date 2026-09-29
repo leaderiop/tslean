@@ -29,13 +29,28 @@ inductive JsKey where
   deriving Repr, DecidableEq
 
 /-- SameValueZero key equality (ECMA-262 §7.2.11): NaN equals NaN, either
-zero sign matches, and only same-typed keys can ever be equal. -/
+zero sign matches, and only same-typed keys can ever be equal.
+
+PURE, so it is only meaningful for keys that are not `.num .frac`: `.frac`
+erases the value of a finite non-integer, and this predicate answers `frac ==
+frac` as `true` (`0.5` vs `0.7` would be "equal"). Use `JsKey.sameValueZeroM`
+(and the `…M` operations of `JsMap`/`JsSet`) for `number` keys; the translator
+does. String and boolean keys are exact here. -/
 def JsKey.sameValueZero (a b : JsKey) : Bool :=
   match a, b with
-  | .num x, .num y => Array.sameValueZeroNum x y
+  | .num x, .num y => (match x, y with | .nan, .nan => true | _, _ => x == y)
   | .str x, .str y => x.units == y.units
   | .bool x, .bool y => x == y
   | _, _ => false
+
+/-- SameValueZero key equality with the `frac` fault (ECMA-262 §7.2.11):
+number keys go through `Array.sameValueZeroNumM`, so two `.num .frac` keys
+fail `nonIntegral` instead of being guessed equal; every other pair is decided
+exactly like `JsKey.sameValueZero`. -/
+def JsKey.sameValueZeroM {ε : Type} (a b : JsKey) : JsResult ε Bool :=
+  match a, b with
+  | .num x, .num y => Array.sameValueZeroNumM x y
+  | _, _ => pure (a.sameValueZero b)
 
 /-- An insertion-ordered `Map` from primitive keys to values of type `α`.
 The `entries` list is duplicate-free in keys and ordered by first
@@ -51,7 +66,8 @@ variable {ε α : Type}
 /-- The empty map (`new Map()`). -/
 def empty : JsMap α := ⟨[]⟩
 
-/-- Whether `k` is present (SameValueZero). -/
+/-- Whether `k` is present (SameValueZero). Pure: see `JsKey.sameValueZero`
+for the `.num .frac` caveat; number keys use `hasM`. -/
 def has (m : JsMap α) (k : JsKey) : Bool :=
   m.entries.any (fun p => p.1.sameValueZero k)
 
@@ -75,6 +91,35 @@ deleted key appends it at the end — the instruction-1 ordering row. -/
 def delete (m : JsMap α) (k : JsKey) : JsMap α :=
   ⟨m.entries.filter (fun p => !p.1.sameValueZero k)⟩
 
+/-- `m.has(k)` with the `frac` fault (§2): a comparison of two `frac` keys
+reached before a hit fails `nonIntegral`. -/
+def hasM (m : JsMap α) (k : JsKey) : JsResult ε Bool :=
+  Array.someM (fun p => p.1.sameValueZeroM k) m.entries
+
+/-- `m.get(k)` with the `frac` fault (§2). -/
+def getM (m : JsMap α) (k : JsKey) : JsResult ε (Option α) := do
+  let hit ← Array.findM (fun p => p.1.sameValueZeroM k) m.entries
+  pure (hit.map (·.2))
+
+/-- `m.set(k, v)` with the `frac` fault (§2): the same functional update as
+`set`, deciding key equality by `sameValueZeroM`. -/
+def setM (m : JsMap α) (k : JsKey) (v : α) : JsResult ε (JsMap α) := do
+  let present ← m.hasM k
+  if present then
+    let entries ← Array.mapM (fun p => do
+      let same ← p.1.sameValueZeroM k
+      pure (if same then (p.1, v) else p)) m.entries
+    pure ⟨entries⟩
+  else
+    pure ⟨m.entries ++ [(k, v)]⟩
+
+/-- `m.delete(k)` with the `frac` fault (§2). -/
+def deleteM (m : JsMap α) (k : JsKey) : JsResult ε (JsMap α) := do
+  let entries ← Array.filterM (fun p => do
+    let same ← p.1.sameValueZeroM k
+    pure !same) m.entries
+  pure ⟨entries⟩
+
 /-- JS `m.size` (§2): the number of entries as `int`. -/
 def size (m : JsMap α) : JsNum := .int m.entries.length
 
@@ -93,6 +138,11 @@ order, so a duplicated key keeps its first position while its value is
 overwritten — the instruction-1 rule. -/
 def ofEntries (xs : List (JsKey × α)) : JsMap α :=
   xs.foldl (fun acc p => set acc p.1 p.2) empty
+
+/-- `new Map(entries)` with the `frac` fault (§2): seeds by `setM`, failing as
+soon as two `frac` keys are compared. -/
+def ofEntriesM (xs : List (JsKey × α)) : JsResult ε (JsMap α) :=
+  Array.reduceM (fun acc p => acc.setM p.1 p.2) empty xs
 
 end JsMap
 end TsLean

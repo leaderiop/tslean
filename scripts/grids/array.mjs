@@ -28,7 +28,7 @@ const isSafe = (v) => Number.isSafeInteger(v)
 const ELEMENTS = [
   0, -0, 1, 2, 3, 9, 10, -1, -3, -10,
   4503599627370496, 9007199254740991, -9007199254740991,
-  9007199254740992, 2 ** 60, 1.5, NaN, Infinity, -Infinity,
+  9007199254740992, 2 ** 60, 1.5, 2.5, NaN, Infinity, -Infinity,
 ]
 
 // Lean literal for a modeled value; BigInt(-0) is 0n, folding the zero sign.
@@ -126,27 +126,63 @@ function encJoin(sep, xs) {
 const sameValueZero = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
 const strictEq = (a, b) => a === b
 
+// The search operations are fallible (T-P1-21): two erased `frac` operands
+// cannot be compared (0.5 and 0.7 are both `frac`; the JS answer depends on the
+// value), so a frac-vs-frac comparison REACHED before a hit fails
+// `nonIntegral`. The walk is left-to-right for includes/indexOf and
+// right-to-left for lastIndexOf, stopping at the first hit, like the model.
+// A frac against anything else is decided, so the JS side of every
+// non-failing row is asserted equal to the model's answer, and the JS side of
+// every failing row is asserted to involve a frac-vs-frac comparison.
+function searchWalk(order, eq, x) {
+  // Returns { fault: boolean, hit: index | -1 } where `fault` is the model's
+  // failure and `hit` the JS answer when it is well defined.
+  for (const k of order) {
+    const v = order.xs[k]
+    if (isFrac(v) && isFrac(x)) return { fault: true, hit: -1 }
+    if (eq(v, x)) return { fault: false, hit: k }
+  }
+  return { fault: false, hit: -1 }
+}
+
+function walkOrder(xs, reverse) {
+  const idx = xs.map((_, k) => k)
+  if (reverse) idx.reverse()
+  idx.xs = xs
+  return idx
+}
+
 function encIncludes(xs, x) {
-  const op = `includes TsLean.Array.sameValueZeroNum ${listLit(xs)} (${lit(x)})`
-  return `#guard TsLean.Array.${op} = ${xs.some((v) => sameValueZero(v, x))}`
+  const op = `includesM TsLean.Array.sameValueZeroNumM ${listLit(xs)} (${lit(x)})`
+  const w = searchWalk(walkOrder(xs, false), sameValueZero, x)
+  if (w.fault) {
+    check(xs.some(isFrac) && isFrac(x), `includes fault row ${xs} ${x} needs frac operands`)
+    return `#guard (TsLean.Array.${op} : JsResult Unit Bool).run = ${failModel("nonIntegral")}`
+  }
+  check(xs.includes(x) === (w.hit >= 0), `includes row ${xs} ${x}: model ${w.hit >= 0}, node ${xs.includes(x)}`)
+  return `#guard (TsLean.Array.${op} : JsResult Unit Bool).run = ${okBool(w.hit >= 0)}`
 }
 
 function encIndexOf(xs, x) {
-  const op = `indexOf TsLean.Array.strictNum ${listLit(xs)} (${lit(x)})`
-  const js = xs.findIndex((v) => strictEq(v, x))
-  return `#guard TsLean.Array.${op} = .int (${js})`
+  const op = `indexOfM TsLean.Array.strictNumM ${listLit(xs)} (${lit(x)})`
+  const w = searchWalk(walkOrder(xs, false), strictEq, x)
+  if (w.fault) {
+    check(xs.some(isFrac) && isFrac(x), `indexOf fault row ${xs} ${x} needs frac operands`)
+    return `#guard (TsLean.Array.${op} : JsResult Unit JsNum).run = ${failModel("nonIntegral")}`
+  }
+  check(xs.indexOf(x) === w.hit, `indexOf row ${xs} ${x}: model ${w.hit}, node ${xs.indexOf(x)}`)
+  return `#guard (TsLean.Array.${op} : JsResult Unit JsNum).run = ${okNum(w.hit)}`
 }
 
 function encLastIndexOf(xs, x) {
-  const op = `lastIndexOf TsLean.Array.strictNum ${listLit(xs)} (${lit(x)})`
-  let js = -1
-  for (let k = xs.length - 1; k >= 0; k -= 1) {
-    if (strictEq(xs[k], x)) {
-      js = k
-      break
-    }
+  const op = `lastIndexOfM TsLean.Array.strictNumM ${listLit(xs)} (${lit(x)})`
+  const w = searchWalk(walkOrder(xs, true), strictEq, x)
+  if (w.fault) {
+    check(xs.some(isFrac) && isFrac(x), `lastIndexOf fault row ${xs} ${x} needs frac operands`)
+    return `#guard (TsLean.Array.${op} : JsResult Unit JsNum).run = ${failModel("nonIntegral")}`
   }
-  return `#guard TsLean.Array.${op} = .int (${js})`
+  check(xs.lastIndexOf(x) === w.hit, `lastIndexOf row ${xs} ${x}: model ${w.hit}, node ${xs.lastIndexOf(x)}`)
+  return `#guard (TsLean.Array.${op} : JsResult Unit JsNum).run = ${okNum(w.hit)}`
 }
 
 // --- callback operations (pure) ---
@@ -203,7 +239,7 @@ function encMapMString(xs) {
   return `#guard (TsLean.Array.${op} : JsResult Unit (List String)).run = some (.ok [${js.map((s) => `"${s}"`).join(", ")}])`
 }
 
-const eqOneM = `(fun x => pure (TsLean.Array.strictNum x (.int 1)))`
+const eqOneM = `(fun x => TsLean.Array.strictNumM x (.int 1))`
 const longStringM = `(fun x => JsNum.toJsString x >>= fun s => pure (1 < String.length s))`
 
 function encFilterMEqOne(xs) {
@@ -371,9 +407,17 @@ const SEARCH_ARRAYS = [
   [0],
   [3, 1, 3, 1],
   [NaN],
+  [],
+  [-0],
+  [Infinity, -Infinity],
+  [9007199254740991, -9007199254740991],
+  [1.5],
+  [1, 1.5, 1],
+  [1.5, 1, 2.5],
+  [NaN, 1.5, Infinity],
 ]
 
-const SEARCH_KEYS = [1, 2, NaN, 0, 7]
+const SEARCH_KEYS = [1, 2, NaN, 0, -0, 7, Infinity, -Infinity, 9007199254740991, -9007199254740991, 9007199254740990, 1.5, 2.5]
 
 const CALLBACK_ARRAYS = [
   [1, 2, 3],
@@ -481,15 +525,15 @@ function generate() {
   guards.push(sectionComment("map/filter/find*/some/every — pure callbacks, EL-COMP-014 §6"))
   for (const xs of CALLBACK_ARRAYS) {
     guards.push(encMap(xs, `fun _ => (.int 0)`, () => 0))
-    guards.push(encFilter(xs, `(fun x => TsLean.Array.sameValueZeroNum x (.int 1))`,
+    guards.push(encFilter(xs, `(fun x => decide (x = .int 1))`,
       (v) => sameValueZero(v, 1)))
-    guards.push(encFind(xs, `(fun x => TsLean.Array.strictNum x (.int 2))`,
+    guards.push(encFind(xs, `(fun x => decide (x = .int 2))`,
       (v) => strictEq(v, 2)))
-    guards.push(encFindIndex(xs, `(fun x => TsLean.Array.strictNum x (.int 2))`,
+    guards.push(encFindIndex(xs, `(fun x => decide (x = .int 2))`,
       (v) => strictEq(v, 2)))
-    guards.push(encFindLast(xs, `(fun x => TsLean.Array.strictNum x (.int 2))`,
+    guards.push(encFindLast(xs, `(fun x => decide (x = .int 2))`,
       (v) => strictEq(v, 2)))
-    guards.push(encFindLastIndex(xs, `(fun x => TsLean.Array.strictNum x (.int 2))`,
+    guards.push(encFindLastIndex(xs, `(fun x => decide (x = .int 2))`,
       (v) => strictEq(v, 2)))
     guards.push(encAny(xs, `(fun x => JsNum.isInteger x)`, Number.isInteger))
     guards.push(encEvery(xs, `(fun x => JsNum.isInteger x)`, Number.isInteger))

@@ -94,9 +94,12 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "lib:es/Array#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
   // `includes` (SameValueZero) and `indexOf` (strict equality) over NUMBER
-  // elements; the equality function is the row's first argument.
-  "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includes", monadic: false, receiver: "first" },
-  "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOf", monadic: false, receiver: "first" },
+  // elements; the equality function is the row's first argument. Both are
+  // FALLIBLE: two erased `frac` operands cannot be compared (`0.5` and `0.7`
+  // are both `frac`), so `sameValueZeroNumM`/`strictNumM` fail `nonIntegral`
+  // there exactly like `JsNum.strictEq` (T-P1-21).
+  "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
+  "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
   // `xs.flat()` (depth 1): pure.
   "lib:es/Array#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
   "lib:es/ReadonlyArray#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
@@ -118,8 +121,18 @@ export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
 /** The facade functions the rows name (and the equality functions
  * `includes`/`indexOf` pass): a test checks each one exists in `TsLean`. */
 export const LIB_CALL_FACADE_NAMES: readonly string[] = [
-  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNum", "TsLean.Array.strictNum"]),
+  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNumM", "TsLean.Array.strictNumM", "TsLean.JsSet.ofValuesM"]),
 ].sort()
+
+/** The row of a `libCall`: the table row, except that a `Set` of numbers is
+ * built by the fallible `ofValuesM` (two `frac` elements cannot be told apart,
+ * T-P1-21), while string and boolean sets keep the pure `ofValues`. */
+function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow | undefined {
+  if (expr.model === "lib:es/Set#constructor" && expr.type.k === "set" && setKey(expr.type.elem) === "TsLean.JsKey.num") {
+    return { fn: "TsLean.JsSet.ofValuesM", monadic: true, receiver: "first" }
+  }
+  return LIB_CALL_TABLE[expr.model]
+}
 
 /** The operations whose lowering is fallible (bind with `←`). */
 export function isMonadic(expr: TsirExpr): boolean {
@@ -130,7 +143,7 @@ export function isMonadic(expr: TsirExpr): boolean {
     case "extCall":
       return true
     case "libCall":
-      return LIB_CALL_TABLE[expr.model]?.monadic ?? true
+      return libRow(expr)?.monadic ?? true
     default:
       return false
   }
@@ -570,7 +583,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
-      const row = LIB_CALL_TABLE[expr.model]
+      const row = libRow(expr)
       const fn = row?.fn ?? expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -595,8 +608,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       }
       // includes/indexOf (eq) (xs) (x): SameValueZero vs strict equality (§7.2.11 vs §7.2.14).
       const leading = expr.model === "lib:es/Array#prototype.includes"
-        ? ["TsLean.Array.sameValueZeroNum"]
-        : expr.model === "lib:es/Array#prototype.indexOf" ? ["TsLean.Array.strictNum"] : []
+        ? ["TsLean.Array.sameValueZeroNumM"]
+        : expr.model === "lib:es/Array#prototype.indexOf" ? ["TsLean.Array.strictNumM"] : []
       const all = row?.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
