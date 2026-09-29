@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 60 |
-| `claimed` | 3 |
+| `todo` | 59 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -116,7 +116,7 @@ Sizes: S = 50, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `done` | omp-lean-p1-04 |
 | [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `done` | omp-lean-p1-04 |
 | [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `done` | omp-lean-p1-06 |
-| [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `todo` | — |
+| [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `claimed` | omp-translate-08 |
 | [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `done` | omp-lean-p1-04 |
 | [T-P2-09-F1](phases/P2-translator/tasks/T-P2-09-F1-facade-functions.md) | F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue | translate | M | ★ | T-P2-09 |  | `done` | omp-proc-m0-06 |
 | [T-P2-09-F2](phases/P2-translator/tasks/T-P2-09-F2-externals.md) | Corpus externals: declarations for the unmodelled library callees | translate | S | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |

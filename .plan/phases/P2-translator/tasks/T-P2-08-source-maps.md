@@ -3,9 +3,9 @@ id: T-P2-08
 title: "Source maps: Lean declaration ↔ TS span"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-08
+claimed_at: 2026-09-29T09:00:00Z
 size: S
 priority: normal
 depends_on: [T-P2-06]
@@ -18,6 +18,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
+ccr: CCR-EL-143
 ---
 
 # T-P2-08 — Source maps: Lean declaration ↔ TS span
