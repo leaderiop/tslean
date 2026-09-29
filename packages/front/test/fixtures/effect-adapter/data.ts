@@ -17,6 +17,11 @@ export type Verdict = Granted | Refused
 
 export class Pair extends Data.Class<{ readonly left: string; readonly right: number }> {}
 
+/** No type argument: the fields default to `{}`, the record is `_tag` alone. */
+export class Empty extends Data.TaggedError("Empty") {}
+
+export const emptyTag = (e: Empty): string => e._tag
+
 export class Missing extends Schema.TaggedError<Missing>()("Missing", { name: Schema.String }) {}
 
 /** A union flattening another union alias: `A | (B | C)` is `A | B | C`. */

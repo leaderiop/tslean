@@ -1055,7 +1055,9 @@ function lowerClass(
 
 /** A class-form Context.Service (EL-COMP-011 §5): the class is a port (no
  * value type), each `static readonly op = (…) => …` accessor is a function
- * `Class.op`; any other member refuses the class (TSL-E403). */
+ * `Class.op`. Any other member is its own refused declaration `Class.member`
+ * (TSL-E402 for a Layer — `static readonly layer = Layer.…` is the usual DI
+ * wiring — TSL-E403 otherwise); the port and its accessors stand. */
 function lowerServiceClass(
   ctx: LowerContext,
   statement: Node,
@@ -1066,13 +1068,17 @@ function lowerServiceClass(
   functions: TsirFunction[],
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
-  const stray = port.strayMembers[0]
-  if (stray !== undefined) {
-    const diagnostic = refuseStmt(ctx, "TSL-E403", stray, `the service class ${name} declares a member that is not a \`static readonly\` accessor function`)
-    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
-  }
   const exported = isExported(statement)
   const outcomes: DeclarationOutcome[] = [{ decl: typeId, status: "typeOnly", codes: [] }]
+  for (const member of port.strayMembers) {
+    const memberName = (member as unknown as { name?: { text?: string } }).name?.text ?? "<member>"
+    const memberType = typeAt(ctx, (member as unknown as { name?: Node }).name ?? member)
+    const layer = !("code" in memberType) && memberType.k === "lib" && memberType.model === LAYER_TYPE
+    const diagnostic = layer
+      ? refuseStmt(ctx, "TSL-E402", member, `${name}.${memberName} is a Layer (EL-COMP-011 §5)`)
+      : refuseStmt(ctx, "TSL-E403", member, `the service class ${name} member ${memberName} is not a \`static readonly\` accessor function`)
+    outcomes.push({ decl: `v:${rel}#${name}.${memberName}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+  }
   for (const [member, accessor] of [...port.accessors].sort(([a], [b]) => a.localeCompare(b))) {
     const decl = `v:${rel}#${name}.${member}`
     const lowered = lowerFunctionLike(ctx, accessor, `${name}.${member}`, rel, undefined, exported)

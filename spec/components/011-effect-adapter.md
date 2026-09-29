@@ -348,7 +348,10 @@ nothing Effect-originated becomes an opaque external or an approximation:
   outside `yield*`, a tag member other than `use`/`useSync`/a static
   accessor, a requirement that is not a port of the project, two ports with
   one key and different operation records, a service class used as a value
-  type or declaring members other than `static readonly` accessor functions;
+  type, and a service-class member other than a `static readonly` accessor
+  function (that member alone refuses — `TSL-E402` when it is a Layer, the
+  usual `static readonly layer = Layer.…` — and the port and its accessors
+  stand);
 - `TSL-E404` — `throw` or `try` inside an `Effect.gen` body (§2: a
   JavaScript exception there is a defect, and `finally` runs on generator
   finalization; v0 lowers neither);
@@ -378,6 +381,8 @@ The front-end lowers every admitted form to the following TSIR
 `packages/front/src/registry/effect.ts` (status `adapter`). Recognition is by
 declaration origin (a symbol declared in `effect/dist/<Module>.d.ts`) and the
 EXPORT name (`Effect.catch` is declared `catch_` and exported as `catch`).
+A data class written without a type argument (`Data.TaggedError("E")`) has
+the constructor's default fields `{}`: its record is `_tag` alone.
 
 **Types.**
 

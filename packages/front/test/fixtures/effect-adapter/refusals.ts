@@ -48,6 +48,8 @@ export interface Plain {
 export const notAPort = (): Effect.Effect<number, never, Plain> => Effect.succeed(1)
 export class StrayMember extends Context.Service<StrayMember, StoreShape>()("app/Stray") {
   static count = 1
+  static readonly layer: Layer.Layer<StrayMember> = Layer.succeed(StrayMember, { get: () => Effect.succeed(1) })
+  static readonly get = (key: string) => StrayMember.use((s) => s.get(key))
 }
 export interface OtherShape {
   readonly y: () => Effect.Effect<number>

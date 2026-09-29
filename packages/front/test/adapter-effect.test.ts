@@ -191,6 +191,13 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
     expect(calls).toMatchObject([{ callee: `v:${DIR}/services.ts#Store.get` }])
   })
 
+  it("refuses a service class's other members one by one and keeps the port and its accessors", async () => {
+    const x = await keptFixture()
+    expect(outcomeOf(x, "refusals.ts", "StrayMember")?.status).toBe("typeOnly")
+    expect(outcomeOf(x, "refusals.ts", "StrayMember.get")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcomeOf(x, "refusals.ts", "StrayMember.layer")).toMatchObject({ status: "refused", codes: ["TSL-E402"] })
+  })
+
   it("lowers `Tag.useSync(f)` to a map over the port read", async () => {
     const x = await keptFixture()
     const [map] = libCalls(functionOf(x, "services.ts", "clockLabel")?.body, "pkg:effect/Effect#map")
@@ -209,7 +216,9 @@ describe("T-P5-02 tagged data classes (EL-COMP-011 §6)", () => {
     expect(new Set(fields("Granted"))).toEqual(new Set(["_tag:\"Granted\"", "subject:str"]))
     expect(new Set(fields("Pair"))).toEqual(new Set(["left:str", "right:num"]))
     expect(new Set(fields("Missing"))).toEqual(new Set(["_tag:\"Missing\"", "name:str"]))
-    for (const name of ["NotFound", "Invalid", "Granted", "Refused", "Pair", "Missing", "AppError", "Verdict", "AnyFailure"]) {
+    // No type argument: the fields default to `{}`.
+    expect(fields("Empty")).toEqual(["_tag:\"Empty\""])
+    for (const name of ["NotFound", "Invalid", "Granted", "Refused", "Pair", "Missing", "Empty", "AppError", "Verdict", "AnyFailure"]) {
       expect(outcomeOf(x, "data.ts", name)?.status, name).toBe("typeOnly")
     }
   })
@@ -219,7 +228,7 @@ describe("T-P5-02 tagged data classes (EL-COMP-011 §6)", () => {
     const union = typesOf(x, "data.ts").find((d) => d.id === `t:${DIR}/data.ts#AnyFailure`)
     expect(union?.k).toBe("union")
     expect(union?.k === "union" ? union.variants.map((v) => v.tag).sort() : []).toEqual(["Invalid", "Missing", "NotFound"])
-    for (const name of ["errorKey", "isGranted", "pairLeft", "invalidCode"]) {
+    for (const name of ["errorKey", "isGranted", "pairLeft", "invalidCode", "emptyTag"]) {
       expect(outcomeOf(x, "data.ts", name), name).toMatchObject({ status: "extracted", codes: [] })
     }
   })
@@ -248,15 +257,16 @@ const REFUSED: readonly (readonly [file: string, name: string, code: string, lin
   ["refusals.ts", "tagKey", "TSL-E403", 43, "the member key of a service tag"],
   ["refusals.ts", "tagOf", "TSL-E403", 44, "Store.of is neither Tag.use/useSync nor a static accessor"],
   ["refusals.ts", "notAPort", "TSL-E403", 48, "the requirement Plain is not a Context.Service port"],
-  ["refusals.ts", "StrayMember", "TSL-E403", 50, "declares a member that is not a `static readonly` accessor"],
-  ["refusals.ts", "dupUser", "TSL-E403", 58, "two services share the key \"app/Dup\""],
-  ["refusals.ts", "serviceAsType", "TSL-E403", 65, "the service class Store is a port, not a value type"],
-  ["refusals.ts", "throwInGen", "TSL-E404", 70, "raises a defect, not a typed failure"],
-  ["refusals.ts", "tryInGen", "TSL-E404", 75, "`try` inside an Effect.gen body"],
-  ["refusals.ts", "catchTagNotAUnion", "TSL-E405", 88, "not a _tag union with a \"Solo\" variant"],
-  ["refusals.ts", "catchTagOtherSuccess", "TSL-E405", 90, "succeeds with another type"],
-  ["refusals.ts", "catchTagWiderError", "TSL-E405", 92, "fails with an error type that is not never or a sub-union"],
-  ["refusals.ts", "catchOtherSuccess", "TSL-E405", 94, "the handler of Effect.catch succeeds with another type"],
+  ["refusals.ts", "StrayMember.count", "TSL-E403", 50, "the service class StrayMember member count is not a `static readonly` accessor"],
+  ["refusals.ts", "StrayMember.layer", "TSL-E402", 51, "StrayMember.layer is a Layer"],
+  ["refusals.ts", "dupUser", "TSL-E403", 60, "two services share the key \"app/Dup\""],
+  ["refusals.ts", "serviceAsType", "TSL-E403", 67, "the service class Store is a port, not a value type"],
+  ["refusals.ts", "throwInGen", "TSL-E404", 72, "raises a defect, not a typed failure"],
+  ["refusals.ts", "tryInGen", "TSL-E404", 77, "`try` inside an Effect.gen body"],
+  ["refusals.ts", "catchTagNotAUnion", "TSL-E405", 90, "not a _tag union with a \"Solo\" variant"],
+  ["refusals.ts", "catchTagOtherSuccess", "TSL-E405", 92, "succeeds with another type"],
+  ["refusals.ts", "catchTagWiderError", "TSL-E405", 94, "fails with an error type that is not never or a sub-union"],
+  ["refusals.ts", "catchOtherSuccess", "TSL-E405", 96, "the handler of Effect.catch succeeds with another type"],
 ]
 
 describe("T-P5-02 every other Effect form is a located refusal (EL-COMP-011 §9)", () => {
@@ -278,6 +288,7 @@ describe("T-P5-02 the gate: an Effect computation is withheld with TSL-E400", ()
     const computations = [
       ["rows.ts", ["succeedRow", "failRow", "syncRow", "mapRow", "flatMapRow", "catchTagRow", "catchRow", "orElseRow", "resultRow", "optionRow", "genRow"]],
       ["services.ts", ["Store.get", "readClock", "readStore", "clockLabel", "storeViaUse", "both"]],
+      ["refusals.ts", ["StrayMember.get"]],
     ] as const
     for (const [file, names] of computations) {
       for (const name of names) expect(outcomeOf(x, file, name), name).toMatchObject({ status: "refused", codes: ["TSL-E400"] })

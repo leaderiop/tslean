@@ -173,7 +173,8 @@ export interface ServicePort {
    * accessors (member name → arrow function node). */
   readonly className?: string | undefined
   readonly accessors: ReadonlyMap<string, Node>
-  /** Class-form members that are not accessors (refused, TSL-E403). */
+  /** Class-form members that are not accessors: each refuses on its own
+   * (TSL-E402 when it is a Layer, TSL-E403 otherwise); the port stands. */
   readonly strayMembers: readonly Node[]
 }
 
@@ -361,8 +362,9 @@ function computeDataClass(checker: Checker, declaration: Node): DataClass | unde
   const heritage = heritageExpression(declaration)
   if (heritage === undefined) return undefined
   const hasMembers = ((n(declaration)["members"] as readonly Node[] | undefined) ?? []).length > 0
+  // No type argument: the constructors' fields parameter defaults to `{}`.
   const propsOf = (typeNode: Node | undefined): string[] | undefined => {
-    if (typeNode === undefined) return undefined
+    if (typeNode === undefined) return []
     const type = checker.getTypeAtLocation([typeNode])[0]
     return type === undefined ? undefined : checker.getPropertiesOfType(type).map((p) => p.name)
   }
@@ -391,11 +393,11 @@ function computeDataClass(checker: Checker, declaration: Node): DataClass | unde
     if (name?.module !== "data" || (name.name !== "TaggedError" && name.name !== "TaggedClass")) return undefined
     const tag = stringLiteral(args[0])
     const props = propsOf(heritage.typeArguments[0])
-    if (tag === undefined || props === undefined || heritage.typeArguments.length !== 1) return undefined
+    if (tag === undefined || props === undefined || heritage.typeArguments.length > 1) return undefined
     return { kind: name.name === "TaggedError" ? "Data.TaggedError" : "Data.TaggedClass", tag, fields: new Set(["_tag", ...props]), hasMembers }
   }
   const name = effectNameAt(checker, expression)
-  if (name?.module !== "data" || name.name !== "Class" || heritage.typeArguments.length !== 1) return undefined
+  if (name?.module !== "data" || name.name !== "Class" || heritage.typeArguments.length > 1) return undefined
   const props = propsOf(heritage.typeArguments[0])
   return props === undefined ? undefined : { kind: "Data.Class", tag: undefined, fields: new Set(props), hasMembers }
 }
