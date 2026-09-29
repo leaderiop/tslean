@@ -3,7 +3,7 @@ id: T-P0-32
 title: "permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: omp-front-32
 claimed_at: 2026-09-29T21:56:07Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-32 — permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-30
 
 ## Goal
@@ -53,9 +53,9 @@ Decide, then do, what happens to `apps/permission-provenance.ts#visit` and `#per
 
 ## Acceptance criteria
 
-- [ ] the owner's decision is recorded under H-11 in `.plan/DECISIONS-NEEDED.md` (Resolved, date, option)
-- [ ] A/B: `apps/permission-provenance.ts#visit` and `#permissionProvenance` are absent from `refused` in `fixtures/golden/tsir/manifest.json`, `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0, `pnpm check` exits 0
-- [ ] C: the task is `dropped` with the reason in the handoff log
+- [x] the owner's decision is recorded under H-11 in `.plan/DECISIONS-NEEDED.md` (Resolved, date, option)
+- [x] A/B: `apps/permission-provenance.ts#visit` and `#permissionProvenance` are absent from `refused` in `fixtures/golden/tsir/manifest.json`, `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0, `pnpm check` exits 0
+- [x] C: n/a (option A chosen) with the reason in the handoff log
 
 ## Pitfalls
 
@@ -75,3 +75,22 @@ Decide, then do, what happens to `apps/permission-provenance.ts#visit` and `#per
 
 ### 2026-09-30 · omp-orchestrator · H-11 resolved
 - The human owner chose **option A** (change the fixture to compare by `name`). Recorded in `.plan/DECISIONS-NEEDED.md` (resolution log). Status needs-human → todo. Implement A per Deliverables; keep R-Identity/TSL-E303 untouched; add the provenance row; then T-P2-27 ports the 14 PermissionProvenance theorems.
+
+### 2026-09-30T00:40Z · omp-front-32 · in-progress → review
+- Did (option A, minimal): `fixtures/apps/permission-provenance.ts#visit` guard `seen.some((r) => r === role)` → `seen.some((r) => r.name === role.name)` (one code line; `seen` stays `ReadonlyArray<Role>`, every type, the fold and `permissionProvenance` identical). The module doc comment, which claimed the guard compares references, is rewritten to state the deviation. R-Identity / TSL-E303 (`checkIdentityEquality`) untouched.
+- Status changes (whole manifest, `before`=main `14d9b1c`): exactly two. `v:apps/permission-provenance.ts#visit` TSL-E303 → extracted; `#permissionProvenance` TSL-E217 → extracted. `refused` 77 → 75, `errorDiagnostics` 77 → 75, modules 47, typeSpans 112. Source-map totals: functions 94 → 96, constants 6, types 146 (68 spanned), front refusals 77 → 75, translator 0 (`packages/translate/test/sourcemap.test.ts` updated). Emitted with no external; oracle entries generated (`lean/TsLeanCorpus/Apps/PermissionProvenance/Oracle.lean`, root import in `Oracle.lean`).
+- qadi claim verified in source (`../qadi/packages/core/src/Role.ts`, qadi `dd4d247`): `resolveRoleGraph` fails with `DuplicateRoleDefinition` on a repeated definition name AND memoizes one `Role` object per name (`resolved`), so in its graphs name ⇔ object; also checked by running it under Node (duplicate → Failure `DuplicateRoleDefinition`; a resolved diamond shares the grandparent object). qadi's own `flattenPermissions` doc calls name keying a bug for by-value `role()` graphs — stated in the provenance row.
+- Touches extended (PROTOCOL §6.3, overlap checked against every claimed/in-progress/review task and every `tsl/*` branch: none): `proof/Proof/PermissionProvenance.lean` and `tests/differential/permission-provenance.differential.test.ts`. Reason: `pnpm check` runs the LEGACY `src/cli.ts check` on this fixture and the legacy differential test; after the change the legacy extractor emits `seen.any (fun r => decide (r.name = role.name))` and no `roleEq`/`BEq Role`, so the legacy proof no longer compiled (UNPROVEN, gate block) and the differential test's last case (two distinct same-named roles agree) became false. Legacy proof: 12 theorems PROVEN (3 `roleEq` lemmas removed as obsolete, `visit_seen_guard` restated on the name guard, `seen_any_false_of_names_ne` added), `node --experimental-strip-types src/cli.ts check fixtures/apps/permission-provenance.ts --proof proof/Proof/PermissionProvenance.lean` → gate pass. Differential test: the adversarial case now pins the DIVERGENCE (qadi 2 grants, fixture 1), plus `resolveRoleGraph` refuses duplicates, plus a seeded (3203) sweep of 400 `resolveRoleGraph` catalogues comparing fixture vs real qadi on every resolved role → 10/10 pass.
+- `fixtures/README.md`: on main the file was 9 lines — T-P2-09 (`ec81d32`) had overwritten its body (rules, layout, type-validity ratchet, the whole provenance table, change history 1.17–1.21; the last cell ends mid-sentence). Restored from `ec81d32^`, kept 1.22, added 1.23 and the `apps/permission-provenance.ts` provenance row (deviation, agreement domain, witnesses).
+- Faithfulness: `packages/translate/test/permission-provenance.test.ts` (new, 4 tests): Node runs of the fixture vs the reference-comparison version (agree on diamond/chain/repeated parent; differ on twins), and real-Lean `#guard`s of the COMMITTED `TsLeanCorpus.Apps.PermissionProvenance` against Lean literals rendered from those Node results (diamond, chain, repeated, twins, `visit` seen order, a same-named role in `seen`), plus a control (the reference answer for twins fails in Lean; checked by hand that it fails on the value: `did not evaluate to true`).
+
+| input | Node (fixture) | Lean (emitted) |
+|---|---|---|
+| diamond child→{pa,pb}→grand(doc:read) | [doc:read by grand via child,pa,grand] | same (#guard) |
+| chain child(view:read)→parent(approve:write)→grand(audit:read) | 3 grants child, parent, grand in order | same (#guard) |
+| dup→[leaf, leaf] | [doc:read by leaf via dup,leaf] | same (#guard) |
+| twins child→[grand(doc:read), grand'(doc:write)] | [doc:read] only (qadi: both) | [doc:read] only (#guard) |
+
+- Acceptance: manifest `refused` has neither declaration (diff above); `node scripts/gen-tsir-goldens.mjs --check` ×2 → 48 byte-identical; `node scripts/gen-corpus-lean.mjs --check` ×2 → 129 byte-identical; 47/47 `lake build TsLeanCorpus.Apps.<M>`; `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → ok (230 jobs); `check-lean-axioms` TsLean 1285 decls / TsLeanCorpus 82 files 2398 decls / TsLeanCorpus.Oracle 495 decls / TsLeanProofs 841 decls → clean; `TSL_ORACLE_REPORT=… pnpm vitest run packages/translate/test/oracle.test.ts` → 10 passed, seed 1592606752, `permissionProvenance agree=14`, 0 disagree (`visit` is not exported, so it has no DRT row; its #guards are above); `pnpm tsc -p packages/tsconfig.json` → 0; `node scripts/check-plan.mjs` → 0 (overlap warnings on generated goldens/corpus only); `pnpm check` → exit 0 (run 2, 3m03s, 3740 + 6 tests; run 1 failed only on the package typecheck of the new test's `process.env`, fixed in `40b3e31`).
+- Rebase note: T-P0-54, T-P2-32, T-PS-12 also regenerate goldens/corpus; on a rebase regenerate (`node scripts/gen-tsir-goldens.mjs && node scripts/gen-corpus-lean.mjs`), never hand-merge; re-derive the sourcemap totals.
+- Open: `scripts/pilot-evidence-pack.mjs` (legacy, INV-PILOT-035 narrative) still describes the reference/structural argument; legacy lane, not a gate, deleted in P7 — left untouched. Next: T-P2-27 (stacked on this branch).
