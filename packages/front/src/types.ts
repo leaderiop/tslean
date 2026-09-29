@@ -141,6 +141,10 @@ const TYPE_CODES = {
   },
   "TSL-E119": { title: "Reserved.", hint: "Do not emit." },
   "TSL-E120": { title: "Reserved.", hint: "Do not emit." },
+  "TSL-E123": {
+    title: "A type that admits both null and undefined is outside the verified subset",
+    hint: "Use `T | undefined` or `T | null`: the model has one absent value per type, and null and undefined are different values (`null === undefined` is false).",
+  },
 } as const
 
 export type TypeDiagnosticCode = keyof typeof TYPE_CODES
@@ -178,6 +182,9 @@ const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic =>
 
 const hasFlag = (type: CheckerType, flag: number): boolean => (type.flags & flag) !== 0
 
+/** The members of a union type, or the type itself. */
+const unionParts = (type: CheckerType): readonly CheckerType[] => (type.isUnionType() ? type.getTypes() : [type])
+
 function typeParameterName(type: CheckerType): string | undefined {
   const symbol = (type as unknown as { getSymbol?: () => { name?: string } | undefined }).getSymbol?.()
   return symbol?.name
@@ -211,6 +218,12 @@ function mapPropertyField(
   depth: number,
 ): TsirType | Diagnostic {
   const optional = (prop.flags & SymbolFlags.Optional) !== 0
+  // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
+  // different (`o.x === undefined` is false for `null`), but the field flag
+  // plus the option's single `none` cannot tell them apart (TSL-E123).
+  if (optional && unionParts(propType).some((part) => hasFlag(part, TypeFlags.Null))) {
+    return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
+  }
   const declared = optional ? (ctx.checker.getNonNullableType(propType) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
@@ -727,6 +740,18 @@ function mapUnion(
       : none === "null"
         ? { k: "null" }
         : typeDiagnostic(ctx, "TSL-E103", at, "union of only null and undefined")
+  }
+  if (none === "both") {
+    // The option carries ONE absent value (spec 009: `T | undefined` and
+    // `T | null` map to `option`; `none` says which). A type holding both
+    // would identify them, and `null === undefined` is false (ECMA-262
+    // §7.2.14), so `a === undefined` / `a === b` would answer wrongly: refuse.
+    return typeDiagnostic(
+      ctx,
+      "TSL-E123",
+      at,
+      `${parts.map((p) => ctx.checker.typeToString(p)).join(" | ")}`,
+    )
   }
   if (none !== undefined && rest.length === 1) {
     const some = mapType(ctx, rest[0]!, at, depth + 1)

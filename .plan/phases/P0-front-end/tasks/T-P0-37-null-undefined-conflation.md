@@ -3,7 +3,7 @@ id: T-P0-37
 title: "`T | null | undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-37
 claimed_at: 2026-09-29T13:36:46Z
 size: M
@@ -15,7 +15,15 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/**"
   - "packages/translate/test/**"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/gen.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/types.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]

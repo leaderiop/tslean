@@ -66,6 +66,9 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
     case "tuple":
       return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => leanType(e, ctx)).join(" × ")})`
     case "option":
+      // One `none` stands for one absent value; `null === undefined` is false,
+      // so a type holding both has no `Option` carrier (front-end: TSL-E123).
+      if (type.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
       return `(Option ${leanType(type.some, ctx)})`
     case "map":
       return `(TsLean.JsMap ${leanType(type.value, ctx)})`

@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.4 · **Date:** 2026-09-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.5 · **Date:** 2026-09-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37) |
 
 ## What maps
 
@@ -20,7 +20,8 @@ EVERY member carries a unique string-literal discriminant (`_tag`, `kind` or
 | `Schema.Struct` consts (`const R = Schema.Struct({ … })`, `type R2 = typeof R.Type`) | map to a single record ref |
 | string-literal unions | map to an enum decl (member-derived name, T-P0-05) |
 | `true \| false` | maps to `bool` |
-| `T \| undefined` / `T \| null` | maps to `option` |
+| `T \| undefined` / `T \| null` | maps to `option` (one absent value; `none` says which) |
+| `T \| null \| undefined` | refused, `TSL-E123`: `null === undefined` is false, so one option cannot carry both (T-P0-37, CCR-EL-148) |
 
 ## Revision 1.1 — identifier members and schema wiring (T-P1-16, CCR-EL-136)
 

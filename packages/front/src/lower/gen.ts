@@ -1,7 +1,7 @@
 import type { Diagnostic, LocalId, LibModelId, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { Node } from "../tsapi.ts"
 import { mapType, type CheckerType } from "../types.ts"
-import { refuseExpr, type LowerContext } from "./context.ts"
+import { refuseDefaultParameter, refuseExpr, type LowerContext } from "./context.ts"
 import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
 import type { Lowered } from "./expr.ts"
 import { lowerExpr } from "./expr.ts"
@@ -16,12 +16,17 @@ export function lowerGeneratorFunction(
   lib: LibModelId,
 ): Lowered {
   const view = generator as unknown as {
-    parameters?: readonly { name: Node; type?: Node }[]
+    parameters?: readonly { name: Node; type?: Node; initializer?: Node }[]
     body?: Node
   }
   const body = view.body
   if (body === undefined) {
     return refuseExpr(ctx, "TSL-E251", generator, "generator function without a body")
+  }
+
+  const defaulted = (view.parameters ?? []).find((parameter) => parameter.initializer !== undefined)
+  if (defaulted !== undefined) {
+    return refuseDefaultParameter(ctx, defaulted.name, (defaulted.name as unknown as { text?: string }).text ?? "")
   }
 
   // Parameter scope: the generator's parameters bind before the body maps.

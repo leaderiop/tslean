@@ -20,7 +20,7 @@ import { lateCapturedWrite, scanCaptureMutations, type BindingRef } from "../own
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
-import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
+import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -1099,7 +1099,7 @@ function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
  * different matter (ownership, T-P3-08) and are not touched here. */
 function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
-    parameters: readonly { name: Node; type?: Node }[]
+    parameters: readonly { name: Node; type?: Node; initializer?: Node }[]
     body: Node
     asteriskToken?: unknown
   }
@@ -1107,6 +1107,8 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (view.asteriskToken !== undefined) {
     return refuseExpr(ctx, "TSL-E251", node, "generator function outside a registered block owner")
   }
+  const defaulted = view.parameters.find((parameter) => parameter.initializer !== undefined)
+  if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, propertyNameText(defaulted.name))
   const blockBody = view.body.kind === SyntaxKind.Block
   const outerScope = new Map(ctx.scope)
   const params: { id: LocalId; name: string; type: TsirType }[] = []

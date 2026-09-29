@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-29): CCR-EL-148 — T-P0-37: the `UnionType` row states that a union holding both `null` and `undefined` with a non-nullish member is refused (`TSL-E123`); `null` and `undefined` are different values and the option carries one. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30: `ArrowFunction`/`FunctionExpression` lower with an expression body or a block body; a block-bodied lambda lowers through the statement lowering in its own scope and refuses a write through a capture (`TSL-E302`) or through its own parameter (`TSL-E230`). |
 > | Change History | 1.0 (2026-09-27): CCR-EL-124 — T-P0-21 establishes the construct coverage table: every TypeScript statement, expression and type construct the lowering can meet, with its v0 status (modelled to a TSIR node, refused with a TSL-E code, or not applicable). The table replaces the idiom-level subset rules with one row per construct (09 G-C); the coverage test pins every listed SyntaxKind to the runtime enumeration and every lowering-dispatched kind to a row. |
 
@@ -111,7 +112,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115 |
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
-| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; discriminated unions; otherwise TSL-E103 |
+| `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → TSL-E123; discriminated unions; otherwise TSL-E103 |
 | `IntersectionType` | modelled or refused | object merges → record; non-object members refuse TSL-E108 |
 | `ConditionalType` | refused (TSL-E105) | TSL-E105 — unresolved conditional types |
 | `InferType` | refused (TSL-E105) | TSL-E105 — infer types |

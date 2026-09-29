@@ -182,6 +182,15 @@ export function refuseExpr(
   return diagnostic
 }
 
+/** A parameter with a default value (`(a: T = d)`) is refused, never lowered
+ * with the initializer dropped: `f(undefined)` and `f()` select the default in
+ * JavaScript, the Lean parameter would take the caller's `undefined` (an
+ * option's `none`, or `null` for a `T | null` parameter) as the value (TSL-E230,
+ * T-P0-37). */
+export function refuseDefaultParameter(ctx: LowerContext, node: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", node, `parameter \`${name}\` has a default value: the initializer is not modelled, so an omitted or \`undefined\` argument would not select it`)
+}
+
 /** A type-mapper diagnostic embedded where a `TsirType` belongs. `typeAt`
  * casts `mapType`'s diagnostic result to a type, so an unmappable type
  * (`never[]`, an untagged union) can ride into the IR unnoticed. Anything

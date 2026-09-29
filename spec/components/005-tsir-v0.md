@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-09-29): CCR-EL-148 — T-P0-37: `option.none` may still say `both` on the wire, but the front-end never produces it (a type holding both `null` and `undefined` is refused, `TSL-E123`) and the translator refuses to emit it: the Lean `Option` has one `none`, and `null === undefined` is false. |
 > | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. |
 > | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. |
@@ -114,7 +115,7 @@ fields (it is the source object literal); a consumer builds the union value from
 | `ref` | `decl: TypeId` | Named type. <!-- k:ref --> |
 | `array` | `elem`, `readonly` | Homogeneous array. <!-- k:array --> |
 | `tuple` | `elems`, `readonly` | Fixed tuple. <!-- k:tuple --> |
-| `option` | `some`, `none` | `T` plus undefined, null, or both. <!-- k:option --> |
+| `option` | `some`, `none` | `T` plus undefined or null (`none` says which). `both` is schema-valid but never produced by the front-end (TSL-E123) and refused by the translator. <!-- k:option --> |
 | `map` | `key`, `value` | Map whose key is primitive under ADR-EL-012. <!-- k:map --> |
 | `set` | `elem` | Set. <!-- k:set --> |
 | `fn` | `params`, `result`, `throws` | Callable type with explicit thrown type. <!-- k:fn --> |

@@ -391,21 +391,65 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings, doc: combined }
     }
     case "eq": {
-      // Comparing a (possibly narrowed-typed) local with `undefined`: test the
-      // Lean option itself instead of unwrapping it first.
+      // `null` and `undefined` are different values (ECMA-262 §7.2.14), and an
+      // `option`'s `none` stands for exactly one of them (`none: "undef" |
+      // "null"`; the front-end refuses a type that holds both, TSL-E123). A
+      // comparison with a nil constant is therefore `isNone` only when the
+      // constant is the option's own absent value; against the other one it is
+      // statically false (`null === undefined`).
+      const nilOf = (side: TsirExpr): NilKind | undefined => nilConstKind(side)
+      const lNil = nilOf(expr.l)
+      const rNil = nilOf(expr.r)
+      // Comparing a (possibly narrowed-typed) local with a nil constant: test
+      // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
-        side.k === "var" && leanIsOption(side, ctx) && (isUndefinedConst(expr.l) || isUndefinedConst(expr.r))
+        side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
           ? pure(raw(leanName(localName(String(side.ref)))))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
       const bindings = [...l.bindings, ...r.bindings]
-      // `x === undefined` on an option is `isNone` (no BEq on the payload needed).
-      const nilOnRight = isUndefinedConst(expr.r)
-      const other = nilOnRight ? l : r
-      const otherExpr = nilOnRight ? expr.l : expr.r
-      if ((nilOnRight || isUndefinedConst(expr.l)) && leanIsOption(otherExpr, ctx)) {
-        const test = `(${arg(other.doc)}).isNone`
+      const truth = (same: boolean): Emission => ({ bindings, doc: ident(same !== expr.negate ? "true" : "false") })
+      if (lNil !== undefined || rNil !== undefined) {
+        if (lNil !== undefined && rNil !== undefined) return truth(lNil === rNil)
+        const nil = (rNil ?? lNil) as NilKind
+        const other = rNil !== undefined ? l : r
+        const otherExpr = rNil !== undefined ? expr.l : expr.r
+        const none = optionNone(otherExpr, ctx)
+        if (none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
+        if (none !== undefined) {
+          if (none !== nil) return truth(false)
+          const test = `(${arg(other.doc)}).isNone`
+          return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
+        }
+        // Not an option: a value that is itself `undefined`/`null`, or a value
+        // of a type that can never be nullish, decides statically.
+        if (otherExpr.type.k === "undef" || otherExpr.type.k === "null" || otherExpr.type.k === "void") {
+          return truth((otherExpr.type.k === "null" ? "null" : "undef") === nil)
+        }
+        if (neverNullish(otherExpr.type, ctx)) return truth(false)
+      }
+      // Two options whose absent values differ (`number | null` against
+      // `number | undefined`): absent is never equal to absent, so only two
+      // present payloads can compare equal.
+      if (expr.l.type.k === "option" && expr.r.type.k === "option" && expr.l.type.none !== expr.r.type.none) {
+        if (expr.l.type.none === "both" || expr.r.type.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
+        const x = ctx.fresh("eqx")
+        const y = ctx.fresh("eqy")
+        if (optionalNumberComparison(expr.l.type, expr.r.type)) {
+          const bound = bindMonadic("eq", "", ctx)
+          const value = expr.negate ? raw(`(!${bound.name})`) : ident(bound.name)
+          return {
+            bindings: [
+              ...bindings,
+              `${bound.binding}match ${arg(l.doc)}, ${arg(r.doc)} with`,
+              `  | some ${x}, some ${y} => TsLean.JsNum.strictEq ${x} ${y}`,
+              "  | _, _ => pure false",
+            ],
+            doc: value,
+          }
+        }
+        const test = `(match ${arg(l.doc)}, ${arg(r.doc)} with | some ${x}, some ${y} => ${x} == ${y} | _, _ => false)`
         return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
       }
       // Strict equality with a NUMBER payload on an `option` side. Lean `==` on
@@ -668,6 +712,20 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
       }
       const a = emitExpr(expr.arg, ctx)
+      // `typeof x === "…"` on a statically-typed operand is decided by the type
+      // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
+      // for `undef`, `object` for `null`) when `none`, its payload's tag when
+      // `some`. `null` and `undefined` therefore answer differently.
+      if (expr.op === "typeof" && typeof expr.value === "string") {
+        const decided = typeofDecision(expr.arg.type, expr.value, ctx)
+        if (decided !== undefined) {
+          if (decided === "none" || decided === "some") {
+            const test = `(${arg(a.doc)}).isNone`
+            return { bindings: a.bindings, doc: raw(decided === "none" ? test : `(!${test})`) }
+          }
+          return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
+        }
+      }
       const test = expr.op === "isUndef" || expr.op === "isNull"
         ? app(ident(expr.op === "isUndef" ? "TsLean.Value.isUndef" : "TsLean.Value.isNull"), paren(a.doc))
         : expr.op === "isArray"
@@ -841,8 +899,76 @@ function optionalNumberComparison(l: TsirType, r: TsirType): boolean {
   return numeric(l) && numeric(r) && (l.k === "option" || r.k === "option")
 }
 
-function isUndefinedConst(expr: TsirExpr): boolean {
-  return expr.k === "libConst" && expr.model === "lib:es/undefined#value"
+type NilKind = "undef" | "null"
+
+/** The nil constant an expression is, if it is one: `undefined` or `null`. */
+function nilConstKind(expr: TsirExpr): NilKind | undefined {
+  if (expr.k === "libConst" && expr.model === "lib:es/undefined#value") return "undef"
+  if (expr.k === "lit" && expr.value === null) return "null"
+  return undefined
+}
+
+/** The absent value of the Lean `Option` an expression has (its own option
+ * type, or the declared option type of a local read at a narrowed type);
+ * `undefined` when it is not an option. */
+function optionNone(expr: TsirExpr, ctx: EmitContext): "undef" | "null" | "both" | undefined {
+  if (expr.type.k === "option") return expr.type.none
+  if (expr.k !== "var") return undefined
+  const declared = ctx.locals?.get(localName(String(expr.ref)))
+  return declared !== undefined && declared.k === "option" ? declared.none : undefined
+}
+
+/** The `typeof` tag a value of `type` always has, when the type fixes it. */
+function typeofTag(type: TsirType, ctx: EmitContext): string | undefined {
+  switch (type.k) {
+    case "num": return "number"
+    case "str": return "string"
+    case "bool": return "boolean"
+    case "bigint": return "bigint"
+    case "undef": case "void": return "undefined"
+    case "null": return "object"
+    case "lit": return typeof type.value
+    case "array": case "tuple": case "map": case "set": return "object"
+    case "fn": return "function"
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      return decl === undefined ? undefined : decl.k === "enum" ? "string" : decl.k === "record" || decl.k === "union" ? "object" : undefined
+    }
+    default: return undefined
+  }
+}
+
+/** `typeof x === wanted` decided by the static type of `x`: a boolean when the
+ * answer is constant, `"none"`/`"some"` when it is exactly "x is absent"/"x is
+ * present", `undefined` when the type does not fix the tags. */
+function typeofDecision(type: TsirType, wanted: string, ctx: EmitContext): boolean | "none" | "some" | undefined {
+  if (type.k !== "option") {
+    const tag = typeofTag(type, ctx)
+    return tag === undefined ? undefined : tag === wanted
+  }
+  if (type.none === "both") return undefined
+  const noneTag = type.none === "undef" ? "undefined" : "object"
+  const someTag = typeofTag(type.some, ctx)
+  if (someTag === undefined) return undefined
+  const noneHit = noneTag === wanted
+  const someHit = someTag === wanted
+  return noneHit && someHit ? true : !noneHit && !someHit ? false : noneHit ? "none" : "some"
+}
+
+/** Values of these types are never `undefined` or `null`, so a strict
+ * comparison with either is statically false. */
+function neverNullish(type: TsirType, ctx: EmitContext): boolean {
+  switch (type.k) {
+    case "num": case "bigint": case "str": case "bool": case "lit":
+    case "array": case "tuple": case "map": case "set":
+      return true
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      return decl !== undefined && (decl.k === "record" || decl.k === "enum" || decl.k === "union")
+    }
+    default:
+      return false
+  }
 }
 
 /** The elements of a `JsSet` as a `List` of the element type: `JsSet.values`

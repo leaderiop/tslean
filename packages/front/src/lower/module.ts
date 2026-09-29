@@ -26,7 +26,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
+import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -636,7 +636,7 @@ function lowerFunctionLikeBound(
   exported: boolean,
 ): LoweredFunction | Diagnostic {
   const view = node as unknown as {
-    parameters: readonly { name: Node }[]
+    parameters: readonly { name: Node; initializer?: Node }[]
     body?: Node
     type?: Node
   }
@@ -651,6 +651,7 @@ function lowerFunctionLikeBound(
     if (parameterName === undefined) {
       return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
     }
+    if (parameter.initializer !== undefined) return refuseDefaultParameter(ctx, parameter.name, parameterName)
     const id = declareLocal(ctx, parameterName)
     const mapped = typeAt(ctx, parameter.name)
     if ("code" in mapped) return mapped

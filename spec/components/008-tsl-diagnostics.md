@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.12 |
+> | Revision | 1.13 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.13 (2026-09-29): CCR-EL-148 — T-P0-37 registers `TSL-E123` (a type that admits both `null` and `undefined` alongside a non-nullish member, including an optional field `x?: T \| null`): the model has one absent value per type and `null === undefined` is false, so `T \| null \| undefined` is refused instead of mapped to a conflating option. `T \| undefined` and `T \| null` keep mapping to `option`. The same task refuses a parameter with a default value under `TSL-E230` (the initializer was dropped, so an omitted or `undefined` argument would not select it: for `T \| null` the model read that `undefined` as the carried `null`). |
 > | Change History | 1.12 (2026-09-29): CCR-EL-147 — T-P0-34: `TSL-E302` now also fires for the READ half of R-Capture: a lambda that reads a captured local the enclosing function assigns after the lambda is created (or in a loop that also creates it). A callback consumed in place by an `Array` method is exempt. See EL-COMP-007 §9. |
 > | Change History | 1.11 (2026-09-29): CCR-EL-146 — T-P0-30: the lowering itself now produces two rows of the ownership block: `TSL-E302` for a block-bodied lambda that assigns a captured local (`n = …`, `n += …`, `n++`) or writes through a captured object, and `TSL-E303` for `===`/`!==` on a non-primitive-typed operand (`isPrimitiveIdentityType`: numbers, strings, booleans, literals, string enums, aliases of primitives and options of them; a comparison with `undefined`/`null` is a nullness test). A lambda that assigns its own parameter, or a field of it, is `TSL-E230`. `TSL-E214` no longer covers block-bodied lambdas. A `throw` and a `try` inside a block-bodied lambda count for the enclosing function (`TSL-E239` when its thrown union includes the unknown). |
 > | Change History | 1.10 (2026-09-29): CCR-EL-145 — T-P0-29 registers `TSL-E217` (a function or constant that uses a declaration which is not in the program, because that declaration was refused: the user is refused with the dependency's code named, transitively across the call graph and across modules, never emitted against a dangling `v:` reference) and sharpens two type-block rows: `TSL-E109` now means recursion that CLOSES A CYCLE through a Map/Set value or a function type (a Map holding a recursive type that is not itself on the cycle is no longer refused; recursion through arrays, options and tuples is supported), and `TSL-E118` is also the refusal of a generic or anonymous recursive type at its first re-entry (it has no non-generic declaration to refer to), instead of at the depth bound. A union whose member field cannot map is refused with THAT field's code and a message naming the union, member and field (it used to be reported as `TSL-E103`, `no common string-literal tag property`, although the union is discriminated). |
@@ -128,7 +129,7 @@ Registered by T-P0-06 (CCR-EL-119; `TSL-E216` by T-P0-25, CCR-EL-142; `TSL-E217`
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E230` | stmt | This statement form is outside the verified subset. | destructuring `const` binding | Restructure with the supported statement forms (let/const, if, switch, loops, try). |
+| `TSL-E230` | stmt | This statement form is outside the verified subset. | destructuring `const` binding; a parameter with a default value (`(a: T = d)`, T-P0-37) | Restructure with the supported statement forms (let/const, if, switch, loops, try); take an optional argument as `T \| undefined` and apply the default in the body. |
 | `TSL-E231` | stmt | `var` hoists across blocks. | `var legacy = 1` | Use `let`, or `const` when never reassigned. |
 | `TSL-E232` | stmt | Function declaration inside a block. | `function inner() {…}` in a block | Declare at module level (P0-08) or bind an arrow to a const. |
 | `TSL-E233` | stmt | for…in is outside the verified subset. | `for (const k in o)` | Collect the keys you store explicitly and iterate them with for…of. |
@@ -152,6 +153,14 @@ Registered by T-P0-07 (CCR-EL-120). Producers emit these from
 Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 `packages/front/src/lower/module.ts`; each row has a negative test in
 `packages/front/test/lower-module.test.ts`.
+
+## Nullish union block (`TSL-E123`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E123` | types | A type admits both `null` and `undefined` alongside a non-nullish member. | `number \| null \| undefined`; `x?: number \| null` | Use `T \| undefined` or `T \| null`: the model has one absent value per type, and `null` and `undefined` are different values (`null === undefined` is false). |
+
+Registered by T-P0-37 (CCR-EL-148). Emitted by `packages/front/src/types.ts` (`mapUnion`, `mapPropertyField`); each shape (parameter, return, local, field, optional field, array/map element, alias, optional chain) has a negative test in `packages/front/test/null-undef.test.ts`. `null | undefined` alone stays `TSL-E103`.
 
 ## Generator block (`TSL-E251`–`TSL-E252`)
 
