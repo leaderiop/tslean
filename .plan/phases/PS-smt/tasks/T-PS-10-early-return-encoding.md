@@ -5,7 +5,7 @@ phase: PS
 lane: smt
 status: review
 owner: omp-smt
-claimed_at: 2026-09-29T12:00:00Z
+claimed_at: 2026-09-29T19:05:00Z
 size: M
 priority: critical-path
 depends_on: [T-PS-03]
@@ -107,7 +107,7 @@ Root cause: `lowerStatement` `case "return"` (`packages/smt/src/encode.ts`, the 
 ### 2026-09-29 · Claude (owner session) · created
 - Found while recording a real `ts-lean analyze` run for the TSLean intro page (`docs/tslean-intro.html`). Repro scripts called `extractProgram`, attached the ensures by hand (see T-PS-12), then `planQueries` / `solveQueries` / `replayCounterexample` directly. Four shapes tested: early return → BOUNDED (wrong); if/else and ternary → counterexample found (replay then fails on the unused `b`, see T-PS-11).
 
-### 2026-09-29T22:40Z · omp-smt · claimed → review
+### 2026-09-29T20:30Z · omp-smt · claimed → review
 - Did: rewrote `packages/smt/src/encode.ts` as a guarded symbolic executor (live-path guards; `return` asserts `(=> live (= result v))` and ends its path; `if`/`switch`/`for`/`while`/`do…while`/`for…of` fork and merge only normally-completing paths with `ite` over mutually exclusive guards; `break`/`continue` with labels; dead code not lowered; one shared `unsupported` list, counter and memo across branches). Audit of the other constructs, each fixed: fork-lost unsupported entries (a `call` inside a branch excluded the branch → false BOUNDED); `for…of` bodies ran past the array length; `switch` unsupported → now encoded; `!==` ignored `negate`; `&&`/`||`/`?:` narrow the evaluation guard (escapes/failures only where evaluated) and return the deciding operand for non-Bool values; `??` is unsupported (not `or`); comparisons were `false` for every non-integer operand (`NaN !== NaN` false, `Infinity > 0` false, `0.5 > 0` false) → all operators now follow the spec 006 tables with **havoc** on the `fail` rows (an uninterpreted function per operator of the operand values: congruent, so `requires x > 0` / `ensures __result > 0` over `return x` stays BOUNDED for a fraction `x`) (`jsFrac` carries an identity witness `fid`, no magnitude); unsafe integer arithmetic was exact (`2^54 + 1 === 2^54`) → havoc; negative literals were `(jsInt -5)`; the spec query negated each ensures separately (needed a violation of all of them) → negates the conjunction; out-of-bounds reads are **model escapes**; local reassignment (`x = x + 1`) is now supported; field/index writes, `throw`, `try`, calls, type tests, object/array literals, object `===` stay unsupported (→ `unknown`). `plan.ts`: specs lowered in the encoder context; `solve.ts`: exact → havoc → escape tiers, `exact` flag on counterexamples, solver errors → `unknown`.
 - Touches added (no overlap with in-flight tasks at claim time): `packages/smt/src/plan.ts`, `packages/smt/src/solve.ts` (spec lowering and the tiers live there), `packages/cli/test/smt-differential.test.ts` (needs the real front-end), `spec/components/010-smt-analyzer.md` + `spec/README.md` (CCR-EL-155), and the follow-up task file below.
 - Probes (real extraction, `ensures __result > 0` attached, depth 3; Node confirms each input violates): before → earlyReturn, forOfEarly, callInBranch, selfNe (`a !== a`), infMinus (`a - a !== 0`), unitInterval (`0 < a && a < 1`), rounding (`a*a + 1 === a*a`) all **BOUNDED** (7 false BOUNDED); nested/whileEarly/breakLoop crashed Z3 (sort error / unknown constant); strNe gave a wrong counterexample. After → every one a counterexample (exact except unitInterval: havoc, confirmed by replay at 0.5), callInBranch `unknown`.
@@ -117,3 +117,7 @@ Root cause: `lowerStatement` `case "return"` (`packages/smt/src/encode.ts`, the 
 - Semantics change reviewers should know: fraction inputs are in the domain (spec 006 §1), so `requires |x| <= 2^51` no longer makes `x + x` no-fail BOUNDED (only a havoc counterexample exists: `plan.test.ts` updated); BOUNDED is correspondingly stronger (all JavaScript numbers).
 - Follow-up filed: T-P0-52 (front): `for (…; …; i += 1)` makes `extractProgram` throw `TypeError: node.getStart is not a function` (and `i++` there is refused E215).
 - Open: none for soundness. Record writes and aliasing stay unsupported by design (P3/P8 territory).
+
+### 2026-09-29T21:05Z · omp-smt · review (addendum)
+- Havoc is now an uninterpreted function per operator of the operand values (commit 283f288): congruent across the body and the spec, so `requires x > 0` / `ensures __result > 0` over `return x` stays BOUNDED for a fraction `x` (harness control `identityPositive`). `pnpm check` on 283f288 → exit 0 (127 files / 3643 tests).
+- Deviations (1) and (2) above close on the stack tip `tsl/T-PS-11-replay-unbound-and-nan-inputs` (T-PS-12 and T-PS-11 stacked on this branch): `score(a, b)` → REFUTED at `(6546435456, 0)` through `replayCounterexample`, and `ts-lean analyze --bench` confirms 4/4 seeded bugs by execution. Correction to criterion 6's baseline: the bench's "2 confirmed today" on main were never executed — the TS runner reported the import failure of the non-existent `bench.ts` as a throw and replay confirms throws (fixed in T-PS-11).
