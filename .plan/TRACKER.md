@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 62 |
-| `claimed` | 3 |
+| `todo` | 63 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 120 |
+| `done` | 121 |
 | `dropped` | 0 |
-| **total** | **186** |
+| **total** | **187** |
 
-Sizes: S = 55, M = 95, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 56, M = 95, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -89,7 +89,8 @@ Sizes: S = 55, M = 95, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `done` | omp-front-34 |
 | [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `todo` | — |
 | [T-P0-37](phases/P0-front-end/tasks/T-P0-37-null-undefined-conflation.md) | `T \| null \| undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning) | front | M | ★ | T-P0-35 |  | `claimed` | omp-front-37 |
-| [T-P0-38](phases/P0-front-end/tasks/T-P0-38-remaining-walks-total-visitor.md) | Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions | front | M | ★ | T-P0-33 |  | `claimed` | omp-front-38 |
+| [T-P0-38](phases/P0-front-end/tasks/T-P0-38-remaining-walks-total-visitor.md) | Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions | front | M | ★ | T-P0-33 |  | `done` | omp-front-38 |
+| [T-P0-39](phases/P0-front-end/tasks/T-P0-39-ownership-escape-and-throw-path-holes.md) | Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop | front | S | ★ | T-P0-38 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -173,7 +174,7 @@ Sizes: S = 55, M = 95, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P3-05](phases/P3-ownership/tasks/T-P3-05-backward-functions.md) | Owned-parameter mutation as backward functions | translate | L |  | T-P3-02, T-P2-06 |  | `done` | omp-lean-p1-06 |
 | [T-P3-06](phases/P3-ownership/tasks/T-P3-06-callbacks-realm.md) | Callbacks, captures and realm assumptions | front | M |  | T-P3-02 |  | `done` | omp-lean-p1-04 |
 | [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `todo` | — |
-| [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38 |  | `todo` | — |
+| [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38, T-P0-39 |  | `todo` | — |
 | [T-P3-09](phases/P3-ownership/tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S |  | T-P3-07 |  | `todo` | — |
 | [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT |  | `todo` | — |
 

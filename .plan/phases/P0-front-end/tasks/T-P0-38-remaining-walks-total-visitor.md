@@ -3,7 +3,7 @@ id: T-P0-38
 title: "Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-38
 claimed_at: 2026-09-29T13:36Z
 size: M
@@ -32,7 +32,7 @@ ccr: null
 
 # T-P0-38 — Move the remaining TSIR walks onto the total visitor
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** T-P0-33 · **Blocks:** T-P3-08 (must not wire the ownership passes over these walks)
 
 ## Goal
@@ -87,3 +87,9 @@ Not a silent wrong meaning in the shipped pipeline today only because these pass
 - Census (only `effects.libEffects` changes in 11 goldens, 19 functions; no throws/status/mutatesParams/mutatesCaptures change, no `throws` typed change, no manifest change, corpus Lean and source maps byte-identical, so NO merged proof affected, no theorem statement touched): decision-fold `evalNode` +Array#find (ReadonlyArray#prototype.find); field-path-project/group-by-head `groupByHead` +Map#constructor; field-path-shape `parseFieldPath` +String#split; matcher-eval `evaluateMExpr` +every,some; payment-port `findReceipt` +find; predicate-tree `evalTree` +map,every,some, `evalTreeDirect` +every,some, `explainTree` +flat,map; role-permissions `flattenPermissions`,`roleNames` +flat,map; security-label `covers` +Set#constructor, `join` +Math#max,Set#constructor, `meet` +Set#constructor,Math#min; simplify-policy `flattenAllOf`,`flattenAnyOf` +flat, `simplify` +map; visible-fields `unionFields` +Set#constructor. Reason: those libCalls sit in let/return/expression/condition/lambda positions; the old `effectSummary` only collected libCalls from `assign` values. Emission impact: `isPureBody` (translate/funs.ts:170) has no production caller (test only), so emitted purity is unchanged; 10 functions with throws null/false now evaluate `isPureBody` false (evalNode, parseFieldPath, evaluateMExpr, findReceipt, evalTree, evalTreeDirect, explainTree, flattenPermissions, roleNames, join).
 - Deviations: touches extended (list above); `effectSummary` exported; new fixture functions appended to `fixtures/ownership-exact/input.ts`; no file of T-P0-37/T-P1-21 touched.
 - Residuals: (1) `params.ts` last-use analysis does not count a write through a place root (`x.f = 1` after `f(x)`) as a later use (pre-existing, not a position miss). (2) `local.ts` `isPrimitiveExpr` skips primitive-typed calls, so an argument escaping into a call that returns a primitive is not an escape (v0 design). (3) `translate/src` generic `Object.values` walkers recurse over every child incl. `{name,value}` records, so they are not affected; not migrated.
+
+### 2026-09-29T16:30Z · omp-reviewer · review → done (merged ff-only, f36f7ed)
+- Re-run: `pnpm check` exit 0 (2m37s, load ~6, single attempt); generators `--check` x2 (tsir/corpus/grids) byte-identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 clean; check-registries/links/ccr/dod-table/check-plan exit 0; `pnpm tsc -p packages/tsconfig.json` clean; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `grep -rn '"k" in' packages/*/src` empty.
+- Verified: (a) a scratch optional `extra?: TsirExpr` on `extCall` -> TS2741 in tsir-walk.ts (reverted). (b) perturbing `stmtParts` (drop `forOf.iterable`) and `sourceParts` (drop `when.else`) -> 16 failures across tsir-walk/exact/params/local tests (reverted). (c) probes through `extractProgram` + `analyzeParamOwnership`: `b.n = boom(1)` (call before store) not E307; `b.n=1; if(..){ b.m = boom(2) }`, `b.n=1; return boom(b.m)`, `b.n=1; b.m = boom(b.n)`, `b.n=1; throw ..` all E307; `const r = boom(..); b.n = r`, and throw-before-mutation not E307: the new operand-then-effect ordering is right. (d) all 19 changed `libEffects` match the TS sources, and an independent deep JSON scan of the 92 golden functions finds `libEffects` == the set of `libCall` models in every one (0 mismatches); only `libEffects` lines changed in goldens; Lean + sourcemaps byte-identical.
+- Residuals decided: (1) last-use ignoring `x.f = 1` after `f(x)`: accepted v0 limit (a later read is a `var` ref and counted, aliases are E300 via `const y = x` probe, a write without later read is a dead store). (2) local.ts primitive-typed-call skip: a SILENT wrong meaning once wired (`arr.push(item); item.n = 5` -> no E300; control with `concat` reports E300). Also found: E307 is span-ordered and blind to loop back-edges (throw before the mutation inside a loop). Both filed as [T-P0-39](T-P0-39-ownership-escape-and-throw-path-holes.md) (critical-path, front) and added to T-P3-08 `depends_on`.
+- Open: T-P0-39. Note the effect summary marks assignment to any non-param root (including a lambda's or the function's own `let`) as `mutatesCaptures` (pre-existing over-approximation, no census change).
