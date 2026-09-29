@@ -283,3 +283,52 @@ export const loopNoThrow = (b: Box): void => {
     b.n = b.n - 1;
   }
 };
+
+// --- T-P0-42: mutation through a container that holds another name's value ----
+
+export type Wrap = { inner: Item };
+
+/** The T-P0-42 probe: `item` is stored into `w`, then written THROUGH `w`: JS 5. */
+export const viaWrap = (): number => {
+  const item: Item = { n: 0 };
+  const w: Wrap = { inner: item };
+  w.inner.n = 5;
+  return item.n;
+};
+
+/** A reassigned `let` holds another value: not every definition allocates. */
+export const viaReassign = (p: Item): number => {
+  let o: Item = { n: 0 };
+  o = p;
+  o.n = 1;
+  return o.n;
+};
+
+/** The container holds a call result of unknown origin. */
+const pick = (w: Wrap): Item => w.inner;
+export const viaUnknown = (src: Wrap): number => {
+  const w: Wrap = { inner: pick(src) };
+  w.inner.n = 5;
+  return w.inner.n;
+};
+
+/** Controls: a fresh inner value, a depth-1 store, a container of primitives. */
+export const freshInner = (): Wrap => {
+  const w: Wrap = { inner: { n: 0 } };
+  w.inner.n = 5;
+  return w;
+};
+
+export const slotStore = (): Wrap => {
+  const item: Item = { n: 0 };
+  const w: Wrap = { inner: item };
+  w.inner = { n: 5 };
+  return w;
+};
+
+export const primitiveContainer = (): number => {
+  const item: Item = { n: 3 };
+  const w: Item = { n: item.n };
+  w.n = 5;
+  return item.n + w.n;
+};

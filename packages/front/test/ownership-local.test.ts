@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { MUTATING_MEMBERS, type MutatingMember } from "../src/mutating-members.ts"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
-import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { blockHosts, exprPositions, meta, span, stmtPositions, syntheticProgram, lit } from "./support/tsir-positions.ts"
 
 function repositoryRoot(): string {
@@ -442,5 +442,87 @@ describe("every mutating-table member is attributed to its operand (T-P0-49)", (
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in expression position %s writes its operand (TSL-E300 after escape)", (_name, mk) => {
     const assign = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Reflect" && e.member === "set")!, varOf(XS))
     expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: mk(assign) }])).toContain("TSL-E300")
+  })
+})
+
+/** T-P0-42: a write BELOW a root's own slots reaches a value the root holds by
+ * reference; when another name (or code outside the function) holds that value
+ * too, JavaScript shows the write through both (spec 007 §2, R-Escape). */
+describe("mutation through a container that holds another name's value (T-P0-42)", () => {
+  it.each(["viaWrap", "viaReassign", "viaUnknown"])("%s is TSL-E300", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(fnResult(program, analysis, name).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+  })
+
+  it.each(["freshInner", "slotStore", "primitiveContainer"])("control: %s is accepted", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(fnResult(program, analysis, name).violations).toEqual([])
+  })
+
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const ARR: TsirType = { k: "array", elem: REF, readonly: false }
+  const varOf = (id: string, type: TsirType = REF): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const obj = (fields: ReadonlyArray<{ name: string; value: TsirExpr }> = []): TsirExpr => ({ k: "object", decl: "t:input.ts#Rec" as never, fields, type: REF, span })
+  const letOf = (id: string, init: TsirExpr, type: TsirType = REF): TsirStmt => ({ k: "let", id: id as never, name: id, type, mutable: true, init })
+  const ITEM = "l:f_item"
+  const W = "l:f_w"
+  const place = (...names: string[]): Place => names.reduce<Place>((base, name) => ({ k: "field", base, name }), { k: "local", local: W as never })
+  const deepWrite: TsirStmt = { k: "assign", target: place("inner", "n"), value: lit(5) }
+  const slotWrite: TsirStmt = { k: "assign", target: place("inner"), value: obj() }
+  const codesOf = (body: readonly TsirStmt[]): readonly string[] => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((v) => v.code)
+  const push = (receiver: TsirExpr, arg: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver, args: [arg], ...meta })
+  const fieldOf = (o: TsirExpr, name: string, type: TsirType = REF): TsirExpr => ({ k: "field", obj: o, name, optionalChain: false, type, span })
+
+  it("a store into the container by initializer, place store, reassignment or retaining call, then a deep write: TSL-E300", () => {
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }])), deepWrite])).toEqual(["TSL-E300"])
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj()), { k: "assign", target: place("inner"), value: varOf(ITEM) }, deepWrite])).toContain("TSL-E300")
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj()), { k: "assign", target: { k: "local", local: W as never }, value: obj([{ name: "inner", value: varOf(ITEM) }]) }, deepWrite])).toEqual(["TSL-E300"])
+    const arr = "l:f_arr"
+    const arrDeep: TsirStmt = { k: "assign", target: { k: "field", base: { k: "index", base: { k: "local", local: arr as never }, index: lit(0) }, name: "n" }, value: lit(5) }
+    expect(codesOf([letOf(ITEM, obj()), letOf(arr, { k: "array", items: [], type: ARR, span }, ARR), { k: "expr", expr: push(varOf(arr, ARR), varOf(ITEM)) }, arrDeep])).toContain("TSL-E300")
+  })
+
+  it("a mutating call below the root's slots is a deep write; on the root's own slots it is not", () => {
+    const withItem = [letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }]))]
+    expect(codesOf([...withItem, { k: "expr", expr: push(fieldOf(varOf(W), "inner", ARR), lit(1)) }])).toEqual(["TSL-E300"])
+    expect(codesOf([...withItem, { k: "expr", expr: push(varOf(W, ARR), lit(1)) }, { k: "return", value: varOf(W) }])).toEqual([])
+  })
+
+  it("contents of unknown origin: a call result, a module constant", () => {
+    const call: TsirExpr = { k: "call", callee: "v:input.ts#make" as never, args: [], type: REF, span }
+    expect(codesOf([letOf(W, obj([{ name: "inner", value: call }])), deepWrite])).toEqual(["TSL-E300"])
+    expect(codesOf([letOf(W, obj([{ name: "inner", value: varOf("v:input.ts#SHARED") }])), deepWrite])).toEqual(["TSL-E300"])
+  })
+
+  it("controls: fresh contents, a slot store, primitive contents, a self reference", () => {
+    expect(codesOf([letOf(W, obj([{ name: "inner", value: obj() }])), deepWrite])).toEqual([])
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }])), slotWrite])).toEqual([])
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "n", value: fieldOf(varOf(ITEM), "n", { k: "num" }) }])), deepWrite])).toEqual([])
+  })
+
+  it("a reassignment to a non-allocation makes the local not allocated", () => {
+    const rebind: TsirStmt = { k: "assign", target: { k: "local", local: W as never }, value: varOf("l:f_p") }
+    const write: TsirStmt = { k: "assign", target: place("n"), value: lit(1) }
+    expect(analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "p" }], body: [letOf(W, obj()), rebind, write] }])).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+    const fresh: TsirStmt = { k: "assign", target: { k: "local", local: W as never }, value: obj() }
+    expect(codesOf([letOf(W, obj()), fresh, write])).toEqual([])
+  })
+
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("the deep write in block position %s is TSL-E300", (_name, host) => {
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }])), host(deepWrite)])).toContain("TSL-E300")
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a deep mutating call in statement position %s is TSL-E300", (_name, mk) => {
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }])), mk(push(fieldOf(varOf(W), "inner", ARR), lit(1)))])).toContain("TSL-E300")
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a deep mutating call in expression position %s is TSL-E300", (_name, mk) => {
+    expect(codesOf([letOf(ITEM, obj()), letOf(W, obj([{ name: "inner", value: varOf(ITEM) }])), { k: "expr", expr: mk(push(fieldOf(varOf(W), "inner", ARR), lit(1))) }])).toContain("TSL-E300")
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a retaining store into the container in statement position %s is seen", (_name, mk) => {
+    const arr = "l:f_arr"
+    const arrDeep: TsirStmt = { k: "assign", target: { k: "field", base: { k: "index", base: { k: "local", local: arr as never }, index: lit(0) }, name: "n" }, value: lit(5) }
+    expect(codesOf([letOf(ITEM, obj()), letOf(arr, { k: "array", items: [], type: ARR, span }, ARR), mk(push(varOf(arr, ARR), varOf(ITEM))), arrDeep])).toContain("TSL-E300")
   })
 })

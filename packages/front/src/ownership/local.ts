@@ -8,7 +8,7 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
-import { mutatingCallOf, mutatingMemberOf, type MutatingCall } from "../mutating-members.ts"
+import { mutatingCallOf, mutatingMemberOf, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { exprParts, placeExprs, stmtParts, walkStmts } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
@@ -66,7 +66,17 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * conservative posture of spec 007 §12. Outside loops a write into an owned,
  * unescaped local is accepted (the builder pattern). A member that returns
  * its operand (`sort`, `set`, `add`, `Object.assign`) aliases the operand into
- * its result wherever the result is kept. */
+ * its result wherever the result is kept.
+ *
+ * A container's contents are tracked (T-P0-42): the locals (and values of
+ * unknown origin: call results, module constants) stored into a local's
+ * storage by its initializer, by a store into one of its places, by a
+ * reassignment or by a mutating call. A write BELOW the local's own slots
+ * (`w.inner.n = 5`, `arr[0].n = 5`, `w.inner.push(x)`) reaches such a value,
+ * which another name holds too: refused (TSL-E300, spec 007 §2 "including the
+ * values it contains by reference"). A `let` reassigned to anything but an
+ * allocation is not locally allocated (spec 007 §1: EVERY reaching definition
+ * allocates). */
 
 export interface LocalMutationViolation {
   readonly decl: DeclId
@@ -193,6 +203,64 @@ const placeDepth = (place: unknown): number => {
   return depth
 }
 
+/** What a value's storage can hold by reference (T-P0-42): the locals whose
+ * value, or a part of it, is stored in it, and whether it can hold a value of
+ * unknown origin (a call result, a module constant, a `yield*`). A primitive
+ * holds nothing; fresh storage built of fresh parts holds nothing. */
+interface Contents {
+  readonly locals: ReadonlySet<LocalId>
+  readonly unknown: boolean
+}
+
+const NO_CONTENTS: Contents = { locals: new Set(), unknown: false }
+
+function joinContents(all: readonly Contents[], unknown = false): Contents {
+  const locals = new Set<LocalId>()
+  for (const c of all) for (const l of c.locals) locals.add(l)
+  return { locals, unknown: unknown || all.some((c) => c.unknown) }
+}
+
+/** The contents a value of `expr` brings into the storage it is stored in:
+ * every local referenced (not through a primitive), the captures of a closure,
+ * and "unknown" for anything whose origin the function cannot see. */
+function contentsOf(expr: TsirExpr): Contents {
+  if (isPrimitiveExpr(expr)) return NO_CONTENTS
+  const parts = (): Contents[] => exprParts(expr).filter((p) => !Array.isArray(p)).map((p) => contentsOf(p as TsirExpr))
+  switch (expr.k) {
+    case "var": {
+      const ref = String(expr.ref)
+      if (ref.startsWith("l:")) return { locals: new Set([ref as LocalId]), unknown: false }
+      // A module-level value: a function is not storage; anything else is shared.
+      return (expr as { readonly type?: { readonly k: string } }).type?.k === "fn" ? NO_CONTENTS : { locals: new Set(), unknown: true }
+    }
+    case "lit":
+      return NO_CONTENTS
+    case "libConst":
+      return { locals: new Set(), unknown: true }
+    case "lambda":
+      return { locals: new Set(expr.captures), unknown: false }
+    case "libCall":
+    case "extCall": {
+      const id = expr.k === "extCall" ? expr.ext : expr.model
+      // A built-in that allocates its result holds (a copy of) its operands' parts.
+      if (id.endsWith("#constructor") || returnsFreshContainer(id)) return joinContents(parts())
+      return joinContents(parts(), true)
+    }
+    case "call":
+    case "yieldStar":
+      return joinContents(parts(), true)
+    default:
+      return joinContents(parts())
+  }
+}
+
+/** Field / index steps from an operand expression to its root local. */
+function operandDepth(expr: TsirExpr): number {
+  if (expr.k === "field") return 1 + operandDepth(expr.obj)
+  if (expr.k === "index") return 1 + operandDepth(expr.arr)
+  return 0
+}
+
 interface Facts {
   /** Every local bound in the function: `let`s and `for…of` bindings. */
   readonly locals: Set<LocalId>
@@ -205,7 +273,11 @@ interface Facts {
   /** Deep mutation sites: assign targets rooted at a local with a
    * field/index step, and calls of the mutating-member table whose operand is
    * rooted at a local (T-P0-49). */
-  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call" }>
+  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call"; readonly depth: number }>
+  /** What each local's storage can hold by reference (T-P0-42): the values
+   * stored into it by its initializer, by stores into its places, by
+   * reassignments and by mutating calls. */
+  readonly contents: ReadonlyMap<LocalId, Contents>
   /** Every for-of whose iterable is rooted at a local. */
   readonly forOfs: ReadonlyArray<{ readonly root: LocalId; readonly body: readonly TsirStmt[] }>
   /** Field/index mutations rooted at a parameter or loop binding. */
@@ -216,7 +288,16 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
-  const deepMutations: { root: LocalId; via: "assign" | "call" }[] = []
+  const deepMutations: { root: LocalId; via: "assign" | "call"; depth: number }[] = []
+  const contents = new Map<LocalId, Contents>()
+  const store = (root: LocalId, value: Contents): void => {
+    const own = new Set([...value.locals].filter((l) => l !== root))
+    if (own.size === 0 && !value.unknown) return
+    contents.set(root, joinContents([contents.get(root) ?? NO_CONTENTS, { locals: own, unknown: value.unknown }]))
+  }
+  /** Locals reassigned (a whole-local assignment) to something that does not
+   * allocate: not every reaching definition allocates (spec 007 §1). */
+  const reboundElsewhere = new Set<LocalId>()
   const forOfs: { root: LocalId; body: readonly TsirStmt[] }[] = []
   const pendingRoots = new Set<LocalId>()
   const params = fn.params.map((p) => p.id)
@@ -343,7 +424,10 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
     if (statement.k === "let") {
       locals.add(statement.id)
       if (statement.init !== null) {
-        if (isAllocation(statement.init)) allocated.add(statement.id)
+        if (isAllocation(statement.init)) {
+          allocated.add(statement.id)
+          store(statement.id, contentsOf(statement.init))
+        }
         // A binding of another name aliases its initializer: whatever
         // flows by reference into the init is now stored in this
         // binding.
@@ -356,8 +440,13 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       if (root !== undefined) {
         const depth = placeDepth(statement.target)
         if (depth > 0) {
-          deepMutations.push({ root, via: "assign" })
+          deepMutations.push({ root, via: "assign", depth })
           if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
+          store(root, contentsOf(statement.value))
+        } else if (isAllocation(statement.value)) {
+          store(root, contentsOf(statement.value))
+        } else {
+          reboundElsewhere.add(root)
         }
         // Storage into the local's OWN place reads itself (the except);
         // a store into another root makes the value's locals escape.
@@ -414,11 +503,16 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
     expr: (expr) => {
       const call = mutatingCallOf(expr)
       const root = call === undefined ? undefined : mutatedLocalOf(call)
-      if (root === undefined) return
-      deepMutations.push({ root, via: "call" })
+      if (call === undefined || root === undefined) return
+      // Writing the operand's own storage is one step below its value: `xs.push(x)`
+      // is like `xs[i] = x`, `w.inner.push(x)` like `w.inner[i] = x`.
+      deepMutations.push({ root, via: "call", depth: operandDepth(call.operand as TsirExpr) + 1 })
       if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
+      // The call may store any other operand into the operand's storage.
+      store(root, joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => contentsOf(p as TsirExpr))))
     },
   })
+  for (const local of reboundElsewhere) allocated.delete(local)
   return {
     locals,
     allocated,
@@ -427,6 +521,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
     deepMutations,
     forOfs,
     pendingRoots,
+    contents,
   }
 }
 
@@ -573,6 +668,21 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
             decl: fn.id,
             code: "TSL-E300",
             message: `mutation of ${root} after the value escaped (spec 007 R-Escape)`,
+          })
+          continue
+        }
+        // A write BELOW the root's own slots (`w.inner.n = 5`, `arr[0].n = 5`,
+        // `w.inner.push(x)`) reaches a value the root holds by reference; when
+        // that value came from another name or from outside the function, the
+        // other holder observes the write (spec 007 §2: no escape of the rooted
+        // value, "including the values it contains by reference", T-P0-42).
+        const held = facts.contents.get(root)
+        if (mutation.depth >= 2 && held !== undefined && (held.locals.size > 0 || held.unknown)) {
+          const from = held.locals.size > 0 ? [...held.locals].sort().join(", ") : "a value from outside the function"
+          violations.push({
+            decl: fn.id,
+            code: "TSL-E300",
+            message: `mutation through ${root} reaches a value it holds by reference (${from}): the other holder observes the write (spec 007 R-Escape)`,
           })
         }
       }

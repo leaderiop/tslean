@@ -3,7 +3,7 @@ id: T-P0-42
 title: "Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-own
 claimed_at: 2026-09-29T18:20Z
 size: M
