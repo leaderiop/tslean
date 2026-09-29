@@ -3,7 +3,7 @@ id: T-P5-01b
 title: "Effect adapter spec clarifications from the Lean model"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: omp-adapters
 claimed_at: 2026-09-29T19:32Z
 ccr: CCR-EL-154
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-01b — Effect adapter spec clarifications from the Lean model
 
-> **Status:** `todo` · **Size:** S · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-03a](T-P5-03a-effect-lean-model.md)
 > **Unblocks:** [T-P5-03b](T-P5-03b-effect-translate.md)
 
@@ -57,9 +57,9 @@ Proposed corrections, in order of the model's findings:
 
 ## Acceptance criteria
 
-- [ ] EL-COMP-011 says the same as `TsLean.Lib.Effect` for each of items 1–7 — read against `lean/TsLean/Lib/Effect.lean`
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs && node spec/scripts/check-dod-table.mjs` → exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] EL-COMP-011 says the same as `TsLean.Lib.Effect` for each of items 1–7 — read against `lean/TsLean/Lib/Effect.lean`
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs && node spec/scripts/check-dod-table.mjs` → exit 0
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -73,3 +73,23 @@ Proposed corrections, in order of the model's findings:
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T19:45Z · omp-adapters · claimed → review
+- Did: EL-COMP-011 revision 1.1 (CCR-EL-154; `spec/README.md` revision 1.154 with the CCR entry; the 011 Change History cites it). Items 1–7 of the Instructions, each checked against `lean/TsLean/Lib/Effect.lean` and, where it is a runtime claim, against `effect@4.0.0-rc.117` under Node:
+  1. §2: three failure channels — typed `EffFault.fail e`, defect `EffFault.die (defect : TslValue)`, out-of-model `JsFault.model` (third channel of the `JsResult`, not an `EffFault` constructor); the last two uncatchable and propagated by every combinator; a JS exception inside an `Effect.gen` body or any row's callback is a defect and MUST NOT be routed to `fail`; interruption not modelled and unreachable (every source refuses; the runtime's `catch`/`result`/`option` do not capture it either).
+  2. §4 `sync`: model `f : R → A` receives the record; the JS thunk lowers to `sync (fun _ => e)`; body must be pure and total, else refused.
+  3. §4 `catchTag`: exact Lean signature, `sel : E → Option T` from the `_tag` discriminant (runtime matches `_tag` only), keeps `E`; handler error type must be `never` or a sub-union of `E` and its success type `A`; array-of-tags and 4th argument refuse.
+  4. §4 free result error type `E'` for `catchFail`/`orElse`/`either`/`option`; `Empty` at an emitted signature for `result`/`option`.
+  5. §4 names: `Effect.orElse` and `Effect.either` are NOT exports of rc.117 (`typeof Effect.orElse === "undefined"`), so the rows are spelled `Effect.catch` (orElse = constant handler) and `Effect.result`; `Result.Result` (`pkg:effect/Result#Result`, variants `Success{success}`/`Failure{failure}`) ↦ `TsLean.Lib.Effect.Either` (`Failure`→`left`, `Success`→`right`); `Option.Option` ↦ `Option`.
+  6. §4 library-internal constructors: `die`/`outOfModel`/`service`/`ofJs`; `Effect.die`/`Effect.orDie` refuse.
+  7. §7 `Effect.all` over a tuple: left-to-right `flatMapM` chain, first failure short-circuits (runtime: `all([fail "first", fail "second"])` fails `"first"`), no row.
+- Additions beyond the seven (same substance, needed so T-P5-02/03b target one surface; recorded as deviations): the §4 JS column now gives the pinned data-first argument order (the rev-1.0 row `Effect.flatMap(f, ea)` was the Lean order; the runtime's data-first form is `Effect.flatMap(ea, f)`), and data-last/`pipe` forms refuse in v0; a "composition widens the channels" paragraph (E embedding by union injection through `catchFail`, R embedding by record projection); §2 closed effects are emitted as `EffM Unit E A` (rev 1.0 said "η-collapsed", the model keeps the record argument — `closed_eq`); `R = never` emits `Unit`. The task text's parenthetical for item 2 ("reads of ports inside the thunk become field reads of r") was not adopted: a JS thunk cannot read the context; the record argument is unused in every translated `sync`.
+- Acceptance:
+  - model agreement: a scratch Lean file stating each clause as `example`/`#check` against `TsLean.Lib.Effect` (carrier, constructor signatures, every §4 row's term incl. `orElse = catchFail fst (fun _ => snd)` by `rfl`, `either`/`option` at `E' = Empty`, `catchTag` signature, the `*_die`/`*_outOfModel` propagation lemmas, the widening terms, the `flatMapM` short-circuit for `Effect.all`) — `lake env lean SpecCheck.lean` → exit 0 (one unused-variable lint warning in the scratch file).
+  - runtime agreement: Node probe on `effect@4.0.0-rc.117` (scratch): succeed/fail/die exits; `sync`/`gen`/`map`/`flatMap`/`catchTag`-handler throws → `Die`; `catch` of `die` → `Die`; `catchTag` hit/miss/over a plain `{_tag}` object/over a defect; `result`/`option` success, failure, defect; `Effect.interrupt` → `Interrupt`, not captured by `result`/`catch`; `all` tuple success and first-failure; `Result`/`Option` runtime field names — all as the spec states.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs && node spec/scripts/check-dod-table.mjs` → exit 0 (5 registries; 176 links; 150 registered/150 cited; 33 rows/20 modules).
+  - `pnpm check` → exit 0 (2m48s, load ~5).
+  - `node scripts/check-plan.mjs` → exit 0 (212 tasks; one warning: append-only `spec/README.md` overlap with T-P3-08).
+  - `git diff --stat main...HEAD` → only the task file, `spec/README.md`, `spec/components/011-effect-adapter.md`.
+- Evidence: this entry (the probe and the Lean check file are scratch, not committed: the task touches only spec files).
+- Open: none. No model change was needed (no semantic disagreement between the model and the revised text). Next: T-P5-02 targets rev 1.1 (it is stacked on this branch for the 011 §9/§10 edits it makes).
