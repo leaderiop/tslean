@@ -3,7 +3,7 @@ id: T-P2-11k
 title: "Proof port: GroupByHead, IterativeRoleNames"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-D
 claimed_at: 2026-09-29T15:42Z
 size: L
@@ -14,6 +14,8 @@ touches:
   - "proof/TsLeanProofs/GroupByHead.lean"
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
   - ".plan/reports/P2-proof-port/T-P2-11k.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-23-local-builder-mutation-dropped.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -70,3 +72,11 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T18:00Z · omp-proof-D · claimed → review
+- Did: `proof/TsLeanProofs/GroupByHead.lean` (proofs over the emitted `groupByHead`: `groupByHead_nil`, `groupByHead_cons_nil`, `groupByHead_ok_empty`, `groupByHead_only_empty_tails`, `groupByHead_eq_empty`, `groupByHead_first_slice_fault`, `groupByHead_witness_diverges`, `legacy_groupByHead_mem_false`, satisfiability of the three named external hypotheses); `proof/TsLeanProofs/IterativeRoleNames.lean` (docstring + import: `Role` E122 and `flattenPermissions`/`flattenAll`/`roleNames` E118 refused, nothing to prove); report `.plan/reports/P2-proof-port/T-P2-11k.md` with the 25-theorem table. Finding: the emitted `groupByHead` drops `Map#set`/`Array#push` receiver mutation and can only return the empty map, so the legacy grouping theorems are false of the emitted Lean (proved).
+- Acceptance: `~/.elan/bin/lake build TsLeanProofs` exit 0 (62 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` clean (32 files, 389 declarations); `#print axioms` of the new theorems only propext/Classical.choice/Quot.sound; `pnpm check` exit 0 (load average 13-16 from unrelated processes, 5m11s); `node scripts/check-plan.mjs` 194 tasks valid; every theorem of both modules is listed in the report.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11k.md`.
+- Deviations: `touches` gained the two follow-up task files. Only one hypothesis family per reachable external (`SliceSpec`, `MapGetSpec`, `MapSetSpec`); `Array#push` needs none (unreachable branch).
+- Open: T-P2-23 (fix or refuse the dropped receiver mutation, then re-port the grouping theorems), T-P2-24 (IterativeRoleNames port after T-P0-31). TRACKER not edited on the branch (rows for both new tasks to be added by the merger with `check-plan --write`).
+- Next: reviewer merges; TRACKER regeneration adds T-P2-23/24.
