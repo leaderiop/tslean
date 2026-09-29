@@ -139,7 +139,7 @@ const load = async () => {
   return { mod, outcomes }
 }
 
-const REFUSED = new Set(["bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "defaultParam", "nullDefault", "callNullDefault", "lambdaDefault", "bothField", "bothOptField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
+const REFUSED = new Set(["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet", "bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "defaultParam", "nullDefault", "callNullDefault", "lambdaDefault", "bothField", "bothOptField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
 
 describe("null and undefined stay distinct in the real compiler (T-P0-37)", () => {
   it("emits the single-absent forms with the exact static answers", async () => {

@@ -37,6 +37,8 @@ const BOTH = [
 
 const DEFAULTS = ["defaultParam", "nullDefault", "bothDefault", "callNullDefault", "lambdaDefault"]
 
+const NESTED = ["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet"]
+
 describe("T | null | undefined is refused, never conflated (T-P0-37)", async () => {
   const { program, outcomes } = await extractCached(TSCONFIG, repositoryRoot())
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
@@ -63,6 +65,18 @@ describe("T | null | undefined is refused, never conflated (T-P0-37)", async () 
     expect(message).toBeDefined()
   })
 
+  it("refuses a type parameter instantiated with an absent-able type (nested absent values, TSL-E123)", () => {
+    // `nestU<number | null>(null)` was passed as the outer `none`: `=== undefined` answered true (JS: false).
+    for (const name of ["callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet"]) {
+      expect(outcome(name)?.status, name).toBe("refused")
+    }
+    const nested = program.diagnostics.filter((d) => d.code === "TSL-E123" && d.message.includes("an instantiated type parameter"))
+    expect(nested.length).toBeGreaterThanOrEqual(3)
+    expect(program.diagnostics.some((d) => d.code === "TSL-E123" && d.message.includes("`void` itself admits undefined beneath the `null` absent value"))).toBe(true)
+    // Same-kind nests are one absent value: exact.
+    for (const name of ["callNestOk", "callNestOkUndef"]) expect(outcome(name)?.status, name).toBe("extracted")
+  })
+
   it("names both alternatives in the message and the hint", () => {
     const hit = program.diagnostics.find((d) => d.code === "TSL-E123" && d.message.includes("number | null | undefined"))
     expect(hit).toBeDefined()
@@ -73,7 +87,7 @@ describe("T | null | undefined is refused, never conflated (T-P0-37)", async () 
   })
 
   it("keeps every single-absent form extractable (negative controls)", () => {
-    const controls = outcomes.filter((o) => (o.decl as string).startsWith(`v:${REL}#`) && !BOTH.some(([name]) => o.decl === `v:${REL}#${name}`) && !DEFAULTS.some((name) => o.decl === `v:${REL}#${name}`))
+    const controls = outcomes.filter((o) => (o.decl as string).startsWith(`v:${REL}#`) && !BOTH.some(([name]) => o.decl === `v:${REL}#${name}`) && !DEFAULTS.some((name) => o.decl === `v:${REL}#${name}`) && !NESTED.some((name) => o.decl === `v:${REL}#${name}`))
     expect(controls.length).toBeGreaterThan(30)
     expect(controls.filter((o) => o.status !== "extracted").map((o) => o.decl)).toEqual([])
     for (const name of ["nullIsNull", "undefIsUndef", "nullEqUndef", "recNull", "recOpt", "nullChain", "voidUndef", "optParam"]) {

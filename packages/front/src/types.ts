@@ -182,6 +182,28 @@ const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic =>
 
 const hasFlag = (type: CheckerType, flag: number): boolean => (type.flags & flag) !== 0
 
+/** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
+ * (`void` is `undefined`). */
+function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
+  switch (type.k) {
+    case "undef":
+    case "void":
+      return new Set<"undef" | "null">(["undef"])
+    case "null":
+      return new Set<"undef" | "null">(["null"])
+    case "option": {
+      const kinds = new Set(absentKinds(type.some))
+      if (type.none === "both") {
+        kinds.add("undef")
+        kinds.add("null")
+      } else kinds.add(type.none)
+      return kinds
+    }
+    default:
+      return new Set()
+  }
+}
+
 /** The members of a union type, or the type itself. */
 const unionParts = (type: CheckerType): readonly CheckerType[] => (type.isUnionType() ? type.getTypes() : [type])
 
@@ -756,6 +778,21 @@ function mapUnion(
   if (none !== undefined && rest.length === 1) {
     const some = mapType(ctx, rest[0]!, at, depth + 1)
     if (isDiagnostic(some)) return some
+    // A type parameter bound to an absent-able type (`T | undefined` with
+    // `T = number | null`, `T = null`, `T = void` under `| null`) reaches
+    // here as a nested absent value the checker's own union never shows: the
+    // Lean `Option` would then hold `null` and `undefined` as `none` and
+    // `some none`, and an argument `null` is passed as the outer `none`
+    // (`idU<number | null>(null) === undefined` answered true; TSL-E123).
+    const inside = absentKinds(some)
+    if (inside.size > 0 && [...inside].some((kind) => kind !== none)) {
+      return typeDiagnostic(
+        ctx,
+        "TSL-E123",
+        at,
+        `${parts.map((p) => ctx.checker.typeToString(p)).join(" | ")}: \`${ctx.checker.typeToString(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
+      )
+    }
     return { k: "option", some, none }
   }
   if (none !== undefined) {

@@ -98,3 +98,20 @@ export const nullDefault = (a: number | null = 5): boolean => a === null
 export const bothDefault = (a: number | null | undefined = 3): boolean => a === undefined
 export const callNullDefault = (): boolean => nullDefault(undefined)
 export const lambdaDefault = (xs: number[]): number[] => xs.map((x, i = 1) => x + i)
+
+// ---- refused: a type parameter instantiated with an absent-able type ----------
+// `T | undefined` with `T = number | null` nests `null` under `undefined`: the
+// Lean `Option (Option _)` passes the argument `null` as the OUTER `none`, so
+// `nestU<number | null>(null) === undefined` would answer true (JS: false).
+// Same-kind nests (`T = number | undefined` under `| undefined`) are one
+// absent value and stay exact.
+export const nestU = <T,>(x: T | undefined): boolean => x === undefined
+export const callNestU = (): boolean => nestU<number | null>(null)
+export const callNestUNull = (): boolean => nestU<null>(null)
+export const nestN = <T,>(x: T | null): boolean => x === null
+export const callNestN = (): boolean => nestN<number | undefined>(undefined)
+export const voidNull = (x: void | null): boolean => x === undefined
+export const voidNullRet = (): void | null => null
+export const nestOk = <T,>(x: T | undefined): boolean => x === undefined
+export const callNestOk = (): boolean => nestOk<number>(undefined)
+export const callNestOkUndef = (): boolean => nestOk<number | undefined>(undefined)

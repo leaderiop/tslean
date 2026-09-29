@@ -158,9 +158,9 @@ Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E123` | types | A type admits both `null` and `undefined` alongside a non-nullish member. | `number \| null \| undefined`; `x?: number \| null` | Use `T \| undefined` or `T \| null`: the model has one absent value per type, and `null` and `undefined` are different values (`null === undefined` is false). |
+| `TSL-E123` | types | A type admits both `null` and `undefined` alongside a non-nullish member, directly or through an instantiated type parameter or `void`. | `number \| null \| undefined`; `x?: number \| null`; `<T>(x: T \| undefined)` with `T = number \| null`; `void \| null` | Use `T \| undefined` or `T \| null`: the model has one absent value per type, and `null` and `undefined` are different values (`null === undefined` is false). |
 
-Registered by T-P0-37 (CCR-EL-148). Emitted by `packages/front/src/types.ts` (`mapUnion`, `mapPropertyField`); each shape (parameter, return, local, field, optional field, array/map element, alias, optional chain) has a negative test in `packages/front/test/null-undef.test.ts`. `null | undefined` alone stays `TSL-E103`.
+Registered by T-P0-37 (CCR-EL-148). Emitted by `packages/front/src/types.ts` (`mapUnion`, `mapPropertyField`); each shape (parameter, return, local, field, optional field, array/map element, alias, optional chain) has a negative test in `packages/front/test/null-undef.test.ts`. `null | undefined` alone stays `TSL-E103`. A type parameter bound to an absent-able type under the OTHER absent value (`T | undefined` with `T = number | null`) nests `null` under `undefined` in a Lean `Option (Option _)` whose argument coercion passes `null` as the outer `none`; it is refused in `mapUnion` (`absentKinds`), same-kind nests stay.
 
 ## Generator block (`TSL-E251`–`TSL-E252`)
 
