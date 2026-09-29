@@ -3,9 +3,9 @@ id: T-P2-11i
 title: "Proof port: MatcherEval, MatcherRefs, FieldPathShape"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-C
+claimed_at: 2026-09-29T15:42Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
