@@ -17,6 +17,7 @@ touches:
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "proof/TsLeanProofs/GroupByHead.lean"
+  - "proof/TsLeanProofs/FieldPathProject.lean"
   - ".plan/reports/P2-proof-port/T-P2-23.md"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-012]
@@ -32,6 +33,10 @@ ccr: null
 ## Goal
 
 `lean/TsLeanCorpus/Apps/GroupByHead.lean#groupByHead` is silently wrong: `const groups = new Map(); for (...) groups.set(head, [rest])` is emitted as `let groups := JsMap.empty` and `let _ ← ext_es_Map_prototype_set groups head [rest]`, the result bound to `_` and dropped, and the loop state is `Unit`. Every normal completion returns `JsMap.empty`; the TypeScript program returns `Map {a => [[x],[z]], b => [[y]]}` (T-P2-11k: `groupByHead_ok_empty`, `groupByHead_witness_diverges`, `legacy_groupByHead_mem_false`, all proved). The same holds for `existing.push(rest)` (the `else` branch: the pushed array is never observed). Make the emission mean what the TypeScript means, or refuse it.
+
+## Second instance
+
+`lean/TsLeanCorpus/Apps/FieldPathProject.lean#groupByHead` is the same code and has the same defect (T-P2-11m proved `TsLeanProofs.FieldPathProject.groupByHead_ok_empty`, `groupByHead_eq_empty`, `groupByHead_mem_false`); the fix and the re-port cover both, and `proof/TsLeanProofs/FieldPathProject.lean` is in this task's `touches`. T-P2-28 (`project`) must not claim a projection result before this task.
 
 ## Why
 
