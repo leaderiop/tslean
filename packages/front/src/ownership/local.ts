@@ -9,6 +9,7 @@ import type {
   TsirType,
 } from "@ts-lean/tsir"
 import { mutatingCallOf, mutatingMemberOf, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
+import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { exprParts, placeExprs, stmtParts, walkStmts } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
@@ -531,7 +532,9 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // An operand with no local root (`pick(item).push(1)`): the written value
         // may be, or be part of, any local that flows into the operand. Each is
         // written below its own slots (the indirect invocation is R-External).
-        if (call.member.indirect === true || call.operand === null) return
+        // A fresh temporary (`[...new Set([...a, ...b])].sort()`) is written, not
+        // what it was built from.
+        if (call.member.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
         for (const reached of contentsOf(call.operand).locals) {
           deepMutations.push({ root: reached, via: "call", depth: 2 })
           if (paramSet.has(reached) || loopBindings.has(reached)) pendingRoots.add(reached)

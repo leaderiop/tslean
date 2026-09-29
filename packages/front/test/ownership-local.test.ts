@@ -546,5 +546,11 @@ describe("a mutating call through a call result", () => {
   it("control: a fresh temporary operand writes nothing that another name holds", () => {
     const fresh: TsirExpr = { k: "array", items: [], type: ARR, span }
     expect(analyzeLocalMutation(syntheticProgram([{ name: "f", body: [letItem, pushOn(fresh)] }])).violations).toEqual([])
+    // The corpus shape (`fixtures/apps/visible-fields.ts` `unionFields`): `[...new Set([...a, ...b])].sort()`.
+    const spreadOf = (id: string): TsirExpr => ({ k: "array", items: [{ k: "spread", value: { k: "var", ref: id as never, type: ARR, span } }], type: ARR, span })
+    const sortFresh: TsirStmt = { k: "return", value: { k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: spreadOf("l:f_a"), args: [], type: ARR, span } }
+    const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "a", type: ARR }], body: [sortFresh] }]))
+    expect(analysis.violations).toEqual([])
+    expect(analysis.pendingParams.size).toBe(0)
   })
 })
