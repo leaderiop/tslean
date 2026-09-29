@@ -3,9 +3,9 @@ id: T-P4-02
 title: "Lean oracle generation"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-drt-p402
+claimed_at: 2026-09-29T19:25:03Z
 size: L
 priority: critical-path
 depends_on: [T-P4-01, T-P2-09]
@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-153
 ---
 
 # T-P4-02 — Lean oracle generation
