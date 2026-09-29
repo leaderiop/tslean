@@ -526,3 +526,25 @@ describe("mutation through a container that holds another name's value (T-P0-42)
     expect(codesOf([letOf(ITEM, obj()), letOf(arr, { k: "array", items: [], type: ARR, span }, ARR), mk(push(varOf(arr, ARR), varOf(ITEM))), arrDeep])).toContain("TSL-E300")
   })
 })
+
+/** A mutating call whose operand has no local root writes whatever flows into
+ * the operand (`pick(item).push(1)`; T-P0-49 residual, closed with T-P0-43). */
+describe("a mutating call through a call result", () => {
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+  const item = (id: string): TsirExpr => ({ k: "var", ref: id as never, type: REF, span })
+  const pickOf = (arg: TsirExpr): TsirExpr => ({ k: "call", callee: "v:input.ts#pick" as never, args: [arg], type: ARR, span })
+  const pushOn = (operand: TsirExpr): TsirStmt => ({ k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: operand, args: [lit(1)], ...meta } })
+  const letItem: TsirStmt = { k: "let", id: "l:f_item" as never, name: "item", type: REF, mutable: false, init: { k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: REF, span } }
+
+  it("writes the local that flows into it (TSL-E300: it escaped into the call) and marks a parameter pending", () => {
+    expect(analyzeLocalMutation(syntheticProgram([{ name: "f", body: [letItem, pushOn(pickOf(item("l:f_item")))] }])).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+    const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "p" }], body: [pushOn(pickOf(item("l:f_p")))] }]))
+    expect(analysis.pendingParams.get("v:input.ts#f" as never)).toEqual(["l:f_p"])
+  })
+
+  it("control: a fresh temporary operand writes nothing that another name holds", () => {
+    const fresh: TsirExpr = { k: "array", items: [], type: ARR, span }
+    expect(analyzeLocalMutation(syntheticProgram([{ name: "f", body: [letItem, pushOn(fresh)] }])).violations).toEqual([])
+  })
+})

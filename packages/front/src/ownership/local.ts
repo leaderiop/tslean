@@ -525,8 +525,19 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   walkStmts(fn.body, {
     expr: (expr) => {
       const call = mutatingCallOf(expr)
-      const root = call === undefined ? undefined : mutatedLocalOf(call)
-      if (call === undefined || root === undefined) return
+      if (call === undefined) return
+      const root = mutatedLocalOf(call)
+      if (root === undefined) {
+        // An operand with no local root (`pick(item).push(1)`): the written value
+        // may be, or be part of, any local that flows into the operand. Each is
+        // written below its own slots (the indirect invocation is R-External).
+        if (call.member.indirect === true || call.operand === null) return
+        for (const reached of contentsOf(call.operand).locals) {
+          deepMutations.push({ root: reached, via: "call", depth: 2 })
+          if (paramSet.has(reached) || loopBindings.has(reached)) pendingRoots.add(reached)
+        }
+        return
+      }
       // Writing the operand's own storage is one step below its value: `xs.push(x)`
       // is like `xs[i] = x`, `w.inner.push(x)` like `w.inner[i] = x`.
       deepMutations.push({ root, via: "call", depth: operandDepth(call.operand as TsirExpr) + 1 })
