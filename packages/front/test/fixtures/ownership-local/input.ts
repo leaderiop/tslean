@@ -101,3 +101,185 @@ export const paramMutation = (b: { v: number }): number => {
   b.v = b.v + 1;
   return b.v;
 };
+
+// --- T-P0-39: escape into a call whose RESULT is a primitive -----------------
+// JS keeps the alias `item` inside the receiver / callee's store whatever the
+// call returns (`push` returns the new length); the value model copies.
+
+export type Item = { n: number };
+export type Box = { n: number };
+
+/** e2d (T-P0-38 review probe): push returns a number, `item` still escapes. */
+export const e2d = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  arr.push(item);
+  item.n = 5;
+  return arr;
+};
+
+/** `unshift` returns a number too. */
+export const unshiftEscape = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  arr.unshift(item);
+  item.n = 5;
+  return arr;
+};
+
+/** `splice` returns the removed elements (an array), the receiver keeps `item`. */
+export const spliceEscape = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  arr.splice(0, 0, item);
+  item.n = 5;
+  return arr;
+};
+
+/** `Map#set` returns the map. */
+export const setEscape = (): Map<string, Item> => {
+  const item: Item = { n: 0 };
+  const m = new Map<string, Item>();
+  m.set("k", item);
+  item.n = 5;
+  return m;
+};
+
+/** `Set#add` returns the set. */
+export const addEscape = (): Set<Item> => {
+  const item: Item = { n: 0 };
+  const s = new Set<Item>();
+  s.add(item);
+  item.n = 5;
+  return s;
+};
+
+/** `fill` returns the array. */
+export const fillEscape = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [{ n: 1 }];
+  arr.fill(item);
+  item.n = 5;
+  return arr;
+};
+
+/** The retaining call sits inside a primitive-typed expression. */
+export const pushInArithmetic = (): number => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  const total = arr.push(item) + 1;
+  item.n = 5;
+  return total;
+};
+
+/** The retaining call sits in a comparison. */
+export const pushInComparison = (): number => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  const first = arr.push(item) === 1 ? arr.length : 0;
+  item.n = 5;
+  return first;
+};
+
+/** A user function that RETAINS its parameter, returning a primitive. */
+const keep = (bag: Item[], it: Item): number => bag.push(it);
+/** ... and one that only forwards to it (retention is transitive). */
+const keepVia = (bag: Item[], it: Item): number => keep(bag, it);
+/** A user function that only reads its parameter. */
+const peek = (it: Item): number => it.n;
+/** Recursive and read-only: the optimistic fixpoint must not invent retention. */
+const spin = (it: Item, k: number): number => (k > 0 ? spin(it, k - 1) : it.n);
+
+export const viaKeep = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  keep(arr, item);
+  item.n = 5;
+  return arr;
+};
+
+export const viaKeepTransitive = (): Item[] => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  keepVia(arr, item);
+  item.n = 5;
+  return arr;
+};
+
+/** Control: a callee whose summary says it does not retain. */
+export const viaPeek = (): number => {
+  const item: Item = { n: 0 };
+  peek(item);
+  spin(item, 2);
+  item.n = 5;
+  return item.n;
+};
+
+/** Controls: pure library reads and reads of primitive chains do not retain. */
+export const pureReads = (s: string): number => {
+  const item: Item = { n: 0 };
+  const arr: Item[] = [];
+  const a = Math.max(item.n, 1);
+  const b: number = arr.includes(item) ? 1 : 0;
+  const c = arr.length;
+  const d: number = s.startsWith("a") ? 1 : 0;
+  const e = s.indexOf("b");
+  item.n = a + b + c + d + e;
+  return item.n;
+};
+
+/** The spec's own counterexample (007 section 3): a PARAMETER stored, then mutated. */
+export const paramStoredThenMutated = (o: Item, result: Item[]): number => {
+  result.push(o);
+  o.n = 0;
+  return result.length;
+};
+
+// --- T-P0-39: throw before the mutation inside a loop ------------------------
+
+const boom = (n: number): number => {
+  if (n < 0) {
+    throw { tag: "neg" };
+  }
+  return n;
+};
+
+/** c6 (T-P0-38 review probe): iteration 2 throws with iteration 1's write kept. */
+export const c6 = (b: Box): void => {
+  for (let i = 0; i < 2; i = i + 1) {
+    boom(b.n - 1);
+    b.n = b.n - 1;
+  }
+};
+
+/** The same shape as a for-of and a while. */
+export const c6ForOf = (b: Box, xs: number[]): void => {
+  for (const x of xs) {
+    boom(x - 1);
+    b.n = b.n - 1;
+  }
+};
+
+export const c6While = (b: Box): void => {
+  let i = 0;
+  while (i < 2) {
+    boom(b.n - 1);
+    b.n = b.n - 1;
+    i = i + 1;
+  }
+};
+
+/** Throw guard BEFORE the loop: no iteration can throw after a write. */
+export const guardBeforeLoop = (b: Box): void => {
+  boom(b.n - 1);
+  for (let i = 0; i < 2; i = i + 1) {
+    b.n = b.n - 1;
+  }
+};
+
+/** A loop that mutates and never throws, then a throw-free tail. */
+export const loopNoThrow = (b: Box): void => {
+  for (let i = 0; i < 2; i = i + 1) {
+    b.n = b.n - 1;
+  }
+};

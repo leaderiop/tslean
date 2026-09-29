@@ -109,6 +109,22 @@ describe("local mutation analysis (T-P3-02)", () => {
     expect(param.ownership?.borrowedLocals).not.toContain("l:b")
   })
 
+  // T-P0-39: a call's RESULT type says nothing about what the call keeps.
+  it.each(["e2d", "unshiftEscape", "spliceEscape", "setEscape", "addEscape", "fillEscape", "pushInArithmetic", "pushInComparison", "viaKeep", "viaKeepTransitive", "paramStoredThenMutated"])(
+    "refuses mutation after the value was handed to a retaining call (%s) with TSL-E300",
+    async (name) => {
+      const { program, analysis } = await analyzed()
+      expect(fnResult(program, analysis, name).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+    },
+  )
+
+  it.each(["viaPeek", "pureReads"])("accepts a local passed only to callees / library reads that keep nothing (%s)", async (name) => {
+    const { program, analysis } = await analyzed()
+    const result = fnResult(program, analysis, name)
+    expect(result.violations).toEqual([])
+    expect(result.ownership?.ownedLocals.length).toBeGreaterThan(0)
+  })
+
   it("classifies ownership facts with disjoint lists", async () => {
     const { program, analysis } = await analyzed()
     for (const [decl, facts] of analysis.ownershipByFn) {
@@ -175,5 +191,147 @@ describe("local mutation walk reaches every position (T-P0-38)", () => {
 
   it("an escape inside an object field of a returned record makes a later write TSL-E300", () => {
     expect(analyze([objLet, { k: "expr", expr: { k: "object", decl: "t:input.ts#Rec" as never, fields: [{ name: "f", value: storeO }], type: REF, span } }, writeO]).codes).toEqual(["TSL-E300"])
+  })
+})
+
+/** T-P0-39: whether an argument escapes is decided per callee, in every TSIR
+ * position, never from the type of the call's result (every wrapper of the
+ * position tables is primitive-typed, which is exactly the hole). */
+describe("escape into a primitive-typed call (T-P0-39)", () => {
+  const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const varOf = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const O = "l:f_o"
+  const A = "l:f_arr"
+  const objLet: TsirStmt = { k: "let", id: O as never, name: "o", type: REF, mutable: false, init: { k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: REF, span } }
+  const arrLet: TsirStmt = { k: "let", id: A as never, name: "arr", type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } }
+  const writeO: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: O as never }, name: "v" }, value: lit(1) }
+  const o = varOf(O, REF)
+  const arr = varOf(A, ARR)
+  const ext = (id: string, args: readonly TsirExpr[] = [o], receiver: TsirExpr | undefined = arr): TsirExpr =>
+    ({ k: "extCall", ext: id as never, ...(receiver === undefined ? {} : { receiver }), args, ...meta }) as TsirExpr
+  const lib = (model: string, args: readonly TsirExpr[], receiver: TsirExpr | null = null): TsirExpr =>
+    ({ k: "libCall", model: model as never, receiver, args, ...meta }) as TsirExpr
+  const codesOf = (body: readonly TsirStmt[]): readonly string[] => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((v) => v.code)
+
+  const RETAINING = [
+    "x:es/Array#prototype.push",
+    "x:es/Array#prototype.unshift",
+    "x:es/Array#prototype.splice",
+    "x:es/Array#prototype.fill",
+    "x:es/ReadonlyArray#prototype.push",
+    "x:es/Map#prototype.set",
+    "x:es/Set#prototype.add",
+    "x:es/ObjectConstructor#assign",
+    "x:es/ObjectConstructor#defineProperty",
+    "x:es/Reflect#set",
+    "x:es/Function#prototype.call",
+    "x:effect/Effect#runSync",
+    "x:setTimeout",
+  ]
+  const KEEPING_NOTHING = [
+    "x:es/Array#prototype.includes",
+    "x:es/Array#prototype.indexOf",
+    "x:es/Array#prototype.join",
+    "x:es/String#prototype.startsWith",
+    "x:es/String#prototype.indexOf",
+    "x:es/Map#prototype.has",
+    "x:es/Set#prototype.has",
+    "x:es/Math#max",
+    "x:es/NumberConstructor#isFinite",
+    "x:es/NumberConstructor#isNaN",
+    "x:es/JSON#stringify",
+    "x:es/ObjectConstructor#keys",
+    "x:es/ObjectConstructor#hasOwn",
+    "x:es/ReadonlyArray#prototype.find",
+    "x:es/ReadonlyArray#prototype.every",
+    "x:es/Map#prototype.get",
+  ]
+
+  it.each(RETAINING)("%s hands its argument to a store: a later write is TSL-E300", (id) => {
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: ext(id) }, writeO])).toEqual(["TSL-E300"])
+  })
+
+  it.each(KEEPING_NOTHING)("control: %s keeps nothing: a later write is accepted", (id) => {
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: ext(id) }, writeO])).toEqual([])
+  })
+
+  it("a library call model follows the same rule", () => {
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: lib("lib:es/Array#prototype.push", [o], arr) }, writeO])).toEqual(["TSL-E300"])
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: lib("lib:es/Array#prototype.includes", [o], arr) }, writeO])).toEqual([])
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: lib("lib:es/Math#max", [{ k: "field", obj: o, name: "v", optionalChain: false, ...meta }]) }, writeO])).toEqual([])
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: lib("lib:unknown/Pkg#track", [o]) }, writeO])).toEqual(["TSL-E300"])
+  })
+
+  it("a call through a local function value is an unknown callee: its arguments escape", () => {
+    const viaLocal: TsirExpr = { k: "call", callee: "l:f_cb" as never, args: [o], ...meta }
+    expect(codesOf([objLet, { k: "expr", expr: viaLocal }, writeO])).toEqual(["TSL-E300"])
+  })
+
+  it("a primitive READ of a field chain escapes nothing", () => {
+    const read: TsirExpr = { k: "field", obj: o, name: "v", optionalChain: false, ...meta }
+    expect(codesOf([objLet, { k: "expr", expr: read }, writeO])).toEqual([])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a retaining call in statement position %s escapes its argument", (_name, mk) => {
+    expect(codesOf([objLet, arrLet, mk(ext("x:es/Array#prototype.push")), writeO])).toEqual(["TSL-E300"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a retaining call in expression position %s escapes its argument", (_name, mk) => {
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: mk(ext("x:es/Array#prototype.push")) }, writeO])).toEqual(["TSL-E300"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("control: a non-retaining call in statement position %s keeps the local mutable", (_name, mk) => {
+    expect(codesOf([objLet, arrLet, mk(ext("x:es/Array#prototype.includes")), writeO])).toEqual([])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("control: a non-retaining call in expression position %s keeps the local mutable", (_name, mk) => {
+    expect(codesOf([objLet, arrLet, { k: "expr", expr: mk(ext("x:es/Array#prototype.includes")) }, writeO])).toEqual([])
+  })
+
+  it("a retaining call in the object of a NON-primitive field / index read still runs", () => {
+    const push = ext("x:es/Array#prototype.push")
+    const fieldOf = { k: "field", obj: push, name: "inner", optionalChain: false, type: REF, span } as TsirExpr
+    const indexOf = { k: "index", arr: push, index: lit(0), type: REF, span } as TsirExpr
+    const bind = (init: TsirExpr): TsirStmt => ({ k: "let", id: "l:f_x" as never, name: "x", type: REF, mutable: false, init })
+    expect(codesOf([objLet, arrLet, bind(fieldOf), writeO])).toContain("TSL-E300")
+    expect(codesOf([objLet, arrLet, bind(indexOf), writeO])).toContain("TSL-E300")
+  })
+
+  // User callees: retention comes from the callee's own escape facts, to a fixpoint.
+  const callTo = (name: string, args: readonly TsirExpr[]): TsirStmt => ({ k: "expr", expr: { k: "call", callee: `v:input.ts#${name}` as never, args, ...meta } })
+  const param = (fn: string, name: string, type: TsirType): TsirExpr => varOf(`l:${fn}_${name}`, type)
+  const P2 = [{ name: "bag", type: ARR }, { name: "it", type: REF }]
+  const violations = (fns: Parameters<typeof syntheticProgram>[0]) => analyzeLocalMutation(syntheticProgram(fns)).violations.map((v) => v.code)
+
+  it("a mutually recursive pair retains the parameter when either side stores it", () => {
+    const fns = [
+      { name: "a", params: P2, body: [callTo("b", [param("a", "bag", ARR), param("a", "it", REF)])] },
+      { name: "b", params: P2, body: [callTo("a", [param("b", "bag", ARR), param("b", "it", REF)]), { k: "expr", expr: ext("x:es/Array#prototype.push", [param("b", "it", REF)], param("b", "bag", ARR)) } as TsirStmt] },
+      { name: "f", body: [objLet, arrLet, callTo("a", [arr, o]), writeO] },
+    ]
+    expect(violations(fns)).toEqual(["TSL-E300"])
+  })
+
+  it("a mutually recursive pair that only reads its parameter does not retain it", () => {
+    const P1 = [{ name: "it", type: REF }]
+    const fns = [
+      { name: "a", params: P1, body: [callTo("b", [param("a", "it", REF)])] },
+      { name: "b", params: P1, body: [callTo("a", [param("b", "it", REF)])] },
+      { name: "f", body: [objLet, callTo("a", [o]), writeO] },
+    ]
+    expect(violations(fns)).toEqual([])
+  })
+
+  it("a callee that is not in the program keeps every argument", () => {
+    expect(codesOf([objLet, callTo("missing", [o]), writeO])).toEqual(["TSL-E300"])
+  })
+
+  it("a parameter that escapes and is mutated in the same function is TSL-E300; mutated and moved out is not", () => {
+    const P = [{ name: "o", type: REF }, { name: "bag", type: ARR }]
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_o" as never }, name: "v" }, value: lit(1) }
+    const store: TsirStmt = { k: "expr", expr: ext("x:es/Array#prototype.push", [param("f", "o", REF)], param("f", "bag", ARR)) }
+    expect(analyzeLocalMutation(syntheticProgram([{ name: "f", params: P, body: [store, write] }])).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+    expect(analyzeLocalMutation(syntheticProgram([{ name: "f", params: P, body: [write, { k: "return", value: param("f", "o", REF) }] }])).violations).toEqual([])
   })
 })

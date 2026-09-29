@@ -19,7 +19,12 @@ import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../ts
  * the backward `JsResult` would drop the updated state (review T5c). A
  * `throw` statement, or a call to a same-module function that throws,
  * positioned after the first mutation (span order), refuses the function
- * with TSL-E307.
+ * with TSL-E307. A loop adds a back-edge: every statement of the loop's
+ * repeated region (condition, update, body) runs again after the mutations of
+ * the previous iteration, so a throwing statement/call ANYWHERE in that region
+ * is "after" a mutation in it whatever the source order (T-P0-39). The rule is
+ * path-insensitive: a throw guarded by a never-reached condition, or a body
+ * that always exits before a second iteration, is still refused.
  *
  * Known v0 frontier: callbacks mutating their parameters are refused
  * upstream by the pipeline's callback rules (T-P3-06); the aliasing case
@@ -136,12 +141,61 @@ function statementStart(statement: TsirStmt): number {
   return earliest
 }
 
+/** The place root of an assignment target, when it is one of `mutatedParams`. */
+function mutatedRoot(target: unknown, mutatedParams: ReadonlySet<LocalId>): boolean {
+  let cursor: unknown = target
+  while (cursor !== null && typeof cursor === "object") {
+    const view = cursor as { k?: string; local?: string; base?: unknown }
+    if (view.k === "local") return mutatedParams.has(view.local as LocalId)
+    if (view.k !== "field" && view.k !== "index") return false
+    cursor = view.base
+  }
+  return false
+}
+
+/** A call to a same-program function that throws (by declaration id: a name
+ * is not unique across modules, and a monomorphized instance carries its own
+ * id). */
+const isThrowingCall = (expr: TsirExpr, throwingCallees: ReadonlySet<string>): boolean =>
+  expr.k === "call" && throwingCallees.has(String(expr.callee))
+
+/** Whether a loop's repeated region (condition, update and body; `init` and a
+ * `for...of` iterable run once) contains both a mutation of a mutated
+ * parameter and a throwing statement or call, in any order: the next
+ * iteration runs the throw after the previous iteration's mutation. */
+function loopThrowsAfterMutation(
+  loop: TsirStmt,
+  mutatedParams: ReadonlySet<LocalId>,
+  throwingCallees: ReadonlySet<string>,
+): boolean {
+  if (loop.k !== "loop" && loop.k !== "forOf") return false
+  // `stmtParts` lists `init` / `iterable` first: they are outside the cycle.
+  const region = stmtParts(loop).slice(1)
+  let mutates = false
+  let throws = false
+  const visitor = {
+    stmt: (statement: TsirStmt): void => {
+      if (statement.k === "assign" && mutatedRoot(statement.target, mutatedParams)) mutates = true
+      if (statement.k === "throw") throws = true
+    },
+    expr: (expr: TsirExpr): void => {
+      if (isThrowingCall(expr, throwingCallees)) throws = true
+    },
+  }
+  for (const part of region) {
+    if (Array.isArray(part)) walkStmts(part as readonly TsirStmt[], visitor)
+    else walkTsirExpr(part as TsirExpr, visitor)
+  }
+  return mutates && throws
+}
+
 /** The first span position where the function mutates ANY of its
- * parameters, and whether a throw (or a call to a same-module throwing
+ * parameters, and whether a throw (or a call to a same-program throwing
  * function, in ANY position: a `let` initialiser, a condition, an object
- * field, a return value) appears after it. The walk is written over the
- * one-level `stmtParts` / `exprParts` so a statement's own effect is applied
- * AFTER its operands (`p.x = f()` evaluates `f()` before the store). */
+ * field, a return value) appears after it, or shares a loop with a mutation
+ * (the back-edge, T-P0-39). The walk is written over the one-level
+ * `stmtParts` / `exprParts` so a statement's own effect is applied AFTER its
+ * operands (`p.x = f()` evaluates `f()` before the store). */
 function throwAfterMutation(
   fn: TsirFunction,
   mutatedParams: ReadonlySet<LocalId>,
@@ -160,37 +214,15 @@ function throwAfterMutation(
   const visitExpr = (expr: TsirExpr): void => {
     visitParts(exprParts(expr))
     if (firstMutation === null) return
-    const isCall = expr.k === "call" || expr.k === "extCall" || expr.k === "libCall"
-    if (!isCall || spanStartOf(expr) < firstMutation) return
-    const name =
-      expr.k === "call"
-        ? String(expr.callee).replace(/^v:[^#]*#/, "")
-        : expr.k === "extCall"
-          ? String(expr.ext)
-          : String(expr.model)
-    if (throwingCallees.has(name)) throwsLater = true
+    if (spanStartOf(expr) < firstMutation) return
+    if (isThrowingCall(expr, throwingCallees)) throwsLater = true
   }
 
   const visitStmt = (statement: TsirStmt): void => {
     const start = statementStart(statement)
     visitParts(stmtParts(statement))
-    if (statement.k === "assign") {
-      let cursor: unknown = statement.target
-      while (cursor !== null && typeof cursor === "object") {
-        const view = cursor as { k?: string; local?: string; base?: unknown }
-        if (view.k === "local") {
-          const local = view.local as LocalId
-          if (mutatedParams.has(local) && (firstMutation === null || start < firstMutation)) {
-            firstMutation = start
-          }
-          break
-        }
-        if (view.k === "field" || view.k === "index") {
-          cursor = view.base
-          continue
-        }
-        break
-      }
+    if (statement.k === "assign" && mutatedRoot(statement.target, mutatedParams)) {
+      if (firstMutation === null || start < firstMutation) firstMutation = start
     }
     if (statement.k === "throw" && firstMutation !== null && start >= firstMutation) {
       throwsLater = true
@@ -198,6 +230,16 @@ function throwAfterMutation(
   }
 
   for (const statement of fn.body) visitStmt(statement)
+
+  // Loop back-edges: one total walk over every loop of the body (nested
+  // loops, loops inside lambdas and branches included).
+  if (!throwsLater) {
+    walkStmts(fn.body, {
+      stmt: (statement) => {
+        if (!throwsLater && loopThrowsAfterMutation(statement, mutatedParams, throwingCallees)) throwsLater = true
+      },
+    })
+  }
   return { firstMutation, throwsLater }
 }
 
@@ -210,10 +252,10 @@ export function analyzeParamOwnership(
   const byId = new Map<DeclId, TsirFunction>()
   for (const fn of functions) byId.set(fn.id, fn)
 
-  // Same-module throwing functions (for the throw-path rule).
+  // Throwing functions of the program, by declaration id (for the throw-path rule).
   const throwingCallees = new Set<string>()
   for (const fn of functions) {
-    if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.name)
+    if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.id)
   }
 
   // Call sites of every function, across all modules (uniqueness is a

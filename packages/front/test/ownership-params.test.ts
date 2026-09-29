@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type { TsirProgram } from "@ts-lean/tsir"
+import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { analyzeParamOwnership, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { extractProgram } from "../src/extract.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
 
 /** Hand-authored TSIR for the whole-program ownership questions. The
@@ -312,5 +313,123 @@ describe("param ownership walk reaches every position (T-P0-38)", () => {
   it.each(blockHosts.map(([name, host]) => [name, host] as const))("a mutation in block position %s then a throw after it refuses with TSL-E307", (_name, host) => {
     const thrower: TsirStmt = { k: "throw", value: { k: "lit", value: 1, type: num, span: at(60) } }
     expect(codes(mutating([host(store), thrower]), "v:input.ts#mut")).toEqual(["TSL-E307"])
+  })
+})
+
+/** T-P0-39: the throw-path rule is not span-ordered across a loop back-edge. */
+describe("throw-path rule across loop back-edges (T-P0-39)", () => {
+  const at = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
+  const num = { k: "num" } as const
+  const boomCall = (start: number): TsirExpr => ({ k: "call", callee: "v:input.ts#boom" as never, args: [], type: num, span: at(start) })
+  const calmCall = (start: number): TsirExpr => ({ k: "call", callee: "v:input.ts#calm" as never, args: [], type: num, span: at(start) })
+  const lit = (value: number, start: number): TsirExpr => ({ k: "lit", value, type: num, span: at(start) })
+  const boomStmt: TsirStmt = { k: "expr", expr: boomCall(5) }
+  const throwStmt: TsirStmt = { k: "throw", value: lit(1, 6) }
+  const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: lit(1, 20) }
+  const owned = new Map<DeclId, string[]>([["v:input.ts#mut" as DeclId, ["p"]]])
+  const program = (body: readonly TsirStmt[]) =>
+    syntheticProgram([
+      { name: "boom", exported: false, throws: true, body: [{ k: "throw", value: lit(1, 1) }] },
+      { name: "calm", exported: false, body: [{ k: "return", value: lit(1, 2) }] },
+      { name: "mut", exported: true, params: [{ name: "p" }], mutated: ["p"], body },
+    ])
+  // `//@ owns p` keeps TSL-E301 (unknown callers of an exported function) out of the way.
+  const codes = (body: readonly TsirStmt[]): readonly string[] =>
+    analyzeParamOwnership(program(body), { ownsParamNames: owned }).violations.map((v) => v.code)
+
+  const whileLoop = (body: readonly TsirStmt[], cond: TsirExpr | null = lit(1, 3)): TsirStmt => ({ k: "loop", kind: "while", init: [], cond, update: [], body, label: null })
+  const forLoop = (init: readonly TsirStmt[], cond: TsirExpr | null, update: readonly TsirStmt[], body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "for", init, cond, update, body, label: null })
+  const doWhile = (body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "doWhile", init: [], cond: lit(1, 3), update: [], body, label: null })
+  const forOf = (body: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:mut_y" as never, iterable: lit(0, 4), body, label: null })
+
+  it.each([
+    ["while", (b: readonly TsirStmt[]) => whileLoop(b)],
+    ["for", (b: readonly TsirStmt[]) => forLoop([], lit(1, 3), [], b)],
+    ["do-while", doWhile],
+    ["for-of", forOf],
+  ] as const)("a throwing call BEFORE the mutation in a %s body is TSL-E307 (the c6 shape)", (_name, loop) => {
+    expect(codes([loop([boomStmt, store])])).toEqual(["TSL-E307"])
+  })
+
+  it.each([
+    ["while", (b: readonly TsirStmt[]) => whileLoop(b)],
+    ["for", (b: readonly TsirStmt[]) => forLoop([], lit(1, 3), [], b)],
+    ["do-while", doWhile],
+    ["for-of", forOf],
+  ] as const)("a throw statement BEFORE the mutation in a %s body is TSL-E307", (_name, loop) => {
+    expect(codes([loop([throwStmt, store])])).toEqual(["TSL-E307"])
+  })
+
+  it("the order inside the body does not matter (mutation first is the sequential rule)", () => {
+    expect(codes([whileLoop([store, boomStmt])])).toEqual(["TSL-E307"])
+  })
+
+  it("a throwing loop condition or update runs after the previous iteration's mutation", () => {
+    expect(codes([whileLoop([store], boomCall(1))])).toEqual(["TSL-E307"])
+    expect(codes([forLoop([], lit(1, 3), [{ k: "expr", expr: boomCall(1) }], [store])])).toEqual(["TSL-E307"])
+    expect(codes([forLoop([], boomCall(1), [], [store])])).toEqual(["TSL-E307"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a throwing call in statement position %s before the mutation, inside a loop body, is TSL-E307", (_name, mk) => {
+    expect(codes([whileLoop([mk(boomCall(5)), store])])).toEqual(["TSL-E307"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a throwing call in expression position %s before the mutation, inside a loop body, is TSL-E307", (_name, mk) => {
+    expect(codes([whileLoop([{ k: "expr", expr: mk(boomCall(5)) }, store])])).toEqual(["TSL-E307"])
+  })
+
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a throw in block position %s and the mutation elsewhere in the same loop body is TSL-E307", (_name, host) => {
+    expect(codes([whileLoop([host(boomStmt), store])])).toEqual(["TSL-E307"])
+    expect(codes([whileLoop([boomStmt, host(store)])])).toEqual(["TSL-E307"])
+  })
+
+  it("the throw and the mutation may sit in different nested loops of the same cycle", () => {
+    expect(codes([whileLoop([boomStmt, forOf([store])])])).toEqual(["TSL-E307"])
+    expect(codes([whileLoop([forOf([boomStmt]), store])])).toEqual(["TSL-E307"])
+  })
+
+  it("a throw guarded by a condition that is never true is still refused (conservative)", () => {
+    const guarded: TsirStmt = { k: "if", cond: { k: "lit", value: false, type: { k: "bool" }, span: at(4) }, then: [boomStmt], else: [] }
+    expect(codes([whileLoop([guarded, store])])).toEqual(["TSL-E307"])
+  })
+
+  it("control: a throw before the loop, or in a once-only init / iterable, is accepted", () => {
+    expect(codes([boomStmt, whileLoop([store])])).toEqual([])
+    expect(codes([forLoop([boomStmt], lit(1, 3), [], [store])])).toEqual([])
+    expect(codes([{ k: "forOf", binding: "l:mut_y" as never, iterable: boomCall(5), body: [store], label: null }])).toEqual([])
+  })
+
+  it("control: a loop that mutates and calls only non-throwing functions is accepted", () => {
+    expect(codes([whileLoop([{ k: "expr", expr: calmCall(5) }, store])])).toEqual([])
+    expect(codes([whileLoop([store])])).toEqual([])
+  })
+
+  it("control: a loop that throws and mutates only a non-parameter is accepted", () => {
+    const local: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_other" as never }, name: "f" }, value: lit(1, 20) }
+    expect(codes([whileLoop([boomStmt, local])])).toEqual([])
+  })
+
+  it("a throwing callee is identified by declaration id, not by name", () => {
+    // `boom` in another module is not this module's `boom`: only its id counts.
+    const twin = syntheticProgram([
+      { name: "calm", exported: false, body: [{ k: "return", value: lit(1, 2) }] },
+      { name: "mut", exported: true, params: [{ name: "p" }], mutated: ["p"], body: [whileLoop([{ k: "expr", expr: { k: "call", callee: "v:other.ts#boom" as never, args: [], type: num, span: at(5) } }, store])] },
+    ])
+    expect(analyzeParamOwnership(twin, { ownsParamNames: owned }).violations).toEqual([])
+  })
+
+  it("the extracted probes: c6 (for), for-of and while shapes are TSL-E307; the guard-before-loop and no-throw shapes are not", async () => {
+    const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root })
+    const byName = (name: string) => extracted.modules.flatMap((m) => m.functions).find((f) => f.name === name)
+    const ownsAll = new Map<DeclId, string[]>()
+    for (const name of ["c6", "c6ForOf", "c6While", "guardBeforeLoop", "loopNoThrow"]) ownsAll.set(byName(name)!.id, ["b"])
+    const analysis = analyzeParamOwnership(extracted, { ownsParamNames: ownsAll })
+    const codesOf = (name: string) => analysis.violations.filter((v) => v.decl === byName(name)!.id).map((v) => v.code)
+    expect(codesOf("c6")).toEqual(["TSL-E307"])
+    expect(codesOf("c6ForOf")).toEqual(["TSL-E307"])
+    expect(codesOf("c6While")).toEqual(["TSL-E307"])
+    expect(codesOf("guardBeforeLoop")).toEqual([])
+    expect(codesOf("loopNoThrow")).toEqual([])
   })
 })

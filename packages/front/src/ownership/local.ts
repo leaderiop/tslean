@@ -40,6 +40,18 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * produce primitives (`out.length`, `role.length`) do not make a local
  * escape: a primitive cannot alias the storage.
  *
+ * A call's RESULT type says nothing about what the call KEEPS (T-P0-39):
+ * `arr.push(item)` returns a number and still stores the reference. Whether
+ * an argument escapes is decided per callee, never from the result type
+ * (spec 007 §3.4): an external escapes its arguments unless it is an ES
+ * built-in of a known non-retaining owner (String, Math, Array reads, …, and
+ * never `push`/`unshift`/`splice`/`set`/`add`/`fill`), a user function
+ * escapes the arguments for exactly those parameters its own body lets
+ * escape (a fixpoint over the program, so retention is transitive), a local
+ * function value is unknown. A call nested in a primitive-typed expression
+ * (`arr.push(x) + 1`, `f(x) === 1`) or in the object of a field read is
+ * examined the same way; only a primitive READ (`out.length`) is exempt.
+ *
  * Receiver-mutating method calls (`arr.push(x)`, `map.set(k, v)`) are
  * `extCall`s that carry their receiver (T-P0-23). Inside an array `for…of`
  * body the receiver's root local decides: the iterated array's own root is a
@@ -110,6 +122,62 @@ const isAllocation = (expr: TsirExpr): boolean => {
   return false
 }
 
+/** Methods whose ARGUMENTS the receiver keeps (spec 007 §3.4: the matching
+ * `captures` clause is absent from every uncontracted external). */
+const RETAINING_METHODS: ReadonlySet<string> = new Set(["push", "unshift", "splice", "set", "add", "fill"])
+
+/** ES built-in owners whose members never keep a reference to an argument,
+ * except the {@link RETAINING_METHODS}. Callbacks they take run
+ * synchronously; their bodies are walked like any other code. */
+const NON_RETAINING_OWNERS: ReadonlySet<string> = new Set([
+  "String",
+  "Number",
+  "Boolean",
+  "BigInt",
+  "Math",
+  "JSON",
+  "Array",
+  "ReadonlyArray",
+  "Map",
+  "ReadonlyMap",
+  "Set",
+  "ReadonlySet",
+])
+
+/** `Object` statics that only read (`assign`, `defineProperty`,
+ * `setPrototypeOf` store their arguments and are not listed). */
+const NON_RETAINING_OBJECT_STATICS: ReadonlySet<string> = new Set([
+  "keys",
+  "values",
+  "entries",
+  "hasOwn",
+  "getOwnPropertyNames",
+  "isFrozen",
+  "isSealed",
+  "isExtensible",
+])
+
+/** Whether an external / library callee (`x:es/Array#prototype.push`,
+ * `lib:es/Math#max`) may keep a reference to any of its arguments. Anything
+ * that is not a known non-retaining ES built-in (a package export, a global,
+ * a `Function#call`, `Reflect.*`) is an uncontracted hand-off. */
+function externalRetainsArgs(id: string): boolean {
+  const match = /^es\/([A-Za-z]+)#(?:prototype\.)?(.+)$/.exec(id.replace(/^(?:x|lib):/, ""))
+  if (match === null) return true
+  // Static members hang off the constructor interface (`NumberConstructor#isFinite`,
+  // `ObjectConstructor#keys`); `Math` / `JSON` are the namespace objects.
+  const owner = (match[1] as string).replace(/Constructor$/, "")
+  const member = match[2] as string
+  if (RETAINING_METHODS.has(member)) return true
+  if (owner === "Object") return !NON_RETAINING_OBJECT_STATICS.has(member)
+  return !NON_RETAINING_OWNERS.has(owner)
+}
+
+/** Whether argument `index` of a call to the user function `callee` is kept
+ * by it, from the callee's own escape facts (a fixpoint, see
+ * `analyzeLocalMutation`). An unknown callee keeps everything. */
+type RetentionOracle = (callee: DeclId, index: number) => boolean
+
 /** The local a place-shaped expression is rooted at. */
 function exprRoot(expr: TsirExpr): LocalId | undefined {
   if (expr.k === "var") {
@@ -157,7 +225,7 @@ interface Facts {
   readonly pendingRoots: Set<LocalId>
 }
 
-function collect(fn: TsirFunction): Facts {
+function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
@@ -168,14 +236,22 @@ function collect(fn: TsirFunction): Facts {
   const paramSet = new Set(params)
   const loopBindings = new Set<LocalId>()
 
+  const isCall = (expr: TsirExpr): expr is Extract<TsirExpr, { k: "call" | "extCall" | "libCall" }> =>
+    expr.k === "call" || expr.k === "extCall" || expr.k === "libCall"
+
   /** One expression scan: records every local that flows by reference out
    * of `expr` into `escaped` (skipping `except` — a store into a place's
    * own root reads itself), and notes receiver-mutating method calls.
-   * Primitive-typed sub-expressions cannot alias storage and are skipped,
-   * so reads like `out.length` or `role.length` never escape their
-   * roots. */
+   * A primitive-typed READ (`out.length`, a `num`, an `eq`) cannot alias
+   * storage, so it escapes nothing itself; the calls nested in it still run
+   * and are examined by `scanCalls` / `scanCall` (T-P0-39: a call's result
+   * type does not say what the call keeps). */
   const scanExpr = (expr: TsirExpr, except: LocalId | undefined): void => {
-    if (isPrimitiveExpr(expr)) return
+    if (isPrimitiveExpr(expr)) {
+      if (isCall(expr)) scanCall(expr, except)
+      else scanCalls(expr, except)
+      return
+    }
     if (expr.k === "var") {
       const ref = String(expr.ref)
       if (ref.startsWith("l:") && ref !== except) escaped.add(ref as LocalId)
@@ -184,7 +260,9 @@ function collect(fn: TsirFunction): Facts {
     if (expr.k === "field" || expr.k === "index") {
       // A read position cannot create a new alias: whatever the chain
       // reads was stored into its owner at an earlier store, where it
-      // already escaped.
+      // already escaped. The object / array / index sub-expressions still
+      // run: a call in them is examined (`store(item).inner`).
+      scanCalls(expr, except)
       return
     }
     if (expr.k === "extCall") {
@@ -211,6 +289,48 @@ function collect(fn: TsirFunction): Facts {
       return
     }
     scanChildren(expr, except)
+  }
+
+  /** A call whose result does not carry its arguments onward (a primitive
+   * result, or the operand of a comparison / read): an argument escapes
+   * exactly when the callee keeps it. The rest of the operands are scanned
+   * for the calls they contain. */
+  function scanCall(expr: Extract<TsirExpr, { k: "call" | "extCall" | "libCall" }>, except: LocalId | undefined): void {
+    let retained: (index: number) => boolean
+    let keepsArgs: boolean
+    if (expr.k === "call") {
+      const callee = String(expr.callee)
+      const unknownCallee = !callee.startsWith("v:")
+      retained = (index) => unknownCallee || retains(callee as DeclId, index)
+      keepsArgs = unknownCallee
+    } else {
+      keepsArgs = externalRetainsArgs(String(expr.k === "extCall" ? expr.ext : expr.model))
+      retained = () => keepsArgs
+    }
+    const receiver = expr.k === "call" ? undefined : expr.receiver
+    if (receiver !== undefined && receiver !== null) {
+      // The container a mutating method stores into is read, not aliased:
+      // only a receiver with no local root is scanned like an argument.
+      if (keepsArgs && exprRoot(receiver) === undefined) scanExpr(receiver, except)
+      else scanCalls(receiver, except)
+    }
+    expr.args.forEach((arg, index) => {
+      if (retained(index)) scanExpr(arg, except)
+      else scanCalls(arg, except)
+    })
+  }
+
+  /** Examine an expression only for the calls it contains: every operand of
+   * a read-shaped node runs, nothing is aliased by the node itself. */
+  function scanCalls(node: TsirExpr, except: LocalId | undefined): void {
+    if (isCall(node)) {
+      scanCall(node, except)
+      return
+    }
+    for (const part of exprParts(node)) {
+      if (Array.isArray(part)) walk(part as readonly TsirStmt[])
+      else scanCalls(part as TsirExpr, except)
+    }
   }
 
   /** Descend into every expression-shaped child (total: object/spread fields,
@@ -329,15 +449,55 @@ function mutatesRootIn(root: LocalId, body: readonly TsirStmt[]): boolean {
   return found
 }
 
+/** Per-function facts, with parameter retention resolved to a fixpoint.
+ *
+ * A parameter is RETAINED by its function when the function's own body lets
+ * it escape (stored, captured, handed to a retaining call, bound to another
+ * name). Callers consult that summary for calls whose result is primitive
+ * (T-P0-39). The iteration starts from "nothing is retained" and only ever
+ * adds parameters, so it terminates after at most `#params + 1` rounds and a
+ * recursive read-only function is not made retaining by its own recursion. A
+ * callee outside the program keeps every argument. */
+function retentionFixpoint(functions: readonly TsirFunction[]): Map<DeclId, Facts> {
+  const byId = new Map<DeclId, TsirFunction>()
+  for (const fn of functions) byId.set(fn.id, fn)
+  const retained = new Map<DeclId, Set<number>>()
+  const oracle: RetentionOracle = (callee, index) => {
+    const target = byId.get(callee)
+    if (target === undefined || index >= target.params.length) return true
+    return retained.get(callee)?.has(index) === true
+  }
+  for (;;) {
+    const facts = new Map<DeclId, Facts>()
+    let changed = false
+    for (const fn of functions) {
+      const own = collect(fn, oracle)
+      facts.set(fn.id, own)
+      const set = retained.get(fn.id) ?? new Set<number>()
+      fn.params.forEach((param, index) => {
+        if (own.escaped.has(param.id) && !set.has(index)) {
+          set.add(index)
+          changed = true
+        }
+      })
+      retained.set(fn.id, set)
+    }
+    if (!changed) return facts
+  }
+}
+
 /** Analyze every function of the program. Pure and order-stable. */
 export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysis {
   const ownershipByFn = new Map<DeclId, OwnershipFacts>()
   const pendingParams = new Map<DeclId, LocalId[]>()
   const violations: LocalMutationViolation[] = []
 
+  const functions = program.modules.flatMap((m) => m.functions)
+  const factsByFn = retentionFixpoint(functions)
+
   for (const module of program.modules) {
     for (const fn of module.functions) {
-      const facts = collect(fn)
+      const facts = factsByFn.get(fn.id) as Facts
 
       // Live iteration (spec 007 §7): the iterated array must not be
       // structurally mutated by its own loop body, and a receiver-
@@ -360,7 +520,21 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
       // refused (the storage belongs to that value's owner).
       for (const mutation of facts.deepMutations) {
         const root = mutation.root
-        if (facts.params.includes(root)) continue // pending, T-P3-05
+        if (facts.params.includes(root)) {
+          // Uniqueness at the call sites is T-P3-05's; the escape rule is
+          // not (spec 007 §3 counterexample: `result.push(o); o.timeout = 0`
+          // with `o` a parameter). A parameter that is stored / captured /
+          // handed to a retaining call anywhere in the body and is also
+          // mutated there is refused, flow-insensitively like a local.
+          if (facts.escaped.has(root)) {
+            violations.push({
+              decl: fn.id,
+              code: "TSL-E300",
+              message: `mutation of parameter ${root} in a function that also lets it escape (spec 007 R-Escape)`,
+            })
+          }
+          continue
+        }
         if (!facts.locals.has(root)) continue // captures: T-P3-06
         if (!facts.allocated.has(root)) {
           violations.push({
@@ -385,7 +559,9 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
           owned.push(local)
         }
       }
-      const borrowed: LocalId[] = facts.params.filter((p) => !facts.pendingRoots.has(p))
+      // Disjoint from `escapingLocals` (spec 007 §2): a parameter the body
+      // stores or hands to a retaining call is escaping, not borrowed.
+      const borrowed: LocalId[] = facts.params.filter((p) => !facts.pendingRoots.has(p) && !facts.escaped.has(p))
       ownershipByFn.set(fn.id, {
         ownedLocals: owned,
         borrowedLocals: borrowed,
