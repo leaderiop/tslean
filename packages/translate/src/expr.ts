@@ -65,6 +65,11 @@ interface LibCallRow {
 const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/Array#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
   "lib:es/String#prototype.split": { fn: "TsLean.JsString.split", monadic: true, receiver: "first" },
+  // Math (lean/TsLean/Math.lean). `max`/`min` take the argument LIST (variadic in JS).
+  "lib:es/Math#max": { fn: "TsLean.Math.max", monadic: true, receiver: "first" },
+  "lib:es/Math#min": { fn: "TsLean.Math.min", monadic: true, receiver: "first" },
+  "lib:es/Math#floor": { fn: "TsLean.Math.floor", monadic: true, receiver: "first" },
+  "lib:es/Math#abs": { fn: "TsLean.Math.abs", monadic: true, receiver: "first" },
   "lib:es/Map#constructor": { fn: "TsLean.JsMap.empty", monadic: false, receiver: "first" },
   "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
 }
@@ -362,6 +367,9 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (expr.model === "lib:es/String#prototype.split") {
         // split (s) (sep : Option JsString) (limit : Option JsNum)
         args = [args[0] === undefined ? "none" : `(some ${args[0]})`, args[1] === undefined ? "none" : `(some ${args[1]})`]
+      }
+      if (expr.model === "lib:es/Math#max" || expr.model === "lib:es/Math#min") {
+        args = [`[${argDocs.map((d) => render(d)).join(", ")}]`]
       }
       if (expr.model === "lib:es/Set#constructor") {
         const key = expr.type.k === "set" ? setKey(expr.type.elem) : "TsLean.JsKey.str"

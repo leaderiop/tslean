@@ -1288,32 +1288,6 @@
       }
     },
     {
-      "decl": "v:apps/security-label.ts#join",
-      "codes": [
-        "TSL-E213"
-      ],
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2193,
-        "end": 2380,
-        "line": 54,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/security-label.ts#meet",
-      "codes": [
-        "TSL-E213"
-      ],
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2382,
-        "end": 2626,
-        "line": 59,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/service-port.ts#DatabaseService",
       "codes": [
         "TSL-E101"
@@ -4415,86 +4389,6 @@
         "end": 1557,
         "line": 28,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2280,
-        "end": 2284,
-        "line": 55,
-        "column": 10
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2280,
-        "end": 2284,
-        "line": 55,
-        "column": 10
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2519,
-        "end": 2523,
-        "line": 62,
-        "column": 12
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2519,
-        "end": 2523,
-        "line": 62,
-        "column": 12
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2280,
-        "end": 2284,
-        "line": 55,
-        "column": 10
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2280,
-        "end": 2284,
-        "line": 55,
-        "column": 10
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2519,
-        "end": 2523,
-        "line": 62,
-        "column": 12
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/security-label.ts",
-        "start": 2519,
-        "end": 2523,
-        "line": 62,
-        "column": 12
       }
     },
     {

@@ -341,7 +341,15 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
     if (model !== undefined) {
       let receiver: TsirExpr | null = null
-      if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+      // A static library member (`Math.max`) is called on the global namespace
+      // object, which is a qualifier and not a value: it has no receiver and
+      // the callee is NOT lowered as an identifier (that would refuse the
+      // library object itself with TSL-E213). Only instance members
+      // (`es/Array#prototype.map`) carry the value they are called on. A user
+      // namespace never reaches here (its origin is `local`, and the plain
+      // identifier path still refuses namespace member calls).
+      const staticLibraryMember = origin.k === "lib" && !origin.name.includes("#prototype.")
+      if (!staticLibraryMember && callee.kind === SyntaxKind.PropertyAccessExpression) {
         const lowered = lowerExpr(ctx, (callee as unknown as { expression: Node }).expression)
         if (isDiagnostic(lowered)) return lowered
         receiver = lowered

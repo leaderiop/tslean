@@ -333,6 +333,25 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("lowers Math.max / Math.min / Math.floor member calls to receiver-less libCalls (T-P2-18)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      const max = asExpr(lowerByName("mathMax")) as unknown as { k: string; model: string; receiver: unknown; args: TsirExpr[] }
+      expect(max).toMatchObject({ k: "libCall", model: "lib:es/Math#max", receiver: null })
+      expect(max.args).toHaveLength(2)
+      const min3 = asExpr(lowerByName("mathMin3")) as unknown as { k: string; model: string; receiver: unknown; args: TsirExpr[] }
+      expect(min3).toMatchObject({ k: "libCall", model: "lib:es/Math#min", receiver: null })
+      expect(min3.args).toHaveLength(3)
+      expect(asExpr(lowerByName("mathMaxNone"))).toMatchObject({ k: "libCall", model: "lib:es/Math#max", receiver: null, args: [] })
+      expect(asExpr(lowerByName("mathFloor"))).toMatchObject({ k: "libCall", model: "lib:es/Math#floor", receiver: null })
+    })
+  })
+
+  it("refuses a spread argument of Math.max instead of dropping it (TSL-E214)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("mathMaxSpread")).toHaveProperty("code", "TSL-E214")
+    })
+  })
+
   it("lowers element access, field access and optional chains", async () => {
     await exprFixture(({ lowerByName }) => {
       expect(asExpr(lowerByName("elemAccess"))).toMatchObject({ k: "index" })

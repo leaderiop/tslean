@@ -52,15 +52,29 @@ def compareLabels (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompart
     if bOverA then
       return (TsLean.JsString.ofUtf16 "DominatedBy")
     return (TsLean.JsString.ofUtf16 "Incomparable")
+def join {ε : Type} (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult ε Record_RecordCompartmentsLevel :=
+  do
+    let max_10 ← TsLean.Math.max [a.level, b.level]
+    return ({ level := max_10, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str (a.compartments ++ b.compartments))))) } : Record_RecordCompartmentsLevel)
 def labelDominates (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult TsLean.TslValue Bool :=
   do
-    let compareLabels_10 ← compareLabels a b
-    let ordering := compareLabels_10
+    let compareLabels_11 ← compareLabels a b
+    let ordering := compareLabels_11
     return ((ordering == (TsLean.JsString.ofUtf16 "Equal")) || (ordering == (TsLean.JsString.ofUtf16 "Dominates")))
+def meet {ε : Type} (a : Record_RecordCompartmentsLevel) (b : Record_RecordCompartmentsLevel) : TsLean.JsResult ε Record_RecordCompartmentsLevel :=
+  do
+    let inB := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str b.compartments))
+    let min_12 ← TsLean.Math.min [a.level, b.level]
+    let es_ReadonlyArray_prototype_filter_14 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a a.compartments (fun (c : TsLean.JsString) => do
+        let es_Set_prototype_has_13 ← TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 inB c
+        pure es_Set_prototype_has_13)
+    return ({ level := min_12, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str es_ReadonlyArray_prototype_filter_14)))) } : Record_RecordCompartmentsLevel)
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel
 -- extern signatures for apps/security-label.ts (T-P2-07 regeneration)
 -- extern x:es/ReadonlyArray#prototype.every
+-- extern x:es/Set#prototype.has
+-- extern x:es/ReadonlyArray#prototype.filter
 -- extern x:es/Set#prototype.has
 end TsLeanCorpus.Apps.SecurityLabel

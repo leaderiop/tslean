@@ -68,8 +68,22 @@
     },
     {
       "kind": "function",
-      "lean": "TsLeanCorpus.Apps.SecurityLabel.labelDominates",
+      "lean": "TsLeanCorpus.Apps.SecurityLabel.join",
       "leanLine": 55,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 21,
+        "end": 2380,
+        "file": "apps/security-label.ts",
+        "line": 54,
+        "start": 2213
+      },
+      "tsirId": "v:apps/security-label.ts#join"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SecurityLabel.labelDominates",
+      "leanLine": 59,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -79,38 +93,23 @@
         "start": 2042
       },
       "tsirId": "v:apps/security-label.ts#labelDominates"
-    }
-  ],
-  "module": "apps/security-label.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E213"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2380,
-        "file": "apps/security-label.ts",
-        "line": 54,
-        "start": 2193
-      },
-      "tsirId": "v:apps/security-label.ts#join"
     },
     {
-      "codes": [
-        "TSL-E213"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SecurityLabel.meet",
+      "leanLine": 64,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 21,
         "end": 2626,
         "file": "apps/security-label.ts",
         "line": 59,
-        "start": 2382
+        "start": 2402
       },
       "tsirId": "v:apps/security-label.ts#meet"
     }
   ],
+  "module": "apps/security-label.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

@@ -3,7 +3,7 @@ id: T-P2-18
 title: "Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-18
 claimed_at: 2026-09-29T08:29Z
 size: M
@@ -19,6 +19,9 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "proof/TsLeanProofs/SecurityLabel.lean"
   - ".plan/reports/P2-proof-port/T-P2-18.md"
+  - ".plan/reports/P2-corpus-frontier.md"
+  - "lean/TsLean/Tests/MathCallee.lean"
+  - "lean/TsLean/Tests.lean"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

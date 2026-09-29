@@ -112,3 +112,10 @@ export const mixedLocal = (): number => {
 export const findFirst = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.find(f)
 export const staticIsFinite = (x: number) => Number.isFinite(x)
 export const chainedFind = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.slice(1).find(f)
+
+// T-P2-18: static members of the global Math object are library calls with no receiver.
+export const mathMax = (a: number, b: number) => Math.max(a, b)
+export const mathMin3 = (a: number, b: number, c: number) => Math.min(a, b, c)
+export const mathMaxNone = () => Math.max()
+export const mathFloor = (a: number) => Math.floor(a)
+export const mathMaxSpread = (xs: ReadonlyArray<number>) => Math.max(...xs)

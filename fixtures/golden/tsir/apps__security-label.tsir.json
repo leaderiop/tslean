@@ -25,6 +25,34 @@
         "k": "bool"
       },
       "throws": null
+    },
+    {
+      "id": "x:es/ReadonlyArray#prototype.filter",
+      "origin": {
+        "k": "lib",
+        "name": "es/ReadonlyArray#prototype.filter"
+      },
+      "params": [],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": false
+      },
+      "throws": null
+    },
+    {
+      "id": "x:es/Set#prototype.has",
+      "origin": {
+        "k": "lib",
+        "name": "es/Set#prototype.has"
+      },
+      "params": [],
+      "result": {
+        "k": "bool"
+      },
+      "throws": null
     }
   ],
   "functions": [
@@ -924,6 +952,291 @@
     {
       "body": [
         {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 19,
+                          "end": 2290,
+                          "file": "apps/security-label.ts",
+                          "line": 55,
+                          "start": 2289
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 19,
+                        "end": 2296,
+                        "file": "apps/security-label.ts",
+                        "line": 55,
+                        "start": 2289
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 28,
+                          "end": 2299,
+                          "file": "apps/security-label.ts",
+                          "line": 55,
+                          "start": 2298
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 28,
+                        "end": 2305,
+                        "file": "apps/security-label.ts",
+                        "line": 55,
+                        "start": 2298
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "libCall",
+                  "model": "lib:es/Math#max",
+                  "receiver": null,
+                  "span": {
+                    "column": 10,
+                    "end": 2306,
+                    "file": "apps/security-label.ts",
+                    "line": 55,
+                    "start": 2280
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "args": [
+                          {
+                            "items": [
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "compartments",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:a",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 2341,
+                                      "file": "apps/security-label.ts",
+                                      "line": 56,
+                                      "start": 2340
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 33,
+                                    "end": 2354,
+                                    "file": "apps/security-label.ts",
+                                    "line": 56,
+                                    "start": 2340
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              },
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "compartments",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:b",
+                                    "span": {
+                                      "column": 52,
+                                      "end": 2360,
+                                      "file": "apps/security-label.ts",
+                                      "line": 56,
+                                      "start": 2359
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 52,
+                                    "end": 2373,
+                                    "file": "apps/security-label.ts",
+                                    "line": 56,
+                                    "start": 2359
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              }
+                            ],
+                            "k": "array",
+                            "span": {
+                              "column": 29,
+                              "end": 2374,
+                              "file": "apps/security-label.ts",
+                              "line": 56,
+                              "start": 2336
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": false
+                            }
+                          }
+                        ],
+                        "k": "libCall",
+                        "model": "lib:es/Set#constructor",
+                        "receiver": null,
+                        "span": {
+                          "column": 21,
+                          "end": 2375,
+                          "file": "apps/security-label.ts",
+                          "line": 56,
+                          "start": 2328
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "set"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 17,
+                    "end": 2376,
+                    "file": "apps/security-label.ts",
+                    "line": 56,
+                    "start": 2324
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 77,
+              "end": 2379,
+              "file": "apps/security-label.ts",
+              "line": 54,
+              "start": 2269
+            },
+            "type": {
+              "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#join",
+      "name": "join",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 21,
+        "end": 2380,
+        "file": "apps/security-label.ts",
+        "line": 54,
+        "start": 2213
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
           "id": "l:ordering",
           "init": {
             "args": [
@@ -1135,6 +1448,399 @@
           "name": "unknown"
         }
       },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:inB",
+          "init": {
+            "args": [
+              {
+                "k": "field",
+                "name": "compartments",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 23,
+                    "end": 2482,
+                    "file": "apps/security-label.ts",
+                    "line": 60,
+                    "start": 2481
+                  },
+                  "type": {
+                    "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 23,
+                  "end": 2495,
+                  "file": "apps/security-label.ts",
+                  "line": 60,
+                  "start": 2481
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 15,
+              "end": 2496,
+              "file": "apps/security-label.ts",
+              "line": 60,
+              "start": 2473
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "inB",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 21,
+                          "end": 2529,
+                          "file": "apps/security-label.ts",
+                          "line": 62,
+                          "start": 2528
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 21,
+                        "end": 2535,
+                        "file": "apps/security-label.ts",
+                        "line": 62,
+                        "start": 2528
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 30,
+                          "end": 2538,
+                          "file": "apps/security-label.ts",
+                          "line": 62,
+                          "start": 2537
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 30,
+                        "end": 2544,
+                        "file": "apps/security-label.ts",
+                        "line": 62,
+                        "start": 2537
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "libCall",
+                  "model": "lib:es/Math#min",
+                  "receiver": null,
+                  "span": {
+                    "column": 12,
+                    "end": 2545,
+                    "file": "apps/security-label.ts",
+                    "line": 62,
+                    "start": 2519
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "body": {
+                                  "args": [
+                                    {
+                                      "k": "var",
+                                      "ref": "l:c",
+                                      "span": {
+                                        "column": 68,
+                                        "end": 2615,
+                                        "file": "apps/security-label.ts",
+                                        "line": 63,
+                                        "start": 2614
+                                      },
+                                      "type": {
+                                        "k": "str"
+                                      }
+                                    }
+                                  ],
+                                  "ext": "x:es/Set#prototype.has",
+                                  "k": "extCall",
+                                  "receiver": {
+                                    "k": "var",
+                                    "ref": "l:inB",
+                                    "span": {
+                                      "column": 60,
+                                      "end": 2609,
+                                      "file": "apps/security-label.ts",
+                                      "line": 63,
+                                      "start": 2606
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "k": "str"
+                                      },
+                                      "k": "set"
+                                    }
+                                  },
+                                  "span": {
+                                    "column": 60,
+                                    "end": 2616,
+                                    "file": "apps/security-label.ts",
+                                    "line": 63,
+                                    "start": 2606
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "captures": [
+                                  "l:inB"
+                                ],
+                                "k": "lambda",
+                                "params": [
+                                  {
+                                    "id": "l:c",
+                                    "name": "c",
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  }
+                                ],
+                                "span": {
+                                  "column": 53,
+                                  "end": 2616,
+                                  "file": "apps/security-label.ts",
+                                  "line": 63,
+                                  "start": 2599
+                                },
+                                "type": {
+                                  "k": "fn",
+                                  "params": [
+                                    {
+                                      "k": "str"
+                                    }
+                                  ],
+                                  "result": {
+                                    "k": "bool"
+                                  },
+                                  "throws": null
+                                }
+                              }
+                            ],
+                            "ext": "x:es/ReadonlyArray#prototype.filter",
+                            "k": "extCall",
+                            "receiver": {
+                              "k": "field",
+                              "name": "compartments",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:a",
+                                "span": {
+                                  "column": 31,
+                                  "end": 2578,
+                                  "file": "apps/security-label.ts",
+                                  "line": 63,
+                                  "start": 2577
+                                },
+                                "type": {
+                                  "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 31,
+                                "end": 2591,
+                                "file": "apps/security-label.ts",
+                                "line": 63,
+                                "start": 2577
+                              },
+                              "type": {
+                                "elem": {
+                                  "k": "str"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            },
+                            "span": {
+                              "column": 31,
+                              "end": 2617,
+                              "file": "apps/security-label.ts",
+                              "line": 63,
+                              "start": 2577
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": false
+                            }
+                          }
+                        ],
+                        "k": "libCall",
+                        "model": "lib:es/Set#constructor",
+                        "receiver": null,
+                        "span": {
+                          "column": 23,
+                          "end": 2618,
+                          "file": "apps/security-label.ts",
+                          "line": 63,
+                          "start": 2569
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "set"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 19,
+                    "end": 2619,
+                    "file": "apps/security-label.ts",
+                    "line": 63,
+                    "start": 2565
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 2624,
+              "file": "apps/security-label.ts",
+              "line": 61,
+              "start": 2506
+            },
+            "type": {
+              "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#meet",
+      "name": "meet",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 21,
+        "end": 2626,
+        "file": "apps/security-label.ts",
+        "line": 59,
+        "start": 2402
+      },
+      "specs": null,
+      "throws": null,
       "typeParams": []
     }
   ],

@@ -65,6 +65,16 @@ describe("fallibility classification", () => {
 })
 
 describe("evaluation order (ANF)", () => {
+  it("emits Math.max / Math.min over the argument LIST (T-P2-18), other Math rows per argument", () => {
+    const call = (model: string, ...args: TsirExpr[]) => expr({ k: "libCall", model, receiver: null, args })
+    expect(text(call("lib:es/Math#max", X, lit(2)))).toContain("TsLean.Math.max [x, ")
+    expect(text(call("lib:es/Math#min", X, lit(1), lit(2)))).toMatch(/TsLean\.Math\.min \[x, .+, .+\]/)
+    expect(text(call("lib:es/Math#max"))).toContain("TsLean.Math.max []")
+    expect(text(call("lib:es/Math#floor", X))).toContain("TsLean.Math.floor x")
+    expect(text(call("lib:es/Math#abs", X))).toContain("TsLean.Math.abs x")
+    expect(isMonadic(call("lib:es/Math#max", X))).toBe(true)
+  })
+
   it("binds f then g for f() + g()", () => {
     const e = numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), expr({ k: "call", callee: "v:m#g", args: [] }))
     const t = text(e)
