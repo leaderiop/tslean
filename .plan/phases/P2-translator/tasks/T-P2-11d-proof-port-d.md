@@ -3,7 +3,7 @@ id: T-P2-11d
 title: "Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-A
 claimed_at: 2026-09-29T15:42Z
 size: M
@@ -71,3 +71,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-proof-A · in-progress → review
+- Did: `proof/TsLeanProofs/{PolicyFieldOptions,PolicyHistoryOptions,PolicyRelationshipSignature,PermissionKey}.lean` over the emitted corpus (no external, no `partial_fixpoint`, no facade change): 18 of 21 legacy theorems restated and proved (each function proved total and fault-free by a `*_eq` computation lemma; legacy equations become `= pure v`, D1), 27 new theorems (tag/role/meaning facts, NaN/frac depth passthrough, explicit-scope and collision witnesses, `grantOf_injective`). Legacy `key_list_injective` premise on the second segments is unnecessary (strengthening `key_units_injective'`/`permission_key_injective'`; the legacy shapes are kept). The 3 `hasCustom_*` theorems are NOT ported: `hasCustom` is refused (TSL-E101, `unknown` param) so no definition exists; follow-up T-P0-46 filed.
+- Acceptance: `lake build TsLeanProofs` exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` -> 32 files, 416 declarations, clean; `#print axioms` on every theorem of the four files: only propext/Classical.choice/Quot.sound; `pnpm check` exit 0 (4m38s wall, load average about 6 from unrelated processes, no timeout failures); `node scripts/check-plan.mjs` -> 193 tasks valid.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11d.md`.
+- Status changes: none in the manifest (no corpus change). New task T-P0-46 (todo; TRACKER row to be generated on main).
+- Open: T-P0-46 (`unknown` passthrough).
