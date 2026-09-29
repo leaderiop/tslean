@@ -3,9 +3,9 @@ id: T-P0-37
 title: "`T | null | undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-37
+claimed_at: 2026-09-29T13:36:46Z
 size: M
 priority: critical-path
 depends_on: [T-P0-35]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-148
 ---
 
 # T-P0-37 — `T | null | undefined` maps to a single `none`: `null` and `undefined` are conflated
