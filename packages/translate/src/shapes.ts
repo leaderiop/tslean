@@ -118,11 +118,19 @@ export function shapeOfRecord(
     const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
     const stem = fields.map((f) => f.name.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
     const name = stem === "" ? `Shape_empty_${hash}` : `Shape_${stem}_${hash}`
-    const existing = sink.get(name)
-    if (existing !== undefined) return existing
     const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${leanName(f.name)} : ${f.type}`)]
     if (fields.length === 0) lines.push("  unit : Unit := ()")
     if (fields.every((f) => derivable(f.type, decls))) lines.push("  deriving Repr, BEq")
+    const existing = sink.get(name)
+    if (existing !== undefined) {
+      // Same name must mean the same structure: an 8-hex-digit collision (or
+      // a `derivable` that disagrees with the key) would silently conflate two
+      // record types, so it is an internal error, never a merge.
+      if (existing.lines.join("\n") !== lines.join("\n")) {
+        throw new Error(`ts-lean internal error: record shape name ${name} denotes two different structures`)
+      }
+      return existing
+    }
     const deps = [...key.matchAll(new RegExp(`${SHAPES_NAMESPACE.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
     const shape: RecordShape = { name, qualified: `${SHAPES_NAMESPACE}.${name}`, lines, deps: [...new Set(deps)].sort() }
     sink.set(name, shape)
