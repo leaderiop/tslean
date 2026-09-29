@@ -261,12 +261,12 @@ theorem min_int {ε : Type} (i j : Int) :
 
 /-- Closed form of the emitted `join` on integral levels: it never faults, the level
 is the larger one and the compartments are the deduped union. No external. -/
-theorem join_eq {ε : Type} (a b : Record_RecordCompartmentsLevel) (i j : Int)
+theorem join_eq {ε : Type} (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     join (ε := ε) a b = pure
       ({ level := .int (if i ≤ j then j else i),
          compartments := dedupStrings (a.compartments ++ b.compartments) } :
-        Record_RecordCompartmentsLevel) := by
+        Record_SecurityLabel) := by
   unfold join
   rw [ha, hb, max_int]
   simp only [pure_bind]
@@ -275,7 +275,7 @@ theorem join_eq {ε : Type} (a b : Record_RecordCompartmentsLevel) (i j : Int)
 /-- Legacy `join_dominates_left` (INV-PILOT-004, ADR-QD-029), over the emitted
 `join`: the join of two labels with integral levels dominates the left operand. -/
 theorem join_dominates_left (hE : EverySpec) (hH : SetHasSpec)
-    (a b : Record_RecordCompartmentsLevel) (i j : Int)
+    (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     (join a b >>= fun m => labelDominates m a) = (pure true : JsResult TslValue Bool) := by
   rw [join_eq a b i j ha hb]
@@ -287,7 +287,7 @@ theorem join_dominates_left (hE : EverySpec) (hH : SetHasSpec)
 
 /-- Legacy `join_dominates_right`, the dual. -/
 theorem join_dominates_right (hE : EverySpec) (hH : SetHasSpec)
-    (a b : Record_RecordCompartmentsLevel) (i j : Int)
+    (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     (join a b >>= fun m => labelDominates m b) = (pure true : JsResult TslValue Bool) := by
   rw [join_eq a b i j ha hb]
@@ -299,7 +299,7 @@ theorem join_dominates_right (hE : EverySpec) (hH : SetHasSpec)
 
 /-- Satisfiability witness for the integral-level precondition of the `join`
 theorems: a concrete pair, and `join` on it. -/
-example : ∃ a b : Record_RecordCompartmentsLevel, a.level = .int 2 ∧ b.level = .int 1 :=
+example : ∃ a b : Record_SecurityLabel, a.level = .int 2 ∧ b.level = .int 1 :=
   ⟨{ compartments := [JsString.ofUtf16 "A"], level := .int 2 },
     { compartments := [JsString.ofUtf16 "B"], level := .int 1 }, rfl, rfl⟩
 
@@ -320,7 +320,7 @@ theorem join_witness :
 `Math.max` is NaN and the join does NOT dominate `a` (`NaN >= x` is false both ways,
 so the ordering is "Incomparable"). No assumption on the externals is needed
 (`&&` short-circuits before `covers`). -/
-theorem join_nan_level_not_dominates (a b : Record_RecordCompartmentsLevel)
+theorem join_nan_level_not_dominates (a b : Record_SecurityLabel)
     (ha : a.level = .nan) :
     (join a b >>= fun m => labelDominates m a) = (pure false : JsResult TslValue Bool) := by
   have h1 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Equal") = false := by decide
@@ -334,9 +334,9 @@ theorem join_nan_level_not_dominates (a b : Record_RecordCompartmentsLevel)
 /-- The integral precondition cannot be dropped (fractional level): with a fractional
 level and an integral one the emitted `join` leaves the verified model
 (`failModel .nonIntegral`) instead of returning a label. -/
-theorem join_frac_level_fails (a b : Record_RecordCompartmentsLevel) (j : Int)
+theorem join_frac_level_fails (a b : Record_SecurityLabel) (j : Int)
     (ha : a.level = .frac) (hb : b.level = .int j) :
-    (join a b : JsResult TslValue Record_RecordCompartmentsLevel)
+    (join a b : JsResult TslValue Record_SecurityLabel)
       = TsLean.failModel .nonIntegral := by
   unfold join
   rw [ha, hb]
@@ -370,13 +370,13 @@ theorem filterM_pure {ε α : Type} (xs : List α) (q : α → Bool) :
 /-- Closed form of the emitted `meet` on integral levels, given the two named
 hypotheses on the externals. -/
 theorem meet_eq (hF : FilterSpec TslValue) (hH : SetHasSpec)
-    (a b : Record_RecordCompartmentsLevel) (i j : Int)
+    (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     meet (ε := TslValue) a b = pure
       ({ level := .int (if i ≤ j then i else j),
          compartments := dedupStrings
            (a.compartments.filter (fun c => decide (c ∈ b.compartments))) } :
-        Record_RecordCompartmentsLevel) := by
+        Record_SecurityLabel) := by
   have hF' : ∀ (xs : List JsString) (p : JsString → JsResult TslValue Bool),
       TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a xs p
         = TsLean.Array.filterM p xs := hF
@@ -390,7 +390,7 @@ theorem meet_eq (hF : FilterSpec TslValue) (hH : SetHasSpec)
 
 /-- `meet` is a lower bound (left): `a` dominates `meet a b`, for integral levels. -/
 theorem meet_lower_bound_left (hE : EverySpec) (hH : SetHasSpec) (hF : FilterSpec TslValue)
-    (a b : Record_RecordCompartmentsLevel) (i j : Int)
+    (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     (meet a b >>= fun m => labelDominates a m) = (pure true : JsResult TslValue Bool) := by
   rw [meet_eq hF hH a b i j ha hb]
@@ -402,7 +402,7 @@ theorem meet_lower_bound_left (hE : EverySpec) (hH : SetHasSpec) (hF : FilterSpe
 
 /-- `meet` is a lower bound (right): `b` dominates `meet a b`. -/
 theorem meet_lower_bound_right (hE : EverySpec) (hH : SetHasSpec) (hF : FilterSpec TslValue)
-    (a b : Record_RecordCompartmentsLevel) (i j : Int)
+    (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
     (meet a b >>= fun m => labelDominates b m) = (pure true : JsResult TslValue Bool) := by
   rw [meet_eq hF hH a b i j ha hb]
