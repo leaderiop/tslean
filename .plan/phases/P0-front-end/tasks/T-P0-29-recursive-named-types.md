@@ -3,9 +3,9 @@ id: T-P0-29
 title: "Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-29
+claimed_at: 2026-09-29T09:52:52Z
 size: L
 priority: normal
 depends_on: [T-P0-28]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-145
 ---
 
 # T-P0-29 — Recursive and mutually recursive named types
