@@ -3,7 +3,7 @@ id: T-P0-40
 title: "`EffectSummary.mutatesParams` misses receiver-mutating calls on a parameter and mutation through a callee, so E301/E307/backward never see them"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-own
 claimed_at: 2026-09-29T17:37Z
 size: S
@@ -58,3 +58,12 @@ export const viaInner = (b: Bag): void => { inner(b) }           // mutatesParam
 - Deviations: `touches` gained `packages/front/src/extract.ts` (the program-level fixpoint hook) and `ownership/params.ts` + `ownership-params.test.ts` (E307 mutation sites, required by the goal's "E307 never sees them"); neither is in flight elsewhere (T-P0-41/43 are todo and stacked after this). The alias closure goes beyond "receiver root is a parameter": a root-only rule leaves `const c = b; inner(c)`, `for (const r of b.rows) r.items.push(1)` and `const w = { items: b.items }; w.items.push(1)` silent. Over-approximations (loud only): the summary is flow-insensitive; a call result may be part of any operand; a lambda not passed directly to a call may receive any parameter; a `catch` binding may be any parameter.
 - Open: none new. Out of scope, owned elsewhere: mutation by an uncontracted external or a function value the IR does not carry (R-External, TSL-E309, T-P3-10).
 - Next: T-P0-41 (stacked on this branch) adds the external / library / unknown-function-value throw sites to the same `throwAfterMutation`.
+
+### 2026-09-29T21:10Z · omp-reviewer · review → done
+- Rebased onto `main` after the T-P0-49 merge (the stacked T-P0-49 commits and the `main` merge commit dropped as already applied; 3 commits replayed).
+- Failing first: `effects.ts`, `extract.ts`, `lower/module.ts`, `ownership/params.ts` reverted to `main` → `effects-trust.test.ts` + `ownership-params.test.ts` 167 failed / 295 passed (0 timeouts); restored → pass.
+- Probes (reviewer fixture, pass level, `effects.mutatesParams`): marked — `xs.forEach(x => x.items.push(1))` on a parameter array (`xs`, not `b`), `[b].forEach(x => x.items.push(1))`, `Object.assign(b, …)`, `const q = id(b); q.n = 1`, `const q = pickInner(b); q.n = 1`, `const c = { ...b }; c.inner.n = 1` and `c.items.push(1)` (the spread shares the nested storage), a mutating callee through mutual recursion (`rec`/`rec2`), `setN(b)`, a closure `() => b.items.push(1)` called later, `m.set("k", b); m.get("k").n = 1`, `[[b]]` element write, a local lambda `f(b)` that pushes, `t = k ? b : c` (both), `let t = o; t = b; t.n = 5` (both, flow-insensitive: loud). NOT marked (correct): spread copy then a slot write (`c.n = 1`), `[...b.items].sort()`, read-only mutual recursion (terminates), read-only callees. Destructuring (`const { inner } = b`) and a `catch` binding cast are refused at lowering (TSL-E230 / TSL-E215), so not reachable. Residual (owned elsewhere, recorded by the implementer): a call through a function-typed PARAMETER (`f(b)`, `f: (x: Bag) => void`) marks nothing: R-External, TSL-E309, T-P3-10.
+- Termination: both fixpoints are monotone unions over finite sets (aliases per function, parameters per program); mutual recursion probed.
+- Tests: `git diff main -- packages/front/test` removes one import line only (replaced by a wider import); no T-P0-33/38/39/47 test changed.
+- Gates on the rebased branch: `pnpm check` → exit 0 (153 s, vitest 3063 passed; load 4–7); `pnpm tsc -p packages/tsconfig.json` → 0; `check-plan` → 210 valid (stacking overlap warnings only); `gen-tsir-goldens --check` ×2 → 48 byte-identical; `gen-corpus-lean --check` ×2 → 97 byte-identical; census → 90 functions, 0 violations, 0 backward (goldens: 0 functions with a non-empty `mutatesParams`, unchanged).
+- Decision: approved, merged fast-forward.
