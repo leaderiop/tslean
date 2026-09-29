@@ -16,8 +16,8 @@
 //
 // The pinned verdict table below also fixes, per function, which verdict the
 // encoder must reach, so a regression to `unknown` or to a missed bug is
-// caught. The TSIR comes from the real front-end; the specs are attached by
-// hand here (T-PS-12 wires `//@` annotations through extraction).
+// caught. The TSIR, specs included, comes from the real front-end: each
+// function carries its `//@ requires` / `//@ ensures` lines (T-PS-12).
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -36,37 +36,62 @@ const DEPTH = 3
 const SOLVER_TIMEOUT_MS = 60_000
 
 const SOURCE = `
+//@ ensures __result > 0
 export function earlyReturn(a: number, b: number): number {
   if (a === 6546435456) return -1
   return 1
 }
+//@ ensures __result === 1 || __result === -1
+export function earlyReturnBoth(a: number, b: number): number {
+  if (a === 6546435456) return -1
+  return 1
+}
+//@ ensures __result > 0
 export function nested(a: number, b: number): number {
   if (a) { if (b) return 0 }
   return 1
 }
+//@ ensures __result > 0
 export function forEarly(n: number): number {
   for (let i = 0; i < 3; i = i + 1) { if (i === 1) return n }
   return 1
 }
+//@ ensures __result > 0
 export function forOfEarly(xs: readonly number[]): number {
   for (const x of xs) { if (x === 7) return -1 }
   return 1
 }
+//@ ensures __result > 0
 export function whileEarly(n: number): number {
   let i = 0
   while (i < 3) { if (i === n) return -1; i = i + 1 }
   return 1
 }
+//@ ensures __result === 1 || __result === -1
+export function whileEarlyBoth(n: number): number {
+  let i = 0
+  while (i < 3) { if (i === n) return -1; i = i + 1 }
+  return 1
+}
+//@ ensures __result > 0
 export function breakLoop(n: number): number {
   let i = 0
   while (true) { if (i >= n) break; i = i + 1 }
   return i === 2 ? -1 : 1
 }
+//@ ensures __result <= 2
 export function countSevens(xs: readonly number[]): number {
   let c = 0
   for (const x of xs) { if (x !== 7) continue; c = c + 1 }
   return c
 }
+//@ ensures __result >= 0
+export function countNonNegative(xs: readonly number[]): number {
+  let c = 0
+  for (const x of xs) { if (x !== 7) continue; c = c + 1 }
+  return c
+}
+//@ ensures __result < 13
 export function labeled(n: number): number {
   let r = 0
   outer: while (r < 5) {
@@ -75,11 +100,13 @@ export function labeled(n: number): number {
   }
   return r
 }
+//@ ensures __result <= 2
 export function doWhile(n: number): number {
   let i = 0
   do { i = i + 1 } while (i < n)
   return i
 }
+//@ ensures __result !== 20
 export function switchInLoop(k: number): number {
   while (true) {
     switch (k) {
@@ -90,59 +117,85 @@ export function switchInLoop(k: number): number {
     return 20
   }
 }
+//@ ensures __result === 10 || __result === 20 || __result === 30
+export function switchValues(k: number): number {
+  while (true) {
+    switch (k) {
+      case 1: return 10
+      case 2: break
+      default: return 30
+    }
+    return 20
+  }
+}
+//@ ensures __result > 0
 export function deadCode(a: number): number {
   return a === 3 ? -1 : 1
   a = 5
 }
+//@ ensures __result === 1 || __result === -1
+export function deadCodeBoth(a: number): number {
+  return a === 3 ? -1 : 1
+  a = 5
+}
+//@ ensures __result > 0
 export function selfNe(a: number): number {
   if (a !== a) return -1
   return 1
 }
+//@ ensures __result > 0
 export function infMinus(a: number): number {
   if (a - a !== 0) return -1
   return 1
 }
+//@ ensures __result > 0
 export function rounding(a: number): number {
   if (a * a + 1 === a * a) return -1
   return 1
 }
+//@ ensures __result > 0
 export function unitInterval(a: number): number {
   if (a > 0 && a < 1) return -1
   return 1
 }
+//@ ensures __result > 0
 export function strNe(s: string): number {
   return s !== "x" ? 1 : -1
 }
+//@ ensures __result === a || __result === b
 export function orValue(a: number, b: number): number {
   return a || b
 }
+//@ ensures __result === 1 || __result === -1
 export function shortCircuit(xs: readonly number[]): number {
   return xs.length > 0 && xs[0]! > 5 ? -1 : 1
 }
+// In JavaScript first([]) is undefined + 0 = NaN; the requires holds for []
+// (undefined === undefined), so the out-of-bounds escape must block BOUNDED.
+//@ requires xs[0]! === xs[0]!
+//@ ensures __result === __result
 export function first(xs: readonly number[]): number {
   return xs[0]! + 0
 }
+// Two ensures: a violation of either one is a counterexample.
+//@ ensures __result > 0
+//@ ensures __result < 10
 export function identity(x: number): number {
   return x
 }
+// A fraction input makes x > 0 depend on an erased magnitude (havoc); the
+// havoc of the requires and of the ensures is the same function of the same
+// value, so this stays BOUNDED.
+//@ requires x > 0
+//@ ensures __result > 0
+export function identityPositive(x: number): number {
+  return x
+}
+//@ ensures __result < b || __result !== __result
 export function modulo(a: number, b: number): number {
   return a % b
 }
 `
-
-// --- spec builders (TSIR expressions over the real parameter ids) ---------
-
-const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
-const NUM: TsirType = { k: "num" }
-const BOOL: TsirType = { k: "bool" }
-const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
-const v = (name: string): TsirExpr => ({ k: "var", ref: `l:${name}`, type: NUM, span: SP }) as unknown as TsirExpr
-const n = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
-const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: BOOL, span: SP }) as unknown as TsirExpr
-const at = (arr: string, i: number): TsirExpr =>
-  ({ k: "assumeCast", arg: { k: "index", arr: { k: "var", ref: `l:${arr}`, type: { k: "array", elem: NUM, readonly: true }, span: SP }, index: n(i), type: NUM, span: SP }, to: NUM, assumption: "a:spec", type: NUM, span: SP }) as unknown as TsirExpr
-const orE = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "or", l, r, type: BOOL, span: SP }) as unknown as TsirExpr
-const gt0 = op("gt", R, n(0))
 
 /** JavaScript evaluation of a spec expression (the real semantics the
  * analyzer's model must agree with). */
@@ -192,12 +245,10 @@ function evalJs(expr: TsirExpr, env: ReadonlyMap<string, unknown>): unknown {
   }
 }
 
-// --- the fixture's specs, input grids and pinned verdicts -------------------
+// --- input grids and pinned verdicts ------------------------------------------
 
 type Pinned = "exact" | "havoc" | "cex" | "bounded" | "unknown"
 interface Case {
-  readonly requires?: readonly TsirExpr[]
-  readonly ensures?: readonly TsirExpr[]
   /** Per-parameter grid override (keeps loop trip counts within DEPTH). */
   readonly grid?: Readonly<Record<string, readonly unknown[]>>
   readonly pinned: Readonly<Record<string, Pinned>>
@@ -207,56 +258,41 @@ const NUM_GRID: readonly number[] = [0, 1, -1, 2, 3, 5, 7, 0.5, -0.5, 1.5, NaN, 
 const STR_GRID: readonly string[] = ["", "x", "a", "xy"]
 const ARR_GRID: readonly (readonly number[])[] = [[], [0], [7], [0, 7], [7, 7], [7, 7, 7], [1, 2, 3], [NaN], [6], [0.5, 7]]
 // Loop-bound parameters: every value keeps the trip count ≤ DEPTH (NaN would
-// make `i >= n` never hold: an unbounded execution the BOUNDED claim excludes).
+// make \`i >= n\` never hold: an unbounded execution the BOUNDED claim excludes).
 const SMALL: readonly number[] = [0, 1, 2, 3, -1, 0.5, 2.5, -Infinity]
 
-// The acceptance shapes of T-PS-10 plus the audited control-flow and
-// expression forms (break/continue, labels, do…while, switch, short-circuit,
-// conditional, dead code, NaN/infinity/fraction semantics, escapes).
+// The acceptance shapes of T-PS-10, the audited control-flow and expression
+// forms (break/continue, labels, do…while, switch, short-circuit, conditional,
+// dead code, NaN/infinity/fraction semantics, escapes), and the controls that
+// must stay BOUNDED (the fix must not over-approximate).
 const CASES: Readonly<Record<string, Case>> = {
-  earlyReturn: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  nested: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  forEarly: { ensures: [gt0], pinned: { spec: "exact" } },
-  forOfEarly: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  whileEarly: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  breakLoop: { ensures: [gt0], grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
-  countSevens: { ensures: [op("le", R, n(2))], pinned: { spec: "exact", "no-fail": "bounded" } },
-  labeled: { ensures: [op("lt", R, n(13))], grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
-  doWhile: { ensures: [op("le", R, n(2))], grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
-  switchInLoop: { ensures: [op("ne", R, n(20))], pinned: { spec: "exact", "no-fail": "bounded" } },
-  deadCode: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  selfNe: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  infMinus: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  rounding: { ensures: [gt0], pinned: { spec: "cex", "no-fail": "bounded" } },
-  unitInterval: { ensures: [gt0], pinned: { spec: "havoc", "no-fail": "bounded" } },
-  strNe: { ensures: [gt0], pinned: { spec: "exact", "no-fail": "bounded" } },
-  orValue: { ensures: [orE(op("eq", R, v("a")), op("eq", R, v("b")))], pinned: { spec: "exact", "no-fail": "cex" } },
-  shortCircuit: { ensures: [orE(op("eq", R, n(1)), op("eq", R, n(-1)))], pinned: { spec: "bounded", "no-fail": "bounded" } },
-  // In JavaScript first([]) is undefined + 0 = NaN; the requires holds for []
-  // (undefined === undefined), so the out-of-bounds escape must block BOUNDED.
-  first: { requires: [op("eq", at("xs", 0), at("xs", 0))], ensures: [op("eq", R, R)], pinned: { spec: "unknown", "no-fail": "cex" } },
-  // Two ensures: a violation of either one is a counterexample.
-  identity: { ensures: [gt0, op("lt", R, n(10))], pinned: { spec: "exact", "no-fail": "cex" } },
-  modulo: { ensures: [orE(op("lt", R, v("b")), op("ne", R, R))], pinned: { spec: "exact", "no-fail": "cex" } },
-}
-
-// Negative control shapes that must stay BOUNDED (the fix must not
-// over-approximate): the T-PS-10 acceptance "ensures __result === 1 ||
-// __result === -1" plus loop and switch invariants.
-const EXTRA: Readonly<Record<string, { readonly fn: string } & Case>> = {
-  earlyReturnBoth: { fn: "earlyReturn", ensures: [orE(op("eq", R, n(1)), op("eq", R, n(-1)))], pinned: { spec: "bounded" } },
-  whileEarlyBoth: { fn: "whileEarly", ensures: [orE(op("eq", R, n(1)), op("eq", R, n(-1)))], pinned: { spec: "bounded" } },
-  countNonNegative: { fn: "countSevens", ensures: [op("ge", R, n(0))], pinned: { spec: "bounded" } },
-  switchValues: {
-    fn: "switchInLoop",
-    ensures: [orE(orE(op("eq", R, n(10)), op("eq", R, n(20))), op("eq", R, n(30)))],
-    pinned: { spec: "bounded" },
-  },
-  // A fraction input makes `x > 0` depend on an erased magnitude (havoc); the
-  // havoc of the requires and of the ensures is the same function of the same
-  // value, so the identity stays BOUNDED.
-  identityPositive: { fn: "identity", requires: [op("gt", v("x"), n(0))], ensures: [gt0], pinned: { spec: "bounded" } },
-  deadCodeBoth: { fn: "deadCode", ensures: [orE(op("eq", R, n(1)), op("eq", R, n(-1)))], pinned: { spec: "bounded" } },
+  earlyReturn: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  earlyReturnBoth: { pinned: { spec: "bounded" } },
+  nested: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  forEarly: { pinned: { spec: "exact" } },
+  forOfEarly: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  whileEarly: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  whileEarlyBoth: { pinned: { spec: "bounded" } },
+  breakLoop: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  countSevens: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  countNonNegative: { pinned: { spec: "bounded" } },
+  labeled: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  doWhile: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  switchInLoop: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  switchValues: { pinned: { spec: "bounded" } },
+  deadCode: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  deadCodeBoth: { pinned: { spec: "bounded" } },
+  selfNe: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  infMinus: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  rounding: { pinned: { spec: "cex", "no-fail": "bounded" } },
+  unitInterval: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  strNe: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  orValue: { pinned: { spec: "exact", "no-fail": "cex" } },
+  shortCircuit: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  first: { pinned: { spec: "unknown", "no-fail": "cex" } },
+  identity: { pinned: { spec: "exact", "no-fail": "cex" } },
+  identityPositive: { pinned: { spec: "bounded" } },
+  modulo: { pinned: { spec: "exact", "no-fail": "cex" } },
 }
 
 // --- model decoding (faithful to the JsNum model; see T-PS-11) --------------
@@ -371,6 +407,7 @@ interface Row {
 
 let dir = ""
 let mod: TsirModule
+let diagnostics: readonly string[] = []
 let exportsOf: Record<string, (...args: unknown[]) => unknown>
 const rows: Row[] = []
 
@@ -386,6 +423,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "index.ts"), SOURCE)
   const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
   mod = program.modules.find((m) => m.path === "index.ts")!
+  diagnostics = program.diagnostics.map((d) => d.code)
   exportsOf = (await import(pathToFileURL(join(dir, "index.ts")).href)) as typeof exportsOf
 }, 120_000)
 
@@ -393,38 +431,35 @@ afterAll(() => {
   if (dir !== "") rmSync(dir, { recursive: true, force: true })
 })
 
-function withSpecs(fn: TsirFunction, c: Case): TsirModule {
-  const specs = { requires: [...(c.requires ?? [])], ensures: [...(c.ensures ?? [])] }
-  const patched = { ...fn, specs: specs.requires.length + specs.ensures.length === 0 ? null : specs }
-  return { ...mod, functions: mod.functions.map((f) => (f.name === fn.name ? patched : f)) } as TsirModule
+function specEnv(fn: TsirFunction, args: readonly unknown[], result?: unknown): Map<string, unknown> {
+  const env = new Map<string, unknown>([["__result", result], ["l:__result", result]])
+  fn.params.forEach((p, i) => env.set(p.id, args[i]))
+  return env
 }
 
-function goalHolds(query: string, c: Case, fn: TsirFunction, args: readonly unknown[], result: unknown): boolean {
+function goalHolds(query: string, fn: TsirFunction, args: readonly unknown[], result: unknown): boolean {
   if (query === "no-fail") return typeof result === "number" && Number.isSafeInteger(result)
-  const env = new Map<string, unknown>([["__result", result]])
-  fn.params.forEach((p, i) => env.set(p.id, args[i]))
-  return (c.ensures ?? []).every((e) => Boolean(evalJs(e, env)))
+  return (fn.specs?.ensures ?? []).every((e) => Boolean(evalJs(e, specEnv(fn, args, result))))
 }
 
-function requiresHold(c: Case, fn: TsirFunction, args: readonly unknown[]): boolean {
-  const env = new Map<string, unknown>()
-  fn.params.forEach((p, i) => env.set(p.id, args[i]))
-  return (c.requires ?? []).every((e) => Boolean(evalJs(e, env)))
+function requiresHold(fn: TsirFunction, args: readonly unknown[]): boolean {
+  return (fn.specs?.requires ?? []).every((e) => Boolean(evalJs(e, specEnv(fn, args))))
 }
 
 async function check(label: string, fnName: string, c: Case): Promise<void> {
-  const fn = mod.functions.find((f) => f.name === fnName)
-  expect(fn, `${fnName} must be extracted`).toBeDefined()
-  const tsir = withSpecs(fn!, c)
-  const target = tsir.functions.find((f) => f.name === fnName)!
+  const target = mod.functions.find((f) => f.name === fnName)
+  expect(target, `${fnName} must be extracted`).toBeDefined()
+  if (target === undefined) return
+  // The spec comes from the function's //@ annotations (T-PS-12).
+  expect(target.specs, `${fnName} must carry its //@ spec`).not.toBeNull()
   const run = exportsOf[fnName]!
-  const solved = await solveQueries(tsir, fnName, DEPTH, { timeoutMs: SOLVER_TIMEOUT_MS })
+  const solved = await solveQueries(mod, fnName, DEPTH, { timeoutMs: SOLVER_TIMEOUT_MS })
   for (const result of solved) {
     if (result.kind === "bounded") {
       for (const args of gridFor(target, c.grid)) {
-        if (!requiresHold(c, target, args)) continue
+        if (!requiresHold(target, args)) continue
         const out = run(...args)
-        expect(goalHolds(result.name, c, target, args, out), `${label}/${result.name}: BOUNDED contradicted by ${fnName}(${args.map(String).join(", ")}) = ${String(out)}`).toBe(true)
+        expect(goalHolds(result.name, target, args, out), `${label}/${result.name}: BOUNDED contradicted by ${fnName}(${args.map(String).join(", ")}) = ${String(out)}`).toBe(true)
       }
       rows.push({ name: label, query: result.name, verdict: "bounded" })
     } else if (result.kind === "counterexample") {
@@ -433,7 +468,7 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
       // model can pick a huge trip count): replay in the isolated runner.
       const replay = await runTs({ modulePath: join(dir, "index.ts"), exportName: fnName, args: [...args], timeoutMs: 10_000 })
       const out = replay.status === "ok" ? plain(replay.result) : `<${replay.status}>`
-      const confirmed = replay.status === "ok" && requiresHold(c, target, args) && !goalHolds(result.name, c, target, args, out)
+      const confirmed = replay.status === "ok" && requiresHold(target, args) && !goalHolds(result.name, target, args, out)
       if (result.exact) {
         expect(confirmed, `${label}/${result.name}: exact counterexample ${fnName}(${args.map(String).join(", ")}) = ${String(out)} not confirmed by execution\n${result.model}`).toBe(true)
       }
@@ -456,12 +491,8 @@ describe("SMT verdicts agree with execution (differential harness)", () => {
       await check(name, name, c)
     }, 180_000)
   }
-  for (const [name, c] of Object.entries(EXTRA)) {
-    it(`${name} (must stay BOUNDED)`, async () => {
-      await check(name, c.fn, c)
-    }, 180_000)
-  }
-  it("covers every fixture function", () => {
+  it("covers every fixture function, with no spec annotation left unattached", () => {
     expect(mod.functions.map((f) => f.name).sort()).toEqual(Object.keys(CASES).sort())
+    expect(diagnostics.filter((d) => /^TSL-E26[0-3]$/.test(d))).toEqual([])
   })
 })

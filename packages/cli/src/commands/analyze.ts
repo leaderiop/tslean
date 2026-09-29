@@ -6,6 +6,9 @@ import { resolve } from "node:path"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
 
+/** The spec-annotation diagnostics (EL-COMP-008, CCR-EL-157). */
+const SPEC_CODES: ReadonlySet<string> = new Set(["TSL-E260", "TSL-E261", "TSL-E262", "TSL-E263"])
+
 export interface AnalyzeArgs {
   bench: boolean
   out?: string
@@ -58,6 +61,10 @@ Options:
 Exit codes:
   0  report written
   2  usage or project refusal
+
+\`//@ requires <expr>\` / \`//@ ensures <expr>\` lines directly above a
+function are its spec (\`__result\` names the result); annotations that
+cannot be attached are listed as located diagnostics (TSL-E260–E263).
 
 The report records, per analyzed function, the bounded verdict —
 REFUTED (replay-confirmed on real TypeScript), unconfirmed (encoder bug,
@@ -196,8 +203,15 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
   const tsconfig = project ?? "tsconfig.json"
 
   const functions: FunctionVerdict[] = []
+  const specDiagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly column: number; readonly message: string }[] = []
   try {
     const { program } = await extractProgram(tsconfig, { repoRoot })
+    // `//@` annotations that could not be attached (T-PS-12): reported, never
+    // silently dropped — the function is then analyzed without its spec.
+    for (const d of program.diagnostics) {
+      if (!SPEC_CODES.has(d.code)) continue
+      specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
+    }
     for (const mod of program.modules) {
       // Default corpus scope: the apps fixtures. An explicit --project
       // analyzes everything it contains.
@@ -261,11 +275,13 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
     summary,
     ...(bench === undefined ? {} : { bench }),
     functions,
+    specDiagnostics,
   }
   const boundedShare = summary.functions === 0 ? 0 : Math.round((summary.bounded / summary.functions) * 100)
   const stdout = [
     `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${summary.totalMs} ms)`,
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
+    ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
     ...(bench === undefined ? [] : [`TSL-E5 bench median: ${String((bench as { medianMs: number | null }).medianMs)} ms over ${(bench as { confirmedCount: number }).confirmedCount} confirmed seeded bug(s)`]),
   ].join("\n")
   return { report, stdout }

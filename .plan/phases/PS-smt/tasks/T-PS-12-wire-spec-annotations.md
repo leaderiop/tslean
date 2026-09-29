@@ -18,6 +18,8 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/test/**"
   - "fixtures/golden/tsir/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-C6, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []

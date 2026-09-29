@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -135,5 +135,43 @@ describe("ts-lean analyze CLI", () => {
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as { depth: number }
     expect(report["depth"]).toBe(1)
+  })
+
+  // T-PS-12: the `//@` lines reach the planner through extraction.
+  it("plans the spec query from //@ annotations and lists unattached annotations", { timeout: 60000 }, () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
+    writeFileSync(
+      join(dir, "index.ts"),
+      [
+        "//@ ensures __result > 0",
+        "export function score(a: number, b: number): number {",
+        "  if (a === 6546435456) return -1",
+        "  return 1",
+        "}",
+        "//@ ensure __result > 0",
+        "export function typo(n: number): number {",
+        "  return n",
+        "}",
+        "",
+      ].join("\n"),
+    )
+    const out = join(dir, "analyze.json")
+    const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
+    expect(r.code).toBe(0)
+    const report = JSON.parse(readFileSync(out, "utf8")) as {
+      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string }>
+      specDiagnostics: ReadonlyArray<{ code: string; file: string; line: number; column: number }>
+    }
+    const spec = report.functions.find((f) => f.fn === "score" && f.query === "spec")
+    expect(spec, JSON.stringify(report.functions)).toBeDefined()
+    // A counterexample was found (a = 6546435456); REFUTED once replay
+    // defaults the unused `b` (T-PS-11).
+    expect(["REFUTED", "unconfirmed"]).toContain(spec?.verdict)
+    expect(report.specDiagnostics).toEqual([
+      expect.objectContaining({ code: "TSL-E260", file: "index.ts", line: 6, column: 1 }),
+    ])
+    expect(r.stdout).toContain("spec annotation: index.ts:6:1 TSL-E260")
+    expect(readdirSync(dir).sort()).toEqual(["analyze.json", "index.ts", "tsconfig.json"])
   })
 })
