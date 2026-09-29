@@ -3,9 +3,9 @@ id: T-PS-10
 title: "SMT encoder: early returns guard the rest of the body (a false BOUNDED today)"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt
+claimed_at: 2026-09-29T12:00:00Z
 size: M
 priority: critical-path
 depends_on: [T-PS-03]
@@ -16,6 +16,7 @@ touches:
 kpis: [TSL-C6, TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-155
 ---
 
 # T-PS-10 — SMT encoder: early returns guard the rest of the body (a false BOUNDED today)
