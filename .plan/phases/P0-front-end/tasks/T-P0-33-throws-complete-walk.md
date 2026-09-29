@@ -3,9 +3,9 @@ id: T-P0-33
 title: "Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-33
+claimed_at: 2026-09-29T12:47Z
 size: M
 priority: critical-path
 depends_on: [T-P0-30]
