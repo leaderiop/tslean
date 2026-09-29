@@ -6,6 +6,8 @@ import TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Oracle.Apps.PaymentPort
 
+-- no codec for GatewayService: a function value cannot cross the oracle boundary
+-- no codec for ServicesGateway: type GatewayService has no codec: a function value cannot cross the oracle boundary
 mutual
   /-- `Charge` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_Charge (x : TsLeanCorpus.Apps.PaymentPort.Record_Charge) : TsLean.TslValue :=

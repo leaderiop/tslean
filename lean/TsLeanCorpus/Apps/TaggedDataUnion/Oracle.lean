@@ -7,6 +7,146 @@ import TsLeanCorpus.Apps.TaggedDataUnion
 namespace TsLeanCorpus.Oracle.Apps.TaggedDataUnion
 
 mutual
+  /-- `EvaluationErrorMissingResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_EvaluationErrorMissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("attribute", TsLean.Oracle.encStr x.«attribute»)])
+  /-- `{rec}` → `EvaluationErrorMissingResource`: declared fields only, required fields present. -/
+  partial def dec_Record_EvaluationErrorMissingResource (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource := do
+    let fields ← TsLean.Oracle.recFields ["attribute"] v
+    let f0 ← TsLean.Oracle.reqField fields "attribute" TsLean.Oracle.decStr
+    pure ({ «attribute» := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource)
+  /-- `EvaluationErrorCircularRoleInheritance` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_EvaluationErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
+  /-- `{rec}` → `EvaluationErrorCircularRoleInheritance`: declared fields only, required fields present. -/
+  partial def dec_Record_EvaluationErrorCircularRoleInheritance (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance := do
+    let fields ← TsLean.Oracle.recFields ["roleName", "cycle"] v
+    let f0 ← TsLean.Oracle.reqField fields "roleName" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "cycle" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ roleName := f0, cycle := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance)
+  /-- `EvaluationError` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  partial def enc_Union_EvaluationError : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → TsLean.TslValue
+    | .MissingResource r => TsLean.TslValue.variant "MissingResource" (enc_Record_EvaluationErrorMissingResource r)
+    | .CircularRoleInheritance r => TsLean.TslValue.variant "CircularRoleInheritance" (enc_Record_EvaluationErrorCircularRoleInheritance r)
+  /-- `{variant}` → `EvaluationError`: an undeclared tag is malformed. -/
+  partial def dec_Union_EvaluationError (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError :=
+    match v with
+    | .variant "MissingResource" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError.MissingResource <$> dec_Record_EvaluationErrorMissingResource r
+    | .variant "CircularRoleInheritance" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError.CircularRoleInheritance <$> dec_Record_EvaluationErrorCircularRoleInheritance r
+    | v => TsLean.Oracle.malformed "a variant of EvaluationError" v
+  /-- `QadiErrorCircularRoleInheritance` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_QadiErrorCircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
+  /-- `{rec}` → `QadiErrorCircularRoleInheritance`: declared fields only, required fields present. -/
+  partial def dec_Record_QadiErrorCircularRoleInheritance (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance := do
+    let fields ← TsLean.Oracle.recFields ["roleName", "cycle"] v
+    let f0 ← TsLean.Oracle.reqField fields "roleName" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "cycle" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ roleName := f0, cycle := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance)
+  /-- `QadiErrorMissingResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_QadiErrorMissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("attribute", TsLean.Oracle.encStr x.«attribute»)])
+  /-- `{rec}` → `QadiErrorMissingResource`: declared fields only, required fields present. -/
+  partial def dec_Record_QadiErrorMissingResource (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource := do
+    let fields ← TsLean.Oracle.recFields ["attribute"] v
+    let f0 ← TsLean.Oracle.reqField fields "attribute" TsLean.Oracle.decStr
+    pure ({ «attribute» := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource)
+  /-- `QadiErrorInvalidBoundedPermits` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_QadiErrorInvalidBoundedPermits (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("permits", TsLean.Oracle.encNum x.permits)])
+  /-- `{rec}` → `QadiErrorInvalidBoundedPermits`: declared fields only, required fields present. -/
+  partial def dec_Record_QadiErrorInvalidBoundedPermits (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits := do
+    let fields ← TsLean.Oracle.recFields ["permits"] v
+    let f0 ← TsLean.Oracle.reqField fields "permits" TsLean.Oracle.decNum
+    pure ({ permits := f0 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits)
+  /-- `QadiError` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  partial def enc_Union_QadiError : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → TsLean.TslValue
+    | .CircularRoleInheritance r => TsLean.TslValue.variant "CircularRoleInheritance" (enc_Record_QadiErrorCircularRoleInheritance r)
+    | .MissingResource r => TsLean.TslValue.variant "MissingResource" (enc_Record_QadiErrorMissingResource r)
+    | .InvalidBoundedPermits r => TsLean.TslValue.variant "InvalidBoundedPermits" (enc_Record_QadiErrorInvalidBoundedPermits r)
+  /-- `{variant}` → `QadiError`: an undeclared tag is malformed. -/
+  partial def dec_Union_QadiError (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError :=
+    match v with
+    | .variant "CircularRoleInheritance" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.CircularRoleInheritance <$> dec_Record_QadiErrorCircularRoleInheritance r
+    | .variant "MissingResource" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.MissingResource <$> dec_Record_QadiErrorMissingResource r
+    | .variant "InvalidBoundedPermits" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.InvalidBoundedPermits <$> dec_Record_QadiErrorInvalidBoundedPermits r
+    | v => TsLean.Oracle.malformed "a variant of QadiError" v
+  /-- `DecisionAllow` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_DecisionAllow (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("durationMillis", TsLean.Oracle.encNum x.durationMillis)])
+  /-- `{rec}` → `DecisionAllow`: declared fields only, required fields present. -/
+  partial def dec_Record_DecisionAllow (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow := do
+    let fields ← TsLean.Oracle.recFields ["subjectId", "durationMillis"] v
+    let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "durationMillis" TsLean.Oracle.decNum
+    pure ({ subjectId := f0, durationMillis := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow)
+  /-- `DecisionDeny` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_DecisionDeny (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("reason", TsLean.Oracle.encStr x.reason)])
+  /-- `{rec}` → `DecisionDeny`: declared fields only, required fields present. -/
+  partial def dec_Record_DecisionDeny (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny := do
+    let fields ← TsLean.Oracle.recFields ["subjectId", "reason"] v
+    let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "reason" TsLean.Oracle.decStr
+    pure ({ subjectId := f0, reason := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny)
+  /-- `Decision` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  partial def enc_Union_Decision : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → TsLean.TslValue
+    | .Allow r => TsLean.TslValue.variant "Allow" (enc_Record_DecisionAllow r)
+    | .Deny r => TsLean.TslValue.variant "Deny" (enc_Record_DecisionDeny r)
+  /-- `{variant}` → `Decision`: an undeclared tag is malformed. -/
+  partial def dec_Union_Decision (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision :=
+    match v with
+    | .variant "Allow" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Allow <$> dec_Record_DecisionAllow r
+    | .variant "Deny" r => TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.Deny <$> dec_Record_DecisionDeny r
+    | v => TsLean.Oracle.malformed "a variant of Decision" v
+  /-- `MissingResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_MissingResource (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("attribute", TsLean.Oracle.encStr x.«attribute»)])
+  /-- `{rec}` → `MissingResource`: declared fields only, required fields present. -/
+  partial def dec_Record_MissingResource (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "attribute"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "MissingResource")
+    let f1 ← TsLean.Oracle.reqField fields "attribute" TsLean.Oracle.decStr
+    pure ({ _tag := f0, «attribute» := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource)
+  /-- `CircularRoleInheritance` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_CircularRoleInheritance (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_CircularRoleInheritance) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("roleName", TsLean.Oracle.encStr x.roleName)] ++ [("cycle", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.cycle)])
+  /-- `{rec}` → `CircularRoleInheritance`: declared fields only, required fields present. -/
+  partial def dec_Record_CircularRoleInheritance (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_CircularRoleInheritance := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "roleName", "cycle"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "CircularRoleInheritance")
+    let f1 ← TsLean.Oracle.reqField fields "roleName" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "cycle" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ _tag := f0, roleName := f1, cycle := f2 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_CircularRoleInheritance)
+  /-- `InvalidBoundedPermits` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_InvalidBoundedPermits (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_InvalidBoundedPermits) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("permits", TsLean.Oracle.encNum x.permits)])
+  /-- `{rec}` → `InvalidBoundedPermits`: declared fields only, required fields present. -/
+  partial def dec_Record_InvalidBoundedPermits (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_InvalidBoundedPermits := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "permits"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "InvalidBoundedPermits")
+    let f1 ← TsLean.Oracle.reqField fields "permits" TsLean.Oracle.decNum
+    pure ({ _tag := f0, permits := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_InvalidBoundedPermits)
+  /-- `Allow` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_Allow (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_Allow) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("durationMillis", TsLean.Oracle.encNum x.durationMillis)])
+  /-- `{rec}` → `Allow`: declared fields only, required fields present. -/
+  partial def dec_Record_Allow (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_Allow := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "subjectId", "durationMillis"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "Allow")
+    let f1 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "durationMillis" TsLean.Oracle.decNum
+    pure ({ _tag := f0, subjectId := f1, durationMillis := f2 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_Allow)
+  /-- `Deny` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_Deny (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_Deny) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("reason", TsLean.Oracle.encStr x.reason)])
+  /-- `{rec}` → `Deny`: declared fields only, required fields present. -/
+  partial def dec_Record_Deny (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_Deny := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "subjectId", "reason"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "Deny")
+    let f1 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "reason" TsLean.Oracle.decStr
+    pure ({ _tag := f0, subjectId := f1, reason := f2 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_Deny)
   /-- `Trace` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_Trace (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("policyTag", TsLean.Oracle.encStr x.policyTag)] ++ [("label", TsLean.Oracle.encStr x.label)])
@@ -25,23 +165,49 @@ mutual
     let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "event" TsLean.Oracle.decStr
     pure ({ subjectId := f0, event := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_StampInput)
-  /-- `Record` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Record (_x : TsLeanCorpus.Apps.TaggedDataUnion.Record_Record) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([])
-  /-- `{rec}` → `Record`: declared fields only, required fields present. -/
-  partial def dec_Record_Record (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_Record := do
-    let _fields ← TsLean.Oracle.recFields [] v
-    pure ({  } : TsLeanCorpus.Apps.TaggedDataUnion.Record_Record)
+  /-- `Stamp` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_Stamp (x : TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("event", TsLean.Oracle.encStr x.event)])
+  /-- `{rec}` → `Stamp`: declared fields only, required fields present. -/
+  partial def dec_Record_Stamp (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp := do
+    let fields ← TsLean.Oracle.recFields ["subjectId", "event"] v
+    let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "event" TsLean.Oracle.decStr
+    pure ({ subjectId := f0, event := f1 } : TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp)
 end
 
-/-- `v:apps/tagged-data-union.ts#traceLabel`. -/
+/-- `v:apps/tagged-data-union.ts#errorCode`. -/
 def entry_0 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← dec_Union_QadiError a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.errorCode (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/tagged-data-union.ts#isAllow`. -/
+def entry_1 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← dec_Union_Decision a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.isAllow (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/tagged-data-union.ts#missingAttribute`. -/
+def entry_2 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← dec_Record_MissingResource a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.missingAttribute (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/tagged-data-union.ts#stampSubjectId`. -/
+def entry_3 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← dec_Record_Stamp a0
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.stampSubjectId (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/tagged-data-union.ts#traceLabel`. -/
+def entry_4 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← dec_Record_Trace a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.traceLabel (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/tagged-data-union.ts#tracePolicyTag`. -/
-def entry_1 : TsLean.Oracle.Entry
+def entry_5 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← dec_Record_Trace a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag (ε := Empty) x0))
@@ -49,8 +215,12 @@ def entry_1 : TsLean.Oracle.Entry
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/tagged-data-union.ts#traceLabel", entry_0),
-  ("v:apps/tagged-data-union.ts#tracePolicyTag", entry_1)
+  ("v:apps/tagged-data-union.ts#errorCode", entry_0),
+  ("v:apps/tagged-data-union.ts#isAllow", entry_1),
+  ("v:apps/tagged-data-union.ts#missingAttribute", entry_2),
+  ("v:apps/tagged-data-union.ts#stampSubjectId", entry_3),
+  ("v:apps/tagged-data-union.ts#traceLabel", entry_4),
+  ("v:apps/tagged-data-union.ts#tracePolicyTag", entry_5)
 ]
 
 end TsLeanCorpus.Oracle.Apps.TaggedDataUnion

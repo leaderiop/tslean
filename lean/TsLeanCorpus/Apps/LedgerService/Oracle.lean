@@ -26,16 +26,34 @@ mutual
     let f1 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList dec_Record_Account)
     let f2 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
     pure ({ _tag := f0, accounts := f1, error := f2 } : TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome)
-  /-- `Record_tagAccountsError` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Record_tagAccountsError (x : TsLeanCorpus.Apps.LedgerService.Record_Record_tagAccountsError) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("accounts", (TsLean.Oracle.encList enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
-  /-- `{rec}` → `Record_tagAccountsError`: declared fields only, required fields present. -/
-  partial def dec_Record_Record_tagAccountsError (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_Record_tagAccountsError := do
-    let fields ← TsLean.Oracle.recFields ["_tag", "accounts", "error"] v
-    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "Transferred")
-    let f1 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList dec_Record_Account)
-    let f2 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
-    pure ({ _tag := f0, accounts := f1, error := f2 } : TsLeanCorpus.Apps.LedgerService.Record_Record_tagAccountsError)
+  /-- `RecordFailed` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_RecordFailed (x : TsLeanCorpus.Apps.LedgerService.Record_RecordFailed) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("accounts", (TsLean.Oracle.encList enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
+  /-- `{rec}` → `RecordFailed`: declared fields only, required fields present. -/
+  partial def dec_Record_RecordFailed (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_RecordFailed := do
+    let fields ← TsLean.Oracle.recFields ["accounts", "error"] v
+    let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList dec_Record_Account)
+    let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
+    pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailed)
+  /-- `RecordTransferred` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  partial def enc_Record_RecordTransferred (x : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("accounts", (TsLean.Oracle.encList enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
+  /-- `{rec}` → `RecordTransferred`: declared fields only, required fields present. -/
+  partial def dec_Record_RecordTransferred (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred := do
+    let fields ← TsLean.Oracle.recFields ["accounts", "error"] v
+    let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList dec_Record_Account)
+    let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
+    pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred)
+  /-- `UnionFailedTransferred` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  partial def enc_Union_UnionFailedTransferred : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred → TsLean.TslValue
+    | .Failed r => TsLean.TslValue.variant "Failed" (enc_Record_RecordFailed r)
+    | .Transferred r => TsLean.TslValue.variant "Transferred" (enc_Record_RecordTransferred r)
+  /-- `{variant}` → `UnionFailedTransferred`: an undeclared tag is malformed. -/
+  partial def dec_Union_UnionFailedTransferred (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred :=
+    match v with
+    | .variant "Failed" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred.Failed <$> dec_Record_RecordFailed r
+    | .variant "Transferred" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred.Transferred <$> dec_Record_RecordTransferred r
+    | v => TsLean.Oracle.malformed "a variant of UnionFailedTransferred" v
 end
 
 /-- `v:apps/ledger-service.ts#applyCredit`. -/

@@ -6,6 +6,11 @@ import TsLeanCorpus.Apps.ServicePort
 
 namespace TsLeanCorpus.Oracle.Apps.ServicePort
 
+-- no codec for DatabaseService: a function value cannot cross the oracle boundary
+-- no codec for AuditService: a function value cannot cross the oracle boundary
+-- no codec for ServicesAuditDatabase: type AuditService has no codec: a function value cannot cross the oracle boundary
+-- no codec for ServicesDatabase: type DatabaseService has no codec: a function value cannot cross the oracle boundary
+-- no codec for ServicesAudit: type AuditService has no codec: a function value cannot cross the oracle boundary
 mutual
   /-- `User` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_User (x : TsLeanCorpus.Apps.ServicePort.Record_User) : TsLean.TslValue :=

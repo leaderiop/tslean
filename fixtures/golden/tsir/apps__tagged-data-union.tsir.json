@@ -201,7 +201,13 @@
       "exported": true,
       "id": "v:apps/tagged-data-union.ts#errorCode",
       "name": "errorCode",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
@@ -272,7 +278,13 @@
       "exported": true,
       "id": "v:apps/tagged-data-union.ts#isAllow",
       "name": "isAllow",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
@@ -343,7 +355,13 @@
       "exported": true,
       "id": "v:apps/tagged-data-union.ts#missingAttribute",
       "name": "missingAttribute",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
@@ -414,7 +432,13 @@
       "exported": true,
       "id": "v:apps/tagged-data-union.ts#stampSubjectId",
       "name": "stampSubjectId",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:self"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
