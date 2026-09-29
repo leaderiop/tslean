@@ -196,6 +196,163 @@ export function identityPositive(x: number): number {
 export function modulo(a: number, b: number): number {
   return a % b
 }
+// --- reviewer shapes (omp-reviewer, T-PS-10/12/11 review) -------------------
+// Nested loops: an inner unlabeled break and a labeled break of the outer loop.
+//@ ensures __result !== 4
+export function nestedLabeled(n: number): number {
+  let acc = 0
+  outer: for (let i = 0; i < 3; i = i + 1) {
+    for (let j = 0; j < 3; j = j + 1) {
+      if (j === n) break
+      if (i + j === 3) break outer
+      acc = acc + 1
+    }
+  }
+  return acc
+}
+// continue in a for loop jumps to the update.
+//@ ensures __result !== 2
+export function continueFor(n: number): number {
+  let c = 0
+  for (let i = 0; i < 3; i = i + 1) { if (i === n) continue; c = c + 1 }
+  return c
+}
+// continue in a do…while jumps to the condition; break leaves it.
+//@ ensures __result > 0
+export function doWhileContinue(n: number): number {
+  let i = 0
+  let c = 0
+  do { i = i + 1; if (i === 1) continue; c = c + 1 } while (i < n)
+  return c === 1 ? -1 : 1
+}
+//@ ensures __result > 0
+export function doWhileBreak(n: number): number {
+  let i = 0
+  do { if (i === n) break; i = i + 1 } while (i < 3)
+  return i === 2 ? -1 : 1
+}
+// A loop bound from a parameter, at the unroll limit: n = 3 needs exactly
+// DEPTH iterations and must be found; n = 4 needs one more, which BOUNDED(3)
+// does not cover (bounded model checking, ADR-EL-015).
+//@ ensures __result < 3
+export function countToEdge(n: number): number {
+  let i = 0
+  while (i < n) i = i + 1
+  return i
+}
+//@ ensures __result < 4
+export function countToBeyond(n: number): number {
+  let i = 0
+  while (i < n) i = i + 1
+  return i
+}
+//@ ensures __result < 6
+export function nestedParamLoops(n: number): number {
+  let c = 0
+  for (let i = 0; i < 3; i = i + 1) {
+    let j = 0
+    while (j < n) { j = j + 1; c = c + 1 }
+  }
+  return c
+}
+// Remainder with negative operands, zero and infinities.
+//@ ensures __result >= 0 || __result !== __result
+export function modNeg(a: number, b: number): number {
+  return a % b
+}
+// −0: equal to 0 under ===, but 1 / -0 is -Infinity.
+//@ ensures __result > 0
+export function negZeroDiv(a: number, b: number): number {
+  if (a === 0 && b === 0 && 1 / a !== 1 / b) return -1
+  return 1
+}
+//@ ensures __result > 0
+export function negZeroLit(a: number): number {
+  const z = -0
+  return 1 / z === 1 / 0 ? 1 : -1
+}
+//@ ensures __result > 0
+export function negZeroCmp(a: number): number {
+  const z = -0
+  if (a === z && !(a < 0) && !(a > 0) && a === 0) return -1
+  return 1
+}
+// !(a < b) is not a >= b under NaN.
+//@ ensures __result > 0
+export function notLt(a: number, b: number): number {
+  if (!(a < b) && !(a >= b)) return -1
+  return 1
+}
+//@ requires a === a && b === b
+//@ ensures __result > 0
+export function notLtControl(a: number, b: number): number {
+  if (!(a < b) && !(a >= b)) return -1
+  return 1
+}
+// String concatenation and length (UTF-16 units) in conditions.
+//@ ensures __result > 0
+export function strLen(s: string): number {
+  const t = s + "ab"
+  if (t.length === 3 && t !== "xab") return -1
+  return 1
+}
+// Unsafe integers: a + 1 === a + 2 for a = Infinity (and 2^55).
+//@ ensures __result > 0
+export function unsafeAdd(a: number): number {
+  if (a > 9007199254740991 && a + 1 === a + 2) return -1
+  return 1
+}
+// A shadowing let is block-scoped (TSIR ids are source names).
+//@ ensures __result === 1
+export function shadow(a: number): number {
+  let x = 5
+  if (a > 0) { let x = 1; x = x + 0 }
+  if (a > 0) return x
+  return 1
+}
+//@ ensures __result > 0
+export function forOfShadow(xs: readonly number[]): number {
+  const x = 5
+  for (const x of xs) { if (x === 1) break }
+  return x === 5 ? 1 : -1
+}
+//@ ensures __result > 0
+export function loopBodyShadow(n: number): number {
+  let x = 5
+  let i = 0
+  while (i < 2) { let x = 1; x = x + 1; i = i + 1 }
+  return x === 5 ? 1 : -1
+}
+// A fraction literal against an input: the model cannot say which fraction.
+//@ ensures __result > 0
+export function fracLit(x: number): number {
+  return x === 1.5 ? -1 : 1
+}
+// Out-of-bounds read at i === xs.length: an escape, never BOUNDED.
+//@ ensures __result === __result
+export function sumIdx(xs: readonly number[]): number {
+  let s = 0
+  for (let i = 0; i <= xs.length; i = i + 1) s = s + xs[i]!
+  return s
+}
+// Unsupported forms end unknown: try/finally, Math.random, Date.now, Math.floor.
+//@ ensures __result > 0
+export function tryFinally(a: number): number {
+  try { if (a === 3) return -1 } finally { a = a + 1 }
+  return 1
+}
+//@ ensures __result > 0
+export function randomUse(a: number): number {
+  return Math.random() < 2 ? 1 : -1
+}
+//@ ensures __result > 0
+export function dateUse(a: number): number {
+  return Date.now() > 0 ? 1 : -1
+}
+//@ ensures __result <= x
+export function floorX(x: number): number {
+  return Math.floor(x)
+}
 `
 
 /** JavaScript evaluation of a spec expression (the real semantics the
@@ -255,7 +412,9 @@ interface Case {
   readonly pinned: Readonly<Record<string, Pinned>>
 }
 
-const NUM_GRID: readonly number[] = [0, 1, -1, 2, 3, 5, 7, 0.5, -0.5, 1.5, NaN, Infinity, -Infinity, 6546435456, 2 ** 27, 2 ** 53, -(2 ** 31)]
+// −0 and 2^55 (reviewer): −0 separates 1 / a from 1 / b for a === b === 0,
+// 2^55 absorbs + 1 and + 2 alike.
+const NUM_GRID: readonly number[] = [0, -0, 1, -1, 2, 3, 5, 7, 0.5, -0.5, 1.5, NaN, Infinity, -Infinity, 6546435456, 2 ** 27, 2 ** 53, 2 ** 55, -(2 ** 31)]
 const STR_GRID: readonly string[] = ["", "x", "a", "xy"]
 const ARR_GRID: readonly (readonly number[])[] = [[], [0], [7], [0, 7], [7, 7], [7, 7, 7], [1, 2, 3], [NaN], [6], [0.5, 7]]
 // Loop-bound parameters: every value keeps the trip count ≤ DEPTH (NaN would
@@ -294,6 +453,32 @@ const CASES: Readonly<Record<string, Case>> = {
   identity: { pinned: { spec: "exact", "no-fail": "cex" } },
   identityPositive: { pinned: { spec: "bounded" } },
   modulo: { pinned: { spec: "exact", "no-fail": "cex" } },
+  // Reviewer shapes (T-PS-10/12/11 review). Loop-bound parameters use SMALL.
+  nestedLabeled: { grid: { n: SMALL }, pinned: { spec: "bounded", "no-fail": "bounded" } },
+  continueFor: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  doWhileContinue: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  doWhileBreak: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  countToEdge: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  countToBeyond: { grid: { n: SMALL }, pinned: { spec: "bounded", "no-fail": "bounded" } },
+  nestedParamLoops: { grid: { n: SMALL }, pinned: { spec: "exact", "no-fail": "bounded" } },
+  modNeg: { pinned: { spec: "exact", "no-fail": "cex" } },
+  negZeroDiv: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  negZeroLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  negZeroCmp: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  notLt: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  // Sound but imprecise: hv_lt and hv_le are unrelated over fractions (T-PS-15).
+  notLtControl: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  strLen: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  unsafeAdd: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  shadow: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  forOfShadow: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  loopBodyShadow: { grid: { n: SMALL }, pinned: { spec: "bounded", "no-fail": "bounded" } },
+  fracLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  sumIdx: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  tryFinally: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  randomUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  dateUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  floorX: { pinned: { spec: "unknown", "no-fail": "unknown" } },
 }
 
 // --- grid ----------------------------------------------------------------------
@@ -417,6 +602,11 @@ describe("SMT verdicts agree with execution (differential harness)", () => {
       await check(name, name, c)
     }, 180_000)
   }
+  it("BOUNDED(N) is bounded: countToBeyond violates its ensures one iteration past the unroll depth", () => {
+    // BOUNDED(3) above says nothing about n = 4 (ADR-EL-015: "no counterexample
+    // up to bound N"); Node shows the violation there.
+    expect(exportsOf.countToBeyond!(DEPTH + 1)).toBe(DEPTH + 1)
+  })
   it("covers every fixture function, with no spec annotation left unattached", () => {
     expect(mod.functions.map((f) => f.name).sort()).toEqual(Object.keys(CASES).sort())
     expect(diagnostics.filter((d) => /^TSL-E26[0-3]$/.test(d))).toEqual([])

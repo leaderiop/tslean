@@ -63,6 +63,7 @@ async function main() {
     })
     return
   }
+  let outcome
   try {
     const fn = mod[workerData.exportName]
     if (typeof fn !== "function") {
@@ -72,10 +73,20 @@ async function main() {
       })
       return
     }
-    const raw = await fn(...workerData.args)
-    parentPort.postMessage({ kind: "done", ok: true, value: raw, args: workerData.args })
+    outcome = { ok: true, value: await fn(...workerData.args) }
   } catch (thrown) {
-    parentPort.postMessage({ kind: "done", ok: false, value: thrown, args: workerData.args })
+    outcome = { ok: false, value: thrown }
+  }
+  // Posting is outside the call's try: a result the structured clone cannot
+  // transfer (a function, an accessor that throws) is a runner error, never
+  // a "thrown" outcome of the called function — replay confirms throws.
+  try {
+    parentPort.postMessage({ kind: "done", ok: outcome.ok, value: outcome.value, args: workerData.args })
+  } catch (failure) {
+    parentPort.postMessage({
+      kind: "error",
+      message: "tsl-value: cannot transfer the outcome: " + (failure instanceof Error ? failure.message : String(failure)),
+    })
   }
 }
 main()
