@@ -98,7 +98,7 @@
               }
             },
             "then": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+              "decl": "t:apps/policy-relationship-signature.ts#DepthOption",
               "fields": [],
               "k": "object",
               "span": {
@@ -109,12 +109,12 @@
                 "start": 2409
               },
               "type": {
-                "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+                "decl": "t:apps/policy-relationship-signature.ts#DepthOption",
                 "k": "ref"
               }
             },
             "type": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+              "decl": "t:apps/policy-relationship-signature.ts#DepthOption",
               "k": "ref"
             }
           }
@@ -145,7 +145,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+        "decl": "t:apps/policy-relationship-signature.ts#DepthOption",
         "k": "ref"
       },
       "span": {
@@ -262,7 +262,7 @@
               }
             },
             "then": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+              "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
               "fields": [],
               "k": "object",
               "span": {
@@ -273,12 +273,12 @@
                 "start": 2530
               },
               "type": {
-                "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+                "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
                 "k": "ref"
               }
             },
             "type": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+              "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
               "k": "ref"
             }
           }
@@ -313,7 +313,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+        "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
         "k": "ref"
       },
       "span": {
@@ -427,7 +427,7 @@
                     "start": 2728
                   },
                   "type": {
-                    "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+                    "decl": "t:apps/policy-relationship-signature.ts#DepthOption",
                     "k": "ref"
                   }
                 }
@@ -489,7 +489,7 @@
                     "start": 2759
                   },
                   "type": {
-                    "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+                    "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
                     "k": "ref"
                   }
                 }
@@ -503,7 +503,7 @@
               "start": 2682
             },
             "type": {
-              "decl": "t:apps/policy-relationship-signature.ts#Record_tagDepthFieldsRelation",
+              "decl": "t:apps/policy-relationship-signature.ts#RelationshipPolicy",
               "k": "ref"
             }
           }
@@ -542,7 +542,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/policy-relationship-signature.ts#Record_tagDepthFieldsRelation",
+        "decl": "t:apps/policy-relationship-signature.ts#RelationshipPolicy",
         "k": "ref"
       },
       "span": {
@@ -621,7 +621,7 @@
                             "k": "option",
                             "none": "undef",
                             "some": {
-                              "decl": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
+                              "decl": "t:apps/policy-relationship-signature.ts#SignatureOptions",
                               "k": "ref"
                             }
                           }
@@ -695,7 +695,7 @@
                               "start": 3900
                             },
                             "type": {
-                              "decl": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
+                              "decl": "t:apps/policy-relationship-signature.ts#SignatureOptions",
                               "k": "ref"
                             }
                           },
@@ -736,7 +736,7 @@
                         "k": "option",
                         "none": "undef",
                         "some": {
-                          "decl": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
+                          "decl": "t:apps/policy-relationship-signature.ts#SignatureOptions",
                           "k": "ref"
                         }
                       }
@@ -807,7 +807,7 @@
                           "k": "option",
                           "none": "undef",
                           "some": {
-                            "decl": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
+                            "decl": "t:apps/policy-relationship-signature.ts#SignatureOptions",
                             "k": "ref"
                           }
                         }
@@ -843,7 +843,7 @@
                     "start": 3928
                   },
                   "type": {
-                    "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+                    "decl": "t:apps/policy-relationship-signature.ts#FieldOptions",
                     "k": "ref"
                   }
                 }
@@ -889,14 +889,14 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
+              "decl": "t:apps/policy-relationship-signature.ts#SignatureOptions",
               "k": "ref"
             }
           }
         }
       ],
       "result": {
-        "decl": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole",
+        "decl": "t:apps/policy-relationship-signature.ts#SignaturePolicy",
         "k": "ref"
       },
       "span": {
@@ -913,200 +913,6 @@
   ],
   "path": "apps/policy-relationship-signature.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "depth",
-          "optional": true,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#RecordDepth",
-      "k": "record",
-      "name": "RecordDepth"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#RecordFields",
-      "k": "record",
-      "name": "RecordFields"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "depth",
-          "optional": true,
-          "type": {
-            "k": "num"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
-      "k": "record",
-      "name": "MergedDepthFields"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "relation",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "depth",
-          "optional": true,
-          "type": {
-            "k": "num"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#Record_tagDepthFieldsRelation",
-      "k": "record",
-      "name": "Record_tagDepthFieldsRelation"
-    },
-    {
-      "id": "t:apps/policy-relationship-signature.ts#EnumAnyResource",
-      "k": "enum",
-      "members": [
-        "Any",
-        "Resource"
-      ],
-      "name": "EnumAnyResource"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "scope",
-          "optional": true,
-          "type": {
-            "k": "option",
-            "none": "undef",
-            "some": {
-              "decl": "t:apps/policy-relationship-signature.ts#EnumAnyResource",
-              "k": "ref"
-            }
-          }
-        },
-        {
-          "name": "signerRole",
-          "optional": true,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#RecordFieldsScopeSignerRole",
-      "k": "record",
-      "name": "RecordFieldsScopeSignerRole"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "meaning",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "scope",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "signerRole",
-          "optional": true,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole",
-      "k": "record",
-      "name": "Record_tagFieldsMeaningScopeSignerRole"
-    },
     {
       "id": "t:apps/policy-relationship-signature.ts#EnumApprovedAuthoredWitnessed",
       "k": "enum",
@@ -1190,6 +996,15 @@
       "id": "t:apps/policy-relationship-signature.ts#DepthOption",
       "k": "record",
       "name": "DepthOption"
+    },
+    {
+      "id": "t:apps/policy-relationship-signature.ts#EnumAnyResource",
+      "k": "enum",
+      "members": [
+        "Any",
+        "Resource"
+      ],
+      "name": "EnumAnyResource"
     },
     {
       "exact": true,
@@ -1327,6 +1142,114 @@
       "id": "t:apps/policy-relationship-signature.ts#CustomPolicy",
       "k": "record",
       "name": "CustomPolicy"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "depth",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/policy-relationship-signature.ts#RecordDepth",
+      "k": "record",
+      "name": "RecordDepth"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-relationship-signature.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "depth",
+          "optional": true,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
+      "k": "record",
+      "name": "MergedDepthFields"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "meaning",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "scope",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/policy-relationship-signature.ts#EnumAnyResource",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "signerRole",
+          "optional": true,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole",
+      "k": "record",
+      "name": "Record_tagFieldsMeaningScopeSignerRole"
     }
   ]
 }

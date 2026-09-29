@@ -10,16 +10,8 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.Record_RecordAppliesEffect",
-      "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/combining-algorithms.ts#RecordAppliesEffect"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule",
-      "leanLine": 15,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -33,7 +25,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.batchDecide",
-      "leanLine": 25,
+      "leanLine": 23,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -47,7 +39,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.denyOverrides",
-      "leanLine": 31,
+      "leanLine": 29,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -61,7 +53,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.firstApplicable",
-      "leanLine": 44,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -75,7 +67,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.soloDecision",
-      "leanLine": 20,
+      "leanLine": 18,
       "spanSource": "tsir",
       "ts": {
         "column": 29,
@@ -88,21 +80,6 @@
     }
   ],
   "module": "apps/combining-algorithms.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E109"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1363,
-        "file": "apps/combining-algorithms.ts",
-        "line": 33,
-        "start": 1324
-      },
-      "tsirId": "t:apps/combining-algorithms.ts#Rules"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

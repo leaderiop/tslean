@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-15",
+      "id": "a:trust-16",
       "k": "numberInput",
       "note": "evalAll2: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-16",
+      "id": "a:trust-17",
       "k": "numberInput",
       "note": "evalAny2: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-17",
+      "id": "a:trust-18",
       "k": "numberInput",
       "note": "evalMatcher: numeric inputs range over all JS numbers",
       "span": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-18",
+      "id": "a:trust-19",
       "k": "numberInput",
       "note": "evalNegate: numeric inputs range over all JS numbers",
       "span": {
@@ -49,7 +49,7 @@
       }
     },
     {
-      "id": "a:trust-19",
+      "id": "a:trust-20",
       "k": "numberInput",
       "note": "runAll2: numeric inputs range over all JS numbers",
       "span": {
@@ -61,7 +61,7 @@
       }
     },
     {
-      "id": "a:trust-20",
+      "id": "a:trust-21",
       "k": "numberInput",
       "note": "runAny2: numeric inputs range over all JS numbers",
       "span": {
@@ -73,7 +73,7 @@
       }
     },
     {
-      "id": "a:trust-21",
+      "id": "a:trust-22",
       "k": "numberInput",
       "note": "runFilter: numeric inputs range over all JS numbers",
       "span": {
@@ -85,7 +85,7 @@
       }
     },
     {
-      "id": "a:trust-22",
+      "id": "a:trust-23",
       "k": "numberInput",
       "note": "runNegate: numeric inputs range over all JS numbers",
       "span": {
@@ -105,7 +105,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "fields": [
               {
                 "name": "op",
@@ -123,7 +123,7 @@
                       "start": 1726
                     },
                     "type": {
-                      "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                      "decl": "t:apps/predicate-agreement.ts#Compare",
                       "k": "ref"
                     }
                   },
@@ -157,7 +157,7 @@
                       "start": 1739
                     },
                     "type": {
-                      "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                      "decl": "t:apps/predicate-agreement.ts#Compare",
                       "k": "ref"
                     }
                   },
@@ -184,7 +184,7 @@
               "start": 1720
             },
             "type": {
-              "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+              "decl": "t:apps/predicate-agreement.ts#RowFilter",
               "k": "ref"
             }
           }
@@ -206,13 +206,13 @@
           "id": "l:c",
           "name": "c",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         }
       ],
       "result": {
-        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+        "decl": "t:apps/predicate-agreement.ts#RowFilter",
         "k": "ref"
       },
       "span": {
@@ -243,7 +243,7 @@
                   "start": 2810
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -297,7 +297,7 @@
                   "start": 2844
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -438,7 +438,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -446,7 +446,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -489,7 +489,7 @@
                   "start": 3255
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -611,7 +611,7 @@
                   "start": 3326
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -661,7 +661,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -669,7 +669,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -714,7 +714,7 @@
                   "start": 1899
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -780,7 +780,7 @@
                         "start": 1927
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     },
@@ -844,7 +844,7 @@
                   "start": 1955
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -910,7 +910,7 @@
                         "start": 1984
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     },
@@ -974,7 +974,7 @@
                   "start": 2012
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -1054,7 +1054,7 @@
                         "start": 2050
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     },
@@ -1119,7 +1119,7 @@
                     "start": 2079
                   },
                   "type": {
-                    "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                    "decl": "t:apps/predicate-agreement.ts#Compare",
                     "k": "ref"
                   }
                 },
@@ -1167,7 +1167,7 @@
           "id": "l:c",
           "name": "c",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -1210,7 +1210,7 @@
                   "start": 3631
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                  "decl": "t:apps/predicate-agreement.ts#Compare",
                   "k": "ref"
                 }
               },
@@ -1352,7 +1352,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -1470,7 +1470,7 @@
                         "start": 4263
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     }
@@ -1561,7 +1561,7 @@
                         "start": 4308
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     }
@@ -1619,7 +1619,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -1627,7 +1627,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         }
@@ -1742,7 +1742,7 @@
                         "start": 4467
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     }
@@ -1833,7 +1833,7 @@
                         "start": 4512
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     }
@@ -1891,7 +1891,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         },
@@ -1899,7 +1899,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         }
@@ -1961,7 +1961,7 @@
                           "start": 4090
                         },
                         "type": {
-                          "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                          "decl": "t:apps/predicate-agreement.ts#Compare",
                           "k": "ref"
                         }
                       },
@@ -2006,7 +2006,7 @@
                           "start": 4098
                         },
                         "type": {
-                          "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                          "decl": "t:apps/predicate-agreement.ts#Compare",
                           "k": "ref"
                         }
                       },
@@ -2070,7 +2070,7 @@
           "id": "l:c",
           "name": "c",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         }
@@ -2185,7 +2185,7 @@
                         "start": 4652
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+                        "decl": "t:apps/predicate-agreement.ts#Compare",
                         "k": "ref"
                       }
                     }
@@ -2243,7 +2243,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordBoundOp",
+            "decl": "t:apps/predicate-agreement.ts#Compare",
             "k": "ref"
           }
         }
@@ -2283,7 +2283,7 @@
                   "start": 2610
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2337,7 +2337,7 @@
                   "start": 2642
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2478,7 +2478,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -2486,7 +2486,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -2529,7 +2529,7 @@
                   "start": 3071
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2651,7 +2651,7 @@
                   "start": 3140
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2701,7 +2701,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -2709,7 +2709,7 @@
           "id": "l:q",
           "name": "q",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -2754,7 +2754,7 @@
                   "start": 2237
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2820,7 +2820,7 @@
                         "start": 2265
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "decl": "t:apps/predicate-agreement.ts#RowFilter",
                         "k": "ref"
                       }
                     },
@@ -2884,7 +2884,7 @@
                   "start": 2293
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -2950,7 +2950,7 @@
                         "start": 2322
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "decl": "t:apps/predicate-agreement.ts#RowFilter",
                         "k": "ref"
                       }
                     },
@@ -3014,7 +3014,7 @@
                   "start": 2350
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -3094,7 +3094,7 @@
                         "start": 2388
                       },
                       "type": {
-                        "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                        "decl": "t:apps/predicate-agreement.ts#RowFilter",
                         "k": "ref"
                       }
                     },
@@ -3159,7 +3159,7 @@
                     "start": 2417
                   },
                   "type": {
-                    "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                    "decl": "t:apps/predicate-agreement.ts#RowFilter",
                     "k": "ref"
                   }
                 },
@@ -3207,7 +3207,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -3250,7 +3250,7 @@
                   "start": 3470
                 },
                 "type": {
-                  "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+                  "decl": "t:apps/predicate-agreement.ts#RowFilter",
                   "k": "ref"
                 }
               },
@@ -3392,7 +3392,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/predicate-agreement.ts#RecordOpValue",
+            "decl": "t:apps/predicate-agreement.ts#RowFilter",
             "k": "ref"
           }
         },
@@ -3451,71 +3451,6 @@
           }
         }
       ],
-      "id": "t:apps/predicate-agreement.ts#RecordBoundOp",
-      "k": "record",
-      "name": "RecordBoundOp"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "op",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
-            "k": "ref"
-          }
-        },
-        {
-          "name": "value",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "id": "t:apps/predicate-agreement.ts#RecordOpValue",
-      "k": "record",
-      "name": "RecordOpValue"
-    },
-    {
-      "id": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
-      "k": "enum",
-      "members": [
-        "Gte",
-        "Lt",
-        "Neq"
-      ],
-      "name": "EnumGteLtNeq"
-    },
-    {
-      "id": "t:apps/predicate-agreement.ts#EnumGteLt",
-      "k": "enum",
-      "members": [
-        "Gte",
-        "Lt"
-      ],
-      "name": "EnumGteLt"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "op",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
-            "k": "ref"
-          }
-        },
-        {
-          "name": "bound",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
       "id": "t:apps/predicate-agreement.ts#Compare",
       "k": "record",
       "name": "Compare"
@@ -3542,6 +3477,25 @@
       "id": "t:apps/predicate-agreement.ts#RowFilter",
       "k": "record",
       "name": "RowFilter"
+    },
+    {
+      "id": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
+      "k": "enum",
+      "members": [
+        "Gte",
+        "Lt",
+        "Neq"
+      ],
+      "name": "EnumGteLtNeq"
+    },
+    {
+      "id": "t:apps/predicate-agreement.ts#EnumGteLt",
+      "k": "enum",
+      "members": [
+        "Gte",
+        "Lt"
+      ],
+      "name": "EnumGteLt"
     }
   ]
 }

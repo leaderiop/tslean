@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_Charge",
-      "leanLine": 19,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult",
-      "leanLine": 25,
+      "leanLine": 17,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome",
-      "leanLine": 23,
+      "leanLine": 15,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -45,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentState",
-      "leanLine": 21,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -57,41 +57,9 @@
       "tsirId": "t:apps/payment-port.ts#PaymentState"
     },
     {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordAuthCode",
-      "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/payment-port.ts#RecordAuthCode"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordChargesPayments",
-      "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/payment-port.ts#RecordChargesPayments"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordPaymentIdReceipt",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/payment-port.ts#RecordPaymentIdReceipt"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_Record_tagChargesIssuedReceiptState",
-      "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/payment-port.ts#Record_tagChargesIssuedReceiptState"
-    },
-    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
-      "leanLine": 30,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 28,

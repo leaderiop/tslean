@@ -2,16 +2,8 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ServicePort.Record_RecordActiveIdName",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/service-port.ts#RecordActiveIdName"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_User",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -25,7 +17,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.ServicePort.inactiveUser",
-      "leanLine": 18,
+      "leanLine": 16,
       "spanSource": "tsir",
       "ts": {
         "column": 1,

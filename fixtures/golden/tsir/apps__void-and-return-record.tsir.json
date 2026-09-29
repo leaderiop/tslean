@@ -178,25 +178,6 @@
       "exact": true,
       "fields": [
         {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/void-and-return-record.ts#RecordFields",
-      "k": "record",
-      "name": "RecordFields"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
           "name": "record",
           "optional": false,
           "type": {
@@ -216,6 +197,25 @@
       "id": "t:apps/void-and-return-record.ts#Sink",
       "k": "record",
       "name": "Sink"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/void-and-return-record.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
     }
   ]
 }

@@ -1,8 +1,843 @@
 {
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a:trust-15",
+      "k": "numberInput",
+      "note": "evalChain: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 1495,
+        "file": "apps/policy-trees.ts",
+        "line": 23,
+        "start": 1106
+      }
+    }
+  ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:t",
+              "span": {
+                "column": 7,
+                "end": 1166,
+                "file": "apps/policy-trees.ts",
+                "line": 24,
+                "start": 1165
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/policy-trees.ts#PChain",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 13,
+                "end": 1180,
+                "file": "apps/policy-trees.ts",
+                "line": 24,
+                "start": 1171
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1180,
+              "file": "apps/policy-trees.ts",
+              "line": 24,
+              "start": 1165
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1200,
+                  "file": "apps/policy-trees.ts",
+                  "line": 25,
+                  "start": 1195
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "field",
+                "name": "op",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 7,
+                    "end": 1212,
+                    "file": "apps/policy-trees.ts",
+                    "line": 27,
+                    "start": 1211
+                  },
+                  "type": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 7,
+                  "end": 1215,
+                  "file": "apps/policy-trees.ts",
+                  "line": 27,
+                  "start": 1211
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 16,
+                  "end": 1225,
+                  "file": "apps/policy-trees.ts",
+                  "line": 27,
+                  "start": 1220
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Gte"
+                },
+                "value": "Gte"
+              },
+              "span": {
+                "column": 7,
+                "end": 1225,
+                "file": "apps/policy-trees.ts",
+                "line": 27,
+                "start": 1211
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "bound",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:t",
+                    "span": {
+                      "column": 25,
+                      "end": 1230,
+                      "file": "apps/policy-trees.ts",
+                      "line": 27,
+                      "start": 1229
+                    },
+                    "type": {
+                      "decl": "t:apps/policy-trees.ts#PChain",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 25,
+                    "end": 1236,
+                    "file": "apps/policy-trees.ts",
+                    "line": 27,
+                    "start": 1229
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "var",
+                  "ref": "l:field",
+                  "span": {
+                    "column": 36,
+                    "end": 1245,
+                    "file": "apps/policy-trees.ts",
+                    "line": 27,
+                    "start": 1240
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "le",
+              "span": {
+                "column": 25,
+                "end": 1245,
+                "file": "apps/policy-trees.ts",
+                "line": 27,
+                "start": 1229
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1245,
+              "file": "apps/policy-trees.ts",
+              "line": 27,
+              "start": 1211
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1264,
+                  "file": "apps/policy-trees.ts",
+                  "line": 28,
+                  "start": 1260
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "field",
+                "name": "op",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 7,
+                    "end": 1276,
+                    "file": "apps/policy-trees.ts",
+                    "line": 30,
+                    "start": 1275
+                  },
+                  "type": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 7,
+                  "end": 1279,
+                  "file": "apps/policy-trees.ts",
+                  "line": 30,
+                  "start": 1275
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 16,
+                  "end": 1288,
+                  "file": "apps/policy-trees.ts",
+                  "line": 30,
+                  "start": 1284
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Lt"
+                },
+                "value": "Lt"
+              },
+              "span": {
+                "column": 7,
+                "end": 1288,
+                "file": "apps/policy-trees.ts",
+                "line": 30,
+                "start": 1275
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:field",
+                  "span": {
+                    "column": 24,
+                    "end": 1297,
+                    "file": "apps/policy-trees.ts",
+                    "line": 30,
+                    "start": 1292
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "bound",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:t",
+                    "span": {
+                      "column": 32,
+                      "end": 1301,
+                      "file": "apps/policy-trees.ts",
+                      "line": 30,
+                      "start": 1300
+                    },
+                    "type": {
+                      "decl": "t:apps/policy-trees.ts#PChain",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 32,
+                    "end": 1307,
+                    "file": "apps/policy-trees.ts",
+                    "line": 30,
+                    "start": 1300
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "lt",
+              "span": {
+                "column": 24,
+                "end": 1307,
+                "file": "apps/policy-trees.ts",
+                "line": 30,
+                "start": 1292
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1307,
+              "file": "apps/policy-trees.ts",
+              "line": 30,
+              "start": 1275
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1326,
+                  "file": "apps/policy-trees.ts",
+                  "line": 31,
+                  "start": 1322
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "field",
+                "name": "op",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 7,
+                    "end": 1338,
+                    "file": "apps/policy-trees.ts",
+                    "line": 33,
+                    "start": 1337
+                  },
+                  "type": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 7,
+                  "end": 1341,
+                  "file": "apps/policy-trees.ts",
+                  "line": 33,
+                  "start": 1337
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 16,
+                  "end": 1350,
+                  "file": "apps/policy-trees.ts",
+                  "line": 33,
+                  "start": 1346
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Eq"
+                },
+                "value": "Eq"
+              },
+              "span": {
+                "column": 7,
+                "end": 1350,
+                "file": "apps/policy-trees.ts",
+                "line": 33,
+                "start": 1337
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:field",
+                  "span": {
+                    "column": 24,
+                    "end": 1359,
+                    "file": "apps/policy-trees.ts",
+                    "line": 33,
+                    "start": 1354
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "bound",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:t",
+                    "span": {
+                      "column": 34,
+                      "end": 1365,
+                      "file": "apps/policy-trees.ts",
+                      "line": 33,
+                      "start": 1364
+                    },
+                    "type": {
+                      "decl": "t:apps/policy-trees.ts#PChain",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 34,
+                    "end": 1371,
+                    "file": "apps/policy-trees.ts",
+                    "line": 33,
+                    "start": 1364
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "eq",
+              "span": {
+                "column": 24,
+                "end": 1371,
+                "file": "apps/policy-trees.ts",
+                "line": 33,
+                "start": 1354
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1371,
+              "file": "apps/policy-trees.ts",
+              "line": 33,
+              "start": 1337
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1390,
+                  "file": "apps/policy-trees.ts",
+                  "line": 34,
+                  "start": 1386
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "field",
+                "name": "op",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 7,
+                    "end": 1402,
+                    "file": "apps/policy-trees.ts",
+                    "line": 36,
+                    "start": 1401
+                  },
+                  "type": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 7,
+                  "end": 1405,
+                  "file": "apps/policy-trees.ts",
+                  "line": 36,
+                  "start": 1401
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 16,
+                  "end": 1415,
+                  "file": "apps/policy-trees.ts",
+                  "line": 36,
+                  "start": 1410
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Neq"
+                },
+                "value": "Neq"
+              },
+              "span": {
+                "column": 7,
+                "end": 1415,
+                "file": "apps/policy-trees.ts",
+                "line": 36,
+                "start": 1401
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:field",
+                  "span": {
+                    "column": 25,
+                    "end": 1424,
+                    "file": "apps/policy-trees.ts",
+                    "line": 36,
+                    "start": 1419
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "bound",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:t",
+                    "span": {
+                      "column": 35,
+                      "end": 1430,
+                      "file": "apps/policy-trees.ts",
+                      "line": 36,
+                      "start": 1429
+                    },
+                    "type": {
+                      "decl": "t:apps/policy-trees.ts#PChain",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 35,
+                    "end": 1436,
+                    "file": "apps/policy-trees.ts",
+                    "line": 36,
+                    "start": 1429
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ne",
+              "span": {
+                "column": 25,
+                "end": 1436,
+                "file": "apps/policy-trees.ts",
+                "line": 36,
+                "start": 1419
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1436,
+              "file": "apps/policy-trees.ts",
+              "line": 36,
+              "start": 1401
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1455,
+                  "file": "apps/policy-trees.ts",
+                  "line": 37,
+                  "start": 1451
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "field",
+                "name": "left",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:t",
+                  "span": {
+                    "column": 20,
+                    "end": 1480,
+                    "file": "apps/policy-trees.ts",
+                    "line": 39,
+                    "start": 1479
+                  },
+                  "type": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 20,
+                  "end": 1485,
+                  "file": "apps/policy-trees.ts",
+                  "line": 39,
+                  "start": 1479
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "decl": "t:apps/policy-trees.ts#PChain",
+                    "k": "ref"
+                  }
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:field",
+                "span": {
+                  "column": 28,
+                  "end": 1492,
+                  "file": "apps/policy-trees.ts",
+                  "line": 39,
+                  "start": 1487
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/policy-trees.ts#evalChain",
+            "k": "call",
+            "span": {
+              "column": 10,
+              "end": 1493,
+              "file": "apps/policy-trees.ts",
+              "line": 39,
+              "start": 1469
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/policy-trees.ts#evalChain",
+      "name": "evalChain",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:t",
+          "name": "t",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/policy-trees.ts#PChain",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 26,
+        "end": 1495,
+        "file": "apps/policy-trees.ts",
+        "line": 23,
+        "start": 1106
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/policy-trees.ts",
   "types": [
     {

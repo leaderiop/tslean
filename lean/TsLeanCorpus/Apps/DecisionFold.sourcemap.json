@@ -13,24 +13,23 @@
         "start": 969
       },
       "tsirId": "t:apps/decision-fold.ts#PNode"
-    }
-  ],
-  "module": "apps/decision-fold.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.DecisionFold.evalNode",
+      "leanLine": 20,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 25,
         "end": 2257,
         "file": "apps/decision-fold.ts",
         "line": 26,
-        "start": 1349
+        "start": 1373
       },
       "tsirId": "v:apps/decision-fold.ts#evalNode"
     }
   ],
+  "module": "apps/decision-fold.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

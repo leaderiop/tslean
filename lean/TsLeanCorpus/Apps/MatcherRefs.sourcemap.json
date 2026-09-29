@@ -13,24 +13,23 @@
         "start": 1079
       },
       "tsirId": "t:apps/matcher-refs.ts#MNode"
-    }
-  ],
-  "module": "apps/matcher-refs.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.MatcherRefs.referencesTag",
+      "leanLine": 18,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 30,
         "end": 1775,
         "file": "apps/matcher-refs.ts",
         "line": 24,
-        "start": 1369
+        "start": 1398
       },
       "tsirId": "v:apps/matcher-refs.ts#referencesTag"
     }
   ],
+  "module": "apps/matcher-refs.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

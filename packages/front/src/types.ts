@@ -1,5 +1,6 @@
 import { refuse } from "./diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
+import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
   Checker,
@@ -46,6 +47,15 @@ export interface TypeMapContext {
    * declaration's name: reference-site mapping reads this cache instead of
    * re-walking handle relations (unreliable across acquisition paths). */
   readonly aliases: Map<string, TsirType | Diagnostic>
+  /** Names of the module's own non-generic type aliases, registered by
+   * `collectTypeDecls` before any body maps (T-P0-29). A union type whose
+   * alias symbol is in this set maps under that NAME, so a mutually
+   * recursive union/interface group closes by declaration reference
+   * whichever member is met first. */
+  namedAliases?: Set<string>
+  /** Checker type ids of the object types being expanded in place right now
+   * (recursion guard of `mapObject`). */
+  expanding?: Set<number>
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[]
@@ -320,23 +330,21 @@ function declRefs(decl: TsirTypeDecl): TypeId[] {
 const isGenericDeclaration = (declaration: Node): boolean =>
   ((declaration as unknown as { typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0
 
-/** Positivity: a self-reference reached through a Map/Set position makes the
- * recursion non-positive (EL-COMP-009/ADR-EL-012). */
-function refThroughCollection(type: TsirType, id: string): boolean {
-  switch (type.k) {
-    case "map":
-      return refsDecl(type.key, id) || refsDecl(type.value, id)
-    case "set":
-      return refsDecl(type.elem, id)
-    case "array":
-      return refThroughCollection(type.elem, id)
-    case "option":
-      return refThroughCollection(type.some, id)
-    case "tuple":
-      return type.elems.some((e) => refThroughCollection(e, id))
-    default:
-      return false
+/** Declarations whose recursion is not strictly positive in v0: a reference
+ * that closes a cycle (it targets a member of its own component) through a
+ * Map/Set value or a function type. The reason names the offending edge. */
+function nonPositiveDeclarations(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, string> {
+  const groups = declarationGroups(decls)
+  const found = new Map<TypeId, string>()
+  for (const id of [...decls.keys()].sort()) {
+    const group = groups.get(id)!
+    for (const edge of declEdges(decls.get(id)!)) {
+      if (edge.blocked && group.includes(edge.id) && !found.has(id)) {
+        found.set(id, edge.id === id ? "recurses through a Map/Set/function position" : `is mutually recursive with ${edge.id} through a Map/Set/function position`)
+      }
+    }
   }
+  return found
 }
 
 /** The TS 7 type handle's lazy-relation surface: relations are handle
@@ -372,25 +380,6 @@ function referenceNameOf(type: CheckerType): string | undefined {
   const target = typeHandle(type).getTarget?.()
   if (target !== undefined) return typeHandle(target).getSymbol?.()?.name
   return typeHandle(type).getSymbol?.()?.name
-}
-
-/** v0 forbids type references inside collection positions: collections grow
- * without bound, so a ref reachable through one breaks the inductive value
- * encoding (EL-COMP-009 family). */
-function collectionHoldsRef(type: TsirType): boolean {
-  switch (type.k) {
-    case "map":
-      return type.key.k === "ref" || type.value.k === "ref" ||
-        collectionHoldsRef(type.key) || collectionHoldsRef(type.value)
-    case "set":
-      return type.elem.k === "ref" || collectionHoldsRef(type.elem)
-    case "array":
-      return type.elem.k === "ref" || collectionHoldsRef(type.elem)
-    case "tuple":
-      return type.elems.some((e) => e.k === "ref" || collectionHoldsRef(e))
-    default:
-      return false
-  }
 }
 
 function propertyNameOf(name: Node): string {
@@ -665,6 +654,20 @@ export function mapType(
   }
 
   if (type.isUnionType()) {
+    // A union that IS a collected alias resolves by declaration reference
+    // (T-P0-29): already registered (finished, or in flight further up the
+    // stack: a recursive or mutually recursive occurrence) → `ref`; not yet
+    // met → mapped under the alias name, which pre-registers it before its
+    // member fields map. The checker prints and names the alias, so nothing
+    // type-derived reaches the output.
+    const aliasName = typeHandle(type).getAliasSymbol?.()?.name
+    if (aliasName !== undefined) {
+      const declaredId = ctx.ids.get(aliasName)
+      if (declaredId !== undefined) return { k: "ref", decl: declaredId }
+      if (ctx.namedAliases?.has(aliasName) === true) {
+        return mapUnion(ctx, type.getTypes(), at, depth, aliasName)
+      }
+    }
     return mapUnion(ctx, type.getTypes(), at, depth, nameHint)
   }
   if (type.isIntersectionType()) {
@@ -823,6 +826,11 @@ function mapDiscriminatedUnion(
 
     const name = nameHint ?? synthesizedName("Union", tagValues)
     const id = declIdFor(ctx, ctx.sourceFile, name)
+    // Transaction (T-P0-29): members of a mutually recursive group register
+    // and may finish while this union is in flight, holding refs to it. If
+    // the union then fails to map, none of that may survive.
+    const savedIds = new Map(ctx.ids)
+    const savedDeclIds = new Set(ctx.decls.keys())
     ctx.ids.set(name, id)
 
     // Pass 2 — fields, with the self ref already registered. A member whose
@@ -832,6 +840,9 @@ function mapDiscriminatedUnion(
     const tags: string[] = []
     const memberDecls: TsirTypeDecl[] = []
     let usable = true
+    // The first member field that failed to map: the union IS discriminated
+    // by `tagField`, so its refusal is that field's, not "no tag".
+    let memberFailure: Diagnostic | undefined
     for (const [memberIndex, member] of members.entries()) {
       let fields: TsirField[] = []
       let memberTag: string | undefined
@@ -870,6 +881,7 @@ function mapDiscriminatedUnion(
           const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
           if (isDiagnostic(mapped)) {
             usable = false
+            memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${prop.name}: ${mapped.message}` }
             break
           }
           fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
@@ -886,13 +898,30 @@ function mapDiscriminatedUnion(
       memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
     }
     if (usable && variants.length > 0) {
+      // An unnamed union with exactly the variants of ONE collected named
+      // union (`Policy | undefined` flattens to its members, an array literal
+      // of variants infers their union) is that union: a second same-shape
+      // inductive would be a different Lean type.
+      if (nameHint === undefined) {
+        const named = namedUnionOf(ctx, tagField, variants, memberDecls)
+        if (named !== undefined) {
+          ctx.ids.clear()
+          for (const [key, value] of savedIds) ctx.ids.set(key, value)
+          for (const key of [...ctx.decls.keys()]) if (!savedDeclIds.has(key)) ctx.decls.delete(key)
+          return { k: "ref", decl: named }
+        }
+      }
       for (const decl of memberDecls) ctx.decls.set(decl.id, decl)
       ctx.decls.set(id, { k: "union", id, name, tagField, variants })
       return { k: "ref", decl: id }
     }
-    // Not mappable after all: undo the pre-registration so a later tag
-    // field attempt starts clean.
-    ctx.ids.delete(name)
+    // Not mappable after all: undo the pre-registration and everything
+    // registered while it was in flight, so a later tag field attempt (or a
+    // later reference) starts clean.
+    ctx.ids.clear()
+    for (const [key, value] of savedIds) ctx.ids.set(key, value)
+    for (const key of [...ctx.decls.keys()]) if (!savedDeclIds.has(key)) ctx.decls.delete(key)
+    if (memberFailure !== undefined) return memberFailure
   }
   return typeDiagnostic(
     ctx,
@@ -1097,21 +1126,139 @@ function mapObject(
     return { k: "map", key: { k: "str" }, value }
   }
 
-  const fields: TsirField[] = []
-  for (const prop of properties) {
-    const propType = ctx.checker.getTypeOfSymbol(prop)
-    if (propType === undefined) {
-      return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${prop.name}`)
-    }
-    const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
-    if (isDiagnostic(mapped)) return mapped
-    fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+  // An object type expanded in place that mentions itself has no declaration
+  // to refer to (a generic or anonymous recursive type: named non-generic
+  // declarations resolve to a `ref` before reaching here). Expanding it
+  // would only stop at the depth bound, exponentially late, so it refuses at
+  // the first re-entry (T-P0-29).
+  const expanding = (ctx.expanding ??= new Set<number>())
+  const handleId = typeHandle(type).id
+  if (expanding.has(handleId)) {
+    return typeDiagnostic(
+      ctx,
+      "TSL-E118",
+      at,
+      `recursive type ${ctx.checker.typeToString(type)} has no non-generic declaration to refer to`,
+    )
   }
+  expanding.add(handleId)
+  const fields: TsirField[] = []
+  try {
+    for (const prop of properties) {
+      const propType = ctx.checker.getTypeOfSymbol(prop)
+      if (propType === undefined) {
+        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${prop.name}`)
+      }
+      const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
+      if (isDiagnostic(mapped)) return mapped
+      fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+    }
+  } finally {
+    expanding.delete(handleId)
+  }
+  // An object type whose tag literal names a variant of a collected union
+  // and whose other fields are exactly that variant's is the VARIANT (a
+  // narrowed `p` in `if (p._tag === "Rules")`, or the literal
+  // `{ _tag: "Rules", rules }` built against the union): it refs the
+  // variant's record, not a second anonymous record of the same shape
+  // (T-P0-29). The tag itself is the union's constructor, not a field.
+  const variant = variantRecordOf(ctx, fields)
+  if (variant !== undefined) return { k: "ref", decl: variant }
+  // An anonymous object type with exactly the fields of ONE collected
+  // interface is that interface (`{ condition, effect }` built against
+  // `Rule`): TypeScript compares records by shape, and a recursive or
+  // union-carrying record is a distinct nominal Lean type, so the literal
+  // must not become a second same-shape declaration. Two interfaces of one
+  // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
+  const named = namedRecordOf(ctx, fields)
+  if (named !== undefined) return { k: "ref", decl: named }
   const names = properties.map((p) => p.name).sort()
   const name = synthesizedName("Record", names)
   const id = declIdFor(ctx, ctx.sourceFile, name)
   ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
   return { k: "ref", decl: id }
+}
+
+/** Structural type equality for shape matching. `readonly` is not part of a
+ * TypeScript type's identity for assignability (a `T[]` flows into a
+ * `ReadonlyArray<T>` and back through a read), and Lean's `List` is the same
+ * carrier either way, so it is ignored (as in the translator's shapes). */
+const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
+const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
+
+/** The collected NAMED union (a registered alias) whose tag field, tags and
+ * variant fields equal these. */
+function namedUnionOf(
+  ctx: TypeMapContext,
+  tagField: string,
+  variants: readonly TsirVariant[],
+  memberDecls: readonly TsirTypeDecl[],
+): TypeId | undefined {
+  const named = new Set(ctx.ids.values())
+  const matches: TypeId[] = []
+  const wanted = new Map<string, readonly TsirField[]>()
+  for (const [i, variant] of variants.entries()) {
+    const record = memberDecls[i]
+    if (record === undefined || record.k !== "record") return undefined
+    wanted.set(variant.tag, record.fields)
+  }
+  for (const decl of ctx.decls.values()) {
+    if (decl.k !== "union" || !named.has(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
+    // Every wanted variant is one of the named union's (a union NARROWED by
+    // control flow, `Policy` minus the tags already tested, is still a
+    // `Policy` value: same Lean type, fewer possible constructors).
+    const covered = [...wanted].every(([tag, fields]) => {
+      const own = decl.variants.find((v) => v.tag === tag)
+      const record = own === undefined ? undefined : ctx.decls.get(own.record)
+      if (record === undefined || record.k !== "record" || record.fields.length !== fields.length) return false
+      return record.fields.every((f) => {
+        const given = fields.find((g) => g.name === f.name)
+        return given !== undefined && given.optional === f.optional && sameType(given.type, f.type)
+      })
+    })
+    if (covered) matches.push(decl.id)
+  }
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** The one collected interface whose record has exactly these fields (names,
+ * optionality, types), or undefined when none or several do. */
+function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+  if (fields.length === 0) return undefined
+  const named = new Set(ctx.ids.values())
+  const matches: TypeId[] = []
+  for (const decl of ctx.decls.values()) {
+    if (decl.k !== "record" || !named.has(decl.id) || decl.fields.length !== fields.length) continue
+    const same = decl.fields.every((own) => {
+      const given = fields.find((f) => f.name === own.name)
+      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+    })
+    if (same) matches.push(decl.id)
+  }
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** The variant record of a collected union that these mapped fields denote:
+ * a string-literal field named like the union's tag field selects the
+ * variant, and the remaining fields must be the variant record's own (same
+ * names, optionality and types). Undefined when no union claims them. */
+function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+  for (const decl of ctx.decls.values()) {
+    if (decl.k !== "union") continue
+    const tagged = fields.find((f) => f.name === decl.tagField)
+    if (tagged === undefined || tagged.type.k !== "lit" || typeof tagged.type.value !== "string") continue
+    const variant = decl.variants.find((v) => v.tag === tagged.type.value)
+    const record = variant === undefined ? undefined : ctx.decls.get(variant.record)
+    if (record === undefined || record.k !== "record") continue
+    const rest = fields.filter((f) => f.name !== decl.tagField)
+    if (rest.length !== record.fields.length) continue
+    const same = record.fields.every((own) => {
+      const given = rest.find((f) => f.name === own.name)
+      return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
+    })
+    if (same) return record.id
+  }
+  return undefined
 }
 
 function mapSignature(
@@ -1197,7 +1344,11 @@ export function collectTypeDecls(
   // any mapping, so references from other declarations and alias targets
   // resolve to refs regardless of processing order. Index-signature
   // interfaces cache their refusal instead, and classes are refused.
+  const namedAliases = (ctx.namedAliases ??= new Set<string>())
   for (const entry of gathered) {
+    if (entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration)) {
+      namedAliases.add(entry.name)
+    }
     if (entry.kind === SyntaxKind.InterfaceDeclaration) {
       if (isGenericDeclaration(entry.declaration)) {
         // A generic interface is not one record: every instantiation maps
@@ -1269,17 +1420,6 @@ export function collectTypeDecls(
       ctx.diagnostics.push(mapped)
       continue
     }
-    if (collectionHoldsRef(mapped)) {
-      const refusal = typeDiagnostic(
-        ctx,
-        "TSL-E109",
-        entry.declaration,
-        `type alias ${entry.name} recurses through a Map/Set position`,
-      )
-      ctx.diagnostics.push(refusal)
-      ctx.aliases.set(entry.name, refusal)
-      continue
-    }
     ctx.aliases.set(entry.name, mapped)
   }
 
@@ -1315,10 +1455,6 @@ export function collectTypeDecls(
         failure = { ...mapped, message: `interface ${entry.name} is refused, field ${prop.name}: ${mapped.message}` }
         break
       }
-      if (refThroughCollection(mapped, entry.id)) {
-        failure = typeDiagnostic(ctx, "TSL-E109", entry.declaration, `interface ${entry.name} recurses through Map/Set`)
-        break
-      }
       fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
     }
     if (failure !== undefined) {
@@ -1327,6 +1463,24 @@ export function collectTypeDecls(
       continue
     }
     ctx.decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
+  }
+
+  // Strict positivity of recursive groups (T-P0-29): a reference that closes
+  // a cycle through a Map/Set value or a function type refuses the
+  // declaration that holds it, with TSL-E109 at its source statement (a
+  // synthesized member of a union group reports at the union's alias).
+  const anchorOf = new Map<TypeId, Gathered>()
+  for (const entry of gathered) anchorOf.set(entry.id, entry)
+  const groups = declarationGroups(ctx.decls)
+  for (const [id, reason] of nonPositiveDeclarations(ctx.decls)) {
+    if (refused.has(id)) continue
+    const decl = ctx.decls.get(id)!
+    const group = groups.get(id) ?? [id]
+    const anchor = anchorOf.get(id) ?? group.map((member) => anchorOf.get(member)).find((entry) => entry !== undefined)
+    if (anchor === undefined) continue
+    const diagnostic = typeDiagnostic(ctx, "TSL-E109", anchor.declaration, `${decl.name} ${reason}`)
+    refused.set(id, diagnostic)
+    ctx.diagnostics.push(diagnostic)
   }
 
   // Transitive refusal (T-P0-28): anything that mentions a refused type is
@@ -1364,6 +1518,12 @@ export function collectTypeDecls(
       if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
       const target = ctx.aliases.get(entry.name)
       if (target === undefined || isDiagnostic(target)) continue
+      if (refused.has(entry.id)) {
+        // The alias IS a refused union declaration (same id): it carries that
+        // refusal, no second diagnostic.
+        ctx.aliases.set(entry.name, refused.get(entry.id)!)
+        continue
+      }
       const dependency = typeRefs(target).find((ref) => refused.has(ref))
       if (dependency === undefined) continue
       refuseDependent(entry.id, entry.declaration, `type alias ${entry.name}`, dependency)
@@ -1373,6 +1533,7 @@ export function collectTypeDecls(
   }
   // Publish the refusals: the declaration leaves the decl table and the
   // name resolves to the refusal at every later reference site.
+  for (const [name, id] of [...ctx.ids]) if (refused.has(id)) ctx.ids.delete(name)
   for (const [id, diagnostic] of refused) {
     ctx.decls.delete(id)
     const entry = nameOf.get(id)

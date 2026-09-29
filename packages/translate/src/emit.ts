@@ -9,6 +9,8 @@ import type { TypeDecls } from "./types.ts"
 import type { EmitContext } from "./expr.ts"
 import { moduleFiles, namespacePrefix } from "./layout.ts"
 import { derivable, shapeOfRecord } from "./shapes.ts"
+import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
+import { unionHelperLines, unionInductiveLines } from "./unions.ts"
 
 /** The program entry: `translateProgram(tsir) → files` (T-P2-06).
  *
@@ -57,31 +59,39 @@ export function translateProgram(program: TsirProgram): readonly TranslatedFile[
  * projection on a record-typed parameter is an ordinary Lean structure
  * projection. Records become `structure`s (derived `Repr`/`BEq` when every
  * field type supports them), enums are string-literal unions —
- * `abbrev Enum_X := TsLean.JsString` — and aliases/unions abbreviate their
- * target (unions stay uninterpreted in v0: `TsLean.TslValue`). Declarations
- * are ordered so every referenced type precedes its users. */
+ * `abbrev Enum_X := TsLean.JsString` — aliases abbreviate their target, and
+ * a discriminated union is an `inductive` with one constructor per variant
+ * (`unions.ts`, T-P0-29). Declarations are ordered so every referenced type
+ * precedes its users; a RECURSIVE or MUTUALLY RECURSIVE group (a strongly
+ * connected component of the declaration graph, `@ts-lean/tsir` groups.ts)
+ * is emitted at once: a single self-recursive record as a plain recursive
+ * `structure`, anything larger inside one `mutual … end` block. Lean 4.34
+ * accepts `structure` and `inductive` members in one `mutual` block and
+ * nested occurrences through `List`/`Option`/`×` (measured, T-P0-29
+ * frontier report); `deriving` cannot see through a recursive family and is
+ * never requested for one. */
 export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly string[] {
   const lines: string[] = []
   const emitted = new Set<string>()
   const byId = new Map(mod.types.map((d) => [d.id as string, d]))
+  const graph = new Map(mod.types.map((d) => [d.id, d]))
+  const groups = declarationGroups(graph)
   const tctx = { decls, err: "TsLean.TslValue" }
-  const refsOf = (type: TsirType, out: string[]): void => {
-    if (type.k === "ref") out.push(type.decl)
-    else if (type.k === "array") refsOf(type.elem, out)
-    else if (type.k === "option") refsOf(type.some, out)
-    else if (type.k === "map") refsOf(type.value, out)
-    else if (type.k === "tuple") for (const t of type.elems) refsOf(t, out)
-  }
-  const visit = (decl: TsirTypeDecl): void => {
-    if (emitted.has(decl.id)) return
-    emitted.add(decl.id)
-    const deps: string[] = []
-    if (decl.k === "record") for (const f of decl.fields) refsOf(f.type, deps)
-    if (decl.k === "alias") refsOf(decl.target, deps)
-    for (const dep of deps) {
-      const target = byId.get(dep)
-      if (target !== undefined) visit(target)
+  const depsOf = (decl: TsirTypeDecl): string[] => declEdges(decl).map((edge) => edge.id)
+
+  const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string, derive: boolean): string[] => {
+    const out = [`${indent}structure ${declName(decl.id, "record")} where`]
+    for (const field of decl.fields) {
+      const base = leanType(field.type, tctx)
+      const type = field.optional && field.type.k !== "option" ? `(Option ${base})` : base
+      out.push(`${indent}  ${leanName(field.name)} : ${type}`)
     }
+    if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
+    if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  deriving Repr, BEq`)
+    return out
+  }
+
+  const emitDecl = (decl: TsirTypeDecl): void => {
     switch (decl.k) {
       case "record": {
         const shape = shapeOfRecord(decl, decls)
@@ -90,14 +100,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
           lines.push(`abbrev ${declName(decl.id, "record")} := ${shape.qualified}`)
           break
         }
-        lines.push(`structure ${declName(decl.id, "record")} where`)
-        for (const field of decl.fields) {
-          const base = leanType(field.type, tctx)
-          const type = field.optional && field.type.k !== "option" ? `(Option ${base})` : base
-          lines.push(`  ${leanName(field.name)} : ${type}`)
-        }
-        if (decl.fields.length === 0) lines.push(`  unit : Unit := ()`)
-        if (decl.fields.every((f) => derivable(f.type, decls))) lines.push("  deriving Repr, BEq")
+        lines.push(...structureLines(decl, "", true))
         break
       }
       case "enum":
@@ -108,10 +111,45 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
         lines.push(`abbrev ${declName(decl.id, "alias")} := ${leanType(decl.target, tctx)}`)
         break
       case "union":
-        lines.push(`/-- \`${decl.name}\`: tagged union (tag \`${decl.tagField}\`), uninterpreted in v0. -/`)
-        lines.push(`abbrev ${declName(decl.id, "union")} := TsLean.TslValue`)
+        lines.push(...unionInductiveLines(decl), ...unionHelperLines(decl))
         break
     }
+  }
+
+  const visit = (decl: TsirTypeDecl): void => {
+    if (emitted.has(decl.id)) return
+    const members = (groups.get(decl.id) ?? [decl.id]).map((id) => byId.get(id)!).filter((d) => d !== undefined)
+    if (!isRecursive(graph, groups, decl.id)) {
+      emitted.add(decl.id)
+      for (const dep of depsOf(decl)) {
+        const target = byId.get(dep)
+        if (target !== undefined) visit(target)
+      }
+      emitDecl(decl)
+      return
+    }
+    // A recursive group: everything OUTSIDE it that it mentions first, then
+    // the whole group at once, in module declaration order.
+    for (const member of members) emitted.add(member.id)
+    for (const member of members) {
+      for (const dep of depsOf(member)) {
+        const target = byId.get(dep)
+        if (target !== undefined && !members.includes(target)) visit(target)
+      }
+    }
+    const ordered = mod.types.filter((d) => members.includes(d))
+    if (ordered.length === 1 && ordered[0]!.k === "record") {
+      lines.push(...structureLines(ordered[0]!, "", false))
+      return
+    }
+    lines.push("mutual")
+    for (const member of ordered) {
+      if (member.k === "record") lines.push(...structureLines(member, "  ", false))
+      else if (member.k === "union") lines.push(...unionInductiveLines(member, "  "))
+      else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
+    }
+    lines.push("end")
+    for (const member of ordered) if (member.k === "union") lines.push(...unionHelperLines(member))
   }
   for (const decl of mod.types) visit(decl)
   return lines

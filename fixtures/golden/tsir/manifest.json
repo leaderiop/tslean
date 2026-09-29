@@ -53,19 +53,6 @@
   ],
   "refused": [
     {
-      "decl": "t:apps/authorization-service.ts#Grants",
-      "codes": [
-        "TSL-E109"
-      ],
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 617,
-        "end": 658,
-        "line": 19,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/authorization-service.ts#authorize",
       "codes": [
         "TSL-E101"
@@ -118,19 +105,6 @@
       }
     },
     {
-      "decl": "t:apps/combining-algorithms.ts#Rules",
-      "codes": [
-        "TSL-E109"
-      ],
-      "span": {
-        "file": "apps/combining-algorithms.ts",
-        "start": 1324,
-        "end": 1363,
-        "line": 33,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/cross-module-tagged-error.ts#AccessFailure",
       "codes": [
         "TSL-E121"
@@ -153,19 +127,6 @@
         "start": 1755,
         "end": 1834,
         "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/decision-fold.ts#evalNode",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/decision-fold.ts",
-        "start": 1349,
-        "end": 2257,
-        "line": 26,
         "column": 1
       }
     },
@@ -417,19 +378,6 @@
       }
     },
     {
-      "decl": "t:apps/ledger-service.ts#Accounts",
-      "codes": [
-        "TSL-E109"
-      ],
-      "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 670,
-        "end": 715,
-        "line": 20,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/ledger-service.ts#transfer",
       "codes": [
         "TSL-E101"
@@ -439,32 +387,6 @@
         "start": 1641,
         "end": 2411,
         "line": 48,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/matcher-eval.ts#evaluateMExpr",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/matcher-eval.ts",
-        "start": 1424,
-        "end": 1861,
-        "line": 28,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/matcher-refs.ts#referencesTag",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/matcher-refs.ts",
-        "start": 1369,
-        "end": 1775,
-        "line": 24,
         "column": 1
       }
     },
@@ -484,7 +406,7 @@
     {
       "decl": "t:apps/matcher-union.ts#Matcher",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -497,7 +419,7 @@
     {
       "decl": "v:apps/matcher-union.ts#eq",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -510,7 +432,7 @@
     {
       "decl": "v:apps/matcher-union.ts#neq",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -523,7 +445,7 @@
     {
       "decl": "v:apps/matcher-union.ts#exists",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -536,7 +458,7 @@
     {
       "decl": "v:apps/matcher-union.ts#gte",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -549,7 +471,7 @@
     {
       "decl": "v:apps/matcher-union.ts#lt",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -562,7 +484,7 @@
     {
       "decl": "v:apps/matcher-union.ts#fieldMatch",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -575,7 +497,7 @@
     {
       "decl": "v:apps/matcher-union.ts#someMatch",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -588,7 +510,7 @@
     {
       "decl": "v:apps/matcher-union.ts#everyMatch",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -601,7 +523,7 @@
     {
       "decl": "v:apps/matcher-union.ts#isLeafMatcher",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -614,7 +536,7 @@
     {
       "decl": "v:apps/matcher-union.ts#fieldMatchField",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -627,7 +549,7 @@
     {
       "decl": "v:apps/matcher-union.ts#matcherDepth",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -640,7 +562,7 @@
     {
       "decl": "v:apps/matcher-union.ts#matcherKind",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -653,7 +575,7 @@
     {
       "decl": "v:apps/matcher-union.ts#valueRefKind",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/matcher-union.ts",
@@ -718,7 +640,7 @@
     {
       "decl": "v:apps/permission-provenance.ts#visit",
       "codes": [
-        "TSL-E118"
+        "TSL-E214"
       ],
       "span": {
         "file": "apps/permission-provenance.ts",
@@ -731,7 +653,7 @@
     {
       "decl": "v:apps/permission-provenance.ts#permissionProvenance",
       "codes": [
-        "TSL-E118"
+        "TSL-E217"
       ],
       "span": {
         "file": "apps/permission-provenance.ts",
@@ -794,58 +716,6 @@
       }
     },
     {
-      "decl": "v:apps/policy-trees.ts#evalChain",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/policy-trees.ts",
-        "start": 1081,
-        "end": 1495,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/predicate-tree.ts#evalTree",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 1788,
-        "end": 2739,
-        "line": 30,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/predicate-tree.ts#evalTreeDirect",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 3036,
-        "end": 3858,
-        "line": 72,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/predicate-tree.ts#explainTree",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 4043,
-        "end": 4281,
-        "line": 110,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/record-unknown-widening.ts#Resource",
       "codes": [
         "TSL-E106"
@@ -894,162 +764,6 @@
         "start": 1462,
         "end": 1528,
         "line": 32,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/role-permissions.ts#flattenPermissions",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 832,
-        "end": 1023,
-        "line": 19,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/role-permissions.ts#roleNames",
-      "codes": [
-        "TSL-E118"
-      ],
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 1025,
-        "end": 1198,
-        "line": 24,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/rule-policy-mutual.ts#Rule",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1324,
-        "end": 1408,
-        "line": 24,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/rule-policy-mutual.ts#Policy",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1410,
-        "end": 1681,
-        "line": 29,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#hasRole",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1683,
-        "end": 1759,
-        "line": 35,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#not",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1760,
-        "end": 1832,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#allOf",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1833,
-        "end": 1928,
-        "line": 37,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#rules",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1929,
-        "end": 2017,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#makeRule",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2019,
-        "end": 2115,
-        "line": 40,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#ruleEffect",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2257,
-        "end": 2316,
-        "line": 44,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#isRules",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2456,
-        "end": 2582,
-        "line": 48,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/rule-policy-mutual.ts#ruleCount",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2751,
-        "end": 2884,
-        "line": 59,
         "column": 1
       }
     },
@@ -1199,7 +913,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#subject",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1212,7 +926,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#subjectId",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1225,7 +939,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#resource",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1238,7 +952,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#action",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1264,7 +978,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#refText",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1277,7 +991,7 @@
     {
       "decl": "v:apps/schema-union-widening.ts#isPathRef",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/schema-union-widening.ts",
@@ -1418,97 +1132,6 @@
       }
     },
     {
-      "decl": "t:apps/simplify-policy.ts#PolicyRule",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 1953,
-        "end": 2045,
-        "line": 33,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/simplify-policy.ts#Policy",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 2047,
-        "end": 2786,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/simplify-policy.ts#flattenOneAllOf",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3220,
-        "end": 3464,
-        "line": 64,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/simplify-policy.ts#flattenAllOf",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3466,
-        "end": 3654,
-        "line": 72,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/simplify-policy.ts#flattenOneAnyOf",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3656,
-        "end": 3900,
-        "line": 77,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/simplify-policy.ts#flattenAnyOf",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3902,
-        "end": 4090,
-        "line": 85,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/simplify-policy.ts#simplify",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 4315,
-        "end": 5653,
-        "line": 95,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/tagged-data-union.ts#MissingResource",
       "codes": [
         "TSL-E121"
@@ -1550,7 +1173,7 @@
     {
       "decl": "t:apps/tagged-data-union.ts#EvaluationError",
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -1589,7 +1212,7 @@
     {
       "decl": "v:apps/tagged-data-union.ts#errorCode",
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -1628,7 +1251,7 @@
     {
       "decl": "t:apps/tagged-data-union.ts#Decision",
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -1641,7 +1264,7 @@
     {
       "decl": "v:apps/tagged-data-union.ts#isAllow",
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -1686,6 +1309,16 @@
         "start": 535,
         "end": 615,
         "line": 14,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/authorization-service.ts#Grants",
+      "span": {
+        "file": "apps/authorization-service.ts",
+        "start": 617,
+        "end": 658,
+        "line": 19,
         "column": 1
       }
     },
@@ -1746,6 +1379,16 @@
         "start": 1239,
         "end": 1322,
         "line": 28,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/combining-algorithms.ts#Rules",
+      "span": {
+        "file": "apps/combining-algorithms.ts",
+        "start": 1324,
+        "end": 1363,
+        "line": 33,
         "column": 1
       }
     },
@@ -1876,6 +1519,16 @@
         "start": 586,
         "end": 668,
         "line": 15,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/ledger-service.ts#Accounts",
+      "span": {
+        "file": "apps/ledger-service.ts",
+        "start": 670,
+        "end": 715,
+        "line": 20,
         "column": 1
       }
     },
@@ -2310,6 +1963,26 @@
       }
     },
     {
+      "decl": "t:apps/rule-policy-mutual.ts#Rule",
+      "span": {
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1324,
+        "end": 1408,
+        "line": 24,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/rule-policy-mutual.ts#Policy",
+      "span": {
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1410,
+        "end": 1681,
+        "line": 29,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/schema-alias-widening.ts#Combining",
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -2500,6 +2173,26 @@
       }
     },
     {
+      "decl": "t:apps/simplify-policy.ts#PolicyRule",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 1953,
+        "end": 2045,
+        "line": 33,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/simplify-policy.ts#Policy",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 2047,
+        "end": 2786,
+        "line": 38,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/tagged-data-union.ts#Trace",
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -2552,26 +2245,6 @@
       }
     },
     {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 1036,
-        "end": 1080,
-        "line": 35,
-        "column": 4
-      }
-    },
-    {
-      "code": "TSL-E109",
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 617,
-        "end": 658,
-        "line": 19,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/class-service-port.ts",
@@ -2579,46 +2252,6 @@
         "end": 1079,
         "line": 25,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1217,
-        "end": 1235,
-        "line": 31,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1217,
-        "end": 1235,
-        "line": 31,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 900,
-        "end": 1079,
-        "line": 25,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1217,
-        "end": 1235,
-        "line": 31,
-        "column": 25
       }
     },
     {
@@ -2652,36 +2285,6 @@
       }
     },
     {
-      "code": "TSL-E109",
-      "span": {
-        "file": "apps/combining-algorithms.ts",
-        "start": 1324,
-        "end": 1363,
-        "line": 33,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/cross-module-tagged-error.ts",
-        "start": 1540,
-        "end": 1753,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/cross-module-tagged-error.ts",
-        "start": 1788,
-        "end": 1792,
-        "line": 38,
-        "column": 34
-      }
-    },
-    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
@@ -2712,36 +2315,6 @@
       }
     },
     {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/decision-fold.ts",
-        "start": 1374,
-        "end": 1375,
-        "line": 26,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/decision-fold.ts",
-        "start": 1374,
-        "end": 1375,
-        "line": 26,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/decisions-fail-closed.ts",
-        "start": 1925,
-        "end": 1957,
-        "line": 50,
-        "column": 4
-      }
-    },
-    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/decisions-fail-closed.ts",
@@ -2779,56 +2352,6 @@
         "end": 6564,
         "line": 129,
         "column": 25
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 4861,
-        "end": 4866,
-        "line": 89,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 5010,
-        "end": 5015,
-        "line": 93,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 6560,
-        "end": 6564,
-        "line": 129,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/iterative-json-depth-guard.ts",
-        "start": 2461,
-        "end": 2466,
-        "line": 45,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/iterative-json-depth-guard.ts",
-        "start": 2693,
-        "end": 2697,
-        "line": 49,
-        "column": 34
       }
     },
     {
@@ -2892,46 +2415,6 @@
       }
     },
     {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 3557,
-        "end": 3730,
-        "line": 60,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 5014,
-        "end": 5018,
-        "line": 88,
-        "column": 36
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 5578,
-        "end": 5583,
-        "line": 106,
-        "column": 28
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/iterative-role-names.ts",
-        "start": 6463,
-        "end": 6467,
-        "line": 125,
-        "column": 27
-      }
-    },
-    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/json-depth-guard.ts",
@@ -2949,56 +2432,6 @@
         "end": 3344,
         "line": 56,
         "column": 34
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 2921,
-        "end": 2926,
-        "line": 47,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 3340,
-        "end": 3344,
-        "line": 56,
-        "column": 34
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2156,
-        "end": 2161,
-        "line": 36,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2302,
-        "end": 2309,
-        "line": 39,
-        "column": 22
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2764,
-        "end": 2769,
-        "line": 52,
-        "column": 27
       }
     },
     {
@@ -3074,46 +2507,6 @@
     {
       "code": "TSL-E101",
       "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2306,
-        "end": 2311,
-        "line": 38,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2456,
-        "end": 2457,
-        "line": 41,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2563,
-        "end": 2568,
-        "line": 43,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2761,
-        "end": 2766,
-        "line": 49,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
         "file": "apps/ledger-service.ts",
         "start": 1740,
         "end": 1770,
@@ -3124,66 +2517,6 @@
     {
       "code": "TSL-E101",
       "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 1740,
-        "end": 1770,
-        "line": 53,
-        "column": 4
-      }
-    },
-    {
-      "code": "TSL-E109",
-      "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 670,
-        "end": 715,
-        "line": 20,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/matcher-eval.ts",
-        "start": 1454,
-        "end": 1458,
-        "line": 28,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/matcher-eval.ts",
-        "start": 1454,
-        "end": 1458,
-        "line": 28,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/matcher-refs.ts",
-        "start": 1399,
-        "end": 1400,
-        "line": 24,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/matcher-refs.ts",
-        "start": 1399,
-        "end": 1400,
-        "line": 24,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
         "file": "apps/matcher-union.ts",
         "start": 3152,
         "end": 3155,
@@ -3192,7 +2525,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3221,
@@ -3202,7 +2535,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3297,
@@ -3212,7 +2545,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3365,
@@ -3222,7 +2555,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3436,
@@ -3232,7 +2565,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3513,
@@ -3242,7 +2575,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3610,
@@ -3252,7 +2585,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 3700,
@@ -3262,7 +2595,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 4076,
@@ -3272,7 +2605,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 4494,
@@ -3282,7 +2615,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 4886,
@@ -3292,7 +2625,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 5496,
@@ -3302,137 +2635,7 @@
       }
     },
     {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 6285,
-        "end": 6286,
-        "line": 140,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3152,
-        "end": 3155,
-        "line": 57,
-        "column": 20
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3221,
-        "end": 3224,
-        "line": 58,
-        "column": 21
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3297,
-        "end": 3304,
-        "line": 59,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3365,
-        "end": 3372,
-        "line": 60,
-        "column": 37
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3436,
-        "end": 3443,
-        "line": 61,
-        "column": 36
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3513,
-        "end": 3520,
-        "line": 62,
-        "column": 43
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3610,
-        "end": 3617,
-        "line": 63,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 3700,
-        "end": 3707,
-        "line": 64,
-        "column": 28
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 4076,
-        "end": 4077,
-        "line": 70,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 4494,
-        "end": 4495,
-        "line": 85,
-        "column": 33
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 4886,
-        "end": 4887,
-        "line": 97,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 5496,
-        "end": 5497,
-        "line": 113,
-        "column": 29
-      }
-    },
-    {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 6285,
@@ -3452,7 +2655,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/matcher-union.ts",
         "start": 2656,
@@ -3468,46 +2671,6 @@
         "start": 1428,
         "end": 1470,
         "line": 47,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 2353,
-        "end": 2362,
-        "line": 70,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 2353,
-        "end": 2362,
-        "line": 70,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1428,
-        "end": 1470,
-        "line": 47,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 2353,
-        "end": 2362,
-        "line": 70,
         "column": 24
       }
     },
@@ -3542,83 +2705,13 @@
       }
     },
     {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/payment-service.ts",
-        "start": 1953,
-        "end": 1982,
-        "line": 61,
-        "column": 73
-      }
-    },
-    {
-      "code": "TSL-E118",
+      "code": "TSL-E214",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 7341,
-        "end": 7345,
-        "line": 126,
-        "column": 16
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 8079,
-        "end": 8083,
-        "line": 143,
-        "column": 38
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 7341,
-        "end": 7345,
-        "line": 126,
-        "column": 16
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/permission-provenance.ts",
-        "start": 8079,
-        "end": 8083,
-        "line": 143,
-        "column": 38
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 498,
-        "end": 627,
-        "line": 10,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E122",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 629,
-        "end": 795,
-        "line": 15,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E110",
-      "span": {
-        "file": "apps/permission-support.ts",
-        "start": 976,
-        "end": 1009,
-        "line": 26,
-        "column": 4
+        "start": 7823,
+        "end": 8001,
+        "line": 137,
+        "column": 31
       }
     },
     {
@@ -3669,116 +2762,6 @@
         "end": 4164,
         "line": 108,
         "column": 3
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 4158,
-        "end": 4164,
-        "line": 108,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/policy-trees.ts",
-        "start": 1107,
-        "end": 1108,
-        "line": 23,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/policy-trees.ts",
-        "start": 1107,
-        "end": 1108,
-        "line": 23,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 1813,
-        "end": 1817,
-        "line": 30,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 3067,
-        "end": 3071,
-        "line": 72,
-        "column": 32
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 4071,
-        "end": 4075,
-        "line": 110,
-        "column": 29
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 1813,
-        "end": 1817,
-        "line": 30,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 3067,
-        "end": 3071,
-        "line": 72,
-        "column": 32
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/predicate-tree.ts",
-        "start": 4071,
-        "end": 4075,
-        "line": 110,
-        "column": 29
-      }
-    },
-    {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1381,
-        "end": 1391,
-        "line": 30,
-        "column": 35
-      }
-    },
-    {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1495,
-        "end": 1499,
-        "line": 32,
-        "column": 34
       }
     },
     {
@@ -3819,276 +2802,6 @@
         "end": 1345,
         "line": 25,
         "column": 1
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 867,
-        "end": 871,
-        "line": 19,
-        "column": 36
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 1051,
-        "end": 1055,
-        "line": 24,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 867,
-        "end": 871,
-        "line": 19,
-        "column": 36
-      }
-    },
-    {
-      "code": "TSL-E118",
-      "span": {
-        "file": "apps/role-permissions.ts",
-        "start": 1051,
-        "end": 1055,
-        "line": 24,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1722,
-        "end": 1728,
-        "line": 35,
-        "column": 40
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1780,
-        "end": 1786,
-        "line": 36,
-        "column": 21
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1855,
-        "end": 1863,
-        "line": 37,
-        "column": 23
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1951,
-        "end": 1953,
-        "line": 38,
-        "column": 23
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2044,
-        "end": 2053,
-        "line": 40,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2284,
-        "end": 2285,
-        "line": 44,
-        "column": 28
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2480,
-        "end": 2481,
-        "line": 48,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2777,
-        "end": 2778,
-        "line": 59,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1722,
-        "end": 1728,
-        "line": 35,
-        "column": 40
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1780,
-        "end": 1786,
-        "line": 36,
-        "column": 21
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1855,
-        "end": 1863,
-        "line": 37,
-        "column": 23
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1951,
-        "end": 1953,
-        "line": 38,
-        "column": 23
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2044,
-        "end": 2053,
-        "line": 40,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2284,
-        "end": 2285,
-        "line": 44,
-        "column": 28
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2480,
-        "end": 2481,
-        "line": 48,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 2777,
-        "end": 2778,
-        "line": 59,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1410,
-        "end": 1681,
-        "line": 29,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1324,
-        "end": 1408,
-        "line": 24,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
-        "line": 36,
-        "column": 76
-      }
-    },
-    {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
-        "line": 36,
-        "column": 76
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2096,
-        "end": 2120,
-        "line": 38,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2254,
-        "end": 2258,
-        "line": 43,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
-        "line": 36,
-        "column": 76
       }
     },
     {
@@ -4152,56 +2865,6 @@
       }
     },
     {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1581,
-        "end": 1591,
-        "line": 32,
-        "column": 76
-      }
-    },
-    {
-      "code": "TSL-E106",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1876,
-        "end": 1877,
-        "line": 42,
-        "column": 36
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1993,
-        "end": 1994,
-        "line": 44,
-        "column": 35
-      }
-    },
-    {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1581,
-        "end": 1591,
-        "line": 32,
-        "column": 76
-      }
-    },
-    {
-      "code": "TSL-E208",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1581,
-        "end": 1591,
-        "line": 32,
-        "column": 76
-      }
-    },
-    {
       "code": "TSL-E106",
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -4242,7 +2905,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 1665,
@@ -4252,7 +2915,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 1785,
@@ -4262,7 +2925,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 1919,
@@ -4272,7 +2935,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 2044,
@@ -4292,87 +2955,17 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 2349,
         "end": 2352,
         "line": 43,
         "column": 25
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 2852,
-        "end": 2855,
-        "line": 59,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1665,
-        "end": 1673,
-        "line": 31,
-        "column": 40
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1785,
-        "end": 1793,
-        "line": 33,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1919,
-        "end": 1927,
-        "line": 35,
-        "column": 41
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 2044,
-        "end": 2052,
-        "line": 37,
-        "column": 27
       }
     },
     {
       "code": "TSL-E101",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 2129,
-        "end": 2134,
-        "line": 39,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 2349,
-        "end": 2352,
-        "line": 43,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E103",
       "span": {
         "file": "apps/schema-union-widening.ts",
         "start": 2852,
@@ -4409,56 +3002,6 @@
         "end": 1190,
         "line": 32,
         "column": 22
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1739,
-        "end": 1750,
-        "line": 49,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1739,
-        "end": 1750,
-        "line": 49,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1086,
-        "end": 1130,
-        "line": 31,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1152,
-        "end": 1190,
-        "line": 32,
-        "column": 22
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1739,
-        "end": 1750,
-        "line": 49,
-        "column": 25
       }
     },
     {
@@ -4525,86 +3068,6 @@
       "code": "TSL-E213",
       "span": {
         "file": "apps/signature-history.ts",
-        "start": 2765,
-        "end": 2781,
-        "line": 69,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3392,
-        "end": 3422,
-        "line": 86,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3392,
-        "end": 3422,
-        "line": 86,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1479,
-        "end": 1727,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1858,
-        "end": 1874,
-        "line": 46,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 2765,
-        "end": 2781,
-        "line": 69,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 2765,
-        "end": 2781,
-        "line": 69,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3392,
-        "end": 3422,
-        "line": 86,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
         "start": 3392,
         "end": 3422,
         "line": 86,
@@ -4632,126 +3095,6 @@
       }
     },
     {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3245,
-        "end": 3250,
-        "line": 64,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3491,
-        "end": 3499,
-        "line": 73,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3681,
-        "end": 3686,
-        "line": 77,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3927,
-        "end": 3935,
-        "line": 86,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 4340,
-        "end": 4346,
-        "line": 95,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3245,
-        "end": 3250,
-        "line": 64,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3491,
-        "end": 3499,
-        "line": 73,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3681,
-        "end": 3686,
-        "line": 77,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3927,
-        "end": 3935,
-        "line": 86,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 4340,
-        "end": 4346,
-        "line": 95,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 2047,
-        "end": 2786,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 1953,
-        "end": 2045,
-        "line": 33,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -4792,7 +3135,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E101",
       "span": {
         "file": "apps/tagged-data-union.ts",
         "start": 2932,
@@ -4822,7 +3165,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E111",
       "span": {
         "file": "apps/tagged-data-union.ts",
         "start": 3785,
@@ -4852,107 +3195,7 @@
       }
     },
     {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1594,
-        "end": 1723,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1725,
-        "end": 1894,
-        "line": 35,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1896,
-        "end": 2015,
-        "line": 42,
-        "column": 1
-      }
-    },
-    {
       "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2611,
-        "end": 2615,
-        "line": 56,
-        "column": 34
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2932,
-        "end": 2936,
-        "line": 62,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3156,
-        "end": 3279,
-        "line": 73,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3281,
-        "end": 3394,
-        "line": 78,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3785,
-        "end": 3789,
-        "line": 90,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5449,
-        "end": 5501,
-        "line": 125,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5534,
-        "end": 5538,
-        "line": 127,
-        "column": 32
-      }
-    },
-    {
-      "code": "TSL-E103",
       "span": {
         "file": "apps/tagged-data-union.ts",
         "start": 2085,
@@ -4972,7 +3215,7 @@
       }
     },
     {
-      "code": "TSL-E103",
+      "code": "TSL-E111",
       "span": {
         "file": "apps/tagged-data-union.ts",
         "start": 3543,
@@ -5039,6 +3282,16 @@
         "end": 5501,
         "line": 125,
         "column": 1
+      }
+    },
+    {
+      "code": "TSL-E217",
+      "span": {
+        "file": "apps/permission-provenance.ts",
+        "start": 8078,
+        "end": 8154,
+        "line": 143,
+        "column": 37
       }
     }
   ]

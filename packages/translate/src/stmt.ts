@@ -29,6 +29,30 @@ export interface StmtEmission {
   readonly lines: readonly string[]
 }
 
+/** Can control reach the end of this statement list? Conservative: `true`
+ * unless the list ends in a `return`/`throw`, or an `if` whose branches both
+ * cannot complete. */
+export function completesNormally(stmts: readonly TsirStmt[]): boolean {
+  const last = stmts[stmts.length - 1]
+  if (last === undefined) return true
+  if (last.k === "return" || last.k === "throw") return false
+  if (last.k === "if") return completesNormally(last.then) || completesNormally(last.else)
+  return true
+}
+
+/** The terminal element of a value-returning body whose end control flow can
+ * reach: TypeScript accepted the program, so a function whose result type has
+ * no `undefined` cannot fall off its end (an exhaustive `if`/`switch` chain
+ * over a union has no final `else`); Lean's `do` still needs a term of the
+ * result type there. It is unreachable, and a model failure if it is ever
+ * reached (never a wrong value). Empty for void/undefined-carrying results
+ * and for bodies that always leave through `return`/`throw`. */
+export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | undefined): readonly string[] {
+  if (result === undefined || !completesNormally(stmts)) return []
+  if (isNilType(result) || isOptionType(result)) return []
+  return ["TsLean.failModel TsLean.ModelError.unsupported"]
+}
+
 export function renderDoc(doc: LeanDoc): string {
   return print(doc)
 }
@@ -94,7 +118,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
       const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
-      const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type)
+      const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type, ctx)
       ctx.locals?.set(name, keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
     }
@@ -156,7 +180,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
     }
     case "return": {
       if (stmt.value === null) return ["return ()"]
-      const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType)
+      const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType, ctx)
       return [...e.bindings, `return ${renderDoc(e.doc)}`]
     }
     case "throw": {

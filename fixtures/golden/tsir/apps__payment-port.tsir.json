@@ -26,7 +26,7 @@
                         "start": 1606
                       },
                       "type": {
-                        "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                        "decl": "t:apps/payment-port.ts#Charge",
                         "k": "ref"
                       }
                     },
@@ -78,7 +78,7 @@
                     "id": "l:p",
                     "name": "p",
                     "type": {
-                      "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                      "decl": "t:apps/payment-port.ts#Charge",
                       "k": "ref"
                     }
                   }
@@ -94,7 +94,7 @@
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                      "decl": "t:apps/payment-port.ts#Charge",
                       "k": "ref"
                     }
                   ],
@@ -121,7 +121,7 @@
                   "start": 1579
                 },
                 "type": {
-                  "decl": "t:apps/payment-port.ts#RecordChargesPayments",
+                  "decl": "t:apps/payment-port.ts#PaymentState",
                   "k": "ref"
                 }
               },
@@ -135,7 +135,7 @@
               },
               "type": {
                 "elem": {
-                  "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                  "decl": "t:apps/payment-port.ts#Charge",
                   "k": "ref"
                 },
                 "k": "array",
@@ -153,7 +153,7 @@
               "k": "option",
               "none": "undef",
               "some": {
-                "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                "decl": "t:apps/payment-port.ts#Charge",
                 "k": "ref"
               }
             }
@@ -165,7 +165,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+              "decl": "t:apps/payment-port.ts#Charge",
               "k": "ref"
             }
           }
@@ -187,7 +187,7 @@
                 "k": "option",
                 "none": "undef",
                 "some": {
-                  "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                  "decl": "t:apps/payment-port.ts#Charge",
                   "k": "ref"
                 }
               }
@@ -257,7 +257,7 @@
                 "start": 1694
               },
               "type": {
-                "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
+                "decl": "t:apps/payment-port.ts#Charge",
                 "k": "ref"
               }
             },
@@ -291,7 +291,7 @@
           "id": "l:state",
           "name": "state",
           "type": {
-            "decl": "t:apps/payment-port.ts#RecordChargesPayments",
+            "decl": "t:apps/payment-port.ts#PaymentState",
             "k": "ref"
           }
         },
@@ -324,112 +324,6 @@
   ],
   "path": "apps/payment-port.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "paymentId",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "receipt",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
-      "k": "record",
-      "name": "RecordPaymentIdReceipt"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "charges",
-          "optional": false,
-          "type": {
-            "elem": {
-              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
-              "k": "ref"
-            },
-            "k": "array",
-            "readonly": false
-          }
-        },
-        {
-          "name": "payments",
-          "optional": false,
-          "type": {
-            "elem": {
-              "decl": "t:apps/payment-port.ts#RecordPaymentIdReceipt",
-              "k": "ref"
-            },
-            "k": "array",
-            "readonly": false
-          }
-        }
-      ],
-      "id": "t:apps/payment-port.ts#RecordChargesPayments",
-      "k": "record",
-      "name": "RecordChargesPayments"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "state",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/payment-port.ts#RecordChargesPayments",
-            "k": "ref"
-          }
-        },
-        {
-          "name": "receipt",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "chargesIssued",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "id": "t:apps/payment-port.ts#Record_tagChargesIssuedReceiptState",
-      "k": "record",
-      "name": "Record_tagChargesIssuedReceiptState"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "authCode",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/payment-port.ts#RecordAuthCode",
-      "k": "record",
-      "name": "RecordAuthCode"
-    },
     {
       "exact": true,
       "fields": [

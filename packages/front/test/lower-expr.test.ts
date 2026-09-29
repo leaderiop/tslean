@@ -316,12 +316,22 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
 
   it("keeps the receiver of a member-call extCall; static members have none (T-P0-23)", async () => {
     await exprFixture(({ lowerByName }) => {
-      const find = asExpr(lowerByName("findFirst")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
-      expect(find.k).toBe("extCall")
-      expect(find.ext).toBe("x:es/ReadonlyArray#prototype.find")
+      // `find` on a read-only array is a registered library method since
+      // T-P0-29 (a libCall, receiver kept); a call shape the facade does not
+      // model (an index parameter on the callback) stays an opaque extCall
+      // and keeps its receiver as before.
+      const find = asExpr(lowerByName("findFirst")) as unknown as { k: string; model: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(find.k).toBe("libCall")
+      expect(find.model).toBe("lib:es/ReadonlyArray#prototype.find")
       expect(find.receiver).toMatchObject({ k: "var", ref: "l:xs" })
       expect(find.args).toHaveLength(1)
       expect(find.args[0]).toMatchObject({ k: "var", ref: "l:f" })
+
+      const indexed = asExpr(lowerByName("everyWithIndex")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(indexed.k).toBe("extCall")
+      expect(indexed.ext).toBe("x:es/ReadonlyArray#prototype.every")
+      expect(indexed.receiver).toMatchObject({ k: "var", ref: "l:xs" })
+      expect(indexed.args).toHaveLength(1)
 
       const chained = asExpr(lowerByName("chainedFind")) as unknown as { k: string; receiver?: { k: string; ext: string; receiver?: TsirExpr } }
       expect(chained.receiver).toMatchObject({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice", receiver: { k: "var", ref: "l:xs" } })

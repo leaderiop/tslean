@@ -13,52 +13,51 @@
         "start": 1408
       },
       "tsirId": "t:apps/predicate-tree.ts#PNode"
-    }
-  ],
-  "module": "apps/predicate-tree.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateTree.evalTree",
+      "leanLine": 19,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 25,
         "end": 2739,
         "file": "apps/predicate-tree.ts",
         "line": 30,
-        "start": 1788
+        "start": 1812
       },
       "tsirId": "v:apps/predicate-tree.ts#evalTree"
     },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateTree.evalTreeDirect",
+      "leanLine": 66,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 31,
         "end": 3858,
         "file": "apps/predicate-tree.ts",
         "line": 72,
-        "start": 3036
+        "start": 3066
       },
       "tsirId": "v:apps/predicate-tree.ts#evalTreeDirect"
     },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PredicateTree.explainTree",
+      "leanLine": 104,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 28,
         "end": 4281,
         "file": "apps/predicate-tree.ts",
         "line": 110,
-        "start": 4043
+        "start": 4070
       },
       "tsirId": "v:apps/predicate-tree.ts#explainTree"
     }
   ],
+  "module": "apps/predicate-tree.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

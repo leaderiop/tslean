@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields",
-      "leanLine": 11,
+      "leanLine": 13,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/void-and-return-record.ts#RecordFields"
@@ -11,7 +11,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_Sink",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,

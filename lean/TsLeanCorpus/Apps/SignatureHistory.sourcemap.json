@@ -2,24 +2,8 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_RecordMeaningResourceIdSubjectId",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/signature-history.ts#RecordMeaningResourceIdSubjectId"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_RecordResourceIdSubjectId",
-      "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/signature-history.ts#RecordResourceIdSubjectId"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput",
-      "leanLine": 17,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -33,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery",
-      "leanLine": 15,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,

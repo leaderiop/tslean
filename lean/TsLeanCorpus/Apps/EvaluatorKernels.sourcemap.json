@@ -3,7 +3,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES",
-      "leanLine": 23,
+      "leanLine": 21,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown",
-      "leanLine": 11,
+      "leanLine": 13,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown"
@@ -25,7 +25,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/evaluator-kernels.ts#EnumDenyPermit"
@@ -33,7 +33,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode",
-      "leanLine": 17,
+      "leanLine": 15,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -45,17 +45,9 @@
       "tsirId": "t:apps/evaluator-kernels.ts#ErrorCode"
     },
     {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Record_RecordCodeTag",
-      "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/evaluator-kernels.ts#RecordCodeTag"
-    },
-    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.allOf",
-      "leanLine": 24,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -69,7 +61,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.anyOf",
-      "leanLine": 32,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 22,
@@ -83,7 +75,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.hasActedPolicy",
-      "leanLine": 40,
+      "leanLine": 38,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -97,7 +89,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.hasNotActedPolicy",
-      "leanLine": 45,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 34,
@@ -111,7 +103,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.historyUnknown",
-      "leanLine": 22,
+      "leanLine": 20,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -125,7 +117,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.notHasActedNaive",
-      "leanLine": 50,
+      "leanLine": 48,
       "spanSource": "tsir",
       "ts": {
         "column": 33,

@@ -3,18 +3,6 @@
   "constants": [],
   "externals": [
     {
-      "id": "x:es/ReadonlyArray#prototype.every",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.every"
-      },
-      "params": [],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    },
-    {
       "id": "x:es/Set#prototype.has",
       "origin": {
         "k": "lib",
@@ -23,22 +11,6 @@
       "params": [],
       "result": {
         "k": "bool"
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.filter",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.filter"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "k": "str"
-        },
-        "k": "array",
-        "readonly": false
       },
       "throws": null
     },
@@ -78,7 +50,7 @@
                       "start": 1738
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -108,7 +80,7 @@
                       "start": 1749
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -155,7 +127,7 @@
                       "start": 1767
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -189,7 +161,7 @@
                       "start": 1783
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -261,7 +233,7 @@
                       "start": 1816
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -291,7 +263,7 @@
                       "start": 1827
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -338,7 +310,7 @@
                       "start": 1845
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -372,7 +344,7 @@
                       "start": 1861
                     },
                     "type": {
-                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
                       "k": "ref"
                     }
                   },
@@ -601,7 +573,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         },
@@ -609,7 +581,7 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         }
@@ -861,8 +833,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.every",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.every",
             "receiver": {
               "k": "var",
               "ref": "l:narrower",
@@ -954,7 +926,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "fields": [
               {
                 "name": "level",
@@ -974,7 +946,7 @@
                           "start": 2289
                         },
                         "type": {
-                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
                           "k": "ref"
                         }
                       },
@@ -1004,7 +976,7 @@
                           "start": 2298
                         },
                         "type": {
-                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
                           "k": "ref"
                         }
                       },
@@ -1062,7 +1034,7 @@
                                       "start": 2340
                                     },
                                     "type": {
-                                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                      "decl": "t:apps/security-label.ts#SecurityLabel",
                                       "k": "ref"
                                     }
                                   },
@@ -1099,7 +1071,7 @@
                                       "start": 2359
                                     },
                                     "type": {
-                                      "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                      "decl": "t:apps/security-label.ts#SecurityLabel",
                                       "k": "ref"
                                     }
                                   },
@@ -1184,7 +1156,7 @@
               "start": 2269
             },
             "type": {
-              "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+              "decl": "t:apps/security-label.ts#SecurityLabel",
               "k": "ref"
             }
           }
@@ -1206,7 +1178,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         },
@@ -1214,13 +1186,13 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         }
       ],
       "result": {
-        "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+        "decl": "t:apps/security-label.ts#SecurityLabel",
         "k": "ref"
       },
       "span": {
@@ -1251,7 +1223,7 @@
                   "start": 2126
                 },
                 "type": {
-                  "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/security-label.ts#SecurityLabel",
                   "k": "ref"
                 }
               },
@@ -1266,7 +1238,7 @@
                   "start": 2129
                 },
                 "type": {
-                  "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/security-label.ts#SecurityLabel",
                   "k": "ref"
                 }
               }
@@ -1417,7 +1389,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         },
@@ -1425,7 +1397,7 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         }
@@ -1470,7 +1442,7 @@
                     "start": 2481
                   },
                   "type": {
-                    "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                    "decl": "t:apps/security-label.ts#SecurityLabel",
                     "k": "ref"
                   }
                 },
@@ -1521,7 +1493,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "fields": [
               {
                 "name": "level",
@@ -1541,7 +1513,7 @@
                           "start": 2528
                         },
                         "type": {
-                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
                           "k": "ref"
                         }
                       },
@@ -1571,7 +1543,7 @@
                           "start": 2537
                         },
                         "type": {
-                          "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
                           "k": "ref"
                         }
                       },
@@ -1695,8 +1667,8 @@
                                 }
                               }
                             ],
-                            "ext": "x:es/ReadonlyArray#prototype.filter",
-                            "k": "extCall",
+                            "k": "libCall",
+                            "model": "lib:es/ReadonlyArray#prototype.filter",
                             "receiver": {
                               "k": "field",
                               "name": "compartments",
@@ -1711,7 +1683,7 @@
                                   "start": 2577
                                 },
                                 "type": {
-                                  "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+                                  "decl": "t:apps/security-label.ts#SecurityLabel",
                                   "k": "ref"
                                 }
                               },
@@ -1793,7 +1765,7 @@
               "start": 2506
             },
             "type": {
-              "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+              "decl": "t:apps/security-label.ts#SecurityLabel",
               "k": "ref"
             }
           }
@@ -1815,7 +1787,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         },
@@ -1823,13 +1795,13 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/security-label.ts#SecurityLabel",
             "k": "ref"
           }
         }
       ],
       "result": {
-        "decl": "t:apps/security-label.ts#RecordCompartmentsLevel",
+        "decl": "t:apps/security-label.ts#SecurityLabel",
         "k": "ref"
       },
       "span": {
@@ -1847,32 +1819,6 @@
   "path": "apps/security-label.ts",
   "types": [
     {
-      "exact": true,
-      "fields": [
-        {
-          "name": "level",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        },
-        {
-          "name": "compartments",
-          "optional": false,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/security-label.ts#RecordCompartmentsLevel",
-      "k": "record",
-      "name": "RecordCompartmentsLevel"
-    },
-    {
       "id": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
       "k": "enum",
       "members": [
@@ -1882,16 +1828,6 @@
         "Incomparable"
       ],
       "name": "EnumDominatedByDominatesEqualIncomparable"
-    },
-    {
-      "id": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
-      "k": "enum",
-      "members": [
-        "DominatedBy",
-        "Dominates",
-        "Incomparable"
-      ],
-      "name": "EnumDominatedByDominatesIncomparable"
     },
     {
       "exact": true,
@@ -1918,6 +1854,16 @@
       "id": "t:apps/security-label.ts#SecurityLabel",
       "k": "record",
       "name": "SecurityLabel"
+    },
+    {
+      "id": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
+      "k": "enum",
+      "members": [
+        "DominatedBy",
+        "Dominates",
+        "Incomparable"
+      ],
+      "name": "EnumDominatedByDominatesIncomparable"
     }
   ]
 }

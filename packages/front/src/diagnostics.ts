@@ -109,6 +109,11 @@ export const CODES = {
     title: "An object spread source cannot be merged exactly",
     hint: "Spread a record whose optional keys are declared without `| undefined`, or write the override as an explicit property.",
   },
+  "TSL-E217": {
+    block: "expr",
+    title: "This declaration depends on a declaration that is not extracted",
+    hint: "Make the callee or constant extractable (it is refused for its own reason), or inline what this declaration needs from it.",
+  },
   "TSL-E121": {
     block: "module",
     title: "Class is outside the v0 record+methods shape",

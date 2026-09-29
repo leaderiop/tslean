@@ -19,7 +19,7 @@ import type {
 import { withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
-import type { DiagnosticCode } from "../diagnostics.ts"
+import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
@@ -205,9 +205,14 @@ export function buildProgram(
       types: typeContext(project, file, repoRoot),
       mono,
     })
+    // Two-phase named types (T-P0-29): every named declaration of the module
+    // is registered (ids, then bodies) BEFORE any signature maps, so a
+    // recursive or mutually recursive type is met as a declaration reference
+    // (`ref`) and never re-expanded until the depth bound.
+    collectTypeDecls(context.types, [file])
     const lowered = lowerModuleDeclarations(context, file, rel)
     moduleDiagnostics.push(...lowered.diagnostics)
-    const types = typeDeclarations(context, file)
+    const types = typeDeclarations(context)
     // T-P0-28: type-collection refusals (unmappable field, refused
     // dependency, index signature, class, enum, alias) are diagnostics of
     // the module, and the type declaration they sit on is a refused
@@ -225,6 +230,17 @@ export function buildProgram(
     programDiagnostics.push(...moduleDiagnostics)
   }
 
+  const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, repoRoot)
+  // A refused named type re-refuses at every reference site with its own
+  // located diagnostic (T-P0-28): one entry per distinct (code, message, span).
+  const seen = new Set<string>()
+  const distinct = programDiagnostics.filter((d) => {
+    const key = `${d.code}|${d.category}|${d.message}|${d.span.file}|${d.span.start}|${d.span.end}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+
   const program: Omit<TsirProgram, "contentHash"> = {
     schemaVersion: "tsir/0",
     project: {
@@ -233,10 +249,98 @@ export function buildProgram(
       typescriptVersion: TYPESCRIPT_VERSION,
     },
     dependencies: {},
-    modules: [...modules].sort((a, b) => a.path.localeCompare(b.path)),
-    diagnostics: programDiagnostics,
+    modules: [...closed].sort((a, b) => a.path.localeCompare(b.path)),
+    diagnostics: distinct,
   }
   return { program: withContentHash(program), outcomes }
+}
+
+/** Every `v:` declaration a lowered body mentions (calls and value
+ * references), in first-occurrence order. */
+function mentionedDeclarations(value: unknown, out: Set<string>): void {
+  if (value === null || typeof value !== "object") return
+  if (Array.isArray(value)) {
+    for (const item of value) mentionedDeclarations(item, out)
+    return
+  }
+  const node = value as Record<string, unknown>
+  if (node["k"] === "call" && typeof node["callee"] === "string" && node["callee"].startsWith("v:")) out.add(node["callee"])
+  if (node["k"] === "var" && typeof node["ref"] === "string" && node["ref"].startsWith("v:")) out.add(node["ref"])
+  for (const key of Object.keys(node)) mentionedDeclarations(node[key], out)
+}
+
+function collectExternalIds(value: unknown, out: Set<string>): void {
+  if (value === null || typeof value !== "object") return
+  if (Array.isArray(value)) {
+    for (const item of value) collectExternalIds(item, out)
+    return
+  }
+  const node = value as Record<string, unknown>
+  if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
+  for (const key of Object.keys(node)) collectExternalIds(node[key], out)
+}
+
+/** A function or constant that mentions a declaration which is not in the
+ * program (refused, or never lowered) cannot be emitted: the reference would
+ * dangle, and a proof about it would be about a different program. It is
+ * refused with TSL-E217, to a fixpoint over the call graph (across modules).
+ * Before T-P0-29 this never fired: a caller of a refused function was refused
+ * for its own signature. With named types collected first, the caller's
+ * signature maps and the dependency is the only thing left to check. */
+function closeOverRefusedDependencies(
+  modules: readonly TsirModule[],
+  outcomes: DeclarationOutcome[],
+  diagnostics: Diagnostic[],
+  repoRoot: string,
+): readonly TsirModule[] {
+  void repoRoot
+  let current = modules
+  for (;;) {
+    const present = new Set<string>()
+    for (const module of current) {
+      for (const fn of module.functions) present.add(fn.id)
+      for (const constant of module.constants) present.add(constant.id)
+    }
+    const dangling = new Map<string, { readonly callee: string; readonly span: SourceSpan; readonly name: string }>()
+    for (const module of current) {
+      for (const fn of module.functions) {
+        const mentioned = new Set<string>()
+        mentionedDeclarations([fn.params, fn.body], mentioned)
+        const missing = [...mentioned].find((id) => id !== fn.id && !present.has(id))
+        if (missing !== undefined) dangling.set(fn.id, { callee: missing, span: fn.span, name: fn.name })
+      }
+      for (const constant of module.constants) {
+        const mentioned = new Set<string>()
+        mentionedDeclarations(constant, mentioned)
+        const missing = [...mentioned].find((id) => id !== constant.id && !present.has(id))
+        if (missing !== undefined) dangling.set(constant.id, { callee: missing, span: constant.span, name: constant.name })
+      }
+    }
+    if (dangling.size === 0) return current
+    for (const [id, info] of [...dangling].sort(([a], [b]) => a.localeCompare(b))) {
+      const cause = outcomes.find((o) => o.decl === info.callee)
+      const why = cause === undefined || cause.codes.length === 0 ? "it is not extracted" : `it is refused (${cause.codes.join(", ")})`
+      diagnostics.push({
+        code: "TSL-E217" as DiagnosticCode,
+        category: "error",
+        message: `${CODES["TSL-E217"].title}: ${info.name} uses ${info.callee}, and ${why}`,
+        span: info.span,
+        hint: CODES["TSL-E217"].hint,
+      } as Diagnostic)
+      const index = outcomes.findIndex((o) => o.decl === id && o.status === "extracted")
+      const outcome = outcomes[index]
+      if (outcome !== undefined) outcomes[index] = { ...outcome, status: "refused", codes: ["TSL-E217"] }
+    }
+    current = current.map((module) => {
+      if (!module.functions.some((fn) => dangling.has(fn.id)) && !module.constants.some((c) => dangling.has(c.id))) return module
+      const functions = module.functions.filter((fn) => !dangling.has(fn.id))
+      const constants = module.constants.filter((constant) => !dangling.has(constant.id))
+      // An external only a refused declaration used is no longer needed.
+      const used = new Set<string>()
+      collectExternalIds([functions, constants], used)
+      return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
+    })
+  }
 }
 
 function typeContext(
@@ -284,8 +388,11 @@ function surfaceTypeRefusals(
   }
 }
 
-function typeDeclarations(ctx: LowerContext, file: SourceFile): readonly TsirTypeDecl[] {
-  return [...collectTypeDecls(ctx.types, [file]).values()]
+/** The module's type declarations: the collected named ones plus every
+ * anonymous record and union lowering synthesized on the way (one shared
+ * table, `ctx.types.decls`). */
+function typeDeclarations(ctx: LowerContext): readonly TsirTypeDecl[] {
+  return [...ctx.types.decls.values()]
 }
 
 // --- module-level declaration walk ------------------------------------------

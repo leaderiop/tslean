@@ -21,7 +21,7 @@
                 "start": 4908
               },
               "type": {
-                "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+                "decl": "t:apps/tagged-data-union.ts#Trace",
                 "k": "ref"
               }
             },
@@ -55,7 +55,7 @@
           "id": "l:self",
           "name": "self",
           "type": {
-            "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+            "decl": "t:apps/tagged-data-union.ts#Trace",
             "k": "ref"
           }
         }
@@ -92,7 +92,7 @@
                 "start": 4975
               },
               "type": {
-                "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+                "decl": "t:apps/tagged-data-union.ts#Trace",
                 "k": "ref"
               }
             },
@@ -127,7 +127,7 @@
           "id": "l:self",
           "name": "self",
           "type": {
-            "decl": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
+            "decl": "t:apps/tagged-data-union.ts#Trace",
             "k": "ref"
           }
         }
@@ -150,13 +150,6 @@
   "path": "apps/tagged-data-union.ts",
   "types": [
     {
-      "exact": true,
-      "fields": [],
-      "id": "t:apps/tagged-data-union.ts#Record",
-      "k": "record",
-      "name": "Record"
-    },
-    {
       "id": "t:apps/tagged-data-union.ts#EnumAllowDeny",
       "k": "enum",
       "members": [
@@ -164,29 +157,6 @@
         "Deny"
       ],
       "name": "EnumAllowDeny"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "policyTag",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/tagged-data-union.ts#EnumAllowDeny",
-            "k": "ref"
-          }
-        },
-        {
-          "name": "label",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
-      "k": "record",
-      "name": "RecordLabelPolicyTag"
     },
     {
       "exact": true,
@@ -232,6 +202,13 @@
       "id": "t:apps/tagged-data-union.ts#StampInput",
       "k": "record",
       "name": "StampInput"
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/tagged-data-union.ts#Record",
+      "k": "record",
+      "name": "Record"
     }
   ]
 }

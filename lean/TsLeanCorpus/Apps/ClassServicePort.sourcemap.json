@@ -2,16 +2,8 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_RecordIdName",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/class-service-port.ts#RecordIdName"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_User",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,

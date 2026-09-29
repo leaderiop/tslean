@@ -2,7 +2,1557 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:t",
+              "span": {
+                "column": 7,
+                "end": 1510,
+                "file": "apps/decision-fold.ts",
+                "line": 27,
+                "start": 1509
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 13,
+                "end": 1524,
+                "file": "apps/decision-fold.ts",
+                "line": 27,
+                "start": 1515
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1524,
+              "file": "apps/decision-fold.ts",
+              "line": 27,
+              "start": 1509
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1544,
+                  "file": "apps/decision-fold.ts",
+                  "line": 28,
+                  "start": 1539
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:t",
+                "span": {
+                  "column": 7,
+                  "end": 1556,
+                  "file": "apps/decision-fold.ts",
+                  "line": 30,
+                  "start": 1555
+                },
+                "type": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1560,
+                "file": "apps/decision-fold.ts",
+                "line": 30,
+                "start": 1555
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1577,
+                "file": "apps/decision-fold.ts",
+                "line": 30,
+                "start": 1565
+              },
+              "type": {
+                "k": "lit",
+                "value": "permission"
+              },
+              "value": "permission"
+            },
+            "span": {
+              "column": 7,
+              "end": 1577,
+              "file": "apps/decision-fold.ts",
+              "line": 30,
+              "start": 1555
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:hit",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:p",
+                        "span": {
+                          "column": 41,
+                          "end": 1622,
+                          "file": "apps/decision-fold.ts",
+                          "line": 31,
+                          "start": 1621
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "field",
+                        "name": "key",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:t",
+                          "span": {
+                            "column": 47,
+                            "end": 1628,
+                            "file": "apps/decision-fold.ts",
+                            "line": 31,
+                            "start": 1627
+                          },
+                          "type": {
+                            "decl": "t:apps/decision-fold.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 47,
+                          "end": 1632,
+                          "file": "apps/decision-fold.ts",
+                          "line": 31,
+                          "start": 1627
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      "span": {
+                        "column": 41,
+                        "end": 1632,
+                        "file": "apps/decision-fold.ts",
+                        "line": 31,
+                        "start": 1621
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:t"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:p",
+                        "name": "p",
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 34,
+                      "end": 1632,
+                      "file": "apps/decision-fold.ts",
+                      "line": 31,
+                      "start": 1614
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.find",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:permissions",
+                  "span": {
+                    "column": 17,
+                    "end": 1608,
+                    "file": "apps/decision-fold.ts",
+                    "line": 31,
+                    "start": 1597
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 17,
+                  "end": 1633,
+                  "file": "apps/decision-fold.ts",
+                  "line": 31,
+                  "start": 1597
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "k": "str"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "hit",
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "str"
+                }
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:hit",
+                  "span": {
+                    "column": 9,
+                    "end": 1645,
+                    "file": "apps/decision-fold.ts",
+                    "line": 32,
+                    "start": 1642
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "k": "str"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 17,
+                    "end": 1659,
+                    "file": "apps/decision-fold.ts",
+                    "line": 32,
+                    "start": 1650
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 1659,
+                  "file": "apps/decision-fold.ts",
+                  "line": 32,
+                  "start": 1642
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 1680,
+                      "file": "apps/decision-fold.ts",
+                      "line": 33,
+                      "start": 1676
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": true
+                    },
+                    "value": true
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1703,
+                  "file": "apps/decision-fold.ts",
+                  "line": 35,
+                  "start": 1698
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:t",
+                "span": {
+                  "column": 7,
+                  "end": 1715,
+                  "file": "apps/decision-fold.ts",
+                  "line": 37,
+                  "start": 1714
+                },
+                "type": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1719,
+                "file": "apps/decision-fold.ts",
+                "line": 37,
+                "start": 1714
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1730,
+                "file": "apps/decision-fold.ts",
+                "line": 37,
+                "start": 1724
+              },
+              "type": {
+                "k": "lit",
+                "value": "role"
+              },
+              "value": "role"
+            },
+            "span": {
+              "column": 7,
+              "end": 1730,
+              "file": "apps/decision-fold.ts",
+              "line": 37,
+              "start": 1714
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:hit",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 35,
+                          "end": 1769,
+                          "file": "apps/decision-fold.ts",
+                          "line": 38,
+                          "start": 1768
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "field",
+                        "name": "key",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:t",
+                          "span": {
+                            "column": 41,
+                            "end": 1775,
+                            "file": "apps/decision-fold.ts",
+                            "line": 38,
+                            "start": 1774
+                          },
+                          "type": {
+                            "decl": "t:apps/decision-fold.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 41,
+                          "end": 1779,
+                          "file": "apps/decision-fold.ts",
+                          "line": 38,
+                          "start": 1774
+                        },
+                        "type": {
+                          "k": "str"
+                        }
+                      },
+                      "span": {
+                        "column": 35,
+                        "end": 1779,
+                        "file": "apps/decision-fold.ts",
+                        "line": 38,
+                        "start": 1768
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:t"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:r",
+                        "name": "r",
+                        "type": {
+                          "k": "str"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 28,
+                      "end": 1779,
+                      "file": "apps/decision-fold.ts",
+                      "line": 38,
+                      "start": 1761
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.find",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:roles",
+                  "span": {
+                    "column": 17,
+                    "end": 1755,
+                    "file": "apps/decision-fold.ts",
+                    "line": 38,
+                    "start": 1750
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 17,
+                  "end": 1780,
+                  "file": "apps/decision-fold.ts",
+                  "line": 38,
+                  "start": 1750
+                },
+                "type": {
+                  "k": "option",
+                  "none": "undef",
+                  "some": {
+                    "k": "str"
+                  }
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "hit",
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "str"
+                }
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:hit",
+                  "span": {
+                    "column": 9,
+                    "end": 1792,
+                    "file": "apps/decision-fold.ts",
+                    "line": 39,
+                    "start": 1789
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "k": "str"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 17,
+                    "end": 1806,
+                    "file": "apps/decision-fold.ts",
+                    "line": 39,
+                    "start": 1797
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 1806,
+                  "file": "apps/decision-fold.ts",
+                  "line": 39,
+                  "start": 1789
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 1827,
+                      "file": "apps/decision-fold.ts",
+                      "line": 40,
+                      "start": 1823
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": true
+                    },
+                    "value": true
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1850,
+                  "file": "apps/decision-fold.ts",
+                  "line": 42,
+                  "start": 1845
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:t",
+                "span": {
+                  "column": 7,
+                  "end": 1862,
+                  "file": "apps/decision-fold.ts",
+                  "line": 44,
+                  "start": 1861
+                },
+                "type": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1866,
+                "file": "apps/decision-fold.ts",
+                "line": 44,
+                "start": 1861
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1881,
+                "file": "apps/decision-fold.ts",
+                "line": 44,
+                "start": 1871
+              },
+              "type": {
+                "k": "lit",
+                "value": "levelGte"
+              },
+              "value": "levelGte"
+            },
+            "span": {
+              "column": 7,
+              "end": 1881,
+              "file": "apps/decision-fold.ts",
+              "line": 44,
+              "start": 1861
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:level",
+                  "span": {
+                    "column": 9,
+                    "end": 1898,
+                    "file": "apps/decision-fold.ts",
+                    "line": 45,
+                    "start": 1893
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "k": "num"
+                    }
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "libConst",
+                  "model": "lib:es/undefined#value",
+                  "span": {
+                    "column": 19,
+                    "end": 1912,
+                    "file": "apps/decision-fold.ts",
+                    "line": 45,
+                    "start": 1903
+                  },
+                  "type": {
+                    "k": "undef"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 1912,
+                  "file": "apps/decision-fold.ts",
+                  "line": 45,
+                  "start": 1893
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 1934,
+                      "file": "apps/decision-fold.ts",
+                      "line": 46,
+                      "start": 1929
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:level",
+                    "span": {
+                      "column": 12,
+                      "end": 1957,
+                      "file": "apps/decision-fold.ts",
+                      "line": 48,
+                      "start": 1952
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:t",
+                      "span": {
+                        "column": 21,
+                        "end": 1962,
+                        "file": "apps/decision-fold.ts",
+                        "line": 48,
+                        "start": 1961
+                      },
+                      "type": {
+                        "decl": "t:apps/decision-fold.ts#PNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 21,
+                      "end": 1968,
+                      "file": "apps/decision-fold.ts",
+                      "line": 48,
+                      "start": 1961
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "ge",
+                "span": {
+                  "column": 12,
+                  "end": 1968,
+                  "file": "apps/decision-fold.ts",
+                  "line": 48,
+                  "start": 1952
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:t",
+                "span": {
+                  "column": 7,
+                  "end": 1980,
+                  "file": "apps/decision-fold.ts",
+                  "line": 50,
+                  "start": 1979
+                },
+                "type": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1984,
+                "file": "apps/decision-fold.ts",
+                "line": 50,
+                "start": 1979
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1996,
+                "file": "apps/decision-fold.ts",
+                "line": 50,
+                "start": 1989
+              },
+              "type": {
+                "k": "lit",
+                "value": "allOf"
+              },
+              "value": "allOf"
+            },
+            "span": {
+              "column": 7,
+              "end": 1996,
+              "file": "apps/decision-fold.ts",
+              "line": 50,
+              "start": 1979
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "logic",
+                "l": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "left",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:t",
+                        "span": {
+                          "column": 21,
+                          "end": 2021,
+                          "file": "apps/decision-fold.ts",
+                          "line": 51,
+                          "start": 2020
+                        },
+                        "type": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 21,
+                        "end": 2026,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2020
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:permissions",
+                      "span": {
+                        "column": 29,
+                        "end": 2039,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2028
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:roles",
+                      "span": {
+                        "column": 42,
+                        "end": 2046,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2041
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:level",
+                      "span": {
+                        "column": 49,
+                        "end": 2053,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2048
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/decision-fold.ts#evalNode",
+                  "k": "call",
+                  "span": {
+                    "column": 12,
+                    "end": 2054,
+                    "file": "apps/decision-fold.ts",
+                    "line": 51,
+                    "start": 2011
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "op": "and",
+                "r": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "right",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:t",
+                        "span": {
+                          "column": 68,
+                          "end": 2068,
+                          "file": "apps/decision-fold.ts",
+                          "line": 51,
+                          "start": 2067
+                        },
+                        "type": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 68,
+                        "end": 2074,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2067
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:permissions",
+                      "span": {
+                        "column": 77,
+                        "end": 2087,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2076
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:roles",
+                      "span": {
+                        "column": 90,
+                        "end": 2094,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2089
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:level",
+                      "span": {
+                        "column": 97,
+                        "end": 2101,
+                        "file": "apps/decision-fold.ts",
+                        "line": 51,
+                        "start": 2096
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/decision-fold.ts#evalNode",
+                  "k": "call",
+                  "span": {
+                    "column": 59,
+                    "end": 2102,
+                    "file": "apps/decision-fold.ts",
+                    "line": 51,
+                    "start": 2058
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 2102,
+                  "file": "apps/decision-fold.ts",
+                  "line": 51,
+                  "start": 2011
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:t",
+                "span": {
+                  "column": 7,
+                  "end": 2114,
+                  "file": "apps/decision-fold.ts",
+                  "line": 53,
+                  "start": 2113
+                },
+                "type": {
+                  "decl": "t:apps/decision-fold.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2118,
+                "file": "apps/decision-fold.ts",
+                "line": 53,
+                "start": 2113
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 2130,
+                "file": "apps/decision-fold.ts",
+                "line": 53,
+                "start": 2123
+              },
+              "type": {
+                "k": "lit",
+                "value": "anyOf"
+              },
+              "value": "anyOf"
+            },
+            "span": {
+              "column": 7,
+              "end": 2130,
+              "file": "apps/decision-fold.ts",
+              "line": 53,
+              "start": 2113
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "logic",
+                "l": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "left",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:t",
+                        "span": {
+                          "column": 21,
+                          "end": 2155,
+                          "file": "apps/decision-fold.ts",
+                          "line": 54,
+                          "start": 2154
+                        },
+                        "type": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 21,
+                        "end": 2160,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2154
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:permissions",
+                      "span": {
+                        "column": 29,
+                        "end": 2173,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2162
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:roles",
+                      "span": {
+                        "column": 42,
+                        "end": 2180,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2175
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:level",
+                      "span": {
+                        "column": 49,
+                        "end": 2187,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2182
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/decision-fold.ts#evalNode",
+                  "k": "call",
+                  "span": {
+                    "column": 12,
+                    "end": 2188,
+                    "file": "apps/decision-fold.ts",
+                    "line": 54,
+                    "start": 2145
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "op": "or",
+                "r": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "right",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:t",
+                        "span": {
+                          "column": 68,
+                          "end": 2202,
+                          "file": "apps/decision-fold.ts",
+                          "line": 54,
+                          "start": 2201
+                        },
+                        "type": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 68,
+                        "end": 2208,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2201
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "decl": "t:apps/decision-fold.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:permissions",
+                      "span": {
+                        "column": 77,
+                        "end": 2221,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2210
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:roles",
+                      "span": {
+                        "column": 90,
+                        "end": 2228,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2223
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    {
+                      "k": "var",
+                      "ref": "l:level",
+                      "span": {
+                        "column": 97,
+                        "end": 2235,
+                        "file": "apps/decision-fold.ts",
+                        "line": 54,
+                        "start": 2230
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "num"
+                        }
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/decision-fold.ts#evalNode",
+                  "k": "call",
+                  "span": {
+                    "column": 59,
+                    "end": 2236,
+                    "file": "apps/decision-fold.ts",
+                    "line": 54,
+                    "start": 2192
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 2236,
+                  "file": "apps/decision-fold.ts",
+                  "line": 54,
+                  "start": 2145
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2255,
+              "file": "apps/decision-fold.ts",
+              "line": 56,
+              "start": 2250
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/decision-fold.ts#evalNode",
+      "name": "evalNode",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:t",
+          "name": "t",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/decision-fold.ts#PNode",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "id": "l:permissions",
+          "name": "permissions",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:roles",
+          "name": "roles",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:level",
+          "name": "level",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 25,
+        "end": 2257,
+        "file": "apps/decision-fold.ts",
+        "line": 26,
+        "start": 1373
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/decision-fold.ts",
   "types": [
     {

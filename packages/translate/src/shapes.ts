@@ -24,9 +24,9 @@ import type { TypeDecls } from "./types.ts"
  * The shape is what TS compares: field names and (canonicalised) field types
  * and optionality. Fields are sorted by name (declaration order is not part of
  * a TS type). Nested types are canonicalised: a record field is named by ITS
- * shape, an enum by `JsString`, an alias by its target, a union by
- * `TslValue`, so `abbrev`-equal types have equal keys. A record that cannot be
- * canonicalised (a recursive shape, or a reference outside the module) stays
+ * shape, an enum by `JsString`, an alias by its target, a union is
+ * nominal. A record that cannot be
+ * canonicalised (a recursive shape, a union, or a reference outside the module) stays
  * a nominal per-module `structure`, exactly as before; that is the only case
  * where identity is per declaration.
  * ------------------------------------------------------------------ */
@@ -59,7 +59,9 @@ function canonicalType(type: TsirType, decls: TypeDecls, stack: readonly string[
         case "enum":
           return "TsLean.JsString"
         case "union":
-          return "TsLean.TslValue"
+          // A union is a nominal inductive (`unions.ts`): a record that
+          // mentions one stays a per-module structure, like a recursive one.
+          throw new NotCanonical()
         case "alias":
           if (stack.includes(id)) throw new NotCanonical()
           return canonicalType(decl.target, decls, [...stack, id], sink)

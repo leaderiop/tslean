@@ -106,7 +106,7 @@
               }
             },
             "then": {
-              "decl": "t:apps/policy-field-options.ts#RecordFields",
+              "decl": "t:apps/policy-field-options.ts#FieldOptions",
               "fields": [],
               "k": "object",
               "span": {
@@ -117,12 +117,12 @@
                 "start": 1428
               },
               "type": {
-                "decl": "t:apps/policy-field-options.ts#RecordFields",
+                "decl": "t:apps/policy-field-options.ts#FieldOptions",
                 "k": "ref"
               }
             },
             "type": {
-              "decl": "t:apps/policy-field-options.ts#RecordFields",
+              "decl": "t:apps/policy-field-options.ts#FieldOptions",
               "k": "ref"
             }
           }
@@ -157,7 +157,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/policy-field-options.ts#RecordFields",
+        "decl": "t:apps/policy-field-options.ts#FieldOptions",
         "k": "ref"
       },
       "span": {
@@ -195,7 +195,7 @@
                       "k": "option",
                       "none": "undef",
                       "some": {
-                        "decl": "t:apps/policy-field-options.ts#RecordFields",
+                        "decl": "t:apps/policy-field-options.ts#FieldOptions",
                         "k": "ref"
                       }
                     }
@@ -231,7 +231,7 @@
                 "start": 1568
               },
               "type": {
-                "decl": "t:apps/policy-field-options.ts#RecordFields",
+                "decl": "t:apps/policy-field-options.ts#FieldOptions",
                 "k": "ref"
               }
             },
@@ -281,7 +281,7 @@
               "start": 1534
             },
             "type": {
-              "decl": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
+              "decl": "t:apps/policy-field-options.ts#RolePolicy",
               "k": "ref"
             }
           }
@@ -313,14 +313,14 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/policy-field-options.ts#RecordFields",
+              "decl": "t:apps/policy-field-options.ts#FieldOptions",
               "k": "ref"
             }
           }
         }
       ],
       "result": {
-        "decl": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
+        "decl": "t:apps/policy-field-options.ts#RolePolicy",
         "k": "ref"
       },
       "span": {
@@ -337,58 +337,6 @@
   ],
   "path": "apps/policy-field-options.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-field-options.ts#RecordFields",
-      "k": "record",
-      "name": "RecordFields"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "role",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
-      "k": "record",
-      "name": "Record_tagFieldsRole"
-    },
     {
       "exact": true,
       "fields": [
@@ -440,6 +388,25 @@
       "id": "t:apps/policy-field-options.ts#RolePolicy",
       "k": "record",
       "name": "RolePolicy"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-field-options.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
     }
   ]
 }

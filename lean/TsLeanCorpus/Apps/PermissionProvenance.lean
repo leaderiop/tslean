@@ -7,8 +7,6 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PermissionProvenance
 -- generated from apps/permission-provenance.ts — do not edit
-/-- `RecordActionResource`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordActionResource := TsLeanCorpus.Shapes.Shape_action_resource_43287537
 /-- `Permission`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
 abbrev Record_Permission := TsLeanCorpus.Shapes.Shape_action_resource_43287537
 structure Record_Role where

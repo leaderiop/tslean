@@ -8,7 +8,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+            "decl": "t:apps/permission-key.ts#Grant",
             "fields": [
               {
                 "name": "key",
@@ -25,7 +25,7 @@
                         "start": 1228
                       },
                       "type": {
-                        "decl": "t:apps/permission-key.ts#RecordActionResource",
+                        "decl": "t:apps/permission-key.ts#Permission",
                         "k": "ref"
                       }
                     }
@@ -71,7 +71,7 @@
               "start": 1205
             },
             "type": {
-              "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+              "decl": "t:apps/permission-key.ts#Grant",
               "k": "ref"
             }
           }
@@ -93,7 +93,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/permission-key.ts#RecordActionResource",
+            "decl": "t:apps/permission-key.ts#Permission",
             "k": "ref"
           }
         },
@@ -106,7 +106,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/permission-key.ts#RecordAllowedKey",
+        "decl": "t:apps/permission-key.ts#Grant",
         "k": "ref"
       },
       "span": {
@@ -141,7 +141,7 @@
                     "start": 974
                   },
                   "type": {
-                    "decl": "t:apps/permission-key.ts#RecordActionResource",
+                    "decl": "t:apps/permission-key.ts#Permission",
                     "k": "ref"
                   }
                 },
@@ -185,7 +185,7 @@
                     "start": 988
                   },
                   "type": {
-                    "decl": "t:apps/permission-key.ts#RecordActionResource",
+                    "decl": "t:apps/permission-key.ts#Permission",
                     "k": "ref"
                   }
                 },
@@ -231,7 +231,7 @@
           "id": "l:p",
           "name": "p",
           "type": {
-            "decl": "t:apps/permission-key.ts#RecordActionResource",
+            "decl": "t:apps/permission-key.ts#Permission",
             "k": "ref"
           }
         }
@@ -253,50 +253,6 @@
   ],
   "path": "apps/permission-key.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "resource",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "action",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
-      "id": "t:apps/permission-key.ts#RecordActionResource",
-      "k": "record",
-      "name": "RecordActionResource"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "key",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "allowed",
-          "optional": false,
-          "type": {
-            "k": "bool"
-          }
-        }
-      ],
-      "id": "t:apps/permission-key.ts#RecordAllowedKey",
-      "k": "record",
-      "name": "RecordAllowedKey"
-    },
     {
       "exact": true,
       "fields": [

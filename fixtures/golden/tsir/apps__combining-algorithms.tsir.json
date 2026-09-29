@@ -1,59 +1,7 @@
 {
   "assumptions": [],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
-          "k": "ref"
-        }
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
-          "k": "ref"
-        }
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.map",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.map"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "decl": "t:apps/combining-algorithms.ts#EnumDenyPermit",
-          "k": "ref"
-        },
-        "k": "array",
-        "readonly": false
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -128,8 +76,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.map",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
             "receiver": {
               "k": "var",
               "ref": "l:roles",
@@ -171,7 +119,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#batchDecide",
@@ -206,13 +154,7 @@
         "start": 2589
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -238,7 +180,7 @@
                         "start": 1921
                       },
                       "type": {
-                        "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                        "decl": "t:apps/combining-algorithms.ts#Rule",
                         "k": "ref"
                       }
                     },
@@ -271,7 +213,7 @@
                           "start": 1934
                         },
                         "type": {
-                          "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                          "decl": "t:apps/combining-algorithms.ts#Rule",
                           "k": "ref"
                         }
                       },
@@ -334,7 +276,7 @@
                     "id": "l:r",
                     "name": "r",
                     "type": {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   }
@@ -350,7 +292,7 @@
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   ],
@@ -361,8 +303,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -375,7 +317,7 @@
               },
               "type": {
                 "elem": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 },
                 "k": "array",
@@ -393,7 +335,7 @@
               "k": "option",
               "none": "undef",
               "some": {
-                "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                "decl": "t:apps/combining-algorithms.ts#Rule",
                 "k": "ref"
               }
             }
@@ -405,7 +347,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+              "decl": "t:apps/combining-algorithms.ts#Rule",
               "k": "ref"
             }
           }
@@ -427,7 +369,7 @@
                 "k": "option",
                 "none": "undef",
                 "some": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 }
               }
@@ -501,7 +443,7 @@
                       "start": 2045
                     },
                     "type": {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   },
@@ -524,7 +466,7 @@
                     "id": "l:r",
                     "name": "r",
                     "type": {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   }
@@ -540,7 +482,7 @@
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   ],
@@ -551,8 +493,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -565,7 +507,7 @@
               },
               "type": {
                 "elem": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 },
                 "k": "array",
@@ -583,7 +525,7 @@
               "k": "option",
               "none": "undef",
               "some": {
-                "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                "decl": "t:apps/combining-algorithms.ts#Rule",
                 "k": "ref"
               }
             }
@@ -595,7 +537,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+              "decl": "t:apps/combining-algorithms.ts#Rule",
               "k": "ref"
             }
           }
@@ -617,7 +559,7 @@
                 "k": "option",
                 "none": "undef",
                 "some": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 }
               }
@@ -696,7 +638,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#denyOverrides",
@@ -708,7 +650,7 @@
           "name": "rules",
           "type": {
             "elem": {
-              "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+              "decl": "t:apps/combining-algorithms.ts#Rule",
               "k": "ref"
             },
             "k": "array",
@@ -728,13 +670,7 @@
         "start": 1857
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -758,7 +694,7 @@
                       "start": 1610
                     },
                     "type": {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   },
@@ -781,7 +717,7 @@
                     "id": "l:r",
                     "name": "r",
                     "type": {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   }
@@ -797,7 +733,7 @@
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                      "decl": "t:apps/combining-algorithms.ts#Rule",
                       "k": "ref"
                     }
                   ],
@@ -808,8 +744,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -822,7 +758,7 @@
               },
               "type": {
                 "elem": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 },
                 "k": "array",
@@ -840,7 +776,7 @@
               "k": "option",
               "none": "undef",
               "some": {
-                "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                "decl": "t:apps/combining-algorithms.ts#Rule",
                 "k": "ref"
               }
             }
@@ -852,7 +788,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+              "decl": "t:apps/combining-algorithms.ts#Rule",
               "k": "ref"
             }
           }
@@ -874,7 +810,7 @@
                 "k": "option",
                 "none": "undef",
                 "some": {
-                  "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                  "decl": "t:apps/combining-algorithms.ts#Rule",
                   "k": "ref"
                 }
               }
@@ -945,7 +881,7 @@
                 "start": 1679
               },
               "type": {
-                "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+                "decl": "t:apps/combining-algorithms.ts#Rule",
                 "k": "ref"
               }
             },
@@ -969,7 +905,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#firstApplicable",
@@ -981,7 +917,7 @@
           "name": "rules",
           "type": {
             "elem": {
-              "decl": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
+              "decl": "t:apps/combining-algorithms.ts#Rule",
               "k": "ref"
             },
             "k": "array",
@@ -1001,13 +937,7 @@
         "start": 1549
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1145,29 +1075,6 @@
         "Permit"
       ],
       "name": "EnumDenyPermit"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "applies",
-          "optional": false,
-          "type": {
-            "k": "bool"
-          }
-        },
-        {
-          "name": "effect",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/combining-algorithms.ts#EnumDenyPermit",
-            "k": "ref"
-          }
-        }
-      ],
-      "id": "t:apps/combining-algorithms.ts#RecordAppliesEffect",
-      "k": "record",
-      "name": "RecordAppliesEffect"
     },
     {
       "exact": true,

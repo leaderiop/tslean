@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -13,14 +13,6 @@
         "start": 3468
       },
       "tsirId": "t:apps/iterative-role-names.ts#Permission"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_RecordActionResource",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/iterative-role-names.ts#RecordActionResource"
     }
   ],
   "module": "apps/iterative-role-names.ts",

@@ -1,7 +1,7 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, raw } from "./leandoc.ts"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitStmts } from "./stmt.ts"
+import { emitStmts, unreachableEnd } from "./stmt.ts"
 import type { EmitContext } from "./expr.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
@@ -151,7 +151,8 @@ export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: bo
   } else {
     lines.push("  do")
     const body = emitStmts(fn.body, inner)
-    for (const line of body.lines.length === 0 ? ["pure ()"] : body.lines) lines.push(`    ${line}`)
+    const closing = unreachableEnd(fn.body, fn.result)
+    for (const line of body.lines.length === 0 ? ["pure ()"] : [...body.lines, ...closing]) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
   void module

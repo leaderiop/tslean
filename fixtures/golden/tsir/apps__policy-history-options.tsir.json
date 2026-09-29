@@ -106,7 +106,7 @@
               }
             },
             "then": {
-              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "decl": "t:apps/policy-history-options.ts#FieldOptions",
               "fields": [],
               "k": "object",
               "span": {
@@ -117,12 +117,12 @@
                 "start": 1289
               },
               "type": {
-                "decl": "t:apps/policy-history-options.ts#RecordFields",
+                "decl": "t:apps/policy-history-options.ts#FieldOptions",
                 "k": "ref"
               }
             },
             "type": {
-              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "decl": "t:apps/policy-history-options.ts#FieldOptions",
               "k": "ref"
             }
           }
@@ -157,7 +157,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/policy-history-options.ts#RecordFields",
+        "decl": "t:apps/policy-history-options.ts#FieldOptions",
         "k": "ref"
       },
       "span": {
@@ -195,7 +195,7 @@
                       "k": "option",
                       "none": "undef",
                       "some": {
-                        "decl": "t:apps/policy-history-options.ts#RecordFieldsScope",
+                        "decl": "t:apps/policy-history-options.ts#HistoryOptions",
                         "k": "ref"
                       }
                     }
@@ -231,7 +231,7 @@
                 "start": 1477
               },
               "type": {
-                "decl": "t:apps/policy-history-options.ts#RecordFields",
+                "decl": "t:apps/policy-history-options.ts#FieldOptions",
                 "k": "ref"
               }
             },
@@ -292,7 +292,7 @@
                         "k": "option",
                         "none": "undef",
                         "some": {
-                          "decl": "t:apps/policy-history-options.ts#RecordFieldsScope",
+                          "decl": "t:apps/policy-history-options.ts#HistoryOptions",
                           "k": "ref"
                         }
                       }
@@ -385,14 +385,14 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/policy-history-options.ts#RecordFieldsScope",
+              "decl": "t:apps/policy-history-options.ts#HistoryOptions",
               "k": "ref"
             }
           }
         }
       ],
       "result": {
-        "decl": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope",
+        "decl": "t:apps/policy-history-options.ts#HistoryPolicy",
         "k": "ref"
       },
       "span": {
@@ -424,9 +424,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-history-options.ts#RecordFields",
+      "id": "t:apps/policy-history-options.ts#FieldOptions",
       "k": "record",
-      "name": "RecordFields"
+      "name": "FieldOptions"
     },
     {
       "id": "t:apps/policy-history-options.ts#EnumAnyResource",
@@ -436,96 +436,6 @@
         "Resource"
       ],
       "name": "EnumAnyResource"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "scope",
-          "optional": true,
-          "type": {
-            "k": "option",
-            "none": "undef",
-            "some": {
-              "decl": "t:apps/policy-history-options.ts#EnumAnyResource",
-              "k": "ref"
-            }
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-history-options.ts#RecordFieldsScope",
-      "k": "record",
-      "name": "RecordFieldsScope"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "event",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "scope",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope",
-      "k": "record",
-      "name": "Record_tagEventFieldsScope"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-history-options.ts#FieldOptions",
-      "k": "record",
-      "name": "FieldOptions"
     },
     {
       "exact": true,
@@ -597,6 +507,66 @@
       "id": "t:apps/policy-history-options.ts#HistoryPolicy",
       "k": "record",
       "name": "HistoryPolicy"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-history-options.ts#RecordFields",
+      "k": "record",
+      "name": "RecordFields"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "event",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "scope",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/policy-history-options.ts#EnumAnyResource",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope",
+      "k": "record",
+      "name": "Record_tagEventFieldsScope"
     }
   ]
 }

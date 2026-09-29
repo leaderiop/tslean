@@ -7,12 +7,12 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.AuthorizationService
 -- generated from apps/authorization-service.ts — do not edit
-/-- `RecordPermissionUser`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordPermissionUser := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
 /-- `Grant`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
 abbrev Record_Grant := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
 /-- `Execution`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
 abbrev Record_Execution := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
+/-- `RecordPermissionUser`: the canonical shape `Shape_permission_user_00653eea` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordPermissionUser := TsLeanCorpus.Shapes.Shape_permission_user_00653eea
 end TsLeanCorpus.Apps.AuthorizationService
 
 namespace TsLeanCorpus.Apps.AuthorizationService

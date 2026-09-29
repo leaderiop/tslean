@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumAllowDeny",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/tagged-data-union.ts#EnumAllowDeny"
@@ -11,23 +11,15 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Record",
-      "leanLine": 11,
+      "leanLine": 17,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/tagged-data-union.ts#Record"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_RecordLabelPolicyTag",
-      "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_StampInput",
-      "leanLine": 19,
+      "leanLine": 15,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -41,7 +33,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace",
-      "leanLine": 17,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -55,7 +47,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
-      "leanLine": 24,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -69,7 +61,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
-      "leanLine": 27,
+      "leanLine": 25,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -113,7 +105,7 @@
     },
     {
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "reporter": "front",
       "ts": {
@@ -141,7 +133,7 @@
     },
     {
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "reporter": "front",
       "ts": {
@@ -211,7 +203,7 @@
     },
     {
       "codes": [
-        "TSL-E103"
+        "TSL-E101"
       ],
       "reporter": "front",
       "ts": {
@@ -225,7 +217,7 @@
     },
     {
       "codes": [
-        "TSL-E103"
+        "TSL-E111"
       ],
       "reporter": "front",
       "ts": {

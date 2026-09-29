@@ -269,9 +269,21 @@ describe("mapType intersections and recursion", () => {
     })
   })
 
-  it("refuses recursion through a Map position (TSL-E109)", () => {
-    typesFixture(({ diagnostics }) => {
-      expect(diagnostics.map((d) => d.code)).toContain("TSL-E109")
+  it("refuses recursion through a Map value or a function type (TSL-E109), not a Map that merely holds a recursive type", () => {
+    typesFixture(({ diagnostics, decls, mapDeclared }) => {
+      const e109 = diagnostics.filter((d) => d.code === "TSL-E109")
+      expect(e109.map((d) => d.message).sort()).toEqual([
+        "A type recursing through Map or Set breaks positivity: FnChain recurses through a Map/Set/function position",
+        "A type recursing through Map or Set breaks positivity: MapTree recurses through a Map/Set/function position",
+      ])
+      // neither refused declaration is emitted; the recursive-but-positive one is
+      const names = [...decls.values()].map((d) => d.name)
+      expect(names).not.toContain("MapTree")
+      expect(names).not.toContain("FnChain")
+      expect(names).toContain("SelfRef")
+      // `SelfMap = Map<string, SelfRef>` holds a recursive interface in a Map value
+      // but is not itself on a cycle: it maps (it used to be refused wholesale).
+      expect(asType(mapDeclared("SelfMap")).k).toBe("map")
     })
   })
 })

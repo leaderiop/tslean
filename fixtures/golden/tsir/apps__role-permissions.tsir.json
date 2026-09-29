@@ -2,7 +2,576 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:inherited",
+          "init": {
+            "args": [],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.flat",
+            "receiver": {
+              "args": [
+                {
+                  "body": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 65,
+                          "end": 973,
+                          "file": "apps/role-permissions.ts",
+                          "line": 20,
+                          "start": 972
+                        },
+                        "type": {
+                          "decl": "t:apps/role-permissions.ts#RNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/role-permissions.ts#flattenPermissions",
+                    "k": "call",
+                    "span": {
+                      "column": 46,
+                      "end": 974,
+                      "file": "apps/role-permissions.ts",
+                      "line": 20,
+                      "start": 953
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "captures": [],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:r",
+                      "name": "r",
+                      "type": {
+                        "decl": "t:apps/role-permissions.ts#RNode",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 39,
+                    "end": 974,
+                    "file": "apps/role-permissions.ts",
+                    "line": 20,
+                    "start": 946
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "decl": "t:apps/role-permissions.ts#RNode",
+                        "k": "ref"
+                      }
+                    ],
+                    "result": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
+              "receiver": {
+                "k": "field",
+                "name": "inherits",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 21,
+                    "end": 932,
+                    "file": "apps/role-permissions.ts",
+                    "line": 20,
+                    "start": 928
+                  },
+                  "type": {
+                    "decl": "t:apps/role-permissions.ts#RNode",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 21,
+                  "end": 941,
+                  "file": "apps/role-permissions.ts",
+                  "line": 20,
+                  "start": 928
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/role-permissions.ts#RNode",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "span": {
+                "column": 21,
+                "end": 975,
+                "file": "apps/role-permissions.ts",
+                "line": 20,
+                "start": 928
+              },
+              "type": {
+                "elem": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 21,
+              "end": 982,
+              "file": "apps/role-permissions.ts",
+              "line": 20,
+              "start": 928
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "inherited",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "field",
+                  "name": "perms",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 14,
+                      "end": 1000,
+                      "file": "apps/role-permissions.ts",
+                      "line": 21,
+                      "start": 996
+                    },
+                    "type": {
+                      "decl": "t:apps/role-permissions.ts#RNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 14,
+                    "end": 1006,
+                    "file": "apps/role-permissions.ts",
+                    "line": 21,
+                    "start": 996
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:inherited",
+                  "span": {
+                    "column": 29,
+                    "end": 1020,
+                    "file": "apps/role-permissions.ts",
+                    "line": 21,
+                    "start": 1011
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 1021,
+              "file": "apps/role-permissions.ts",
+              "line": 21,
+              "start": 992
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/role-permissions.ts#flattenPermissions",
+      "name": "flattenPermissions",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/role-permissions.ts#RNode",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 35,
+        "end": 1023,
+        "file": "apps/role-permissions.ts",
+        "line": 19,
+        "start": 866
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:fromParents",
+          "init": {
+            "args": [],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.flat",
+            "receiver": {
+              "args": [
+                {
+                  "body": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 58,
+                          "end": 1150,
+                          "file": "apps/role-permissions.ts",
+                          "line": 25,
+                          "start": 1149
+                        },
+                        "type": {
+                          "decl": "t:apps/role-permissions.ts#RNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/role-permissions.ts#roleNames",
+                    "k": "call",
+                    "span": {
+                      "column": 48,
+                      "end": 1151,
+                      "file": "apps/role-permissions.ts",
+                      "line": 25,
+                      "start": 1139
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "captures": [],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:r",
+                      "name": "r",
+                      "type": {
+                        "decl": "t:apps/role-permissions.ts#RNode",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 41,
+                    "end": 1151,
+                    "file": "apps/role-permissions.ts",
+                    "line": 25,
+                    "start": 1132
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "decl": "t:apps/role-permissions.ts#RNode",
+                        "k": "ref"
+                      }
+                    ],
+                    "result": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
+              "receiver": {
+                "k": "field",
+                "name": "inherits",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 23,
+                    "end": 1118,
+                    "file": "apps/role-permissions.ts",
+                    "line": 25,
+                    "start": 1114
+                  },
+                  "type": {
+                    "decl": "t:apps/role-permissions.ts#RNode",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 23,
+                  "end": 1127,
+                  "file": "apps/role-permissions.ts",
+                  "line": 25,
+                  "start": 1114
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/role-permissions.ts#RNode",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "span": {
+                "column": 23,
+                "end": 1152,
+                "file": "apps/role-permissions.ts",
+                "line": 25,
+                "start": 1114
+              },
+              "type": {
+                "elem": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 23,
+              "end": 1159,
+              "file": "apps/role-permissions.ts",
+              "line": 25,
+              "start": 1114
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "fromParents",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:fromParents",
+                  "span": {
+                    "column": 14,
+                    "end": 1184,
+                    "file": "apps/role-permissions.ts",
+                    "line": 26,
+                    "start": 1173
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "k": "field",
+                  "name": "name",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 27,
+                      "end": 1190,
+                      "file": "apps/role-permissions.ts",
+                      "line": 26,
+                      "start": 1186
+                    },
+                    "type": {
+                      "decl": "t:apps/role-permissions.ts#RNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 27,
+                    "end": 1195,
+                    "file": "apps/role-permissions.ts",
+                    "line": 26,
+                    "start": 1186
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 1196,
+              "file": "apps/role-permissions.ts",
+              "line": 26,
+              "start": 1169
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/role-permissions.ts#roleNames",
+      "name": "roleNames",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/role-permissions.ts#RNode",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 26,
+        "end": 1198,
+        "file": "apps/role-permissions.ts",
+        "line": 24,
+        "start": 1050
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/role-permissions.ts",
   "types": [
     {

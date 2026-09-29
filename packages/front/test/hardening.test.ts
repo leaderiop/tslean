@@ -30,8 +30,15 @@ describe("native-checker hardening (T-P1-14)", () => {
     // This test completing IS the class-1 assertion: before the trust-walk
     // guard the whole module died in a native nil deref.
     expect(module).toBeDefined()
-    expect((module?.functions ?? []).map((f) => f.name)).toEqual(["useFoo"])
-    expect(module?.functions[0]?.throws).toBeNull()
+    // T-P0-29: `usePlan` (its parameter is the recursive `Plan`, a collected
+    // declaration met as a `ref`) and the `pickStep` instance at `Plan` are
+    // extracted too; before the collect-first ordering both refused.
+    expect((module?.functions ?? []).map((f) => f.name)).toEqual([
+      "pickStep__ref(t:packages/front/test/fixtures/hardening/input.ts#Plan)",
+      "useFoo",
+      "usePlan",
+    ])
+    expect(module?.functions.find((f) => f.name === "useFoo")?.throws).toBeNull()
   })
 
   it("onlyModule and onLoaded survive the extractProgram wrapper (class 1b)", async () => {
@@ -58,15 +65,20 @@ describe("native-checker hardening (T-P1-14)", () => {
     expect(e103.some((d) => d.message.includes("not discriminated"))).toBe(true)
   })
 
-  it("a structurally recursive generic terminates with an honest refusal (class 2)", async () => {
-    const { program } = await extractProgram(HARDENING_TSCONFIG, { repoRoot: repositoryRoot() })
+  it("a recursive named type as a type argument instantiates by declaration reference and terminates (class 2, T-P0-29)", async () => {
+    const { program, outcomes } = await extractProgram(HARDENING_TSCONFIG, { repoRoot: repositoryRoot() })
     const module = program.modules.find((m) => m.path.endsWith("hardening/input.ts"))
-    // Before the depth/cycle guards this shape spun the unifier for minutes
-    // (700k+ checker relations in 120 s and climbing). Now it completes and
-    // the recursive-type instances refuse with the registered generic code.
-    const e122 = program.diagnostics.filter((d) => d.code === "TSL-E122")
-    expect(e122.length).toBeGreaterThanOrEqual(2)
-    expect(e122.every((d) => d.message.includes("pickStep"))).toBe(true)
-    expect(module?.functions.find((f) => f.name.startsWith("pickStep__"))).toBeUndefined()
+    // Class 2 used to spin the unifier on `pickStep<Plan>` (700k+ checker
+    // relations) and, once bounded, refused with TSL-E122. `Plan` is now a
+    // collected declaration, so the tuple resolves to `ref(Plan)` at once: the
+    // instance forms, and nothing refuses. The unifier bound itself is still
+    // covered by mono.test.ts.
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E122")).toEqual([])
+    const instance = module?.functions.find((f) => f.name.startsWith("pickStep__"))
+    expect(instance?.params.map((p) => p.type)).toEqual([
+      { k: "option", some: { k: "ref", decl: "t:packages/front/test/fixtures/hardening/input.ts#Plan" }, none: "undef" },
+      { k: "ref", decl: "t:packages/front/test/fixtures/hardening/input.ts#Plan" },
+    ])
+    expect(outcomes.filter((o) => o.decl.includes("hardening/input.ts#pickStep")).map((o) => o.status)).toEqual(["extracted"])
   })
 })

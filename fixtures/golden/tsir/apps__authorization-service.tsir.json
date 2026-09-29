@@ -55,28 +55,6 @@
           }
         }
       ],
-      "id": "t:apps/authorization-service.ts#RecordPermissionUser",
-      "k": "record",
-      "name": "RecordPermissionUser"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "user",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "permission",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
       "id": "t:apps/authorization-service.ts#Grant",
       "k": "record",
       "name": "Grant"
@@ -102,6 +80,28 @@
       "id": "t:apps/authorization-service.ts#Execution",
       "k": "record",
       "name": "Execution"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "user",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permission",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/authorization-service.ts#RecordPermissionUser",
+      "k": "record",
+      "name": "RecordPermissionUser"
     }
   ]
 }

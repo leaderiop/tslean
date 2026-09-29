@@ -7,10 +7,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord
 -- generated from apps/void-and-return-record.ts — do not edit
-/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 /-- `Sink`: the canonical shape `Shape_record_c8ea4b9f` (structural identity, T-P2-09-F4). -/
 abbrev Record_Sink := TsLeanCorpus.Shapes.Shape_record_c8ea4b9f
+/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 end TsLeanCorpus.Apps.VoidAndReturnRecord
 
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord

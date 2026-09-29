@@ -9,8 +9,6 @@ namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- generated from apps/combining-algorithms.ts — do not edit
 /-- `EnumDenyPermit`: a union of string literals (Deny | Permit). -/
 abbrev Enum_EnumDenyPermit := TsLean.JsString
-/-- `RecordAppliesEffect`: the canonical shape `Shape_applies_effect_1e7f5995` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordAppliesEffect := TsLeanCorpus.Shapes.Shape_applies_effect_1e7f5995
 /-- `Rule`: the canonical shape `Shape_applies_effect_1e7f5995` (structural identity, T-P2-09-F4). -/
 abbrev Record_Rule := TsLeanCorpus.Shapes.Shape_applies_effect_1e7f5995
 end TsLeanCorpus.Apps.CombiningAlgorithms
@@ -22,30 +20,30 @@ def soloDecision {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Enum_
     if (role == (TsLean.JsString.ofUtf16 "admin")) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def batchDecide (roles : (List TsLean.JsString)) : TsLean.JsResult TsLean.TslValue (List Enum_EnumDenyPermit) :=
+def batchDecide {ε : Type} (roles : (List TsLean.JsString)) : TsLean.JsResult ε (List Enum_EnumDenyPermit) :=
   do
-    let es_ReadonlyArray_prototype_map_2 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_27d183f0 roles (fun (role : TsLean.JsString) => do
+    let mapM_2 ← TsLean.Array.mapM (fun (role : TsLean.JsString) => do
         let soloDecision_1 ← soloDecision role
-        pure soloDecision_1)
-    return es_ReadonlyArray_prototype_map_2
-def denyOverrides (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
+        pure soloDecision_1) roles
+    return mapM_2
+def denyOverrides {ε : Type} (rules : (List Record_Rule)) : TsLean.JsResult ε Enum_EnumDenyPermit :=
   do
-    let es_ReadonlyArray_prototype_find_3 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_RecordAppliesEffect) => do
-        pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny"))))
-    let denied := es_ReadonlyArray_prototype_find_3
+    let findM_3 ← TsLean.Array.findM (fun (r : Record_Rule) => do
+        pure (r.applies && (r.effect == (TsLean.JsString.ofUtf16 "Deny")))) rules
+    let denied := findM_3
     if (!(denied).isNone) then
       return (TsLean.JsString.ofUtf16 "Deny")
-    let es_ReadonlyArray_prototype_find_4 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_RecordAppliesEffect) => do
-        pure r.applies)
-    let permitted := es_ReadonlyArray_prototype_find_4
+    let findM_4 ← TsLean.Array.findM (fun (r : Record_Rule) => do
+        pure r.applies) rules
+    let permitted := findM_4
     if (!(permitted).isNone) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def firstApplicable (rules : (List Record_RecordAppliesEffect)) : TsLean.JsResult TsLean.TslValue Enum_EnumDenyPermit :=
+def firstApplicable {ε : Type} (rules : (List Record_Rule)) : TsLean.JsResult ε Enum_EnumDenyPermit :=
   do
-    let es_ReadonlyArray_prototype_find_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_97d8dff4 rules (fun (r : Record_RecordAppliesEffect) => do
-        pure r.applies)
-    let hit := es_ReadonlyArray_prototype_find_5
+    let findM_5 ← TsLean.Array.findM (fun (r : Record_Rule) => do
+        pure r.applies) rules
+    let hit := findM_5
     if (hit).isNone then
       return (TsLean.JsString.ofUtf16 "Deny")
     let hit_some_6 ← hit.getDM (TsLean.failModel TsLean.ModelError.unsupported)
@@ -54,7 +52,4 @@ end TsLeanCorpus.Apps.CombiningAlgorithms
 
 namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- extern signatures for apps/combining-algorithms.ts (T-P2-07 regeneration)
--- extern x:es/ReadonlyArray#prototype.find
--- extern x:es/ReadonlyArray#prototype.find
--- extern x:es/ReadonlyArray#prototype.map
 end TsLeanCorpus.Apps.CombiningAlgorithms

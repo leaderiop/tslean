@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionKey.Record_Grant",
-      "leanLine": 17,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionKey.Record_Permission",
-      "leanLine": 15,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -29,25 +29,9 @@
       "tsirId": "t:apps/permission-key.ts#Permission"
     },
     {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PermissionKey.Record_RecordActionResource",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/permission-key.ts#RecordActionResource"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PermissionKey.Record_RecordAllowedKey",
-      "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/permission-key.ts#RecordAllowedKey"
-    },
-    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionKey.grantOf",
-      "leanLine": 25,
+      "leanLine": 21,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -61,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionKey.permissionKey",
-      "leanLine": 22,
+      "leanLine": 18,
       "spanSource": "tsir",
       "ts": {
         "column": 30,

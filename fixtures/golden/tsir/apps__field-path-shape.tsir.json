@@ -17,30 +17,6 @@
         "readonly": false
       },
       "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.every",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.every"
-      },
-      "params": [],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.every",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.every"
-      },
-      "params": [],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
     }
   ],
   "functions": [
@@ -77,7 +53,7 @@
                   "start": 2936
                 },
                 "type": {
-                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "decl": "t:apps/field-path-shape.ts#SpecShape",
                   "k": "ref"
                 }
               },
@@ -108,7 +84,7 @@
                   "start": 2952
                 },
                 "type": {
-                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "decl": "t:apps/field-path-shape.ts#SpecShape",
                   "k": "ref"
                 }
               }
@@ -190,7 +166,7 @@
                     "start": 2455
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -224,7 +200,7 @@
                     "start": 2463
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -278,7 +254,7 @@
                         "start": 2482
                       },
                       "type": {
-                        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                        "decl": "t:apps/field-path-shape.ts#SpecShape",
                         "k": "ref"
                       }
                     },
@@ -308,7 +284,7 @@
                         "start": 2494
                       },
                       "type": {
-                        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                        "decl": "t:apps/field-path-shape.ts#SpecShape",
                         "k": "ref"
                       }
                     },
@@ -403,7 +379,7 @@
                           "start": 2529
                         },
                         "type": {
-                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "decl": "t:apps/field-path-shape.ts#SpecShape",
                           "k": "ref"
                         }
                       },
@@ -433,7 +409,7 @@
                           "start": 2539
                         },
                         "type": {
-                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "decl": "t:apps/field-path-shape.ts#SpecShape",
                           "k": "ref"
                         }
                       },
@@ -503,7 +479,7 @@
                     "start": 2594
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -537,7 +513,7 @@
                     "start": 2602
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -616,7 +592,7 @@
                           "start": 2624
                         },
                         "type": {
-                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "decl": "t:apps/field-path-shape.ts#SpecShape",
                           "k": "ref"
                         }
                       },
@@ -700,7 +676,7 @@
                     "start": 2714
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -734,7 +710,7 @@
                     "start": 2722
                   },
                   "type": {
-                    "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                    "decl": "t:apps/field-path-shape.ts#SpecShape",
                     "k": "ref"
                   }
                 },
@@ -813,7 +789,7 @@
                           "start": 2744
                         },
                         "type": {
-                          "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                          "decl": "t:apps/field-path-shape.ts#SpecShape",
                           "k": "ref"
                         }
                       },
@@ -915,7 +891,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "decl": "t:apps/field-path-shape.ts#SpecShape",
             "k": "ref"
           }
         },
@@ -923,7 +899,7 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "decl": "t:apps/field-path-shape.ts#SpecShape",
             "k": "ref"
           }
         }
@@ -1858,7 +1834,7 @@
             {
               "k": "return",
               "value": {
-                "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                "decl": "t:apps/field-path-shape.ts#SpecShape",
                 "fields": [
                   {
                     "name": "path",
@@ -1976,7 +1952,7 @@
                   "start": 1554
                 },
                 "type": {
-                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "decl": "t:apps/field-path-shape.ts#SpecShape",
                   "k": "ref"
                 }
               }
@@ -2034,7 +2010,7 @@
             {
               "k": "return",
               "value": {
-                "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                "decl": "t:apps/field-path-shape.ts#SpecShape",
                 "fields": [
                   {
                     "name": "path",
@@ -2151,7 +2127,7 @@
                   "start": 1634
                 },
                 "type": {
-                  "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+                  "decl": "t:apps/field-path-shape.ts#SpecShape",
                   "k": "ref"
                 }
               }
@@ -2161,7 +2137,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+            "decl": "t:apps/field-path-shape.ts#SpecShape",
             "fields": [
               {
                 "name": "path",
@@ -2211,7 +2187,7 @@
               "start": 1712
             },
             "type": {
-              "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+              "decl": "t:apps/field-path-shape.ts#SpecShape",
               "k": "ref"
             }
           }
@@ -2238,7 +2214,7 @@
         }
       ],
       "result": {
-        "decl": "t:apps/field-path-shape.ts#RecordPathReach",
+        "decl": "t:apps/field-path-shape.ts#SpecShape",
         "k": "ref"
       },
       "span": {
@@ -2255,59 +2231,6 @@
   ],
   "path": "apps/field-path-shape.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "path",
-          "optional": false,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        },
-        {
-          "name": "reach",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
-      ],
-      "id": "t:apps/field-path-shape.ts#RecordPathReach",
-      "k": "record",
-      "name": "RecordPathReach"
-    },
-    {
-      "id": "t:apps/field-path-shape.ts#EnumALessBBLessA",
-      "k": "enum",
-      "members": [
-        "ALessB",
-        "BLessA"
-      ],
-      "name": "EnumALessBBLessA"
-    },
-    {
-      "id": "t:apps/field-path-shape.ts#EnumBLessAIncomparable",
-      "k": "enum",
-      "members": [
-        "BLessA",
-        "Incomparable"
-      ],
-      "name": "EnumBLessAIncomparable"
-    },
-    {
-      "id": "t:apps/field-path-shape.ts#EnumALessBIncomparable",
-      "k": "enum",
-      "members": [
-        "ALessB",
-        "Incomparable"
-      ],
-      "name": "EnumALessBIncomparable"
-    },
     {
       "id": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
       "k": "enum",
@@ -2344,6 +2267,33 @@
       "id": "t:apps/field-path-shape.ts#SpecShape",
       "k": "record",
       "name": "SpecShape"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumALessBBLessA",
+      "k": "enum",
+      "members": [
+        "ALessB",
+        "BLessA"
+      ],
+      "name": "EnumALessBBLessA"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumBLessAIncomparable",
+      "k": "enum",
+      "members": [
+        "BLessA",
+        "Incomparable"
+      ],
+      "name": "EnumBLessAIncomparable"
+    },
+    {
+      "id": "t:apps/field-path-shape.ts#EnumALessBIncomparable",
+      "k": "enum",
+      "members": [
+        "ALessB",
+        "Incomparable"
+      ],
+      "name": "EnumALessBIncomparable"
     }
   ]
 }

@@ -7,30 +7,28 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions
 -- generated from apps/policy-field-options.ts — do not edit
-/-- `RecordFields`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
-/-- `Record_tagFieldsRole`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
-abbrev Record_Record_tagFieldsRole := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
 /-- `FieldOptions`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
 abbrev Record_FieldOptions := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 /-- `RolePolicy`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
 abbrev Record_RolePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
+/-- `RecordFields`: the canonical shape `Shape_fields_9e3e1efa` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_9e3e1efa
 end TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions
 -- generated from apps/policy-field-options.ts — do not edit
-def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε Record_RecordFields :=
+def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε Record_FieldOptions :=
   do
     let cond_2 ← if (fields).isNone then do
-        pure ({ fields := none } : Record_RecordFields)
+        pure ({ fields := none } : Record_FieldOptions)
       else do
         let fields_some_1 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure ({ fields := (some fields_some_1) } : Record_RecordFields)
+        pure (let x := ({ fields := fields_some_1 } : Record_RecordFields); ({ fields := x.fields } : Record_FieldOptions))
     return cond_2
-def hasRole {ε : Type} (role : TsLean.JsString) (options : (Option Record_RecordFields)) : TsLean.JsResult ε Record_Record_tagFieldsRole :=
+def hasRole {ε : Type} (role : TsLean.JsString) (options : (Option Record_FieldOptions)) : TsLean.JsResult ε Record_RolePolicy :=
   do
     let fieldsKey_3 ← fieldsKey (Option.bind options (fun o => o.fields))
-    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasRole"), role := role } : Record_Record_tagFieldsRole)
+    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasRole"), role := role } : Record_RolePolicy)
 end TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions

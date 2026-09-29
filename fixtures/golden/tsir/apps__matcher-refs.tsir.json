@@ -2,7 +2,665 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:m",
+              "span": {
+                "column": 7,
+                "end": 1459,
+                "file": "apps/matcher-refs.ts",
+                "line": 25,
+                "start": 1458
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/matcher-refs.ts#MNode",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 13,
+                "end": 1473,
+                "file": "apps/matcher-refs.ts",
+                "line": 25,
+                "start": 1464
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1473,
+              "file": "apps/matcher-refs.ts",
+              "line": 25,
+              "start": 1458
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1493,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 26,
+                  "start": 1488
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:m",
+                "span": {
+                  "column": 7,
+                  "end": 1505,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 28,
+                  "start": 1504
+                },
+                "type": {
+                  "decl": "t:apps/matcher-refs.ts#MNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1509,
+                "file": "apps/matcher-refs.ts",
+                "line": 28,
+                "start": 1504
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1518,
+                "file": "apps/matcher-refs.ts",
+                "line": 28,
+                "start": 1514
+              },
+              "type": {
+                "k": "lit",
+                "value": "eq"
+              },
+              "value": "eq"
+            },
+            "span": {
+              "column": 7,
+              "end": 1518,
+              "file": "apps/matcher-refs.ts",
+              "line": 28,
+              "start": 1504
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "refTag",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:m",
+                    "span": {
+                      "column": 12,
+                      "end": 1534,
+                      "file": "apps/matcher-refs.ts",
+                      "line": 29,
+                      "start": 1533
+                    },
+                    "type": {
+                      "decl": "t:apps/matcher-refs.ts#MNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 1541,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 29,
+                    "start": 1533
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "var",
+                  "ref": "l:leafTag",
+                  "span": {
+                    "column": 25,
+                    "end": 1553,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 29,
+                    "start": 1546
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1553,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 29,
+                  "start": 1533
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:m",
+                "span": {
+                  "column": 7,
+                  "end": 1565,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 31,
+                  "start": 1564
+                },
+                "type": {
+                  "decl": "t:apps/matcher-refs.ts#MNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1569,
+                "file": "apps/matcher-refs.ts",
+                "line": 31,
+                "start": 1564
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1579,
+                "file": "apps/matcher-refs.ts",
+                "line": 31,
+                "start": 1574
+              },
+              "type": {
+                "k": "lit",
+                "value": "neq"
+              },
+              "value": "neq"
+            },
+            "span": {
+              "column": 7,
+              "end": 1579,
+              "file": "apps/matcher-refs.ts",
+              "line": 31,
+              "start": 1564
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "refTag",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:m",
+                    "span": {
+                      "column": 12,
+                      "end": 1595,
+                      "file": "apps/matcher-refs.ts",
+                      "line": 32,
+                      "start": 1594
+                    },
+                    "type": {
+                      "decl": "t:apps/matcher-refs.ts#MNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 1602,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 32,
+                    "start": 1594
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "var",
+                  "ref": "l:leafTag",
+                  "span": {
+                    "column": 25,
+                    "end": 1614,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 32,
+                    "start": 1607
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1614,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 32,
+                  "start": 1594
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:m",
+                "span": {
+                  "column": 7,
+                  "end": 1626,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 34,
+                  "start": 1625
+                },
+                "type": {
+                  "decl": "t:apps/matcher-refs.ts#MNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1630,
+                "file": "apps/matcher-refs.ts",
+                "line": 34,
+                "start": 1625
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1646,
+                "file": "apps/matcher-refs.ts",
+                "line": 34,
+                "start": 1635
+              },
+              "type": {
+                "k": "lit",
+                "value": "dominates"
+              },
+              "value": "dominates"
+            },
+            "span": {
+              "column": 7,
+              "end": 1646,
+              "file": "apps/matcher-refs.ts",
+              "line": 34,
+              "start": 1625
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "refTag",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:m",
+                    "span": {
+                      "column": 12,
+                      "end": 1662,
+                      "file": "apps/matcher-refs.ts",
+                      "line": 35,
+                      "start": 1661
+                    },
+                    "type": {
+                      "decl": "t:apps/matcher-refs.ts#MNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 1669,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 35,
+                    "start": 1661
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "var",
+                  "ref": "l:leafTag",
+                  "span": {
+                    "column": 25,
+                    "end": 1681,
+                    "file": "apps/matcher-refs.ts",
+                    "line": 35,
+                    "start": 1674
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1681,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 35,
+                  "start": 1661
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:m",
+                "span": {
+                  "column": 7,
+                  "end": 1693,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 37,
+                  "start": 1692
+                },
+                "type": {
+                  "decl": "t:apps/matcher-refs.ts#MNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1697,
+                "file": "apps/matcher-refs.ts",
+                "line": 37,
+                "start": 1692
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 1708,
+                "file": "apps/matcher-refs.ts",
+                "line": 37,
+                "start": 1702
+              },
+              "type": {
+                "k": "lit",
+                "value": "wrap"
+              },
+              "value": "wrap"
+            },
+            "span": {
+              "column": 7,
+              "end": 1708,
+              "file": "apps/matcher-refs.ts",
+              "line": 37,
+              "start": 1692
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "field",
+                    "name": "inner",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:m",
+                      "span": {
+                        "column": 26,
+                        "end": 1738,
+                        "file": "apps/matcher-refs.ts",
+                        "line": 38,
+                        "start": 1737
+                      },
+                      "type": {
+                        "decl": "t:apps/matcher-refs.ts#MNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 26,
+                      "end": 1744,
+                      "file": "apps/matcher-refs.ts",
+                      "line": 38,
+                      "start": 1737
+                    },
+                    "type": {
+                      "k": "option",
+                      "none": "undef",
+                      "some": {
+                        "decl": "t:apps/matcher-refs.ts#MNode",
+                        "k": "ref"
+                      }
+                    }
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:leafTag",
+                    "span": {
+                      "column": 35,
+                      "end": 1753,
+                      "file": "apps/matcher-refs.ts",
+                      "line": 38,
+                      "start": 1746
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "callee": "v:apps/matcher-refs.ts#referencesTag",
+                "k": "call",
+                "span": {
+                  "column": 12,
+                  "end": 1754,
+                  "file": "apps/matcher-refs.ts",
+                  "line": 38,
+                  "start": 1723
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 1773,
+              "file": "apps/matcher-refs.ts",
+              "line": 40,
+              "start": 1768
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-refs.ts#referencesTag",
+      "name": "referencesTag",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:m",
+          "name": "m",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/matcher-refs.ts#MNode",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "id": "l:leafTag",
+          "name": "leafTag",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 30,
+        "end": 1775,
+        "file": "apps/matcher-refs.ts",
+        "line": 24,
+        "start": 1398
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/matcher-refs.ts",
   "types": [
     {

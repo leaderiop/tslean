@@ -2,7 +2,2690 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.flat",
+            "receiver": {
+              "args": [
+                {
+                  "body": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:child",
+                        "span": {
+                          "column": 69,
+                          "end": 3629,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 75,
+                          "start": 3624
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#Policy",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:fieldStrategy",
+                        "span": {
+                          "column": 76,
+                          "end": 3644,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 75,
+                          "start": 3631
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/simplify-policy.ts#flattenOneAllOf",
+                    "k": "call",
+                    "span": {
+                      "column": 53,
+                      "end": 3645,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 75,
+                      "start": 3608
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "captures": [
+                    "l:child",
+                    "l:fieldStrategy"
+                  ],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:child",
+                      "name": "child",
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 42,
+                    "end": 3645,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 75,
+                    "start": 3597
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    ],
+                    "result": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
+              "receiver": {
+                "k": "var",
+                "ref": "l:policies",
+                "span": {
+                  "column": 29,
+                  "end": 3592,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 75,
+                  "start": 3584
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "span": {
+                "column": 29,
+                "end": 3646,
+                "file": "apps/simplify-policy.ts",
+                "line": 75,
+                "start": 3584
+              },
+              "type": {
+                "elem": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 29,
+              "end": 3653,
+              "file": "apps/simplify-policy.ts",
+              "line": 75,
+              "start": 3584
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/simplify-policy.ts#flattenAllOf",
+      "name": "flattenAllOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:policies",
+          "name": "policies",
+          "type": {
+            "elem": {
+              "decl": "t:apps/simplify-policy.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:fieldStrategy",
+          "name": "fieldStrategy",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/simplify-policy.ts#Policy",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 22,
+        "end": 3653,
+        "file": "apps/simplify-policy.ts",
+        "line": 72,
+        "start": 3487
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.flat",
+            "receiver": {
+              "args": [
+                {
+                  "body": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:child",
+                        "span": {
+                          "column": 69,
+                          "end": 4065,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 88,
+                          "start": 4060
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#Policy",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:fieldStrategy",
+                        "span": {
+                          "column": 76,
+                          "end": 4080,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 88,
+                          "start": 4067
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/simplify-policy.ts#flattenOneAnyOf",
+                    "k": "call",
+                    "span": {
+                      "column": 53,
+                      "end": 4081,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 88,
+                      "start": 4044
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "captures": [
+                    "l:child",
+                    "l:fieldStrategy"
+                  ],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:child",
+                      "name": "child",
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 42,
+                    "end": 4081,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 88,
+                    "start": 4033
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    ],
+                    "result": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
+              "receiver": {
+                "k": "var",
+                "ref": "l:policies",
+                "span": {
+                  "column": 29,
+                  "end": 4028,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 88,
+                  "start": 4020
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "span": {
+                "column": 29,
+                "end": 4082,
+                "file": "apps/simplify-policy.ts",
+                "line": 88,
+                "start": 4020
+              },
+              "type": {
+                "elem": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 29,
+              "end": 4089,
+              "file": "apps/simplify-policy.ts",
+              "line": 88,
+              "start": 4020
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/simplify-policy.ts#flattenAnyOf",
+      "name": "flattenAnyOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:policies",
+          "name": "policies",
+          "type": {
+            "elem": {
+              "decl": "t:apps/simplify-policy.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:fieldStrategy",
+          "name": "fieldStrategy",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/simplify-policy.ts#Policy",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 22,
+        "end": 4089,
+        "file": "apps/simplify-policy.ts",
+        "line": 85,
+        "start": 3923
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:child",
+              "span": {
+                "column": 7,
+                "end": 3329,
+                "file": "apps/simplify-policy.ts",
+                "line": 65,
+                "start": 3324
+              },
+              "type": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 22,
+              "end": 3346,
+              "file": "apps/simplify-policy.ts",
+              "line": 65,
+              "start": 3339
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "AllOf"
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "fieldStrategy",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:child",
+                    "span": {
+                      "column": 9,
+                      "end": 3363,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 66,
+                      "start": 3358
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 3377,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 66,
+                    "start": 3358
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                    "k": "ref"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "var",
+                  "ref": "l:fieldStrategy",
+                  "span": {
+                    "column": 33,
+                    "end": 3395,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 66,
+                    "start": 3382
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                    "k": "ref"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3395,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 66,
+                  "start": 3358
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "policies",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:child",
+                      "span": {
+                        "column": 55,
+                        "end": 3409,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 66,
+                        "start": 3404
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 55,
+                      "end": 3418,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 66,
+                      "start": 3404
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:child",
+                      "span": {
+                        "column": 13,
+                        "end": 3437,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 67,
+                        "start": 3432
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                        "k": "ref"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 12,
+                  "end": 3438,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 67,
+                  "start": 3431
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:child",
+                  "span": {
+                    "column": 11,
+                    "end": 3459,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 69,
+                    "start": 3454
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 3460,
+              "file": "apps/simplify-policy.ts",
+              "line": 69,
+              "start": 3453
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/simplify-policy.ts#flattenOneAllOf",
+      "name": "flattenOneAllOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:child",
+          "name": "child",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:fieldStrategy",
+          "name": "fieldStrategy",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/simplify-policy.ts#Policy",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 25,
+        "end": 3463,
+        "file": "apps/simplify-policy.ts",
+        "line": 64,
+        "start": 3244
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:child",
+              "span": {
+                "column": 7,
+                "end": 3765,
+                "file": "apps/simplify-policy.ts",
+                "line": 78,
+                "start": 3760
+              },
+              "type": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 22,
+              "end": 3782,
+              "file": "apps/simplify-policy.ts",
+              "line": 78,
+              "start": 3775
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "AnyOf"
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "fieldStrategy",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:child",
+                    "span": {
+                      "column": 9,
+                      "end": 3799,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 79,
+                      "start": 3794
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 3813,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 79,
+                    "start": 3794
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                    "k": "ref"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "var",
+                  "ref": "l:fieldStrategy",
+                  "span": {
+                    "column": 33,
+                    "end": 3831,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 79,
+                    "start": 3818
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                    "k": "ref"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3831,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 79,
+                  "start": 3794
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "policies",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:child",
+                      "span": {
+                        "column": 55,
+                        "end": 3845,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 79,
+                        "start": 3840
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 55,
+                      "end": 3854,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 79,
+                      "start": 3840
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:child",
+                      "span": {
+                        "column": 13,
+                        "end": 3873,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 80,
+                        "start": 3868
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                        "k": "ref"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 12,
+                  "end": 3874,
+                  "file": "apps/simplify-policy.ts",
+                  "line": 80,
+                  "start": 3867
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:child",
+                  "span": {
+                    "column": 11,
+                    "end": 3895,
+                    "file": "apps/simplify-policy.ts",
+                    "line": 82,
+                    "start": 3890
+                  },
+                  "type": {
+                    "decl": "t:apps/simplify-policy.ts#Policy",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 3896,
+              "file": "apps/simplify-policy.ts",
+              "line": 82,
+              "start": 3889
+            },
+            "type": {
+              "elem": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/simplify-policy.ts#flattenOneAnyOf",
+      "name": "flattenOneAnyOf",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:child",
+          "name": "child",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:fieldStrategy",
+          "name": "fieldStrategy",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "decl": "t:apps/simplify-policy.ts#Policy",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 25,
+        "end": 3899,
+        "file": "apps/simplify-policy.ts",
+        "line": 77,
+        "start": 3680
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cases": [
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "var",
+                    "ref": "l:policy",
+                    "span": {
+                      "column": 14,
+                      "end": 4439,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 98,
+                      "start": 4433
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyHasPermission",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "HasPermission"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "var",
+                    "ref": "l:policy",
+                    "span": {
+                      "column": 14,
+                      "end": 4480,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 100,
+                      "start": 4474
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyHasRole",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "HasRole"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyNot",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 22,
+                            "end": 4524,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 102,
+                            "start": 4519
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "Not"
+                          },
+                          "value": "Not"
+                        }
+                      },
+                      {
+                        "name": "policy",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "field",
+                              "name": "policy",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:policy",
+                                "span": {
+                                  "column": 46,
+                                  "end": 4549,
+                                  "file": "apps/simplify-policy.ts",
+                                  "line": 102,
+                                  "start": 4543
+                                },
+                                "type": {
+                                  "decl": "t:apps/simplify-policy.ts#PolicyNot",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 46,
+                                "end": 4556,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 102,
+                                "start": 4543
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/simplify-policy.ts#simplify",
+                          "k": "call",
+                          "span": {
+                            "column": 37,
+                            "end": 4557,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 102,
+                            "start": 4534
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "object",
+                    "span": {
+                      "column": 14,
+                      "end": 4559,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 102,
+                      "start": 4511
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyNot",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Not"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyLabeled",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 22,
+                            "end": 4611,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 104,
+                            "start": 4602
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "Labeled"
+                          },
+                          "value": "Labeled"
+                        }
+                      },
+                      {
+                        "name": "label",
+                        "value": {
+                          "k": "field",
+                          "name": "label",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:policy",
+                            "span": {
+                              "column": 40,
+                              "end": 4626,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 104,
+                              "start": 4620
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyLabeled",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 40,
+                            "end": 4632,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 104,
+                            "start": 4620
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      {
+                        "name": "policy",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "field",
+                              "name": "policy",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:policy",
+                                "span": {
+                                  "column": 71,
+                                  "end": 4657,
+                                  "file": "apps/simplify-policy.ts",
+                                  "line": 104,
+                                  "start": 4651
+                                },
+                                "type": {
+                                  "decl": "t:apps/simplify-policy.ts#PolicyLabeled",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 71,
+                                "end": 4664,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 104,
+                                "start": 4651
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/simplify-policy.ts#simplify",
+                          "k": "call",
+                          "span": {
+                            "column": 62,
+                            "end": 4665,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 104,
+                            "start": 4642
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "object",
+                    "span": {
+                      "column": 14,
+                      "end": 4667,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 104,
+                      "start": 4594
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyLabeled",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Labeled"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyObliged",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 22,
+                            "end": 4719,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 106,
+                            "start": 4710
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "Obliged"
+                          },
+                          "value": "Obliged"
+                        }
+                      },
+                      {
+                        "name": "obligation",
+                        "value": {
+                          "k": "field",
+                          "name": "obligation",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:policy",
+                            "span": {
+                              "column": 45,
+                              "end": 4739,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 106,
+                              "start": 4733
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyObliged",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 45,
+                            "end": 4750,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 106,
+                            "start": 4733
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      {
+                        "name": "policy",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "field",
+                              "name": "policy",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:policy",
+                                "span": {
+                                  "column": 81,
+                                  "end": 4775,
+                                  "file": "apps/simplify-policy.ts",
+                                  "line": 106,
+                                  "start": 4769
+                                },
+                                "type": {
+                                  "decl": "t:apps/simplify-policy.ts#PolicyObliged",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 81,
+                                "end": 4782,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 106,
+                                "start": 4769
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/simplify-policy.ts#simplify",
+                          "k": "call",
+                          "span": {
+                            "column": 72,
+                            "end": 4783,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 106,
+                            "start": 4760
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "object",
+                    "span": {
+                      "column": 14,
+                      "end": 4785,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 106,
+                      "start": 4702
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyObliged",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Obliged"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "id": "l:rules",
+                  "init": {
+                    "args": [
+                      {
+                        "body": {
+                          "base": {
+                            "k": "var",
+                            "ref": "l:rule",
+                            "span": {
+                              "column": 12,
+                              "end": 4872,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 109,
+                              "start": 4868
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                              "k": "ref"
+                            }
+                          },
+                          "fields": [
+                            {
+                              "name": "condition",
+                              "value": {
+                                "args": [
+                                  {
+                                    "k": "field",
+                                    "name": "condition",
+                                    "obj": {
+                                      "k": "var",
+                                      "ref": "l:rule",
+                                      "span": {
+                                        "column": 29,
+                                        "end": 4906,
+                                        "file": "apps/simplify-policy.ts",
+                                        "line": 110,
+                                        "start": 4902
+                                      },
+                                      "type": {
+                                        "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                                        "k": "ref"
+                                      }
+                                    },
+                                    "optionalChain": false,
+                                    "span": {
+                                      "column": 29,
+                                      "end": 4916,
+                                      "file": "apps/simplify-policy.ts",
+                                      "line": 110,
+                                      "start": 4902
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/simplify-policy.ts#Policy",
+                                      "k": "ref"
+                                    }
+                                  }
+                                ],
+                                "callee": "v:apps/simplify-policy.ts#simplify",
+                                "k": "call",
+                                "span": {
+                                  "column": 20,
+                                  "end": 4917,
+                                  "file": "apps/simplify-policy.ts",
+                                  "line": 110,
+                                  "start": 4893
+                                },
+                                "type": {
+                                  "decl": "t:apps/simplify-policy.ts#Policy",
+                                  "k": "ref"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "spreadUpdate",
+                          "span": {
+                            "column": 49,
+                            "end": 4926,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 108,
+                            "start": 4855
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                            "k": "ref"
+                          }
+                        },
+                        "captures": [],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:rule",
+                            "name": "rule",
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                              "k": "ref"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 38,
+                          "end": 4927,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 108,
+                          "start": 4844
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                              "k": "ref"
+                            }
+                          ],
+                          "result": {
+                            "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                            "k": "ref"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.map",
+                    "receiver": {
+                      "k": "field",
+                      "name": "rules",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:policy",
+                        "span": {
+                          "column": 21,
+                          "end": 4833,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 108,
+                          "start": 4827
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#PolicyRules",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 21,
+                        "end": 4839,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 108,
+                        "start": 4827
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    "span": {
+                      "column": 21,
+                      "end": 4928,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 108,
+                      "start": 4827
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "rules",
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                {
+                  "k": "return",
+                  "value": {
+                    "decl": "t:apps/simplify-policy.ts#PolicyRules",
+                    "fields": [
+                      {
+                        "name": "_tag",
+                        "value": {
+                          "k": "lit",
+                          "span": {
+                            "column": 22,
+                            "end": 4958,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 112,
+                            "start": 4951
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": "Rules"
+                          },
+                          "value": "Rules"
+                        }
+                      },
+                      {
+                        "name": "rules",
+                        "value": {
+                          "k": "var",
+                          "ref": "l:rules",
+                          "span": {
+                            "column": 38,
+                            "end": 4972,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 112,
+                            "start": 4967
+                          },
+                          "type": {
+                            "elem": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyRule",
+                              "k": "ref"
+                            },
+                            "k": "array",
+                            "readonly": false
+                          }
+                        }
+                      },
+                      {
+                        "name": "combining",
+                        "value": {
+                          "k": "field",
+                          "name": "combining",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:policy",
+                            "span": {
+                              "column": 56,
+                              "end": 4991,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 112,
+                              "start": 4985
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#PolicyRules",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 56,
+                            "end": 5001,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 112,
+                            "start": 4985
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
+                            "k": "ref"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "object",
+                    "span": {
+                      "column": 14,
+                      "end": 5003,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 112,
+                      "start": 4943
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyRules",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Rules"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "id": "l:simplified",
+                  "init": {
+                    "args": [
+                      {
+                        "body": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:child",
+                              "span": {
+                                "column": 66,
+                                "end": 5101,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 115,
+                                "start": 5096
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/simplify-policy.ts#simplify",
+                          "k": "call",
+                          "span": {
+                            "column": 57,
+                            "end": 5102,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 115,
+                            "start": 5087
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          }
+                        },
+                        "captures": [
+                          "l:child"
+                        ],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:child",
+                            "name": "child",
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#Policy",
+                              "k": "ref"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 46,
+                          "end": 5102,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 115,
+                          "start": 5076
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "decl": "t:apps/simplify-policy.ts#Policy",
+                              "k": "ref"
+                            }
+                          ],
+                          "result": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.map",
+                    "receiver": {
+                      "k": "field",
+                      "name": "policies",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:policy",
+                        "span": {
+                          "column": 26,
+                          "end": 5062,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 115,
+                          "start": 5056
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 26,
+                        "end": 5071,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 115,
+                        "start": 5056
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/simplify-policy.ts#Policy",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    "span": {
+                      "column": 26,
+                      "end": 5103,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 115,
+                      "start": 5056
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "simplified",
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                {
+                  "id": "l:flattened",
+                  "init": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:simplified",
+                        "span": {
+                          "column": 38,
+                          "end": 5152,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 116,
+                          "start": 5142
+                        },
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      },
+                      {
+                        "k": "field",
+                        "name": "fieldStrategy",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:policy",
+                          "span": {
+                            "column": 50,
+                            "end": 5160,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 116,
+                            "start": 5154
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 50,
+                          "end": 5174,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 116,
+                          "start": 5154
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/simplify-policy.ts#flattenAllOf",
+                    "k": "call",
+                    "span": {
+                      "column": 25,
+                      "end": 5175,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 116,
+                      "start": 5129
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "flattened",
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "return",
+                  "value": {
+                    "else": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                      "fields": [
+                        {
+                          "name": "_tag",
+                          "value": {
+                            "k": "lit",
+                            "span": {
+                              "column": 19,
+                              "end": 5261,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 119,
+                              "start": 5254
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": "AllOf"
+                            },
+                            "value": "AllOf"
+                          }
+                        },
+                        {
+                          "name": "policies",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:flattened",
+                            "span": {
+                              "column": 38,
+                              "end": 5282,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 119,
+                              "start": 5273
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          }
+                        },
+                        {
+                          "name": "fieldStrategy",
+                          "value": {
+                            "k": "field",
+                            "name": "fieldStrategy",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:policy",
+                              "span": {
+                                "column": 64,
+                                "end": 5305,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 119,
+                                "start": 5299
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 64,
+                              "end": 5319,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 119,
+                              "start": 5299
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                              "k": "ref"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 11,
+                        "end": 5321,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 119,
+                        "start": 5246
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAllOf",
+                        "k": "ref"
+                      }
+                    },
+                    "k": "cond",
+                    "span": {
+                      "column": 14,
+                      "end": 5321,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 117,
+                      "start": 5190
+                    },
+                    "test": {
+                      "args": [
+                        {
+                          "k": "field",
+                          "name": "length",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:flattened",
+                            "span": {
+                              "column": 14,
+                              "end": 5199,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 117,
+                              "start": 5190
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 14,
+                            "end": 5206,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 117,
+                            "start": 5190
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 35,
+                            "end": 5212,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 117,
+                            "start": 5211
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": 1
+                          },
+                          "value": 1
+                        }
+                      ],
+                      "k": "num",
+                      "op": "eq",
+                      "span": {
+                        "column": 14,
+                        "end": 5212,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 117,
+                        "start": 5190
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "then": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:flattened",
+                        "span": {
+                          "column": 11,
+                          "end": 5232,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 118,
+                          "start": 5223
+                        },
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      "index": {
+                        "k": "lit",
+                        "span": {
+                          "column": 21,
+                          "end": 5234,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 118,
+                          "start": 5233
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": 0
+                        },
+                        "value": 0
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 11,
+                        "end": 5235,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 118,
+                        "start": 5223
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "AllOf"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "id": "l:simplified",
+                  "init": {
+                    "args": [
+                      {
+                        "body": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:child",
+                              "span": {
+                                "column": 66,
+                                "end": 5419,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 122,
+                                "start": 5414
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              }
+                            }
+                          ],
+                          "callee": "v:apps/simplify-policy.ts#simplify",
+                          "k": "call",
+                          "span": {
+                            "column": 57,
+                            "end": 5420,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 122,
+                            "start": 5405
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          }
+                        },
+                        "captures": [
+                          "l:child"
+                        ],
+                        "k": "lambda",
+                        "params": [
+                          {
+                            "id": "l:child",
+                            "name": "child",
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#Policy",
+                              "k": "ref"
+                            }
+                          }
+                        ],
+                        "span": {
+                          "column": 46,
+                          "end": 5420,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 122,
+                          "start": 5394
+                        },
+                        "type": {
+                          "k": "fn",
+                          "params": [
+                            {
+                              "decl": "t:apps/simplify-policy.ts#Policy",
+                              "k": "ref"
+                            }
+                          ],
+                          "result": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "throws": null
+                        }
+                      }
+                    ],
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.map",
+                    "receiver": {
+                      "k": "field",
+                      "name": "policies",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:policy",
+                        "span": {
+                          "column": 26,
+                          "end": 5380,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 122,
+                          "start": 5374
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 26,
+                        "end": 5389,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 122,
+                        "start": 5374
+                      },
+                      "type": {
+                        "elem": {
+                          "decl": "t:apps/simplify-policy.ts#Policy",
+                          "k": "ref"
+                        },
+                        "k": "array",
+                        "readonly": true
+                      }
+                    },
+                    "span": {
+                      "column": 26,
+                      "end": 5421,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 122,
+                      "start": 5374
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": false
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "simplified",
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                {
+                  "id": "l:flattened",
+                  "init": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:simplified",
+                        "span": {
+                          "column": 38,
+                          "end": 5470,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 123,
+                          "start": 5460
+                        },
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": false
+                        }
+                      },
+                      {
+                        "k": "field",
+                        "name": "fieldStrategy",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:policy",
+                          "span": {
+                            "column": 50,
+                            "end": 5478,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 123,
+                            "start": 5472
+                          },
+                          "type": {
+                            "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 50,
+                          "end": 5492,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 123,
+                          "start": 5472
+                        },
+                        "type": {
+                          "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/simplify-policy.ts#flattenAnyOf",
+                    "k": "call",
+                    "span": {
+                      "column": 25,
+                      "end": 5493,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 123,
+                      "start": 5447
+                    },
+                    "type": {
+                      "elem": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "flattened",
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "return",
+                  "value": {
+                    "else": {
+                      "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                      "fields": [
+                        {
+                          "name": "_tag",
+                          "value": {
+                            "k": "lit",
+                            "span": {
+                              "column": 19,
+                              "end": 5579,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 126,
+                              "start": 5572
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": "AnyOf"
+                            },
+                            "value": "AnyOf"
+                          }
+                        },
+                        {
+                          "name": "policies",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:flattened",
+                            "span": {
+                              "column": 38,
+                              "end": 5600,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 126,
+                              "start": 5591
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          }
+                        },
+                        {
+                          "name": "fieldStrategy",
+                          "value": {
+                            "k": "field",
+                            "name": "fieldStrategy",
+                            "obj": {
+                              "k": "var",
+                              "ref": "l:policy",
+                              "span": {
+                                "column": 64,
+                                "end": 5623,
+                                "file": "apps/simplify-policy.ts",
+                                "line": 126,
+                                "start": 5617
+                              },
+                              "type": {
+                                "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                                "k": "ref"
+                              }
+                            },
+                            "optionalChain": false,
+                            "span": {
+                              "column": 64,
+                              "end": 5637,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 126,
+                              "start": 5617
+                            },
+                            "type": {
+                              "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+                              "k": "ref"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 11,
+                        "end": 5639,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 126,
+                        "start": 5564
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#PolicyAnyOf",
+                        "k": "ref"
+                      }
+                    },
+                    "k": "cond",
+                    "span": {
+                      "column": 14,
+                      "end": 5639,
+                      "file": "apps/simplify-policy.ts",
+                      "line": 124,
+                      "start": 5508
+                    },
+                    "test": {
+                      "args": [
+                        {
+                          "k": "field",
+                          "name": "length",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:flattened",
+                            "span": {
+                              "column": 14,
+                              "end": 5517,
+                              "file": "apps/simplify-policy.ts",
+                              "line": 124,
+                              "start": 5508
+                            },
+                            "type": {
+                              "elem": {
+                                "decl": "t:apps/simplify-policy.ts#Policy",
+                                "k": "ref"
+                              },
+                              "k": "array",
+                              "readonly": true
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 14,
+                            "end": 5524,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 124,
+                            "start": 5508
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 35,
+                            "end": 5530,
+                            "file": "apps/simplify-policy.ts",
+                            "line": 124,
+                            "start": 5529
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": 1
+                          },
+                          "value": 1
+                        }
+                      ],
+                      "k": "num",
+                      "op": "eq",
+                      "span": {
+                        "column": 14,
+                        "end": 5530,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 124,
+                        "start": 5508
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "then": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:flattened",
+                        "span": {
+                          "column": 11,
+                          "end": 5550,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 125,
+                          "start": 5541
+                        },
+                        "type": {
+                          "elem": {
+                            "decl": "t:apps/simplify-policy.ts#Policy",
+                            "k": "ref"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      "index": {
+                        "k": "lit",
+                        "span": {
+                          "column": 21,
+                          "end": 5552,
+                          "file": "apps/simplify-policy.ts",
+                          "line": 125,
+                          "start": 5551
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": 0
+                        },
+                        "value": 0
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 11,
+                        "end": 5553,
+                        "file": "apps/simplify-policy.ts",
+                        "line": 125,
+                        "start": 5541
+                      },
+                      "type": {
+                        "decl": "t:apps/simplify-policy.ts#Policy",
+                        "k": "ref"
+                      }
+                    },
+                    "type": {
+                      "decl": "t:apps/simplify-policy.ts#Policy",
+                      "k": "ref"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "AnyOf"
+                ]
+              }
+            }
+          ],
+          "default": null,
+          "k": "switch",
+          "scrutinee": {
+            "k": "field",
+            "name": "_tag",
+            "obj": {
+              "k": "var",
+              "ref": "l:policy",
+              "span": {
+                "column": 11,
+                "end": 4385,
+                "file": "apps/simplify-policy.ts",
+                "line": 96,
+                "start": 4379
+              },
+              "type": {
+                "decl": "t:apps/simplify-policy.ts#Policy",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 11,
+              "end": 4390,
+              "file": "apps/simplify-policy.ts",
+              "line": 96,
+              "start": 4379
+            },
+            "type": {
+              "decl": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/simplify-policy.ts#simplify",
+      "name": "simplify",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:policy",
+          "name": "policy",
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/simplify-policy.ts#Policy",
+        "k": "ref"
+      },
+      "span": {
+        "column": 25,
+        "end": 5652,
+        "file": "apps/simplify-policy.ts",
+        "line": 95,
+        "start": 4339
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/simplify-policy.ts",
   "types": [
     {
@@ -32,6 +2715,261 @@
         "Deny"
       ],
       "name": "EnumAllowDeny"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyHasPermission",
+      "k": "record",
+      "name": "PolicyHasPermission"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyHasRole",
+      "k": "record",
+      "name": "PolicyHasRole"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policies",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/simplify-policy.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "fieldStrategy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyAllOf",
+      "k": "record",
+      "name": "PolicyAllOf"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policies",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/simplify-policy.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "fieldStrategy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyAnyOf",
+      "k": "record",
+      "name": "PolicyAnyOf"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "rules",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/simplify-policy.ts#PolicyRule",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "combining",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyRules",
+      "k": "record",
+      "name": "PolicyRules"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyNot",
+      "k": "record",
+      "name": "PolicyNot"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "obligation",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "policy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyObliged",
+      "k": "record",
+      "name": "PolicyObliged"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "policy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyLabeled",
+      "k": "record",
+      "name": "PolicyLabeled"
+    },
+    {
+      "id": "t:apps/simplify-policy.ts#Policy",
+      "k": "union",
+      "name": "Policy",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyHasPermission",
+          "tag": "HasPermission"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyHasRole",
+          "tag": "HasRole"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyAllOf",
+          "tag": "AllOf"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyAnyOf",
+          "tag": "AnyOf"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyRules",
+          "tag": "Rules"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyNot",
+          "tag": "Not"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyObliged",
+          "tag": "Obliged"
+        },
+        {
+          "record": "t:apps/simplify-policy.ts#PolicyLabeled",
+          "tag": "Labeled"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "condition",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#Policy",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "effect",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/simplify-policy.ts#EnumAllowDeny",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/simplify-policy.ts#PolicyRule",
+      "k": "record",
+      "name": "PolicyRule"
+    },
+    {
+      "id": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
+      "k": "enum",
+      "members": [
+        "AllOf",
+        "AnyOf",
+        "HasPermission",
+        "HasRole",
+        "Labeled",
+        "Not",
+        "Obliged",
+        "Rules"
+      ],
+      "name": "EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules"
     }
   ]
 }

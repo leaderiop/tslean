@@ -33,6 +33,16 @@ export interface SelfRef {
 
 export type SelfMap = Map<string, SelfRef>
 
+// T-P0-29: recursion THROUGH a Map value / a function type is refused
+// (TSL-E109); an alias that merely holds a recursive interface in a Map is not
+// part of a cycle and maps.
+export interface MapTree {
+  readonly kids: ReadonlyMap<string, MapTree>
+}
+export interface FnChain {
+  readonly next: (n: number) => FnChain
+}
+
 export interface BadKeyMap {
   m: Map<Point, number>
 }

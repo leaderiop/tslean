@@ -2,6 +2,14 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
+      "leanLine": 86,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllowDeny",
       "leanLine": 15,
       "spanSource": null,
@@ -23,29 +31,68 @@
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion"
-    }
-  ],
-  "module": "apps/simplify-policy.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2786,
-        "file": "apps/simplify-policy.ts",
-        "line": 38,
-        "start": 2047
-      },
-      "tsirId": "t:apps/simplify-policy.ts#Policy"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf",
+      "leanLine": 21,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyAllOf"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf",
+      "leanLine": 24,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyAnyOf"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasPermission",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyHasPermission"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasRole",
+      "leanLine": 19,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyHasRole"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled",
+      "leanLine": 35,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyLabeled"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot",
+      "leanLine": 30,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyNot"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged",
+      "leanLine": 32,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyObliged"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule",
+      "leanLine": 48,
+      "spanSource": "statement",
       "ts": {
         "column": 1,
         "end": 2045,
@@ -56,75 +103,99 @@
       "tsirId": "t:apps/simplify-policy.ts#PolicyRule"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules",
+      "leanLine": 27,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/simplify-policy.ts#PolicyRules"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy",
+      "leanLine": 39,
+      "spanSource": "statement",
       "ts": {
         "column": 1,
-        "end": 3654,
+        "end": 2786,
+        "file": "apps/simplify-policy.ts",
+        "line": 38,
+        "start": 2047
+      },
+      "tsirId": "t:apps/simplify-policy.ts#Policy"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf",
+      "leanLine": 101,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 22,
+        "end": 3653,
         "file": "apps/simplify-policy.ts",
         "line": 72,
-        "start": 3466
+        "start": 3487
       },
       "tsirId": "v:apps/simplify-policy.ts#flattenAllOf"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf",
+      "leanLine": 117,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 4090,
+        "column": 22,
+        "end": 4089,
         "file": "apps/simplify-policy.ts",
         "line": 85,
-        "start": 3902
+        "start": 3923
       },
       "tsirId": "v:apps/simplify-policy.ts#flattenAnyOf"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAllOf",
+      "leanLine": 91,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 3464,
+        "column": 25,
+        "end": 3463,
         "file": "apps/simplify-policy.ts",
         "line": 64,
-        "start": 3220
+        "start": 3244
       },
       "tsirId": "v:apps/simplify-policy.ts#flattenOneAllOf"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAnyOf",
+      "leanLine": 107,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 3900,
+        "column": 25,
+        "end": 3899,
         "file": "apps/simplify-policy.ts",
         "line": 77,
-        "start": 3656
+        "start": 3680
       },
       "tsirId": "v:apps/simplify-policy.ts#flattenOneAnyOf"
     },
     {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify",
+      "leanLine": 123,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 5653,
+        "column": 25,
+        "end": 5652,
         "file": "apps/simplify-policy.ts",
         "line": 95,
-        "start": 4315
+        "start": 4339
       },
       "tsirId": "v:apps/simplify-policy.ts#simplify"
     }
   ],
+  "module": "apps/simplify-policy.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

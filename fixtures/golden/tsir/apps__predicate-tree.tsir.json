@@ -1,8 +1,3763 @@
 {
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a:trust-24",
+      "k": "numberInput",
+      "note": "evalTree: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 25,
+        "end": 2739,
+        "file": "apps/predicate-tree.ts",
+        "line": 30,
+        "start": 1812
+      }
+    },
+    {
+      "id": "a:trust-25",
+      "k": "numberInput",
+      "note": "evalTreeDirect: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 31,
+        "end": 3858,
+        "file": "apps/predicate-tree.ts",
+        "line": 72,
+        "start": 3066
+      }
+    }
+  ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1865,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 31,
+                  "start": 1861
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1869,
+                "file": "apps/predicate-tree.ts",
+                "line": 31,
+                "start": 1861
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1880,
+                "file": "apps/predicate-tree.ts",
+                "line": 31,
+                "start": 1874
+              },
+              "type": {
+                "k": "lit",
+                "value": "true"
+              },
+              "value": "true"
+            },
+            "span": {
+              "column": 7,
+              "end": 1880,
+              "file": "apps/predicate-tree.ts",
+              "line": 31,
+              "start": 1861
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1899,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 32,
+                  "start": 1895
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1914,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 34,
+                  "start": 1910
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1918,
+                "file": "apps/predicate-tree.ts",
+                "line": 34,
+                "start": 1910
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1930,
+                "file": "apps/predicate-tree.ts",
+                "line": 34,
+                "start": 1923
+              },
+              "type": {
+                "k": "lit",
+                "value": "false"
+              },
+              "value": "false"
+            },
+            "span": {
+              "column": 7,
+              "end": 1930,
+              "file": "apps/predicate-tree.ts",
+              "line": 34,
+              "start": 1910
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1950,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 35,
+                  "start": 1945
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1965,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 37,
+                  "start": 1961
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1969,
+                "file": "apps/predicate-tree.ts",
+                "line": 37,
+                "start": 1961
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1983,
+                "file": "apps/predicate-tree.ts",
+                "line": 37,
+                "start": 1974
+              },
+              "type": {
+                "k": "lit",
+                "value": "compare"
+              },
+              "value": "compare"
+            },
+            "span": {
+              "column": 7,
+              "end": 1983,
+              "file": "apps/predicate-tree.ts",
+              "line": 37,
+              "start": 1961
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 1999,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 38,
+                      "start": 1995
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 2002,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 38,
+                    "start": 1995
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 2011,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 38,
+                    "start": 2007
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Eq"
+                  },
+                  "value": "Eq"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2011,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 38,
+                  "start": 1995
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 14,
+                            "end": 2032,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 39,
+                            "start": 2028
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 14,
+                          "end": 2038,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 39,
+                          "start": 2028
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 29,
+                          "end": 2048,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 39,
+                          "start": 2043
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "eq",
+                    "span": {
+                      "column": 14,
+                      "end": 2048,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 39,
+                      "start": 2028
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 2067,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 41,
+                      "start": 2063
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 2070,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 41,
+                    "start": 2063
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 2080,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 41,
+                    "start": 2075
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Neq"
+                  },
+                  "value": "Neq"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2080,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 41,
+                  "start": 2063
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 14,
+                            "end": 2101,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 42,
+                            "start": 2097
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 14,
+                          "end": 2107,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 42,
+                          "start": 2097
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 29,
+                          "end": 2117,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 42,
+                          "start": 2112
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "ne",
+                    "span": {
+                      "column": 14,
+                      "end": 2117,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 42,
+                      "start": 2097
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 2136,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 44,
+                      "start": 2132
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 2139,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 44,
+                    "start": 2132
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 2149,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 44,
+                    "start": 2144
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Gte"
+                  },
+                  "value": "Gte"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2149,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 44,
+                  "start": 2132
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 14,
+                          "end": 2171,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 45,
+                          "start": 2166
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 23,
+                            "end": 2179,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 45,
+                            "start": 2175
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 23,
+                          "end": 2185,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 45,
+                          "start": 2175
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "ge",
+                    "span": {
+                      "column": 14,
+                      "end": 2185,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 45,
+                      "start": 2166
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 12,
+                      "end": 2208,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 47,
+                      "start": 2203
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:self",
+                      "span": {
+                        "column": 20,
+                        "end": 2215,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 47,
+                        "start": 2211
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 20,
+                      "end": 2221,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 47,
+                      "start": 2211
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "lt",
+                "span": {
+                  "column": 12,
+                  "end": 2221,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 47,
+                  "start": 2203
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 2236,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 49,
+                  "start": 2232
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2240,
+                "file": "apps/predicate-tree.ts",
+                "line": 49,
+                "start": 2232
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 2250,
+                "file": "apps/predicate-tree.ts",
+                "line": 49,
+                "start": 2245
+              },
+              "type": {
+                "k": "lit",
+                "value": "and"
+              },
+              "value": "and"
+            },
+            "span": {
+              "column": 7,
+              "end": 2250,
+              "file": "apps/predicate-tree.ts",
+              "line": 49,
+              "start": 2232
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:results",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 55,
+                            "end": 2309,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 50,
+                            "start": 2308
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 58,
+                            "end": 2316,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 50,
+                            "start": 2311
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTree",
+                      "k": "call",
+                      "span": {
+                        "column": 46,
+                        "end": 2317,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 50,
+                        "start": 2299
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 39,
+                      "end": 2317,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 50,
+                      "start": 2292
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.map",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 21,
+                      "end": 2278,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 50,
+                      "start": 2274
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 21,
+                    "end": 2287,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 50,
+                    "start": 2274
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 2318,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 50,
+                  "start": 2274
+                },
+                "type": {
+                  "elem": {
+                    "k": "bool"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "results",
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 33,
+                          "end": 2352,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 51,
+                          "start": 2351
+                        },
+                        "type": {
+                          "k": "bool"
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 39,
+                          "end": 2361,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 51,
+                          "start": 2357
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": true
+                        },
+                        "value": true
+                      },
+                      "span": {
+                        "column": 33,
+                        "end": 2361,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 51,
+                        "start": 2351
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:r",
+                        "name": "r",
+                        "type": {
+                          "k": "bool"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 26,
+                      "end": 2361,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 51,
+                      "start": 2344
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "bool"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.every",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:results",
+                  "span": {
+                    "column": 12,
+                    "end": 2337,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 51,
+                    "start": 2330
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "bool"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 2362,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 51,
+                  "start": 2330
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 2377,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 53,
+                  "start": 2373
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2381,
+                "file": "apps/predicate-tree.ts",
+                "line": 53,
+                "start": 2373
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 2390,
+                "file": "apps/predicate-tree.ts",
+                "line": 53,
+                "start": 2386
+              },
+              "type": {
+                "k": "lit",
+                "value": "or"
+              },
+              "value": "or"
+            },
+            "span": {
+              "column": 7,
+              "end": 2390,
+              "file": "apps/predicate-tree.ts",
+              "line": 53,
+              "start": 2373
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:results",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 55,
+                            "end": 2449,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 54,
+                            "start": 2448
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 58,
+                            "end": 2456,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 54,
+                            "start": 2451
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTree",
+                      "k": "call",
+                      "span": {
+                        "column": 46,
+                        "end": 2457,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 54,
+                        "start": 2439
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 39,
+                      "end": 2457,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 54,
+                      "start": 2432
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.map",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 21,
+                      "end": 2418,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 54,
+                      "start": 2414
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 21,
+                    "end": 2427,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 54,
+                    "start": 2414
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 2458,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 54,
+                  "start": 2414
+                },
+                "type": {
+                  "elem": {
+                    "k": "bool"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "results",
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 32,
+                          "end": 2491,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 55,
+                          "start": 2490
+                        },
+                        "type": {
+                          "k": "bool"
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 38,
+                          "end": 2500,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 55,
+                          "start": 2496
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": true
+                        },
+                        "value": true
+                      },
+                      "span": {
+                        "column": 32,
+                        "end": 2500,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 55,
+                        "start": 2490
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:r",
+                        "name": "r",
+                        "type": {
+                          "k": "bool"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 25,
+                      "end": 2500,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 55,
+                      "start": 2483
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "bool"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.some",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:results",
+                  "span": {
+                    "column": 12,
+                    "end": 2477,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 55,
+                    "start": 2470
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "bool"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 2501,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 55,
+                  "start": 2470
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 2516,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 57,
+                  "start": 2512
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 2520,
+                "file": "apps/predicate-tree.ts",
+                "line": 57,
+                "start": 2512
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 2533,
+                "file": "apps/predicate-tree.ts",
+                "line": 57,
+                "start": 2525
+              },
+              "type": {
+                "k": "lit",
+                "value": "negate"
+              },
+              "value": "negate"
+            },
+            "span": {
+              "column": 7,
+              "end": 2533,
+              "file": "apps/predicate-tree.ts",
+              "line": 57,
+              "start": 2512
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:results",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 55,
+                            "end": 2592,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 58,
+                            "start": 2591
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 58,
+                            "end": 2599,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 58,
+                            "start": 2594
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTree",
+                      "k": "call",
+                      "span": {
+                        "column": 46,
+                        "end": 2600,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 58,
+                        "start": 2582
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 39,
+                      "end": 2600,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 58,
+                      "start": 2575
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.map",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 21,
+                      "end": 2561,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 58,
+                      "start": 2557
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 21,
+                    "end": 2570,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 58,
+                    "start": 2557
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 21,
+                  "end": 2601,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 58,
+                  "start": 2557
+                },
+                "type": {
+                  "elem": {
+                    "k": "bool"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "results",
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            {
+              "id": "l:inner",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "k": "eq",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:r",
+                        "span": {
+                          "column": 39,
+                          "end": 2641,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 59,
+                          "start": 2640
+                        },
+                        "type": {
+                          "k": "bool"
+                        }
+                      },
+                      "negate": false,
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 45,
+                          "end": 2650,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 59,
+                          "start": 2646
+                        },
+                        "type": {
+                          "k": "lit",
+                          "value": true
+                        },
+                        "value": true
+                      },
+                      "span": {
+                        "column": 39,
+                        "end": 2650,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 59,
+                        "start": 2640
+                      },
+                      "strict": true,
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:r",
+                        "name": "r",
+                        "type": {
+                          "k": "bool"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 32,
+                      "end": 2650,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 59,
+                      "start": 2633
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "bool"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.some",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:results",
+                  "span": {
+                    "column": 19,
+                    "end": 2627,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 59,
+                    "start": 2620
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "bool"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 19,
+                  "end": 2651,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 59,
+                  "start": 2620
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "inner",
+              "type": {
+                "k": "bool"
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:inner",
+                  "span": {
+                    "column": 9,
+                    "end": 2665,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 60,
+                    "start": 2660
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 19,
+                    "end": 2674,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 60,
+                    "start": 2670
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": true
+                  },
+                  "value": true
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2674,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 60,
+                  "start": 2660
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 2696,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 61,
+                      "start": 2691
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2718,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 63,
+                  "start": 2714
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2737,
+              "file": "apps/predicate-tree.ts",
+              "line": 65,
+              "start": 2732
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-tree.ts#evalTree",
+      "name": "evalTree",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/predicate-tree.ts#PNode",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 25,
+        "end": 2739,
+        "file": "apps/predicate-tree.ts",
+        "line": 30,
+        "start": 1812
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3119,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 73,
+                  "start": 3115
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3123,
+                "file": "apps/predicate-tree.ts",
+                "line": 73,
+                "start": 3115
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3134,
+                "file": "apps/predicate-tree.ts",
+                "line": 73,
+                "start": 3128
+              },
+              "type": {
+                "k": "lit",
+                "value": "true"
+              },
+              "value": "true"
+            },
+            "span": {
+              "column": 7,
+              "end": 3134,
+              "file": "apps/predicate-tree.ts",
+              "line": 73,
+              "start": 3115
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3153,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 74,
+                  "start": 3149
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3168,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 76,
+                  "start": 3164
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3172,
+                "file": "apps/predicate-tree.ts",
+                "line": 76,
+                "start": 3164
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3184,
+                "file": "apps/predicate-tree.ts",
+                "line": 76,
+                "start": 3177
+              },
+              "type": {
+                "k": "lit",
+                "value": "false"
+              },
+              "value": "false"
+            },
+            "span": {
+              "column": 7,
+              "end": 3184,
+              "file": "apps/predicate-tree.ts",
+              "line": 76,
+              "start": 3164
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3204,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 77,
+                  "start": 3199
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3219,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 79,
+                  "start": 3215
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3223,
+                "file": "apps/predicate-tree.ts",
+                "line": 79,
+                "start": 3215
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3237,
+                "file": "apps/predicate-tree.ts",
+                "line": 79,
+                "start": 3228
+              },
+              "type": {
+                "k": "lit",
+                "value": "compare"
+              },
+              "value": "compare"
+            },
+            "span": {
+              "column": 7,
+              "end": 3237,
+              "file": "apps/predicate-tree.ts",
+              "line": 79,
+              "start": 3215
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 3253,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 80,
+                      "start": 3249
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 3256,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 80,
+                    "start": 3249
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 3265,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 80,
+                    "start": 3261
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Eq"
+                  },
+                  "value": "Eq"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3265,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 80,
+                  "start": 3249
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 14,
+                            "end": 3286,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 81,
+                            "start": 3282
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 14,
+                          "end": 3292,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 81,
+                          "start": 3282
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 29,
+                          "end": 3302,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 81,
+                          "start": 3297
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "eq",
+                    "span": {
+                      "column": 14,
+                      "end": 3302,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 81,
+                      "start": 3282
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 3321,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 83,
+                      "start": 3317
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 3324,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 83,
+                    "start": 3317
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 3334,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 83,
+                    "start": 3329
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Neq"
+                  },
+                  "value": "Neq"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3334,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 83,
+                  "start": 3317
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 14,
+                            "end": 3355,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 84,
+                            "start": 3351
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 14,
+                          "end": 3361,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 84,
+                          "start": 3351
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 29,
+                          "end": 3371,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 84,
+                          "start": 3366
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "ne",
+                    "span": {
+                      "column": 14,
+                      "end": 3371,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 84,
+                      "start": 3351
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "field",
+                  "name": "op",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 9,
+                      "end": 3390,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 86,
+                      "start": 3386
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 9,
+                    "end": 3393,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 86,
+                    "start": 3386
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 21,
+                    "end": 3403,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 86,
+                    "start": 3398
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Gte"
+                  },
+                  "value": "Gte"
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3403,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 86,
+                  "start": 3386
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:field",
+                        "span": {
+                          "column": 14,
+                          "end": 3425,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 87,
+                          "start": 3420
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "field",
+                        "name": "bound",
+                        "obj": {
+                          "k": "var",
+                          "ref": "l:self",
+                          "span": {
+                            "column": 23,
+                            "end": 3433,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 87,
+                            "start": 3429
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        "optionalChain": false,
+                        "span": {
+                          "column": 23,
+                          "end": 3439,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 87,
+                          "start": 3429
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "k": "num",
+                    "op": "ge",
+                    "span": {
+                      "column": 14,
+                      "end": 3439,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 87,
+                      "start": 3420
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:field",
+                    "span": {
+                      "column": 12,
+                      "end": 3462,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 89,
+                      "start": 3457
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "field",
+                    "name": "bound",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:self",
+                      "span": {
+                        "column": 20,
+                        "end": 3469,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 89,
+                        "start": 3465
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 20,
+                      "end": 3475,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 89,
+                      "start": 3465
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "lt",
+                "span": {
+                  "column": 12,
+                  "end": 3475,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 89,
+                  "start": 3457
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3490,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 91,
+                  "start": 3486
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3494,
+                "file": "apps/predicate-tree.ts",
+                "line": 91,
+                "start": 3486
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3504,
+                "file": "apps/predicate-tree.ts",
+                "line": 91,
+                "start": 3499
+              },
+              "type": {
+                "k": "lit",
+                "value": "and"
+              },
+              "value": "and"
+            },
+            "span": {
+              "column": 7,
+              "end": 3504,
+              "file": "apps/predicate-tree.ts",
+              "line": 91,
+              "start": 3486
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 54,
+                            "end": 3562,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 92,
+                            "start": 3561
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 57,
+                            "end": 3569,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 92,
+                            "start": 3564
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTreeDirect",
+                      "k": "call",
+                      "span": {
+                        "column": 39,
+                        "end": 3570,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 92,
+                        "start": 3546
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 32,
+                      "end": 3570,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 92,
+                      "start": 3539
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.every",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 12,
+                      "end": 3523,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 92,
+                      "start": 3519
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 3532,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 92,
+                    "start": 3519
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 3571,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 92,
+                  "start": 3519
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3586,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 94,
+                  "start": 3582
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3590,
+                "file": "apps/predicate-tree.ts",
+                "line": 94,
+                "start": 3582
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3599,
+                "file": "apps/predicate-tree.ts",
+                "line": 94,
+                "start": 3595
+              },
+              "type": {
+                "k": "lit",
+                "value": "or"
+              },
+              "value": "or"
+            },
+            "span": {
+              "column": 7,
+              "end": 3599,
+              "file": "apps/predicate-tree.ts",
+              "line": 94,
+              "start": 3582
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 53,
+                            "end": 3656,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 95,
+                            "start": 3655
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 56,
+                            "end": 3663,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 95,
+                            "start": 3658
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTreeDirect",
+                      "k": "call",
+                      "span": {
+                        "column": 38,
+                        "end": 3664,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 95,
+                        "start": 3640
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 31,
+                      "end": 3664,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 95,
+                      "start": 3633
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.some",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 12,
+                      "end": 3618,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 95,
+                      "start": 3614
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 3627,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 95,
+                    "start": 3614
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 3665,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 95,
+                  "start": 3614
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 3680,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 97,
+                  "start": 3676
+                },
+                "type": {
+                  "decl": "t:apps/predicate-tree.ts#PNode",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 3684,
+                "file": "apps/predicate-tree.ts",
+                "line": 97,
+                "start": 3676
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 3697,
+                "file": "apps/predicate-tree.ts",
+                "line": 97,
+                "start": 3689
+              },
+              "type": {
+                "k": "lit",
+                "value": "negate"
+              },
+              "value": "negate"
+            },
+            "span": {
+              "column": 7,
+              "end": 3697,
+              "file": "apps/predicate-tree.ts",
+              "line": 97,
+              "start": 3676
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "id": "l:inner",
+              "init": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 60,
+                            "end": 3761,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 98,
+                            "start": 3760
+                          },
+                          "type": {
+                            "decl": "t:apps/predicate-tree.ts#PNode",
+                            "k": "ref"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:field",
+                          "span": {
+                            "column": 63,
+                            "end": 3768,
+                            "file": "apps/predicate-tree.ts",
+                            "line": 98,
+                            "start": 3763
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/predicate-tree.ts#evalTreeDirect",
+                      "k": "call",
+                      "span": {
+                        "column": 45,
+                        "end": 3769,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 98,
+                        "start": 3745
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:field"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 38,
+                      "end": 3769,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 98,
+                      "start": 3738
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.some",
+                "receiver": {
+                  "k": "field",
+                  "name": "children",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:self",
+                    "span": {
+                      "column": 19,
+                      "end": 3723,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 98,
+                      "start": 3719
+                    },
+                    "type": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 19,
+                    "end": 3732,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 98,
+                    "start": 3719
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/predicate-tree.ts#PNode",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 19,
+                  "end": 3770,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 98,
+                  "start": 3719
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "let",
+              "mutable": false,
+              "name": "inner",
+              "type": {
+                "k": "bool"
+              }
+            },
+            {
+              "cond": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:inner",
+                  "span": {
+                    "column": 9,
+                    "end": 3784,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 99,
+                    "start": 3779
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "negate": false,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 19,
+                    "end": 3793,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 99,
+                    "start": 3789
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": true
+                  },
+                  "value": true
+                },
+                "span": {
+                  "column": 9,
+                  "end": 3793,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 99,
+                  "start": 3779
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 3815,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 100,
+                      "start": 3810
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 3837,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 102,
+                  "start": 3833
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 3856,
+              "file": "apps/predicate-tree.ts",
+              "line": 104,
+              "start": 3851
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-tree.ts#evalTreeDirect",
+      "name": "evalTreeDirect",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/predicate-tree.ts#PNode",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:field",
+          "name": "field",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 31,
+        "end": 3858,
+        "file": "apps/predicate-tree.ts",
+        "line": 72,
+        "start": 3066
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:own",
+          "init": {
+            "else": {
+              "items": [
+                {
+                  "k": "item",
+                  "value": {
+                    "k": "field",
+                    "name": "tag",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:self",
+                      "span": {
+                        "column": 53,
+                        "end": 4168,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 111,
+                        "start": 4164
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 53,
+                      "end": 4172,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 111,
+                      "start": 4164
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                }
+              ],
+              "k": "array",
+              "span": {
+                "column": 52,
+                "end": 4173,
+                "file": "apps/predicate-tree.ts",
+                "line": 111,
+                "start": 4163
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 15,
+              "end": 4173,
+              "file": "apps/predicate-tree.ts",
+              "line": 111,
+              "start": 4126
+            },
+            "test": {
+              "k": "eq",
+              "l": {
+                "k": "field",
+                "name": "tag",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 15,
+                    "end": 4130,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 111,
+                    "start": 4126
+                  },
+                  "type": {
+                    "decl": "t:apps/predicate-tree.ts#PNode",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 15,
+                  "end": 4134,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 111,
+                  "start": 4126
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 28,
+                  "end": 4148,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 111,
+                  "start": 4139
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "compare"
+                },
+                "value": "compare"
+              },
+              "span": {
+                "column": 15,
+                "end": 4148,
+                "file": "apps/predicate-tree.ts",
+                "line": 111,
+                "start": 4126
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "items": [
+                {
+                  "k": "item",
+                  "value": {
+                    "k": "field",
+                    "name": "op",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:self",
+                      "span": {
+                        "column": 41,
+                        "end": 4156,
+                        "file": "apps/predicate-tree.ts",
+                        "line": 111,
+                        "start": 4152
+                      },
+                      "type": {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 41,
+                      "end": 4159,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 111,
+                      "start": 4152
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                }
+              ],
+              "k": "array",
+              "span": {
+                "column": 40,
+                "end": 4160,
+                "file": "apps/predicate-tree.ts",
+                "line": 111,
+                "start": 4151
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "own",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "id": "l:fromChildren",
+          "init": {
+            "args": [],
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.flat",
+            "receiver": {
+              "args": [
+                {
+                  "body": {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:c",
+                        "span": {
+                          "column": 61,
+                          "end": 4235,
+                          "file": "apps/predicate-tree.ts",
+                          "line": 112,
+                          "start": 4234
+                        },
+                        "type": {
+                          "decl": "t:apps/predicate-tree.ts#PNode",
+                          "k": "ref"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/predicate-tree.ts#explainTree",
+                    "k": "call",
+                    "span": {
+                      "column": 49,
+                      "end": 4236,
+                      "file": "apps/predicate-tree.ts",
+                      "line": 112,
+                      "start": 4222
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    }
+                  },
+                  "captures": [],
+                  "k": "lambda",
+                  "params": [
+                    {
+                      "id": "l:c",
+                      "name": "c",
+                      "type": {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "span": {
+                    "column": 42,
+                    "end": 4236,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 112,
+                    "start": 4215
+                  },
+                  "type": {
+                    "k": "fn",
+                    "params": [
+                      {
+                        "decl": "t:apps/predicate-tree.ts#PNode",
+                        "k": "ref"
+                      }
+                    ],
+                    "result": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "array",
+                      "readonly": true
+                    },
+                    "throws": null
+                  }
+                }
+              ],
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
+              "receiver": {
+                "k": "field",
+                "name": "children",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:self",
+                  "span": {
+                    "column": 24,
+                    "end": 4201,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 112,
+                    "start": 4197
+                  },
+                  "type": {
+                    "decl": "t:apps/predicate-tree.ts#PNode",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 24,
+                  "end": 4210,
+                  "file": "apps/predicate-tree.ts",
+                  "line": 112,
+                  "start": 4197
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/predicate-tree.ts#PNode",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              },
+              "span": {
+                "column": 24,
+                "end": 4237,
+                "file": "apps/predicate-tree.ts",
+                "line": 112,
+                "start": 4197
+              },
+              "type": {
+                "elem": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                "k": "array",
+                "readonly": false
+              }
+            },
+            "span": {
+              "column": 24,
+              "end": 4244,
+              "file": "apps/predicate-tree.ts",
+              "line": 112,
+              "start": 4197
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "fromChildren",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "items": [
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:own",
+                  "span": {
+                    "column": 14,
+                    "end": 4261,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 113,
+                    "start": 4258
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              },
+              {
+                "k": "spread",
+                "value": {
+                  "k": "var",
+                  "ref": "l:fromChildren",
+                  "span": {
+                    "column": 22,
+                    "end": 4278,
+                    "file": "apps/predicate-tree.ts",
+                    "line": 113,
+                    "start": 4266
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 10,
+              "end": 4279,
+              "file": "apps/predicate-tree.ts",
+              "line": 113,
+              "start": 4254
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "array",
+              "readonly": false
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/predicate-tree.ts#explainTree",
+      "name": "explainTree",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/predicate-tree.ts#PNode",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "elem": {
+          "k": "str"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "span": {
+        "column": 28,
+        "end": 4281,
+        "file": "apps/predicate-tree.ts",
+        "line": 110,
+        "start": 4070
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/predicate-tree.ts",
   "types": [
     {

@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Permission",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant",
-      "leanLine": 19,
+      "leanLine": 17,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -30,16 +30,8 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_RecordActionResource",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/permission-provenance.ts#RecordActionResource"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Role",
-      "leanLine": 14,
+      "leanLine": 12,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -53,7 +45,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState",
-      "leanLine": 20,
+      "leanLine": 18,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -69,7 +61,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E118"
+        "TSL-E217"
       ],
       "reporter": "front",
       "ts": {
@@ -83,7 +75,7 @@
     },
     {
       "codes": [
-        "TSL-E118"
+        "TSL-E214"
       ],
       "reporter": "front",
       "ts": {

@@ -2,7 +2,796 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 7,
+                "end": 1534,
+                "file": "apps/matcher-eval.ts",
+                "line": 29,
+                "start": 1530
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "decl": "t:apps/matcher-eval.ts#MExpr",
+                  "k": "ref"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 16,
+                "end": 1548,
+                "file": "apps/matcher-eval.ts",
+                "line": 29,
+                "start": 1539
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1548,
+              "file": "apps/matcher-eval.ts",
+              "line": 29,
+              "start": 1530
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1568,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 30,
+                  "start": 1563
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1583,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 32,
+                  "start": 1579
+                },
+                "type": {
+                  "decl": "t:apps/matcher-eval.ts#MExpr",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1587,
+                "file": "apps/matcher-eval.ts",
+                "line": 32,
+                "start": 1579
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1597,
+                "file": "apps/matcher-eval.ts",
+                "line": 32,
+                "start": 1592
+              },
+              "type": {
+                "k": "lit",
+                "value": "gte"
+              },
+              "value": "gte"
+            },
+            "span": {
+              "column": 7,
+              "end": 1597,
+              "file": "apps/matcher-eval.ts",
+              "line": 32,
+              "start": 1579
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:v",
+                          "span": {
+                            "column": 32,
+                            "end": 1633,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 33,
+                            "start": 1632
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "k": "field",
+                          "name": "bound",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:self",
+                            "span": {
+                              "column": 37,
+                              "end": 1641,
+                              "file": "apps/matcher-eval.ts",
+                              "line": 33,
+                              "start": 1637
+                            },
+                            "type": {
+                              "decl": "t:apps/matcher-eval.ts#MExpr",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 37,
+                            "end": 1647,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 33,
+                            "start": 1637
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "k": "num",
+                      "op": "ge",
+                      "span": {
+                        "column": 32,
+                        "end": 1647,
+                        "file": "apps/matcher-eval.ts",
+                        "line": 33,
+                        "start": 1632
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:self"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:v",
+                        "name": "v",
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 25,
+                      "end": 1647,
+                      "file": "apps/matcher-eval.ts",
+                      "line": 33,
+                      "start": 1625
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "num"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.every",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:values",
+                  "span": {
+                    "column": 12,
+                    "end": 1618,
+                    "file": "apps/matcher-eval.ts",
+                    "line": 33,
+                    "start": 1612
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "num"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1648,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 33,
+                  "start": 1612
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1663,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 35,
+                  "start": 1659
+                },
+                "type": {
+                  "decl": "t:apps/matcher-eval.ts#MExpr",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1667,
+                "file": "apps/matcher-eval.ts",
+                "line": 35,
+                "start": 1659
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1678,
+                "file": "apps/matcher-eval.ts",
+                "line": 35,
+                "start": 1672
+              },
+              "type": {
+                "k": "lit",
+                "value": "some"
+              },
+              "value": "some"
+            },
+            "span": {
+              "column": 7,
+              "end": 1678,
+              "file": "apps/matcher-eval.ts",
+              "line": 35,
+              "start": 1659
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "field",
+                          "name": "inner",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:self",
+                            "span": {
+                              "column": 45,
+                              "end": 1730,
+                              "file": "apps/matcher-eval.ts",
+                              "line": 36,
+                              "start": 1726
+                            },
+                            "type": {
+                              "decl": "t:apps/matcher-eval.ts#MExpr",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 45,
+                            "end": 1736,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 36,
+                            "start": 1726
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "decl": "t:apps/matcher-eval.ts#MExpr",
+                              "k": "ref"
+                            }
+                          }
+                        },
+                        {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:v",
+                                "span": {
+                                  "column": 58,
+                                  "end": 1740,
+                                  "file": "apps/matcher-eval.ts",
+                                  "line": 36,
+                                  "start": 1739
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 57,
+                            "end": 1741,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 36,
+                            "start": 1738
+                          },
+                          "type": {
+                            "elem": {
+                              "k": "num"
+                            },
+                            "k": "array",
+                            "readonly": false
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/matcher-eval.ts#evaluateMExpr",
+                      "k": "call",
+                      "span": {
+                        "column": 31,
+                        "end": 1742,
+                        "file": "apps/matcher-eval.ts",
+                        "line": 36,
+                        "start": 1712
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:self"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:v",
+                        "name": "v",
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 24,
+                      "end": 1742,
+                      "file": "apps/matcher-eval.ts",
+                      "line": 36,
+                      "start": 1705
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "num"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.some",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:values",
+                  "span": {
+                    "column": 12,
+                    "end": 1699,
+                    "file": "apps/matcher-eval.ts",
+                    "line": 36,
+                    "start": 1693
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "num"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1743,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 36,
+                  "start": 1693
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "field",
+              "name": "tag",
+              "obj": {
+                "k": "var",
+                "ref": "l:self",
+                "span": {
+                  "column": 7,
+                  "end": 1758,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 38,
+                  "start": 1754
+                },
+                "type": {
+                  "decl": "t:apps/matcher-eval.ts#MExpr",
+                  "k": "ref"
+                }
+              },
+              "optionalChain": false,
+              "span": {
+                "column": 7,
+                "end": 1762,
+                "file": "apps/matcher-eval.ts",
+                "line": 38,
+                "start": 1754
+              },
+              "type": {
+                "k": "str"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 20,
+                "end": 1774,
+                "file": "apps/matcher-eval.ts",
+                "line": 38,
+                "start": 1767
+              },
+              "type": {
+                "k": "lit",
+                "value": "every"
+              },
+              "value": "every"
+            },
+            "span": {
+              "column": 7,
+              "end": 1774,
+              "file": "apps/matcher-eval.ts",
+              "line": 38,
+              "start": 1754
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "field",
+                          "name": "inner",
+                          "obj": {
+                            "k": "var",
+                            "ref": "l:self",
+                            "span": {
+                              "column": 46,
+                              "end": 1827,
+                              "file": "apps/matcher-eval.ts",
+                              "line": 39,
+                              "start": 1823
+                            },
+                            "type": {
+                              "decl": "t:apps/matcher-eval.ts#MExpr",
+                              "k": "ref"
+                            }
+                          },
+                          "optionalChain": false,
+                          "span": {
+                            "column": 46,
+                            "end": 1833,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 39,
+                            "start": 1823
+                          },
+                          "type": {
+                            "k": "option",
+                            "none": "undef",
+                            "some": {
+                              "decl": "t:apps/matcher-eval.ts#MExpr",
+                              "k": "ref"
+                            }
+                          }
+                        },
+                        {
+                          "items": [
+                            {
+                              "k": "item",
+                              "value": {
+                                "k": "var",
+                                "ref": "l:v",
+                                "span": {
+                                  "column": 59,
+                                  "end": 1837,
+                                  "file": "apps/matcher-eval.ts",
+                                  "line": 39,
+                                  "start": 1836
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              }
+                            }
+                          ],
+                          "k": "array",
+                          "span": {
+                            "column": 58,
+                            "end": 1838,
+                            "file": "apps/matcher-eval.ts",
+                            "line": 39,
+                            "start": 1835
+                          },
+                          "type": {
+                            "elem": {
+                              "k": "num"
+                            },
+                            "k": "array",
+                            "readonly": false
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/matcher-eval.ts#evaluateMExpr",
+                      "k": "call",
+                      "span": {
+                        "column": 32,
+                        "end": 1839,
+                        "file": "apps/matcher-eval.ts",
+                        "line": 39,
+                        "start": 1809
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:self"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:v",
+                        "name": "v",
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 25,
+                      "end": 1839,
+                      "file": "apps/matcher-eval.ts",
+                      "line": 39,
+                      "start": 1802
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "num"
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "k": "libCall",
+                "model": "lib:es/ReadonlyArray#prototype.every",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:values",
+                  "span": {
+                    "column": 12,
+                    "end": 1795,
+                    "file": "apps/matcher-eval.ts",
+                    "line": 39,
+                    "start": 1789
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "num"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 1840,
+                  "file": "apps/matcher-eval.ts",
+                  "line": 39,
+                  "start": 1789
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 1859,
+              "file": "apps/matcher-eval.ts",
+              "line": 41,
+              "start": 1854
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/matcher-eval.ts#evaluateMExpr",
+      "name": "evaluateMExpr",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/matcher-eval.ts#MExpr",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "id": "l:values",
+          "name": "values",
+          "type": {
+            "elem": {
+              "k": "num"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 30,
+        "end": 1861,
+        "file": "apps/matcher-eval.ts",
+        "line": 28,
+        "start": 1453
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/matcher-eval.ts",
   "types": [
     {

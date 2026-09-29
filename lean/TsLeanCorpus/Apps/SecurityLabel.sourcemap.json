@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.Enum_EnumDominatedByDominatesEqualIncomparable",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable"
@@ -18,16 +18,8 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SecurityLabel.Record_RecordCompartmentsLevel",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/security-label.ts#RecordCompartmentsLevel"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel",
-      "leanLine": 17,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -41,7 +33,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.compareLabels",
-      "leanLine": 32,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -55,7 +47,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.covers",
-      "leanLine": 22,
+      "leanLine": 20,
       "spanSource": "tsir",
       "ts": {
         "column": 16,
@@ -69,7 +61,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.join",
-      "leanLine": 55,
+      "leanLine": 53,
       "spanSource": "tsir",
       "ts": {
         "column": 21,
@@ -83,7 +75,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.labelDominates",
-      "leanLine": 59,
+      "leanLine": 57,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -97,7 +89,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.meet",
-      "leanLine": 64,
+      "leanLine": 62,
       "spanSource": "tsir",
       "ts": {
         "column": 21,

@@ -13,38 +13,37 @@
         "start": 698
       },
       "tsirId": "t:apps/role-permissions.ts#RNode"
-    }
-  ],
-  "module": "apps/role-permissions.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.RolePermissions.flattenPermissions",
+      "leanLine": 18,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 35,
         "end": 1023,
         "file": "apps/role-permissions.ts",
         "line": 19,
-        "start": 832
+        "start": 866
       },
       "tsirId": "v:apps/role-permissions.ts#flattenPermissions"
     },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.RolePermissions.roleNames",
+      "leanLine": 26,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 26,
         "end": 1198,
         "file": "apps/role-permissions.ts",
         "line": 24,
-        "start": 1025
+        "start": 1050
       },
       "tsirId": "v:apps/role-permissions.ts#roleNames"
     }
   ],
+  "module": "apps/role-permissions.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

@@ -2,32 +2,837 @@
   "assumptions": [],
   "constants": [],
   "externals": [],
-  "functions": [],
-  "path": "apps/rule-policy-mutual.ts",
-  "types": [
+  "functions": [
     {
-      "exact": true,
-      "fields": [
+      "body": [
         {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "lit",
-            "value": "HasRole"
+          "k": "return",
+          "value": {
+            "decl": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 76,
+                    "end": 1915,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 37,
+                    "start": 1908
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "AllOf"
+                  },
+                  "value": "AllOf"
+                }
+              },
+              {
+                "name": "policies",
+                "value": {
+                  "k": "var",
+                  "ref": "l:policies",
+                  "span": {
+                    "column": 85,
+                    "end": 1925,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 37,
+                    "start": 1917
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/rule-policy-mutual.ts#Policy",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 68,
+              "end": 1927,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 37,
+              "start": 1900
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
+              "k": "ref"
+            }
           }
-        },
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#allOf",
+      "name": "allOf",
+      "ownership": null,
+      "params": [
         {
+          "id": "l:policies",
+          "name": "policies",
+          "type": {
+            "elem": {
+              "decl": "t:apps/rule-policy-mutual.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#Policy",
+        "k": "ref"
+      },
+      "span": {
+        "column": 22,
+        "end": 1928,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 37,
+        "start": 1854
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 59,
+                    "end": 1750,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 35,
+                    "start": 1741
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "HasRole"
+                  },
+                  "value": "HasRole"
+                }
+              },
+              {
+                "name": "role",
+                "value": {
+                  "k": "var",
+                  "ref": "l:role",
+                  "span": {
+                    "column": 70,
+                    "end": 1756,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 35,
+                    "start": 1752
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 51,
+              "end": 1758,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 35,
+              "start": 1733
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#hasRole",
+      "name": "hasRole",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:role",
           "name": "role",
-          "optional": false,
           "type": {
             "k": "str"
           }
         }
       ],
-      "id": "t:apps/rule-policy-mutual.ts#Record_tagRole",
-      "k": "record",
-      "name": "Record_tagRole"
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#Policy",
+        "k": "ref"
+      },
+      "span": {
+        "column": 24,
+        "end": 1759,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 35,
+        "start": 1706
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
     },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:p",
+              "span": {
+                "column": 7,
+                "end": 2512,
+                "file": "apps/rule-policy-mutual.ts",
+                "line": 49,
+                "start": 2511
+              },
+              "type": {
+                "decl": "t:apps/rule-policy-mutual.ts#Policy",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 18,
+              "end": 2529,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 49,
+              "start": 2522
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "Rules"
+          },
+          "else": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2576,
+                  "file": "apps/rule-policy-mutual.ts",
+                  "line": 52,
+                  "start": 2571
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2548,
+                  "file": "apps/rule-policy-mutual.ts",
+                  "line": 50,
+                  "start": 2544
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#isRules",
+      "name": "isRules",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 2582,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 48,
+        "start": 2479
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/rule-policy-mutual.ts#Rule",
+            "fields": [
+              {
+                "name": "condition",
+                "value": {
+                  "k": "var",
+                  "ref": "l:condition",
+                  "span": {
+                    "column": 77,
+                    "end": 2104,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 40,
+                    "start": 2095
+                  },
+                  "type": {
+                    "decl": "t:apps/rule-policy-mutual.ts#Policy",
+                    "k": "ref"
+                  }
+                }
+              },
+              {
+                "name": "effect",
+                "value": {
+                  "k": "var",
+                  "ref": "l:effect",
+                  "span": {
+                    "column": 88,
+                    "end": 2112,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 40,
+                    "start": 2106
+                  },
+                  "type": {
+                    "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 75,
+              "end": 2114,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 40,
+              "start": 2093
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#Rule",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#makeRule",
+      "name": "makeRule",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:condition",
+          "name": "condition",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:effect",
+          "name": "effect",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#Rule",
+        "k": "ref"
+      },
+      "span": {
+        "column": 25,
+        "end": 2115,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 40,
+        "start": 2043
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/rule-policy-mutual.ts#PolicyNot",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 57,
+                    "end": 1821,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 36,
+                    "start": 1816
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Not"
+                  },
+                  "value": "Not"
+                }
+              },
+              {
+                "name": "policy",
+                "value": {
+                  "k": "var",
+                  "ref": "l:policy",
+                  "span": {
+                    "column": 64,
+                    "end": 1829,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 36,
+                    "start": 1823
+                  },
+                  "type": {
+                    "decl": "t:apps/rule-policy-mutual.ts#Policy",
+                    "k": "ref"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 49,
+              "end": 1831,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 36,
+              "start": 1808
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#PolicyNot",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#not",
+      "name": "not",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:policy",
+          "name": "policy",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#Policy",
+        "k": "ref"
+      },
+      "span": {
+        "column": 20,
+        "end": 1832,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 36,
+        "start": 1779
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:p",
+              "span": {
+                "column": 7,
+                "end": 2808,
+                "file": "apps/rule-policy-mutual.ts",
+                "line": 60,
+                "start": 2807
+              },
+              "type": {
+                "decl": "t:apps/rule-policy-mutual.ts#Policy",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 18,
+              "end": 2825,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 60,
+              "start": 2818
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "Rules"
+          },
+          "else": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2878,
+                  "file": "apps/rule-policy-mutual.ts",
+                  "line": 63,
+                  "start": 2877
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            }
+          ],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "k": "field",
+                  "name": "rules",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:p",
+                    "span": {
+                      "column": 12,
+                      "end": 2841,
+                      "file": "apps/rule-policy-mutual.ts",
+                      "line": 61,
+                      "start": 2840
+                    },
+                    "type": {
+                      "decl": "t:apps/rule-policy-mutual.ts#PolicyRules",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 12,
+                    "end": 2847,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 61,
+                    "start": 2840
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/rule-policy-mutual.ts#Rule",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 12,
+                  "end": 2854,
+                  "file": "apps/rule-policy-mutual.ts",
+                  "line": 61,
+                  "start": 2840
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#ruleCount",
+      "name": "ruleCount",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 26,
+        "end": 2884,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 59,
+        "start": 2776
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "effect",
+            "obj": {
+              "k": "var",
+              "ref": "l:r",
+              "span": {
+                "column": 52,
+                "end": 2309,
+                "file": "apps/rule-policy-mutual.ts",
+                "line": 44,
+                "start": 2308
+              },
+              "type": {
+                "decl": "t:apps/rule-policy-mutual.ts#Rule",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 52,
+              "end": 2316,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 44,
+              "start": 2308
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#ruleEffect",
+      "name": "ruleEffect",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:r",
+          "name": "r",
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Rule",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+        "k": "ref"
+      },
+      "span": {
+        "column": 27,
+        "end": 2316,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 44,
+        "start": 2283
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/rule-policy-mutual.ts#PolicyRules",
+            "fields": [
+              {
+                "name": "_tag",
+                "value": {
+                  "k": "lit",
+                  "span": {
+                    "column": 68,
+                    "end": 2003,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 38,
+                    "start": 1996
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": "Rules"
+                  },
+                  "value": "Rules"
+                }
+              },
+              {
+                "name": "rules",
+                "value": {
+                  "k": "var",
+                  "ref": "l:rs",
+                  "span": {
+                    "column": 84,
+                    "end": 2014,
+                    "file": "apps/rule-policy-mutual.ts",
+                    "line": 38,
+                    "start": 2012
+                  },
+                  "type": {
+                    "elem": {
+                      "decl": "t:apps/rule-policy-mutual.ts#Rule",
+                      "k": "ref"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 60,
+              "end": 2016,
+              "file": "apps/rule-policy-mutual.ts",
+              "line": 38,
+              "start": 1988
+            },
+            "type": {
+              "decl": "t:apps/rule-policy-mutual.ts#PolicyRules",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/rule-policy-mutual.ts#rules",
+      "name": "rules",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:rs",
+          "name": "rs",
+          "type": {
+            "elem": {
+              "decl": "t:apps/rule-policy-mutual.ts#Rule",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/rule-policy-mutual.ts#Policy",
+        "k": "ref"
+      },
+      "span": {
+        "column": 22,
+        "end": 2017,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 38,
+        "start": 1950
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/rule-policy-mutual.ts",
+  "types": [
     {
       "id": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
       "k": "enum",
@@ -36,6 +841,136 @@
         "Permit"
       ],
       "name": "EnumDenyPermit"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "role",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
+      "k": "record",
+      "name": "PolicyHasRole"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policy",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#PolicyNot",
+      "k": "record",
+      "name": "PolicyNot"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policies",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/rule-policy-mutual.ts#Policy",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
+      "k": "record",
+      "name": "PolicyAllOf"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "rules",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/rule-policy-mutual.ts#Rule",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#PolicyRules",
+      "k": "record",
+      "name": "PolicyRules"
+    },
+    {
+      "id": "t:apps/rule-policy-mutual.ts#Policy",
+      "k": "union",
+      "name": "Policy",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
+          "tag": "HasRole"
+        },
+        {
+          "record": "t:apps/rule-policy-mutual.ts#PolicyNot",
+          "tag": "Not"
+        },
+        {
+          "record": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
+          "tag": "AllOf"
+        },
+        {
+          "record": "t:apps/rule-policy-mutual.ts#PolicyRules",
+          "tag": "Rules"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "condition",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#Policy",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "effect",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/rule-policy-mutual.ts#Rule",
+      "k": "record",
+      "name": "Rule"
+    },
+    {
+      "id": "t:apps/rule-policy-mutual.ts#EnumAllOfHasRoleNotRules",
+      "k": "enum",
+      "members": [
+        "AllOf",
+        "HasRole",
+        "Not",
+        "Rules"
+      ],
+      "name": "EnumAllOfHasRoleNotRules"
     }
   ]
 }

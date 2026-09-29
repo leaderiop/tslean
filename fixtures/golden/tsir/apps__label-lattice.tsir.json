@@ -1,88 +1,7 @@
 {
   "assumptions": [],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "k": "str"
-        }
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.filter",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.filter"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "k": "str"
-        },
-        "k": "array",
-        "readonly": false
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "k": "str"
-        }
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.filter",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.filter"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "k": "str"
-        },
-        "k": "array",
-        "readonly": false
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "k": "str"
-        }
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -106,7 +25,7 @@
                       "start": 1428
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -136,7 +55,7 @@
                       "start": 1439
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -183,7 +102,7 @@
                       "start": 1457
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -217,7 +136,7 @@
                       "start": 1473
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -289,7 +208,7 @@
                       "start": 1506
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -319,7 +238,7 @@
                       "start": 1517
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -366,7 +285,7 @@
                       "start": 1535
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -400,7 +319,7 @@
                       "start": 1551
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -618,7 +537,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#compareLabels",
@@ -629,7 +548,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         },
@@ -637,7 +556,7 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         }
@@ -654,13 +573,7 @@
         "start": 1364
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -752,8 +665,8 @@
                         }
                       }
                     ],
-                    "ext": "x:es/ReadonlyArray#prototype.find",
-                    "k": "extCall",
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.find",
                     "receiver": {
                       "k": "var",
                       "ref": "l:outer",
@@ -848,8 +761,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:inner",
@@ -950,7 +863,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#covers",
@@ -991,13 +904,7 @@
         "start": 1005
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1019,7 +926,7 @@
                   "start": 2371
                 },
                 "type": {
-                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/label-lattice.ts#SecLabel",
                   "k": "ref"
                 }
               },
@@ -1059,7 +966,7 @@
                       "start": 2340
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1089,7 +996,7 @@
                       "start": 2351
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1133,7 +1040,7 @@
                   "start": 2361
                 },
                 "type": {
-                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/label-lattice.ts#SecLabel",
                   "k": "ref"
                 }
               },
@@ -1247,8 +1154,8 @@
                         }
                       }
                     ],
-                    "ext": "x:es/ReadonlyArray#prototype.find",
-                    "k": "extCall",
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.find",
                     "receiver": {
                       "k": "field",
                       "name": "compartments",
@@ -1263,7 +1170,7 @@
                           "start": 2424
                         },
                         "type": {
-                          "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                          "decl": "t:apps/label-lattice.ts#SecLabel",
                           "k": "ref"
                         }
                       },
@@ -1359,8 +1266,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.filter",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.filter",
             "receiver": {
               "k": "field",
               "name": "compartments",
@@ -1375,7 +1282,7 @@
                   "start": 2395
                 },
                 "type": {
-                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/label-lattice.ts#SecLabel",
                   "k": "ref"
                 }
               },
@@ -1424,7 +1331,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "fields": [
               {
                 "name": "level",
@@ -1463,7 +1370,7 @@
                             "start": 2511
                           },
                           "type": {
-                            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                            "decl": "t:apps/label-lattice.ts#SecLabel",
                             "k": "ref"
                           }
                         },
@@ -1533,7 +1440,7 @@
               "start": 2484
             },
             "type": {
-              "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+              "decl": "t:apps/label-lattice.ts#SecLabel",
               "k": "ref"
             }
           }
@@ -1544,7 +1451,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#joinLabel",
@@ -1555,7 +1462,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         },
@@ -1563,13 +1470,13 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         }
       ],
       "result": {
-        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+        "decl": "t:apps/label-lattice.ts#SecLabel",
         "k": "ref"
       },
       "span": {
@@ -1580,13 +1487,7 @@
         "start": 2282
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1610,7 +1511,7 @@
                       "start": 3131
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1625,7 +1526,7 @@
                       "start": 3134
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   }
@@ -1688,7 +1589,7 @@
                       "start": 3166
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1703,7 +1604,7 @@
                       "start": 3169
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   }
@@ -1768,7 +1669,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#labelDominates",
@@ -1779,7 +1680,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         },
@@ -1787,7 +1688,7 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         }
@@ -1803,13 +1704,7 @@
         "start": 3076
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1831,7 +1726,7 @@
                   "start": 2857
                 },
                 "type": {
-                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/label-lattice.ts#SecLabel",
                   "k": "ref"
                 }
               },
@@ -1871,7 +1766,7 @@
                       "start": 2826
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1901,7 +1796,7 @@
                       "start": 2837
                     },
                     "type": {
-                      "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                      "decl": "t:apps/label-lattice.ts#SecLabel",
                       "k": "ref"
                     }
                   },
@@ -1945,7 +1840,7 @@
                   "start": 2847
                 },
                 "type": {
-                  "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                  "decl": "t:apps/label-lattice.ts#SecLabel",
                   "k": "ref"
                 }
               },
@@ -1975,7 +1870,7 @@
         {
           "k": "return",
           "value": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "fields": [
               {
                 "name": "level",
@@ -2081,8 +1976,8 @@
                               }
                             }
                           ],
-                          "ext": "x:es/ReadonlyArray#prototype.find",
-                          "k": "extCall",
+                          "k": "libCall",
+                          "model": "lib:es/ReadonlyArray#prototype.find",
                           "receiver": {
                             "k": "field",
                             "name": "compartments",
@@ -2097,7 +1992,7 @@
                                 "start": 2926
                               },
                               "type": {
-                                "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                                "decl": "t:apps/label-lattice.ts#SecLabel",
                                 "k": "ref"
                               }
                             },
@@ -2193,8 +2088,8 @@
                       }
                     }
                   ],
-                  "ext": "x:es/ReadonlyArray#prototype.filter",
-                  "k": "extCall",
+                  "k": "libCall",
+                  "model": "lib:es/ReadonlyArray#prototype.filter",
                   "receiver": {
                     "k": "field",
                     "name": "compartments",
@@ -2209,7 +2104,7 @@
                         "start": 2897
                       },
                       "type": {
-                        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+                        "decl": "t:apps/label-lattice.ts#SecLabel",
                         "k": "ref"
                       }
                     },
@@ -2255,7 +2150,7 @@
               "start": 2874
             },
             "type": {
-              "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+              "decl": "t:apps/label-lattice.ts#SecLabel",
               "k": "ref"
             }
           }
@@ -2277,7 +2172,7 @@
           "id": "l:a",
           "name": "a",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         },
@@ -2285,13 +2180,13 @@
           "id": "l:b",
           "name": "b",
           "type": {
-            "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+            "decl": "t:apps/label-lattice.ts#SecLabel",
             "k": "ref"
           }
         }
       ],
       "result": {
-        "decl": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
+        "decl": "t:apps/label-lattice.ts#SecLabel",
         "k": "ref"
       },
       "span": {
@@ -2308,32 +2203,6 @@
   ],
   "path": "apps/label-lattice.ts",
   "types": [
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "level",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        },
-        {
-          "name": "compartments",
-          "optional": false,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/label-lattice.ts#RecordCompartmentsLevel",
-      "k": "record",
-      "name": "RecordCompartmentsLevel"
-    },
     {
       "id": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
       "k": "enum",

@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Execution",
-      "leanLine": 15,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -17,7 +17,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Grant",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -31,7 +31,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser",
-      "leanLine": 11,
+      "leanLine": 15,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/authorization-service.ts#RecordPermissionUser"
@@ -53,20 +53,6 @@
   ],
   "module": "apps/authorization-service.ts",
   "refused": [
-    {
-      "codes": [
-        "TSL-E109"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 658,
-        "file": "apps/authorization-service.ts",
-        "line": 19,
-        "start": 617
-      },
-      "tsirId": "t:apps/authorization-service.ts#Grants"
-    },
     {
       "codes": [
         "TSL-E101"

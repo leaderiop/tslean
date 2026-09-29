@@ -2,10 +2,12 @@ import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, lit, paren, proj, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { externalSignature, EXTERNAL_NAMESPACE } from "./externals.ts"
-import { emitStmts } from "./stmt.ts"
+import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { namespacePrefix } from "./layout.ts"
 import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
+import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
+import { shapeOfRecord } from "./shapes.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -63,7 +65,24 @@ interface LibCallRow {
 }
 
 const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
+  // Array methods with a callback: the monadic facade forms (the callback is a
+  // `JsResult` function), receiver LAST. They are structural recursions on the
+  // list, and `TsLean.Array` proves `partial_fixpoint` monotonicity for each
+  // (`monotone_mapM` …), so a recursive function that maps over its own
+  // recursive field stays a `partial_fixpoint` (T-P0-29).
   "lib:es/Array#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
+  "lib:es/Array#prototype.map": { fn: "TsLean.Array.mapM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.map": { fn: "TsLean.Array.mapM", monadic: true, receiver: "last" },
+  "lib:es/Array#prototype.filter": { fn: "TsLean.Array.filterM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.filter": { fn: "TsLean.Array.filterM", monadic: true, receiver: "last" },
+  "lib:es/Array#prototype.some": { fn: "TsLean.Array.someM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.some": { fn: "TsLean.Array.someM", monadic: true, receiver: "last" },
+  "lib:es/Array#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
+  // `xs.flat()` (depth 1): pure.
+  "lib:es/Array#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
+  "lib:es/ReadonlyArray#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
   "lib:es/String#prototype.split": { fn: "TsLean.JsString.split", monadic: true, receiver: "first" },
   // Math (lean/TsLean/Math.lean). `max`/`min` take the argument LIST (variadic in JS).
   "lib:es/Math#max": { fn: "TsLean.Math.max", monadic: true, receiver: "first" },
@@ -161,12 +180,86 @@ function undefinedDoc(type: TsirType): LeanDoc {
 }
 
 /** Coerce an emitted value of TSIR type `from` to the expected type `to`:
- * into an `Option` (`undefined` is `none`, a present value is `some v`).
- * Everything else is left to Lean's own unification. */
-export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined): Emission {
-  if (to === undefined || !isOptionType(to) || isOptionType(from)) return e
+ * into an `Option` (`undefined` is `none`, a present value is `some v`), and,
+ * with the declarations at hand, a VARIANT record into its union (the
+ * constructor: TypeScript's `{ _tag: "A", … }` IS a member of the union, Lean's
+ * inductive needs the constructor applied; T-P0-29), also under `Option` and
+ * element-wise under `List`. Everything else is left to Lean's own
+ * unification. */
+export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined, ctx?: EmitContext): Emission {
+  if (to === undefined) return e
+  const wrapped = ctx === undefined ? undefined : coerceValue(arg(e.doc), from, to, ctx)
+  if (wrapped !== undefined) return { bindings: e.bindings, doc: raw(wrapped) }
+  if (!isOptionType(to) || isOptionType(from)) return e
   if (isNilType(from)) return { bindings: e.bindings, doc: ident("none") }
   return { bindings: e.bindings, doc: raw(`(some ${arg(e.doc)})`) }
+}
+
+/** A record field as the Lean type it has: an optional field is an `Option`. */
+const effectiveFieldType = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
+  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
+
+const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
+
+/** The Lean term converting the value `term` (already an argument-position
+ * term) from `from` to `to`, or undefined when no conversion applies (the
+ * two are the same Lean type, or Lean's own unification decides):
+ *
+ *  - a VARIANT record into its union: the constructor (`{ _tag: "A", … }` IS a
+ *    member of the union in TypeScript; the inductive needs it applied);
+ *  - one record into another of a different declaration (`{ condition, effect }`
+ *    assigned to `Rule`, a record with a required field assigned to one whose
+ *    field is optional): rebuilt field by field — TypeScript records are
+ *    structural and immutable, so the rebuilt value is the same value at the
+ *    target type; fields the target lacks are dropped (the v0 static record
+ *    type carries no extra keys), and a field the target has and the source
+ *    lacks is only legal when the target's is optional (`none`);
+ *  - under `Option` and, element-wise, under `List`. */
+function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContext): string | undefined {
+  const decls = ctx.decls
+  if (typeKey(from) === typeKey(to)) return undefined
+  const union = unionOf(to, decls)
+  const variant = variantOf(from, decls)
+  if (union !== undefined && variant !== undefined && variant.union.id === union.id) {
+    return `(${ctorName(union, variant.tag)} ${term})`
+  }
+  if (from.k === "ref" && to.k === "ref" && from.decl !== to.decl) {
+    const source = recordDecl(from, ctx)
+    const target = recordDecl(to, ctx)
+    if (source !== undefined && target !== undefined) {
+      const fromShape = shapeOfRecord(source, decls ?? new Map())
+      const toShape = shapeOfRecord(target, decls ?? new Map())
+      if (fromShape !== undefined && toShape !== undefined && fromShape.name === toShape.name) return undefined
+      const parts: string[] = []
+      for (const slot of target.fields) {
+        const own = source.fields.find((f) => f.name === slot.name)
+        const wanted = effectiveFieldType(slot)
+        if (own === undefined) {
+          if (wanted.k !== "option") return undefined
+          parts.push(`${projName(slot.name)} := none`)
+          continue
+        }
+        const read = `x.${projName(slot.name)}`
+        const have = effectiveFieldType(own)
+        parts.push(`${projName(slot.name)} := ${typeKey(have) === typeKey(wanted) ? read : coerceValue(read, have, wanted, ctx) ?? read}`)
+      }
+      return `(let x := ${term}; ({ ${parts.join(", ")} } : ${tyOf(to, ctx)}))`
+    }
+  }
+  if (to.k === "array" && from.k === "array") {
+    const element = coerceValue("x", from.elem, to.elem, ctx)
+    return element === undefined ? undefined : `(List.map (fun x => ${element}) ${term})`
+  }
+  if (to.k === "option" && isNilType(from)) return "none"
+  if (to.k === "option" && from.k !== "option") {
+    const inner = coerceValue(term, from, to.some, ctx)
+    return inner === undefined ? undefined : `(some ${inner})`
+  }
+  if (to.k === "option" && from.k === "option") {
+    const inner = coerceValue("x", from.some, to.some, ctx)
+    return inner === undefined ? undefined : `(Option.map (fun x => ${inner}) ${term})`
+  }
+  return undefined
 }
 
 /** Does the Lean value of `expr` have an `Option` type? A local declared
@@ -191,6 +284,16 @@ function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { r
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
 function narrow(name: string, useType: TsirType, ctx: EmitContext): Emission | null {
   const declared = ctx.locals?.get(name)
+  // A union local read at one of its variants (`p` inside `if (p._tag ===
+  // "Rules")`): the checker proved the narrowing, Lean's inductive does not
+  // know it, so the variant record is extracted like a narrowed option — a
+  // wrong narrowing is a model failure, never a wrong value.
+  const variant = declared === undefined ? undefined : variantOf(useType, ctx.decls)
+  const declaredUnion = declared === undefined ? undefined : unionOf(declared, ctx.decls)
+  if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${leanName(name)}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [bound.binding], doc: ident(bound.name) }
+  }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
   const bound = bindMonadic(`${name}_some`, `${leanName(name)}.getDM (${NARROW_FAIL})`, ctx)
@@ -313,8 +416,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     }
     case "cond": {
       const t = emitExpr(expr.test, ctx)
-      const a = emitExpr(expr.then, ctx)
-      const b = emitExpr(expr.else, ctx)
+      // Each branch is a value of the conditional's type (a variant of the
+      // union, a record assigned to a differently declared record).
+      const a = coerceTo(emitExpr(expr.then, ctx), expr.then.type, expr.type, ctx)
+      const b = coerceTo(emitExpr(expr.else, ctx), expr.else.type, expr.type, ctx)
       if (a.bindings.length === 0 && b.bindings.length === 0) {
         return { bindings: t.bindings, doc: paren(leanIf(t.doc, a.doc, b.doc)) }
       }
@@ -323,6 +428,17 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...t.bindings, ...conditionalBinding(bound, render(t.doc), branch(a), branch(b))], doc: ident(bound.name) }
     }
     case "field": {
+      // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
+      // on a value already narrowed to a variant it is that variant's literal.
+      const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, ctx.decls)
+      if (tagged !== undefined && expr.name === tagged.tagField) {
+        const objTag = emitExpr(expr.obj, ctx)
+        return { bindings: objTag.bindings, doc: raw(`(${tagFnName(tagged)} ${arg(objTag.doc)})`) }
+      }
+      const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, ctx.decls)
+      if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
+        return pure(paren(app(ident("TsLean.JsString.ofUtf16"), lit(narrowedTag.tag))))
+      }
       const obj = emitExpr(expr.obj, ctx)
       if (expr.optionalChain) {
         // `o?.f`: map the projection over the option (bind when `f` is itself optional).
@@ -394,9 +510,15 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "object": {
-      const emissions = expr.fields.map((f) => ({ name: f.name, type: f.value.type, emitted: emitExpr(f.value, ctx) }))
-      const bindings = emissions.flatMap((f) => f.emitted.bindings)
       const declared = recordDecl({ k: "ref", decl: expr.decl }, ctx)?.fields
+      const emissions = expr.fields.map((f) => ({
+        name: f.name,
+        type: f.value.type,
+        // An optional slot is wrapped by `fieldValue`; coercing it here too
+        // would `some` it twice.
+        emitted: coerceTo(emitExpr(f.value, ctx), f.value.type, declared?.find((slot) => slot.name === f.name && !slot.optional)?.type, ctx),
+      }))
+      const bindings = emissions.flatMap((f) => f.emitted.bindings)
       const given = new Map(emissions.map((f) => [f.name, f]))
       const slots: readonly { readonly name: string; readonly optional: boolean }[] =
         declared ?? emissions.map((f) => ({ name: f.name, optional: false }))
@@ -459,24 +581,37 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const inner: EmitContext = { ...ctx, locals, ...(result === undefined ? {} : { resultType: result }) }
       const lines: string[] = []
       if (Array.isArray(expr.body)) {
-        lines.push(...emitStmts(expr.body as readonly TsirStmt[], inner).lines)
+        lines.push(...emitStmts(expr.body as readonly TsirStmt[], inner).lines, ...unreachableEnd(expr.body as readonly TsirStmt[], result))
       } else {
         const body = expr.body as TsirExpr
-        const e = coerceTo(emitExpr(body, inner), body.type, result)
+        const e = coerceTo(emitExpr(body, inner), body.type, result, inner)
         lines.push(...e.bindings, `pure ${arg(e.doc)}`)
       }
       if (lines.length === 0) lines.push("pure ()")
       return pure(raw(`(fun ${params.length === 0 ? "()" : params.join(" ")} => do\n${indentBlock(lines, 4).join("\n")})`))
     }
     case "typeTest": {
+      if (expr.op === "tagEq") {
+        const wanted = String(expr.value ?? "")
+        const literal = paren(app(ident("TsLean.JsString.ofUtf16"), lit(wanted)))
+        const union = unionOf(expr.arg.type, ctx.decls)
+        if (union !== undefined) {
+          const subject = emitExpr(expr.arg, ctx)
+          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(union)} ${arg(subject.doc)})`), literal)) }
+        }
+        // Already narrowed to a variant: the answer is static.
+        const narrowed = variantOf(expr.arg.type, ctx.decls)
+        if (narrowed !== undefined) return pure(ident(narrowed.tag === wanted ? "true" : "false"))
+        // A plain record with a `_tag` field: an ordinary string comparison.
+        const subject = emitExpr(expr.arg, ctx)
+        return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
+      }
       const a = emitExpr(expr.arg, ctx)
       const test = expr.op === "isUndef" || expr.op === "isNull"
         ? app(ident(expr.op === "isUndef" ? "TsLean.Value.isUndef" : "TsLean.Value.isNull"), paren(a.doc))
         : expr.op === "isArray"
           ? app(ident("TsLean.Value.isArray"), paren(a.doc))
-          : expr.op === "typeof"
-            ? app(ident("TsLean.Value.typeofEq"), paren(a.doc), lit(String(expr.value ?? "")))
-            : app(ident("TsLean.Value.tagEq"), paren(a.doc), lit(String(expr.value ?? "")))
+          : app(ident("TsLean.Value.typeofEq"), paren(a.doc), lit(String(expr.value ?? "")))
       return { bindings: a.bindings, doc: paren(test) }
     }
     case "yieldStar": {
@@ -684,7 +819,7 @@ function emitArgs(
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
   args.forEach((a, i) => {
-    const emitted = coerceTo(emitExpr(a, ctx), a.type, paramTypes?.[i])
+    const emitted = coerceTo(emitExpr(a, ctx), a.type, paramTypes?.[i], ctx)
     bindings.push(...emitted.bindings)
     argDocs.push(emitted.doc)
   })

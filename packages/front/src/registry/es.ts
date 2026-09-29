@@ -1,6 +1,6 @@
 import type { LibraryModelEntry } from "./index.ts"
 
-const method = (owner: "Array" | "String", name: string, arity: number, throws?: "TypeError" | "RangeError"): LibraryModelEntry => ({
+const method = (owner: "Array" | "ReadonlyArray" | "String", name: string, arity: number, throws?: "TypeError" | "RangeError"): LibraryModelEntry => ({
   id: `lib:es/${owner}#prototype.${name}`,
   kind: "method",
   arity,
@@ -22,6 +22,16 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   method("Array", "some", 1),
   method("Array", "every", 1),
   method("Array", "reduce", 2, "TypeError"),
+  method("Array", "flat", 0),
+  // The read-only array type carries the same methods (`ReadonlyArray<T>` is
+  // the corpus's usual parameter type): the checker resolves the call through
+  // `ReadonlyArray`, so its origin names that owner (T-P0-29).
+  method("ReadonlyArray", "flat", 0),
+  method("ReadonlyArray", "map", 1),
+  method("ReadonlyArray", "filter", 1),
+  method("ReadonlyArray", "find", 1),
+  method("ReadonlyArray", "some", 1),
+  method("ReadonlyArray", "every", 1),
   method("Array", "slice", 0),
   method("Array", "concat", 0),
   method("Array", "includes", 1),

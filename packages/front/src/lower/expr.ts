@@ -339,7 +339,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     if (origin.k === "lib" && origin.name === "eval") {
       return refuseExpr(ctx, "TSL-E209", callee, "eval")
     }
-    if (model !== undefined) {
+    // A call shape the facade form does not model (`thisArg`, an index
+    // parameter, a `flat` depth) stays an OPAQUE external, as before the
+    // facade rows existed (T-P0-29): never the one-argument form, which would
+    // be a different program.
+    if (model !== undefined && unmodelledCallShape(model, view.arguments) === undefined) {
       let receiver: TsirExpr | null = null
       // A static library member (`Math.max`) is called on the global namespace
       // object, which is a qualifier and not a value: it has no receiver and
@@ -401,6 +405,26 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** The array methods whose facade form takes exactly the callback (or nothing):
+ * `thisArg`, the `(value, index, array)` callback parameters and the `flat`
+ * depth are not modelled, so a call that uses them is NOT lowered as the
+ * one-argument form (T-P0-29). Undefined when the call is the modelled shape;
+ * otherwise the reason. */
+function unmodelledCallShape(model: string, args: readonly Node[]): string | undefined {
+  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|flat)$/.exec(model)
+  if (m === null) return undefined
+  const method = m[1]!
+  if (method === "flat") return args.length === 0 ? undefined : "`flat` with a depth argument is not modelled (only the default depth 1)"
+  if (args.length !== 1) return `\`${method}\` with a \`thisArg\` is not modelled`
+  const callback = args[0]!
+  const view = callback as unknown as { parameters?: readonly unknown[] }
+  const isFunctionLiteral = callback.kind === SyntaxKind.ArrowFunction || callback.kind === SyntaxKind.FunctionExpression
+  if (isFunctionLiteral && (view.parameters?.length ?? 0) > 1) {
+    return `\`${method}\` callback that reads the index or the array (a second parameter) is not modelled`
+  }
+  return undefined
 }
 
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric

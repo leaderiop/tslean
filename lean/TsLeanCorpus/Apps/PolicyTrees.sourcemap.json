@@ -13,24 +13,23 @@
         "start": 904
       },
       "tsirId": "t:apps/policy-trees.ts#PChain"
-    }
-  ],
-  "module": "apps/policy-trees.ts",
-  "refused": [
+    },
     {
-      "codes": [
-        "TSL-E118"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.PolicyTrees.evalChain",
+      "leanLine": 18,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 26,
         "end": 1495,
         "file": "apps/policy-trees.ts",
         "line": 23,
-        "start": 1081
+        "start": 1106
       },
       "tsirId": "v:apps/policy-trees.ts#evalChain"
     }
   ],
+  "module": "apps/policy-trees.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

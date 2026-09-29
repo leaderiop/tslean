@@ -76,6 +76,10 @@ structure Shape_count_id_c70aace1 where
   id : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_depth_839b7232 where
+  depth : TsLean.JsNum
+  deriving Repr, BEq
+
 structure Shape_depth_ef348f30 where
   depth : (Option TsLean.JsNum)
   deriving Repr, BEq
@@ -96,6 +100,10 @@ structure Shape_event_subjectId_9273488c where
 
 structure Shape_fields_1c7206da where
   fields : (Option (List TsLean.JsString))
+  deriving Repr, BEq
+
+structure Shape_fields_9e3e1efa where
+  fields : (List TsLean.JsString)
   deriving Repr, BEq
 
 structure Shape_fields_scope_8cd0515e where
@@ -158,6 +166,10 @@ structure Shape_resourceId_subjectId_96747652 where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_role_78e75285 where
+  role : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_tag_807ba3e2 where
   _tag : TsLean.JsString
   deriving Repr, BEq
@@ -213,11 +225,6 @@ structure Shape_tag_fields_role_d716c316 where
 structure Shape_tag_path_f11b7eb6 where
   _tag : TsLean.JsString
   path : TsLean.JsString
-  deriving Repr, BEq
-
-structure Shape_tag_role_75d972f4 where
-  _tag : TsLean.JsString
-  role : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_tag_value_47794f9a where

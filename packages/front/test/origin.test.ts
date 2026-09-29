@@ -103,6 +103,13 @@ describe("library model registry", () => {
       "lib:es/Array#prototype.some",
       "lib:es/Array#prototype.every",
       "lib:es/Array#prototype.reduce",
+      "lib:es/Array#prototype.flat",
+      "lib:es/ReadonlyArray#prototype.flat",
+      "lib:es/ReadonlyArray#prototype.map",
+      "lib:es/ReadonlyArray#prototype.filter",
+      "lib:es/ReadonlyArray#prototype.find",
+      "lib:es/ReadonlyArray#prototype.some",
+      "lib:es/ReadonlyArray#prototype.every",
       "lib:es/Array#prototype.slice",
       "lib:es/Array#prototype.concat",
       "lib:es/Array#prototype.includes",
@@ -132,7 +139,11 @@ describe("library model registry", () => {
       arity: 1,
       status: "block-owner",
     })
-    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.flat" })).toBeUndefined()
+    // `flat` and the read-only array methods are registered since T-P0-29
+    // (facade rows: `TsLean.Array.flat`, `mapM`, …); `unshift` is not.
+    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.flat" })).toBe("lib:es/Array#prototype.flat")
+    expect(registry.lookup({ k: "lib", name: "es/ReadonlyArray#prototype.map" })).toBe("lib:es/ReadonlyArray#prototype.map")
+    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.unshift" })).toBeUndefined()
     expect(registry.lookup({ k: "local", module: "input.ts", name: "map" })).toBeUndefined()
   })
 

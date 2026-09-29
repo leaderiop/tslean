@@ -23,28 +23,6 @@
           }
         }
       ],
-      "id": "t:apps/class-service-port.ts#RecordIdName",
-      "k": "record",
-      "name": "RecordIdName"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "id",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "name",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
       "id": "t:apps/class-service-port.ts#User",
       "k": "record",
       "name": "User"

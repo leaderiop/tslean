@@ -62,35 +62,6 @@
           }
         }
       ],
-      "id": "t:apps/service-port.ts#RecordActiveIdName",
-      "k": "record",
-      "name": "RecordActiveIdName"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "id",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "name",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "active",
-          "optional": false,
-          "type": {
-            "k": "bool"
-          }
-        }
-      ],
       "id": "t:apps/service-port.ts#User",
       "k": "record",
       "name": "User"

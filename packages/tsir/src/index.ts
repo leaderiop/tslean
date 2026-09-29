@@ -1,4 +1,5 @@
 export * from "./canonical.ts"
+export * from "./groups.ts"
 export * from "./schema.ts"
 export * from "./value.ts"
 

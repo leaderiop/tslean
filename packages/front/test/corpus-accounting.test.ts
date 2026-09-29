@@ -81,8 +81,13 @@ describe("record literals through the whole pipeline (T-P0-24)", () => {
     }
     const cond = (byName("emptyOrRecord")?.body[0] as unknown as { value: { k: string; then: { k: string; decl: string; fields: unknown[] }; else: { decl: string }; type: { k: string; decl: string } } }).value
     expect(cond.k).toBe("cond")
-    expect(cond.then).toMatchObject({ k: "object", decl: cond.else.decl, fields: [] })
-    expect(cond.type).toEqual({ k: "ref", decl: cond.else.decl })
+    // T-P0-29: the declared result type is the collected interface `OptFields`
+    // (named types are registered before any signature maps), `{}` is a value of
+    // it, and `{ fields: f }` is an anonymous record with a REQUIRED `fields`, a
+    // different shape that the translator converts field by field.
+    expect(cond.type).toEqual({ k: "ref", decl: "t:packages/front/test/fixtures/expr/input.ts#OptFields" })
+    expect(cond.then).toMatchObject({ k: "object", decl: cond.type.decl, fields: [] })
+    expect(cond.else.decl).not.toBe(cond.type.decl)
     const bag = (byName("emptyBag")?.body[0] as unknown as { value: { fields: { value: { k: string; items: unknown[]; type: unknown } }[] } }).value
     expect(bag.fields[0]?.value).toMatchObject({ k: "array", items: [], type: { k: "array", elem: { k: "num" } } })
     // The unlowerable shapes are refused with a located error, never dropped.

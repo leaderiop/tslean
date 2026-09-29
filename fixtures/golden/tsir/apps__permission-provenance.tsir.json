@@ -23,28 +23,6 @@
           }
         }
       ],
-      "id": "t:apps/permission-provenance.ts#RecordActionResource",
-      "k": "record",
-      "name": "RecordActionResource"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "resource",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "action",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        }
-      ],
       "id": "t:apps/permission-provenance.ts#Permission",
       "k": "record",
       "name": "Permission"

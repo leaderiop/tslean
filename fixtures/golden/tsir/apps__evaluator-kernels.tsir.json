@@ -45,7 +45,7 @@
       },
       "type": {
         "elem": {
-          "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+          "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
           "k": "ref"
         },
         "k": "array",
@@ -56,7 +56,7 @@
           {
             "k": "item",
             "value": {
-              "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
               "fields": [
                 {
                   "name": "tag",
@@ -104,7 +104,7 @@
                 "start": 3147
               },
               "type": {
-                "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
                 "k": "ref"
               }
             }
@@ -112,7 +112,7 @@
           {
             "k": "item",
             "value": {
-              "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
               "fields": [
                 {
                   "name": "tag",
@@ -160,7 +160,7 @@
                 "start": 3193
               },
               "type": {
-                "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
                 "k": "ref"
               }
             }
@@ -168,7 +168,7 @@
           {
             "k": "item",
             "value": {
-              "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
               "fields": [
                 {
                   "name": "tag",
@@ -216,7 +216,7 @@
                 "start": 3240
               },
               "type": {
-                "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
                 "k": "ref"
               }
             }
@@ -224,7 +224,7 @@
           {
             "k": "item",
             "value": {
-              "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
               "fields": [
                 {
                   "name": "tag",
@@ -272,7 +272,7 @@
                 "start": 3281
               },
               "type": {
-                "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
                 "k": "ref"
               }
             }
@@ -288,7 +288,7 @@
         },
         "type": {
           "elem": {
-            "decl": "t:apps/evaluator-kernels.ts#RecordCodeTag",
+            "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
             "k": "ref"
           },
           "k": "array",
@@ -297,40 +297,7 @@
       }
     }
   ],
-  "externals": [
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "k": "bool"
-        }
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/ReadonlyArray#prototype.find",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.find"
-      },
-      "params": [],
-      "result": {
-        "k": "option",
-        "none": "undef",
-        "some": {
-          "k": "bool"
-        }
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -415,8 +382,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -556,7 +523,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#allOf",
@@ -586,13 +553,7 @@
         "start": 2544
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -678,8 +639,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -819,7 +780,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#anyOf",
@@ -849,13 +810,7 @@
         "start": 2729
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1282,16 +1237,6 @@
   "path": "apps/evaluator-kernels.ts",
   "types": [
     {
-      "id": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
-      "k": "enum",
-      "members": [
-        "Acted",
-        "NotActed",
-        "Unknown"
-      ],
-      "name": "EnumActedNotActedUnknown"
-    },
-    {
       "id": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
       "k": "enum",
       "members": [
@@ -1301,26 +1246,14 @@
       "name": "EnumDenyPermit"
     },
     {
-      "exact": true,
-      "fields": [
-        {
-          "name": "tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "code",
-          "optional": false,
-          "type": {
-            "k": "num"
-          }
-        }
+      "id": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+      "k": "enum",
+      "members": [
+        "Acted",
+        "NotActed",
+        "Unknown"
       ],
-      "id": "t:apps/evaluator-kernels.ts#RecordCodeTag",
-      "k": "record",
-      "name": "RecordCodeTag"
+      "name": "EnumActedNotActedUnknown"
     },
     {
       "exact": true,

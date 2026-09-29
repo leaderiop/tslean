@@ -3,23 +3,15 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.LabelLattice.Enum_EnumDominatedByDominatesEqualIncomparable",
-      "leanLine": 13,
+      "leanLine": 11,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.LabelLattice.Record_RecordCompartmentsLevel",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/label-lattice.ts#RecordCompartmentsLevel"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.LabelLattice.Record_SecLabel",
-      "leanLine": 15,
+      "leanLine": 13,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -33,7 +25,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LabelLattice.compareLabels",
-      "leanLine": 28,
+      "leanLine": 26,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -47,7 +39,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LabelLattice.covers",
-      "leanLine": 20,
+      "leanLine": 18,
       "spanSource": "tsir",
       "ts": {
         "column": 23,
@@ -61,7 +53,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LabelLattice.joinLabel",
-      "leanLine": 51,
+      "leanLine": 49,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -75,7 +67,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LabelLattice.labelDominates",
-      "leanLine": 61,
+      "leanLine": 59,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -89,7 +81,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LabelLattice.meetLabel",
-      "leanLine": 70,
+      "leanLine": 68,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
