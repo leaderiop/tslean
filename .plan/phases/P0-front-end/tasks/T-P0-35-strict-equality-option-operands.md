@@ -3,7 +3,7 @@ id: T-P0-35
 title: "Strict equality with an optional operand: NaN (number | undefined) and the remaining structural-equality audit"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-34
 claimed_at: 2026-09-29T13:04Z
 size: S
@@ -83,3 +83,12 @@ The identity half (T-P0-30 reviewer fix): `Role | undefined === Role` and `Reado
 - Census: no declaration changes status (function/constant/type counts identical, 92 + 6 extracted, 96 front-end refusals, 0 translator refusals).
 - Deviations: touched `packages/front/src/lower/stmt.ts` and `packages/translate/src/stmt.ts` (added to touches; no in-flight task touches them); no spec change, hence no CCR (the E235 refusal narrows an existing "unsupported switch" code; if a reviewer wants it normative, add a line to spec 008).
 - Residuals: `TsLean.Array.strictNum`/`sameValueZeroNum` treat `frac == frac` as equal (P1 lane); the `-1` (prefix-minus) switch label is refused as a non-literal (pre-existing); a comparison of an option against a non-constant `undefined`-typed value would still emit `==` between different Lean types (loud, T-P0-36).
+
+### 2026-09-29 · omp-reviewer · review → done (merged ff-only)
+- Rebased on main 1882ed5. Re-ran: `pnpm check` exit 0 (904 tests; load 9-46 from unrelated processes, no timeout failure); generators `--check` twice byte-identical (no golden/corpus diff: the switch-chain change is byte-identical when no test binds); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 clean; check-registries/links/ccr/dod-table/check-plan ok; per-module 47/47.
+- Semantics: the 49 `#guard` lines (handoff says 47) were parsed out of `option-eq.test.ts` and re-evaluated against the fixture under fresh Node: 0 mismatches (NaN, undefined, present/absent). Live check: perturbing one expected value (`switchOpt (some 3)` 20 -> 21) makes the "agrees with ECMAScript" test fail; restored. `JsNum.strictEq` reviewed against ECMA-262 §7.2.14: NaN false, +0/-0 equal (int 0), inf equal to itself, frac vs int/inf false (correct: a finite non-integer is never an integer), frac vs frac fails `nonIntegral`. Failing (loud) rather than a guess is right and does not affect merged proofs: no proof mentions the option-eq shape (goldens/corpus unchanged, 8 eq/undefined pairs keep `isNone`).
+- Eq audit re-derived independently from the 48 goldens: 116 `eq` nodes, pairs: str/lit 40, str/str 15, ref(enum)/lit 14, bool/lit 13, option/undef 30 (ref 11, str 7, array 8, num 2, bool 2), str/undef 2, ref/ref 2 (both the string enum EnumFirstIntersectionUnion). No number operand reaches a plain `==`. Claim confirmed.
+- Findings (both filed, neither introduced by this task):
+  1. HIGH (lean lane, T-P1-21): `TsLean.Array.strictNum`/`sameValueZeroNum` treat `frac == frac` as equal. Probe run in real Lean: `[0.5].includes(0.7)` -> `true` (JS false), `[0.5].indexOf(0.7)` -> `int 0` (JS -1). Reachable through the T-P0-30 rows. Silent wrong meaning; not in the corpus.
+  2. HIGH (front lane, T-P0-37): `T | null | undefined` has one `none`; `a === undefined` on it emits `isNone` (true for null; JS false), `a === b` emits `none, none => true`.
+- Not changed: spec 008 (the E235 fractional-label refusal narrows an existing code; no normative row changed, no CCR).

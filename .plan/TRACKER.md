@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 62 |
-| `claimed` | 2 |
+| `todo` | 64 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 118 |
+| `done` | 119 |
 | `dropped` | 0 |
-| **total** | **183** |
+| **total** | **185** |
 
-Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 55, M = 94, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -86,8 +86,9 @@ Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-32](phases/P0-front-end/tasks/T-P0-32-permission-provenance-visit.md) | permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused) | front | S |  | T-P0-30 | H-11 | `needs-human` | — |
 | [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `claimed` | omp-front-33 |
 | [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `done` | omp-front-34 |
-| [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `claimed` | omp-front-34 |
+| [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `done` | omp-front-34 |
 | [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `todo` | — |
+| [T-P0-37](phases/P0-front-end/tasks/T-P0-37-null-undefined-conflation.md) | `T \| null \| undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning) | front | M | ★ | T-P0-35 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -114,6 +115,7 @@ Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P1-18](phases/P1-lean-core/tasks/T-P1-18-annotation-site-resolution.md) | Type declarations collected before lowering (annotation-site resolution) | lean | M |  | T-P1-17 |  | `done` | omp-proc-m0-06 |
 | [T-P1-19](phases/P1-lean-core/tasks/T-P1-19-typeat-contract-and-ordering.md) | typeAt diagnostic contract, collect-before-lower ordering, and the union-annotation landing | lean | L |  | T-P1-18 |  | `done` | omp-proc-m0-06 |
 | [T-P1-20](phases/P1-lean-core/tasks/T-P1-20-checker-hardening-timebox.md) | Recursive self-ref discriminator under full guarding (timeboxed hardening) | lean | L |  | T-P1-19 |  | `done` | omp-proc-m0-06 |
+| [T-P1-21](phases/P1-lean-core/tasks/T-P1-21-array-number-search-frac.md) | Array includes/indexOf over numbers: erased fractional values compare equal (silently wrong meaning) | lean | M | ★ | T-P0-30 |  | `todo` | — |
 | [T-P1-EXIT](phases/P1-lean-core/tasks/T-P1-EXIT-p1-exit.md) | P1 exit: gates, report, ADRs Accepted | lean | S |  | T-P1-05, T-P1-06, T-P1-08, T-P1-10, T-P1-11, T-P1-12, T-M0-EXIT |  | `done` | omp-lean-p1-06 |
 
 ## P2 — Translator TSIR → Lean + non-Effect proof port
@@ -157,7 +159,7 @@ Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `todo` | — |
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
