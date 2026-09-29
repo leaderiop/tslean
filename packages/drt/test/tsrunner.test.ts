@@ -38,16 +38,16 @@ describe("runTs results", () => {
     expect(broken.status).toBe("error")
   })
 
-  it("reports a result the worker cannot transfer as a runner error, never as a thrown outcome (reviewer, T-PS-11)", async () => {
+  it("reports a result the worker cannot post back as a runner error, never as a thrown outcome (reviewer, T-PS-11)", async () => {
     // A normal return whose value the structured clone rejects (an accessor
     // that throws, a function) used to be caught by the call's own catch and
     // reported as a throw, which replay confirms.
-    const p = fixturePath("untransferable.ts")
+    const p = fixturePath("unpostable.ts")
     writeFileSync(p, "export function getterThrows(): unknown { return { get x(): number { throw new Error('no') } } }\nexport function fnResult(): unknown { return () => 1 }\n")
     for (const exportName of ["getterThrows", "fnResult"]) {
       const outcome = await runTs({ modulePath: p, exportName, args: [] })
       expect(outcome.status, exportName).toBe("error")
-      if (outcome.status === "error") expect(outcome.message).toContain("cannot transfer the outcome")
+      if (outcome.status === "error") expect(outcome.message).toContain("cannot post the outcome")
     }
   })
 

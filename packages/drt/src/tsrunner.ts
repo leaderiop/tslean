@@ -78,14 +78,14 @@ async function main() {
     outcome = { ok: false, value: thrown }
   }
   // Posting is outside the call's try: a result the structured clone cannot
-  // transfer (a function, an accessor that throws) is a runner error, never
+  // copy (a function, an accessor that throws) is a runner error, never
   // a "thrown" outcome of the called function — replay confirms throws.
   try {
     parentPort.postMessage({ kind: "done", ok: outcome.ok, value: outcome.value, args: workerData.args })
   } catch (failure) {
     parentPort.postMessage({
       kind: "error",
-      message: "tsl-value: cannot transfer the outcome: " + (failure instanceof Error ? failure.message : String(failure)),
+      message: "tsl-value: cannot post the outcome: " + (failure instanceof Error ? failure.message : String(failure)),
     })
   }
 }
