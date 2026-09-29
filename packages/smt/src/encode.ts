@@ -1,540 +1,982 @@
-import { createHash } from "node:crypto"
-import type { TsirModule, TsirStmt, TsirExpr, TsirType } from "@ts-lean/tsir"
-/** The SMT-LIB encoding of one TSIR function, bounded to depth `N`.
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+
+/** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
+ * (spec 010, ADR-EL-015). The encoder is a guarded symbolic executor:
  *
- * Encoding rules (spec 010):
- * - JsNum is an algebraic datatype: jsInt(payload: Int), jsFrac(fnum, fden),
- *   jsNaN, jsPosInf, jsNegInf. Numeric operators are total define-fun
- *   wrappers with NaN propagation for non-jsInt operands (spec 006 §3–§5).
- * - Strings are `Seq (_ BitVec 16)` — UTF-16 code units — never Z3's native
- *   code-point string theory. A string literal is a str.++ chain of
- *   `seq.unit ((_ int2bv 16) code)` per character.
- * - Records become algebraic datatypes with one constructor; arrays become
- *   sequences of the element sort with `(seq.len s) <= N`.
- * - `for`/`for…of` loops unroll to N iterations; the loop condition still
- *   holding after the last unrolled iteration asserts the `bound-exceeded`
- *   flag, and any unsupported statement form asserts it too — a BOUNDED
- *   result with the flag set is an honest under-approximation. */
+ * - **Path guards (T-PS-10).** Every statement is lowered under a *live path*
+ *   condition. A `return` asserts `(=> live (= result v))` and ends its
+ *   path; `if`/`switch`/loops fork the live path and merge only the paths
+ *   that complete normally, with `ite` over the branch guards. Statements
+ *   after a return, `break` or `continue` are lowered only under the paths
+ *   that reach them, and dead code (no live path) is not lowered at all.
+ *   Definitional equalities of fresh constants are asserted unguarded: they
+ *   cannot constrain the inputs.
+ * - **JsNum (spec 006 via spec 010 §2).** A five-way datatype; `jsFrac`
+ *   carries no magnitude, only an identity witness `fid` (same `fid` ⇒ same
+ *   JavaScript value; distinct `fid`s say nothing). Every operator follows
+ *   the spec 006 tables. Where the model *fails* (unsafe integer operand or
+ *   result, a comparison that depends on an erased fraction, a zero's sign),
+ *   the operator returns a **havoc** value: a fresh constant, memoized per
+ *   operator and operand terms (identical terms denote identical JavaScript
+ *   values, so the memo is sound), constrained only by facts that hold for
+ *   every JavaScript outcome of that case. Havoc over-approximates, so an
+ *   unsat answer stays sound; each failing occurrence is also recorded in
+ *   the `model-fail` flag so the driver can first look for counterexamples
+ *   that never touch a havoc value (those must replay exactly).
+ * - **Model escapes.** An execution state the sorts cannot represent (an
+ *   out-of-bounds array read yields `undefined`) is recorded in the
+ *   `model-escape` flag instead of being dropped; the driver must not report
+ *   BOUNDED while an escape is reachable.
+ * - **Bounds.** Loops unroll to `N` iterations; a live path that still
+ *   satisfies the loop condition after the last iteration asserts
+ *   `bound-exceeded`, which the script forbids. BOUNDED therefore means "no
+ *   violation among executions with at most N iterations per loop entry and
+ *   array inputs of length at most N" (spec 010 §5–§6).
+ * - **Unsupported forms** are collected in `unsupported` (one shared list
+ *   for every branch and iteration); any entry makes the whole query
+ *   `unknown` in the driver. */
 export interface EncodeResult {
-  /** The complete SMT-LIB 2 script. */
+  /** The SMT-LIB 2 script: prelude, declarations and body assertions. */
   readonly script: string
   /** The function's parameter names, in order. */
   readonly params: readonly string[]
   /** The statement/expression forms the encoder met but does not support.
-   * Non-empty means the script under-approximates the function (the
-   * bound-exceeded flag is forced true). */
+   * Non-empty means the script does not encode the function. */
   readonly unsupported: readonly string[]
+  /** The lowered `requires` terms (Bool), when specs were given. */
+  readonly requires: readonly string[]
+  /** The lowered `ensures` terms (Bool), when specs were given. */
+  readonly ensures: readonly string[]
+  /** Why a `model-escape` may be reachable (empty: the flag is false). */
+  readonly escapes: readonly string[]
+  /** Whether any operator occurrence may take its havoc (model-fail) case. */
+  readonly mayFail: boolean
 }
-const JS_NUM = "JsNum"
-const JS_NUM_DECL = `(declare-datatypes ((${JS_NUM} 0)) ((
+
+export interface EncodeSpecs {
+  readonly requires: readonly TsirExpr[]
+  readonly ensures: readonly TsirExpr[]
+}
+
+export const JS_NUM = "JsNum"
+const STR = "(Seq (_ BitVec 16))"
+const BOOL = "Bool"
+const MAX_SAFE = "9007199254740991"
+
+/** The reserved spec binding for the function's result (T-PS-02). */
+const RESULT_BINDINGS: readonly string[] = ["__result", "l:__result"]
+
+const PA = "(payload a)"
+const PB = "(payload b)"
+const NAN_EITHER = "(or (is-jsNaN a) (is-jsNaN b))"
+const INT_BOTH = "(and (is-jsInt a) (is-jsInt b))"
+const SAME_FRAC = "(and (is-jsFrac a) (is-jsFrac b) (= (fid a) (fid b)))"
+
+/** The JsNum datatype and the spec 006 operator tables. Each `*Fail`
+ * predicate is exactly the "fail e" rows of the operator's table (plus the
+ * cases this encoding does not refine); each operator takes the havoc value
+ * `h` it returns on those rows. */
+export const PRELUDE = [
+  `(declare-datatypes ((${JS_NUM} 0)) ((
   (jsInt (payload Int))
-  (jsFrac (fnum Int) (fden Int))
+  (jsFrac (fid Int))
   jsNaN
   jsPosInf
   jsNegInf
-)))`
-interface NumOpDecl {
-  readonly op: string
-  readonly smt: string
-  readonly returnsNumber: boolean
-}
-const NUM_OPS: readonly NumOpDecl[] = [
-  { op: "add", smt: "(+ (payload a) (payload b))", returnsNumber: true },
-  { op: "sub", smt: "(- (payload a) (payload b))", returnsNumber: true },
-  { op: "mul", smt: "(* (payload a) (payload b))", returnsNumber: true },
-  { op: "lt", smt: "(< (payload a) (payload b))", returnsNumber: false },
-  { op: "le", smt: "(<= (payload a) (payload b))", returnsNumber: false },
-  { op: "gt", smt: "(> (payload a) (payload b))", returnsNumber: false },
-  { op: "ge", smt: "(>= (payload a) (payload b))", returnsNumber: false },
-  { op: "eq", smt: "(= (payload a) (payload b))", returnsNumber: false },
-  { op: "ne", smt: "(not (= (payload a) (payload b)))", returnsNumber: false },
-]
-function numOpDecls(): string {
-  return NUM_OPS.map(({ op, smt, returnsNumber }) => {
-    const name = `num${op.charAt(0).toUpperCase()}${op.slice(1)}`
-    const sort = returnsNumber ? JS_NUM : "Bool"
-    const body =
-      returnsNumber
-        ? `(ite (and (is-jsInt a) (is-jsInt b)) (jsInt ${smt}) jsNaN)`
-        : `(ite (and (is-jsInt a) (is-jsInt b)) ${smt} false)`
-    return `(define-fun ${name} ((a ${JS_NUM}) (b ${JS_NUM})) ${sort} ${body})`
-  }).join("\n")
-}
-interface RecordDecl {
+)))`,
+  `(define-fun safeInt ((i Int)) Bool (and (<= (- ${MAX_SAFE}) i) (<= i ${MAX_SAFE})))`,
+  `(define-fun isInf ((a ${JS_NUM})) Bool (or (is-jsPosInf a) (is-jsNegInf a)))`,
+  `(define-fun isZero ((a ${JS_NUM})) Bool (and (is-jsInt a) (= (payload a) 0)))`,
+  `(define-fun isPos ((a ${JS_NUM})) Bool (or (is-jsPosInf a) (and (is-jsInt a) (> (payload a) 0))))`,
+  `(define-fun numTruthy ((a ${JS_NUM})) Bool (not (or (is-jsNaN a) (isZero a))))`,
+  // -a: int negates (a zero folds to int 0), infinities swap, NaN stays; a
+  // negated fraction is a different value, so it takes a fresh identity f.
+  `(define-fun numNeg ((a ${JS_NUM}) (f Int)) ${JS_NUM} (ite (is-jsInt a) (jsInt (- ${PA})) (ite (is-jsPosInf a) jsNegInf (ite (is-jsNegInf a) jsPosInf (ite (is-jsFrac a) (jsFrac f) a)))))`,
+  // a + b (spec 006 §3): unsafe int operand/result → unsafeNumber; a
+  // remaining case with a fraction → nonIntegral.
+  `(define-fun addFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (not (and (safeInt ${PA}) (safeInt ${PB}) (safeInt (+ ${PA} ${PB})))) (and (not (isInf a)) (not (isInf b))))))`,
+  `(define-fun numAdd ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (addFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (jsInt (+ ${PA} ${PB})) (ite (or (and (is-jsPosInf a) (is-jsNegInf b)) (and (is-jsNegInf a) (is-jsPosInf b))) jsNaN (ite (isInf a) a b))))))`,
+  // a * b.
+  `(define-fun mulFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (not (and (safeInt ${PA}) (safeInt ${PB}) (safeInt (* ${PA} ${PB})))) (ite (or (isInf a) (isInf b)) (or (is-jsFrac a) (is-jsFrac b)) (not (or (isZero a) (isZero b)))))))`,
+  `(define-fun numMul ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (mulFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (jsInt (* ${PA} ${PB})) (ite (or (isInf a) (isInf b)) (ite (or (isZero a) (isZero b)) jsNaN (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf)) (jsInt 0))))))`,
+  // a / b: a non-divisible safe quotient is a fraction (fresh identity f);
+  // a nonzero value over zero depends on the zero's sign (signOfZero).
+  `(define-fun divFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (or (not (safeInt ${PA})) (not (safeInt ${PB})) (and (= ${PB} 0) (not (= ${PA} 0)))) (ite (and (isInf a) (isInf b)) false (ite (and (isInf a) (is-jsInt b)) (= ${PB} 0) (ite (and (is-jsInt a) (isInf b)) false true))))))`,
+  `(define-fun numDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM}) (f Int)) ${JS_NUM} (ite (divFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (ite (= ${PB} 0) jsNaN (ite (= (mod ${PA} ${PB}) 0) (jsInt (div ${PA} ${PB})) (jsFrac f))) (ite (and (isInf a) (isInf b)) jsNaN (ite (isInf a) (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf) (jsInt 0)))))))`,
+  // a % b: ECMAScript remainder truncates (Int.tmod); x % 0 is NaN for every x.
+  `(define-fun tmod ((i Int) (j Int)) Int (ite (>= i 0) (mod i (abs j)) (- (mod (- i) (abs j)))))`,
+  `(define-fun modFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isZero b)) (not (isInf a)) (or (is-jsFrac a) (is-jsFrac b))))`,
+  `(define-fun numMod ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (modFail a b) h (ite (or ${NAN_EITHER} (isZero b) (isInf a)) jsNaN (ite (isInf b) a (jsInt (tmod ${PA} ${PB}))))))`,
+  // Math.floor(a / b) recognized as floor division (spec 006 §3.1): exact
+  // for safe ints with a nonzero divisor; every other case is havoc.
+  `(define-fun floorDivFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (not (and ${INT_BOTH} (safeInt ${PA}) (safeInt ${PB}) (not (= ${PB} 0)))))`,
+  `(define-fun numFloorDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (floorDivFail a b) h (jsInt (ite (> ${PB} 0) (div ${PA} ${PB}) (div (- ${PA}) (- ${PB}))))))`,
+  // Ordering (spec 006 §4): NaN is unordered, infinities are ordered, a
+  // fraction against an int or a different fraction is nonIntegral.
+  `(define-fun cmpFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isInf a)) (not (isInf b)) (or (is-jsFrac a) (is-jsFrac b)) (not ${SAME_FRAC})))`,
+  `(define-fun numLt ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (cmpFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (< ${PA} ${PB}) (ite ${SAME_FRAC} false (ite (is-jsNegInf a) (not (is-jsNegInf b)) (ite (is-jsPosInf a) false (is-jsPosInf b))))))))`,
+  `(define-fun numLe ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (cmpFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (<= ${PA} ${PB}) (ite ${SAME_FRAC} true (ite (is-jsNegInf a) true (is-jsPosInf b)))))))`,
+  // Strict equality: NaN equals nothing; a fraction equals only a fraction
+  // with the same identity; two distinct identities are nonIntegral.
+  `(define-fun eqFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (is-jsFrac a) (is-jsFrac b) (not (= (fid a) (fid b)))))`,
+  `(define-fun numEq ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (eqFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (= ${PA} ${PB}) (= a b)))))`,
+].join("\n")
+
+export interface RecordDecl {
+  readonly id: string
   readonly name: string
-  readonly constructorText: string
-  readonly fieldNames: readonly string[]
+  /** The datatype sort symbol. */
+  readonly sort: string
+  /** The field names, in declaration order, with their sorts. */
+  readonly fields: readonly { readonly name: string; readonly sort: string }[]
 }
-export function sortFor(type: TsirType, records: ReadonlyMap<string, RecordDecl>): string {
+
+/** SMT sort text of a TSIR type, or undefined when the type is outside the
+ * encoded subset (options, unions, maps, functions, bigint, …). */
+export function sortFor(
+  type: TsirType,
+  records: ReadonlyMap<string, RecordDecl>,
+  aliases: ReadonlyMap<string, TsirType> = new Map(),
+  seen: ReadonlySet<string> = new Set(),
+): string | undefined {
   switch (type.k) {
     case "num":
       return JS_NUM
     case "str":
-      return "(Seq (_ BitVec 16))"
+      return STR
     case "bool":
-      return "Bool"
-    case "array":
-      return `(Seq ${sortFor(type.elem, records)})`
+      return BOOL
+    case "lit":
+      if (typeof type.value === "number") return JS_NUM
+      if (typeof type.value === "string") return STR
+      return BOOL
+    case "array": {
+      const elem = sortFor(type.elem, records, aliases, seen)
+      return elem === undefined ? undefined : `(Seq ${elem})`
+    }
     case "ref": {
       const record = records.get(type.decl)
-      return record?.name ?? JS_NUM
+      if (record !== undefined) return record.sort
+      const target = aliases.get(type.decl)
+      if (target === undefined || seen.has(type.decl)) return undefined
+      return sortFor(target, records, aliases, new Set([...seen, type.decl]))
     }
     default:
-      return JS_NUM
+      return undefined
   }
 }
+
+function quoted(text: string): string {
+  return `|${text.replaceAll("|", "_").replaceAll("\\", "_")}|`
+}
+
+function aliasesOf(tsir: TsirModule): ReadonlyMap<string, TsirType> {
+  const map = new Map<string, TsirType>()
+  for (const decl of tsir.types) if (decl.k === "alias") map.set(decl.id, decl.target)
+  return map
+}
+
+/** The encodable record declarations of a module, in dependency order. A
+ * record with an optional field, a field of an unencodable type, or a
+ * recursive shape is left out; values of that type are unsupported. */
 export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl> {
   const map = new Map<string, RecordDecl>()
-  for (const decl of tsir.types) {
-    if (decl.k !== "record") continue
-    const fields = decl.fields
-      .map((field) => `(${field.name} ${sortFor(field.type, map)})`)
-      .join(" ")
-    map.set(decl.id, {
-      name: decl.name,
-      constructorText: `(${decl.name} ${fields})`,
-      fieldNames: decl.fields.map((field) => field.name),
-    })
+  const aliases = aliasesOf(tsir)
+  let progress = true
+  while (progress) {
+    progress = false
+    for (const decl of tsir.types) {
+      if (decl.k !== "record" || map.has(decl.id)) continue
+      if (decl.fields.some((field) => field.optional)) continue
+      const fields: { name: string; sort: string }[] = []
+      for (const field of decl.fields) {
+        const sort = sortFor(field.type, map, aliases)
+        if (sort === undefined) break
+        fields.push({ name: field.name, sort })
+      }
+      if (fields.length !== decl.fields.length) continue
+      map.set(decl.id, { id: decl.id, name: decl.name, sort: quoted(`rec:${decl.name}`), fields })
+      progress = true
+    }
   }
   return map
 }
+
+/** The datatype selector of one record field. */
+export function selectorOf(record: RecordDecl, field: string): string {
+  return quoted(`${record.name}.${field}`)
+}
+
 function recordDeclsText(records: ReadonlyMap<string, RecordDecl>): string {
   const lines: string[] = []
-  for (const [, decl] of records) {
-    // decl.constructorText is `(Entry (field sort) ...)`; wrap it in the
-    // SMT-LIB datatype declaration syntax: ((Entry 0)) (((mkEntry ...))).
-    const inner = decl.constructorText.replace(/^\(/, "(mk").replace(/^\(mk/, "(mk")
-    lines.push(`(declare-datatypes ((${decl.name} 0)) ((${inner})))`)
+  for (const decl of records.values()) {
+    const fields = decl.fields.map((field) => `(${selectorOf(decl, field.name)} ${field.sort})`).join(" ")
+    lines.push(`(declare-datatypes ((${decl.sort} 0)) (((${quoted(`mk:${decl.name}`)} ${fields}))))`)
   }
   return lines.join("\n")
 }
-interface FieldWrite {
-  readonly kind: "field"
-  readonly name: string
-}
-interface IndexWrite {
-  readonly kind: "index"
-  readonly index: TsirExpr
-}
-type PlaceStep = FieldWrite | IndexWrite
-interface PlacePath {
-  readonly root: string
-  readonly steps: readonly PlaceStep[]
-}
-/** Decompose an assignment target place into its root local and the access
- * steps (field reads / index reads) that reach the written slot. */
-function placePathOf(place: Extract<TsirStmt, { k: "assign" }>["target"]): PlacePath | undefined {
-  const steps: PlaceStep[] = []
-  let cursor: unknown = place
-  let root: string | undefined
-  for (;;) {
-    const view = cursor as {
-      k?: string
-      local?: string
-      obj?: unknown
-      base?: unknown
-      index?: TsirExpr
-      name?: string
-    }
-    if (view.k === "local") {
-      root = view.local
-      break
-    }
-    if (view.k === "field") {
-      steps.unshift({ kind: "field", name: view.name ?? "" })
-      cursor = view.obj
-      continue
-    }
-    if (view.k === "index") {
-      steps.unshift({ kind: "index", index: view.index ?? (0 as never) })
-      cursor = view.base
-      continue
-    }
-    return undefined
-  }
-  return { root: root ?? "", steps }
-}
-function lowerPlace(place: Extract<TsirStmt, { k: "assign" }>["target"], unsupported: string[]): string {
-  const path = placePathOf(place)
-  if (path === undefined) {
-    unsupported.push("assign through an unsupported place")
-    return "jsNaN"
-  }
-  return lowerPlaceFromRoot(path.root, path.steps, unsupported)
-}
-function lowerPlaceFromRoot(root: string, steps: readonly PlaceStep[], unsupported: string[]): string {
-  let term = root
-  for (const step of steps) {
-    if (step.kind === "field") term = `(${term}_${step.name})`
-    else term = `(seq.nth ${term} ${lowerExpr(step.index, unsupported)})`
-  }
-  return term
-}
-/** Encode one TSIR function bounded to depth N as an SMT-LIB 2 script. */
-export interface EncodeResult {
-  readonly script: string
-  readonly params: readonly string[]
-  readonly unsupported: readonly string[]
-}
-export function encodeFunction(
-  tsir: TsirModule,
-  fnName: string,
-  depth: number,
-): EncodeResult {
-  const fn = tsir.functions.find((f) => f.name === fnName)
-  if (fn === undefined) throw new Error(`encode: function ${fnName} not found`)
-  const records = recordDeclsOf(tsir)
-  const enc = new Encoder(records, depth)
-  for (const param of fn.params) {
-    enc.declareInput(param.id, sortFor(param.type, records))
-  }
-  enc.declareInput("result", sortFor(fn.result, records))
-  enc.declareInput("bound-exceeded", "Bool")
-  enc.assertions.push("(assert (not bound-exceeded))")
-  enc.lowerStatements(fn.body)
-  if (enc.unsupported.length > 0) {
-    enc.assertions.push("(assert bound-exceeded)")
-  }
-  const bounds: string[] = []
-  for (const param of fn.params) {
-    const sort = sortFor(param.type, records)
-    if (sort.startsWith("(Seq ")) {
-      bounds.push(`(assert (<= (seq.len ${smtName(param.id)}) ${depth}))`)
-    }
-  }
-  const script = [JS_NUM_DECL, numOpDecls(), recordDeclsText(records), ...enc.declarations, ...bounds, ...enc.assertions].join("\n")
-  return { script, params: fn.params.map((p) => p.name), unsupported: enc.unsupported }
-}
-class Encoder {
-  readonly declarations: string[] = []
-  readonly assertions: string[] = []
-  readonly unsupported: string[] = []
-  readonly assigned = new Set<string>()
-  readonly records: ReadonlyMap<string, RecordDecl>
-  readonly depth: number
-  state: Map<string, string> = new Map()
-  private counter = 0
-  constructor(records: ReadonlyMap<string, RecordDecl>, depth: number) {
-    this.records = records
-    this.depth = depth
-  }
-  fork(): Encoder {
-    const inner = new Encoder(this.records, this.depth)
-    inner.state = new Map(this.state)
-    return inner
-  }
-  fresh(name: string): string {
-    this.counter += 1
-    return `${smtName(name)}_${this.counter}`
-  }
-  declareInput(name: string, sort: string): void {
-    const smt = smtName(name)
-    this.declarations.push(`(declare-const ${smt} ${sort})`)
-    this.state.set(name, smt)
-  }
-  assignLocal(name: string, term: string, sort: string): void {
-    const fresh = this.fresh(smtName(name))
-    this.declarations.push(`(declare-const ${fresh} ${sort})`)
-    this.assertions.push(`(assert (= ${fresh} ${term}))`)
-    this.state.set(name, fresh)
-    this.assigned.add(name)
-  }
-  lowerStatements(statements: readonly TsirStmt[]): void {
-    for (const statement of statements) this.lowerStatement(statement)
-  }
-  lowerAssign(target: Extract<TsirStmt, { k: "assign" }>["target"], value: string): void {
-    const path = placePathOf(target)
-    if (path === undefined) {
-      this.reportUnsupported("assign through an unsupported place")
-      return
-    }
-    // v0: one index level into the root sequence plus one field write (the
-    const indexStep = path.steps.find((step): step is IndexWrite => step.kind === "index")
-    const fieldSteps = path.steps.filter((step): step is FieldWrite => step.kind === "field")
-    if (indexStep === undefined || fieldSteps.length !== 1 || path.steps[path.steps.length - 1]?.kind !== "field") {
-      this.reportUnsupported("assign through a place deeper than the supported shape")
-      return
-    }
-    const arrayTerm = path.root
-    const indexTerm = lowerExpr(indexStep.index, this.unsupported)
-    const fieldName = fieldSteps[0]!.name
-    const oldElement = `(seq.nth ${arrayTerm} ${indexTerm})`
-    const record = [...this.records.values()].find((decl) => decl.fieldNames.includes(fieldName))
-    if (record === undefined) {
-      this.reportUnsupported(`field write on an unknown record shape (${fieldName})`)
-      return
-    }
-    const newElement = record.fieldNames
-      .map((name) => (name === fieldName ? `(${name} ${value})` : `(${name} (${name} ${oldElement}))`))
-      .join(" ")
-    const updatedSeq = `(seq.update ${arrayTerm} ${indexTerm} (mk${record.name} ${newElement}))`
-    this.assignLocal(arrayTerm, updatedSeq, `(Seq ${record.name})`)
-  }
-  lowerStatement(statement: TsirStmt): void {
-    switch (statement.k) {
-      case "let": {
-        const term = lowerExpr(statement.init ?? ({ k: "lit", value: null } as TsirExpr), this.unsupported, this.state)
-        const sort = sortFor(statement.type, this.records)
-        this.assignLocal(statement.name, term, sort)
-        break
-      }
-      case "assign": {
-        const value = lowerExpr(statement.value, this.unsupported, this.state)
-        this.lowerAssign(statement.target, value)
-        break
-      }
-      case "expr":
-        lowerExpr(statement.expr, this.unsupported, this.state)
-        break
-      case "return":
-        this.assertions.push(`(assert (= result ${lowerExpr(statement.value ?? ({ k: "lit", value: null } as TsirExpr), this.unsupported, this.state)}))`)
-        break
-      case "if": {
-        const cond = lowerExpr(statement.cond, this.unsupported, this.state)
-        const thenFork = this.fork()
-        thenFork.lowerStatements(statement.then)
-        const elseFork = this.fork()
-        elseFork.lowerStatements(statement.else)
-        this.absorbDeclarations(thenFork)
-        this.absorbDeclarations(elseFork)
-        this.absorbImplications(cond, thenFork.assertions, elseFork.assertions)
-        this.mergeStates(cond, thenFork.state, elseFork.state)
-        break
-      }
-      case "loop":
-        this.lowerLoop(statement)
-        break
-      case "forOf":
-        this.lowerForOf(statement)
-        break
-      case "throw":
-        this.reportUnsupported("throw statement")
-        break
-      case "try":
-        this.reportUnsupported("try statement")
-        break
-      case "genBlock":
-        this.reportUnsupported("genBlock statement")
-        break
-      case "switch":
-        this.reportUnsupported("switch statement")
-        break
-      case "break":
-        this.reportUnsupported("break statement")
-        break
-      case "continue":
-        this.reportUnsupported("continue statement")
-        break
-      default:
-        this.reportUnsupported("unknown statement form")
-    }
-  }
-  private reportUnsupported(detail: string): void {
-    this.unsupported.push(detail)
-    // The honest under-approximation: unsupported forms force the bound
-    // flag, marking the result as an incomplete bounded analysis.
-    this.assertions.push("(assert bound-exceeded)")
-  }
-  /** `for`/`while` loops unroll to depth iterations. The loop condition is
-   * asserted as an implication over each unrolled body, and the condition
-   * still holding after the last unrolled iteration asserts the
-   * bound-exceeded flag. */
-  private lowerLoop(statement: Extract<TsirStmt, { k: "loop" }>): void {
-    this.lowerStatements(statement.init)
-    for (let index = 0; index < this.depth; index += 1) {
-      const condition = statement.cond === null ? undefined : lowerExpr(statement.cond, this.unsupported, this.state)
-      const inner = this.fork()
-      inner.lowerStatements(statement.body)
-      this.absorbDeclarations(inner)
-      if (condition !== undefined) {
-        this.absorbImplications(condition, inner.assertions, [])
-      } else {
-        this.absorbAssertions(inner.assertions)
-      }
-      this.lowerStatements(statement.update)
-    }
-    const condition = statement.cond === null ? undefined : lowerExpr(statement.cond, this.unsupported, this.state)
-    this.assertions.push(`(assert (=> ${condition ?? "true"} bound-exceeded))`)
-  }
-  /** `for…of` over a sequence unrolls to depth iterations, binding the loop
-   * variable to `(seq.nth seq i)` per iteration; the sequence still having
-   * elements after the last unrolled iteration asserts bound-exceeded. */
-  private lowerForOf(statement: Extract<TsirStmt, { k: "forOf" }>): void {
-    const iterable = lowerExpr(statement.iterable, this.unsupported, this.state)
-    const elementSort = this.elementSortOf(iterable)
-    for (let index = 0; index < this.depth; index += 1) {
-      const bindingFresh = this.fresh(statement.binding)
-      this.declarations.push(`(declare-const ${bindingFresh} ${elementSort})`)
-      this.assertions.push(`(assert (= ${bindingFresh} (seq.nth ${iterable} ${index})))`)
-      const inner = this.fork()
-      inner.state.set(statement.binding, bindingFresh)
-      inner.lowerStatements(statement.body)
-      this.absorbDeclarations(inner)
-      this.absorbAssertions(inner.assertions)
-    }
-    this.assertions.push(`(assert (=> (< ${this.depth} (seq.len ${iterable})) bound-exceeded))`)
-  }
-  private elementSortOf(iterableTerm: string): string {
-    for (const line of this.declarations) {
-      const match = /\(declare-const (\S+) \(Seq (.+)\)\)/.exec(line)
-      if (match !== null && iterableTerm.includes(match[1]!)) return match[2]!
-    }
-    return JS_NUM
-  }
-  private absorbDeclarations(inner: Encoder): void {
-    this.declarations.push(...inner.declarations)
-  }
-  private absorbAssertions(assertions: readonly string[]): void {
-    this.assertions.push(...assertions)
-  }
-  private absorbImplications(condition: string, thenAssertions: readonly string[], elseAssertions: readonly string[]): void {
-    for (const assertion of thenAssertions) {
-      this.assertions.push(`(assert (=> ${condition} ${stripAssertion(assertion)}))`)
-    }
-    for (const assertion of elseAssertions) {
-      this.assertions.push(`(assert (=> (not ${condition}) ${stripAssertion(assertion)}))`)
-    }
-  }
-  private mergeStates(
-    condition: string,
-    thenState: ReadonlyMap<string, string>,
-    elseState: ReadonlyMap<string, string>,
-  ): void {
-    const assigned = new Set<string>()
-    for (const name of thenState.keys()) {
-      if (this.state.has(name)) assigned.add(name)
-    }
-    for (const name of elseState.keys()) {
-      if (this.state.has(name)) assigned.add(name)
-    }
-    for (const name of assigned) {
-      const thenTerm = thenState.get(name) ?? this.state.get(name)!
-      const elseTerm = elseState.get(name) ?? this.state.get(name)!
-      if (thenTerm === elseTerm) continue
-      const fresh = this.fresh(name)
-      const sort = this.sortOfTerm(thenTerm)
-      this.declarations.push(`(declare-const ${fresh} ${sort})`)
-      this.assertions.push(`(assert (= ${fresh} (ite ${condition} ${thenTerm} ${elseTerm})))`)
-      this.state.set(name, fresh)
-    }
-  }
-  private sortOfTerm(term: string): string {
-    if (term.includes(JS_NUM)) return JS_NUM
-    if (term.includes("(Seq ")) return "(Seq (_ BitVec 16))"
-    return "Int"
-  }
-  /** Field write on a sequence element (`accounts[i].balance = v`): the
-   * element is reconstructed from the owning record's declared fields with
-   * the written field's new value, then the sequence updates in place via
-   * seq.update. This is the bounded model's core element mutation. */
-  private lowerAssignToSequenceElement(
-    arrayTerm: string,
-    indexTerm: string,
-    fieldName: string,
-    value: string,
-  ): void {
-    const record = [...this.records.values()].find((decl) => decl.fieldNames.includes(fieldName))
-    if (record === undefined) {
-      this.reportUnsupported(`field write on an unknown record shape (${fieldName})`)
-      return
-    }
-    const oldElement = `(seq.nth ${arrayTerm} ${indexTerm})`
-    const newElement = record.fieldNames
-      .map((name) => (name === fieldName ? `(${name} ${value})` : `(${name} (${name} ${oldElement}))`))
-      .join(" ")
-    const updatedSeq = `(seq.update ${arrayTerm} ${indexTerm} (mk${record.name} ${newElement}))`
-    this.assignLocal(arrayTerm, updatedSeq, `(Seq ${record.name})`)
-  }
-}
-function stripAssertion(assertion: string): string {
-  return assertion.startsWith("(assert ") ? assertion.slice("(assert ".length, -1) : assertion
-}
-function stringLiteral(text: string): string {
-  const units: string[] = []
-  for (let index = 0; index < text.length; index += 1) {
-    units.push(`(seq.unit ((_ int2bv 16) ${text.charCodeAt(index)}))`)
-  }
-  if (units.length === 0) return "((as seq.empty (Seq (_ BitVec 16))))"
-  if (units.length === 1) return units[0]!
-  return `(str.++ ${units.join(" ")})`
-}
+
 /** Sanitize a TSIR id for SMT-LIB: `:` and `#` are not valid in simple
  * identifiers (Z3 parses `l:x` as a qualified identifier). */
 export function smtName(id: string): string {
   return id.replaceAll(":", "_").replaceAll("#", "_")
 }
-export function lowerExpr(expr: TsirExpr, unsupported: string[], state?: ReadonlyMap<string, string>): string {
-  switch (expr.k) {
-    case "lit":
-      if (expr.value === null) return "jsNaN"
-      if (typeof expr.value === "object" && expr.value !== null && "bigint" in expr.value) {
-        return `(jsInt ${String((expr.value as { bigint: string }).bigint)})`
-      }
-      if (typeof expr.value === "number") return `(jsInt ${String(expr.value)})`
-      if (typeof expr.value === "string") return stringLiteral(expr.value)
-      if (typeof expr.value === "boolean") return expr.value ? "true" : "false"
-      unsupported.push("unknown literal shape")
-      return "jsNaN"
-    case "var": {
-      const raw = String(expr.ref)
-      return state?.get(raw) ?? smtName(raw)
-    }
-    case "field":
-      // Datatype selector: the field name is the selector function applied
-      // to the object term.
-      return `(${expr.name} ${lowerExpr(expr.obj, unsupported, state)})`
-    case "index":
-      return `(seq.nth ${lowerExpr(expr.arr, unsupported, state)} ${lowerExpr(expr.index, unsupported, state)})`
-    case "call":
-      unsupported.push(`call to ${String(expr.callee)}`)
-      return `(call ${String(expr.callee)} ${expr.args.map((arg) => lowerExpr(arg, unsupported, state)).join(" ")})`
-    case "libCall":
-      return `(${expr.model} ${expr.args.map((arg) => lowerExpr(arg, unsupported, state)).join(" ")})`
-    case "extCall":
-      return `(${expr.ext} ${expr.args.map((arg) => lowerExpr(arg, unsupported, state)).join(" ")})`
-    case "num":
-      if (expr.op === "neg") {
-        const arg = lowerExpr(expr.args[0]!, unsupported, state)
-        return `(ite (is-jsInt ${arg}) (jsInt (- (payload ${arg}))) jsNaN)`
-      }
-      return `(num${expr.op.charAt(0).toUpperCase()}${expr.op.slice(1)} ${expr.args.map((arg) => lowerExpr(arg, unsupported, state)).join(" ")})`
-    case "strConcat":
-      if (expr.parts.length === 0) return "((as seq.empty (Seq (_ BitVec 16))))"
-      return `(str.++ ${expr.parts.map((part) => lowerExpr(part, unsupported)).join(" ")})`
-    case "eq":
-      return `(= ${lowerExpr(expr.l, unsupported, state)} ${lowerExpr(expr.r, unsupported, state)})`
-    case "logic":
-      return expr.op === "and"
-        ? `(and ${lowerExpr(expr.l, unsupported, state)} ${lowerExpr(expr.r, unsupported, state)})`
-        : `(or ${lowerExpr(expr.l, unsupported, state)} ${lowerExpr(expr.r, unsupported, state)})`
-    case "not":
-      return `(not ${lowerExpr(expr.arg, unsupported, state)})`
-    case "cond":
-      return `(ite ${lowerExpr(expr.test, unsupported, state)} ${lowerExpr(expr.then, unsupported, state)} ${lowerExpr(expr.else, unsupported, state)})`
-    case "object":
-      unsupported.push("object literal expression")
-      return "jsNaN"
-    case "spreadUpdate":
-      unsupported.push("spread update expression")
-      return "jsNaN"
-    case "spreadMerge":
-      unsupported.push("multi-source spread expression")
-      return "jsNaN"
-    case "array":
-      unsupported.push("array literal expression")
-      return "((as seq.empty (Seq (_ BitVec 16))))"
-    case "lambda":
-      unsupported.push("lambda expression")
-      return "jsNaN"
-    case "typeTest":
-      return `(typeTest-${expr.value ?? expr.op} ${lowerExpr(expr.arg, unsupported, state)})`
-    case "assumeCast":
-      return lowerExpr(expr.arg, unsupported, state)
-    case "yieldStar":
-      unsupported.push("yield* expression")
-      return "jsNaN"
-    default:
-      unsupported.push("unknown expression form")
-      return "jsNaN"
+
+/** An SMT integer numeral (SMT-LIB has no negative literals). */
+function intLit(value: bigint): string {
+  return value < 0n ? `(- ${String(-value)})` : String(value)
+}
+
+interface Val {
+  readonly t: string
+  /** The sort; "" marks a binding outside the encoded subset. */
+  readonly s: string
+}
+type Env = ReadonlyMap<string, Val>
+interface Path {
+  readonly g: string
+  readonly env: Env
+}
+interface Jump {
+  readonly label: string | null
+  readonly path: Path
+}
+interface Flow {
+  readonly normal: Path | null
+  readonly breaks: readonly Jump[]
+  readonly continues: readonly Jump[]
+}
+
+const OPAQUE: Val = { t: "jsNaN", s: "" }
+
+function and(...terms: readonly string[]): string {
+  const parts = terms.filter((term) => term !== "true")
+  if (parts.includes("false")) return "false"
+  if (parts.length === 0) return "true"
+  if (parts.length === 1) return parts[0]!
+  return `(and ${parts.join(" ")})`
+}
+
+function or(...terms: readonly string[]): string {
+  const parts = terms.filter((term) => term !== "false")
+  if (parts.includes("true")) return "true"
+  if (parts.length === 0) return "false"
+  if (parts.length === 1) return parts[0]!
+  return `(or ${parts.join(" ")})`
+}
+
+function not(term: string): string {
+  if (term === "true") return "false"
+  if (term === "false") return "true"
+  return `(not ${term})`
+}
+
+/** Encode one TSIR function bounded to depth N as an SMT-LIB 2 script. The
+ * optional specs are lowered in the same context (so a spec's operator
+ * havoc and fraction identities share the body's memo). */
+export function encodeFunction(
+  tsir: TsirModule,
+  fnName: string,
+  depth: number,
+  specs?: EncodeSpecs,
+): EncodeResult {
+  const fn = tsir.functions.find((f) => f.name === fnName)
+  if (fn === undefined) throw new Error(`encode: function ${fnName} not found`)
+  return new Encoder(tsir, depth).run(fn, specs)
+}
+
+class Encoder {
+  private readonly declarations: string[] = []
+  private readonly assertions: string[] = []
+  private readonly unsupported: string[] = []
+  private readonly escapes: string[] = []
+  private readonly escapeTerms: string[] = []
+  private readonly failTerms: string[] = []
+  private readonly memo = new Map<string, string>()
+  private readonly fracLiterals: string[] = []
+  private readonly records: ReadonlyMap<string, RecordDecl>
+  private readonly aliases: ReadonlyMap<string, TsirType>
+  private readonly depth: number
+  private resultSort = ""
+  private counter = 0
+
+  constructor(tsir: TsirModule, depth: number) {
+    this.records = recordDeclsOf(tsir)
+    this.aliases = aliasesOf(tsir)
+    this.depth = depth
   }
+
+  run(fn: TsirFunction, specs: EncodeSpecs | undefined): EncodeResult {
+    const env = new Map<string, Val>()
+    for (const param of fn.params) env.set(param.id, this.declareParam(param.id, param.type))
+    this.resultSort = this.sortOf(fn.result) ?? ""
+    this.declarations.push(`(declare-const result ${this.resultSort === "" ? JS_NUM : this.resultSort})`)
+    this.declarations.push("(declare-const bound-exceeded Bool)")
+    this.assertions.push("(assert (not bound-exceeded))")
+    this.execBlock(fn.body, { g: "true", env })
+
+    const requires: string[] = []
+    const ensures: string[] = []
+    if (specs !== undefined) {
+      // Specs read the parameters' entry values and the reserved result.
+      const specEnv = new Map<string, Val>()
+      for (const param of fn.params) specEnv.set(param.id, env.get(param.id)!)
+      const resultVal: Val = { t: "result", s: this.resultSort }
+      for (const name of RESULT_BINDINGS) specEnv.set(name, resultVal)
+      const path: Path = { g: "true", env: specEnv }
+      for (const req of specs.requires) requires.push(this.truthy(this.expr(req, path), "requires"))
+      for (const ens of specs.ensures) ensures.push(this.truthy(this.expr(ens, path), "ensures"))
+    }
+
+    if (this.fracLiterals.length > 1) this.assertions.push(`(assert (distinct ${this.fracLiterals.join(" ")}))`)
+    this.declarations.push("(declare-const model-fail Bool)")
+    this.assertions.push(`(assert (= model-fail ${or(...this.failTerms)}))`)
+    this.declarations.push("(declare-const model-escape Bool)")
+    this.assertions.push(`(assert (= model-escape ${or(...this.escapeTerms)}))`)
+    if (this.unsupported.length > 0) this.assertions.push("(assert bound-exceeded)")
+    const script = [PRELUDE, recordDeclsText(this.records), ...this.declarations, ...this.assertions]
+      .filter((part) => part !== "")
+      .join("\n")
+    return {
+      script,
+      params: fn.params.map((p) => p.name),
+      unsupported: [...this.unsupported],
+      requires,
+      ensures,
+      escapes: [...new Set(this.escapes)],
+      mayFail: this.failTerms.length > 0,
+    }
+  }
+
+  // --- declarations ---------------------------------------------------------
+
+  private sortOf(type: TsirType): string | undefined {
+    return sortFor(type, this.records, this.aliases)
+  }
+
+  private declareParam(id: string, type: TsirType): Val {
+    const sort = this.sortOf(type)
+    const name = smtName(id)
+    // An unencodable parameter is left undeclared; any read is unsupported.
+    if (sort === undefined) return { t: name, s: "" }
+    this.declarations.push(`(declare-const ${name} ${sort})`)
+    if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${this.depth}))`)
+    if (type.k === "lit") {
+      const lit = this.literal(type.value)
+      if (lit !== undefined) this.assertions.push(`(assert (= ${name} ${lit.t}))`)
+    }
+    return { t: name, s: sort }
+  }
+
+  private fresh(base: string, sort: string): string {
+    this.counter += 1
+    const name = `${smtName(base)}_${this.counter}`
+    this.declarations.push(`(declare-const ${name} ${sort})`)
+    return name
+  }
+
+  /** A fresh constant defined as `term` (definitional: it cannot constrain
+   * the inputs, so it is asserted unguarded). Atomic terms are reused. */
+  private define(base: string, term: string, sort: string): string {
+    if (/^[^\s()]+$/.test(term)) return term
+    const name = this.fresh(base, sort)
+    this.assertions.push(`(assert (= ${name} ${term}))`)
+    return name
+  }
+
+  /** A guard term, named when composite so path conditions stay small. */
+  private guard(term: string): string {
+    if (term === "true" || term === "false") return term
+    return this.define("g", term, BOOL)
+  }
+
+  /** The memoized havoc value of one failing operator occurrence. */
+  private havoc(key: string, sort: string, facts: (h: string) => readonly string[] = () => []): string {
+    const existing = this.memo.get(key)
+    if (existing !== undefined) return existing
+    const name = this.fresh(sort === BOOL ? "hb" : sort === "Int" ? "fid" : "h", sort)
+    for (const fact of facts(name)) this.assertions.push(`(assert ${fact})`)
+    this.memo.set(key, name)
+    return name
+  }
+
+  /** A memoized fresh fraction identity. */
+  private fracId(key: string): string {
+    return this.havoc(`fid|${key}`, "Int")
+  }
+
+  private reportUnsupported(detail: string): void {
+    this.unsupported.push(detail)
+  }
+
+  private escape(guard: string, condition: string, reason: string): void {
+    const term = and(guard, condition)
+    if (term === "false") return
+    this.escapes.push(reason)
+    this.escapeTerms.push(term)
+  }
+
+  private fail(guard: string, condition: string): void {
+    const term = and(guard, condition)
+    if (term !== "false") this.failTerms.push(term)
+  }
+
+  // --- statements -----------------------------------------------------------
+
+  private execBlock(statements: readonly TsirStmt[], start: Path): Flow {
+    let current: Path | null = start
+    const breaks: Jump[] = []
+    const continues: Jump[] = []
+    for (const statement of statements) {
+      // Dead code: no path reaches the statement, so it constrains nothing.
+      if (current === null || current.g === "false") {
+        current = null
+        break
+      }
+      const flow = this.exec(statement, current)
+      breaks.push(...flow.breaks)
+      continues.push(...flow.continues)
+      current = flow.normal
+    }
+    return { normal: current, breaks, continues }
+  }
+
+  private exec(statement: TsirStmt, path: Path): Flow {
+    const none: Flow = { normal: path, breaks: [], continues: [] }
+    const ended: Flow = { normal: null, breaks: [], continues: [] }
+    switch (statement.k) {
+      case "let": {
+        const declared = this.sortOf(statement.type)
+        let value: Val
+        if (statement.init === null) {
+          value = declared === undefined ? OPAQUE : { t: this.fresh(statement.id, declared), s: declared }
+        } else {
+          value = this.expr(statement.init, path)
+          if (declared !== undefined && value.s !== "" && value.s !== declared) {
+            this.reportUnsupported(`let ${statement.name}: initializer sort ${value.s} differs from ${declared}`)
+          }
+          if (value.s !== "") value = { t: this.define(statement.id, value.t, value.s), s: value.s }
+        }
+        const env = new Map(path.env)
+        env.set(statement.id, value)
+        return { ...none, normal: { g: path.g, env } }
+      }
+      case "assign": {
+        if (statement.target.k !== "local") {
+          // A write through a field or index place mutates a heap object that
+          // other bindings may alias; the value-sorted model cannot follow it.
+          this.reportUnsupported("write through a field/index place (heap mutation is outside the bounded model)")
+          return none
+        }
+        const value = this.expr(statement.value, path)
+        const old = path.env.get(statement.target.local)
+        if (old !== undefined && old.s !== "" && value.s !== "" && old.s !== value.s) {
+          this.reportUnsupported(`assignment changes the sort of ${statement.target.local}`)
+        }
+        const env = new Map(path.env)
+        env.set(statement.target.local, value.s === "" ? OPAQUE : { t: this.define(statement.target.local, value.t, value.s), s: value.s })
+        return { ...none, normal: { g: path.g, env } }
+      }
+      case "expr":
+        this.expr(statement.expr, path)
+        return none
+      case "return": {
+        if (statement.value !== null) {
+          const value = this.expr(statement.value, path)
+          if (value.s === "" || this.resultSort === "") {
+            this.reportUnsupported("return of a value outside the encoded subset")
+          } else if (value.s !== this.resultSort) {
+            this.reportUnsupported(`return value sort ${value.s} differs from the result sort ${this.resultSort}`)
+          } else {
+            this.assertions.push(`(assert (=> ${path.g} (= result ${value.t})))`)
+          }
+        }
+        return ended
+      }
+      case "if": {
+        const cond = this.guard(this.truthy(this.expr(statement.cond, path), "if condition"))
+        const thenFlow = this.execBlock(statement.then, { g: this.guard(and(path.g, cond)), env: path.env })
+        const elseFlow = this.execBlock(statement.else, { g: this.guard(and(path.g, not(cond))), env: path.env })
+        return {
+          normal: this.merge([thenFlow.normal, elseFlow.normal]),
+          breaks: [...thenFlow.breaks, ...elseFlow.breaks],
+          continues: [...thenFlow.continues, ...elseFlow.continues],
+        }
+      }
+      case "switch":
+        return this.execSwitch(statement, path)
+      case "loop":
+        return this.execLoop(statement, path)
+      case "forOf":
+        return this.execForOf(statement, path)
+      case "break":
+        return { normal: null, breaks: [{ label: statement.label, path }], continues: [] }
+      case "continue":
+        return { normal: null, breaks: [], continues: [{ label: statement.label, path }] }
+      case "throw":
+        this.reportUnsupported("throw statement")
+        return ended
+      case "try":
+        this.reportUnsupported("try statement")
+        return none
+      case "genBlock":
+        this.reportUnsupported("genBlock statement")
+        return none
+      default:
+        this.reportUnsupported("unknown statement form")
+        return none
+    }
+  }
+
+  /** Merge the paths that reach a join point. The guards of distinct
+   * branches are mutually exclusive, so a binding's merged value is an
+   * `ite` chain over the guards; bindings missing from a path were
+   * block-scoped to the other branches and do not survive the join. */
+  private merge(candidates: readonly (Path | null)[]): Path | null {
+    const paths = candidates.filter((p): p is Path => p !== null && p.g !== "false")
+    if (paths.length === 0) return null
+    if (paths.length === 1) return paths[0]!
+    const g = this.guard(or(...paths.map((p) => p.g)))
+    const env = new Map<string, Val>()
+    for (const [name, first] of paths[0]!.env) {
+      const values = paths.map((p) => p.env.get(name))
+      if (values.some((v) => v === undefined)) continue
+      const vals = values as Val[]
+      if (vals.every((v) => v.t === first.t && v.s === first.s)) {
+        env.set(name, first)
+        continue
+      }
+      if (vals.some((v) => v.s === "" || v.s !== first.s)) {
+        env.set(name, OPAQUE)
+        continue
+      }
+      let term = vals[vals.length - 1]!.t
+      for (let i = vals.length - 2; i >= 0; i -= 1) term = `(ite ${paths[i]!.g} ${vals[i]!.t} ${term})`
+      env.set(name, { t: this.define(name, term, first.s), s: first.s })
+    }
+    return { g, env }
+  }
+
+  private targets(jump: Jump, label: string | null): boolean {
+    return jump.label === null || jump.label === label
+  }
+
+  /** `for`/`while`/`do…while` unrolled to depth iterations. Each iteration
+   * forks the live path on the condition; `break` paths join the exits,
+   * `continue` paths join the update; a live path that still satisfies the
+   * condition after the last iteration asserts bound-exceeded. */
+  private execLoop(statement: Extract<TsirStmt, { k: "loop" }>, path: Path): Flow {
+    const init = this.execBlock(statement.init, path)
+    const outerBreaks: Jump[] = [...init.breaks]
+    const outerContinues: Jump[] = [...init.continues]
+    const exits: (Path | null)[] = []
+    let current = init.normal
+    const condition = (at: Path): string =>
+      statement.cond === null ? "true" : this.guard(this.truthy(this.expr(statement.cond, at), "loop condition"))
+    for (let index = 0; index < this.depth && current !== null; index += 1) {
+      if (!(statement.kind === "doWhile" && index === 0)) {
+        const c = condition(current)
+        exits.push({ g: this.guard(and(current.g, not(c))), env: current.env })
+        const entered: Path = { g: this.guard(and(current.g, c)), env: current.env }
+        if (entered.g === "false") {
+          current = null
+          break
+        }
+        current = entered
+      }
+      const body = this.execBlock(statement.body, current)
+      const continued: (Path | null)[] = [body.normal]
+      for (const jump of body.breaks) {
+        if (this.targets(jump, statement.label)) exits.push(jump.path)
+        else outerBreaks.push(jump)
+      }
+      for (const jump of body.continues) {
+        if (this.targets(jump, statement.label)) continued.push(jump.path)
+        else outerContinues.push(jump)
+      }
+      const next = this.merge(continued)
+      if (next === null) {
+        current = null
+        break
+      }
+      const update = this.execBlock(statement.update, next)
+      outerBreaks.push(...update.breaks)
+      outerContinues.push(...update.continues)
+      current = update.normal
+    }
+    if (current !== null && current.g !== "false") {
+      const c = condition(current)
+      const still = and(current.g, c)
+      if (still !== "false") this.assertions.push(`(assert (=> ${still} bound-exceeded))`)
+      exits.push({ g: this.guard(and(current.g, not(c))), env: current.env })
+    }
+    return { normal: this.merge(exits), breaks: outerBreaks, continues: outerContinues }
+  }
+
+  /** `for…of` over an array unrolled to depth iterations: iteration k runs
+   * only on paths where the array has more than k elements. */
+  private execForOf(statement: Extract<TsirStmt, { k: "forOf" }>, path: Path): Flow {
+    const iterable = this.expr(statement.iterable, path)
+    const match = /^\(Seq (.+)\)$/.exec(iterable.s)
+    if (iterable.s === "" || iterable.s === STR || match === null) {
+      // Strings iterate by code point, not by UTF-16 unit.
+      this.reportUnsupported("for…of over a value that is not an encoded array")
+      return { normal: path, breaks: [], continues: [] }
+    }
+    const elementSort = match[1]!
+    const seq = this.define("iter", iterable.t, iterable.s)
+    const outerBreaks: Jump[] = []
+    const outerContinues: Jump[] = []
+    const exits: (Path | null)[] = []
+    let current: Path | null = path
+    for (let index = 0; index < this.depth && current !== null; index += 1) {
+      const has = `(< ${index} (seq.len ${seq}))`
+      exits.push({ g: this.guard(and(current.g, not(has))), env: current.env })
+      const env = new Map(current.env)
+      env.set(statement.binding, { t: this.define(statement.binding, `(seq.nth ${seq} ${index})`, elementSort), s: elementSort })
+      const body = this.execBlock(statement.body, { g: this.guard(and(current.g, has)), env })
+      const continued: (Path | null)[] = [body.normal]
+      for (const jump of body.breaks) {
+        if (this.targets(jump, statement.label)) exits.push(jump.path)
+        else outerBreaks.push(jump)
+      }
+      for (const jump of body.continues) {
+        if (this.targets(jump, statement.label)) continued.push(jump.path)
+        else outerContinues.push(jump)
+      }
+      current = this.merge(continued)
+    }
+    if (current !== null && current.g !== "false") {
+      const more = `(< ${this.depth} (seq.len ${seq}))`
+      this.assertions.push(`(assert (=> ${and(current.g, more)} bound-exceeded))`)
+      exits.push({ g: this.guard(and(current.g, not(more))), env: current.env })
+    }
+    return { normal: this.merge(exits), breaks: outerBreaks, continues: outerContinues }
+  }
+
+  /** `switch` with literal cases (no fall-through: a TSIR invariant): cases
+   * match in order by strict equality; an unlabeled `break` inside a case
+   * leaves the switch, as in JavaScript. */
+  private execSwitch(statement: Extract<TsirStmt, { k: "switch" }>, path: Path): Flow {
+    const scrutinee = this.expr(statement.scrutinee, path)
+    const exits: (Path | null)[] = []
+    const outerBreaks: Jump[] = []
+    const outerContinues: Jump[] = []
+    let remaining = path.g
+    const runCase = (body: readonly TsirStmt[], g: string): void => {
+      const flow = this.execBlock(body, { g, env: path.env })
+      exits.push(flow.normal)
+      for (const jump of flow.breaks) {
+        if (jump.label === null) exits.push(jump.path)
+        else outerBreaks.push(jump)
+      }
+      outerContinues.push(...flow.continues)
+    }
+    for (const kase of statement.cases) {
+      const matches = kase.match.values.map((value) => {
+        const lit = this.literal(value)
+        if (lit === undefined) {
+          this.reportUnsupported("switch case on null")
+          return "false"
+        }
+        return this.strictEq(scrutinee, lit, remaining)
+      })
+      const m = this.guard(or(...matches))
+      runCase(kase.body, this.guard(and(remaining, m)))
+      remaining = this.guard(and(remaining, not(m)))
+    }
+    if (statement.default === null) exits.push({ g: remaining, env: path.env })
+    else runCase(statement.default, remaining)
+    return { normal: this.merge(exits), breaks: outerBreaks, continues: outerContinues }
+  }
+
+  // --- expressions ----------------------------------------------------------
+
+  private literal(value: string | number | boolean | null | { readonly bigint: string }): Val | undefined {
+    if (value === null || typeof value === "object") return undefined
+    if (typeof value === "boolean") return { t: value ? "true" : "false", s: BOOL }
+    if (typeof value === "string") return { t: stringLiteral(value), s: STR }
+    if (Number.isNaN(value)) return { t: "jsNaN", s: JS_NUM }
+    if (value === Number.POSITIVE_INFINITY) return { t: "jsPosInf", s: JS_NUM }
+    if (value === Number.NEGATIVE_INFINITY) return { t: "jsNegInf", s: JS_NUM }
+    if (Number.isInteger(value)) return { t: `(jsInt ${intLit(BigInt(value))})`, s: JS_NUM }
+    // A fractional literal: one identity per distinct literal value, and
+    // distinct literal values get distinct identities.
+    const key = `lit|${String(value)}`
+    const isNew = !this.memo.has(`fid|${key}`)
+    const id = this.fracId(key)
+    if (isNew) this.fracLiterals.push(id)
+    return { t: `(jsFrac ${id})`, s: JS_NUM }
+  }
+
+  /** JavaScript truthiness of a value as a Bool term. */
+  private truthy(value: Val, what: string): string {
+    switch (value.s) {
+      case BOOL:
+        return value.t
+      case JS_NUM:
+        return `(numTruthy ${value.t})`
+      case STR:
+        return `(not (= (seq.len ${value.t}) 0))`
+      case "":
+        this.reportUnsupported(`${what} over a value outside the encoded subset`)
+        return "false"
+      default:
+        // Arrays and records are objects: always truthy.
+        return "true"
+    }
+  }
+
+  private strictEq(l: Val, r: Val, guard: string): string {
+    if (l.s === "" || r.s === "") {
+      this.reportUnsupported("strict equality over a value outside the encoded subset")
+      return "false"
+    }
+    if (l.s !== r.s) return "false" // values of different JavaScript types are never ===
+    if (l.s === JS_NUM) return this.numCompare("eq", l.t, r.t, guard)
+    if (l.s === BOOL || l.s === STR) return `(= ${l.t} ${r.t})`
+    // Arrays and records compare by reference identity, which the
+    // value-sorted model does not track.
+    this.reportUnsupported("strict equality on objects (reference identity)")
+    return "false"
+  }
+
+  private numCompare(op: "lt" | "le" | "eq", a: string, b: string, guard: string): string {
+    if (op === "eq" && a === b) return `(not (is-jsNaN ${a}))`
+    const h = this.havoc(`${op}|${a}|${b}`, BOOL)
+    this.fail(guard, op === "eq" ? `(eqFail ${a} ${b})` : `(cmpFail ${a} ${b})`)
+    const fn = op === "lt" ? "numLt" : op === "le" ? "numLe" : "numEq"
+    return `(${fn} ${a} ${b} ${h})`
+  }
+
+  /** Arithmetic with the spec 006 failure rows as havoc. Every failing row
+   * of +, −, ×, / and % has a non-NaN JavaScript outcome (the NaN rows are
+   * decided exactly), so their havoc values exclude NaN. */
+  private numArith(op: string, a: string, b: string, guard: string): string {
+    const notNaN = (h: string): readonly string[] => [`(not (is-jsNaN ${h}))`]
+    switch (op) {
+      case "add":
+      case "sub": {
+        const rhs = op === "sub" ? `(numNeg ${b} ${this.fracId(`neg|${b}`)})` : b
+        const h = this.havoc(`${op}|${a}|${b}`, JS_NUM, notNaN)
+        this.fail(guard, `(addFail ${a} ${rhs})`)
+        return `(numAdd ${a} ${rhs} ${h})`
+      }
+      case "mul": {
+        const h = this.havoc(`mul|${a}|${b}`, JS_NUM, notNaN)
+        this.fail(guard, `(mulFail ${a} ${b})`)
+        return `(numMul ${a} ${b} ${h})`
+      }
+      case "div": {
+        const h = this.havoc(`div|${a}|${b}`, JS_NUM, notNaN)
+        this.fail(guard, `(divFail ${a} ${b})`)
+        return `(numDiv ${a} ${b} ${h} ${this.fracId(`div|${a}|${b}`)})`
+      }
+      case "mod": {
+        const h = this.havoc(`mod|${a}|${b}`, JS_NUM, notNaN)
+        this.fail(guard, `(modFail ${a} ${b})`)
+        return `(numMod ${a} ${b} ${h})`
+      }
+      case "floorDiv": {
+        const h = this.havoc(`floorDiv|${a}|${b}`, JS_NUM)
+        this.fail(guard, `(floorDivFail ${a} ${b})`)
+        return `(numFloorDiv ${a} ${b} ${h})`
+      }
+      default:
+        this.reportUnsupported(`numeric operator ${op}`)
+        return "jsNaN"
+    }
+  }
+
+  /** Lower one expression under the evaluation guard `path.g`. The guard of
+   * a short-circuit or conditional operand narrows accordingly, so escapes
+   * and model failures are recorded only where the operand is evaluated. */
+  private expr(expr: TsirExpr, path: Path): Val {
+    switch (expr.k) {
+      case "lit": {
+        const lit = this.literal(expr.value)
+        if (lit === undefined) {
+          this.reportUnsupported(expr.value === null ? "null literal" : "bigint literal")
+          return OPAQUE
+        }
+        return lit
+      }
+      case "var": {
+        const ref = String(expr.ref)
+        const bound = path.env.get(ref)
+        if (bound === undefined) {
+          this.reportUnsupported(`reference to ${ref} (not a parameter or local of the function)`)
+          return OPAQUE
+        }
+        if (bound.s === "") {
+          this.reportUnsupported(`read of ${ref}, whose type is outside the encoded subset`)
+          return OPAQUE
+        }
+        return bound
+      }
+      case "field": {
+        const obj = this.expr(expr.obj, path)
+        if (expr.optionalChain) {
+          this.reportUnsupported("optional chaining")
+          return OPAQUE
+        }
+        if (expr.name === "length" && (obj.s === STR || obj.s.startsWith("(Seq "))) {
+          return { t: `(jsInt (seq.len ${obj.t}))`, s: JS_NUM }
+        }
+        const record = [...this.records.values()].find((decl) => decl.sort === obj.s)
+        const field = record?.fields.find((f) => f.name === expr.name)
+        if (record === undefined || field === undefined) {
+          if (obj.s !== "") this.reportUnsupported(`field read .${expr.name} on a value that is not an encoded record`)
+          return OPAQUE
+        }
+        return { t: `(${selectorOf(record, expr.name)} ${obj.t})`, s: field.sort }
+      }
+      case "index": {
+        const arr = this.expr(expr.arr, path)
+        const index = this.expr(expr.index, path)
+        const match = /^\(Seq (.+)\)$/.exec(arr.s)
+        if (match === null || arr.s === STR || index.s !== JS_NUM) {
+          this.reportUnsupported("index read on a value that is not an encoded array")
+          return OPAQUE
+        }
+        const inBounds = `(and (is-jsInt ${index.t}) (<= 0 (payload ${index.t})) (< (payload ${index.t}) (seq.len ${arr.t})))`
+        // Out of bounds, JavaScript yields `undefined`, which the element
+        // sort cannot hold: a model escape, never a silently dropped path.
+        this.escape(path.g, not(inBounds), "array read out of bounds (undefined)")
+        return { t: `(seq.nth ${arr.t} (payload ${index.t}))`, s: match[1]! }
+      }
+      case "num": {
+        const args = expr.args.map((arg) => this.expr(arg, path))
+        const relation = expr.op === "lt" || expr.op === "le" || expr.op === "gt" || expr.op === "ge" || expr.op === "eq" || expr.op === "ne"
+        if (args.some((arg) => arg.s !== JS_NUM)) {
+          if (args.every((arg) => arg.s !== "")) this.reportUnsupported(`numeric operator ${expr.op} on non-number operands`)
+          return relation ? { t: "false", s: BOOL } : OPAQUE
+        }
+        const a = args[0]?.t ?? "jsNaN"
+        const b = args[1]?.t ?? "jsNaN"
+        switch (expr.op) {
+          case "neg":
+            return { t: `(numNeg ${a} ${this.fracId(`neg|${a}`)})`, s: JS_NUM }
+          case "lt":
+            return { t: this.numCompare("lt", a, b, path.g), s: BOOL }
+          case "le":
+            return { t: this.numCompare("le", a, b, path.g), s: BOOL }
+          case "gt":
+            return { t: this.numCompare("lt", b, a, path.g), s: BOOL }
+          case "ge":
+            return { t: this.numCompare("le", b, a, path.g), s: BOOL }
+          case "eq":
+            return { t: this.numCompare("eq", a, b, path.g), s: BOOL }
+          case "ne":
+            return { t: not(this.numCompare("eq", a, b, path.g)), s: BOOL }
+          default:
+            return { t: this.numArith(expr.op, a, b, path.g), s: JS_NUM }
+        }
+      }
+      case "strConcat": {
+        const parts = expr.parts.map((part) => this.expr(part, path))
+        if (parts.some((part) => part.s !== STR)) {
+          this.reportUnsupported("string concatenation with a non-string part (number/boolean to string conversion)")
+          return OPAQUE
+        }
+        if (parts.length === 0) return { t: stringLiteral(""), s: STR }
+        if (parts.length === 1) return parts[0]!
+        return { t: `(seq.++ ${parts.map((p) => p.t).join(" ")})`, s: STR }
+      }
+      case "eq": {
+        const l = this.expr(expr.l, path)
+        const r = this.expr(expr.r, path)
+        const eq = this.strictEq(l, r, path.g)
+        return { t: expr.negate ? not(eq) : eq, s: BOOL }
+      }
+      case "logic": {
+        if (expr.op === "nullish") {
+          this.reportUnsupported("nullish coalescing")
+          return OPAQUE
+        }
+        const l = this.expr(expr.l, path)
+        const lt = this.guard(this.truthy(l, `${expr.op} operand`))
+        // The right operand is evaluated only when the left does not decide.
+        const rightGuard = this.guard(and(path.g, expr.op === "and" ? lt : not(lt)))
+        const r = this.expr(expr.r, { g: rightGuard, env: path.env })
+        if (l.s === BOOL && r.s === BOOL) {
+          return { t: expr.op === "and" ? and(l.t, r.t) : or(l.t, r.t), s: BOOL }
+        }
+        if (l.s === "" || r.s === "" || l.s !== r.s) {
+          this.reportUnsupported(`${expr.op} over operands of different or unencoded types`)
+          return OPAQUE
+        }
+        // Value-returning && / ||: the operand that decides is the result.
+        return { t: expr.op === "and" ? `(ite ${lt} ${r.t} ${l.t})` : `(ite ${lt} ${l.t} ${r.t})`, s: l.s }
+      }
+      case "not":
+        return { t: not(this.truthy(this.expr(expr.arg, path), "negation")), s: BOOL }
+      case "cond": {
+        const test = this.guard(this.truthy(this.expr(expr.test, path), "conditional test"))
+        const then = this.expr(expr.then, { g: this.guard(and(path.g, test)), env: path.env })
+        const otherwise = this.expr(expr.else, { g: this.guard(and(path.g, not(test))), env: path.env })
+        if (then.s === "" || otherwise.s === "" || then.s !== otherwise.s) {
+          this.reportUnsupported("conditional expression with branches of different or unencoded types")
+          return OPAQUE
+        }
+        return { t: `(ite ${test} ${then.t} ${otherwise.t})`, s: then.s }
+      }
+      case "assumeCast": {
+        const arg = this.expr(expr.arg, path)
+        const to = this.sortOf(expr.to)
+        if (arg.s === "" || to === undefined || arg.s !== to) {
+          this.reportUnsupported("type assertion between sorts the model does not relate")
+          return OPAQUE
+        }
+        return arg
+      }
+      case "call":
+        for (const arg of expr.args) this.expr(arg, path)
+        this.reportUnsupported(`call to ${String(expr.callee)}`)
+        return OPAQUE
+      case "libCall":
+        this.reportUnsupported(`library call ${String(expr.model)}`)
+        return OPAQUE
+      case "extCall":
+        this.reportUnsupported(`external call ${String(expr.ext)}`)
+        return OPAQUE
+      case "libConst":
+        this.reportUnsupported(`library constant ${String(expr.model)}`)
+        return OPAQUE
+      case "typeTest":
+        this.reportUnsupported(`type test ${expr.op}`)
+        return OPAQUE
+      case "object":
+        this.reportUnsupported("object literal expression")
+        return OPAQUE
+      case "spreadUpdate":
+        this.reportUnsupported("spread update expression")
+        return OPAQUE
+      case "spreadMerge":
+        this.reportUnsupported("multi-source spread expression")
+        return OPAQUE
+      case "array":
+        this.reportUnsupported("array literal expression")
+        return OPAQUE
+      case "lambda":
+        this.reportUnsupported("lambda expression")
+        return OPAQUE
+      case "yieldStar":
+        this.reportUnsupported("yield* expression")
+        return OPAQUE
+      default:
+        this.reportUnsupported("unknown expression form")
+        return OPAQUE
+    }
+  }
+}
+
+function stringLiteral(text: string): string {
+  const units: string[] = []
+  for (let index = 0; index < text.length; index += 1) {
+    units.push(`(seq.unit ((_ int2bv 16) ${text.charCodeAt(index)}))`)
+  }
+  if (units.length === 0) return `(as seq.empty ${STR})`
+  if (units.length === 1) return units[0]!
+  return `(seq.++ ${units.join(" ")})`
 }

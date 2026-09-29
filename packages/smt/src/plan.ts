@@ -2,63 +2,58 @@
 //
 // For each TSIR function the planner issues up to two bounded queries:
 //
-// 1. "spec" — the function's `requires` asserted as context and every
-//    `ensures` negated. sat → a counterexample to the ensures under the
-//    requires; unsat → the ensures hold within the bounded fragment.
-//    Emitted only when the function declares at least one ensures (with no
-//    ensures there is nothing to violate, and running the bare script would
-//    report a bogus "counterexample" for a satisfiable encoding).
-// 2. "no-fail" — the requires as context plus a disjunction asserting the
-//    checked numeric failure modes on the function's num-typed result:
-//    nonIntegral (the result left the jsInt domain: jsFrac / jsNaN / ±Inf)
-//    and unsafeNumber (|payload| > 2^53 − 1). sat → a model where the
-//    bounded execution produces an unsafe number; unsat → no fail at this
-//    depth. Emitted only for num-typed results: every checked op in the
-//    encoding is total and non-jsInt values propagate through the num
-//    operators, so the result constant is the observable failure channel.
-//    `signOfZero` is unobservable in this substrate — the JsNum encoding
-//    folds −0 into jsInt 0 (spec 010 §2) — so it is not queried.
+// 1. "spec" — the function's `requires` asserted as context and the
+//    conjunction of the `ensures` negated. sat → an execution that violates
+//    at least one ensures under the requires; unsat → every ensures holds
+//    within the bounded fragment. (Negating each ensures separately would
+//    ask for an execution violating ALL of them at once and miss a
+//    violation of just one.) Emitted only when the function declares at
+//    least one ensures.
+// 2. "no-fail" — the requires as context plus a disjunction asserting that
+//    the num-typed result left the safe-integer domain: nonIntegral
+//    (jsFrac / jsNaN / ±Inf) or unsafeNumber (|payload| > 2^53 − 1).
+//    sat → a bounded execution whose result is not a safe integer; unsat →
+//    none at this depth. Emitted only for num-typed results. `signOfZero`
+//    is unobservable in the result — the JsNum encoding folds −0 into
+//    jsInt 0 (spec 010 §2).
+//
+// Specs are lowered by the encoder in the body's context (encodeFunction's
+// `specs` argument), so the reserved `__result` binding resolves to the
+// script's `result` constant and the spec's operator havoc values share the
+// body's memo. The script does NOT constrain the `model-fail` and
+// `model-escape` flags: the driver (solve.ts) adds those tiers.
 //
 // Every query carries the encoder's `unsupported` list. A non-empty list
-// means the script under-approximates the function (the bound-exceeded flag
-// is forced), and the driver must refuse to report `bounded` — see the
-// pitfall in solve.ts.
+// means the script does not encode the function, and the driver reports
+// `unknown` without solving.
 
-import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
-import { encodeFunction, lowerExpr } from "./encode.ts"
+import type { TsirModule } from "@ts-lean/tsir"
+import { encodeFunction } from "./encode.ts"
 
 export interface PlanQuery {
   /** Stable query name: "spec" or "no-fail". */
   readonly name: string
   readonly kind: "spec" | "no-fail"
-  /** The complete SMT-LIB 2 script to hand to the solver driver. */
+  /** The complete SMT-LIB 2 script, without the driver's tier assertions. */
   readonly script: string
   /** The forms the encoder met but does not support; non-empty means the
-   * script under-approximates the function. */
+   * script does not encode the function. */
   readonly unsupported: readonly string[]
   /** The unroll depth the script was encoded at. */
   readonly depth: number
+  /** Why the `model-escape` flag may be reachable (a state the sorts cannot
+   * represent); the driver must rule it out before reporting `bounded`. */
+  readonly escapes: readonly string[]
+  /** Whether some operator may take its havoc case (`model-fail`). */
+  readonly mayFail: boolean
+  /** The encoding plus the requires, without the query's goal: the driver
+   * checks escape reachability on it, because after an escape the goal's
+   * value is meaningless (the model holds a stand-in, not `undefined`). */
+  readonly contextScript: string
 }
 
 /** 2^53 − 1: payloads beyond this are unsafeNumber per spec 006. */
 const MAX_SAFE_INT = "9007199254740991"
-
-/** The reserved ensures binding: T-PS-02 lowers ensures against a wrapper
- * whose first parameter is the reserved `__result` binding, while the
- * script declares the function's result as the `result` constant. The
- * planner lowers spec expressions with this state so the reserved binding
- * resolves to the script's constant. */
-const RESULT_BINDING_STATE: ReadonlyMap<string, string> = new Map([
-  ["__result", "result"],
-  ["l:__result", "result"],
-])
-
-function requireLines(
-  specs: { readonly requires: ReadonlyArray<TsirExpr> },
-  unsupported: string[],
-): string[] {
-  return specs.requires.map((req) => `(assert ${lowerExpr(req, unsupported, RESULT_BINDING_STATE)})`)
-}
 
 const NO_FAIL_DISJUNCTION =
   `(assert (or (not (is-jsInt result))` +
@@ -74,34 +69,29 @@ export function planQueries(
 ): readonly PlanQuery[] {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) throw new Error(`plan: function ${fnName} not found`)
-  const base = encodeFunction(tsir, fnName, depth)
+  const specs = fn.specs ?? { requires: [], ensures: [] }
+  const base = encodeFunction(tsir, fnName, depth, specs)
+  const requireLines = base.requires.map((term) => `(assert ${term})`)
+  const contextScript = [base.script, ...requireLines].join("\n")
+  const common = { unsupported: base.unsupported, depth, escapes: base.escapes, mayFail: base.mayFail, contextScript }
   const queries: PlanQuery[] = []
 
-  if (fn.specs !== null && fn.specs.ensures.length > 0) {
-    const unsupported = [...base.unsupported]
-    const lines = requireLines(fn.specs, unsupported)
-    for (const ens of fn.specs.ensures) {
-      lines.push(`(assert (not ${lowerExpr(ens, unsupported, RESULT_BINDING_STATE)}))`)
-    }
+  if (base.ensures.length > 0) {
+    const all = base.ensures.length === 1 ? base.ensures[0]! : `(and ${base.ensures.join(" ")})`
     queries.push({
       name: "spec",
       kind: "spec",
-      script: [base.script, ...lines].join("\n"),
-      unsupported,
-      depth,
+      script: `${contextScript}\n(assert (not ${all}))`,
+      ...common,
     })
   }
 
   if (fn.result.k === "num") {
-    const unsupported = [...base.unsupported]
-    const lines = fn.specs === null ? [] : requireLines(fn.specs, unsupported)
-    lines.push(NO_FAIL_DISJUNCTION)
     queries.push({
       name: "no-fail",
       kind: "no-fail",
-      script: [base.script, ...lines].join("\n"),
-      unsupported,
-      depth,
+      script: `${contextScript}\n${NO_FAIL_DISJUNCTION}`,
+      ...common,
     })
   }
 

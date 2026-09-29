@@ -2,29 +2,39 @@
 // solver timeout, an honest `unknown` mapping, and counterexample
 // localization by minimal unroll depth (ADR-EL-015, spec 010 §5–§6).
 //
-// Result contract (task T-PS-03):
-// - { kind: "counterexample", model, depth } — a model witnessing the
-//   violated ensures or a checked-op failure; `depth` is the minimal unroll
-//   depth at which the counterexample still exists (localization).
+// Result contract (tasks T-PS-03, T-PS-10):
+// - { kind: "counterexample", model, depth, exact } — a model witnessing the
+//   violated ensures or the no-fail condition; `depth` is the minimal unroll
+//   depth at which it still exists (localization). `exact` is true when the
+//   witnessing execution never takes a model-fail (havoc) case: every value
+//   on its path is determined by the spec 006 tables, so its replay on the
+//   real TypeScript MUST confirm it (a disagreement is an encoder bug). A
+//   non-exact counterexample may be an artifact of the havoc
+//   over-approximation and needs replay to mean anything.
 // - { kind: "bounded", depth } — no witness exists within the bounded
-//   fragment encoded at `depth` (the query is unsat).
-// - { kind: "unknown", reason } — no trustworthy answer: unsupported forms
-//   truncated the unrolling, the solver timed out, or the solver returned
-//   `unknown`.
+//   fragment encoded at `depth`, including through havoc values, and no
+//   model escape is reachable.
+// - { kind: "unknown", reason } — no trustworthy answer: unsupported forms,
+//   a reachable model escape (a state the sorts cannot represent), a solver
+//   timeout, `unknown`, or a solver error.
 //
-// The pitfall is load-bearing: `bounded` is NEVER reported when the
-// unrolling hit the bound flag. A non-empty `unsupported` list forces
-// bound-exceeded true, which contradicts the encoding's own
-// `(assert (not bound-exceeded))` — every answer from such a script is
-// vacuous, so the driver refuses to even trust a sat/unsat from it and
-// reports `unknown` with the unsupported forms as the reason.
+// Tiers, in order (each a separate solver call on the same script):
+//   1. exact     — `(not model-escape)`, `(not model-fail)`: sat → exact cex;
+//   2. havoc     — `(not model-escape)` only (skipped when no operator can
+//                  fail): sat → non-exact cex;
+//   3. escape    — `model-escape` under the requires alone, without the
+//                  goal (skipped when no escape is possible): sat → unknown,
+//                  because the bounded model cannot say what happens after
+//                  the escape.
+// All unsat → bounded. `bounded` is NEVER reported when unsupported forms
+// were met: the driver refuses to trust any answer from such a script.
 
 import type { TsirModule } from "@ts-lean/tsir"
 import { runCheck, type CheckResult } from "./check.ts"
 import { planQueries, type PlanQuery } from "./plan.ts"
 
 export type QueryResult =
-  | { readonly kind: "counterexample"; readonly model: string; readonly depth: number }
+  | { readonly kind: "counterexample"; readonly model: string; readonly depth: number; readonly exact: boolean }
   | { readonly kind: "bounded"; readonly depth: number }
   | { readonly kind: "unknown"; readonly reason: string }
 
@@ -41,10 +51,10 @@ export interface SolveOptions {
   readonly localize?: boolean
 }
 
-interface CheckOutcome {
-  readonly kind: "done" | "timeout"
-  readonly result?: CheckResult
-}
+type CheckOutcome =
+  | { readonly kind: "done"; readonly result: CheckResult }
+  | { readonly kind: "timeout" }
+  | { readonly kind: "error"; readonly message: string }
 
 async function checkWithTimeout(script: string, timeoutMs: number): Promise<CheckOutcome> {
   // Real solver timeout: Z3's :timeout option is milliseconds. The wall
@@ -52,14 +62,68 @@ async function checkWithTimeout(script: string, timeoutMs: number): Promise<Chec
   // initialization hangs the in-script option cannot reach.
   const guarded = `(set-option :timeout ${timeoutMs})\n${script}`
   let timer: ReturnType<typeof setTimeout> | undefined
-  const raced = await Promise.race([
-    runCheck(guarded, timeoutMs).then((result) => ({ kind: "done", result }) as const),
-    new Promise<{ kind: "timeout" }>((resolve) => {
-      timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs * 4)
-    }),
-  ])
-  if (timer !== undefined) clearTimeout(timer)
-  return raced
+  try {
+    return await Promise.race([
+      runCheck(guarded, timeoutMs).then((result) => ({ kind: "done", result }) as const),
+      new Promise<{ readonly kind: "timeout" }>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs * 4)
+      }),
+    ])
+  } catch (error) {
+    return { kind: "error", message: error instanceof Error ? error.message : String(error) }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+type Tier = "exact" | "havoc" | "escape"
+
+function tierScript(query: PlanQuery, tier: Tier): string {
+  switch (tier) {
+    case "exact":
+      return `${query.script}\n(assert (not model-escape))\n(assert (not model-fail))`
+    case "havoc":
+      return `${query.script}\n(assert (not model-escape))`
+    case "escape":
+      // Reachability only: the goal is not asserted (see PlanQuery.contextScript).
+      return `${query.contextScript}\n(assert model-escape)`
+  }
+}
+
+type TierAnswer =
+  | { readonly kind: "sat"; readonly model: string }
+  | { readonly kind: "unsat" }
+  | { readonly kind: "unknown"; readonly reason: string }
+
+async function runTier(query: PlanQuery, tier: Tier, timeoutMs: number): Promise<TierAnswer> {
+  const outcome = await checkWithTimeout(tierScript(query, tier), timeoutMs)
+  if (outcome.kind === "timeout") return { kind: "unknown", reason: `timeout after ${timeoutMs}ms` }
+  if (outcome.kind === "error") return { kind: "unknown", reason: `solver error: ${outcome.message}` }
+  const { status, model } = outcome.result
+  if (status === "unknown") return { kind: "unknown", reason: `solver returned unknown (timeout ${timeoutMs}ms or undecided)` }
+  if (status === "unsat") return { kind: "unsat" }
+  return { kind: "sat", model: model ?? "" }
+}
+
+async function localizeCounterexample(
+  tsir: TsirModule,
+  fnName: string,
+  query: PlanQuery,
+  tier: Tier,
+  model: string,
+  timeoutMs: number,
+): Promise<{ readonly model: string; readonly depth: number }> {
+  // Find the minimal unroll depth at which the counterexample still exists
+  // in the same tier, so the report names the smallest fragment in which
+  // the bug manifests.
+  for (let d = 1; d < query.depth; d++) {
+    const shallower = planQueries(tsir, fnName, d).find((q) => q.name === query.name)
+    if (shallower === undefined || shallower.unsupported.length > 0) break
+    const answer = await runTier(shallower, tier, timeoutMs)
+    if (answer.kind === "unknown") break
+    if (answer.kind === "sat") return { model: answer.model, depth: d }
+  }
+  return { model, depth: query.depth }
 }
 
 async function solveOne(
@@ -75,34 +139,28 @@ async function solveOne(
       reason: `unsupported forms truncate the unrolling: ${query.unsupported.join("; ")}`,
     }
   }
-  const outcome = await checkWithTimeout(query.script, timeoutMs)
-  if (outcome.kind === "timeout") {
-    return { kind: "unknown", reason: `timeout after ${timeoutMs}ms` }
-  }
-  const { status, model } = outcome.result!
-  if (status === "unknown") {
-    return { kind: "unknown", reason: `solver returned unknown (timeout ${timeoutMs}ms or undecided)` }
-  }
-  if (status === "unsat") {
-    return { kind: "bounded", depth: query.depth }
-  }
-  // sat → counterexample. Localize: find the minimal unroll depth at which
-  // the query is still satisfiable, so the report names the smallest
-  // fragment in which the bug manifests.
-  if (!localize || query.depth <= 1) {
-    return { kind: "counterexample", model: model ?? "", depth: query.depth }
-  }
-  for (let d = 1; d < query.depth; d++) {
-    const shallower = planQueries(tsir, fnName, d).find((q) => q.name === query.name)
-    if (shallower === undefined || shallower.unsupported.length > 0) break
-    const shallowOutcome = await checkWithTimeout(shallower.script, timeoutMs)
-    if (shallowOutcome.kind === "timeout") break
-    const shallow = shallowOutcome.result!
-    if (shallow.status === "sat") {
-      return { kind: "counterexample", model: shallow.model ?? "", depth: d }
+  const tiers: Tier[] = query.mayFail ? ["exact", "havoc"] : ["exact"]
+  for (const tier of tiers) {
+    const answer = await runTier(query, tier, timeoutMs)
+    if (answer.kind === "unknown") return answer
+    if (answer.kind === "sat") {
+      const exact = tier === "exact"
+      if (!localize || query.depth <= 1) return { kind: "counterexample", model: answer.model, depth: query.depth, exact }
+      const localized = await localizeCounterexample(tsir, fnName, query, tier, answer.model, timeoutMs)
+      return { kind: "counterexample", ...localized, exact }
     }
   }
-  return { kind: "counterexample", model: model ?? "", depth: query.depth }
+  if (query.escapes.length > 0) {
+    const answer = await runTier(query, "escape", timeoutMs)
+    if (answer.kind === "unknown") return answer
+    if (answer.kind === "sat") {
+      return {
+        kind: "unknown",
+        reason: `a model escape is reachable (the bounded model cannot represent what follows): ${query.escapes.join("; ")}`,
+      }
+    }
+  }
+  return { kind: "bounded", depth: query.depth }
 }
 
 /** Plan and solve the bounded queries for one function. Iterative: each

@@ -92,10 +92,11 @@ describe("planQueries", () => {
   it("negates the ensures under the requires in the spec query", () => {
     const [spec, noFail] = planQueries(doubleModule, "double", 3)
     expect(spec?.kind).toBe("spec")
-    expect(spec?.script).toContain("(assert (numGt l_x (jsInt 0)))")
-    expect(spec?.script).toContain("(assert (not (numEq result (numAdd l_x l_x))))")
+    // x > 0 lowers as 0 < x with its nonIntegral havoc Bool (spec 006 §4).
+    expect(spec?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x hb_\d+\)\)/)
+    expect(spec?.script).toMatch(/\(assert \(not \(numEq result \(numAdd l_x l_x h_\d+\) hb_\d+\)\)\)/)
     expect(noFail?.kind).toBe("no-fail")
-    expect(noFail?.script).toContain("(assert (numGt l_x (jsInt 0)))")
+    expect(noFail?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x hb_\d+\)\)/)
     expect(noFail?.script).toContain("(is-jsInt result)")
   })
 
@@ -142,8 +143,20 @@ describe("solveQueries", () => {
     }
   }, 30000)
 
-  it("reports bounded when the requires exclude every fail mode", async () => {
+  it("keeps fraction inputs in the domain: the requires bound only the integers", async () => {
+    // |x| <= 2^51 does not exclude a fraction, and x + x on a fraction is the
+    // spec 006 nonIntegral row: only a havoc counterexample exists (the
+    // integer executions are all safe, so the exact tier is unsat).
     const [noFail] = await solveQueries(safeModule, "safeDouble", 2)
+    expect(noFail).toMatchObject({ name: "no-fail", kind: "counterexample", exact: false })
+  }, 30000)
+
+  it("reports bounded when no execution leaves the safe integers", async () => {
+    const pick = numModule({
+      name: "pick",
+      body: [{ k: "return", value: { k: "cond", test: numOp("eq", X, lit(0)), then: lit(1), else: lit(2) } }],
+    })
+    const [noFail] = await solveQueries(pick, "pick", 2)
     expect(noFail).toMatchObject({ name: "no-fail", kind: "bounded", depth: 2 })
   }, 30000)
 

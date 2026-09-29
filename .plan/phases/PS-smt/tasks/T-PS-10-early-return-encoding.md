@@ -3,7 +3,7 @@ id: T-PS-10
 title: "SMT encoder: early returns guard the rest of the body (a false BOUNDED today)"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: omp-smt
 claimed_at: 2026-09-29T12:00:00Z
 size: M
@@ -12,7 +12,13 @@ depends_on: [T-PS-03]
 human_gate: null
 touches:
   - "packages/smt/src/encode.ts"
+  - "packages/smt/src/plan.ts"
+  - "packages/smt/src/solve.ts"
   - "packages/smt/test/**"
+  - "packages/cli/test/smt-differential.test.ts"
+  - "spec/components/010-smt-analyzer.md"
+  - "spec/README.md"
+  - ".plan/phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md"
 kpis: [TSL-C6, TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []

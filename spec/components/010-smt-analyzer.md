@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-29): CCR-EL-155 — T-PS-10 makes BOUNDED sound. The 1.0 encoder asserted a fall-through `return` unconditionally after an early return (so `if (a === 6546435456) return -1; return 1` with `ensures __result > 0` was BOUNDED), lost the unsupported forms and the result assertions of `if`/loop branches in its forks, ran `for…of` bodies for elements past the array's length, ignored the `negate` flag of `!==`, answered `false` for every comparison with a non-integer operand (`NaN !== NaN`, `Infinity > 0`, `0.5 > 0`), computed unsafe integer arithmetic exactly (`2^54 + 1 === 2^54` is true in JavaScript), and negated each ensures separately. The encoder is now a guarded symbolic executor (§5); `jsFrac` carries an identity witness instead of a magnitude and every operator follows EL-COMP-006, returning a memoized havoc value on its failure rows (§2); an out-of-bounds read is a model escape (§5); the driver solves in exact/havoc/escape tiers (§6). A differential harness (`packages/cli/test/smt-differential.test.ts`) re-checks every verdict against Node. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-128 — T-PS-01 establishes the SMT-LIB encoding rules for the bounded analysis: the JsNum algebraic datatype with total NaN-propagating operators, Seq(BitVec 16) strings, record and array datatypes, loop unrolling to depth N with the bound-exceeded flag, and honest unsupported-form reporting. The z3-solver@5.2.0 pin is the solver dependency. |
 
 This document defines the SMT-LIB encoding rules used by
@@ -30,22 +31,40 @@ TSIR functions, and the meaning of BOUNDED results (ADR-EL-015).
 ```smt
 (declare-datatypes ((JsNum 0)) ((
   (jsInt (payload Int))
-  (jsFrac (fnum Int) (fden Int))
+  (jsFrac (fid Int))
   jsNaN
   jsPosInf
   jsNegInf
 )))
 ```
 
-−0 folds into `jsInt 0` per spec 006 §2. Numeric operators are total
-`define-fun` wrappers with NaN propagation:
+The constructors denote the EL-COMP-006 §1 domain. `jsFrac` is a finite
+non-integer whose magnitude and sign are erased; `fid` is only an identity
+witness: equal `fid`s denote the same JavaScript value, distinct `fid`s say
+nothing. −0 folds into `jsInt 0` (EL-COMP-006 §2). Integer payloads are
+unbounded.
 
-```smt
-(define-fun numAdd ((a JsNum) (b JsNum)) JsNum
-  (ite (and (is-jsInt a) (is-jsInt b)) (jsInt (+ (payload a) (payload b))) jsNaN))
-```
+Every numeric operator is a total `define-fun` that implements the matching
+EL-COMP-006 table row by row (`numAdd`, `numMul`, `numDiv`, `numMod`,
+`numFloorDiv`, `numNeg`, `numLt`, `numLe`, `numEq`; `>`/`>=` swap the
+operands, `!==` negates `numEq`). NaN is unordered and unequal to itself,
+infinities are ordered, and `x % 0` is NaN. On the table's `fail` rows
+(unsafe integer operand or result, a fraction whose magnitude decides the
+answer, a zero whose sign decides the answer) the operator returns a
+**havoc** argument instead of guessing:
 
-Comparisons return `Bool` with `false` for non-jsInt operands.
+- the havoc value is a fresh constant, memoized per operator and operand
+  terms (identical terms denote identical JavaScript values, so the memo is
+  sound and keeps `x + x === x + x` true);
+- it is constrained only by facts that hold for every JavaScript outcome of
+  the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN);
+- the occurrence's failure condition, conjoined with its evaluation guard,
+  is recorded in the `model-fail` flag.
+
+Havoc over-approximates the JavaScript result, so an unsat answer remains
+sound; a satisfying model that uses a havoc value may be an artifact and
+needs replay. A fractional literal takes one identity per value, and
+distinct fractional literals take distinct identities.
 
 ## 3. Strings
 
@@ -60,18 +79,57 @@ Arrays become sequences of the element sort with `(seq.len s) ≤ N`.
 Element field writes reconstruct via the record constructor and update the
 sequence with `seq.update`.
 
-## 5. Bounds and the bound-exceeded flag
+## 5. Path guards, bounds, escapes and unsupported forms
 
-Loops unroll to N iterations. The loop condition still holding after the
-last unrolled iteration asserts `bound-exceeded`. Unsupported statement or
-expression forms also assert it. A BOUNDED result with `bound-exceeded =
-true` is an under-approximation: the solver explored only the first N
-iterations.
+The encoder is a guarded symbolic executor. Every statement is lowered
+under the condition of the paths that reach it:
+
+- `return v` asserts `(=> live (= result v))` and ends its path; the
+  statements after it are lowered only under the paths that did not return,
+  and a statement no path reaches is not lowered at all;
+- `if`, `switch` (literal cases, in order, by strict equality; an unlabeled
+  `break` in a case leaves the switch) and loops fork the live path; the
+  paths that complete normally are merged with `ite` over their mutually
+  exclusive guards;
+- `&&`, `||` and `?:` evaluate their right/branch operands under the
+  narrowed guard, so an escape or failure is recorded only where the operand
+  is evaluated; value-returning `&&`/`||` return the deciding operand;
+- definitional equalities of fresh constants are asserted unguarded (they
+  cannot constrain the inputs).
+
+Loops (`for`, `while`, `do…while`) unroll to N iterations; `break` and
+`continue` (with or without a label) join the loop's exits or its update. A
+live path that still satisfies the loop condition after the last iteration
+asserts `bound-exceeded`, which the script forbids. `for…of` runs iteration
+k only on paths where the array has more than k elements. Array inputs have
+`(seq.len s) ≤ N`.
+
+A state the sorts cannot represent is a **model escape**, recorded in the
+`model-escape` flag rather than dropped: today an array read out of bounds
+(JavaScript yields `undefined`).
+
+Unsupported statement or expression forms (calls, heap writes through a
+field or index place, `throw`, `try`, `??`, type tests, object and array
+literals, reference equality on objects, values of unencoded types) are
+collected from every branch and iteration into `EncodeResult.unsupported`.
 
 ## 6. What BOUNDED means
 
-A BOUNDED result means: the property was checked for all inputs whose loop
-iteration counts are ≤ N and whose statement forms are supported. The
-result is sound within those bounds — no false PROVEN verdicts — but it is
-not a proof for unbounded inputs. The `EncodeResult.unsupported` list
-records which forms were not encoded, so the caller can assess the gap.
+The driver solves each query in tiers on the same script:
+
+1. **exact** — `(not model-escape)`, `(not model-fail)`: a model is an
+   *exact* counterexample. Every value on its path is determined by the
+   EL-COMP-006 tables, so replay on the real TypeScript must confirm it; a
+   non-confirming exact counterexample is an encoder bug.
+2. **havoc** (when some operator can fail) — `(not model-escape)`: a model
+   is a non-exact counterexample that only replay can confirm.
+3. **escape** (when an escape is possible) — `model-escape` under the
+   requires alone, without the query's goal: satisfiable means the answer is
+   `unknown`.
+
+BOUNDED is reported only when every tier is unsat and no unsupported form
+was met. It means: no input satisfying the requires, whose loops iterate at
+most N times per entry and whose array inputs have at most N elements,
+violates the property — over every JavaScript number (NaN, ±Infinity,
+fractions and unsafe integers included). It is not a proof for unbounded
+inputs, and Z3 is never part of a PROVEN claim (ADR-EL-015).

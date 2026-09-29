@@ -128,6 +128,8 @@ describe("encodeFunction", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
     expect(script).toContain("(declare-datatypes ((JsNum 0))")
     expect(script).toContain("(jsInt (payload Int))")
+    // A fraction carries no magnitude, only an identity witness (spec 010 §2).
+    expect(script).toContain("(jsFrac (fid Int))")
   })
 
   it("emits Seq(BitVec 16) for string parameters", () => {
@@ -141,40 +143,27 @@ describe("encodeFunction", () => {
     expect(script).toContain("(assert (<= (seq.len l_accounts) 3))")
   })
 
-  it("unrolls the for-of loop to N iterations with nth accesses", () => {
+  it("unrolls the for-of loop to N iterations with nth accesses, each guarded by the length", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
     expect(script).toContain("(seq.nth l_accounts 0)")
     expect(script).toContain("(seq.nth l_accounts 1)")
     expect(script).toContain("(seq.nth l_accounts 2)")
-    expect(script).toContain("(assert (=> (< 3 (seq.len l_accounts)) bound-exceeded))")
+    // Iteration k only runs on paths where the array has more than k items.
+    expect(script).toContain("(< 2 (seq.len l_accounts))")
+    expect(script).toMatch(/\(assert \(=> \(and \S+ \(< 3 \(seq\.len l_accounts\)\)\) bound-exceeded\)\)/)
   })
 
-  it("reproduces the EV-13a counterexample: duplicate names break conservation", async () => {
-    const { runCheck } = await import("../src/check.ts")
-    const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    // Ask Z3: can the transfer change the total balance? With N=3 entries
-    // where entry names are free, duplicate names from=to breaks the
-    // one-debit-one-credit assumption. The answer is sat: conservation
-    // does NOT hold for duplicate names.
-    const query = `${script}
-(assert (and
-  (= (payload (balance (seq.nth l_accounts 0))) 10)
-  (= (payload (balance (seq.nth l_accounts 1))) 10)
-  (= (payload (balance (seq.nth l_accounts 2))) 10)
-  (= l_from (seq.unit ((_ int2bv 16) 49)))
-  (= l_to (seq.unit ((_ int2bv 16) 49)))
-  (= (payload l_amount) 1)
-))  
-(check-sat)
-(get-model)`
-    const result = await runCheck(query)
-    expect(result.status).toBe("sat")
-    expect(result.model).toBeDefined()
-    void script
-  })
-
-  it("records unsupported expression forms honestly", () => {
+  it("reports the EV-13 element write as unsupported instead of dropping the branch (T-PS-10)", () => {
+    // The write `entry.balance = …` sits inside an `if` inside the for-of.
+    // The old encoder lost that branch's unsupported entry in its fork and
+    // asserted `(=> cond bound-exceeded)`, silently excluding every input
+    // that takes the branch: the EV-13a query was sat only vacuously.
     const { unsupported } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    void unsupported
+    expect(unsupported).toContain("write through a field/index place (heap mutation is outside the bounded model)")
+  })
+
+  it("declares record datatypes with qualified selectors", () => {
+    const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
+    expect(script).toContain("(declare-datatypes ((|rec:Entry| 0)) (((|mk:Entry| (|Entry.name| (Seq (_ BitVec 16))) (|Entry.balance| JsNum)))))")
   })
 })
