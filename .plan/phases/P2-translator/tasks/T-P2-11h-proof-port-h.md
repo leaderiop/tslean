@@ -3,9 +3,9 @@ id: T-P2-11h
 title: "Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-B
+claimed_at: 2026-09-29T15:51:18Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
