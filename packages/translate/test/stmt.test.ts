@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { emitLoop, loopCarriedLocals } from "../src/loops.ts"
-import { emitStmts, containsEarlyExit } from "../src/stmt.ts"
+import { assignedOuterLocals } from "../src/loops.ts"
+import { TranslatorRefusal } from "../src/refusal.ts"
+import { emitStmts } from "../src/stmt.ts"
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -27,6 +28,17 @@ function stmt(s: Record<string, unknown>): TsirStmt {
 
 function lines(stmts: readonly TsirStmt[]): readonly string[] {
   return emitStmts(stmts, ctx()).lines
+}
+
+/** The registered code a statement list is refused with. */
+function refusal(stmts: readonly TsirStmt[]): string {
+  try {
+    emitStmts(stmts, ctx())
+  } catch (error) {
+    if (error instanceof TranslatorRefusal) return `${error.code}: ${error.detail}`
+    throw error
+  }
+  return "emitted"
 }
 
 describe("statement emission", () => {
@@ -75,34 +87,23 @@ describe("statement emission", () => {
         k: "try",
         body: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })],
         catchBinding: "l:e",
-        handler: [stmt({ k: "return", value: lit(0) })],
+        handler: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#g", args: [] }) })],
         finalizer: null,
       }),
     ])
     expect(out.join("\n")).toContain("TsLean.tryCatch")
+    expect(out).toContain("  (fun e => do")
   })
 
-  it("sequences try/finally and refuses return inside finally (TSL-E5xx)", () => {
-    const plain = lines([
-      stmt({
-        k: "try",
-        body: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })],
-        catchBinding: null,
-        handler: null,
-        finalizer: [stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#g", args: [] }) })],
-      }),
-    ])
-    expect(plain.length).toBeGreaterThan(1)
-    const overriding = lines([
-      stmt({
-        k: "try",
-        body: [stmt({ k: "expr", expr: X })],
-        catchBinding: null,
-        handler: null,
-        finalizer: [stmt({ k: "return", value: lit(9) })],
-      }),
-    ])
-    expect(overriding.join("\n")).toContain("TSL-E5xx")
+  it("refuses what a separate try `do` term cannot carry: return out of it, enclosing writes, finally", () => {
+    const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) })
+    const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
+      stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
+    expect(refusal([tryOf([stmt({ k: "return", value: lit(1) })])])).toMatch(/^TSL-E500: `return` out of a `try` block/)
+    expect(refusal([tryOf([stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })])])).toMatch(/^TSL-E505: .*`total`/)
+    expect(refusal([tryOf([call], [call])])).toMatch(/^TSL-E500: `try … finally`/)
+    // A local declared inside the try is its own.
+    expect(refusal([tryOf([stmt({ k: "let", id: "l:t", name: "t", type: NUM, mutable: true, init: lit(0) }), stmt({ k: "assign", target: { k: "local", local: "l:t" }, value: lit(1) })])])).toBe("emitted")
   })
 
   it("emits forOf as Lean for with the loop body indented", () => {
@@ -110,7 +111,7 @@ describe("statement emission", () => {
       stmt({
         k: "forOf",
         binding: "l:item",
-        iterable: X,
+        iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }),
         body: [stmt({ k: "expr", expr: numOp("add", expr({ k: "var", ref: "l:item" }), lit(1)) })],
         label: null,
       }),
@@ -134,18 +135,34 @@ describe("statement emission", () => {
     expect(out.filter((l) => l.includes("if ") || l.includes("else if ")).length).toBe(2)
   })
 
-  it("containsEarlyExit finds return inside nested if", () => {
-    expect(containsEarlyExit([stmt({ k: "return", value: null })])).toBe(true)
-    expect(
-      containsEarlyExit([
-        stmt({ k: "if", cond: X, then: [stmt({ k: "throw", value: lit(0) })], else: [] }),
-      ]),
-    ).toBe(true)
-    expect(containsEarlyExit([stmt({ k: "expr", expr: X })])).toBe(false)
+  it("refuses constructs it has no emission for, with a registered code (never a comment in place)", () => {
+    expect(refusal([stmt({ k: "genBlock", lib: "lib:effect/Effect#gen", body: [] })])).toMatch(/^TSL-E500: a generator block/)
+    expect(refusal([stmt({ k: "let", id: "l:n", name: "n", type: NUM, mutable: true, init: null })])).toMatch(/^TSL-E508: `let n`/)
+    expect(refusal([stmt({ k: "assign", target: { k: "index", base: { k: "local", local: "l:xs" }, index: lit(0) }, value: lit(1) })])).toMatch(/^TSL-E500: an assignment to an array element/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "yieldStar", arg: X }) })])).toMatch(/^TSL-E500: `yield\*`/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: X, value: null, type: { k: "bool" } }) })])).toMatch(/^TSL-E500: the type test `isArray`/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libConst", model: "lib:es/Math#PI" }) })])).toMatch(/^TSL-E500: the library constant/)
+    // An uninitialised optional local starts at `none` (JS `undefined`).
+    expect(lines([stmt({ k: "let", id: "l:o", name: "o", type: { k: "option", some: NUM, none: "undef" }, mutable: true, init: null })])).toEqual(["let mut o : (Option TsLean.JsNum) := none"])
+  })
+
+  it("a switch case's closing break is the switch's own exit; an earlier one is refused (TSL-E506)", () => {
+    const sw = (body: readonly TsirStmt[]) => stmt({
+      k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null,
+      body: [stmt({ k: "switch", scrutinee: X, cases: [{ match: { k: "literal", values: [1] }, body, fallsThrough: false }], default: null })],
+    })
+    const closing = lines([sw([stmt({ k: "expr", expr: X }), stmt({ k: "break", label: null })])])
+    // The closing `break` leaves the switch, not the enclosing loop.
+    expect(closing.some((l) => l.trim() === "break")).toBe(false)
+    expect(refusal([sw([stmt({ k: "if", cond: X, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "break", label: null })])])).toMatch(/^TSL-E506/)
+    // `continue` inside the switch continues the loop.
+    expect(lines([sw([stmt({ k: "continue", label: null })])]).some((l) => l.trim() === "continue")).toBe(true)
   })
 })
 
-describe("loop emission (loops.ts)", () => {
+describe("loops (T-P2-32)", () => {
+  const XS = expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } })
   const loop = stmt({
     k: "loop",
     kind: "while",
@@ -156,48 +173,23 @@ describe("loop emission (loops.ts)", () => {
     label: null,
   })
 
-  it("collects the loop-carried locals", () => {
-    expect(loopCarriedLocals([loop])).toEqual(["total", "x"])
+  it("a while/for/do-while loop is refused, never replaced by a comment", () => {
+    expect(refusal([loop])).toMatch(/^TSL-E500: a `while` loop has no emission yet/)
   })
 
-  it("emits a partial_fixpoint helper def and its call site", () => {
-    const helper = emitLoop(1, loop as unknown as Extract<TsirStmt, { readonly k: "loop" }>, ctx())
-    expect(helper.name).toBe("loop_1")
-    expect(helper.lines.join("\n")).toContain("def loop_1 (total x)")
-    expect(helper.lines.join("\n")).toContain("loop_1 total x")
-    expect(helper.lines.join("\n")).toContain("if ")
-    expect(helper.lines.join("\n")).toContain("pure (total, x)")
-    expect(helper.callText).toBe("loop_1 total x")
+  it("collects the locals a loop assigns that are declared outside it (JS block scoping)", () => {
+    expect(assignedOuterLocals([loop])).toEqual(["total", "x"])
+    const shadowing = stmt({ ...(loop as object), body: [stmt({ k: "let", id: "l:total", name: "total", type: NUM, mutable: true, init: lit(0) }), ...(loop as unknown as { body: TsirStmt[] }).body] })
+    expect(assignedOuterLocals([shadowing])).toEqual(["x"])
   })
 
-  it("continue = recurse, break = return the state (instruction 2)", () => {
-    // The helper's shape IS the contract: the then-branch recurses, the
-    // else-branch returns the state via pure.
-    const helper = emitLoop(1, loop as unknown as Extract<TsirStmt, { readonly k: "loop" }>, ctx())
-    const text = helper.lines.join("\n")
-    expect(text).toMatch(/if .* then/)
-    expect(text).toContain(`  ${helper.name} total x`)
-    expect(text).toContain("pure (total, x)")
-  })
-
-  it("reports early exit across nested loops as refused (ADR-EL-010)", () => {
-    const nested = lines([
-      stmt({
-        k: "forOf",
-        binding: "l:i",
-        iterable: X,
-        body: [
-          stmt({
-            k: "forOf",
-            binding: "l:j",
-            iterable: X,
-            body: [stmt({ k: "break", label: null })],
-            label: null,
-          }),
-        ],
-        label: null,
-      }),
-    ])
-    expect(nested.join("\n")).toContain("TSL-E5xx")
+  it("break/continue leave the innermost for…of; a labelled jump past it is refused", () => {
+    const nested = (jump: TsirStmt) => [stmt({
+      k: "forOf", binding: "l:i", iterable: XS, label: "outer",
+      body: [stmt({ k: "forOf", binding: "l:j", iterable: XS, body: [jump], label: null })],
+    })]
+    expect(lines(nested(stmt({ k: "break", label: null }))).some((l) => l.trim() === "break")).toBe(true)
+    expect(refusal(nested(stmt({ k: "break", label: "outer" })))).toMatch(/^TSL-E500: `break outer` leaves a loop other than the innermost/)
+    expect(refusal(nested(stmt({ k: "continue", label: "outer" })))).toMatch(/^TSL-E500: `continue outer`/)
   })
 })

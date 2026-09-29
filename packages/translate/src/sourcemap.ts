@@ -113,10 +113,17 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
     const m = REFUSAL_COMMENT.exec(text)
     if (m !== null) comments.push({ line: index + 1, code: m[1]!, message: m[2]! })
   })
+  // A refused declaration is its refusal line in place of the `def`
+  // (`refusal.ts`: `-- <code>: constant|function <name>: <detail>`).
   const refusedConstants = new Map<string, { line: number; code: string; message: string }>()
   for (const c of mod.constants) {
-    const hit = comments.find((k) => k.message.startsWith(`constant ${c.name} `))
+    const hit = comments.find((k) => k.message.startsWith(`constant ${c.name}: `))
     if (hit !== undefined) refusedConstants.set(c.id as string, hit)
+  }
+  const refusedFunctions = new Map<string, { line: number; code: string; message: string }>()
+  for (const fn of mod.functions) {
+    const hit = comments.find((k) => k.message.startsWith(`function ${fn.name}: `))
+    if (hit !== undefined) refusedFunctions.set(fn.id as string, hit)
   }
 
   const entries: SourceMapEntry[] = []
@@ -129,6 +136,11 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
   }
 
   for (const fn of mod.functions) {
+    const hit = refusedFunctions.get(fn.id as string)
+    if (hit !== undefined) {
+      refused.push({ tsirId: fn.id as string, reporter: "translator", codes: [hit.code], ts: fn.span, message: hit.message, leanLine: hit.line })
+      continue
+    }
     const name = leanName(fn.name)
     push({ lean: `${prefix}.${name}`, kind: "function", tsirId: fn.id as string, leanLine: findDeclLine(lines, name, `function ${fn.id}`), ts: fn.span, spanSource: "tsir" })
   }
@@ -150,7 +162,7 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
 
   // Other translator refusal comments (inside a function body): attribute to
   // the nearest preceding declaration.
-  const accounted = new Set([...refusedConstants.values()].map((c) => c.line))
+  const accounted = new Set([...refusedConstants.values(), ...refusedFunctions.values()].map((c) => c.line))
   const byLine = [...entries].sort((a, b) => a.leanLine - b.leanLine)
   for (const comment of comments) {
     if (accounted.has(comment.line)) continue

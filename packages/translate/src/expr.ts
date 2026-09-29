@@ -8,6 +8,7 @@ import { isNilType, isOptionType, leanName, leanType, localName } from "./types.
 import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
+import { assertNever, refuse } from "./refusal.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -387,7 +388,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         case "lib:es/Number#NaN":
           return pure(ident("TsLean.JsNum.nan"))
         default:
-          return pure(raw(expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")))
+          return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
       }
     }
     case "var": {
@@ -600,7 +601,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     }
     case "libCall": {
       const row = libRow(expr)
-      const fn = row?.fn ?? expr.model.replace(/^lib:/, "TsLean.").replaceAll(/[^a-zA-Z0-9.]/g, "_")
+      if (row === undefined) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
+      const fn = row.fn
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
       let args = argDocs.map(arg)
@@ -631,10 +633,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const leading = expr.model === "lib:es/Array#prototype.includes"
         ? ["TsLean.Array.sameValueZeroNumM"]
         : expr.model === "lib:es/Array#prototype.indexOf" ? ["TsLean.Array.strictNumM"] : []
-      const all = row?.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
+      const all = row.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
-      if (row !== undefined && !row.monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
+      if (!row.monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
       return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
     }
@@ -760,30 +762,22 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
           return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
         }
       }
-      const test = expr.op === "isUndef" || expr.op === "isNull"
-        ? app(ident(expr.op === "isUndef" ? "TsLean.Value.isUndef" : "TsLean.Value.isNull"), paren(a.doc))
-        : expr.op === "isArray"
-          ? app(ident("TsLean.Value.isArray"), paren(a.doc))
-          : app(ident("TsLean.Value.typeofEq"), paren(a.doc), lit(String(expr.value ?? "")))
-      return { bindings: a.bindings, doc: paren(test) }
+      // A runtime type test the static type does not decide (`isUndef`,
+      // `isNull`, `isArray`, an undecided `typeof`) would need a dynamic value
+      // representation the typed carriers do not have.
+      return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${expr.arg.type.k}\` value is not decided by its static type`)
     }
-    case "yieldStar": {
-      // Generator delegation: the inner generator's yields re-emitted by the
-      // outer one — monadic (the delegated generator can fail).
-      const a = emitExpr(expr.arg, ctx)
-      const bound = bindMonadic("delegated", `TsLean.Generator.yieldStar ${arg(a.doc)}`, ctx)
-      return { bindings: [...a.bindings, bound.binding], doc: ident(bound.name) }
-    }
+    case "yieldStar":
+      // Generator delegation belongs to a library adapter's block owner (P5).
+      return refuse("TSL-E500", "`yield*` has no emission (library adapters, P5)")
     case "assumeCast": {
       // The cast is an ASSUMED input-domain fact: emit the value unchanged
       // and carry the assumption id as a comment marker on the binding.
       const a = emitExpr(expr.arg, ctx)
       return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
     }
-    default: {
-      const never: never = expr
-      throw new Error(`emitExpr: unreachable kind ${String((never as { k: string }).k)}`)
-    }
+    default:
+      return assertNever(expr, "TSIR expression")
   }
 }
 

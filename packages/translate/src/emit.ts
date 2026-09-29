@@ -11,6 +11,7 @@ import { moduleFiles, namespacePrefix } from "./layout.ts"
 import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { unionHelperLines, unionInductiveLines } from "./unions.ts"
+import { assertNever } from "./refusal.ts"
 
 /** The program entry: `translateProgram(tsir) → files` (T-P2-06).
  *
@@ -113,6 +114,8 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
       case "union":
         lines.push(...unionInductiveLines(decl), ...unionHelperLines(decl))
         break
+      default:
+        assertNever(decl, "TSIR type declaration")
     }
   }
 
@@ -143,13 +146,14 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
     // get its target expanded in place, and the alias is emitted after the block
     // as the abbreviation it is. An alias that reaches itself through aliases
     // and containers ONLY (`type J = ReadonlyArray<J>`) denotes no inductive
-    // family: it is refused with a marker comment (the front-end never produces
-    // an alias declaration; this is the guard for a foreign TSIR).
+    // family: it is refused (`TSL-E503`) and stays an `opaque` type (the
+    // front-end never produces an alias declaration; this is the guard for a
+    // foreign TSIR).
     const aliases = new Map(ordered.filter((d): d is Extract<TsirTypeDecl, { k: "alias" }> => d.k === "alias").map((d) => [d.id as string, d]))
     const cyclic = new Set([...aliases.values()].filter((a) => reachesAlias(a.target, a.id as string, aliases, new Set())).map((a) => a.id as string))
     for (const a of aliases.values()) {
       if (!cyclic.has(a.id as string)) continue
-      lines.push(`-- TSL-E5xx: type alias ${a.name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
+      lines.push(`-- TSL-E503: type alias ${a.name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
       lines.push(`opaque ${declName(a.id, "alias")} : Type`)
     }
     emitGroup(ordered.filter((d) => !cyclic.has(d.id as string)), new Map([...aliases].filter(([id]) => !cyclic.has(id))))

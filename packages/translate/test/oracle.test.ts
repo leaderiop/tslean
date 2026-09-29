@@ -327,7 +327,7 @@ describe("oracle generation (T-P4-02)", () => {
     const path = "apps/probe.ts"
     const f = (name: string, params: TsirType[], result: TsirType) => ({
       id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: params.map((type, i) => ({ id: `l:p${i}`, name: `p${i}`, type })), result, throws: null,
-      effects: { throws: false, libEffects: [] }, ownership: null, body: [], span: { file: path, start: 0, end: 0, line: 1, column: 1 }, specs: null,
+      effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null, body: [], span: { file: path, start: 0, end: 0, line: 1, column: 1 }, specs: null,
     })
     const mod = {
       path, types: [], constants: [], externals: [], assumptions: [],
@@ -558,17 +558,16 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     expect(oracle.exited).toBe(false)
   }, 30000)
 
-  it("pins the known disagreements: while-loops are dropped by the translator (T-P2-32)", async () => {
-    // TS `sumBelow(4)` = 0+1+2+3 = 6; the emitted Lean drops the `while` body
-    // (stmt.ts emits `-- loop: …` and never calls `emitLoop`) and answers 0.
-    // A FRESH process: the one above is still spinning.
+  it("a loop the translator cannot emit is a registered refusal, never a wrong value (T-P2-32)", async () => {
+    // Before T-P2-32 the emitted Lean replaced the `while` with a comment:
+    // `sumBelow(4)` answered 0 (TS: 6) and `forever(1)` answered 1 (TS
+    // diverges). A refused declaration has no oracle entry to run.
     oracle.close()
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
-    expect(await compare("sumBelow", [{ int: "4" }])).toMatchObject({ lean: { k: "ok", v: { int: "0" } }, node: { k: "ok", v: { int: "6" } }, verdict: "disagree" })
-    // `forever(1)` diverges in TS (the runner times out); the Lean answers
-    // the unchanged input — a value where the program has none.
-    expect(await compare("forever", [{ int: "1" }])).toMatchObject({ lean: { k: "ok", v: { int: "1" } }, node: { k: "timeout" }, verdict: "disagree" })
-    // NaN never enters the loop: both return NaN.
-    expect(await compare("forever", ["NaN"])).toMatchObject({ verdict: "agree" })
+    for (const name of ["sumBelow", "forever"]) {
+      const entry = table.find((e) => e.key === key(name))!
+      expect(entry.refused).toMatch(/^the translator refused it \(TSL-E500: a `while` loop has no emission yet/)
+      expect((await run(name, [{ int: "4" }])).lean).toMatchObject({ k: "error", message: expect.stringContaining("TSL-E500") })
+    }
   }, 60000)
 })

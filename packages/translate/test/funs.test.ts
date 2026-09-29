@@ -2,7 +2,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitFunction, emitFunctions, errorTypeName, isPureBody, mutualGroups } from "../src/funs.ts"
+import { emitFunction, emitFunctions, errorTypeName, isPureBody, moduleRefusals, mutualGroups } from "../src/funs.ts"
+import { TranslatorRefusal } from "../src/refusal.ts"
 import { translateProgram } from "../src/emit.ts"
 
 const NUM: TsirType = { k: "num" }
@@ -188,11 +189,18 @@ describe("a parameter-mutating function is refused, not emitted forward (T-P3-08
     return { ...base, effects: { ...base.effects, ...effects } } as TsirModule["functions"][number]
   }
 
-  it("mutatesParams: a TSL-E5xx refusal comment and no def", () => {
+  it("mutatesParams: the registered TSL-E501 refusal line and no def; its users are TSL-E507", () => {
     const touched = writes("touch", { mutatesParams: ["l:touch_x" as never] })
-    const { lines } = emitFunction(touched, module([touched]), false, ctx() as never)
+    expect(() => emitFunction(touched, module([touched]), false, ctx() as never)).toThrow(TranslatorRefusal)
+    const user = fn("user", [{ k: "return", value: call("touch", X) }])
+    const lines = emitFunctions(module([touched, user]), ctx() as never)
     expect(lines.some((l) => l.startsWith("def "))).toBe(false)
-    expect(lines.join("\n")).toMatch(/^-- TSL-E5xx: touch writes its parameter l:touch_x/m)
+    expect(lines.join("\n")).toMatch(/^-- TSL-E501: function touch: writes its parameter l:touch_x/m)
+    expect(lines.join("\n")).toMatch(/^-- TSL-E507: function user: uses touch, which the translator refused \(TSL-E501\)$/m)
+    expect(moduleRefusals(module([touched, user]), ctx() as never)).toEqual(new Map([
+      ["v:input.ts#touch", expect.objectContaining({ code: "TSL-E501" })],
+      ["v:input.ts#user", expect.objectContaining({ code: "TSL-E507" })],
+    ]))
   })
 
   it("mutatesCaptures alone is not a refusal (the front-end sets it for any local reassignment)", () => {

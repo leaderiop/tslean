@@ -30,7 +30,7 @@ const constSpan = span("export const limit", "3")
 const mini = {
   path: "apps/mini.ts",
   types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true }],
-  functions: [{ id: "v:apps/mini.ts#twice", name: "twice", span: fnSpan }],
+  functions: [{ id: "v:apps/mini.ts#twice", name: "twice", span: fnSpan }, { id: "v:apps/mini.ts#gone", name: "gone", span: fnSpan }],
   constants: [
     { id: "v:apps/mini.ts#limit", name: "limit", span: constSpan },
     { id: "v:apps/mini.ts#bad", name: "bad", span: constSpan },
@@ -44,10 +44,11 @@ const LEAN = [
   "structure Record_Point where",
   "  unit : Unit := ()",
   "def limit : TsLean.JsNum := 3",
-  "-- TSL-E5xx: constant bad has a fallible initialiser (not a pure term)",
+  "-- TSL-E502: constant bad: has a fallible initialiser (not a pure term)",
+  "-- TSL-E507: function gone: uses bad, which the translator refused (TSL-E502)",
   "def twice {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
   "  do",
-  "    -- TSL-E5xx: continue across nested loops is refused (ADR-EL-010)",
+  "    -- TSL-E500: a refusal line inside a body (a foreign emitter's)",
   "    pure x",
   `end ${ns}`,
 ].join("\n")
@@ -66,18 +67,20 @@ describe("buildSourceMap", () => {
   it("maps functions and constants by their TSIR span, sorted by Lean name", () => {
     expect(map.entries.map((e) => e.lean)).toEqual([`${ns}.Record_Point`, `${ns}.limit`, `${ns}.twice`])
     expect(leanToTs(map, `${ns}.twice`)).toBe(fnSpan)
-    expect(map.entries.find((e) => e.lean === `${ns}.twice`)?.leanLine).toBe(6)
+    expect(map.entries.find((e) => e.lean === `${ns}.twice`)?.leanLine).toBe(7)
   })
 
-  it("reports refusals: the front end's, and the translator's (constant and in-body)", () => {
+  it("reports refusals: the front end's, and the translator's (constant, function and in-body)", () => {
     expect(map.refused.map((r) => [r.reporter, r.tsirId, r.codes[0]])).toEqual([
-      ["translator", "v:apps/mini.ts#bad", "TSL-E5xx"],
+      ["translator", "v:apps/mini.ts#bad", "TSL-E502"],
+      ["translator", "v:apps/mini.ts#gone", "TSL-E507"],
       ["front", "v:apps/mini.ts#nope", "TSL-E101"],
-      ["translator", "v:apps/mini.ts#twice", "TSL-E5xx"],
+      ["translator", "v:apps/mini.ts#twice", "TSL-E500"],
     ])
-    // the refused constant is NOT a Lean declaration, so it is not an entry
-    expect(map.entries.some((e) => e.tsirId.endsWith("#bad"))).toBe(false)
-    expect(map.refused.find((r) => r.leanLine === 8)?.ts).toBe(fnSpan)
+    // a refused constant or function is NOT a Lean declaration, so it is not an entry
+    expect(map.entries.some((e) => e.tsirId.endsWith("#bad") || e.tsirId.endsWith("#gone"))).toBe(false)
+    expect(map.refused.find((r) => r.tsirId === "v:apps/mini.ts#gone")).toMatchObject({ leanLine: 6, ts: fnSpan })
+    expect(map.refused.find((r) => r.leanLine === 9)?.ts).toBe(fnSpan)
   })
 
   it("a type without a statement span maps with ts null, not silently absent", () => {

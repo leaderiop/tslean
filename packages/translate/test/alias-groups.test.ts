@@ -8,7 +8,7 @@ import { lean } from "./support/lean-probe.ts"
  * emitter. The front-end never produces alias declarations; a foreign TSIR
  * can. Representable case: the members that mention the alias get its target
  * expanded, and the alias is emitted after the block. Alias-only recursion
- * (`type J = ReadonlyArray<J>`) denotes no inductive family: a `TSL-E5xx`
+ * (`type J = ReadonlyArray<J>`) denotes no inductive family: a `TSL-E503`
  * marker comment and an opaque placeholder, never a throw. */
 const P = "m.ts"
 const id = (name: string): `t:${string}#${string}` => `t:${P}#${name}`
@@ -48,7 +48,7 @@ describe("aliases inside a recursive type group (T-P0-30)", () => {
 
   it("alias-only recursion is a marker comment and an opaque placeholder, not a throw", () => {
     const out = text([alias("J", array(ref("J")))])
-    expect(out).toContain("-- TSL-E5xx: type alias J is recursive through aliases and containers only")
+    expect(out).toContain("-- TSL-E503: type alias J is recursive through aliases and containers only")
     expect(out).toContain("opaque Alias_J : Type")
   })
 

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.17 |
+> | Revision | 1.18 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.18 (2026-09-29): CCR-EL-159 — T-P2-32 registers the translator block `TSL-E500`–`TSL-E508`. The translator emitted a Lean comment in place of every construct it could not translate (`-- loop: emitted by loops.ts` for `while`/`for (;;)`/`do … while`, `-- TSL-E5xx: …` for an early exit across nested loops, `-- genBlock …`): the Lean compiled and computed as if the statement were absent (`sumBelow(4)` = 0 against JavaScript's 6, found by the T-P4-02 oracle). Every such construct is now a registered refusal of its whole declaration, and a declaration of the same module that uses a refused one is refused with `TSL-E507`. The placeholder `TSL-E5xx` of the parameter-writing guard (T-P3-08) is `TSL-E501`. |
 > | Change History | 1.17 (2026-09-29): CCR-EL-157 — T-PS-12 registers the spec-annotation block `TSL-E260`–`TSL-E263`: a malformed `//@` line (unknown keyword, no expression, or an expression that does not parse), a `//@` block not directly above an extracted function, a spec that does not type-check or that the lowering refuses (a call), and an annotated function with a parameter named `__result`. Before, `//@` annotations never reached `TsirFunction.specs` and a malformed one was silently ignored. Reviewer amendment: `TSL-E261` also covers a block whose next line is not where the named function is declared (a nested declaration spelled like an extracted function). |
 > | Change History | 1.16 (2026-09-29): CCR-EL-156 — T-P5-02 opens the adapter block (`TSL-E400`–`TSL-E499`, CONVENTIONS §5) for the Effect adapter (EL-COMP-011 §9): `TSL-E400` withholds an Effect computation whose lowering is admitted but whose Lean emission does not exist yet (the translator's Effect adapter, T-P5-03b) — refused, never emitted as something else; `TSL-E401` an Effect API or type outside the admitted surface (a non-row export, a data-last or `pipe` form, `Effect.all` with options or over a record, `catchTag` with an array of tags or a fallback, the options form of `Effect.gen`, `yield*` of a non-Effect, a data class with members, an Error/Pipeable member of a data class, an Effect runtime type such as `Exit`); `TSL-E402` Layer wiring (recognized, never verified); `TSL-E403` a service port outside its admitted shape (a tag used as a value, a tag member other than `use`/`useSync`/a static accessor, a requirement that is not a port, two ports sharing a key with different operations, a service class used as a value type, a service-class member other than a static accessor — refused on its own, a Layer member with `TSL-E402`); `TSL-E404` `throw`/`try` inside an `Effect.gen` body (the defect channel and generator finalization are not lowered); `TSL-E405` composed channels that do not embed (`catchTag` off a `_tag` union, a handler whose success or error type does not embed). `TSL-E406`–`TSL-E499` stay reserved. |
 > | Change History | 1.15 (2026-09-29): CCR-EL-152 — T-P3-08 produces `TSL-E300`, `TSL-E301`, `TSL-E304`, `TSL-E306` and `TSL-E307` in extraction (the ownership passes of EL-COMP-007 §13 refuse their declaration after lowering, located at its span; its users get `TSL-E217`). `TSL-E305` is computed and reported but produced only under the extraction option `enforceExactness` until human gate H-12 (T-P3-11). No code is added or changes meaning. |
@@ -260,3 +261,32 @@ Registered by T-P3-01 (CCR-EL-132); `TSL-E313` and `TSL-E314` by T-P0-47 (CCR-EL
 ownership lane and MUST NOT be emitted until registered here; consumers are
 T-P3-02 (the analysis), T-P3-03/T-P3-04 (identity and exactness refinement), and the
 negative fixtures of T-P3-07.
+
+## Translator block (`TSL-E500`–`TSL-E508`)
+
+The translator (`packages/translate`) refuses a declaration instead of
+emitting Lean that would drop or mis-translate a construct. A refused
+declaration is the line `-- TSL-E5NN: function|constant <name>: <detail>` in
+place of its `def` (no definition is emitted); the source map
+([EL-COMP-004](004-source-maps.md)) reports it with `reporter: "translator"`
+and the DRT oracle has no entry for it.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E500` | translate | The translator has no emission for this TSIR construct; emitting anything else would drop it or name a definition the facade does not have. | a generator block or `yield*`; a runtime type test the static type does not decide (`isArray`, `isUndef`, `isNull`, an undecided `typeof`); a library constant or call with no facade row; `for…of` over a value that is not an array; an assignment to an array element or to a parameter; a `while`/`for (;;)`/`do … while` loop, `try … finally`, `return`/`break`/`continue` out of a `try` block, a labelled jump past the innermost loop (until T-P2-32's loop emission) | Rewrite the declaration with supported forms; the message names the construct. |
+| `TSL-E501` | translate | The function writes into a parameter's value; a forward definition that returns only the result would drop the update its caller observes. | a TSIR function whose effect summary has `mutatesParams` (the front-end refuses these itself: `TSL-E300`/`TSL-E301`/`TSL-E307`/`TSL-E313`/`TSL-E314`) | Return the updated value; in-place updates are carried once backward functions land (T-P3-05, T-P2-31). |
+| `TSL-E502` | translate | A module constant has a fallible initialiser: its value needs a monadic step, so it is not a pure term. | `export const LIMIT = compute(3)` | Make it a function, or initialise it with a pure expression. |
+| `TSL-E503` | translate | A type alias recurses through aliases and containers only; it denotes no inductive family and stays an `opaque` type. | `type J = ReadonlyArray<J>` in a foreign TSIR (the front-end produces no alias declaration) | Recurse through a named interface or a discriminated union. |
+| `TSL-E504` | translate | `return`, `break` or `continue` inside a `finally` block: it overrides the completion of the `try` statement, which is not modeled. | `try { … } finally { return 0 }` | Move the exit after the `try` statement. |
+| `TSL-E505` | translate | A `try` statement assigns a local declared outside it: an assignment made before a throw would be lost on the throw path (the body and the handler are separate `do` terms). | `let r = 0; try { r = f() } catch { r = -1 }` | Compute the value in a helper function and assign it after the `try`, or declare the local inside the `try`. |
+| `TSL-E506` | translate | A `break` leaves a `switch` case before its end from a position the translator cannot restructure. | `case 1: if (c) break; …` inside a loop | End the case with its `break`, or move the early exit into an `if`/`else`. |
+| `TSL-E507` | translate | The declaration uses a function or constant of the same module that the translator refused. | `user` calls `touch`, refused under `TSL-E501` | Make the used declaration translatable, or inline what is needed. |
+| `TSL-E508` | translate | A local is declared without an initialiser and its type has no `undefined`: the model has no value to start it from. | `let n: number; if (c) n = 1; else n = 2` | Initialise it at the declaration (`let n = c ? 1 : 2`), or declare it `number \| undefined`. |
+
+Registered by T-P2-32 (CCR-EL-159). Producers: `packages/translate/src/refusal.ts`
+(the code table), raised from `stmt.ts`, `expr.ts`, `funs.ts` and `emit.ts`;
+`funs.ts` places the refusal line and closes `TSL-E507` over the module.
+Each code has a negative test in `packages/translate/test/`
+(`stmt.test.ts`, `funs.test.ts`, `sourcemap.test.ts`, `alias-groups.test.ts`).
+`TSL-E509`–`TSL-E599` are reserved for the translator lane and MUST NOT be
+emitted until registered here.

@@ -1,6 +1,6 @@
-import type { TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitExpr } from "./expr.ts"
-import { errorTypeName, throwingFunctions } from "./funs.ts"
+import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { errorTypeName, moduleRefusals, throwingFunctions } from "./funs.ts"
+import type { DeclRefusal } from "./funs.ts"
 import { moduleNamespace, namespacePrefix } from "./layout.ts"
 import { declName, leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
@@ -378,14 +378,14 @@ export function externalReach(modules: readonly TsirModule[]): ReadonlySet<strin
   return reach
 }
 
-/** Is a module constant emitted as a `def` (a pure initialiser)? Mirrors
- * `emitConstants`: a fallible initialiser is a refusal comment instead. */
-function constantEmitted(value: TsirExpr, mod: TsirModule): boolean {
+/** The declarations of a module the translator refused (no `def` to run):
+ * the same emission `emitFunctions` performs, so the oracle never dispatches to
+ * a declaration that is not in the Lean text. */
+function translatorRefusals(mod: TsirModule): ReadonlyMap<string, DeclRefusal> {
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
   let counter = 0
   const fnSigs = new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }]))
-  const emitted = emitExpr(value, { fresh: (b: string) => `${b}_${++counter}`, decls, fnSigs, modulePath: mod.path, throwers: throwingFunctions(mod), locals: new Map() })
-  return emitted.bindings.length === 0
+  return moduleRefusals(mod, { fresh: (b: string) => `${b}_${++counter}`, decls, fnSigs, modulePath: mod.path })
 }
 
 function programDecls(modules: readonly TsirModule[]): ProgramDecls {
@@ -414,6 +414,11 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
     ...mod.functions.map((fn) => ({ kind: "function" as const, id: fn.id as string, fn })),
     ...mod.constants.map((c) => ({ kind: "constant" as const, id: c.id as string, c })),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const refusals = translatorRefusals(mod)
+  const translatorRefused = (id: string): void => {
+    const refusal = refusals.get(id)
+    if (refusal !== undefined) throw new Refused(`the translator refused it (${refusal.code}: ${refusal.detail})`)
+  }
   items.forEach((item, index) => {
     const name = `entry_${index}`
     const refusal = (reason: string): string[] => [
@@ -424,7 +429,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       const c = item.c
       const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, reachesExternal: false, refused: null }
       try {
-        if (!constantEmitted(c.value, mod)) throw new Refused("the translator refused its fallible initialiser (TSL-E5xx)")
+        translatorRefused(item.id)
         const r = codec(c.type, ctx)
         out.push({
           entry: base,
@@ -448,6 +453,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, reachesExternal: reach.has(fn.id), refused: null,
     }
     try {
+      translatorRefused(item.id)
       const params = fn.params.map((p) => codec(p.type, ctx))
       const result = codec(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codec(thrown, ctx).enc

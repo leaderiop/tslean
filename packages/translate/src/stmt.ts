@@ -4,6 +4,8 @@ import { print } from "./print.ts"
 import type { EmitContext } from "./expr.ts"
 import { coerceTo, emitExpr, emitIndex, indentBlock, tyOf } from "./expr.ts"
 import { isNilType, isOptionType, leanName, localName } from "./types.ts"
+import { assignedOuterLocals } from "./loops.ts"
+import { assertNever, refuse } from "./refusal.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 const NUM: TsirType = { k: "num" }
@@ -15,14 +17,14 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  * block it belongs to (multi-line expression bindings are split here), so a
  * parent block can re-indent a child block uniformly with `indentBlock`.
  *
- * Loops live in `loops.ts` (`while`/`for`/`doWhile` become a local
- * `partial_fixpoint` helper whose parameters are the loop-carried mutable
- * locals; `forOf` becomes Lean's `for x in xs do`).
- *
- * `finally` semantics (the pitfall): the block runs on normal completion,
- * on `throw` and on `return`; a `return`/`throw` inside `finally` overrides
- * — that override is a v0 refusal, so the sequencing emitted here is plain:
- * run the body, run the finalizer, propagate the outcome. */
+ * `forOf` over an array becomes Lean's `for x in xs do`. Every construct this
+ * emitter cannot translate exactly is a registered refusal (`refusal.ts`,
+ * `TSL-E5NN`) of the whole declaration — never a comment in place of the
+ * statement, which would compile and compute as if it were absent (T-P2-32):
+ * `while`/`for (;;)`/`do … while` loops, `break`/`continue` naming a loop
+ * other than the innermost one, a `break` that leaves a `switch` case early,
+ * `return`/`break`/`continue` out of a `try` block (its body is a separate
+ * `do` term), `try … finally`, and a `try` that assigns an enclosing local. */
 
 export interface StmtEmission {
   /** `do`-block lines (already rendered text, LeanDoc-ready). */
@@ -73,11 +75,12 @@ export function placeText(place: Place, ctx: EmitContext): string {
       return leanName(localName(String(place.local)))
     case "field":
       return `${placeText(place.base, ctx)}.${leanName(place.name)}`
-    case "index": {
-      const base = placeText(place.base, ctx)
-      const idx = renderDoc(emitExpr(place.index, ctx).doc)
-      return `TsLean.List.set ${base} ${idx}`
-    }
+    case "index":
+      // The front-end refuses an interior index write (TSL-E314); a TSIR that
+      // carries one anyway has no facade operation to emit.
+      return refuse("TSL-E500", "an assignment to an array element (`xs[i] = v`) has no emission")
+    default:
+      return assertNever(place, "assignment place")
   }
 }
 
@@ -96,24 +99,66 @@ function assignPlace(place: Place, value: string, ctx: EmitContext): string {
   return `${placeRoot(place)} := ${update(place, value)}`
 }
 
-/** Emit a statement list to `do` lines. Early exits inside `forOf` (Lean's
- * `for`) are allowed at depth 1; a loop-helper's own `break`/`continue` is
- * `loops.ts`'s state-recurse/return contract. */
-export function emitStmts(stmts: readonly TsirStmt[], ctx: EmitContext, loopDepth = 0): StmtEmission {
+/** Where a statement sits: the enclosing Lean `for` loops (translated
+ * `for…of`, label per loop, innermost last), whether the innermost statement an
+ * unlabeled `break` leaves is a `switch`, and whether it is inside a `try`
+ * body or handler (a separate `do` term: `return` would leave only that term). */
+interface Scope {
+  readonly labels: readonly (string | null)[]
+  readonly loopsInTry: number
+  readonly inSwitch: boolean
+  readonly inTry: boolean
+}
+
+const ROOT: Scope = { labels: [], loopsInTry: 0, inSwitch: false, inTry: false }
+
+/** Emit a statement list to `do` lines (a function or lambda body). */
+export function emitStmts(stmts: readonly TsirStmt[], ctx: EmitContext): StmtEmission {
+  return emitIn(stmts, ctx, ROOT)
+}
+
+function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, scope: Scope): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, loopDepth)))
+  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, scope)))
   return { lines }
 }
 
-function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly string[] {
+/** A `break`/`continue` must leave exactly the innermost Lean `for` (Lean's
+ * own `break`/`continue`), from the same `do` block. */
+function jump(kind: "break" | "continue", label: string | null, scope: Scope): readonly string[] {
+  if (kind === "break" && label === null && scope.inSwitch) {
+    return refuse("TSL-E506", "a `break` leaves a `switch` case before its end")
+  }
+  const innermost = scope.labels[scope.labels.length - 1]
+  if (innermost === undefined) return refuse("TSL-E500", `\`${kind}\` outside a translated loop has no emission`)
+  if (label !== null && innermost !== label) {
+    return refuse("TSL-E500", `\`${kind} ${label}\` leaves a loop other than the innermost one`)
+  }
+  if (scope.inTry && scope.loopsInTry === 0) {
+    return refuse("TSL-E500", `\`${kind}\` out of a \`try\` block has no emission`)
+  }
+  return [kind]
+}
+
+/** A case body without its closing `break` (the `switch`'s own exit, a no-op
+ * at the end of the case). */
+function withoutClosingBreak(body: readonly TsirStmt[]): readonly TsirStmt[] {
+  const last = body[body.length - 1]
+  return last !== undefined && last.k === "break" && last.label === null ? body.slice(0, -1) : body
+}
+
+function emitStmt(stmt: TsirStmt, ctx: EmitContext, scope: Scope): readonly string[] {
   switch (stmt.k) {
     case "let": {
       const name = localName(String(stmt.id)) || stmt.name
       const lean = leanName(name)
       const keyword = stmt.mutable ? "let mut" : "let"
       if (stmt.init === null) {
+        if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
+          return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from`)
+        }
         ctx.locals?.set(name, stmt.type)
-        return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : isNilType(stmt.type) ? "()" : "TsLean.TslValue.undef"}`]
+        return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
@@ -132,8 +177,8 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
     }
     case "if": {
       const cond = emitExpr(stmt.cond, ctx)
-      const thenLines = emitStmts(stmt.then, ctx, loopDepth).lines
-      const elseLines = stmt.else.length === 0 ? [] : emitStmts(stmt.else, ctx, loopDepth).lines
+      const thenLines = emitIn(stmt.then, ctx, scope).lines
+      const elseLines = stmt.else.length === 0 ? [] : emitIn(stmt.else, ctx, scope).lines
       return [
         ...cond.bindings,
         `if ${renderDoc(cond.doc)} then`,
@@ -146,6 +191,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       // needs constructor patterns, so the chain is if/else.
       const subject = emitExpr(stmt.scrutinee, ctx)
       const lines: string[] = [...subject.bindings]
+      const caseScope: Scope = { ...scope, inSwitch: true }
       const arms = stmt.cases.map((c) => {
         const tests = c.match.values.map((v) =>
           emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
@@ -156,7 +202,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
           // `else` of the previous arm.
           bindings: tests.flatMap((t) => t.bindings),
           joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
-          body: block(emitStmts(c.body, ctx, loopDepth).lines),
+          body: block(emitIn(withoutClosingBreak(c.body), ctx, caseScope).lines),
         }
       })
       // The first arm's bindings go before the chain; a later arm with bindings
@@ -175,27 +221,19 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       })
       if (stmt.default !== null) {
         lines.push(...pad(["else"]))
-        lines.push(...pad(block(emitStmts(stmt.default, ctx, loopDepth).lines)))
+        lines.push(...pad(block(emitIn(withoutClosingBreak(stmt.default), ctx, caseScope).lines)))
       }
       return lines
     }
     case "forOf":
-      return emitForOf(stmt.binding, stmt.iterable, stmt.body, ctx, loopDepth)
+      return emitForOf(stmt.binding, stmt.iterable, stmt.body, stmt.label, ctx, scope)
     case "loop":
-      return [`-- loop: emitted by loops.ts (partial_fixpoint helper)`]
-    case "break": {
-      if (loopDepth > 1) {
-        return [`-- TSL-E5xx: early exit across nested loops is refused (ADR-EL-010)`]
-      }
-      return ["break"]
-    }
-    case "continue": {
-      if (loopDepth > 1) {
-        return [`-- TSL-E5xx: continue across nested loops is refused (ADR-EL-010)`]
-      }
-      return ["continue"]
-    }
+      return refuse("TSL-E500", `a \`${stmt.kind === "doWhile" ? "do … while" : stmt.kind === "for" ? "for (;;)" : "while"}\` loop has no emission yet (T-P2-32)`)
+    case "break":
+    case "continue":
+      return jump(stmt.k, stmt.label, scope)
     case "return": {
+      if (scope.inTry) return refuse("TSL-E500", "`return` out of a `try` block has no emission")
       if (stmt.value === null) return ["return ()"]
       const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType, ctx)
       return [...e.bindings, `return ${renderDoc(e.doc)}`]
@@ -205,66 +243,48 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, loopDepth: number): readonly
       return [...e.bindings, `throwJs ${renderDoc(e.doc).startsWith("(") ? renderDoc(e.doc) : `(${renderDoc(e.doc)})`}`]
     }
     case "try": {
-      if (stmt.finalizer !== null) {
-        const finalizerReturns = containsEarlyExit(stmt.finalizer)
-        if (finalizerReturns) {
-          return [`-- TSL-E5xx: return/throw inside finally is refused (v0: the override semantics are not modeled)`]
-        }
-      }
-      const bodyLines = emitStmts(stmt.body, ctx, loopDepth).lines
-      if (stmt.handler === null) {
-        // try/finally only: sequence the finalizer after the body.
-        return [...bodyLines, ...emitStmts(stmt.finalizer ?? [], ctx, loopDepth).lines]
-      }
-      const handlerLines = emitStmts(stmt.handler, ctx, loopDepth).lines.map((l) => `  ${l}`)
+      // The body and the handler are separate `do` terms: an assignment to an
+      // enclosing local inside them cannot reach the enclosing block (and on
+      // the throw path the post-state would be lost), a `return` would leave
+      // only the term. `finally` must run on the throw path too, which a
+      // sequenced finalizer does not.
+      const writes = assignedOuterLocals([stmt])
+      if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
+      if (stmt.finalizer !== null) return refuse("TSL-E500", "`try … finally` has no emission yet (the finalizer must also run on the throw path)")
+      const inner: Scope = { ...scope, loopsInTry: 0, inTry: true, inSwitch: false }
+      const bodyLines = emitIn(stmt.body, ctx, inner).lines
+      if (stmt.handler === null) return bodyLines
+      const handlerLines = emitIn(stmt.handler, ctx, inner).lines
       const binding = stmt.catchBinding === null ? "e" : leanName(localName(String(stmt.catchBinding)))
       return [
         "TsLean.tryCatch",
         "  (do",
-        ...bodyLines.map((l) => `    ${l}`),
+        ...indentBlock([...bodyLines, "pure ()"], 4),
         "  )",
-        `  (fun ${binding} =>`,
-        ...handlerLines.map((l) => `  ${l}`),
+        `  (fun ${binding} => do`,
+        ...indentBlock([...handlerLines, "pure ()"], 4),
         "  )",
-        ...(stmt.finalizer === null ? [] : emitStmts(stmt.finalizer, ctx, loopDepth).lines),
       ]
     }
     case "genBlock":
-      return [`-- genBlock ${stmt.lib}: the block-owner lowering (T-P0-09) supplies the body`]
+      return refuse("TSL-E500", `a generator block (\`${stmt.lib}\`) has no emission (library adapters, P5)`)
+    default:
+      return assertNever(stmt, "TSIR statement")
   }
 }
 
-function emitForOf(binding: string, iterable: TsirExpr, body: readonly TsirStmt[], ctx: EmitContext, loopDepth: number): readonly string[] {
+function emitForOf(binding: string, iterable: TsirExpr, body: readonly TsirStmt[], label: string | null, ctx: EmitContext, scope: Scope): readonly string[] {
+  if (iterable.type.k !== "array") return refuse("TSL-E500", `\`for…of\` over a ${iterable.type.k} value has no emission (only arrays)`)
   const iterableEmission = emitExpr(iterable, ctx)
   const name = localName(String(binding))
-  if (ctx.locals !== undefined && iterable.type.k === "array") ctx.locals.set(name, iterable.type.elem)
-  // Lean's `for` supports early return at depth 1; nested early exit is
-  // refused (ADR-EL-010).
+  if (ctx.locals !== undefined) ctx.locals.set(name, iterable.type.elem)
   const iter = renderDoc(iterableEmission.doc)
+  const inner: Scope = { ...scope, labels: [...scope.labels, label], loopsInTry: scope.loopsInTry + 1, inSwitch: false }
   return [
     ...iterableEmission.bindings,
     `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
-    ...block(emitStmts(body, ctx, loopDepth + 1).lines),
+    ...block(emitIn(body, ctx, inner).lines),
   ]
-}
-
-/** Does this statement list contain a `return` or `throw` (the finally
- * override refusal)? */
-export function containsEarlyExit(stmts: readonly TsirStmt[]): boolean {
-  for (const stmt of stmts) {
-    if (stmt.k === "return" || stmt.k === "throw") return true
-    if (stmt.k === "if" && (containsEarlyExit(stmt.then) || containsEarlyExit(stmt.else))) return true
-    if (stmt.k === "switch") {
-      if (stmt.cases.some((c) => containsEarlyExit(c.body))) return true
-      if (stmt.default !== null && containsEarlyExit(stmt.default)) return true
-    }
-    if (stmt.k === "try") {
-      if (containsEarlyExit(stmt.body)) return true
-      if (stmt.handler !== null && containsEarlyExit(stmt.handler)) return true
-      if (stmt.finalizer !== null && containsEarlyExit(stmt.finalizer)) return true
-    }
-  }
-  return false
 }
 
 /** Emit a statement list as a complete LeanDoc `do` block. */

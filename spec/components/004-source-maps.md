@@ -5,11 +5,11 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-COMP-004 |
-> | Revision       | 1.1 |
+> | Revision       | 1.2 |
 > | Effective Date | 2026-09-23 |
 > | Status         | Planning — non-normative (component record) |
 > | Author         | Effect Lean Engineering |
-> | Change History | 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
+> | Change History | 1.2 (2026-09-29): a translator refusal is a registered `TSL-E5NN` line in place of the declaration; refused functions are reported like refused constants (CCR-EL-159). 1.1 (2026-09-29): ts-lean section — `tsl-map/1` per-module Lean declaration to TS span maps (CCR-EL-143). 1.0 (2026-09-23): Initial record — el-map/0 side-tables + proofSpan in el-check/0 (CCR-EL-019). |
 
 Two traceability artifacts, both gate-checked (DoD 14):
 
@@ -71,10 +71,12 @@ module by the generator, so the map is per module, not per file).
   front end's census outcomes (the golden manifest's `refused` rows, whose
   `span` is the top-level statement span; a `const a = .., b = ..` statement
   gives all its bindings the statement span), `reporter: "translator"` rows
-  from `-- TSL-E5xx:` refusal comments in the Lean text (a constant with a
-  fallible initialiser is not a Lean declaration, so it is a refusal, not an
-  entry; a comment inside a function body is attributed to the enclosing
-  declaration and carries its `leanLine`).
+  from the translator's refusal lines in the Lean text,
+  `-- TSL-E5NN: constant|function <name>: <detail>` (EL-COMP-008 translator
+  block): a refused constant or function is not a Lean declaration, so it is
+  a refusal, not an entry; a refusal comment inside a function body (never
+  produced by the translator since T-P2-32) is attributed to the enclosing
+  declaration and carries its `leanLine`.
 - **Determinism**: canonical JSON, no timestamps, no absolute paths.
   `gen-corpus-lean.mjs --check` (check-step 74) byte-compares the maps with a
   fresh translation.

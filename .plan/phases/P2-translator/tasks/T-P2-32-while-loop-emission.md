@@ -3,7 +3,7 @@ id: T-P2-32
 title: "Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-translate-32
 claimed_at: 2026-09-29T12:00:00Z
 size: M
@@ -14,8 +14,18 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/loops.ts"
   - "packages/translate/src/funs.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/emit.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/translate/test/**"
   - "lean/TsLeanCorpus/**"
+  - "lean/TsLean/Loop.lean"
+  - "lean/TsLean.lean"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/004-source-maps.md"
+  - "spec/README.md"
 kpis: [TSL-S2, TSL-S3]
 adrs: [ADR-EL-010, ADR-EL-007]
 evidence: []

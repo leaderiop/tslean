@@ -1,0 +1,57 @@
+/** Translator refusals (the `TSL-E500`–`TSL-E599` block of EL-COMP-008).
+ *
+ * The translator never drops a construct it cannot emit: emitting a comment in
+ * place of a statement compiles, and silently computes as if the statement were
+ * absent (T-P4-02 found `while` loops emitted as `-- loop: …`, T-P2-32). A
+ * construct outside the emitted subset raises a {@link TranslatorRefusal};
+ * `funs.ts` catches it at the declaration, emits the registered refusal line
+ * `-- TSL-E5NN: …` in place of the whole declaration (no `def`), and refuses
+ * every declaration of the module that uses it (`TSL-E507`), so the emitted
+ * Lean still elaborates and the source map (`sourcemap.ts`) and the oracle
+ * (`oracle.ts`) report the refusal with its code. Every code has a row in
+ * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */
+
+export const TRANSLATOR_CODES = {
+  "TSL-E500": "The translator has no emission for this TSIR construct.",
+  "TSL-E501": "The function writes into a parameter's value; a forward definition would drop the update.",
+  "TSL-E502": "A module constant has a fallible initialiser (it is not a pure term).",
+  "TSL-E503": "A type alias recurses through aliases and containers only; it denotes no inductive family.",
+  "TSL-E504": "`return`, `break` or `continue` inside a `finally` block.",
+  "TSL-E505": "A `try` statement assigns a local declared outside it.",
+  "TSL-E506": "A `break` leaves a `switch` case from a position the translator cannot restructure.",
+  "TSL-E507": "The declaration uses a function or constant the translator refused.",
+  "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",
+} as const
+
+export type TranslatorCode = keyof typeof TRANSLATOR_CODES
+
+/** A construct the translator refuses; `detail` says what and why. */
+export class TranslatorRefusal extends Error {
+  readonly code: TranslatorCode
+  readonly detail: string
+
+  constructor(code: TranslatorCode, detail: string) {
+    super(`${code}: ${detail}`)
+    this.name = "TranslatorRefusal"
+    this.code = code
+    this.detail = detail
+  }
+}
+
+/** Refuse the enclosing declaration. */
+export function refuse(code: TranslatorCode, detail: string): never {
+  throw new TranslatorRefusal(code, detail)
+}
+
+/** Exhaustiveness guard: a TSIR kind added to the schema without an emission
+ * is a compile error at the `switch`, and an internal error if a producer
+ * hands one over anyway — never a silently dropped node. */
+export function assertNever(value: never, what: string): never {
+  throw new Error(`ts-lean internal error: no emission for ${what} ${JSON.stringify((value as { readonly k?: unknown }).k)}`)
+}
+
+/** The refusal line placed instead of a declaration (`sourcemap.ts` reads it
+ * back: `-- <code>: <kind> <name>: <detail>`). */
+export function refusalLine(code: TranslatorCode, kind: "function" | "constant", name: string, detail: string): string {
+  return `-- ${code}: ${kind} ${name}: ${detail.replaceAll("\n", " ")}`
+}
