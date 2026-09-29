@@ -409,7 +409,16 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
           }
           const values = entry.params.map((p, i) => encodeValue(raw[i], p, ctx))
           const args = values.map(toJson)
-          const lean = leanOutcome(await oracle.ask({ fn: entry.key, args }, 20000))
+          const line = await oracle.ask({ fn: entry.key, args }, 20000)
+          // EL-COMP-009 §7: a timed-out request leaves the process busy (or
+          // its late answer queued, answers carry no request id), so restart
+          // it; otherwise every later case would be read as `div?` or be
+          // paired with the previous request's answer (reviewer fix).
+          if (line === null) {
+            oracle.close()
+            oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
+          }
+          const lean = leanOutcome(line)
           const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), ctx)
           verdicts.push({ key: entry.key, verdict: classify(node, lean), args, node, lean })
         }
