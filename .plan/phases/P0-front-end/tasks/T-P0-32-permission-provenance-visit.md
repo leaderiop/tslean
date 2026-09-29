@@ -3,9 +3,9 @@ id: T-P0-32
 title: "permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-32
+claimed_at: 2026-09-29T21:56:07Z
 size: S
 priority: normal
 depends_on: [T-P0-30]
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P0-32 — permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused)
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-30
 
 ## Goal
