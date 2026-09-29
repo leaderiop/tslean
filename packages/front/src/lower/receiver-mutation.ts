@@ -1,6 +1,6 @@
 import type { Diagnostic, Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
-import { mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
+import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
 import { walkExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -113,12 +113,9 @@ export function findReceiverMutations(
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
   const visit = (expr: TsirExpr): void => {
-    if (expr.k !== "extCall" && expr.k !== "libCall") return
-    const id = expr.k === "extCall" ? expr.ext : expr.model
-    const member = mutatingMemberOf(id)
-    if (member === undefined) return
-    const args = expr.args
-    const operand = member.operand === "receiver" ? (expr.receiver ?? null) : (args[0] ?? null)
+    const call = mutatingCallOf(expr)
+    if (call === undefined) return
+    const { member, operand } = call
     // An indirect invocation is refused whatever it is called on: the invoked function is not in the IR.
     if (member.indirect !== true && operand !== null && isFreshTemporary(operand)) return
     found.push({

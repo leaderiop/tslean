@@ -8,6 +8,7 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
+import { mutatingCallOf, mutatingMemberOf, type MutatingCall } from "../mutating-members.ts"
 import { exprParts, placeExprs, stmtParts, walkStmts } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
@@ -45,22 +46,27 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * an argument escapes is decided per callee, never from the result type
  * (spec 007 §3.4): an external escapes its arguments unless it is an ES
  * built-in of a known non-retaining owner (String, Math, Array reads, …, and
- * never `push`/`unshift`/`splice`/`set`/`add`/`fill`), a user function
+ * never a member of the mutating-member table), a user function
  * escapes the arguments for exactly those parameters its own body lets
  * escape (a fixpoint over the program, so retention is transitive), a local
  * function value is unknown. A call nested in a primitive-typed expression
  * (`arr.push(x) + 1`, `f(x) === 1`) or in the object of a field read is
  * examined the same way; only a primitive READ (`out.length`) is exempt.
  *
- * Receiver-mutating method calls (`arr.push(x)`, `map.set(k, v)`) are
- * `extCall`s that carry their receiver (T-P0-23). Inside an array `for…of`
- * body the receiver's root local decides: the iterated array's own root is a
- * live-iteration mutation (TSL-E306), another tracked local is not, and a
- * receiver with no local root cannot be attributed and is refused — the
- * conservative posture of spec 007 §12. Outside loops such a call is
- * accepted (it is the builder pattern this task exists to accept). A
- * receiver-mutating call is not yet a deep mutation of the receiver's root
- * (pending parameters, escape checks): that is T-P3 work. */
+ * Mutating built-in calls (`arr.push(x)`, `map.set(k, v)`, `Object.assign(t, s)`)
+ * are recognised from the ONE table of `mutating-members.ts` (T-P0-49), which
+ * names the operand each member writes: the receiver the `extCall` / `libCall`
+ * carries (T-P0-23), or a static's first argument. The call is a deep mutation
+ * of the operand's root local, exactly like `root.f = v`: a parameter or loop
+ * binding is marked pending, a local that escaped or is bound to another value
+ * is refused (TSL-E300). Inside an array `for…of` body the operand's root
+ * decides: the iterated array's own root is a live-iteration mutation
+ * (TSL-E306), another tracked local is not, and an operand with no local root
+ * (or an indirect invocation) cannot be attributed and is refused — the
+ * conservative posture of spec 007 §12. Outside loops a write into an owned,
+ * unescaped local is accepted (the builder pattern). A member that returns
+ * its operand (`sort`, `set`, `add`, `Object.assign`) aliases the operand into
+ * its result wherever the result is kept. */
 
 export interface LocalMutationViolation {
   readonly decl: DeclId
@@ -79,26 +85,6 @@ export interface LocalMutationAnalysis {
   /** The TSL-E300 / TSL-E306 refusals. */
   readonly violations: readonly LocalMutationViolation[]
 }
-
-/** Receiver-mutating built-in method names, matched against the last
- * segment of an ext id (`x:es/Array#prototype.push` → `push`). The
- * registry currently models none of these; the names fix the mutation
- * capability when the ext id is all the analysis can see. */
-const MUTATING_METHODS: ReadonlySet<string> = new Set([
-  "push",
-  "pop",
-  "shift",
-  "unshift",
-  "splice",
-  "sort",
-  "reverse",
-  "fill",
-  "copyWithin",
-  "set",
-  "add",
-  "delete",
-  "clear",
-])
 
 const PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
   "num",
@@ -122,12 +108,8 @@ const isAllocation = (expr: TsirExpr): boolean => {
   return false
 }
 
-/** Methods whose ARGUMENTS the receiver keeps (spec 007 §3.4: the matching
- * `captures` clause is absent from every uncontracted external). */
-const RETAINING_METHODS: ReadonlySet<string> = new Set(["push", "unshift", "splice", "set", "add", "fill"])
-
 /** ES built-in owners whose members never keep a reference to an argument,
- * except the {@link RETAINING_METHODS}. Callbacks they take run
+ * except the members of the mutating-member table (`mutating-members.ts`). Callbacks they take run
  * synchronously; their bodies are walked like any other code. */
 const NON_RETAINING_OWNERS: ReadonlySet<string> = new Set([
   "String",
@@ -168,7 +150,11 @@ function externalRetainsArgs(id: string): boolean {
   // `ObjectConstructor#keys`); `Math` / `JSON` are the namespace objects.
   const owner = (match[1] as string).replace(/Constructor$/, "")
   const member = match[2] as string
-  if (RETAINING_METHODS.has(member)) return true
+  // A member that writes an operand (`push`, `set`, `add`, `fill`, `splice`,
+  // `getOrInsert`, …) may store any of its arguments into it: the table does
+  // not record which arguments a writer keeps, so every one of them is kept.
+  // (That over-approximates `sort`'s comparator and `delete`'s key: loud.)
+  if (mutatingMemberOf(id) !== undefined) return true
   if (owner === "Object") return !NON_RETAINING_OBJECT_STATICS.has(member)
   return !NON_RETAINING_OWNERS.has(owner)
 }
@@ -217,8 +203,9 @@ interface Facts {
   /** Locals with at least one non-move escape. */
   readonly escaped: Set<LocalId>
   /** Deep mutation sites: assign targets rooted at a local with a
-   * field/index step. */
-  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly statement: TsirStmt }>
+   * field/index step, and calls of the mutating-member table whose operand is
+   * rooted at a local (T-P0-49). */
+  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call" }>
   /** Every for-of whose iterable is rooted at a local. */
   readonly forOfs: ReadonlyArray<{ readonly root: LocalId; readonly body: readonly TsirStmt[] }>
   /** Field/index mutations rooted at a parameter or loop binding. */
@@ -229,7 +216,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
-  const deepMutations: { root: LocalId; statement: TsirStmt }[] = []
+  const deepMutations: { root: LocalId; via: "assign" | "call" }[] = []
   const forOfs: { root: LocalId; body: readonly TsirStmt[] }[] = []
   const pendingRoots = new Set<LocalId>()
   const params = fn.params.map((p) => p.id)
@@ -246,7 +233,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
    * storage, so it escapes nothing itself; the calls nested in it still run
    * and are examined by `scanCalls` / `scanCall` (T-P0-39: a call's result
    * type does not say what the call keeps). */
-  const scanExpr = (expr: TsirExpr, except: LocalId | undefined): void => {
+  const scanExpr = (expr: TsirExpr, except: LocalId | undefined, resultDiscarded = false): void => {
     if (isPrimitiveExpr(expr)) {
       if (isCall(expr)) scanCall(expr, except)
       else scanCalls(expr, except)
@@ -270,6 +257,12 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       // created, exactly like `out.length`); any other receiver expression
       // (a call result, a lambda-bearing chain) is scanned like an argument.
       if (expr.receiver !== undefined && exprRoot(expr.receiver) === undefined) scanExpr(expr.receiver, except)
+      // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
+      // `mutating-members.ts` `returnsOperand`) hands the operand ITSELF to
+      // whoever holds the result: `const y = arr.sort()` aliases `arr` (T-P0-49).
+      // Only a result the statement discards creates no alias.
+      const call = mutatingCallOf(expr)
+      if (!resultDiscarded && call?.member.returnsOperand === true && call.operand !== null) scanExpr(call.operand, except)
       for (const arg of expr.args) scanExpr(arg, except)
       return
     }
@@ -363,7 +356,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       if (root !== undefined) {
         const depth = placeDepth(statement.target)
         if (depth > 0) {
-          deepMutations.push({ root, statement })
+          deepMutations.push({ root, via: "assign" })
           if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
         }
         // Storage into the local's OWN place reads itself (the except);
@@ -396,7 +389,13 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       }
       return
     }
-    // `expr`, `throw`, and every compound statement: each expression
+    if (statement.k === "expr") {
+      // The value of an expression statement is dropped: a writer that returns
+      // its operand (`m.set(k, v);`) aliases nothing through its result.
+      scanExpr(statement.expr, undefined, true)
+      return
+    }
+    // `throw`, and every compound statement: each expression
     // position (conditions, discriminants, values) is scanned, each block
     // walked, in evaluation order.
     for (const part of stmtParts(statement)) {
@@ -406,6 +405,20 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
   }
 
   walk(fn.body)
+
+  // A call of the mutating-member table writes its operand in place: a deep
+  // mutation of the operand's root, exactly like an assignment into a field or
+  // element of it (spec 007 §3 R-Escape, §4 R-UniqueParam). One total walk
+  // after the scan, so every `for...of` binding is known.
+  walkStmts(fn.body, {
+    expr: (expr) => {
+      const call = mutatingCallOf(expr)
+      const root = call === undefined ? undefined : mutatedLocalOf(call)
+      if (root === undefined) return
+      deepMutations.push({ root, via: "call" })
+      if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
+    },
+  })
   return {
     locals,
     allocated,
@@ -417,22 +430,33 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
   }
 }
 
-/** Whether the statement list contains a receiver-mutating ext-call that can
- * hit the array iterated by the loop rooted at `loopRoot`. The receiver is
- * attributed to its root local (spec 007 §12): another tracked local cannot
- * be the iterated array (the same name-based aliasing rule the index-write
- * check uses); the iterated array's own root is a live-iteration mutation; a
- * receiver with no local root (a call result), or a receiver-less call from a
- * document that predates `extCall.receiver`, cannot be attributed and stays
- * refused. */
-function hasMutatingExtCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean {
+/** The local a mutating-table call writes (T-P0-49): the root of its operand
+ * (the receiver, or a static's first argument, `mutating-members.ts`), or
+ * `undefined` when the write cannot be attributed to a local: no operand (a
+ * receiver the lowering did not keep), an operand with no local root (a call
+ * result), or an indirect invocation (`f.call(xs, …)`: the invoked function
+ * is not in the IR, so what it writes is unknown). */
+function mutatedLocalOf(call: MutatingCall): LocalId | undefined {
+  if (call.member.indirect === true || call.operand === null) return undefined
+  return exprRoot(call.operand)
+}
+
+/** Whether the statement list contains a call of the mutating-member table
+ * (ext or library call) that can hit the array iterated by the loop rooted at
+ * `loopRoot`. The written operand is attributed to its root local (spec 007
+ * §12): another tracked local cannot be the iterated array (the same
+ * name-based aliasing rule the index-write check uses; a local bound to another
+ * value is refused by the escape rule, TSL-E300); the iterated array's own root
+ * is a live-iteration mutation; a write that cannot be attributed
+ * ({@link mutatedLocalOf}) stays refused. */
+function hasMutatingCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean {
   let found = false
   walkStmts(body, {
     expr: (expr) => {
-      if (found || expr.k !== "extCall") return
-      const last = expr.ext.slice(expr.ext.lastIndexOf(".") + 1)
-      if (!MUTATING_METHODS.has(last)) return
-      const root = expr.receiver === undefined ? undefined : exprRoot(expr.receiver)
+      if (found) return
+      const call = mutatingCallOf(expr)
+      if (call === undefined) return
+      const root = mutatedLocalOf(call)
       if (root === undefined || root === loopRoot) found = true
     },
   })
@@ -505,7 +529,7 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
       // cannot be excluded) — refused.
       for (const loop of facts.forOfs) {
         const structural = mutatesRootIn(loop.root, loop.body)
-        const unattributable = hasMutatingExtCall(loop.body, loop.root)
+        const unattributable = hasMutatingCall(loop.body, loop.root)
         if (structural || unattributable) {
           violations.push({
             decl: fn.id,
@@ -572,5 +596,14 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
     }
   }
 
-  return { ownershipByFn, pendingParams, violations }
+  // One refusal per function, rule and rooted value: a value written by several
+  // sites after its escape (`Object.assign(o, …)` then `o.n = 5`) is one finding.
+  const seen = new Set<string>()
+  const unique = violations.filter((v) => {
+    const key = `${v.decl}\u0000${v.code}\u0000${v.message}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return { ownershipByFn, pendingParams, violations: unique }
 }

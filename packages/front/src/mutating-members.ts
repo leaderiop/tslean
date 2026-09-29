@@ -1,8 +1,11 @@
+import type { TsirExpr } from "@ts-lean/tsir"
+
 /** The ECMA-262 built-in members that mutate an operand in place (T-P0-47).
  *
  * The single table every analysis reads (the lowering-time refusal in
- * `lower/receiver-mutation.ts` today; the ownership passes and the
- * `mutatesParams` summary of T-P0-40 next): it says which member of which
+ * `lower/receiver-mutation.ts`, the local-mutation pass `ownership/local.ts`
+ * since T-P0-49, and the `mutatesParams` summary of T-P0-40), through
+ * `mutatingCallOf` where a call is at hand: it says which member of which
  * built-in changes state that OUTLIVES the call, and which operand holds it.
  * A member is listed only when the spec text writes to the receiver (or, for a
  * static, to its first argument); a member that merely READS it or returns a
@@ -185,6 +188,26 @@ export function mutatingMemberOf(id: string): MutatingMember | undefined {
   if (byName === undefined) return undefined
   // A static of an owner the table does not list (`Foo.assign`) is not guessed.
   return isInstance === (byName.operand === "receiver") ? byName : undefined
+}
+
+/** A call to a table member, with the expression of the operand it writes. */
+export interface MutatingCall {
+  readonly member: MutatingMember
+  /** The receiver (an instance member) or the first argument (a static), or
+   * `null` when the call carries none (a receiver the lowering did not keep). */
+  readonly operand: TsirExpr | null
+}
+
+/** The table entry an `extCall` / `libCall` matches and the operand it writes;
+ * `undefined` for any other expression and for a call that mutates nothing.
+ * Every analysis that attributes a mutation to a value reads the operand from
+ * here, so a static's operand is always `args[0]`, never its (absent) receiver. */
+export function mutatingCallOf(expr: TsirExpr): MutatingCall | undefined {
+  if (expr.k !== "extCall" && expr.k !== "libCall") return undefined
+  const member = mutatingMemberOf(expr.k === "extCall" ? expr.ext : expr.model)
+  if (member === undefined) return undefined
+  const operand = member.operand === "receiver" ? (expr.receiver ?? null) : (expr.args[0] ?? null)
+  return { member, operand }
 }
 
 /** Members of these built-ins that return a NEW container: a receiver that is

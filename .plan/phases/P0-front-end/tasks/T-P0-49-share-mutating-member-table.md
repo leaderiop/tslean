@@ -3,15 +3,17 @@ id: T-P0-49
 title: "One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-own
-claimed_at: 2026-09-29T12:00Z
+claimed_at: 2026-09-29T17:17Z
 size: S
 priority: normal
 depends_on: [T-P0-47]
 human_gate: null
 touches:
   - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/mutating-members.ts"
+  - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/ownership-local.test.ts"
   - "packages/front/test/effects-trust.test.ts"

@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { MUTATING_MEMBERS, type MutatingMember } from "../src/mutating-members.ts"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -219,6 +221,9 @@ describe("escape into a primitive-typed call (T-P0-39)", () => {
   const codesOf = (body: readonly TsirStmt[]): readonly string[] => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((v) => v.code)
 
   const RETAINING = [
+    // T-P0-49: the upsert members store their value argument (the old name list missed them).
+    "x:es/Map#prototype.getOrInsert",
+    "x:es/Map#prototype.getOrInsertComputed",
     "x:es/Array#prototype.push",
     "x:es/Array#prototype.unshift",
     "x:es/Array#prototype.splice",
@@ -337,5 +342,105 @@ describe("escape into a primitive-typed call (T-P0-39)", () => {
     const store: TsirStmt = { k: "expr", expr: ext("x:es/Array#prototype.push", [param("f", "o", REF)], param("f", "bag", ARR)) }
     expect(analyzeLocalMutation(syntheticProgram([{ name: "f", params: P, body: [store, write] }])).violations.map((v) => v.code)).toEqual(["TSL-E300"])
     expect(analyzeLocalMutation(syntheticProgram([{ name: "f", params: P, body: [write, { k: "return", value: param("f", "o", REF) }] }])).violations).toEqual([])
+  })
+})
+
+/** T-P0-49: the analysis reads the ONE mutating-member table
+ * (`mutating-members.ts`): every member of it, instance or static, is
+ * attributed to the operand it writes (the receiver, or a static's first
+ * argument), for the live-iteration rule (E306), the escape rule (E300) and the
+ * pending-parameter marks. The old last-segment name set (13 names, owner-blind)
+ * missed `getOrInsert*`, the typed-array / Date / DataView / buffer writers and
+ * every static, and treated a receiver-mutating call as no mutation at all. */
+describe("every mutating-table member is attributed to its operand (T-P0-49)", () => {
+  const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+  const varOf = (id: string): TsirExpr => ({ k: "var", ref: id as never, type: ARR, span })
+  const XS = "l:f_xs"
+  const OTHER = "l:f_other"
+  const arrayLet = (id: string): TsirStmt => ({ k: "let", id: id as never, name: id, type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } })
+  const idOf = (entry: MutatingMember): string => `x:es/${entry.owner}#${entry.operand === "receiver" ? "prototype." : ""}${entry.member}`
+  /** A call of `entry` whose written operand is `operand`, as an ext call or a library call. */
+  const callOn = (entry: MutatingMember, operand: TsirExpr, kind: "extCall" | "libCall" = "extCall"): TsirExpr => {
+    const id = idOf(entry)
+    const args = entry.operand === "firstArg" ? [operand, lit(1)] : [lit(1)]
+    if (kind === "libCall") return { k: "libCall", model: id.replace(/^x:/, "lib:") as never, receiver: entry.operand === "receiver" ? operand : null, args, ...meta }
+    return { k: "extCall", ext: id as never, ...(entry.operand === "receiver" ? { receiver: operand } : {}), args, ...meta } as TsirExpr
+  }
+  const forOfXs = (inner: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_y" as never, iterable: varOf(XS), body: inner, label: null })
+  const codesOf = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string }> = []): readonly string[] =>
+    analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }])).violations.map((v) => v.code)
+  const direct = MUTATING_MEMBERS.filter((entry) => entry.indirect !== true)
+  const label = (entry: MutatingMember): string => idOf(entry)
+
+  it("the local analysis keeps no member list of its own", () => {
+    const source = readFileSync(new URL("../src/ownership/local.ts", import.meta.url), "utf8")
+    expect(source).not.toMatch(/MUTATING_METHODS|RETAINING_METHODS/)
+    expect(source).toMatch(/from "\.\.\/mutating-members\.ts"/)
+  })
+
+  it.each(MUTATING_MEMBERS.map((entry) => [label(entry), entry] as const))("%s on the iterated array inside its for-of is TSL-E306", (_label, entry) => {
+    expect(codesOf([arrayLet(XS), forOfXs([{ k: "expr", expr: callOn(entry, varOf(XS)) }])])).toContain("TSL-E306")
+    expect(codesOf([arrayLet(XS), forOfXs([{ k: "expr", expr: callOn(entry, varOf(XS), "libCall") }])])).toContain("TSL-E306")
+  })
+
+  it.each(direct.map((entry) => [label(entry), entry] as const))("control: %s on ANOTHER local inside the for-of is not a live-iteration mutation", (_label, entry) => {
+    expect(codesOf([arrayLet(XS), arrayLet(OTHER), forOfXs([{ k: "expr", expr: callOn(entry, varOf(OTHER)) }])])).not.toContain("TSL-E306")
+  })
+
+  it("an indirect invocation cannot be attributed: TSL-E306 whatever it is called on", () => {
+    for (const entry of MUTATING_MEMBERS.filter((e) => e.indirect === true)) {
+      expect(codesOf([arrayLet(XS), arrayLet(OTHER), forOfXs([{ k: "expr", expr: callOn(entry, varOf(OTHER)) }])]), label(entry)).toContain("TSL-E306")
+    }
+  })
+
+  // `xs` escapes into a record before the call writes it: TSL-E300 (spec 007 §3 R-Escape).
+  const escapeXs: TsirStmt = { k: "expr", expr: { k: "object", decl: "t:input.ts#Rec" as never, fields: [{ name: "inner", value: varOf(XS) }], type: { k: "ref", decl: "t:input.ts#Rec" as never }, span } }
+  it.each(direct.map((entry) => [label(entry), entry] as const))("%s writing a local after it escaped is TSL-E300", (_label, entry) => {
+    expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: callOn(entry, varOf(XS)) }])).toContain("TSL-E300")
+  })
+
+  it.each(direct.map((entry) => [label(entry), entry] as const))("%s writing a name bound to another value is TSL-E300", (_label, entry) => {
+    const alias: TsirStmt = { k: "let", id: "l:f_alias" as never, name: "alias", type: ARR, mutable: false, init: varOf(XS) }
+    expect(codesOf([arrayLet(XS), alias, { k: "expr", expr: callOn(entry, varOf("l:f_alias")) }])).toContain("TSL-E300")
+  })
+
+  it.each(direct.filter((e) => e.operand === "receiver").map((entry) => [label(entry), entry] as const))("control: %s on an owned, unescaped local builder is accepted", (_label, entry) => {
+    expect(codesOf([arrayLet(XS), { k: "expr", expr: callOn(entry, varOf(XS)) }, { k: "return", value: varOf(XS) }])).toEqual([])
+  })
+
+  it.each(direct.map((entry) => [label(entry), entry] as const))("%s writing a parameter marks it pending", (_label, entry) => {
+    const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "p" }], body: [{ k: "expr", expr: callOn(entry, varOf("l:f_p")) }] }]))
+    expect(analysis.pendingParams.get("v:input.ts#f" as never)).toEqual(["l:f_p"])
+  })
+
+  // A writer that returns its operand aliases it through the result (`const y = xs.sort()`).
+  const writeXs: TsirStmt = { k: "assign", target: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, value: lit(9) }
+  it.each(direct.filter((e) => e.returnsOperand && e.operand === "receiver").map((entry) => [label(entry), entry] as const))("%s returns its operand: binding the result aliases it, a later write is TSL-E300", (_label, entry) => {
+    const call = { ...callOn(entry, varOf(XS)), type: ARR } as TsirExpr
+    const bindY: TsirStmt = { k: "let", id: "l:f_y" as never, name: "y", type: ARR, mutable: false, init: call }
+    expect(codesOf([arrayLet(XS), bindY, writeXs, { k: "return", value: varOf("l:f_y") }])).toEqual(["TSL-E300"])
+    // Control: the statement drops the result, nothing aliases `xs`.
+    expect(codesOf([arrayLet(XS), { k: "expr", expr: call }, writeXs, { k: "return", value: varOf(XS) }])).toEqual([])
+  })
+
+  it("control: a writer whose result is not its operand (`push` returns a length) aliases nothing", () => {
+    const push = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Array" && e.member === "push")!, varOf(XS))
+    const bindN: TsirStmt = { k: "let", id: "l:f_n" as never, name: "n", type: { k: "num" }, mutable: false, init: push }
+    expect(codesOf([arrayLet(XS), bindN, writeXs, { k: "return", value: varOf(XS) }])).toEqual([])
+  })
+
+  it("a value written after its escape by several sites is one finding", () => {
+    const push = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Array" && e.member === "push")!, varOf(XS))
+    expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: push }, writeXs, { k: "expr", expr: push }])).toEqual(["TSL-E300"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in statement position %s writes its operand (TSL-E300 after escape)", (_name, mk) => {
+    const push = callOn(MUTATING_MEMBERS.find((e) => e.member === "push")!, varOf(XS))
+    expect(codesOf([arrayLet(XS), escapeXs, mk(push)])).toContain("TSL-E300")
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in expression position %s writes its operand (TSL-E300 after escape)", (_name, mk) => {
+    const assign = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Reflect" && e.member === "set")!, varOf(XS))
+    expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: mk(assign) }])).toContain("TSL-E300")
   })
 })
