@@ -3,7 +3,7 @@ id: T-P2-11b
 title: "Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: omp-proof-11b
 claimed_at: 2026-09-29T00:17Z
 size: M
@@ -70,3 +70,9 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29T03:00Z · omp-proof-11b · in-progress → review
+- Did: proofs over the emitted `covers`/`compareLabels`/`labelDominates`, all four CombiningAlgorithms functions, and the EvaluatorKernels kernels + `ERROR_CODES`; opaque externals used only through named hypotheses (`EverySpec`, `SetHasSpec`, `FindSpec`, `MapSpec`, `FindBoolSpec`). Blocked: `join_dominates_left/right`, `mem_dedupStrings` (join/meet refused TSL-E213: `Math` identifier unresolved). Follow-up task T-P2-18 (added; `touches` deviation: its task file). Divergence: `labelDominates_refl` needs an integral level (NaN witness `labelDominates_nan_level`). Legacy count is 17, not 18.
+- Acceptance: `lake build TsLeanProofs` -> exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` -> 32 files, 102 declarations, clean; `pnpm check` -> exit 0; `check-plan` -> 167 tasks valid.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11b.md`.
+- Open: T-P2-18 for join/meet. Reviewer: regenerate TRACKER for the new T-P2-18 row.
