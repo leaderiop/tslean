@@ -68,6 +68,14 @@ describe("checkIdentityEquality (===/!==, TSL-E303)", () => {
     expect(checkIdentityEquality(OPTION_RECORD, NULL)).toEqual({ ok: true })
   })
 
+  it("refuses an option of an object against an object or another option (reference identity of the payload)", () => {
+    const OPTION_ARRAY: TsirType = { k: "option", some: ARRAY, none: "undef" }
+    expect(checkIdentityEquality(OPTION_RECORD, RECORD)).toMatchObject({ ok: false, code: "TSL-E303" })
+    expect(checkIdentityEquality(RECORD, OPTION_RECORD)).toMatchObject({ ok: false, code: "TSL-E303" })
+    expect(checkIdentityEquality(OPTION_RECORD, OPTION_RECORD)).toMatchObject({ ok: false, code: "TSL-E303" })
+    expect(checkIdentityEquality(OPTION_ARRAY, OPTION_ARRAY)).toMatchObject({ ok: false, code: "TSL-E303" })
+  })
+
   it("allows option-of-primitive comparisons", () => {
     expect(checkIdentityEquality(OPTION_NUM, OPTION_NUM)).toEqual({ ok: true })
   })

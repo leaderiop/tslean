@@ -18,6 +18,8 @@ export const sameRecord = (p: Point, q: Point): boolean => p === q
 export const differentRecord = (p: Point, q: Point): boolean => p !== q
 export const sameRecursive = (a: Chain, b: Chain): boolean => a === b
 export const sameArray = (xs: number[], ys: number[]): boolean => xs === ys
+export const optionalArrays = (xs: ReadonlyArray<number> | undefined, ys: ReadonlyArray<number> | undefined): boolean => xs === ys
+export const optionalRecord = (p: Point | undefined, q: Point): boolean => p === q
 export const someIdentity = (seen: ReadonlyArray<Chain>, c: Chain): boolean => seen.some((r) => r === c)
 
 export const sameNumber = (a: number, b: number): boolean => a === b

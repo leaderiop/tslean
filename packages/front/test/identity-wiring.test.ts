@@ -17,7 +17,7 @@ describe("R-Identity at the lowering (T-P0-30)", async () => {
   const { outcomes } = await extractCached("packages/front/test/fixtures/identity/tsconfig.json", repositoryRoot())
   const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 
-  it.each(["sameRecord", "differentRecord", "sameRecursive", "sameArray", "someIdentity"])("%s is refused with TSL-E303", (name) => {
+  it.each(["sameRecord", "differentRecord", "sameRecursive", "sameArray", "optionalArrays", "optionalRecord", "someIdentity"])("%s is refused with TSL-E303", (name) => {
     expect(status(name)).toMatchObject({ status: "refused", codes: ["TSL-E303"] })
   })
 

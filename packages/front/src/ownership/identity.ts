@@ -65,23 +65,26 @@ function describe(type: TsirType): string {
   return PRIMITIVE_NAMES[type.k] ?? type.k
 }
 
-/** True when one side is a pure missing-value type (undefined/null/option):
- * comparing such values is a nullness test, not reference identity. */
-function isNullnessSide(type: TsirType): boolean {
-  return type.k === "undef" || type.k === "null" || type.k === "option"
+/** True when a side is exactly `undefined` / `null`: comparing against it is a
+ * nullness test whatever the other operand is (an `option`, a record), not
+ * reference identity. An `option` operand is NOT a pure missing-value side: two
+ * option-typed operands compare their payloads by reference when both are
+ * present (`ReadonlyArray<T> | undefined` against the same), so they need the
+ * same primitive-payload check as any other operand. */
+function isPureMissing(type: TsirType): boolean {
+  return type.k === "undef" || type.k === "null"
 }
 
-/** `===` / `!==`: both operands must be primitive-typed. A comparison
- * against undefined/null on an option-typed operand is a nullness test and
- * is allowed (the lowering expresses it as a `typeTest`, not identity). */
+/** `===` / `!==`: both operands must be primitive-typed (an option of a
+ * primitive counts), or one operand must be the literal `undefined`/`null`
+ * type (a nullness test, allowed whatever the other operand is, e.g.
+ * `record === undefined`; the lowering expresses it as a `typeTest`, not identity).
+ * Reviewer fix (T-P0-30): `Role | undefined` against `Role`, or two
+ * `ReadonlyArray<T> | undefined` operands, used to pass as "nullness" and
+ * lowered to a structural `==` (silently wrong for arrays: JS compares the
+ * references). */
 export function checkIdentityEquality(l: TsirType, r: TsirType, opts: IdentityOptions = {}): IdentityVerdict {
-  if (isNullnessSide(l) && isNullnessSide(r)) return { ok: true }
-  if (isNullnessSide(l) && !isPrimitiveIdentityType(r, opts)) {
-    // e.g. `record === undefined` — nullness, allowed regardless of the
-    // record's shape (the pitfall's case); the lowering refuses a bare
-    // non-option value against undefined as a type error instead.
-    return { ok: true }
-  }
+  if (isPureMissing(l) || isPureMissing(r)) return { ok: true }
   const lOk = isPrimitiveIdentityType(l, opts)
   const rOk = isPrimitiveIdentityType(r, opts)
   if (lOk && rOk) return { ok: true }
