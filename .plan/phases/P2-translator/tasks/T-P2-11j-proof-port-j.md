@@ -3,7 +3,7 @@ id: T-P2-11j
 title: "Proof port: PredicateTree"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-C
 claimed_at: 2026-09-29T16:08Z
 size: M
@@ -68,3 +68,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-proof-C · claimed → review
+- Did: `proof/TsLeanProofs/PredicateTree.lean` over the emitted `evalTree`/`evalTreeDirect`/`explainTree` (`partial_fixpoint`): 17 of 17 legacy theorems restated and proved (0 blocked, 0 obsolete); 59 new theorems. Legacy `eval_or_general`, `eval_negate_general`, `evalDirect_or_general`, `evalDirect_negate_general` are false for the TS program without a no-fault premise (eager `.map` faults on a later child, short-circuit faults on an earlier one): restated with a satisfiable premise, exact premise-free forms proved (`eval_or_true_iff`, `eval_negate_true_iff`, `evalDirect_or_true_iff`, `evalDirect_negate_true_iff`), falsity witnessed (`eval_or_eager_fault_witness`, `evalDirect_or_fault_witness`, `evalDirect_or_short_circuit_witness`). New: `evalTree_outcome`/`evalTreeDirect_outcome` (totality on finite trees, only fault `nonIntegral`), `evalTree_imp_direct` (eager success implies the same direct result), NaN behaviour (`Neq` grants).
+- Externals: none (interpreted `mapM/everyM/someM/flat`); no hypothesis about an external anywhere. Refused: none for this module.
+- Acceptance: `lake build TsLeanProofs` ok (0 warnings in the file); `node scripts/check-lean-axioms.mjs TsLeanProofs` 465 declarations clean; `pnpm check` exit 0 (6m14s, load 20-28); `node scripts/check-plan.mjs` ok.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11j.md`.
+- Open: none.
