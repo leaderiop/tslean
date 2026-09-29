@@ -3,9 +3,10 @@ id: T-P5-02
 title: "Effect adapter in the front-end (registry and lowering)"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-adapters
+claimed_at: 2026-09-29T19:44Z
+ccr: CCR-EL-156
 size: L
 priority: normal
 depends_on: [T-P5-01, T-P0-09]
@@ -13,8 +14,22 @@ human_gate: null
 touches:
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/fixtures/effect-adapter/**"
   - "packages/front/src/registry/effect.ts"
+  - "packages/front/src/registry/index.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/gen.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/module.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "proof/TsLeanProofs/EffectDataGuards.lean"
+  - "proof/TsLeanProofs.lean"
 kpis: [TSL-C1]
 adrs: [ADR-EL-016, ADR-EL-005]
 evidence: []
