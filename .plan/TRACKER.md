@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 60 |
-| `claimed` | 2 |
+| `todo` | 61 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 106 |
+| `done` | 107 |
 | `dropped` | 0 |
-| **total** | **168** |
+| **total** | **169** |
 
-Sizes: S = 51, M = 82, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 51, M = 83, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -77,6 +77,7 @@ Sizes: S = 51, M = 82, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-24](phases/P0-front-end/tasks/T-P0-24-object-shorthand-dropped.md) | Front-end: object-literal shorthand properties and silently unlowered exports | front | S | ★ | T-P0-14 |  | `done` | omp-front-p0-24 |
 | [T-P0-25](phases/P0-front-end/tasks/T-P0-25-multi-spread-records.md) | Front-end/translator: object literals with several spreads and optional-field override across spreads | front | M |  | T-P0-24, T-P0-23 |  | `done` | omp-front-p0-25 |
 | [T-P0-26](phases/P0-front-end/tasks/T-P0-26-imported-callee-identity.md) | Front-end: resolve imported callees and identifiers by symbol, not by name | front | S |  | T-P0-24 |  | `done` | omp-front-p0-25 |
+| [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -116,7 +117,7 @@ Sizes: S = 51, M = 82, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-05](phases/P2-translator/tasks/T-P2-05-emit-statements-loops.md) | Statement and loop emission | translate | L | ★ | T-P2-04 |  | `done` | omp-lean-p1-04 |
 | [T-P2-06](phases/P2-translator/tasks/T-P2-06-emit-functions.md) | Functions, recursion and pure-vs-monadic emission | translate | M | ★ | T-P2-05, T-P0-18 |  | `done` | omp-lean-p1-04 |
 | [T-P2-07](phases/P2-translator/tasks/T-P2-07-externals-regeneration.md) | External templates and the regeneration guard | translate | M |  | T-P2-02 |  | `done` | omp-lean-p1-06 |
-| [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `claimed` | omp-translate-08 |
+| [T-P2-08](phases/P2-translator/tasks/T-P2-08-source-maps.md) | Source maps: Lean declaration ↔ TS span | translate | S |  | T-P2-06 |  | `done` | omp-translate-08 |
 | [T-P2-09](phases/P2-translator/tasks/T-P2-09-corpus-lean.md) | Corpus Lean generation: `TsLeanCorpus` library and golden gate | translate | M | ★ | T-P2-06, T-P2-07, T-P0-14 |  | `done` | omp-lean-p1-04 |
 | [T-P2-09-F1](phases/P2-translator/tasks/T-P2-09-F1-facade-functions.md) | F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue | translate | M | ★ | T-P2-09 |  | `done` | omp-proc-m0-06 |
 | [T-P2-09-F2](phases/P2-translator/tasks/T-P2-09-F2-externals.md) | Corpus externals: declarations for the unmodelled library callees | translate | S | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |

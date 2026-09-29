@@ -3,7 +3,7 @@ id: T-P2-08
 title: "Source maps: Lean declaration ↔ TS span"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-translate-08
 claimed_at: 2026-09-29T09:00:00Z
 size: S
@@ -32,7 +32,7 @@ ccr: CCR-EL-143
 
 # T-P2-08 — Source maps: Lean declaration ↔ TS span
 
-> **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-06](T-P2-06-emit-functions.md)
 > **Unblocks:** [T-P2-10](T-P2-10-cli-verify-report.md)
 
@@ -83,3 +83,9 @@ PRD §113: failures must surface the source-level reason. The legacy pipeline ha
 - Deviations: (1) The task assumes `<Module>/SourceMap.json` beside per-module `Types/Funs` files; the generator merges them into ONE Lean file per module, so the map is `Apps/<Module>.sourcemap.json`. (2) TSIR type declarations carry no span, and 73 of 95 corpus types are synthesized by the type mapper (no source statement): they map with `ts: null`, are counted, and are not hidden; the 22 named types get the top-level statement span from the front end (added to the manifest). "Every extracted declaration maps to a TS span" therefore holds for all functions and constants (TSIR spans) and named types, NOT for synthesized types. (3) A function bound as `const f = (..) =>` has the arrow's TSIR span (identifier precedes it on the line); documented in 004. (4) Refusal spans are top-level statement spans (a `const a, b` statement gives both the statement span). (5) Touched beyond `touches` (added to it): packages/front/src/{extract,lower/module}.ts, scripts/gen-tsir-goldens.mjs, fixtures/golden/tsir/manifest.json, spec/process/definitions-of-done.md (merge-gate row), scripts/check-* files.
 - Open: proposed follow-up (not created, needs a TRACKER row on main): TSIR `TsirTypeDecl.span` (EL-COMP-005 change) so synthesized types get the use-site type-node span. Externals are corpus-global (`External.lean`, signature-keyed, no TS declaration), so not mapped. 0 translator refusals in the corpus today; the mechanism (refusal comments) is unit-tested.
 - Next: T-P2-10 can render reports from `<Module>.sourcemap.json` (`leanToTs`/`tsToLean`); T-P2-14 builds on the generator's determinism.
+
+### 2026-09-29T05:50Z · omp-reviewer · review → done
+- Reviewed against Deliverables/Out of scope/touches: diff = `packages/translate/src/sourcemap.ts` + test + index export, the corpus generator hook, `check-corpus-sourcemaps.mjs`, step 79, 47 committed `Apps/*.sourcemap.json`, EL-COMP-004 rev 1.1, DoD gate 32 (planned reservations 32-37 re-pointed to 33-38; `check-dod-table` agrees: 32 gate rows, 19 step modules), CCR-EL-143 (spec/README rev 1.145, cited in 004 and DoD), and the front-end change (`DeclarationOutcome.span` at one site, manifest `typeSpans` + refused `span`). The touches deviations were declared and are minimal; the 47 module goldens are unchanged. Spans are the TSIR spans, not recomputed.
+- Re-ran on the rebased branch: sourcemap unit test 15 passed; `check-corpus-sourcemaps` → 47 modules round-trip; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` exit 0; `check-lean-axioms` clean for TsLean/TsLeanCorpus/TsLeanProofs; `gen-corpus-lean|gen-tsir-goldens|gen-lean-grids --check` twice → 0; check-registries/links/ccr/dod-table and check-plan exit 0; `pnpm check` exit 0 (step 79 ran).
+- Red gate re-verified by the reviewer: (a) shifting the `findReceipt` span start by 1 in `PaymentPort.sourcemap.json` → step exits 1 ("span says 49:28 but offset 1500 is 49:29" + "span differs from its TSIR span"); (b) removing the first entry → exit 1 ("RecordAuthCode is neither mapped nor reported refused"); both reverted by `gen-corpus-lean.mjs` regeneration, `--check` byte-identical, working tree clean.
+- Follow-up agreed and created: T-P0-27 (TSIR type declarations carry a source span; 73 of 95 corpus types are synthesized with `ts: null`). It changes EL-COMP-005 so it needs its own CCR at claim. The gap is documented in EL-COMP-004 and counted by `summarize`, not hidden; the task's "every declaration maps" holds for functions, constants and named types.
