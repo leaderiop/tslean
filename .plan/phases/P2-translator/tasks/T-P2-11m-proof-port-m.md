@@ -3,9 +3,9 @@ id: T-P2-11m
 title: "Proof port: FieldPathProject, PermissionProvenance (if landed by H-2)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-D
+claimed_at: 2026-09-29T16:01Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
