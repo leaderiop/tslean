@@ -18,6 +18,7 @@ touches:
   - ".plan/reports/P2-corpus-frontier.md"
   - "packages/front/test/fixtures/record-refusal/**"
   - "packages/front/test/types.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
 kpis: [TSL-S2]
