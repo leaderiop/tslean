@@ -17,6 +17,8 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
+  - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
+  - ".plan/reports/P2-proof-port/T-P2-11d.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -45,6 +47,8 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 ## Acceptance criteria
 
 - [ ] `hasCustom` extracts and builds in `TsLeanCorpus.Apps.PolicyRelationshipSignature` (or the refusal is documented as final and the three theorems are recorded obsolete)
+- [ ] the three legacy theorems (`hasCustom_params_preserved`, `hasCustom_omitted_params_is_none`, `hasCustom_fields_preserved`) are restated and proved over the emitted `hasCustom` in `proof/TsLeanProofs/PolicyRelationshipSignature.lean` (or recorded obsolete with the final-refusal reason in `.plan/reports/P2-proof-port/T-P2-11d.md`); this task gates T-P2-EXIT (reviewer amendment: it is the counterpart obligation T-P2-11d could not meet)
+- [ ] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
 - [ ] `pnpm check` exits 0
 
 ## Out of scope

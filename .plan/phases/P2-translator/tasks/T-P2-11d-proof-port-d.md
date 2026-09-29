@@ -3,7 +3,7 @@ id: T-P2-11d
 title: "Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-A
 claimed_at: 2026-09-29T15:42Z
 size: M
@@ -16,6 +16,8 @@ touches:
   - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
   - "proof/TsLeanProofs/PermissionKey.lean"
   - ".plan/reports/P2-proof-port/T-P2-11d.md"
+  - ".plan/phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -23,13 +25,15 @@ evidence: [EV-04, EV-11]
 
 # T-P2-11d — Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
 ## Goal
 
 Each legacy theorem in **PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey** (21 theorems) has a counterpart in `proof/TsLeanProofs/<Name>.lean` over the generated `TsLeanCorpus` model, proved through `TsLean.Spec`, **or** is documented as obsolete in `.plan/reports/P2-proof-port/T-P2-11d.md` with the reason and (for Nat artefacts) the divergence witness.
+
+> **Goal amendment (reviewer, omp-reviewer):** delivered = 18 of the 21 legacy theorems restated and proved over the emitted corpus, plus 27 new ones. The 3 `hasCustom_*` theorems are BLOCKED, not obsolete (`hasCustom` is refused, TSL-E101, no definition exists); their counterpart-or-obsolete obligation is carried unchanged by [T-P0-46](../../P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md), which gates T-P2-EXIT.
 
 ## Why
 
@@ -54,10 +58,13 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+Amended by the reviewer (see the Goal amendment): the counterpart-or-obsolete criterion holds for 18 of 21; the other 3 moved to T-P0-46.
+
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey is listed in the report file (21/21: 18 restated, 3 blocked with reason)
+- [x] the blocked theorems' follow-up exists (T-P0-46) and T-P2-EXIT depends on it
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -78,3 +85,9 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Evidence: `.plan/reports/P2-proof-port/T-P2-11d.md`.
 - Status changes: none in the manifest (no corpus change). New task T-P0-46 (todo; TRACKER row to be generated on main).
 - Open: T-P0-46 (`unknown` passthrough).
+
+### 2026-09-29 · omp-reviewer · review → done (decision recorded)
+- Statement-level review against the emitted `lean/TsLeanCorpus/Apps/{PolicyFieldOptions,PolicyHistoryOptions,PolicyRelationshipSignature,PermissionKey}.lean`: every theorem is over the emitted `fieldsKey`/`hasRole`/`hasActed`/`depthKey`/`hasRelationship`/`hasSignature`/`permissionKey`/`grantOf` (no proof-local model); equations are `= pure v` (stronger than the legacy total-function form); no external hypothesis exists in these modules; `colonFree` premise of `permission_key_injective` is satisfiable (`permission_key_distinct_witness`) and necessary (`permission_key_collision_witness`). No `sorry/admit/native_decide/axiom/opaque/implemented_by/set_option` in the diff. Legacy counts 3+5+11+2 = 21 confirmed; 18 restated, 3 blocked.
+- Independent Node re-verification (fixtures/apps, Node 22.22.0): `permissionKey({a:b,c})` and `({a,b:c})` both `a:b:c`; `hasRelationship("r",{depth:NaN})` keeps `depth: NaN`; `hasActed("e",{scope:"Any"})` scope `Any` vs default `Resource`; `hasSignature("m",{signerRole:"x",scope:"Any"})` keeps both. `manifest.json` `refused`: `v:apps/policy-relationship-signature.ts#hasCustom` TSL-E101 (only entry for the four modules).
+- Decision: `done` on the reviewer conditions: (1) Goal/acceptance amended to what was delivered (18/21, 3 blocked not obsolete); (2) the counterpart obligation is carried by T-P0-46, whose acceptance was extended to include the proof port of the three theorems; (3) T-P0-46 added to `T-P2-EXIT.depends_on`, so the theorems cannot silently drop out of the P2 exit.
+- Gates after rebase on main 12f0da3 (load average 15-45, unrelated processes): `lake build TsLeanProofs` ok; `check-lean-axioms TsLeanProofs` 32 files, 416 declarations clean; `pnpm check` exit 0 (3m35s wall); `check-plan` 194 valid.
