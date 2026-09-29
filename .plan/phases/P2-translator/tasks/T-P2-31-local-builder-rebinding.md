@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P0-47, T-P3-02]
+depends_on: [T-P0-47, T-P3-02, T-P2-11k]
 human_gate: null
 touches:
   - "packages/translate/src/**"
@@ -19,6 +19,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "proof/TsLeanProofs/GroupByHead.lean"
   - "proof/TsLeanProofs/FieldPathProject.lean"
+  - ".plan/reports/P2-proof-port/T-P2-31.md"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-012]
 evidence: []
@@ -28,7 +29,7 @@ ccr: null
 # T-P2-31 — Thread local builder mutation as a rebinding
 
 > **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
-> **Depends on:** T-P0-47 (the refusal this task narrows), T-P3-02 (ownership classification of locals)
+> **Depends on:** T-P0-47 (the refusal this task narrows), T-P3-02 (ownership classification of locals), [T-P2-11k](T-P2-11k-proof-port-k.md) (the GroupByHead theorem table and the historical divergence evidence)
 
 ## Goal
 
@@ -38,12 +39,13 @@ T-P0-47 refuses every declaration that calls a receiver-mutating built-in on any
 
 - the translator threads a receiver-mutating call on an OWNED, NON-ESCAPING local (T-P3-02's classification, wired for this) as `x := f x …` with `mut` loop state and the element-of-a-map case (`existing.push(rest)` where `existing` came from `groups.get`, which aliases the stored array: needs the write-back `groups := groups.set h (existing ++ [rest])`, or stays refused);
 - `TSL-E313` narrows accordingly (spec 007 §4a, spec 008 row); every remaining shape stays refused, tests for both directions, a Node-derived `#guard` for `groupByHead [[a,x],[b,y],[a,z]]`;
-- the six legacy grouping theorems re-ported (`proof/Proof/GroupByHead.lean`) once `group-by-head#groupByHead` extracts, and `field-path-project#groupByHead` with them (T-P2-28 then continues);
-- supersedes option (a) of T-P2-23 (unmerged branch `tsl/T-P2-11k-proof-port-k`).
+- all 9 legacy theorems of `proof/Proof/GroupByHead.lean` (table in `.plan/reports/P2-proof-port/T-P2-11k.md`) re-ported over the emitted `group-by-head#groupByHead` in `proof/TsLeanProofs/GroupByHead.lean` once it extracts (counterpart, or obsolete with reason and witness; report `.plan/reports/P2-proof-port/T-P2-31.md`), and `field-path-project#groupByHead` with them (T-P2-28 then continues);
+- supersedes the follow-up T-P2-11k filed as `T-P2-23-local-builder-mutation-dropped` (id collision with main's T-P2-23, the JSON re-run; dropped at the T-P2-11k merge, option (a) of that file is this task).
 
 ## Acceptance criteria
 
 - [ ] `groupByHead` extracts and its emitted Lean returns the grouped map (`#guard` against the Node value); a local builder that escapes or is aliased stays TSL-E313
+- [ ] every legacy theorem of `proof/Proof/GroupByHead.lean` is listed in `.plan/reports/P2-proof-port/T-P2-31.md` (counterpart or obsolete with witness)
 - [ ] `pnpm check`, `lake build TsLeanCorpus TsLeanProofs`, `check-lean-axioms` (three libraries) exit 0
 
 ## Pitfalls

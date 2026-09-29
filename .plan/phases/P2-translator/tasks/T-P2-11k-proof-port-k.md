@@ -14,8 +14,9 @@ touches:
   - "proof/TsLeanProofs/GroupByHead.lean"
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
   - ".plan/reports/P2-proof-port/T-P2-11k.md"
-  - ".plan/phases/P2-translator/tasks/T-P2-23-local-builder-mutation-dropped.md"
   - ".plan/phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -30,6 +31,8 @@ evidence: [EV-04, EV-11]
 ## Goal
 
 Each legacy theorem in **GroupByHead, IterativeRoleNames** (25 theorems) has a counterpart in `proof/TsLeanProofs/<Name>.lean` over the generated `TsLeanCorpus` model, proved through `TsLean.Spec`, **or** is documented as obsolete in `.plan/reports/P2-proof-port/T-P2-11k.md` with the reason and (for Nat artefacts) the divergence witness.
+
+> **Goal amendment (reviewer, omp-reviewer, 2026-09-29), same precedent as T-P2-11e/11g/11h:** the implementer's proofs were over the pre-T-P0-47 emission of `groupByHead`, which dropped `Map#set`/`Array#push` and could only return the empty map (a silent-wrong-meaning defect this task found and proved). T-P0-47 (CCR-EL-151) then refused the declaration (TSL-E313), so those 16 theorems were about a declaration that no longer exists and were **retired at merge**; `iterative-role-names` is refused E118/E122 (T-P0-31). Blocked is not obsolete, so the original goal is **not** met here. What THIS task delivers: the divergence analysis and Node witness (kept as historical evidence, marked superseded), the 25-theorem table, honest BLOCKED stubs (docstring + import, no theorem, no `sorry`), and the follow-ups. The obligation is carried by [T-P2-31](T-P2-31-local-builder-rebinding.md) (GroupByHead, 9 theorems; supersedes the follow-up this branch filed as T-P2-23, an id already taken on `main` by the JSON re-run, dropped at merge) and [T-P2-24](T-P2-24-proof-port-iterative-role-names.md) (IterativeRoleNames, 15 theorems; 1 already ported as `TsLeanProofs.SecurityLabel.mem_dedupStrings`); both gate T-P2-EXIT.
 
 ## Why
 
@@ -55,10 +58,13 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of GroupByHead, IterativeRoleNames is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+Amended by the reviewer (see the Goal amendment); the original counterpart criterion moved to T-P2-31 (GroupByHead) and T-P2-24 (IterativeRoleNames).
+
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of GroupByHead, IterativeRoleNames is listed in the report file, each with status and reason (24 BLOCKED, 1 ported elsewhere), and the retired pre-T-P0-47 theorems are listed as historical evidence
+- [x] the blocking evidence is reproduced against `main` (manifest `refused`: `group-by-head#groupByHead` TSL-E313; `iterative-role-names` E118 x3, E122) and the follow-ups exist (T-P2-31, T-P2-24) and T-P2-EXIT depends on both
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -78,5 +84,5 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Acceptance: `~/.elan/bin/lake build TsLeanProofs` exit 0 (62 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` clean (32 files, 389 declarations); `#print axioms` of the new theorems only propext/Classical.choice/Quot.sound; `pnpm check` exit 0 (load average 13-16 from unrelated processes, 5m11s); `node scripts/check-plan.mjs` 194 tasks valid; every theorem of both modules is listed in the report.
 - Evidence: `.plan/reports/P2-proof-port/T-P2-11k.md`.
 - Deviations: `touches` gained the two follow-up task files. Only one hypothesis family per reachable external (`SliceSpec`, `MapGetSpec`, `MapSetSpec`); `Array#push` needs none (unreachable branch).
-- Open: T-P2-23 (fix or refuse the dropped receiver mutation, then re-port the grouping theorems), T-P2-24 (IterativeRoleNames port after T-P0-31). TRACKER not edited on the branch (rows for both new tasks to be added by the merger with `check-plan --write`).
-- Next: reviewer merges; TRACKER regeneration adds T-P2-23/24.
+- Open: T-P2-31 (filed here as T-P2-23, renumbered at merge: that id is main's JSON re-run; fix or refuse the dropped receiver mutation, then re-port the grouping theorems), T-P2-24 (IterativeRoleNames port after T-P0-31). TRACKER not edited on the branch (rows for both new tasks to be added by the merger with `check-plan --write`).
+- Next: reviewer merges; TRACKER regeneration adds T-P2-24 (the T-P2-23 file was superseded by T-P2-31 and dropped at merge).
