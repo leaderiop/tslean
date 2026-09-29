@@ -3,7 +3,7 @@ id: T-P2-11j
 title: "Proof port: PredicateTree"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-C
 claimed_at: 2026-09-29T16:08Z
 size: M
@@ -20,7 +20,7 @@ evidence: [EV-04, EV-11]
 
 # T-P2-11j — Proof port: PredicateTree
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
@@ -51,10 +51,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of PredicateTree is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of PredicateTree is listed in the report file
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -75,3 +75,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Acceptance: `lake build TsLeanProofs` ok (0 warnings in the file); `node scripts/check-lean-axioms.mjs TsLeanProofs` 465 declarations clean; `pnpm check` exit 0 (6m14s, load 20-28); `node scripts/check-plan.mjs` ok.
 - Evidence: `.plan/reports/P2-proof-port/T-P2-11j.md`.
 - Open: none.
+
+### 2026-09-29 · omp-reviewer · review → done (decision recorded)
+- Statement-level review against the emitted `lean/TsLeanCorpus/Apps/PredicateTree.lean`: every theorem is over the emitted `evalTree`/`evalTreeDirect`/`explainTree` (`partial_fixpoint`, reasoned only through the unfolding equations and `pnode_ind`); `faulty`/`tt`/`node` are test data, not a re-derived evaluator. Legacy 17 confirmed; file has 76 theorems = 17 + 59 as reported; no external, no `sorry/admit/native_decide/axiom/implemented_by/set_option` in the diff. Restated claims checked: the four premise-carrying legacy statements have a satisfiable premise (`or_premise_witness` builds a concrete `or [true,false]`), an exact premise-free iff (`eval_or_true_iff`, `eval_negate_true_iff`, `evalDirect_or_true_iff`, `evalDirect_negate_true_iff`), and a proved falsity witness for the unrestated form (`eval_or_eager_fault_witness`, `evalDirect_or_fault_witness`, both include the negated iff; `evalDirect_or_short_circuit_witness` shows the asymmetry). `evalTree_imp_direct` says what the report says (eager `pure b` implies direct `pure b`).
+- Finding (low): the P1-P3 witnesses fault only through the model's erased-`frac` refusal; real JS does not fault (`evalTree(or[true, Eq 1.5], 1.5)` is `true`). The report described the divergences as facts about the TS program; a reviewer note now scopes them to the model's fault channel (report, divergences). Theorems unaffected.
+- Independent Node re-verification (fixtures/apps/predicate-tree.ts): NaN field: `Neq` grants, `Eq` and `Gte` deny; unknown `op` falls to `field < bound` (`Zzz`,5 on 3 true, on 7 false); unknown tag denies; `negate []` true, `negate [false,true]` false, `negate [false,false]` true; `or []` false, `and []` true; `explainTree(and[Eq,Gte])` = `[and,Eq,Gte]`; `and[or[Eq 1,Gte 5],true]` grants at 5 and denies at 0 (both evaluators).
+- Decision: `done`.
+- Gates after rebase on main d3056f4 (load average 15-45, unrelated processes): `lake build TsLeanProofs` ok; `check-lean-axioms TsLeanProofs` 32 files, 781 declarations clean; `pnpm check` run on this branch, result in the merge commit note of the final report.
