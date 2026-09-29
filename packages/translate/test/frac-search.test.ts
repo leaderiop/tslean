@@ -90,8 +90,9 @@ describe("number search and Set keys over erased fractional values (T-P1-21)", (
 
   it("no committed corpus declaration uses a pure number equality (search rows or numeric Set keys)", () => {
     const root = join(REPO, "lean/TsLeanCorpus")
+    // The declared `readdirSync` returns names only: a name with no extension is a directory.
     const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".lean") ? [join(dir, e.name)] : []))
+      readdirSync(dir).flatMap((name) => (name.endsWith(".lean") ? [join(dir, name)] : name.includes(".") ? [] : files(join(dir, name))))
     const offenders = files(root).filter((f) => {
       const text = readFileSync(f, "utf8")
       return /TsLean\.Array\.(includes|indexOf|lastIndexOf) /.test(text) || /sameValueZeroNum |strictNum /.test(text) || /JsSet\.ofValues \(List\.map TsLean\.JsKey\.num/.test(text)
