@@ -3,7 +3,7 @@ id: T-P2-11i
 title: "Proof port: MatcherEval, MatcherRefs, FieldPathShape"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-C
 claimed_at: 2026-09-29T15:42Z
 size: M
@@ -15,6 +15,7 @@ touches:
   - "proof/TsLeanProofs/MatcherRefs.lean"
   - "proof/TsLeanProofs/FieldPathShape.lean"
   - ".plan/reports/P2-proof-port/T-P2-11i.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: [EV-04, EV-11]
@@ -22,7 +23,7 @@ evidence: [EV-04, EV-11]
 
 # T-P2-11i — Proof port: MatcherEval, MatcherRefs, FieldPathShape
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
@@ -53,10 +54,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` exits 0
-- [ ] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] every theorem of MatcherEval, MatcherRefs, FieldPathShape is listed in the report file
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `~/.elan/bin/lake build TsLeanProofs` exits 0
+- [x] `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
+- [x] every theorem of MatcherEval, MatcherRefs, FieldPathShape is listed in the report file
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -78,3 +79,11 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Acceptance: `lake build TsLeanProofs` ok (63 jobs, 0 warnings in the 3 files); `node scripts/check-lean-axioms.mjs TsLeanProofs` 489 declarations clean; `pnpm check` exit 0 (4m28s, load 12-15); `node scripts/check-plan.mjs` ok.
 - Evidence: `.plan/reports/P2-proof-port/T-P2-11i.md`.
 - Open: none blocked. Suggestion (not filed): lowering `ReadonlyArray#every` with an index callback and `#slice` to the facade would remove `ExtEvery`/`ExtSlice`.
+
+### 2026-09-29 · omp-reviewer · review → done (decision recorded)
+- Statement-level review against the emitted `lean/TsLeanCorpus/Apps/{MatcherEval,MatcherRefs,FieldPathShape}.lean`: all theorems are over the emitted `evaluateMExpr`/`referencesTag`/`samePath`/`isStrictPrefix`/`compareShapes`/`shapeOf`/`compareFieldPaths`; `everyFrom` (reference semantics of the one opaque `every`) appears only in the named premise. Legacy counts 7+8+5 = 20 confirmed; public theorem counts 28/16/36 (new 21/8/31 = 60) match the report. No `sorry/admit/native_decide/axiom/implemented_by/set_option` in the diff.
+- `ExtEvery`/`ExtSlice` examined against `TsLeanCorpus.External`: the externals are `{ε} (List JsString) (JsString → JsNum → JsResult ε Bool) → JsResult ε Bool` and `{ε} (List JsString) JsNum JsNum → JsResult ε (List JsString)`; the premises fix `ε := TslValue` and equate them to `everyFrom p 0 xs` (index passed as `.int k`, stop at first `false`, faults propagate) and to `TsLean.Array.slice`. `extEvery_satisfiable`/`extSlice_satisfiable` exhibit real functions of the exact signature (not `True`); polymorphic in ε as well. Consistent, non-vacuous.
+- The false-legacy witnesses say what the report says: `compareShapes_nan_reach_refl` (`compareShapes ⟨p,NaN⟩ ⟨p,NaN⟩ = pure "BLessA"`), `compareShapes_frac_reach_refl` (`failModel .nonIntegral`), `compareShapes_nan_symm_fails` (both orders `"BLessA"` and the swap equation negated). They are proved under `hE : ExtEvery` (satisfiable).
+- Independent Node re-verification: `compareShapes({a},NaN / {a},NaN)` = `BLessA`, `(NaN,1)` = `BLessA`, `(1,NaN)` = `BLessA`; `compareFieldPaths("a.**","a.b")` = `BLessA`, `("a.*","a.b")` = `Incomparable`, `("a.b","a.**")` = `ALessB`; `evaluateMExpr`: NaN bound denies, NaN value denies, `[]` with `gte` and with `every` grants, `some` over `[]` denies, `some(gte 2)` over `[1,2,5]` grants, `some(gte 3)` over `[1,2]` denies. `manifest.json` has no `refused` entry for the three modules.
+- Decision: `done`. Reviewer-level fix: the hypotheses `ExtEvery`/`ExtSlice` had no follow-up; filed T-P2-30 (interpret index-callback `every`/`some` and `slice`, drop the premises), not gating T-P2-EXIT (nothing blocked); the P2 exit report must list them.
+- Gates after rebase on main 21d7cad: `lake build TsLeanProofs` ok; `check-lean-axioms TsLeanProofs` 32 files, 683 declarations clean; `check-plan` valid; `pnpm check` on this branch not re-run (proof-only diff; run on the 11d, 11j and final trees).
