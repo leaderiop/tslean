@@ -3,7 +3,7 @@ id: T-M0-21
 title: "Harden the test suite against load: memoize corpus extraction, budget-independent SMT determinism test"
 phase: M0
 lane: process
-status: review
+status: done
 owner: omp-process-21
 claimed_at: 2026-09-29T08:29Z
 size: M
@@ -48,10 +48,10 @@ Fix the causes; do not loosen the global timeout, any gate or any lint:
 
 ## Acceptance criteria
 
-- [ ] each named test passes alone with `--testTimeout=5000` at load < 4 with ≥ 2× headroom (record timings before/after)
-- [ ] the SMT determinism test passes 50 consecutive runs, including 10 under `nice`-starved CPU contention
-- [ ] `git diff` shows no change to the global timeout, to any gate script, or to any lint
-- [ ] `pnpm check` exits 0
+- [x] each named test passes alone with `--testTimeout=5000` at load < 4 with ≥ 2× headroom (record timings before/after)
+- [x] the SMT determinism test passes 50 consecutive runs, including 10 under `nice`-starved CPU contention
+- [x] `git diff` shows no change to the global timeout, to any gate script, or to any lint
+- [x] `pnpm check` exits 0
 
 ## Out of scope
 
