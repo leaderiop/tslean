@@ -14,6 +14,14 @@ interface TransferInput {
   readonly amount: number
 }
 
+/** T-M0-21: the enumerator stops at `count`, at unsat, or when the
+ * wall-clock `timeMs` budget (default 2000 ms, also Z3's `:timeout`) is
+ * spent. Under CPU contention the budget can bind before `count` inputs
+ * exist, which made "5 inputs" flake as 4. Every count-based test therefore
+ * passes a budget that never binds; `count` (deterministic) is the only
+ * bound, so the result no longer depends on machine speed. */
+const NEVER_BINDS_MS = 600_000
+
 const NAME_MIN = 97 // "a"
 const NAME_MAX = 102 // "f" — a 6-letter alphabet so collisions are likely
 const BALANCE_MAX = 2000
@@ -70,16 +78,17 @@ function satisfiesPrecondition(input: TransferInput): boolean {
 
 describe("enumerateInputs", () => {
   it("yields distinct inputs that satisfy the precondition", async () => {
-    const inputs = await enumerateInputs(transferSpec, { count: 5 })
+    const inputs = await enumerateInputs(transferSpec, { count: 5, timeMs: NEVER_BINDS_MS })
     expect(inputs.length).toBe(5)
     const keys = new Set(inputs.map((i) => JSON.stringify(i)))
     expect(keys.size).toBe(5)
     for (const input of inputs) expect(satisfiesPrecondition(input)).toBe(true)
   }, 30000)
 
+  // Measured 2.9 s wall (two Z3 enumerations) at load ~95; explicit budget.
   it("is deterministic: two runs produce identical inputs", async () => {
-    const first = await enumerateInputs(transferSpec, { count: 5 })
-    const second = await enumerateInputs(transferSpec, { count: 5 })
+    const first = await enumerateInputs(transferSpec, { count: 5, timeMs: NEVER_BINDS_MS })
+    const second = await enumerateInputs(transferSpec, { count: 5, timeMs: NEVER_BINDS_MS })
     expect(JSON.stringify(first)).toBe(JSON.stringify(second))
   }, 30000)
 
@@ -89,11 +98,11 @@ describe("enumerateInputs", () => {
       constraints: ["(assert (> x 100))"],
       reify: (v) => ({ x: v.get("x")! }),
     }
-    expect(await enumerateInputs(impossible)).toEqual([])
+    expect(await enumerateInputs(impossible, { timeMs: NEVER_BINDS_MS })).toEqual([])
   }, 30000)
 
   it("honors the count cap", async () => {
-    const inputs = await enumerateInputs(transferSpec, { count: 12, timeMs: 30000 })
+    const inputs = await enumerateInputs(transferSpec, { count: 12, timeMs: NEVER_BINDS_MS })
     expect(inputs.length).toBe(12)
     const keys = new Set(inputs.map((i) => JSON.stringify(i)))
     expect(keys.size).toBe(12)
@@ -154,7 +163,7 @@ describe("withSmtInputs semantics (the --smt-inputs mix)", () => {
   }
 
   it("drops the out-of-model ratio when SMT inputs are mixed in", async () => {
-    const smtInputs = await enumerateInputs(transferSpec, { count: 5 })
+    const smtInputs = await enumerateInputs(transferSpec, { count: 5, timeMs: NEVER_BINDS_MS })
     expect(smtInputs.length).toBe(5)
     const random = weakRandomInputs(SEED, SAMPLES)
     const before = outOfModelRatio(random)

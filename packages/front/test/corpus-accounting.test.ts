@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
-import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -14,9 +14,11 @@ function repositoryRoot(): string {
  * callee resolves to a lowered function in the program; no unmappable-type
  * diagnostic rides inside the IR as a type. */
 describe("corpus accounting (T-P0-24)", () => {
-  it("accounts for every exported declaration and every callee of fixtures/apps", async () => {
+  // T-M0-21: full fixtures/apps extraction, measured 2.7 s wall at load 95
+  // (the extraction itself is memoized via extractCached).
+  it("accounts for every exported declaration and every callee of fixtures/apps", { timeout: 30000 }, async () => {
     const root = repositoryRoot()
-    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: resolve(root, "fixtures") })
+    const { program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures"))
 
     const lowered = new Set<string>()
     for (const module of program.modules) {
@@ -69,7 +71,7 @@ describe("corpus accounting (T-P0-24)", () => {
  * harness in lower-expr.test.ts has no module-level type registry). */
 describe("record literals through the whole pipeline (T-P0-24)", () => {
   it("lowers `c ? {} : { f }` and `{ xs: [] }` with mapped record types and no diagnostic-shaped type", async () => {
-    const { program } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot() })
+    const { program } = await extractCached("packages/front/test/fixtures/expr/tsconfig.json", repositoryRoot())
     const module = program.modules.find((m) => m.path.endsWith("expr/input.ts"))
     const byName = (name: string) => module?.functions.find((f) => f.name === name)
     for (const name of ["emptyOrRecord", "emptyBag", "shortA", "shortMixed", "shortSpread"]) {

@@ -206,7 +206,10 @@ describe("lowerExpr generator blocks", () => {
     })
   })
 
-  it("lowers the ledger-service Effect.gen body into a genBlock (corpus parity)", async () => {
+  // T-M0-21: opens the whole fixtures corpus as a checker project (the
+  // callback-scoped withProject cannot be shared); measured 2.3 s wall at
+  // load 95, 6.2 s at load 145. Explicit budget, global 5 s untouched.
+  it("lowers the ledger-service Effect.gen body into a genBlock (corpus parity)", { timeout: 30000 }, async () => {
     const registry = await libraryRegistry
     await withProject(
       { repoRoot: repositoryRoot(), tsconfig: "fixtures/tsconfig.json" },

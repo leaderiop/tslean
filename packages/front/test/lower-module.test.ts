@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
-import { extractProgram } from "../src/extract.ts"
+import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -11,7 +11,7 @@ const MODULE_TSCONFIG = "packages/front/test/fixtures/module/tsconfig.json"
 
 describe("extractProgram module fixtures", () => {
   it("resolves cross-file imports to declaration ids", async () => {
-    const { program } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const moduleB = program.modules.find((m) => m.path.endsWith("b.ts"))
     expect(moduleB).toBeDefined()
     if (moduleB === undefined) return
@@ -27,7 +27,7 @@ describe("extractProgram module fixtures", () => {
   })
 
   it("refuses a declaration without blocking its siblings", async () => {
-    const { program, outcomes } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program, outcomes } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const moduleB = program.modules.find((m) => m.path.endsWith("b.ts"))
     expect(moduleB).toBeDefined()
     // `broken` uses eval — refused; `makeInvoice` still extracted.
@@ -41,7 +41,7 @@ describe("extractProgram module fixtures", () => {
   })
 
   it("collects module-level constants and export flags", async () => {
-    const { program, outcomes } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program, outcomes } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const moduleA = program.modules.find((m) => m.path.endsWith("a.ts"))
     const tax = moduleA?.constants.find((c) => c.name === "taxRate")
     expect(tax).toMatchObject({ exported: true })
@@ -52,7 +52,7 @@ describe("extractProgram module fixtures", () => {
   })
 
   it("records type-only declarations as typeOnly, not refused", async () => {
-    const { outcomes, program } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { outcomes, program } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const invoice = outcomes.find((o) => o.decl.endsWith("#Invoice"))
     expect(invoice?.status).toBe("typeOnly")
     const moduleB = program.modules.find((m) => m.path.endsWith("b.ts"))
@@ -60,7 +60,7 @@ describe("extractProgram module fixtures", () => {
   })
 
   it("lowers v0 classes to a record plus methods with a self parameter", async () => {
-    const { program, outcomes } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program, outcomes } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const moduleB = program.modules.find((m) => m.path.endsWith("b.ts"))
     const priceForFn = moduleB?.functions.find((f) => f.name === "ReceiptBook.priceFor")
     expect(priceForFn !== undefined).toBe(true)
@@ -71,14 +71,14 @@ describe("extractProgram module fixtures", () => {
   })
 
   it("refuses generic declarations (TSL-E122)", async () => {
-    const { outcomes } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { outcomes } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const generic = outcomes.find((o) => o.decl.endsWith("#firstIdentity"))
     expect(generic?.status).toBe("refused")
     expect(generic?.codes).toContain("TSL-E122")
   })
 
   it("registers opaque package calls as externals with signatures", async () => {
-    const { program } = await extractProgram(MODULE_TSCONFIG, { repoRoot: repositoryRoot() })
+    const { program } = await extractCached(MODULE_TSCONFIG, repositoryRoot())
     const moduleB = program.modules.find((m) => m.path.endsWith("b.ts"))
     // formatPrice is local; nothing external is expected in b.ts — but the
     // externals array itself must exist and be well-formed.
@@ -87,8 +87,11 @@ describe("extractProgram module fixtures", () => {
 })
 
 describe("extractProgram on the repository corpus project", () => {
-  it("produces a TsirProgram that validates against the tsir schema", async () => {
-    const { program } = await extractProgram("fixtures/tsconfig.json", { repoRoot: repositoryRoot() })
+  // T-M0-21: one full-corpus extraction (measured 2.6 s wall / ~2.5 s CPU at
+  // load 95; ~4.7 s user CPU for the whole file incl. module load). The
+  // global 5 s limit stays; this test states its own budget explicitly.
+  it("produces a TsirProgram that validates against the tsir schema", { timeout: 30000 }, async () => {
+    const { program } = await extractCached("fixtures/tsconfig.json", repositoryRoot())
     expect(program.schemaVersion).toBe("tsir/0")
     expect(() => decodeTsirProgram(program)).not.toThrow()
     expect(program.modules.length).toBeGreaterThan(0)

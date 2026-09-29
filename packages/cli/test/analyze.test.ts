@@ -82,7 +82,10 @@ describe("ts-lean analyze CLI", () => {
     expect(summary["unknown"]).toBe(functions.filter((f) => f.verdict === "unknown").length)
   })
 
-  it("writes the report into a nested --out directory", () => {
+  // T-M0-21: each CLI test spawns a process that loads the front end and
+  // type-checks a project: measured 2.6 s (nested --out) and 1.5 s (depth) at
+  // load ~95. Explicit budgets; the global 5 s limit is unchanged.
+  it("writes the report into a nested --out directory", { timeout: 30000 }, () => {
     const dir = makeProject()
     const out = join(dir, "nested", "smt", "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
@@ -125,7 +128,7 @@ describe("ts-lean analyze CLI", () => {
     if (confirmed === 0) expect(bench["medianMs"]).toBeNull()
   })
 
-  it("respects the depth flag", () => {
+  it("respects the depth flag", { timeout: 30000 }, () => {
     const dir = makeProject()
     const out = join(dir, "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out, "--depth", "1"])
