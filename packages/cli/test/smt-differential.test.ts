@@ -252,6 +252,10 @@ const EXTRA: Readonly<Record<string, { readonly fn: string } & Case>> = {
     ensures: [orE(orE(op("eq", R, n(10)), op("eq", R, n(20))), op("eq", R, n(30)))],
     pinned: { spec: "bounded" },
   },
+  // A fraction input makes `x > 0` depend on an erased magnitude (havoc); the
+  // havoc of the requires and of the ensures is the same function of the same
+  // value, so the identity stays BOUNDED.
+  identityPositive: { fn: "identity", requires: [op("gt", v("x"), n(0))], ensures: [gt0], pinned: { spec: "bounded" } },
   deadCodeBoth: { fn: "deadCode", ensures: [orE(op("eq", R, n(1)), op("eq", R, n(-1)))], pinned: { spec: "bounded" } },
 }
 

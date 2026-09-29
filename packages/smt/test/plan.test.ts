@@ -93,10 +93,10 @@ describe("planQueries", () => {
     const [spec, noFail] = planQueries(doubleModule, "double", 3)
     expect(spec?.kind).toBe("spec")
     // x > 0 lowers as 0 < x with its nonIntegral havoc Bool (spec 006 §4).
-    expect(spec?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x hb_\d+\)\)/)
-    expect(spec?.script).toMatch(/\(assert \(not \(numEq result \(numAdd l_x l_x h_\d+\) hb_\d+\)\)\)/)
+    expect(spec?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x \(hv_lt \(jsInt 0\) l_x\)\)\)/)
+    expect(spec?.script).toContain("(assert (not (numEq result (numAdd l_x l_x (hv_add l_x l_x)) (hv_eq ")
     expect(noFail?.kind).toBe("no-fail")
-    expect(noFail?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x hb_\d+\)\)/)
+    expect(noFail?.script).toMatch(/\(assert \(numLt \(jsInt 0\) l_x \(hv_lt \(jsInt 0\) l_x\)\)\)/)
     expect(noFail?.script).toContain("(is-jsInt result)")
   })
 

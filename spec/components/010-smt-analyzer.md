@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-09-29): CCR-EL-155 — T-PS-10 makes BOUNDED sound. The 1.0 encoder asserted a fall-through `return` unconditionally after an early return (so `if (a === 6546435456) return -1; return 1` with `ensures __result > 0` was BOUNDED), lost the unsupported forms and the result assertions of `if`/loop branches in its forks, ran `for…of` bodies for elements past the array's length, ignored the `negate` flag of `!==`, answered `false` for every comparison with a non-integer operand (`NaN !== NaN`, `Infinity > 0`, `0.5 > 0`), computed unsafe integer arithmetic exactly (`2^54 + 1 === 2^54` is true in JavaScript), and negated each ensures separately. The encoder is now a guarded symbolic executor (§5); `jsFrac` carries an identity witness instead of a magnitude and every operator follows EL-COMP-006, returning a memoized havoc value on its failure rows (§2); an out-of-bounds read is a model escape (§5); the driver solves in exact/havoc/escape tiers (§6). A differential harness (`packages/cli/test/smt-differential.test.ts`) re-checks every verdict against Node. |
+> | Change History | 1.1 (2026-09-29): CCR-EL-155 — T-PS-10 makes BOUNDED sound. The 1.0 encoder asserted a fall-through `return` unconditionally after an early return (so `if (a === 6546435456) return -1; return 1` with `ensures __result > 0` was BOUNDED), lost the unsupported forms and the result assertions of `if`/loop branches in its forks, ran `for…of` bodies for elements past the array's length, ignored the `negate` flag of `!==`, answered `false` for every comparison with a non-integer operand (`NaN !== NaN`, `Infinity > 0`, `0.5 > 0`), computed unsafe integer arithmetic exactly (`2^54 + 1 === 2^54` is true in JavaScript), and negated each ensures separately. The encoder is now a guarded symbolic executor (§5); `jsFrac` carries an identity witness instead of a magnitude and every operator follows EL-COMP-006, returning a havoc value (an uninterpreted function of the operand values) on its failure rows (§2); an out-of-bounds read is a model escape (§5); the driver solves in exact/havoc/escape tiers (§6). A differential harness (`packages/cli/test/smt-differential.test.ts`) re-checks every verdict against Node. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-128 — T-PS-01 establishes the SMT-LIB encoding rules for the bounded analysis: the JsNum algebraic datatype with total NaN-propagating operators, Seq(BitVec 16) strings, record and array datatypes, loop unrolling to depth N with the bound-exceeded flag, and honest unsupported-form reporting. The z3-solver@5.2.0 pin is the solver dependency. |
 
 This document defines the SMT-LIB encoding rules used by
@@ -53,9 +53,12 @@ infinities are ordered, and `x % 0` is NaN. On the table's `fail` rows
 answer, a zero whose sign decides the answer) the operator returns a
 **havoc** argument instead of guessing:
 
-- the havoc value is a fresh constant, memoized per operator and operand
-  terms (identical terms denote identical JavaScript values, so the memo is
-  sound and keeps `x + x === x + x` true);
+- the havoc value is an uninterpreted function of the operand values, one
+  per operator (`hv_add`, `hv_lt`, …; the identities of produced fractions
+  likewise, `fid_neg`, `fid_div`). Congruence is sound because equal JsNum
+  values — fraction identities included — denote equal JavaScript values,
+  and it keeps `x + x === x + x`, or a result bound to `x` against `x`,
+  exact;
 - it is constrained only by facts that hold for every JavaScript outcome of
   the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN);
 - the occurrence's failure condition, conjoined with its evaluation guard,

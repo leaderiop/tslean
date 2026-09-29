@@ -16,10 +16,10 @@ import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts
  *   JavaScript value; distinct `fid`s say nothing). Every operator follows
  *   the spec 006 tables. Where the model *fails* (unsafe integer operand or
  *   result, a comparison that depends on an erased fraction, a zero's sign),
- *   the operator returns a **havoc** value: a fresh constant, memoized per
- *   operator and operand terms (identical terms denote identical JavaScript
- *   values, so the memo is sound), constrained only by facts that hold for
- *   every JavaScript outcome of that case. Havoc over-approximates, so an
+ *   the operator returns a **havoc** value: an uninterpreted function of the
+ *   operand values (sound because equal JsNum values — fraction identities
+ *   included — denote equal JavaScript values), constrained only by facts
+ *   that hold for every JavaScript outcome of that case. Havoc over-approximates, so an
  *   unsat answer stays sound; each failing occurrence is also recorded in
  *   the `model-fail` flag so the driver can first look for counterexamples
  *   that never touch a havoc value (those must replay exactly).
@@ -293,6 +293,7 @@ class Encoder {
   private readonly escapeTerms: string[] = []
   private readonly failTerms: string[] = []
   private readonly memo = new Map<string, string>()
+  private readonly havocFns = new Set<string>()
   private readonly fracLiterals: string[] = []
   private readonly records: ReadonlyMap<string, RecordDecl>
   private readonly aliases: ReadonlyMap<string, TsirType>
@@ -390,19 +391,30 @@ class Encoder {
     return this.define("g", term, BOOL)
   }
 
-  /** The memoized havoc value of one failing operator occurrence. */
-  private havoc(key: string, sort: string, facts: (h: string) => readonly string[] = () => []): string {
-    const existing = this.memo.get(key)
-    if (existing !== undefined) return existing
-    const name = this.fresh(sort === BOOL ? "hb" : sort === "Int" ? "fid" : "h", sort)
-    for (const fact of facts(name)) this.assertions.push(`(assert ${fact})`)
-    this.memo.set(key, name)
-    return name
+  /** The havoc value of a failing operator: an uninterpreted function of
+   * the operands, declared once per operator. Congruence is sound because
+   * the operands are JsNum *values* — a fraction carries its identity, so
+   * equal SMT values denote equal JavaScript values — and it keeps
+   * `x + x === x + x` (and a result bound to `x` versus `x` itself) exact.
+   * `facts` are asserted for this application only. */
+  private havoc(fn: string, args: readonly string[], sort: string, facts: (h: string) => readonly string[] = () => []): string {
+    if (!this.havocFns.has(fn)) {
+      this.havocFns.add(fn)
+      this.declarations.push(`(declare-fun ${fn} (${args.map(() => JS_NUM).join(" ")}) ${sort})`)
+    }
+    const term = `(${fn} ${args.join(" ")})`
+    const key = `${fn}|${args.join("|")}`
+    if (!this.memo.has(key)) {
+      this.memo.set(key, term)
+      for (const fact of facts(term)) this.assertions.push(`(assert ${fact})`)
+    }
+    return term
   }
 
-  /** A memoized fresh fraction identity. */
-  private fracId(key: string): string {
-    return this.havoc(`fid|${key}`, "Int")
+  /** The identity of a fraction an operator produces (a negation, a
+   * non-divisible quotient): also a function of the operand values. */
+  private fracId(fn: string, args: readonly string[]): string {
+    return this.havoc(fn, args, "Int")
   }
 
   private reportUnsupported(detail: string): void {
@@ -703,9 +715,12 @@ class Encoder {
     // A fractional literal: one identity per distinct literal value, and
     // distinct literal values get distinct identities.
     const key = `lit|${String(value)}`
-    const isNew = !this.memo.has(`fid|${key}`)
-    const id = this.fracId(key)
-    if (isNew) this.fracLiterals.push(id)
+    let id = this.memo.get(key)
+    if (id === undefined) {
+      id = this.fresh("fid", "Int")
+      this.memo.set(key, id)
+      this.fracLiterals.push(id)
+    }
     return { t: `(jsFrac ${id})`, s: JS_NUM }
   }
 
@@ -743,7 +758,9 @@ class Encoder {
 
   private numCompare(op: "lt" | "le" | "eq", a: string, b: string, guard: string): string {
     if (op === "eq" && a === b) return `(not (is-jsNaN ${a}))`
-    const h = this.havoc(`${op}|${a}|${b}`, BOOL)
+    // Strict equality is symmetric in JavaScript: one application per pair.
+    const [x, y] = op === "eq" && b < a ? [b, a] : [a, b]
+    const h = this.havoc(`hv_${op}`, [x, y], BOOL)
     this.fail(guard, op === "eq" ? `(eqFail ${a} ${b})` : `(cmpFail ${a} ${b})`)
     const fn = op === "lt" ? "numLt" : op === "le" ? "numLe" : "numEq"
     return `(${fn} ${a} ${b} ${h})`
@@ -757,28 +774,28 @@ class Encoder {
     switch (op) {
       case "add":
       case "sub": {
-        const rhs = op === "sub" ? `(numNeg ${b} ${this.fracId(`neg|${b}`)})` : b
-        const h = this.havoc(`${op}|${a}|${b}`, JS_NUM, notNaN)
+        const rhs = op === "sub" ? `(numNeg ${b} ${this.fracId("fid_neg", [b])})` : b
+        const h = this.havoc("hv_add", [a, rhs], JS_NUM, notNaN)
         this.fail(guard, `(addFail ${a} ${rhs})`)
         return `(numAdd ${a} ${rhs} ${h})`
       }
       case "mul": {
-        const h = this.havoc(`mul|${a}|${b}`, JS_NUM, notNaN)
+        const h = this.havoc("hv_mul", [a, b], JS_NUM, notNaN)
         this.fail(guard, `(mulFail ${a} ${b})`)
         return `(numMul ${a} ${b} ${h})`
       }
       case "div": {
-        const h = this.havoc(`div|${a}|${b}`, JS_NUM, notNaN)
+        const h = this.havoc("hv_div", [a, b], JS_NUM, notNaN)
         this.fail(guard, `(divFail ${a} ${b})`)
-        return `(numDiv ${a} ${b} ${h} ${this.fracId(`div|${a}|${b}`)})`
+        return `(numDiv ${a} ${b} ${h} ${this.fracId("fid_div", [a, b])})`
       }
       case "mod": {
-        const h = this.havoc(`mod|${a}|${b}`, JS_NUM, notNaN)
+        const h = this.havoc("hv_mod", [a, b], JS_NUM, notNaN)
         this.fail(guard, `(modFail ${a} ${b})`)
         return `(numMod ${a} ${b} ${h})`
       }
       case "floorDiv": {
-        const h = this.havoc(`floorDiv|${a}|${b}`, JS_NUM)
+        const h = this.havoc("hv_floorDiv", [a, b], JS_NUM)
         this.fail(guard, `(floorDivFail ${a} ${b})`)
         return `(numFloorDiv ${a} ${b} ${h})`
       }
@@ -856,7 +873,7 @@ class Encoder {
         const b = args[1]?.t ?? "jsNaN"
         switch (expr.op) {
           case "neg":
-            return { t: `(numNeg ${a} ${this.fracId(`neg|${a}`)})`, s: JS_NUM }
+            return { t: `(numNeg ${a} ${this.fracId("fid_neg", [a])})`, s: JS_NUM }
           case "lt":
             return { t: this.numCompare("lt", a, b, path.g), s: BOOL }
           case "le":
