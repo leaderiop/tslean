@@ -3,7 +3,7 @@ id: T-P0-41
 title: "E307 ignores opaque externals (and throwing library models) as throw sites: `b.n = 1; s.indexOf(x)` is accepted although the function summary says it throws"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-own
 claimed_at: 2026-09-29T18:07Z
 size: S
@@ -13,6 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/ownership/params.ts"
   - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/effects.ts"
+  - "packages/front/test/fixtures/ownership-params/**"
+  - ".plan/phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []

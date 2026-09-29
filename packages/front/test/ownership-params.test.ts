@@ -1,7 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { analyzeParamOwnership, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { analyzeParamOwnership, THROWING_READS, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { externalRetainsArgs } from "../src/ownership/local.ts"
+import { libraryRegistry, type LibraryRegistry } from "../src/registry/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
 
@@ -498,5 +504,187 @@ describe("throw-path rule over every mutation site (T-P0-40)", () => {
 
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating callee call in expression position %s is a mutation site", (_name, mk) => {
     expect(codes([expr(mk(callTo("inner", 20))), expr(boomCall(50))])).toEqual(["TSL-E307"])
+  })
+})
+
+/** T-P0-41: every member of every non-retaining ES owner in the TypeScript lib
+ * is classified: a throw site (`THROWING_READS`), not one (below), or a
+ * retaining member (`externalRetainsArgs`: a throw site anyway). A member a new
+ * lib version adds fails here until somebody reads its algorithm. */
+const NON_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
+  Object.entries({
+    String: "anchor at big blink bold charAt charCodeAt codePointAt concat endsWith fixed fontcolor fontsize includes indexOf isWellFormed italics lastIndexOf length link padEnd padStart replace slice small split startsWith strike sub substr substring sup toLowerCase toString toUpperCase toWellFormed trim trimEnd trimLeft trimRight trimStart valueOf",
+    StringConstructor: "fromCharCode raw",
+    Number: "valueOf",
+    NumberConstructor: "EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NEGATIVE_INFINITY NaN POSITIVE_INFINITY isFinite isInteger isNaN isSafeInteger parseFloat parseInt",
+    Boolean: "valueOf",
+    BigInt: "valueOf",
+    Math: "E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2 abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc",
+    Array: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf join keys lastIndexOf length map slice some toReversed toSorted toSpliced toString values",
+    ReadonlyArray: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf join keys lastIndexOf length map slice some toReversed toSorted toSpliced toString values",
+    ArrayConstructor: "from isArray of",
+    Map: "entries forEach get has keys size values",
+    ReadonlyMap: "entries forEach get has keys size values",
+    MapConstructor: "groupBy",
+    Set: "entries forEach has keys size values",
+    ReadonlySet: "entries forEach has keys size values",
+  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
+)
+
+/** T-P0-41: the throw sites of R-ThrowPath are every call that can throw in
+ * JavaScript after the first mutation: externals (unless a built-in read that
+ * cannot throw on well-typed operands), library models whose registry entry
+ * records `throws`, calls through function values, and function values handed
+ * to built-ins; a callback's body is a repeated region. */
+describe("throw sites: externals, library models, function values (T-P0-41)", () => {
+  const at = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
+  const num = { k: "num" } as const
+  const fnType = { k: "fn", params: [], result: num, throws: null } as const
+  const lit = (value: number, start: number): TsirExpr => ({ k: "lit", value, type: num, span: at(start) })
+  const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: lit(1, 20) }
+  const ext = (id: string, start: number, args: readonly TsirExpr[] = [lit(1, start + 1)], receiver: TsirExpr | undefined = lit(0, start)): TsirExpr =>
+    ({ k: "extCall", ext: id as never, ...(receiver === undefined ? {} : { receiver }), args, type: num, span: at(start) }) as TsirExpr
+  const lib = (model: string, start: number, args: readonly TsirExpr[] = []): TsirExpr => ({ k: "libCall", model: model as never, receiver: lit(0, start), args, type: num, span: at(start) })
+  const owned = new Map<DeclId, string[]>([["v:input.ts#mut" as DeclId, ["p"]]])
+  const program = (body: readonly TsirStmt[]) =>
+    syntheticProgram([
+      { name: "boom", exported: false, throws: true, body: [{ k: "throw", value: lit(1, 1) }] },
+      { name: "calm", exported: false, body: [{ k: "return", value: lit(1, 2) }] },
+      { name: "mut", exported: true, params: [{ name: "p" }, { name: "g", type: fnType }], mutated: ["p"], body },
+    ])
+  const codes = (body: readonly TsirStmt[], registry?: LibraryRegistry): readonly string[] =>
+    analyzeParamOwnership(program(body), registry === undefined ? { ownsParamNames: owned } : { ownsParamNames: owned, registry }).violations.map((v) => v.code)
+  const expr = (e: TsirExpr): TsirStmt => ({ k: "expr", expr: e })
+  const whileLoop = (body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "while", init: [], cond: lit(1, 0), update: [], body, label: null })
+
+  it("the probe's read (`String#indexOf`) is not a throw site; a package external is", () => {
+    expect(codes([store, expr(ext("x:es/String#prototype.indexOf", 50))])).toEqual([])
+    expect(codes([store, expr(ext("x:effect/Effect#runSync", 50))])).toEqual(["TSL-E307"])
+    expect(codes([store, expr(ext("x:setTimeout", 50, [lit(1, 51)], undefined))])).toEqual(["TSL-E307"])
+  })
+
+  const idOf = (owner: string, member: string): string =>
+    /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
+  const throwing = [...THROWING_READS].flatMap(([owner, members]) => [...members].map((member) => [owner, member] as const))
+
+  it.each(throwing)("%s#%s after the first mutation is TSL-E307; before it, accepted", (owner, member) => {
+    expect(codes([store, expr(ext(idOf(owner, member), 50))])).toEqual(["TSL-E307"])
+    expect(codes([expr(ext(idOf(owner, member), 5)), store])).toEqual([])
+  })
+
+  it.each(Object.entries(NON_THROWING).flatMap(([owner, members]) => [...members].map((member) => [owner, member] as const)))("control: %s#%s after the first mutation is not a throw site", (owner, member) => {
+    expect(codes([store, expr(ext(idOf(owner, member), 50))])).toEqual([])
+  })
+
+  it("reduce throws only without an initial value", () => {
+    expect(codes([store, expr(ext("x:es/Array#prototype.reduce", 50, [lit(1, 51)]))])).toEqual(["TSL-E307"])
+    expect(codes([store, expr(ext("x:es/Array#prototype.reduce", 50, [lit(1, 51), lit(0, 52)]))])).toEqual([])
+  })
+
+  it("a mutating built-in (a retaining owner member) is a throw site", () => {
+    expect(codes([store, expr(ext("x:es/Array#prototype.push", 50))])).toEqual(["TSL-E307"])
+  })
+
+  it("a library model throws exactly when its registry entry records `throws`; no registry or an unknown model is a throw site", async () => {
+    const registry = await libraryRegistry
+    const silent = registry.entries().find((e) => e.kind !== "type" && e.throws === undefined)!
+    const loud = registry.entries().find((e) => e.throws !== undefined)
+    expect(codes([store, expr(lib(silent.id, 50))], registry)).toEqual([])
+    if (loud !== undefined) expect(codes([store, expr(lib(loud.id, 50))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(lib("lib:es/Nowhere#prototype.m", 50))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(lib(silent.id, 50))])).toEqual(["TSL-E307"])
+  })
+
+  it("a call through a function value (a parameter, a local) is a throw site", () => {
+    expect(codes([store, expr({ k: "call", callee: "l:mut_g" as never, args: [], type: num, span: at(50) })])).toEqual(["TSL-E307"])
+    expect(codes([expr({ k: "call", callee: "l:mut_g" as never, args: [], type: num, span: at(5) }), store])).toEqual([])
+  })
+
+  it("a function value handed to a non-throwing built-in: throwing / unknown refused, non-throwing and lambda literals accepted", () => {
+    const map = (arg: TsirExpr): TsirExpr => ext("x:es/Array#prototype.map", 50, [arg])
+    const fnRef = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, type: fnType, span: at(51) })
+    expect(codes([store, expr(map(fnRef("v:input.ts#boom")))])).toEqual(["TSL-E307"])
+    expect(codes([store, expr(map(fnRef("l:mut_g")))])).toEqual(["TSL-E307"])
+    expect(codes([store, expr(map(fnRef("v:input.ts#calm")))])).toEqual([])
+    const safe: TsirExpr = { k: "lambda", params: [], body: lit(1, 52), captures: [], type: fnType, span: at(51) }
+    expect(codes([store, expr(map(safe))])).toEqual([])
+    const unsafe: TsirExpr = { k: "lambda", params: [], body: { k: "call", callee: "v:input.ts#boom" as never, args: [], type: num, span: at(52) }, captures: [], type: fnType, span: at(51) }
+    expect(codes([store, expr(map(unsafe))])).toEqual(["TSL-E307"])
+  })
+
+  it("a callee that calls through a function value throws (the fixpoint closes the summaries)", () => {
+    const viaValue = syntheticProgram([
+      { name: "apply", exported: false, params: [{ name: "h", type: fnType }], body: [{ k: "return", value: { k: "call", callee: "l:apply_h" as never, args: [], type: num, span: at(3) } }] },
+      { name: "mut", exported: true, params: [{ name: "p" }, { name: "g", type: fnType }], mutated: ["p"], body: [store, expr({ k: "call", callee: "v:input.ts#apply" as never, args: [{ k: "var", ref: "l:mut_g" as never, type: fnType, span: at(51) }], type: num, span: at(50) })] },
+    ])
+    expect(analyzeParamOwnership(viaValue, { ownsParamNames: owned }).violations.map((v) => v.code)).toEqual(["TSL-E307"])
+  })
+
+  it("a lambda body is a repeated region: a throw before the mutation inside it is TSL-E307", () => {
+    const body = (inner: readonly TsirStmt[]): TsirExpr => ({ k: "lambda", params: [], body: inner, captures: [], type: fnType, span: at(10) })
+    const forEach = (inner: readonly TsirStmt[]): TsirStmt => expr(ext("x:es/Array#prototype.forEach", 9, [body(inner)]))
+    expect(codes([forEach([expr({ k: "call", callee: "v:input.ts#boom" as never, args: [], type: num, span: at(11) }), store])])).toEqual(["TSL-E307"])
+    expect(codes([forEach([store])])).toEqual([])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("an external throw site in statement position %s after the mutation is TSL-E307", (_name, mk) => {
+    expect(codes([store, mk(ext("x:es/JSON#parse", 50, [lit(1, 51)], undefined))])).toEqual(["TSL-E307"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("an external throw site in expression position %s after the mutation is TSL-E307", (_name, mk) => {
+    expect(codes([store, expr(mk(ext("x:es/JSON#parse", 50, [lit(1, 51)], undefined)))])).toEqual(["TSL-E307"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("the loop back-edge: an external throw site in statement position %s before the mutation in a loop body is TSL-E307", (_name, mk) => {
+    expect(codes([whileLoop([mk(ext("x:es/JSON#parse", 5, [lit(1, 6)], undefined)), store])])).toEqual(["TSL-E307"])
+  })
+
+  it("the extracted probes", async () => {
+    const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-params/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
+    const fns = extracted.modules.flatMap((m) => m.functions)
+    const ownsAll = new Map<DeclId, string[]>(fns.map((f) => [f.id, ["b"]]))
+    const analysis = analyzeParamOwnership(extracted, { ownsParamNames: ownsAll, registry: await libraryRegistry })
+    const codesOf = (name: string) => {
+      const fn = fns.find((f) => f.name === name)
+      expect(fn, name).toBeDefined()
+      return analysis.violations.filter((v) => v.decl === fn!.id).map((v) => v.code)
+    }
+    for (const name of ["repeatAfterMut", "fnValueAfterMut", "callbackValueAfterMut", "callbackRegion"]) expect(codesOf(name), name).toEqual(["TSL-E307"])
+    for (const name of ["extAfterMut", "repeatBeforeMut", "pureReadsAfterMut", "safeCallbackAfterMut"]) expect(codesOf(name), name).toEqual([])
+  })
+})
+
+describe("throw classification vs the TypeScript lib (T-P0-41)", () => {
+  const typescriptRoot = path.dirname(createRequire(import.meta.url).resolve("typescript/package.json"))
+  it("classifies every member of every non-retaining owner", async () => {
+    const { default: getExePath } = (await import(pathToFileURL(path.join(typescriptRoot, "lib/getExePath.js")).href)) as { default: () => string }
+    const libDir = path.dirname(getExePath())
+    const owners = new Map<string, Set<string>>()
+    for (const file of readdirSync(libDir).filter((f) => /^lib\..*\.d\.ts$/.test(f))) {
+      const text = readFileSync(path.join(libDir, file), "utf8")
+      for (const block of text.matchAll(/^(?:declare )?interface ([A-Za-z0-9_$]+)(?:<[^{]*?>)?(?: extends [^{]*)? \{\n([\s\S]*?)^\}/gm)) {
+        for (const member of block[2]!.matchAll(/^    (?:readonly )?(?:\/\*[^*]*\*\/ )?([A-Za-z_$][\w$]*)\??\s*[(<:]/gm)) {
+          const set = owners.get(block[1]!) ?? new Set<string>()
+          set.add(member[1]!)
+          owners.set(block[1]!, set)
+        }
+      }
+    }
+    const classifiedOwners = ["String", "StringConstructor", "Number", "NumberConstructor", "Boolean", "BooleanConstructor", "BigInt", "BigIntConstructor", "Math", "JSON", "Array", "ReadonlyArray", "ArrayConstructor", "Map", "ReadonlyMap", "MapConstructor", "Set", "ReadonlySet", "SetConstructor"]
+    const unclassified: string[] = []
+    for (const owner of classifiedOwners) {
+      const members = owners.get(owner)
+      expect(members, owner).toBeDefined()
+      for (const member of members ?? []) {
+        const id = /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
+        const inThrowing = THROWING_READS.get(owner)?.has(member) === true
+        const inSafe = NON_THROWING[owner]?.has(member) === true
+        if (inThrowing && inSafe) unclassified.push(`${owner}#${member} (both)`)
+        else if (!inThrowing && !inSafe && !externalRetainsArgs(id)) unclassified.push(`${owner}#${member}`)
+        if (inSafe && externalRetainsArgs(id)) unclassified.push(`${owner}#${member} (retaining but listed non-throwing)`)
+      }
+    }
+    expect(unclassified).toEqual([])
   })
 })

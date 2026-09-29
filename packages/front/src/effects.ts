@@ -6,25 +6,18 @@ import { exprParts, walkStmts } from "./tsir-walk.ts"
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
  * if it calls a function that (transitively) throws, or if it calls an
- * external — externals are conservative `throws: true` unless their contract
- * records otherwise (`TsirExternal.throws` non-null). Monotone booleans, so
- * the iteration terminates. */
+ * external — every external is conservatively throwing (`TsirExternal.throws`
+ * records a thrown type, never "does not throw"). Monotone booleans, so the
+ * iteration terminates. */
 export function refineThrowEffects(program: TsirProgram): TsirProgram {
   const functions = program.modules.flatMap((m) => m.functions)
   const throwsOf = new Map<DeclId, boolean>()
   const calleesOf = new Map<DeclId, DeclId[]>()
   const callsExternal = new Map<DeclId, boolean>()
 
-  const externThrows = new Map<string, boolean>()
-  for (const module of program.modules) {
-    for (const external of module.externals) {
-      externThrows.set(external.id, external.throws !== null ? true : true)
-    }
-  }
-
   for (const fn of functions) {
     const direct = { hasThrow: false, externals: [] as string[], callees: [] as DeclId[] }
-    walkBody(fn.body, direct, externThrows)
+    walkBody(fn.body, direct)
     throwsOf.set(fn.id, direct.hasThrow)
     calleesOf.set(fn.id, direct.callees)
     callsExternal.set(fn.id, direct.externals.length > 0)
@@ -65,7 +58,7 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
  * summary agrees with the typed `TsirFunction.throws` of `throws.ts`. (The
  * previous hand-rolled walk skipped every untagged `{ name, value }` field
  * record, so a call in an object literal was invisible here.) */
-function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }, externThrows: Map<string, boolean>): void {
+function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }): void {
   walkStmts(body, {
     stmt: (statement) => {
       if (statement.k === "throw") state.hasThrow = true
@@ -74,9 +67,13 @@ function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externa
       if (expr.k === "call" && typeof expr.callee === "string") state.callees.push(expr.callee as DeclId)
       if (expr.k === "extCall") {
         state.externals.push(expr.ext)
-        // A contract that records `throws: false` (typed null here) stays
-        // non-throwing; every other external is conservative throwing.
-        if (externThrows.get(expr.ext) !== false) state.hasThrow = true
+        // Every external is conservatively throwing (T-P0-41). `TsirExternal.throws`
+        // is the THROWN TYPE a contract records (`null`: none recorded), not a
+        // "never throws" flag, so no external contract can say it does not throw.
+        // (The former `external.throws !== null ? true : true` was this rule
+        // written as a tautology.) The throw-path rule is finer: a built-in read
+        // that cannot throw in JavaScript is not a throw site there (params.ts).
+        state.hasThrow = true
       }
     },
   })

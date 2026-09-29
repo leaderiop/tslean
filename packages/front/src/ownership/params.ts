@@ -1,5 +1,8 @@
 import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
+import { parseBuiltinMember } from "../mutating-members.ts"
+import type { LibraryRegistry } from "../registry/index.ts"
+import { externalRetainsArgs } from "./local.ts"
 import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
@@ -62,6 +65,9 @@ export interface ParamOwnershipOptions {
    * source-level `//@ owns <param>` annotations). Wired by the annotation
    * scanner at T-P3-08; tests pass them directly. */
   readonly ownsParamNames?: ReadonlyMap<DeclId, readonly string[]>
+  /** The library registry, for the `throws` of a `libCall` model (T-P0-18).
+   * Without it every library call is a throw site (conservative). */
+  readonly registry?: LibraryRegistry
 }
 
 interface CallSite {
@@ -189,11 +195,117 @@ function mutationSites(
   return sites
 }
 
-/** A call to a same-program function that throws (by declaration id: a name
- * is not unique across modules, and a monomorphized instance carries its own
- * id). */
-const isThrowingCall = (expr: TsirExpr, throwingCallees: ReadonlySet<string>): boolean =>
-  expr.k === "call" && throwingCallees.has(String(expr.callee))
+/** Members of the non-retaining ES owners (`externalRetainsArgs` in
+ * `ownership/local.ts`) whose algorithm can throw on well-typed operands under
+ * the realm assumptions of spec 007 §10 (T-P0-41). ECMA-262, 2025 edition:
+ *  - `String.prototype` (§22.1.3): `localeCompare` / `toLocaleLowerCase` /
+ *    `toLocaleUpperCase` (RangeError: an invalid locale), `match` / `matchAll` /
+ *    `search` (a string pattern is compiled: SyntaxError), `matchAll` /
+ *    `replaceAll` (TypeError: a non-global RegExp), `normalize` (RangeError: an
+ *    unknown form), `repeat` (RangeError: a negative or infinite count);
+ *    `String.fromCodePoint` (RangeError: not a code point).
+ *  - `Number.prototype` (§21.1.3): `toExponential` / `toFixed` / `toPrecision` /
+ *    `toString` (RangeError: digits or radix out of range), `toLocaleString`.
+ *  - `BigInt.prototype` (§21.2.3): `toString` (radix), `toLocaleString`;
+ *    `BigInt.asIntN` / `asUintN` (RangeError: ToIndex of the bit count).
+ *  - `JSON` (§25.5): `parse` (SyntaxError), `stringify` (TypeError: a cycle or
+ *    a BigInt).
+ *  - `Array.prototype` (§23.1.3): `reduce` / `reduceRight` (TypeError on an
+ *    empty array without an initial value: see {@link NEEDS_INITIAL}), `with`
+ *    (RangeError: index out of range), `toLocaleString` (the elements'
+ *    `toLocaleString` takes locales); `Array.fromAsync` (asynchronous: outside
+ *    the synchronous model).
+ *  - `Set.prototype` set methods (§24.2.4): `difference` `intersection`
+ *    `isDisjointFrom` `isSubsetOf` `isSupersetOf` `symmetricDifference` `union`
+ *    read `size` / `has` / `keys` of a set-like argument (GetSetRecord:
+ *    TypeError / RangeError for a user record that satisfies `ReadonlySetLike`).
+ *  - `new` and `prototype` of every constructor interface.
+ * A RangeError that only an allocation beyond the engine's size limits can
+ * raise (`padStart(1e10)`, `concat`, `join`) is outside the model exactly as it
+ * is for string concatenation and array literals, which are not throw sites
+ * anywhere. `ownership-params.test.ts` checks every member of every
+ * non-retaining owner of the TypeScript lib is classified. */
+export const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries({
+    String: "localeCompare match matchAll normalize repeat replaceAll search toLocaleLowerCase toLocaleUpperCase",
+    StringConstructor: "fromCodePoint new prototype",
+    Number: "toExponential toFixed toLocaleString toPrecision toString",
+    NumberConstructor: "new prototype",
+    BooleanConstructor: "new prototype",
+    BigInt: "toLocaleString toString",
+    BigIntConstructor: "asIntN asUintN prototype",
+    JSON: "parse stringify",
+    Array: "reduce reduceRight toLocaleString with",
+    ReadonlyArray: "reduce reduceRight toLocaleString with",
+    ArrayConstructor: "fromAsync new prototype",
+    MapConstructor: "new prototype",
+    Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
+    ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
+    SetConstructor: "new prototype",
+  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
+)
+
+/** `reduce` / `reduceRight` throw only without an initial value. */
+const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
+
+/** Whether an external / library call can throw by itself (T-P0-41).
+ *
+ * JavaScript keeps a partial mutation when an external throws after it, so a
+ * call that CAN throw after the first mutation is a throw site of R-ThrowPath.
+ * Decision (recorded in the T-P0-41 handoff): an `x:es/` member of a known
+ * non-retaining owner (`externalRetainsArgs`, the retention table of
+ * `ownership/local.ts`) does not throw unless {@link THROWING_READS} says it
+ * does; a library model (`libCall`) throws exactly when its registry entry
+ * records `throws` (T-P0-18), and every call is a throw site when no registry
+ * is supplied or the model is unknown; every other external (a package export,
+ * a global, a mutating built-in, `Function#call`) is a throw site, as
+ * `refineThrowEffects` and the thrown-type analysis assume. The model's
+ * conservative extern (its `JsResult` channel) is not what decides: a path the
+ * model has and JavaScript never takes carries no JavaScript mutation to lose. */
+function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, registry: LibraryRegistry | undefined): boolean {
+  if (expr.k === "libCall") {
+    if (registry === undefined) return true
+    const entry = registry.get(expr.model)
+    return entry === undefined || entry.throws !== undefined
+  }
+  if (externalRetainsArgs(expr.ext)) return true
+  const parsed = parseBuiltinMember(expr.ext)
+  if (parsed === undefined) return true
+  if (THROWING_READS.get(parsed.owner)?.has(parsed.member) !== true) return false
+  return !NEEDS_INITIAL.has(parsed.member) || expr.args.length < 2
+}
+
+/** Which calls can throw, given the same-program throwing declarations. */
+interface ThrowSites {
+  readonly callees: ReadonlySet<string>
+  readonly registry: LibraryRegistry | undefined
+}
+
+/** A call that can throw by itself: a same-program function that throws (by
+ * declaration id: a name is not unique across modules, and a monomorphized
+ * instance carries its own id), a call through a function VALUE (a parameter,
+ * a local: its body is not known here, T-P0-41), an external or library call
+ * per {@link externalMayThrow}, and a non-throwing built-in handed a function
+ * value that can throw (`xs.map(boom)`: a lambda literal's own body is walked
+ * in place instead). */
+function isThrowingCall(expr: TsirExpr, sites: ThrowSites): boolean {
+  if (expr.k === "call") {
+    const callee = String(expr.callee)
+    return !callee.startsWith("v:") || sites.callees.has(callee)
+  }
+  if (expr.k !== "extCall" && expr.k !== "libCall") return false
+  if (externalMayThrow(expr, sites.registry)) return true
+  return exprParts(expr).some((part) => !Array.isArray(part) && functionValueMayThrow(part as TsirExpr, sites))
+}
+
+/** A function-typed operand that is not a lambda literal: a reference to a
+ * throwing same-program function, or any other function value. */
+function functionValueMayThrow(expr: TsirExpr, sites: ThrowSites): boolean {
+  const type = (expr as { readonly type?: { readonly k: string } }).type
+  if (type?.k !== "fn" || expr.k === "lambda") return false
+  if (expr.k === "var" && String(expr.ref).startsWith("v:")) return sites.callees.has(String(expr.ref))
+  return true
+}
 
 /** Whether a loop's repeated region (condition, update and body; `init` and a
  * `for...of` iterable run once) contains both a mutation of a mutated
@@ -202,11 +314,21 @@ const isThrowingCall = (expr: TsirExpr, throwingCallees: ReadonlySet<string>): b
 function loopThrowsAfterMutation(
   loop: TsirStmt,
   sites: ReadonlySet<object>,
-  throwingCallees: ReadonlySet<string>,
+  throwSites: ThrowSites,
 ): boolean {
   if (loop.k !== "loop" && loop.k !== "forOf") return false
   // `stmtParts` lists `init` / `iterable` first: they are outside the cycle.
-  const region = stmtParts(loop).slice(1)
+  return regionThrowsAfterMutation(stmtParts(loop).slice(1), sites, throwSites)
+}
+
+/** A function value's body is a repeated region too (T-P0-41): a callback runs
+ * once per element (`xs.forEach(x => { check(x); b.n = x })`), and any lambda
+ * may be called again, so its throw can follow its own earlier mutation. */
+function lambdaThrowsAfterMutation(expr: TsirExpr, sites: ReadonlySet<object>, throwSites: ThrowSites): boolean {
+  return expr.k === "lambda" && regionThrowsAfterMutation(exprParts(expr), sites, throwSites)
+}
+
+function regionThrowsAfterMutation(region: ReturnType<typeof exprParts>, sites: ReadonlySet<object>, throwSites: ThrowSites): boolean {
   let mutates = false
   let throws = false
   const visitor = {
@@ -216,7 +338,7 @@ function loopThrowsAfterMutation(
     },
     expr: (expr: TsirExpr): void => {
       if (sites.has(expr)) mutates = true
-      if (isThrowingCall(expr, throwingCallees)) throws = true
+      if (isThrowingCall(expr, throwSites)) throws = true
     },
   }
   for (const part of region) {
@@ -236,7 +358,7 @@ function loopThrowsAfterMutation(
 function throwAfterMutation(
   fn: TsirFunction,
   sites: ReadonlySet<object>,
-  throwingCallees: ReadonlySet<string>,
+  throwSites: ThrowSites,
 ): { readonly firstMutation: number | null; readonly throwsLater: boolean } {
   let firstMutation: number | null = null
   let throwsLater = false
@@ -251,7 +373,7 @@ function throwAfterMutation(
   const visitExpr = (expr: TsirExpr): void => {
     visitParts(exprParts(expr))
     const start = spanStartOf(expr)
-    if (firstMutation !== null && start >= firstMutation && isThrowingCall(expr, throwingCallees)) throwsLater = true
+    if (firstMutation !== null && start >= firstMutation && isThrowingCall(expr, throwSites)) throwsLater = true
     // A mutating call's own throw is ordered before its write (its operands and
     // any check it makes run first): it is recorded as a mutation afterwards.
     if (sites.has(expr) && (firstMutation === null || start < firstMutation)) firstMutation = start
@@ -275,7 +397,10 @@ function throwAfterMutation(
   if (!throwsLater) {
     walkStmts(fn.body, {
       stmt: (statement) => {
-        if (!throwsLater && loopThrowsAfterMutation(statement, sites, throwingCallees)) throwsLater = true
+        if (!throwsLater && loopThrowsAfterMutation(statement, sites, throwSites)) throwsLater = true
+      },
+      expr: (expr) => {
+        if (!throwsLater && lambdaThrowsAfterMutation(expr, sites, throwSites)) throwsLater = true
       },
     })
   }
@@ -291,10 +416,33 @@ export function analyzeParamOwnership(
   const byId = new Map<DeclId, TsirFunction>()
   for (const fn of functions) byId.set(fn.id, fn)
 
-  // Throwing functions of the program, by declaration id (for the throw-path rule).
+  // Throwing functions of the program, by declaration id (for the throw-path
+  // rule): the summaries, closed over the throw sites this rule adds (a call
+  // through a function value, a function value handed to a built-in, T-P0-41),
+  // which the extraction-time summaries do not count. Monotone: terminates.
   const throwingCallees = new Set<string>()
   for (const fn of functions) {
     if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.id)
+  }
+  const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry }
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const fn of functions) {
+      if (throwingCallees.has(fn.id)) continue
+      let throws = false
+      walkStmts(fn.body, {
+        stmt: (statement) => {
+          if (statement.k === "throw") throws = true
+        },
+        expr: (expr) => {
+          if (!throws && isThrowingCall(expr, throwSites)) throws = true
+        },
+      })
+      if (throws) {
+        throwingCallees.add(fn.id)
+        changed = true
+      }
+    }
   }
 
   // Call sites of every function, across all modules (uniqueness is a
@@ -324,7 +472,7 @@ export function analyzeParamOwnership(
     if (mutated.length === 0) continue
 
     // Throw-path rule first: independent of callers.
-    if (throwAfterMutation(fn, mutationSites(fn, new Set(mutated), byId), throwingCallees).throwsLater) {
+    if (throwAfterMutation(fn, mutationSites(fn, new Set(mutated), byId), throwSites).throwsLater) {
       violations.push({
         decl: fn.id,
         code: "TSL-E307",

@@ -143,7 +143,7 @@ const NON_RETAINING_OBJECT_STATICS: ReadonlySet<string> = new Set([
  * `lib:es/Math#max`) may keep a reference to any of its arguments. Anything
  * that is not a known non-retaining ES built-in (a package export, a global,
  * a `Function#call`, `Reflect.*`) is an uncontracted hand-off. */
-function externalRetainsArgs(id: string): boolean {
+export function externalRetainsArgs(id: string): boolean {
   const match = /^es\/([A-Za-z]+)#(?:prototype\.)?(.+)$/.exec(id.replace(/^(?:x|lib):/, ""))
   if (match === null) return true
   // Static members hang off the constructor interface (`NumberConstructor#isFinite`,
