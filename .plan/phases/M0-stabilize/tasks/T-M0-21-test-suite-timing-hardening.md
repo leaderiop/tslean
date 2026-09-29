@@ -3,9 +3,9 @@ id: T-M0-21
 title: "Harden the test suite against load: memoize corpus extraction, budget-independent SMT determinism test"
 phase: M0
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-process-21
+claimed_at: 2026-09-29T08:29Z
 size: M
 priority: normal
 depends_on: []
