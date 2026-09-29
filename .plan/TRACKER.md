@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 63 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 102 |
+| `done` | 103 |
 | `dropped` | 0 |
 | **total** | **166** |
 
@@ -121,7 +121,7 @@ Sizes: S = 50, M = 81, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-09-F1](phases/P2-translator/tasks/T-P2-09-F1-facade-functions.md) | F1 facade functions: Logic.nullish, Record.update, List.ofArray, JsString.ofUtf16, Inhabited TslValue | translate | M | ★ | T-P2-09 |  | `done` | omp-proc-m0-06 |
 | [T-P2-09-F2](phases/P2-translator/tasks/T-P2-09-F2-externals.md) | Corpus externals: declarations for the unmodelled library callees | translate | S | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |
 | [T-P2-09-F3](phases/P2-translator/tasks/T-P2-09-F3-field-projection.md) | F3 well-formed emission: typed binders, field projection, plain operators | translate | M | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |
-| [T-P2-09-F4](phases/P2-translator/tasks/T-P2-09-F4-structural-records.md) | F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity | translate | S | ★ | T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23 |  | `claimed` | omp-lean-p1-04 |
+| [T-P2-09-F4](phases/P2-translator/tasks/T-P2-09-F4-structural-records.md) | F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity | translate | S | ★ | T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23 |  | `done` | omp-lean-p1-04 |
 | [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `todo` | — |
 | [T-P2-11a](phases/P2-translator/tasks/T-P2-11a-proof-port-a.md) | Proof port: LabelLattice | translate | L |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
