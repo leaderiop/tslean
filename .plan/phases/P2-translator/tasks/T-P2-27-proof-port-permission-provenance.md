@@ -3,7 +3,7 @@ id: T-P2-27
 title: "Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-front-32
 claimed_at: 2026-09-30T00:45:00Z
 size: M
@@ -49,3 +49,11 @@ ccr: null
 - Honesty: no hypothesis, no external (module declares none), no JsNum; recursion only through `visit.eq_1`; totality by strong induction on `sizeOf` (finite Lean values; cyclic TS graphs unrepresentable, Node terminates on them by the name guard: `a.inherits=[a]` → `[{doc:read,a,[a]}]`); theorems are about the fixture AS CHANGED by H-11 option A, not about qadi's reference comparison (stated in the module docstring and the report).
 - Acceptance: `~/.elan/bin/lake build TsLeanProofs` → ok (81 jobs); `node scripts/check-lean-axioms.mjs TsLeanProofs` → 33 files, 900 declarations, clean; `#print axioms` of all 26 ⊆ {propext, Classical.choice, Quot.sound} (21 with Classical.choice via `partial_fixpoint`/simp, 5 without); `pnpm check` → exit 0 (3m45s, 3740 + 6 tests); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-tsir-goldens --check` / `gen-corpus-lean --check` ×2 → byte-identical; `node scripts/check-plan.mjs` → 0 (warnings: pre-existing overlaps only).
 - Open: none.
+
+### 2026-09-30T02:00Z · omp-reviewer · review → done
+- Rebased with `git rebase --onto main 798ba46` (the old T-P0-32 tip; T-P0-32 merged as 145db1d). Conflict only in this file's front matter (main's claim commit vs the branch's `in-progress`): kept `claimed_at` of the claim on `main`. After the rebase the emitted module is unchanged (`gen-corpus-lean --check` → 129 byte-identical; T-P0-54's capture fix touches TSIR metadata only), so every theorem is still about the emitted `TsLeanCorpus.Apps.PermissionProvenance.visit`/`permissionProvenance` (the proofs go through `visit.eq_1` and the emitted `permissionProvenance` definition; the helper defs `nameSeen`/`ownGrants`/`step` appear only in statements proved equal to the emitted unfolding).
+- Statement review: 26 theorems (`grep -c '^theorem'`), legacy 14 → 10 proved with the same claim in `JsResult` (`= pure …` for every `ε`), 4 restated (the three `roleEq`/`BEq Role` lemmas have no subject after H-11 option A; `visit_seen_guard` on the name guard) — matches the report table; `visit_total` (strong induction on `sizeOf`, finite Lean trees), `visit_names_nodup` (from `[]`), `permission_provenance_twins_drops_second` states the H-11 deviation. `#print axioms` of all 26 (reviewer scratch file importing `TsLeanProofs.PermissionProvenance`): 21 × {propext, Classical.choice, Quot.sound}, 5 × {propext, Quot.sound}; no `sorry`/`admit`/`native_decide`/`axiom` in the file; `check-lean-axioms TsLeanProofs` → 900 declarations, clean.
+- Fresh Node runs of the fixture (`node --experimental-strip-types`, reviewer scratch): diamond `child→{pa,pb}→grand` → `[{doc:read, grand, [child,pa,grand]}]` = `permission_provenance_absorbs_shared_diamond`; twins `child→[grand(doc:read), grand'(doc:write)]` → `[{doc:read, grand, [child,grand]}]` only = `permission_provenance_twins_drops_second`; cyclic `a.inherits = [a]` → terminates, `[{doc:read, a, [a]}]` (the name guard; not representable in Lean, as the module docstring says); repeated parent `dup→[leaf,leaf]` → `[{doc:read, leaf, [dup,leaf]}]` = `permission_provenance_dedups_repeated_parent`.
+- Gates: `pnpm check` → exit 0 (318 s, load 5–6; vitest 138 files / 3862 tests); `pnpm tsc -p packages/tsconfig.json` → 0; generators `--check` ×2 → 48 / 129 identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → 0 (233 jobs); `check-lean-axioms` TsLean 1397 / TsLeanCorpus 2398 / Oracle 495 / TsLeanProofs 900 → clean; spec gates → 0; `check-plan` → 0; per-module `lake build TsLeanCorpus.Apps.<M>` → 47/47.
+- Note: the report's first line still says "stacked on … T-P0-32 in review, not merged" — historical at writing time; T-P0-32 is merged (145db1d).
+
