@@ -13,7 +13,7 @@ import type {
 } from "@ts-lean/tsir"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
-import { resolveOrigin } from "../origin.ts"
+import { isEsGlobalAt, resolveOrigin, unalias } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { lateCapturedWrite, scanCaptureMutations, type BindingRef } from "../ownership/captures.ts"
@@ -21,7 +21,7 @@ import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/ide
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
-import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -42,7 +42,13 @@ function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
   return spanOf(node, ctx.sf, ctx.repoRoot)
 }
 
-const LIB_CONSTS = new Map<string, string>([
+/** The ES library's constant values, by the global they are read through (a
+ * bare identifier, or the global namespace object a qualified name starts
+ * with). A spelling is only a candidate: `libConstOf` checks by the checker's
+ * symbol that the global really is the library's (a local, a parameter or an
+ * import named `NaN`, `Math` or `Number` is not; T-P0-54). Every entry has a
+ * translator row (`LIB_CONST_VALUES`, packages/translate/src/expr.ts). */
+export const LIB_CONSTS: ReadonlyMap<string, string> = new Map<string, string>([
   ["NaN", "lib:es/NaN#value"],
   ["Infinity", "lib:es/Infinity#value"],
   ["undefined", "lib:es/undefined#value"],
@@ -187,8 +193,12 @@ function bigintLit(ctx: LowerContext, node: Node): Lowered {
   return { k: "lit", value: { bigint: text.replace(/n$/, "") }, type, span: ctxSpan(ctx, node) }
 }
 
-function lowerIdentifier(ctx: LowerContext, node: Node, shorthand?: Node): Lowered {
+function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   const text = (node as unknown as { text?: string }).text ?? ""
+  // At a shorthand property `{ name }` the checker's symbol at the name is the
+  // PROPERTY; the value it reads is the shorthand's value symbol.
+  const parent = node.parent
+  const shorthand = parent !== undefined && parent.kind === SHORTHAND_PROPERTY_ASSIGNMENT ? parent : undefined
   if (text === "eval") return refuseExpr(ctx, "TSL-E209", node, "eval")
   if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
   // A Context.Service tag: a port read under `yield*`, a refusal elsewhere
@@ -202,7 +212,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node, shorthand?: Node): Lower
     const type = typeAt(ctx, node)
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
-  const local = ctx.scope.get(text)
+  const local = localOf(ctx, node, shorthand)
   if (local !== undefined) {
     let type = typeAt(ctx, node)
     if (isTypeDiagnostic(type as TsirType | Diagnostic)) {
@@ -218,9 +228,47 @@ function lowerIdentifier(ctx: LowerContext, node: Node, shorthand?: Node): Lower
     }
     return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
   }
-  const model = LIB_CONSTS.get(text)
+  const model = libConstOf(ctx, text, node)
   if (model !== undefined) return libConst(ctx, node, model)
-  return refuseExpr(ctx, "TSL-E213", node, `identifier ${text} does not resolve to a local or a collected declaration`)
+  return refuseExpr(ctx, "TSL-E213", node, unresolvedDetail(ctx, node, shorthand, `identifier ${text}`))
+}
+
+/** The library constant a (possibly qualified) name reads, when its root
+ * identifier is the ES library's own global by symbol (`isEsGlobalAt`). */
+function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | undefined {
+  const model = LIB_CONSTS.get(qualified)
+  if (model === undefined) return undefined
+  let root = node
+  for (;;) {
+    const expression = (root as unknown as { expression?: Node }).expression
+    if (root.kind !== SyntaxKind.PropertyAccessExpression || expression === undefined) break
+    root = expression
+  }
+  return isEsGlobalAt(ctx.checker, root) ? model : undefined
+}
+
+/** Why a reference resolves to nothing the program holds: an ambient value
+ * (declared in a `.d.ts` or with `declare`: the host provides it, its value is
+ * not in the program), a local outside its TSIR scope (a binding read from
+ * another `case`, or in its own initializer), or none of these. */
+function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undefined, what: string): string {
+  const at = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
+  const symbol = at === undefined ? undefined : unalias(ctx.checker, at)
+  const declarations = symbol?.declarations ?? []
+  if (declarations.length > 0 && declarations.every((d) => d.path.endsWith(".d.ts"))) {
+    return `${what} names an ambient declaration (a .d.ts value the host provides): its value is not in the program`
+  }
+  const handle = symbol?.valueDeclaration ?? declarations[0]
+  const declaration = handle?.resolve()
+  // Declaration paths are the checker's canonical (case-folded) spelling.
+  if (handle !== undefined && declaration !== undefined && handle.path.toLowerCase() === ctx.sf.fileName.toLowerCase()) {
+    const local =
+      declaration.kind === SyntaxKind.Parameter ||
+      declaration.kind === SyntaxKind.BindingElement ||
+      (declaration.kind === SyntaxKind.VariableDeclaration && declaration.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile)
+    if (local) return `${what} names a local outside the scope its lowered binding has (read in its own initializer, or from another switch case)`
+  }
+  return `${what} does not resolve to a local or a collected declaration`
 }
 
 /** The declared (un-narrowed) type of the symbol an identifier names, when it
@@ -257,7 +305,7 @@ function qualifiedText(node: Node): string | undefined {
 function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const qualified = qualifiedText(node)
   if (qualified !== undefined) {
-    const model = LIB_CONSTS.get(qualified)
+    const model = libConstOf(ctx, qualified, node)
     if (model !== undefined) return libConst(ctx, node, model)
   }
   // Effect module values and service-tag members (Effect adapter, T-P5-02).
@@ -290,7 +338,10 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
-  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+  // The library's own `Array`/`Object`, by symbol: a local or an import of
+  // that name is an ordinary value, and its member an ordinary call (T-P0-54).
+  const globalRoot = callee.kind === SyntaxKind.PropertyAccessExpression && isEsGlobalAt(ctx.checker, (callee as unknown as { expression: Node }).expression)
+  if (globalRoot) {
     const qualified = qualifiedText(callee)
     if (qualified === "Array.isArray") {
       const arg = view.arguments[0]
@@ -341,7 +392,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
 
   if (node.kind === SyntaxKind.NewExpression) {
     const target = qualifiedText(callee)
-    if (target === "Map" || target === "Set") {
+    if ((target === "Map" || target === "Set") && isEsGlobalAt(ctx.checker, callee)) {
       const type = typeAt(ctx, node)
       return {
         k: "libCall",
@@ -432,11 +483,12 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       const type = typeAt(ctx, node)
       return { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) }
     }
-    const local = ctx.scope.get(text)
+    const local = localOf(ctx, callee)
     if (local !== undefined) {
       const type = typeAt(ctx, node)
       return { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) }
     }
+    return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
 }
@@ -1135,39 +1187,35 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const defaulted = view.parameters.find((parameter) => parameter.initializer !== undefined)
   if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, propertyNameText(defaulted.name))
   const blockBody = view.body.kind === SyntaxKind.Block
-  const outerScope = new Map(ctx.scope)
   const params: { id: LocalId; name: string; type: TsirType }[] = []
-  for (const parameter of view.parameters) {
-    const name = propertyNameText(parameter.name)
-    const id: LocalId = `l:${name}`
-    ctx.scope.set(name, id)
-    const declared = ctx.checker.getTypeAtLocation([parameter.name])[0]
-    const paramType = (declared === undefined
-      ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
-      : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
-    params.push({ id, name, type: paramType })
-  }
-  const restoreScope = (): void => {
-    // Restore the outer scope: lambdas do not leak parameters or locals.
-    ctx.scope.clear()
-    for (const [key, value] of outerScope) ctx.scope.set(key, value)
-  }
-  let body: TsirExpr | readonly TsirStmt[] | Diagnostic
-  if (blockBody) body = lowerFunctionBody(ctx, view.body)
-  else body = lowerExpr(ctx, view.body)
-  restoreScope()
+  // The lambda's own scope: its parameters and locals end with it.
+  const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
+    for (const parameter of view.parameters) {
+      const name = propertyNameText(parameter.name)
+      const id = bindLocal(ctx, parameter.name, name)
+      const declared = ctx.checker.getTypeAtLocation([parameter.name])[0]
+      const paramType = (declared === undefined
+        ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
+        : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
+      params.push({ id, name, type: paramType })
+    }
+    return blockBody ? lowerFunctionBody(ctx, view.body) : lowerExpr(ctx, view.body)
+  })
 
   if ("code" in body) return body
 
-  const captures: LocalId[] = []
-  collectCaptures(view.body, ctx, captures)
+  // Captures and the late-write check read the ENCLOSING scope (the lambda's
+  // own bindings are gone again).
+  const captures = collectCaptures(view.body, ctx)
+  const outerNames = new Set([...ctx.locals.values()].map((id) => String(id).slice(2)))
   // The read half of R-Capture (T-P0-34): the enclosing function must not
   // assign a captured local while this closure can still be called.
   const late = lateCapturedWrite(
     node as never,
     (identifier) => bindingOf(ctx, identifier as Node),
     consumedInPlace(ctx, node),
-    (name) => outerScope.has(name),
+    // A cheap pre-filter only; the check itself is by symbol.
+    (name) => outerNames.has(name),
   )
   if (late !== undefined) {
     const line = ctxSpan(ctx, late.write as Node).line
@@ -1265,19 +1313,27 @@ function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { r
   return undefined
 }
 
-function collectCaptures(node: Node, ctx: LowerContext, captures: LocalId[]): void {
-  const referenced = new Set<string>()
+/** The enclosing locals a lambda body reads or writes, in source order: the
+ * identifiers under `node` whose checker symbol (the value's, at a shorthand
+ * property) is a binding of the scope the lambda is created in. By symbol, so
+ * a property name, the lambda's own parameter or local of the same spelling,
+ * or a name some earlier function bound, is never a capture (T-P0-54). */
+function collectCaptures(node: Node, ctx: LowerContext): LocalId[] {
+  const captures: LocalId[] = []
+  const outerNames = new Set([...ctx.locals.values()].map((id) => String(id).slice(2)))
   node.forEachChild(function visit(child: Node) {
     if (child.kind === SyntaxKind.Identifier) {
       const text = (child as unknown as { text: string }).text
-      if (text !== "" && ctx.scope.has(text)) referenced.add(text)
+      // Spelling pre-filter (no checker call for a name no enclosing local has).
+      if (text !== "" && outerNames.has(text)) {
+        const ref = bindingOf(ctx, child)
+        const id = ref === undefined ? undefined : ctx.locals.get(ref.id)
+        if (id !== undefined && !captures.includes(id)) captures.push(id)
+      }
     }
     child.forEachChild(visit)
   })
-  for (const text of referenced) {
-    const id = ctx.scope.get(text)
-    if (id !== undefined && !captures.includes(id)) captures.push(id)
-  }
+  return captures
 }
 
 function lowerAsCast(ctx: LowerContext, node: Node): Lowered {

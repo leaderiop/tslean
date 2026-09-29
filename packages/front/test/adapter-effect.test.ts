@@ -7,7 +7,7 @@ import { decodeTsirProgram } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { extractProgram } from "../src/lower/module.ts"
-import { makeLowerContext } from "../src/lower/context.ts"
+import { bindLocal, makeLowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { collectTypeDecls, type TypeMapContext } from "../src/types.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
@@ -134,12 +134,17 @@ describe("T-P5-02 admitted rows lower to the EL-COMP-011 §10 encoding", () => {
       const types: TypeMapContext = { checker: project.checker, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: root, decls: new Map(), ids: new Map(), aliases: new Map(), refusedEnums: new Set(), diagnostics: [] }
       collectTypeDecls(types, [sf])
       const ctx = makeLowerContext({ checker: project.checker, program: project.program, sf, sourceFiles: project.sourceFiles, repoRoot: root, declIds: new Set(), diagnostics: [], assumptions: [], registry, types, keepEffectComputations: true })
-      ctx.scope.set("a", "l:a")
-      ctx.scope.set("b", "l:b")
       let all: Node | undefined
       sf.forEachChild(function visit(node: Node) {
         if (all === undefined && node.kind === SyntaxKind.CallExpression && node.getText() === "Effect.all([a, b])") all = node
         node.forEachChild(visit)
+      })
+      // `a` and `b` are locals of the enclosing function: bound by the symbol
+      // the references carry (the function lowering binds them the same way).
+      all!.forEachChild(function bind(node: Node) {
+        const text = (node as unknown as { text?: string }).text
+        if (node.kind === SyntaxKind.Identifier && (text === "a" || text === "b")) bindLocal(ctx, node, text)
+        node.forEachChild(bind)
       })
       const lowered = lowerExpr(ctx, all!) as TsirExpr
       expect(lowered).toMatchObject({ k: "libCall", model: "pkg:effect/Effect#all", receiver: null })

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.6 (2026-09-29): CCR-EL-152 — T-P3-08: the front-end fills every function's `ownership` (spec 007 §2: `ownedLocals`, `borrowedLocals`, `escapingLocals`, disjoint) and gives every module the five `realm` assumptions of spec 007 §10; `mutatesParams` lists a parameter only when a place BELOW it is written (a whole-parameter rebinding is the callee's own name). No key, node or kind is added, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.5 (2026-09-29): CCR-EL-148 — T-P0-37: `option.none` may still say `both` on the wire, but the front-end never produces it (a type holding both `null` and `undefined` is refused, `TSL-E123`) and the translator refuses to emit it: the Lean `Option` has one `none`, and `null === undefined` is false. |
 > | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). |
@@ -155,6 +156,33 @@ refused. Empty-case grouping is represented by multiple values in one match.
 Compound assignment and increment/decrement are desugared to `assign` and a
 numeric expression before serialization.
 
+### 5.1 Scoping
+
+A `LocalId` is spelled from the source name (`l:<name>`), so an inner binding of a name
+shadows an outer one exactly as the emitted Lean `let` or `fun` binder does. Every local a
+function references (`var.ref`, `call.callee`, the root of an `assign` place, a lambda's
+`captures`) is bound where it is referenced:
+
+- by the function's parameters, in the whole body (and `requires`/`ensures`, where the
+  reserved `l:__result` is bound too);
+- by a `let`, in the statements after it in the same list and in everything nested in them,
+  but not in its own `init`;
+- by a `forOf` binding, in its `body` only (not in the `iterable`);
+- by the `init` statements of a `loop`, in its `cond`, `update` and `body`;
+- by a `try` catch binding, in its `handler` only;
+- by a lambda's `params`, in its body; a lambda's `captures` are bound where the lambda is
+  created.
+
+Each branch of an `if`, each `case` body and the `default` of a `switch`, a `forOf` or `loop`
+body, and each block of a `try` is its own scope: a `let` in it binds nothing after it. Every
+`v:` reference names a function or constant of the program. The front-end resolves a source
+reference to a local by the checker's symbol of its binding, never by its spelling, and checks
+this rule on every extraction (`packages/front/src/tsir-scope.ts`): a violation is a front-end
+defect, reported as an internal error, never an extracted declaration. A source reference
+outside the scope its lowered binding has (a local read in its own initializer, or from
+another `case`) and a reference to an ambient value (declared in a `.d.ts` or with `declare`:
+the host provides it, and the program does not hold its value) are refused (`TSL-E213`).
+
 ## 6. Expressions
 
 Every expression carries `type: TsirType` from the checker and a `span`.
@@ -242,7 +270,10 @@ omitted rather than partially represented.
 Library model ids are stable registry keys, for example
 `lib:es/Array#prototype.map`, `lib:es/Math#floor`, and
 `pkg:effect/Effect#gen`. <!-- k:lib --> Resolution uses declaration origins,
-never source spelling alone.
+never source spelling alone: a `libConst` (`NaN`, `Infinity`, `undefined`, `Number.NaN`,
+`Math.PI`, …) is produced only when the checker's symbol of the global it is read through is
+the ES library's own, so a local, a parameter or an import spelled `NaN` or `Math` is that
+binding (§5.1).
 
 ## 8. Version policy
 

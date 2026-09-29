@@ -10,8 +10,8 @@ import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 
 /** Everything the expression lowering needs per run: the live checker and
  * program (origin resolution), the source file being lowered (diagnostic
- * spans), the repository root, the local scope map (`name → LocalId`, filled
- * by the statement lowering), the collected declaration ids (module-level
+ * spans), the repository root, the lexical local scope (`locals`, keyed by the
+ * checker's symbol of each binding), the collected declaration ids (module-level
  * `var` references, resolved by symbol identity), the diagnostics and assumption sinks, the library
  * registry, the shared type-mapper context, and the assumption counter. */
 export interface LowerContext {
@@ -20,10 +20,19 @@ export interface LowerContext {
   readonly sf: SourceFile
   readonly sourceFiles: readonly SourceFile[]
   readonly repoRoot: string
-  /** Local scope: parameter and variable names bound inside the lowered
-   * function. Module-level declarations are NOT here; they resolve through
+  /** The lexical local scope (T-P0-54): the checker symbol id of every local
+   * binding (parameter, `const`/`let`, loop or catch binding, lambda
+   * parameter) whose TSIR scope encloses the node being lowered, mapped to its
+   * `LocalId`. A reference is a local exactly when the checker's symbol at it
+   * is one of these (`localOf`), never when its spelling matches a name seen
+   * before: a name table outlived the function that declared it, and an
+   * ambient value (`.d.ts`, a host global) named like an earlier function's
+   * parameter lowered to that parameter. Entries are added by `bindLocal` and
+   * removed on scope exit by `withLocalScope`; between two top-level
+   * declarations the map is empty (checked by the module lowering).
+   * Module-level declarations are NOT here; they resolve through
    * `resolveModuleDecl` to declaration references. */
-  readonly scope: Map<string, LocalId>
+  readonly locals: Map<number, LocalId>
   /** The ids of every collected module-level declaration of the program. A
    * reference resolves to one of them through the checker's symbol, never
    * through the identifier's text (two modules may export the same name). */
@@ -120,7 +129,7 @@ export function makeLowerContext(inputs: {
     sf: inputs.sf,
     sourceFiles: inputs.sourceFiles,
     repoRoot: inputs.repoRoot,
-    scope: new Map<string, LocalId>(),
+    locals: new Map<number, LocalId>(),
     declIds: inputs.declIds,
     diagnostics: inputs.diagnostics,
     assumptions: inputs.assumptions,
@@ -134,13 +143,46 @@ export function makeLowerContext(inputs: {
   }
 }
 
-/** Register (or reuse) a local binding in the scope map. */
-export function declareLocal(ctx: LowerContext, name: string): LocalId {
-  const existing = ctx.scope.get(name)
-  if (existing !== undefined) return existing
+/** Bind a local declared at `nameNode` (a parameter's or a variable's name)
+ * in the current lexical scope, and return its id. The id is spelled from the
+ * name (`l:<name>`; an inner binding of the same name shadows the outer one in
+ * the TSIR exactly as in JavaScript), the binding is keyed by the checker's
+ * symbol of the declaration. A name with no symbol (a binding pattern) binds
+ * nothing: a reference to one of its elements does not resolve (TSL-E213). */
+export function bindLocal(ctx: LowerContext, nameNode: Node, name: string): LocalId {
   const id: LocalId = `l:${name}`
-  ctx.scope.set(name, id)
+  const symbol = ctx.checker.getSymbolAtLocation(nameNode)
+  if (symbol !== undefined) ctx.locals.set(symbol.id, id)
   return id
+}
+
+/** The local a reference names: the binding in scope whose symbol is the
+ * checker's symbol at `node` (at a shorthand property `{ name }`, the value's
+ * symbol, not the property's). `undefined` when the reference is not a local
+ * in scope, whatever its spelling. */
+export function localOf(ctx: LowerContext, node: Node, shorthand?: Node): LocalId | undefined {
+  const symbol = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
+  return symbol === undefined ? undefined : ctx.locals.get(symbol.id)
+}
+
+/** Run `body` in a nested lexical scope: the bindings it adds are removed on
+ * exit (normal or not), and the enclosing ones are restored. Every construct
+ * whose TSIR child scopes its bindings goes through here: a function body, a
+ * lambda, a block, a loop, a catch clause, a switch case, a generator body. */
+export function withLocalScope<A>(ctx: LowerContext, body: () => A): A {
+  const saved = new Map(ctx.locals)
+  try {
+    return body()
+  } finally {
+    ctx.locals.clear()
+    for (const [symbol, id] of saved) ctx.locals.set(symbol, id)
+  }
+}
+
+/** Throw an internal-invariant violation (CONVENTIONS §1): a front-end bug,
+ * never a property of the input. */
+export function bug(message: string): never {
+  throw new Error(`ts-lean internal error: ${message}`)
 }
 
 /** Build the source span of a node inside the lowered file. */

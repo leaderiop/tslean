@@ -26,7 +26,8 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
+import { bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { paramMutationFacts } from "../effects.ts"
@@ -135,6 +136,10 @@ export async function extractProgram(
     options?.onLoaded?.(project)
     const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
     options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
+    // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
+    // a violation is a front-end bug and fails the extraction, never an
+    // `extracted` outcome whose Lean names a binding it does not have.
+    assertWellScoped(result.program)
     return { program: withContentHash(result.program), outcomes: result.outcomes }
   })
 }
@@ -545,6 +550,8 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     const before = ctx.diagnostics.length
     const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
     const outcome = lowerTopLevel(ctx, statement, rel, functions, constants, externals)
+    // No binding outlives the declaration that made it (T-P0-54).
+    if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
     diagnostics.push(...ctx.diagnostics.slice(before))
     for (const entry of outcome) outcomes.push({ ...entry, span: span(ctx, statement) })
     void name
@@ -710,13 +717,26 @@ function lowerFunctionLike(
   exported: boolean,
   bindings?: ReadonlyMap<string, TsirType> | undefined,
 ): LoweredFunction | Diagnostic {
-  if (bindings === undefined) return lowerFunctionLikeBound(ctx, node, name, rel, self, exported)
-  // Monomorphized instance (T-P0-19): type parameters resolve through the
-  // instance's bindings for the duration of this body only.
+  // The function's own lexical scope: its parameters and locals end with it
+  // (T-P0-54: they used to stay bound for every later declaration).
+  if (bindings === undefined) return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported))
+  // Monomorphized instance (T-P0-19): the declaration's own type parameters
+  // resolve through the instance's bindings for the duration of this body
+  // only, identified by the checker's symbol of each type parameter (T-P0-54:
+  // by name, a generic lambda's own `T` in the body was the instance's `T`).
+  const byName = bindings
+  const bySymbol = new Map<number, TsirType>()
+  for (const parameter of (node as unknown as { typeParameters?: readonly { name: Node }[] }).typeParameters ?? []) {
+    const parameterName = identifierText(parameter.name)
+    const symbol = ctx.checker.getSymbolAtLocation(parameter.name)
+    const type = parameterName === undefined ? undefined : byName.get(parameterName)
+    if (symbol === undefined || type === undefined) bug(`type parameter ${parameterName ?? "<anonymous>"} of the instance ${name} has no symbol or no binding`)
+    bySymbol.set(symbol.id, type)
+  }
   const previous = ctx.types.typeBindings
-  ctx.types.typeBindings = bindings
+  ctx.types.typeBindings = bySymbol
   try {
-    return lowerFunctionLikeBound(ctx, node, name, rel, self, exported)
+    return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported))
   } finally {
     ctx.types.typeBindings = previous
   }
@@ -747,7 +767,7 @@ function lowerFunctionLikeBound(
       return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
     }
     if (parameter.initializer !== undefined) return refuseDefaultParameter(ctx, parameter.name, parameterName)
-    const id = declareLocal(ctx, parameterName)
+    const id = bindLocal(ctx, parameter.name, parameterName)
     const mapped = typeAt(ctx, parameter.name)
     if ("code" in mapped) return mapped
     params.push({ id, name: parameterName, type: mapped })

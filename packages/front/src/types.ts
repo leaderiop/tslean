@@ -40,10 +40,13 @@ export interface TypeMapContext {
   /** Enum names refused at collection (non-string members): mapping a
    * value of the enum type re-refuses with TSL-E114 at the field site. */
   readonly refusedEnums: Set<string>
-  /** Type parameter name → concrete mapped type, set while lowering one
-   * monomorphized instance (T-P0-19). Mutable: lowerFunctionLike swaps it
-   * for the duration of an instance body and restores it afterwards. */
-  typeBindings?: ReadonlyMap<string, TsirType> | undefined
+  /** The instantiated declaration's type parameters, by the checker's symbol
+   * id → concrete mapped type, set while lowering one monomorphized instance
+   * (T-P0-19). Keyed by symbol, never by name (T-P0-54): a generic lambda in
+   * the body declares its OWN `T`, which the outer instance's `T` binding
+   * must not replace. Mutable: lowerFunctionLike swaps it for the duration of
+   * an instance body and restores it afterwards. */
+  typeBindings?: ReadonlyMap<number, TsirType> | undefined
   /** Alias expansions pre-computed at collect time, keyed by the alias
    * declaration's name: reference-site mapping reads this cache instead of
    * re-walking handle relations (unreliable across acquisition paths). */
@@ -207,11 +210,6 @@ function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
 
 /** The members of a union type, or the type itself. */
 const unionParts = (type: CheckerType): readonly CheckerType[] => (type.isUnionType() ? type.getTypes() : [type])
-
-function typeParameterName(type: CheckerType): string | undefined {
-  const symbol = (type as unknown as { getSymbol?: () => { name?: string } | undefined }).getSymbol?.()
-  return symbol?.name
-}
 
 const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
 
@@ -684,7 +682,8 @@ export function mapType(
     return typeDiagnostic(ctx, "TSL-E105", at, "unresolved conditional type")
   }
   if (hasFlag(type, TypeFlags.Substitution) || hasFlag(type, TypeFlags.TypeParameter)) {
-    const bound = typeParameterName(type) === undefined ? undefined : ctx.typeBindings?.get(typeParameterName(type) as string)
+    const symbolId = (type as unknown as { getSymbol?: () => { id?: number } | undefined }).getSymbol?.()?.id
+    const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
     if (bound !== undefined) return bound
     return typeDiagnostic(ctx, "TSL-E111", at, "unresolved substitution or type parameter")
   }

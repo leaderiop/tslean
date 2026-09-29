@@ -173,6 +173,19 @@ function localModule(program: Program, file: string): string {
 }
 
 /** Classify a reference solely from its resolved declaration origin. */
+/** Whether the value an identifier names is the ES library's own global (its
+ * declaration is in a bundled `lib.*.d.ts`), by the checker's symbol: never by
+ * the identifier's spelling, which a local, a parameter or an import can
+ * shadow (T-P0-54). `undefined` is the checker's built-in symbol, which has no
+ * declaration at all. */
+export function isEsGlobalAt(checker: Checker, node: Node): boolean {
+  const symbol = checker.getSymbolAtLocation(node)
+  if (symbol === undefined) return false
+  const target = unalias(checker, symbol)
+  if (target.declarations.length === 0) return target.name === "undefined" && (target.flags & SymbolFlags.Alias) === 0
+  return isEsDeclaration(target)
+}
+
 export function resolveOrigin(checker: Checker, program: Program, node: Node): Origin | undefined {
   const symbol = symbolFor(checker, node)
   if (symbol === undefined) return undefined

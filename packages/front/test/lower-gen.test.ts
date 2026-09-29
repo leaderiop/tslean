@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
-import type { LocalId, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
-import { valueDeclId, type LowerContext } from "../src/lower/context.ts"
+import { bindLocal, valueDeclId, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -46,7 +46,7 @@ async function genFixture<A>(
       sf: sourceFile,
       sourceFiles,
       repoRoot: repositoryRoot(),
-      scope: new Map(),
+      locals: new Map(),
       declIds: new Set(),
       diagnostics: [],
       assumptions: [],
@@ -144,12 +144,7 @@ describe("lowerExpr generator blocks", () => {
           sf: sourceFile,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          scope: new Map<string, LocalId>([
-            ["accounts", "l:accounts"],
-            ["from", "l:from"],
-            ["to", "l:to"],
-            ["amount", "l:amount"],
-          ]),
+          locals: new Map(),
           declIds,
           diagnostics: [],
           assumptions: [],
@@ -158,6 +153,7 @@ describe("lowerExpr generator blocks", () => {
           assumeCounter: { n: 0 },
         genDepth: { value: 0 },
         }
+        bindParameters(ctx, sourceFile, ["accounts", "from", "to", "amount"])
         let initializer: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {
           if (initializer !== undefined) return
@@ -273,12 +269,7 @@ describe("lowerExpr generator blocks", () => {
           sf: sourceFile,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          scope: new Map<string, LocalId>([
-            ["accounts", "l:accounts"],
-            ["from", "l:from"],
-            ["to", "l:to"],
-            ["amount", "l:amount"],
-          ]),
+          locals: new Map(),
           declIds,
           diagnostics: [],
           assumptions: [],
@@ -287,6 +278,7 @@ describe("lowerExpr generator blocks", () => {
           assumeCounter: { n: 0 },
         genDepth: { value: 0 },
         }
+        bindParameters(ctx, sourceFile, ["accounts", "from", "to", "amount"])
         const genBodies: TsirStmt[][] = []
         sourceFile.forEachChild(function visit(node: Node) {
           const isGenCall =
@@ -313,3 +305,17 @@ describe("lowerExpr generator blocks", () => {
     )
   })
 })
+
+/** Bind the enclosing arrow's parameters (by the checker's symbol, as the
+ * function lowering does) before a generator body inside it lowers: the
+ * generator references them as captures. */
+function bindParameters(ctx: LowerContext, sourceFile: Node, names: readonly string[]): void {
+  sourceFile.forEachChild(function visit(node: Node) {
+    if (node.kind === SyntaxKind.Parameter) {
+      const name = (node as unknown as { name: Node }).name
+      const text = (name as unknown as { text?: string }).text
+      if (text !== undefined && names.includes(text)) bindLocal(ctx, name, text)
+    }
+    node.forEachChild(visit)
+  })
+}

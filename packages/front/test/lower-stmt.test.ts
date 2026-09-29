@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirStmt } from "@ts-lean/tsir"
 import type { Node } from "../src/tsapi.ts"
-import type { LowerContext } from "../src/lower/context.ts"
+import { bindLocal, type LowerContext } from "../src/lower/context.ts"
 import { lowerFunctionBody } from "../src/lower/stmt.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -41,7 +41,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         sf: sourceFile,
         sourceFiles,
         repoRoot: repositoryRoot(),
-        scope: new Map(),
+        locals: new Map(),
         declIds: new Set(),
         diagnostics: [],
         assumptions: [],
@@ -71,7 +71,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
             const fnView = body as unknown as { parameters?: readonly { name: Node }[]; body?: Node }
             for (const parameter of fnView.parameters ?? []) {
               const parameterName = (parameter.name as unknown as { text: string }).text
-              if (parameterName !== undefined) ctx.scope.set(parameterName, `l:${parameterName}` as never)
+              if (parameterName !== undefined) bindLocal(ctx, parameter.name, parameterName)
             }
             if (fnView.body !== undefined) body = fnView.body
           }

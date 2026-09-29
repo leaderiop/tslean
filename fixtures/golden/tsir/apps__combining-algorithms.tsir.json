@@ -102,9 +102,7 @@
                     "k": "ref"
                   }
                 },
-                "captures": [
-                  "l:role"
-                ],
+                "captures": [],
                 "k": "lambda",
                 "params": [
                   {
@@ -190,8 +188,7 @@
       "ownership": {
         "borrowedLocals": [],
         "escapingLocals": [
-          "l:roles",
-          "l:role"
+          "l:roles"
         ],
         "ownedLocals": []
       },

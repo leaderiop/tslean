@@ -6,4 +6,5 @@ export { extractProgram, type DeclarationOutcome, type ExtractResult } from "./e
 export { lowerFunctionBody, lowerStmtList } from "./lower/stmt.ts"
 /** Expression lowering (T-P0-06). */
 export { lowerExpr, desugarCompoundAssignment } from "./lower/expr.ts"
-export { makeLowerContext, declareLocal, type LowerContext } from "./lower/context.ts"
+export { makeLowerContext, bindLocal, localOf, withLocalScope, type LowerContext } from "./lower/context.ts"
+export { assertWellScoped, scopeViolations, type ScopeViolation } from "./tsir-scope.ts"

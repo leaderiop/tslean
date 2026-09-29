@@ -3,7 +3,7 @@ id: T-P0-54
 title: "A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-54
 claimed_at: 2026-09-29T12:00:00Z
 size: S
@@ -16,6 +16,27 @@ touches:
   - "packages/front/test/lower-module.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/gen.ts"
+  - "packages/front/src/tsir-scope.ts"
+  - "packages/front/src/origin.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/index.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/test/scope.test.ts"
+  - "packages/front/test/fixtures/scope/**"
+  - "packages/front/test/fixtures/scope-silent/**"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/lower-gen.test.ts"
+  - "packages/front/test/lower-stmt.test.ts"
+  - "packages/front/test/specs.test.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/libconst-rows.test.ts"
+  - "packages/translate/test/local-callee.test.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
@@ -24,7 +45,7 @@ ccr: CCR-EL-160
 
 # T-P0-54 — The lowering scope outlives the function
 
-> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** critical-path
 > **Found by:** T-P5-02 (omp-adapters, 2026-09-29)
 
 ## Goal

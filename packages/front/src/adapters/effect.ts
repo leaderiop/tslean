@@ -34,7 +34,7 @@ import { unalias } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
-import { refuseExpr, valueDeclId } from "../lower/context.ts"
+import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -990,7 +990,7 @@ export function lowerYieldStar(ctx: LowerContext, node: Node, arg: TsirExpr): Lo
 export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | undefined {
   const receiver = n(node)["expression"] as Node
   const member = textOf(n(node)["name"] as Node) ?? ""
-  if (receiver.kind === SyntaxKind.Identifier && !ctx.scope.has(textOf(receiver) ?? "")) {
+  if (receiver.kind === SyntaxKind.Identifier && localOf(ctx, receiver) === undefined) {
     const table = serviceTable(ctx.checker, ctx.sourceFiles)
     if (portOfTagReference(ctx.checker, table, receiver) !== undefined) {
       return refuseExpr(ctx, "TSL-E403", node, `the member ${member} of a service tag is read as a value`)

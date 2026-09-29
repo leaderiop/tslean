@@ -4,7 +4,7 @@ import type { Node } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { declareLocal, refuseExpr, type LowerContext } from "./context.ts"
+import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { desugarCompoundAssignment, lowerExpr, type Lowered } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -74,11 +74,6 @@ function labelState(ctx: LowerContext): LabelState {
     labelStates.set(ctx, state)
   }
   return state
-}
-
-function restoreScope(ctx: LowerContext, saved: Map<string, LocalId>): void {
-  ctx.scope.clear()
-  for (const [name, id] of saved) ctx.scope.set(name, id)
 }
 
 // --- entry points -----------------------------------------------------------
@@ -188,11 +183,7 @@ function statementsOf(block: Node): readonly Node[] {
 }
 
 function lowerBlock(ctx: LowerContext, block: Node): LoweredStatements {
-  const saved = new Map(ctx.scope)
-  const lowered = lowerStmtList(ctx, statementsOf(block))
-  ctx.scope.clear()
-  for (const [name, id] of saved) ctx.scope.set(name, id)
-  return lowered
+  return withLocalScope(ctx, () => lowerStmtList(ctx, statementsOf(block)))
 }
 
 /** Lower a branch or loop body: either a block (own scope) or a single
@@ -221,7 +212,6 @@ function lowerVariableStatement(ctx: LowerContext, node: Node): LoweredStatement
       return refuseStmt(ctx, "TSL-E230", node, "destructuring declarations bind several names — declare each binding separately")
     }
     const name = (declView.name as unknown as { text: string }).text
-    const id = declareLocal(ctx, name)
     const type = typeAt(ctx, declView.name)
     let init = null
     if (declView.initializer !== undefined) {
@@ -229,6 +219,11 @@ function lowerVariableStatement(ctx: LowerContext, node: Node): LoweredStatement
       if ("code" in lowered) return lowered
       init = lowered
     }
+    // Bound AFTER its initializer: a TSIR `let` scopes over the statements
+    // that follow it, not over its own initializer, so a self-reference (a
+    // recursive `const f = () => f()`) does not resolve and is refused
+    // (TSL-E213) instead of naming a binding the emitted `let` does not have.
+    const id = bindLocal(ctx, declView.name, name)
     out.push({ k: "let", id, name, type, mutable, init })
   }
   return out
@@ -291,9 +286,8 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
   const location = span(ctx, node)
   switch (node.kind) {
     case SyntaxKind.Identifier: {
-      const name = identifierText(node)
-      if (name === undefined || !ctx.scope.has(name)) return undefined
-      const id = ctx.scope.get(name) as LocalId
+      const id = localOf(ctx, node)
+      if (id === undefined) return undefined
       return { place: { k: "local", local: id }, read: { k: "var", ref: id, type, span: location } }
     }
     case SyntaxKind.PropertyAccessExpression: {
@@ -374,7 +368,7 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
       if (pending.length > 0) {
         return refuseStmt(ctx, "TSL-E235", clause, "this case falls through into default — every non-empty case ends with break/return")
       }
-      const lowered = lowerStmtList(ctx, (clause as unknown as { statements: readonly Node[] }).statements)
+      const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, (clause as unknown as { statements: readonly Node[] }).statements))
       if (isDiagnostic(lowered)) return lowered
       defaults = lowered
       continue
@@ -392,7 +386,9 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
     }
     pending.push(literal)
     if (caseView.statements.length === 0) continue // empty-case grouping
-    const lowered = lowerStmtList(ctx, caseView.statements)
+    // Each TSIR case body is its own scope (JavaScript shares one across the
+    // case block; a binding read from another case is refused, TSL-E213).
+    const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, caseView.statements))
     if (isDiagnostic(lowered)) return lowered
     const terminal = lowered[lowered.length - 1]
     if (terminal === undefined || (terminal.k !== "break" && terminal.k !== "return")) {
@@ -434,13 +430,18 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   if (nameNode.kind !== SyntaxKind.Identifier) {
     return refuseStmt(ctx, "TSL-E230", node, "destructuring for…of bindings are outside the verified subset — bind the element, then pick fields")
   }
-  const binding = declareLocal(ctx, (nameNode as unknown as { text: string }).text)
+  // The iterable is evaluated outside the binding's scope; the binding
+  // scopes over the body only.
   const iterable = lowerExpr(ctx, view.expression)
   if ("code" in iterable) return iterable
   const state = labelState(ctx)
   state.loopDepth += 1
-  const body = lowerBody(ctx, view.statement)
+  const scoped = withLocalScope(ctx, () => {
+    const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
+    return { binding, body: lowerBody(ctx, view.statement) }
+  })
   state.loopDepth -= 1
+  const { binding, body } = scoped
   if (isDiagnostic(body)) return body
   return [ { k: "forOf", binding, iterable, body, label } ]
 }
@@ -451,44 +452,34 @@ function lowerForLoop(ctx: LowerContext, node: Node): LoweredStatements {
   const state = labelState(ctx)
   state.loopDepth += 1
   state.loopStack.push(label)
-  const saved = new Map(ctx.scope)
-  const init: TsirStmt[] = []
-  if (view.initializer !== undefined) {
-    const loweredInit = view.initializer.kind === SyntaxKind.VariableDeclarationList
-      ? lowerVariableStatement(ctx, syntheticVariableStatement(view.initializer))
-      : lowerExpressionStatement(ctx, syntheticExpressionStatement(view.initializer))
-    if (isDiagnostic(loweredInit)) {
-      restoreScope(ctx, saved)
-      state.loopDepth -= 1
-      return loweredInit
+  // The head's bindings scope over the condition, the update and the body.
+  const lowered = withLocalScope(ctx, (): LoweredStatements => {
+    const init: TsirStmt[] = []
+    if (view.initializer !== undefined) {
+      const loweredInit = view.initializer.kind === SyntaxKind.VariableDeclarationList
+        ? lowerVariableStatement(ctx, syntheticVariableStatement(view.initializer))
+        : lowerExpressionStatement(ctx, syntheticExpressionStatement(view.initializer))
+      if (isDiagnostic(loweredInit)) return loweredInit
+      for (const statement of loweredInit) init.push(statement)
     }
-    for (const statement of loweredInit) init.push(statement)
-  }
-  let cond: TsirExpr | null = null
-  if (view.condition !== undefined) {
-    const loweredCond = lowerExpr(ctx, view.condition)
-    if ("code" in loweredCond) {
-      restoreScope(ctx, saved)
-      state.loopDepth -= 1
-      return loweredCond
+    let cond: TsirExpr | null = null
+    if (view.condition !== undefined) {
+      const loweredCond = lowerExpr(ctx, view.condition)
+      if ("code" in loweredCond) return loweredCond
+      cond = loweredCond
     }
-    cond = loweredCond
-  }
-  const update: TsirStmt[] = []
-  if (view.incrementor !== undefined) {
-    const loweredUpdate = lowerExpressionStatement(ctx, syntheticExpressionStatement(view.incrementor))
-    if (isDiagnostic(loweredUpdate)) {
-      restoreScope(ctx, saved)
-      state.loopDepth -= 1
-      return loweredUpdate
+    const update: TsirStmt[] = []
+    if (view.incrementor !== undefined) {
+      const loweredUpdate = lowerExpressionStatement(ctx, syntheticExpressionStatement(view.incrementor))
+      if (isDiagnostic(loweredUpdate)) return loweredUpdate
+      for (const statement of loweredUpdate) update.push(statement)
     }
-    for (const statement of loweredUpdate) update.push(statement)
-  }
-  const body = lowerBody(ctx, view.statement)
-  restoreScope(ctx, saved)
+    const body = lowerBody(ctx, view.statement)
+    if (isDiagnostic(body)) return body
+    return [ { k: "loop", kind: "for", init, cond, update, body, label } ]
+  })
   state.loopDepth -= 1
-  if (isDiagnostic(body)) return body
-  return [ { k: "loop", kind: "for", init, cond, update, body, label } ]
+  return lowered
 }
 
 function lowerWhile(ctx: LowerContext, node: Node): LoweredStatements {
@@ -617,12 +608,15 @@ function lowerTry(ctx: LowerContext, node: Node): LoweredStatements {
   const clause: Node | undefined = view.catchClause
   if (clause !== undefined) {
     const clauseView = clause as unknown as { variableDeclaration?: { name: Node }; block: Node }
-    if (clauseView.variableDeclaration !== undefined) {
-      catchBinding = declareLocal(ctx, (clauseView.variableDeclaration.name as unknown as { text: string }).text)
-    }
-    const loweredHandler = lowerBlock(ctx, clauseView.block)
-    if (isDiagnostic(loweredHandler)) return loweredHandler
-    handler = loweredHandler
+    // The catch binding scopes over the handler only.
+    const scoped = withLocalScope(ctx, () => {
+      const declaration = clauseView.variableDeclaration
+      const bound = declaration === undefined ? null : bindLocal(ctx, declaration.name, (declaration.name as unknown as { text: string }).text)
+      return { bound, lowered: lowerBlock(ctx, clauseView.block) }
+    })
+    catchBinding = scoped.bound
+    if (isDiagnostic(scoped.lowered)) return scoped.lowered
+    handler = scoped.lowered
   }
   let finalizer: readonly TsirStmt[] | null = null
   if (view.finallyBlock !== undefined) {

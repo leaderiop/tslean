@@ -127,7 +127,6 @@
                     }
                   },
                   "captures": [
-                    "l:child",
                     "l:fieldStrategy"
                   ],
                   "k": "lambda",
@@ -244,8 +243,8 @@
         "borrowedLocals": [],
         "escapingLocals": [
           "l:policies",
-          "l:child",
-          "l:fieldStrategy"
+          "l:fieldStrategy",
+          "l:child"
         ],
         "ownedLocals": []
       },
@@ -353,7 +352,6 @@
                     }
                   },
                   "captures": [
-                    "l:child",
                     "l:fieldStrategy"
                   ],
                   "k": "lambda",
@@ -470,8 +468,8 @@
         "borrowedLocals": [],
         "escapingLocals": [
           "l:policies",
-          "l:child",
-          "l:fieldStrategy"
+          "l:fieldStrategy",
+          "l:child"
         ],
         "ownedLocals": []
       },
@@ -1839,9 +1837,7 @@
                             "k": "ref"
                           }
                         },
-                        "captures": [
-                          "l:child"
-                        ],
+                        "captures": [],
                         "k": "lambda",
                         "params": [
                           {
@@ -2295,9 +2291,7 @@
                             "k": "ref"
                           }
                         },
-                        "captures": [
-                          "l:child"
-                        ],
+                        "captures": [],
                         "k": "lambda",
                         "params": [
                           {

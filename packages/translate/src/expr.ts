@@ -224,6 +224,23 @@ function bindMonadic(base: string, doc: string, ctx: EmitContext): { readonly bi
  * digits fail `nonIntegral` instead of computing a wrong number). `frac` is a
  * nullary constructor, so it is a complete term; it is parenthesised like the
  * other constructors so it is a valid application argument. */
+/** The numeric library constants (`libConst`) and their JavaScript values:
+ * every entry of the front-end's `LIB_CONSTS` but `undefined` (checked by
+ * `libconst-rows.test.ts`). The global `NaN`/`Infinity` and their `Number.*`
+ * spellings are the same values (ECMA-262 §19.1.2, §19.1.3, §21.1.2). */
+export const LIB_CONST_VALUES: ReadonlyMap<string, number> = new Map<string, number>([
+  ["lib:es/NaN#value", Number.NaN],
+  ["lib:es/Infinity#value", Number.POSITIVE_INFINITY],
+  ["lib:es/Number#NaN", Number.NaN],
+  ["lib:es/Number#POSITIVE_INFINITY", Number.POSITIVE_INFINITY],
+  ["lib:es/Number#NEGATIVE_INFINITY", Number.NEGATIVE_INFINITY],
+  ["lib:es/Number#MAX_SAFE_INTEGER", Number.MAX_SAFE_INTEGER],
+  ["lib:es/Number#MIN_SAFE_INTEGER", Number.MIN_SAFE_INTEGER],
+  ["lib:es/Number#EPSILON", Number.EPSILON],
+  ["lib:es/Math#PI", Math.PI],
+  ["lib:es/Math#E", Math.E],
+])
+
 function numLit(value: number): LeanDoc {
   if (Number.isNaN(value)) return raw("TsLean.JsNum.nan")
   if (value === Infinity) return raw("TsLean.JsNum.posInf")
@@ -379,18 +396,13 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return pure(paren(app(ident("TsLean.JsString.ofUtf16"), lit(expr.value))))
     }
     case "libConst": {
-      switch (expr.model) {
-        case "lib:es/undefined#value":
-          return pure(undefinedDoc(expr.type))
-        case "lib:es/Number#POSITIVE_INFINITY":
-          return pure(ident("TsLean.JsNum.posInf"))
-        case "lib:es/Number#NEGATIVE_INFINITY":
-          return pure(ident("TsLean.JsNum.negInf"))
-        case "lib:es/Number#NaN":
-          return pure(ident("TsLean.JsNum.nan"))
-        default:
-          return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
-      }
+      if (expr.model === "lib:es/undefined#value") return pure(undefinedDoc(expr.type))
+      // A numeric constant is the JsNum of its value, exactly as the literal
+      // would be (EL-COMP-006 §1: NaN and the infinities are their own rows, a
+      // safe integer is `int`, a non-integer is the value-erased `frac`).
+      const value = LIB_CONST_VALUES.get(expr.model)
+      if (value === undefined) return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
+      return pure(numLit(value))
     }
     case "var": {
       const name = localName(String(expr.ref))
@@ -595,7 +607,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return emitIndex(expr, ctx, true)
     case "call": {
       const name = localName(String(expr.callee))
-      const sig = calleeIsLocal(String(expr.callee), ctx) ? ctx.fnSigs?.get(name) : undefined
+      // `fnSigs` holds the MODULE's functions by name: a local callee (`l:f`,
+      // a lambda bound in the body) is never one of them, even when a module
+      // function has the same spelling (T-P0-54).
+      const sig = String(expr.callee).startsWith("v:") && calleeIsLocal(String(expr.callee), ctx) ? ctx.fnSigs?.get(name) : undefined
       const { bindings, argDocs } = emitArgs(expr.args, ctx, sig?.params)
       const bound = bindMonadic(name, [qualifiedCallee(String(expr.callee), ctx), ...argDocs.map(arg)].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }

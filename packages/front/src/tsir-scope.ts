@@ -1,0 +1,189 @@
+import type { LocalId, SourceSpan, TsirExpr, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { exprParts, placeExprs } from "./tsir-walk.ts"
+
+/** TSIR well-scopedness (T-P0-54, EL-COMP-005 §5.1).
+ *
+ * Every local a function references is bound where it is referenced: by the
+ * function's parameters, by a `let` earlier in the same statement list or an
+ * enclosing one, by the `for…of` binding in its body, by a classic loop's
+ * `init` statements in its condition, update and body, by a catch binding in
+ * its handler, or by an enclosing lambda's parameters; a lambda's `captures`
+ * are bound where the lambda is created. Every declaration a body names
+ * (`var`/`call` with a `v:` id) is a function or constant of the program.
+ *
+ * These are the scopes the translator emits (a Lean `let` in a `do` block, a
+ * `fun` binder, a loop state), so a reference outside them is a Lean
+ * identifier bound to nothing, or worse, to whatever else that spelling means
+ * where it lands (`none` is `Option.none`). The front-end resolves names by
+ * the checker's symbols, so a violation is a front-end bug: `assertWellScoped`
+ * throws an internal error listing every violation, and extraction fails
+ * instead of reporting the declaration `extracted`. */
+export interface ScopeViolation {
+  readonly decl: string
+  readonly ref: string
+  readonly why: string
+  readonly span: SourceSpan | undefined
+}
+
+type Env = ReadonlySet<string>
+
+/** The reserved spec binding (EL-COMP-005 §2): bound in `ensures` expressions. */
+const RESULT_BINDING = "l:__result"
+
+export function scopeViolations(program: TsirProgram): readonly ScopeViolation[] {
+  const present = new Set<string>()
+  for (const module of program.modules) {
+    for (const fn of module.functions) present.add(fn.id)
+    for (const constant of module.constants) present.add(constant.id)
+  }
+  const out: ScopeViolation[] = []
+  for (const module of program.modules) {
+    for (const fn of module.functions) {
+      const check = new Checker(fn.id, present, out)
+      const params = new Set<string>(fn.params.map((p) => p.id))
+      check.stmts(fn.body, params)
+      if (fn.specs !== null) {
+        const specEnv = new Set<string>([...params, RESULT_BINDING])
+        for (const e of [...fn.specs.requires, ...fn.specs.ensures]) check.expr(e, specEnv)
+      }
+    }
+    for (const constant of module.constants) {
+      new Checker(constant.id, present, out).expr(constant.value, new Set())
+    }
+  }
+  return out
+}
+
+/** Throw a `ts-lean internal error` when the program is not well-scoped. */
+export function assertWellScoped(program: TsirProgram): void {
+  const violations = scopeViolations(program)
+  if (violations.length === 0) return
+  const lines = violations.slice(0, 20).map((v) => {
+    const at = v.span === undefined ? "" : ` at ${v.span.file}:${v.span.line}:${v.span.column}`
+    return `  ${v.decl}: ${v.ref} ${v.why}${at}`
+  })
+  const more = violations.length > 20 ? `\n  … and ${violations.length - 20} more` : ""
+  throw new Error(`ts-lean internal error: ill-scoped TSIR (EL-COMP-005 §5.1), ${violations.length} violation(s):\n${lines.join("\n")}${more}`)
+}
+
+class Checker {
+  readonly #decl: string
+  readonly #present: ReadonlySet<string>
+  readonly #out: ScopeViolation[]
+  constructor(decl: string, present: ReadonlySet<string>, out: ScopeViolation[]) {
+    this.#decl = decl
+    this.#present = present
+    this.#out = out
+  }
+
+  #violation(ref: string, why: string, span: SourceSpan | undefined): void {
+    this.#out.push({ decl: this.#decl, ref, why, span })
+  }
+
+  /** A statement list in `env`; returns the environment after it (its `let`s
+   * added), which only a loop's `init` list hands on. */
+  stmts(list: readonly TsirStmt[], env: Env): Env {
+    let current = env
+    for (const s of list) current = this.#stmt(s, current)
+    return current
+  }
+
+  #stmt(s: TsirStmt, env: Env): Env {
+    switch (s.k) {
+      case "let":
+        if (s.init !== null) this.expr(s.init, env)
+        return new Set([...env, s.id])
+      case "assign": {
+        let place = s.target
+        while (place.k !== "local") place = place.base
+        this.#local(place.local, env, undefined, "is assigned")
+        for (const e of placeExprs(s.target)) this.expr(e, env)
+        this.expr(s.value, env)
+        return env
+      }
+      case "expr":
+        this.expr(s.expr, env)
+        return env
+      case "if":
+        this.expr(s.cond, env)
+        this.stmts(s.then, env)
+        this.stmts(s.else, env)
+        return env
+      case "switch":
+        this.expr(s.scrutinee, env)
+        for (const c of s.cases) this.stmts(c.body, env)
+        if (s.default !== null) this.stmts(s.default, env)
+        return env
+      case "forOf":
+        this.expr(s.iterable, env)
+        this.stmts(s.body, new Set([...env, s.binding]))
+        return env
+      case "loop": {
+        const head = this.stmts(s.init, env)
+        if (s.cond !== null) this.expr(s.cond, head)
+        this.stmts(s.update, head)
+        this.stmts(s.body, head)
+        return env
+      }
+      case "break":
+      case "continue":
+        return env
+      case "return":
+        if (s.value !== null) this.expr(s.value, env)
+        return env
+      case "throw":
+        this.expr(s.value, env)
+        return env
+      case "try":
+        this.stmts(s.body, env)
+        if (s.handler !== null) this.stmts(s.handler, s.catchBinding === null ? env : new Set([...env, s.catchBinding]))
+        if (s.finalizer !== null) this.stmts(s.finalizer, env)
+        return env
+      case "genBlock":
+        this.stmts(s.body, env)
+        return env
+      default:
+        return assertNever(s)
+    }
+  }
+
+  expr(e: TsirExpr, env: Env): void {
+    switch (e.k) {
+      case "var":
+        this.#reference(String(e.ref), env, e.span)
+        return
+      case "call":
+        this.#reference(String(e.callee), env, e.span)
+        break
+      case "lambda": {
+        for (const capture of e.captures) this.#local(capture, env, e.span, "is captured")
+        const inner = new Set<string>([...env, ...e.params.map((p) => p.id)])
+        if (Array.isArray(e.body)) this.stmts(e.body as readonly TsirStmt[], inner)
+        else this.expr(e.body as TsirExpr, inner)
+        return
+      }
+      default:
+        break
+    }
+    for (const part of exprParts(e)) {
+      if (Array.isArray(part)) this.stmts(part as readonly TsirStmt[], env)
+      else this.expr(part as TsirExpr, env)
+    }
+  }
+
+  #reference(ref: string, env: Env, span: SourceSpan | undefined): void {
+    if (ref.startsWith("l:")) this.#local(ref as LocalId, env, span, "is referenced")
+    else if (ref.startsWith("v:")) {
+      if (!this.#present.has(ref)) this.#violation(ref, "is not a function or constant of the program", span)
+    } else this.#violation(ref, "is neither a local (`l:`) nor a declaration (`v:`)", span)
+  }
+
+  #local(id: string, env: Env, span: SourceSpan | undefined, what: string): void {
+    if (!env.has(id)) this.#violation(id, `${what} where no enclosing scope binds it`, span)
+  }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`ts-lean internal error: TSIR scope check reached an unhandled statement ${JSON.stringify(value)}`)
+}
+

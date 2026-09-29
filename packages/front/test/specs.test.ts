@@ -5,7 +5,7 @@ import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectSpecAnnotations, materializeSpecFile, lowerSpecExpression } from "../src/specs.ts"
 import { collectTypeDecls } from "../src/types.ts"
-import type { LowerContext } from "../src/lower/context.ts"
+import { bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -73,10 +73,7 @@ async function specsFixture<A>(
           sf: syntheticSource,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          scope: new Map<string, `l:${string}`>([
-            ["__result", "l:__result"],
-            ["n", "l:n"],
-          ]),
+          locals: new Map(),
           declIds: new Set(),
           diagnostics: [],
           assumptions: [],
@@ -89,10 +86,12 @@ async function specsFixture<A>(
           const wrapperName = synthetic.functions.find((fn) => fn.includes(`_${kind}_`))
           if (wrapperName === undefined) throw new Error(`wrapper for ${kind} not found`)
           let expression: Node | undefined
+          let wrapper: Node | undefined
           syntheticSource.forEachChild(function visit(node: Node) {
             if (expression !== undefined) return
             const fnName = (node as unknown as { name?: { text?: string } }).name?.text
             if (fnName === wrapperName) {
+              wrapper = node
               const body = (node as unknown as {
                 body?: { statements?: readonly { expression?: Node }[] }
               }).body
@@ -104,7 +103,15 @@ async function specsFixture<A>(
             if (expression === undefined) node.forEachChild(visit)
           })
           if (expression === undefined) throw new Error(`spec expression for ${kind} not found`)
-          return lowerSpecExpression(ctx, expression)
+          // The wrapper's parameters (`__result`, then the function's) are the
+          // spec's bindings, by the checker's symbol like any local.
+          const found = expression
+          return withLocalScope(ctx, () => {
+            for (const parameter of (wrapper as unknown as { parameters: readonly { name: Node }[] }).parameters) {
+              bindLocal(ctx, parameter.name, (parameter.name as unknown as { text: string }).text)
+            }
+            return lowerSpecExpression(ctx, found)
+          })
         }
         return use({ lowerSynthetic })
       },

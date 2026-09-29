@@ -5,7 +5,7 @@ import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { walkStmts } from "../tsir-walk.ts"
 import { effectChannels, enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
-import { refuseExpr, type LowerContext } from "./context.ts"
+import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
 import type { Lowered } from "./expr.ts"
 
@@ -56,17 +56,14 @@ export function lowerGeneratorFunction(
   // The owned body: yield* lowers to yieldStar (genDepth), and each yielded
   // effect's channels are checked against this block's (enterGenBlock).
   // Locals declared in the body do not leak into the enclosing scope.
-  const outerScope = new Map(ctx.scope)
   ctx.genDepth.value += 1
   if (typed) enterGenBlock(ctx, type as TsirType)
   let lowered: LoweredStatements
   try {
-    lowered = lowerFunctionBody(ctx, body)
+    lowered = withLocalScope(ctx, () => lowerFunctionBody(ctx, body))
   } finally {
     if (typed) leaveGenBlock(ctx)
     ctx.genDepth.value -= 1
-    ctx.scope.clear()
-    for (const [key, value] of outerScope) ctx.scope.set(key, value)
   }
   if (isDiagnosticStatements(lowered)) return lowered
   if ("code" in type) return type
@@ -95,8 +92,7 @@ export function lowerGeneratorFunction(
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop
  * bindings, catch bindings and nested lambda parameters), in walk order. Read
- * off the TSIR through the total walker (`tsir-walk.ts`) rather than the scope
- * map, whose names outlive the function that declared them. */
+ * off the TSIR through the total walker (`tsir-walk.ts`). */
 function tsirCaptures(body: readonly TsirStmt[]): LocalId[] {
   const referenced: LocalId[] = []
   const bound = new Set<LocalId>()

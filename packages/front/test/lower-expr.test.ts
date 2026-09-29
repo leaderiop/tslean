@@ -4,7 +4,7 @@ import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
-import type { LowerContext } from "../src/lower/context.ts"
+import { bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -50,7 +50,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         sf: sourceFile,
         sourceFiles,
         repoRoot: repositoryRoot(),
-        scope: new Map(),
+        locals: new Map(),
         declIds,
         diagnostics: [],
         assumptions: [],
@@ -111,11 +111,12 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
             parameters: readonly { name: Node }[]
             body: Node
           }
-          for (const parameter of view.parameters) {
-            const parameterName = (parameter.name as unknown as { text: string }).text
-            ctx.scope.set(parameterName, `l:${parameterName}` as never)
-          }
-          return lowerExpr(ctx, view.body)
+          return withLocalScope(ctx, () => {
+            for (const parameter of view.parameters) {
+              bindLocal(ctx, parameter.name, (parameter.name as unknown as { text: string }).text)
+            }
+            return lowerExpr(ctx, view.body)
+          })
         }
         return lowerExpr(ctx, hit)
       }
