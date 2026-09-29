@@ -3,7 +3,7 @@ id: T-P2-11i
 title: "Proof port: MatcherEval, MatcherRefs, FieldPathShape"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-C
 claimed_at: 2026-09-29T15:42Z
 size: M
@@ -70,3 +70,11 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-proof-C · claimed → review
+- Did: `proof/TsLeanProofs/{MatcherEval,MatcherRefs,FieldPathShape}.lean` over the emitted corpus: 20 of 20 legacy theorems restated and proved (0 blocked, 0 obsolete); 60 new theorems (totality/outcome, closed forms, witnesses). Legacy `compareShapes_refl` and `compareShapes_symm` are false for the TS program on a NaN `reach` (and refl on `frac`): restated with premises, falsity witnessed by `compareShapes_nan_reach_refl`, `compareShapes_frac_reach_refl`, `compareShapes_nan_symm_fails`; `compareFieldPaths_symm` holds unconditionally on spec strings. Legacy prose "gte/every deny on []" is wrong (they grant); recorded. `reachLt_asymm` restated over `JsNum.lt` (helper not emitted).
+- Externals: MatcherEval/MatcherRefs none. FieldPathShape reaches `ext_es_ReadonlyArray_prototype_every_6b4deab0` (callback with index) and `..._slice_06b01382` only via the named premises `ExtEvery`/`ExtSlice`, proved satisfiable (`extEvery_satisfiable`, `extSlice_satisfiable`).
+- Refused: `Matcher`/`ValueRef`/matcher constructors belong to MatcherUnion (E101/E103), not claimed.
+- Acceptance: `lake build TsLeanProofs` ok (63 jobs, 0 warnings in the 3 files); `node scripts/check-lean-axioms.mjs TsLeanProofs` 489 declarations clean; `pnpm check` exit 0 (4m28s, load 12-15); `node scripts/check-plan.mjs` ok.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11i.md`.
+- Open: none blocked. Suggestion (not filed): lowering `ReadonlyArray#every` with an index callback and `#slice` to the facade would remove `ExtEvery`/`ExtSlice`.
