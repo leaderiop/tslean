@@ -3,7 +3,7 @@ id: T-P0-34
 title: "R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: omp-front-34
 claimed_at: 2026-09-29T12:48Z
 size: M
@@ -56,9 +56,9 @@ extracts (also with the expression-bodied `(x) => x + k`, so it predates T-P0-30
 
 ## Acceptance criteria
 
-- [ ] the probe is refused TSL-E302 (front-end test, fails on `main` at `T-P0-30`)
-- [ ] the corpus census before/after is recorded (expected: no change; any status change listed with the reason)
-- [ ] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, spec gates (`check-registries`, `check-links`, `check-ccr`), `pnpm check` exit 0
+- [x] the probe is refused TSL-E302 (front-end test, fails on `main` at `T-P0-30`)
+- [x] the corpus census before/after is recorded (expected: no change; any status change listed with the reason)
+- [x] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, spec gates (`check-registries`, `check-links`, `check-ccr`), `pnpm check` exit 0
 
 ## Pitfalls
 
@@ -76,3 +76,15 @@ extracts (also with the expression-bodied `(x) => x + k`, so it predates T-P0-30
 
 ### 2026-09-29 · omp-reviewer · created (finding of the T-P0-30 review)
 - Evidence: Lean `#eval` and the probe above; the write half is in `lowerLambda` (`scanCaptureMutations`, `foreignWrite`).
+
+### 2026-09-29 · omp-front-34 · claimed → review
+- Did (branch `tsl/T-P0-34-capture-read-after-write`, base `main` 9b2b453, code commit 0b89700): `lateCapturedWrite` (`packages/front/src/ownership/captures.ts`) called from `lowerLambda`. Rule (spec 007 §9, decided from the spec text "capture set contains only values non-mutated for the closure's lifetime; refused if invoked while the function can still observe the local"): a captured `let`/parameter binding, resolved by CHECKER SYMBOL (shadowing-safe), is refused TSL-E302 when the declaring function assigns it (`=`, compound/logical, `++/--`, destructuring, `for in/of` head; nested functions included) (a) inside the lambda, (b) textually after the lambda, or (c) inside a loop that also contains the lambda while the binding is declared outside that loop. Accepted: assignment(s) before creation outside such loops, const/param never reassigned, per-iteration bindings (body-local, `for (let …)` head), and a callback consumed in place (argument of an `Array`/`ReadonlyArray` method call, or an immediately invoked lambda), for which only (a) applies. A closure passed to any other function (user or external) is NOT in place (it may be retained). Function declarations inside bodies are already TSL-E232, module-level `let` TSL-E231 (test documents both). Expression and block lambdas, nested lambdas, loops covered.
+- Acceptance / evidence:
+  - probe refused: `packages/front/test/capture-read.test.ts` (6 tests); failing first: with `packages/front/src` stashed 4 of 6 fail (the probe, every late form, destructuring/for-of, message).
+  - real-Lean `#guard`s for the accepted shapes: `packages/translate/test/capture-read.test.ts` (const, param, assigned-before, reassigned-before, in-place map/filter/reduce with later reassignment, nested lambda param; values checked against Node; control guard fails). Loop shapes are front-end tests only: that harness emits functions without their loop helpers.
+  - census: `node scripts/gen-tsir-goldens.mjs && node scripts/gen-corpus-lean.mjs` → git status clean for fixtures/golden and lean/TsLeanCorpus (48 goldens / 97 corpus files byte-identical to main): NO declaration changes status, no over-refusal; `--check` twice each → byte-identical. No generated name changed, proofs untouched.
+  - per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `lake build TsLeanCorpus` ok; `check-lean-axioms TsLeanCorpus` → 50 files, 1788 declarations, clean.
+  - spec: `check-registries`, `check-links`, `check-ccr`, `check-plan` ok (CCR-EL-147: spec README 1.149, EL-COMP-007 1.2 §9, EL-COMP-008 1.12).
+  - `pnpm check` → exit 0 (`scratchpad/check-omp-front-34-1.log`; 113 files, 852 tests; load 17-27, no timeout failure).
+- Deviations: none. Conservative choices recorded in spec 007 §9 (textual order stands in for execution order, so an assignment in the `else` arm after a closure created in the `then` arm is refused; a stored closure never called after the assignment is refused). Corpus cost of that conservatism: zero.
+- Residuals: (1) `scanCaptureMutations` (write half) only knows `= += -= *= /= %= ++ --`; logical/`**=`/bitwise assignment inside a lambda are caught only by my new "inside" case (same TSL-E302), fine. (2) `check-plan` warns of touch overlap with T-P0-33 on goldens/corpus (generated, regenerate on rebase; both are unchanged by this task). (3) A function-level `x = …` on a parameter still emits invalid Lean (T-P0-36).
