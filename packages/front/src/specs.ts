@@ -352,16 +352,14 @@ function relocate(value: unknown, synthetic: string, wrapper: Wrapper): unknown 
   return out
 }
 
-function findWrapperExpression(sf: SourceFile, name: string): Node | undefined {
-  let found: Node | undefined
-  sf.forEachChild(function visit(node: Node) {
-    if (found !== undefined) return
-    if ((node as unknown as { name?: { text?: string } }).name?.text === name) {
-      const statements = (node as unknown as { body?: { statements?: readonly Node[] } }).body?.statements ?? []
-      found = (statements[0] as unknown as { expression?: Node } | undefined)?.expression
-    }
-    if (found === undefined) node.forEachChild(visit)
-  })
+/** The returned expression of the wrapper at `index`: wrappers are the
+ * synthetic file's top-level statements, in order (located by position, not
+ * by name — front hygiene: no identifier-text comparison). */
+function findWrapperExpression(sf: SourceFile, index: number, start: number): Node | undefined {
+  const statement = (sf as unknown as { statements?: readonly Node[] }).statements?.[index]
+  if (statement === undefined || statement.getStart(sf) !== start) return undefined
+  const statements = (statement as unknown as { body?: { statements?: readonly Node[] } }).body?.statements ?? []
+  let found = (statements[0] as unknown as { expression?: Node } | undefined)?.expression
   // Unwrap the parentheses the wrapper puts around the user's text.
   while (found !== undefined && found.kind === SyntaxKind.ParenthesizedExpression) {
     found = (found as unknown as { expression: Node }).expression
@@ -498,7 +496,7 @@ export function attachSpecAnnotations(
         collectTypeDecls(types, [sf])
         for (const w of wrappers) {
           if (broken.has(w)) continue
-          const node = findWrapperExpression(sf, w.name)
+          const node = findWrapperExpression(sf, wrappers.indexOf(w), w.start)
           if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
           const assumptions: Assumption[] = []
           const ctx = makeLowerContext({
