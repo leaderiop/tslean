@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-PS-06, T-PS-08, T-PS-09, T-P4-07, T-P2-EXIT]
+depends_on: [T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT]
 human_gate: null
 touches:
   - ".plan/reports/PS-exit.md"
@@ -23,7 +23,7 @@ evidence: []
 # T-PS-EXIT — PS exit: SMT gates, ADR-EL-015 Accepted
 
 > **Status:** `todo` · **Size:** S · **Lane:** smt · **Priority:** normal
-> **Depends on:** [T-PS-06](T-PS-06-lean-smt-eval.md), [T-PS-08](T-PS-08-analyze-cli.md), [T-PS-09](T-PS-09-ps09-normative.md), [T-P4-07](../../P4-drt/tasks/T-P4-07-drt-mutation.md), [T-P2-EXIT](../../P2-translator/tasks/T-P2-EXIT-p2-exit.md)
+> **Depends on:** [T-PS-06](T-PS-06-lean-smt-eval.md), [T-PS-08](T-PS-08-analyze-cli.md), [T-PS-09](T-PS-09-ps09-normative.md), [T-PS-10](T-PS-10-early-return-encoding.md), [T-PS-11](T-PS-11-replay-unbound-and-nan-inputs.md), [T-PS-12](T-PS-12-wire-spec-annotations.md), [T-P4-07](../../P4-drt/tasks/T-P4-07-drt-mutation.md), [T-P2-EXIT](../../P2-translator/tasks/T-P2-EXIT-p2-exit.md)
 > **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
 
 ## Goal

@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
+| `todo` | 66 |
 | `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 133 |
 | `dropped` | 0 |
-| **total** | **200** |
+| **total** | **203** |
 
-Sizes: S = 59, M = 103, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 60, M = 105, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -216,10 +216,13 @@ Sizes: S = 59, M = 103, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `done` | omp-lean-p1-04 |
 | [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `done` | omp-lean-p1-06 |
 | [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `done` | omp-lean-p1-06 |
-| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-P2-10, T-P4-05 |  | `todo` | — |
+| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-PS-10, T-PS-12, T-P2-10, T-P4-05 |  | `todo` | — |
 | [T-PS-08](phases/PS-smt/tasks/T-PS-08-analyze-cli.md) | `ts-lean analyze` CLI, bench and analyze report | smt | M |  | T-PS-04, T-PS-05 |  | `done` | omp-lean-p1-04 |
 | [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
-| [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-P4-07, T-P2-EXIT |  | `todo` | — |
+| [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `todo` | — |
+| [T-PS-11](phases/PS-smt/tasks/T-PS-11-replay-unbound-and-nan-inputs.md) | Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded | smt | S |  | T-PS-04 |  | `todo` | — |
+| [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `todo` | — |
+| [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
 

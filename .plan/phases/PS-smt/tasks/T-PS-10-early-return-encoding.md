@@ -1,0 +1,101 @@
+---
+id: T-PS-10
+title: "SMT encoder: early returns guard the rest of the body (a false BOUNDED today)"
+phase: PS
+lane: smt
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-PS-03]
+human_gate: null
+touches:
+  - "packages/smt/src/encode.ts"
+  - "packages/smt/test/**"
+kpis: [TSL-C6, TSL-S8]
+adrs: [ADR-EL-015]
+evidence: []
+---
+
+# T-PS-10 — SMT encoder: early returns guard the rest of the body (a false BOUNDED today)
+
+> **Status:** `todo` · **Size:** M · **Lane:** smt · **Priority:** critical-path
+> **Depends on:** [T-PS-03](T-PS-03-smt-planner.md)
+> **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md), [T-PS-EXIT](T-PS-EXIT-ps-exit.md)
+
+## Goal
+
+A `return` inside a branch ends that path: statements after it are encoded only under the negation of the path that returned. A function whose early-return branch violates its `ensures` is REFUTED, not BOUNDED.
+
+## Why
+
+This is a soundness defect in the analyzer's "no counterexample" answer, the one direction TSL-S8 does not police (TSL-S8 only rejects *unconfirmed counterexamples*). Measured 2026-09-29 while building the TSLean intro page:
+
+```ts
+export function earlyReturn(a: number, b: number): number {
+  if (a === 6546435456) return -1
+  return 1
+}
+// ensures __result > 0
+```
+
+`solveQueries` returns **BOUNDED** for the `spec` query. The planned script contains:
+
+```smt
+(assert (=> (numEq l_a (jsInt 6546435456)) (= result (ite (is-jsInt (jsInt 1)) (jsInt (- (payload (jsInt 1)))) jsNaN))))
+(assert (= result (jsInt 1)))
+(assert (not (numGt result (jsInt 0))))
+```
+
+The fall-through `return 1` is asserted **unconditionally**, so any model with `a = 6546435456` must satisfy both `result = -1` and `result = 1`, which is unsat. The early-return path is silently removed from the search space, and the report says the function is safe. The same function written with `if … { return -1 } else { return 1 }` or as a ternary is found (`a = 6546435456`), which confirms the fault is the missing path guard, not the solver.
+
+Root cause: `lowerStatement` `case "return"` (`packages/smt/src/encode.ts`, the `this.assertions.push(\`(assert (= result …))\`)` line) has no notion of "this path has already returned"; `case "if"` forks the then/else branches but the statements **after** the `if` are lowered into the parent with no guard.
+
+## Read first
+
+- `packages/smt/src/encode.ts`: `lowerStatement` (`return`, `if`), `fork`, `absorbImplications`, `mergeStates`, `lowerLoop`, `lowerForOf`
+- `packages/smt/src/plan.ts` header comment (the `spec` and `no-fail` query shapes)
+- spec 010 §5–§6 (bounded analysis), ADR-EL-015
+
+## Deliverables
+
+- `packages/smt/src/encode.ts`: a path-condition / has-returned guard. Every `return` asserts `(=> <live-path> (= result v))`; after a statement that may return, the live path becomes `(and <live-path> (not <returned-here>))`, and every later assertion, state merge and `return` is guarded by it. Loops and `for…of` bodies that contain a `return` get the same treatment per unrolled iteration.
+- Tests under `packages/smt/test/` that pin each shape below.
+
+## Instructions
+
+1. Add a path-condition term to the encoder state (start `true`). Thread it through `fork` so branch forks start from `(and parent cond)` / `(and parent (not cond))`.
+2. `return`: assert `(=> live (= result v))`, then record the branch as returned so the enclosing block's live path excludes it.
+3. After `if`: the parent's live path becomes `live ∧ ¬(then-returned-path) ∧ ¬(else-returned-path)`.
+4. Every `assertions.push` that encodes a statement's effect must be guarded by the current live path (assignments, `let`, nested returns). `mergeStates` must merge only the branches that did not return.
+5. Loops: a `return` in iteration *i* ends the path for iterations *i+1…depth*; keep the `bound-exceeded` rule unchanged.
+6. Unguarded statements after a guaranteed return (dead code) must not constrain `result`.
+
+## Acceptance criteria
+
+- [ ] `earlyReturn` above with `ensures __result > 0` → `spec` query is a counterexample with `a = 6546435456`, and `replayCounterexample` returns `REFUTED` (real result `-1`) — new test in `packages/smt/test/`
+- [ ] the same function with `ensures __result === 1 || __result === -1` → BOUNDED (the fix does not over-approximate)
+- [ ] nested early return (`if (a) { if (b) return 0 } return 1`, ensures `__result > 0`) → REFUTED with `a` and `b` truthy
+- [ ] early return inside a `for` loop body at iteration 2 of 3 → found within `--depth 3`
+- [ ] dead code after an unconditional `return` does not make a sat query unsat
+- [ ] `pnpm ts-lean analyze --bench` still confirms at least the two seeded bugs it confirms today (`wrong-arithmetic-op`, `off-by-one-bound`)
+- [ ] `pnpm check` exits 0
+
+## Pitfalls
+
+- Guarding only `return` is not enough: an assignment after the `if` also must not constrain the state on a path that already returned.
+- The `no-fail` query shares the encoding; re-check that its safe-integer disjunction is guarded the same way.
+- Do not "fix" this by asserting `bound-exceeded` whenever a branch returns. That turns a soundness bug into a coverage regression.
+
+## Out of scope
+
+- Replay failures on unused parameters or NaN inputs (T-PS-11).
+- Attaching `//@` annotations during extraction (T-PS-12).
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · Claude (owner session) · created
+- Found while recording a real `ts-lean analyze` run for the TSLean intro page (`docs/tslean-intro.html`). Repro scripts called `extractProgram`, attached the ensures by hand (see T-PS-12), then `planQueries` / `solveQueries` / `replayCounterexample` directly. Four shapes tested: early return → BOUNDED (wrong); if/else and ternary → counterexample found (replay then fails on the unused `b`, see T-PS-11).
