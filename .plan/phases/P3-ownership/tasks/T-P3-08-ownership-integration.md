@@ -67,3 +67,6 @@ Review B12: the passes existed only in unit tests. The CLI would still accept ob
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-reviewer · scope note (T-P0-30 landed part of this task)
+- Already wired in `packages/front/src/lower/expr.ts` by T-P0-30 (CCR-EL-146): **R-Identity for `===`/`!==`** through `checkIdentityEquality` (TSL-E303; the reviewer also closed an under-refusal: an `option` operand is no longer a nullness side, only a literal `undefined`/`null` operand is) and the **write half of R-Capture for block-bodied lambdas** (TSL-E302 for an assignment to a captured local or a write through a captured object, TSL-E230 for the lambda's own parameter). Still yours: the `Map`/`Set` key and `includes`/`indexOf` halves of R-Identity (TSL-E304), the ownership facts in TSIR, the backward functions. The READ half of R-Capture (a closure over a local the enclosing function reassigns later) is [T-P0-34](../../P0-front-end/tasks/T-P0-34-capture-read-after-write.md), and strict equality on option operands is [T-P0-35](../../P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md); do not re-implement either here.

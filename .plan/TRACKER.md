@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
-| `claimed` | 1 |
+| `todo` | 65 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
-| `needs-human` | 0 |
+| `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 116 |
+| `done` | 117 |
 | `dropped` | 0 |
-| **total** | **178** |
+| **total** | **183** |
 
-Sizes: S = 53, M = 89, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 55, M = 92, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -81,8 +81,13 @@ Sizes: S = 53, M = 89, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `todo` | — |
 | [T-P0-28](phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md) | A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface) | front | S |  | — |  | `done` | omp-front-28 |
 | [T-P0-29](phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md) | Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted | front | L |  | T-P0-28 |  | `done` | omp-front-29 |
-| [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `claimed` | omp-front-30 |
+| [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `done` | omp-front-30 |
 | [T-P0-31](phases/P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) | Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing | front | M |  | T-P0-29 |  | `todo` | — |
+| [T-P0-32](phases/P0-front-end/tasks/T-P0-32-permission-provenance-visit.md) | permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused) | front | S |  | T-P0-30 | H-11 | `needs-human` | — |
+| [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `todo` | — |
+| [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `todo` | — |
+| [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `todo` | — |
+| [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -152,7 +157,7 @@ Sizes: S = 53, M = 89, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `todo` | — |
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 

@@ -1,0 +1,64 @@
+---
+id: T-P0-36
+title: "Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try"
+phase: P0
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P0-30]
+human_gate: null
+touches:
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/**"
+  - "packages/front/test/**"
+  - "packages/translate/test/**"
+  - "spec/components/016-construct-coverage.md"
+kpis: [TSL-S2]
+adrs: [ADR-EL-012]
+evidence: []
+ccr: null
+---
+
+# T-P0-36 — Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try
+
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Depends on:** T-P0-30
+
+## Goal
+
+Turn four constructs that today extract and then fail to elaborate in Lean into either correct code or a located refusal, so the front-end never hands the translator a program whose Lean does not compile.
+
+## Why (probed 2026-09-29 by the T-P0-30 reviewer; all LOUD, none silent)
+
+1. **Assignment to a parameter of a function** (`(x: number) => { x = x + 1; return x }`) is emitted as `x := add_1` on an immutable binder: `error: Variable x cannot be mutated`. Lambda parameters are refused (TSL-E230/E302); the function level is not. Fix: a mutable shadow local (`let mut x := x`) or TSL-E230.
+2. **`throw "neg"` in a function whose thrown type is `TslValue`** emits `throwJs (JsString.ofUtf16 "neg")`: `Application type mismatch ... expected TslValue`. Needs the `TslValue` string wrap. No corpus function throws a literal.
+3. **A zero-parameter callback in the opaque-external form** (`xs.map(() => 1)` outside a recursive function) emits `fun () => ...`, which does not match the external's `JsNum -> ...` callback type. The facade path was fixed in T-P0-30; the external path still emits it.
+4. **A `return` inside a `try` body** emits `TsLean.tryCatch (do ... return ...) (fun e => ...)` followed by `failModel`, and the `return` values are checked against `Unit`: `Type mismatch JsNum.int 1 has type JsNum but is expected to have type Unit`. try/catch whose body returns has no working emission.
+
+## Deliverables
+
+- one fix or refusal per item with a negative/positive test using the real-Lean probe (`packages/translate/test/support/lean-probe.ts`); item 4 may be a TSL-E2xx refusal until the emission exists, with a note in spec 016.
+
+## Acceptance criteria
+
+- [ ] each of the four probes either elaborates in Lean and `#guard`-evaluates to the ECMAScript value, or is refused with a registered TSL code (front-end test)
+- [ ] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
+
+## Pitfalls
+
+- Check that no merged corpus declaration changes status (census before/after); if one does, it was already wrong and must be listed.
+
+## Out of scope
+
+- The thrown-type analysis walk (T-P0-33).
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · omp-reviewer · created (findings of the T-P0-30 review)
+- Items 1 and 2 were reported by the T-P0-30 implementer; 3 and 4 were found by the reviewer's probes.
