@@ -3,9 +3,9 @@ id: T-P0-39
 title: "Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-39
+claimed_at: 2026-09-29T14:52:00Z
 size: S
 priority: critical-path
 depends_on: [T-P0-38]
