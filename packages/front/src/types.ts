@@ -333,9 +333,9 @@ const isGenericDeclaration = (declaration: Node): boolean =>
 /** Declarations whose recursion is not strictly positive in v0: a reference
  * that closes a cycle (it targets a member of its own component) through a
  * Map/Set value or a function type. The reason names the offending edge. */
-function nonPositiveDeclarations(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, string> {
+function nonPositiveDeclarations(decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, string> {
   const groups = declarationGroups(decls)
-  const found = new Map<TypeId, string>()
+  const found = new Map<string, string>()
   for (const id of [...decls.keys()].sort()) {
     const group = groups.get(id)!
     for (const edge of declEdges(decls.get(id)!)) {
@@ -1247,7 +1247,8 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
     if (decl.k !== "union") continue
     const tagged = fields.find((f) => f.name === decl.tagField)
     if (tagged === undefined || tagged.type.k !== "lit" || typeof tagged.type.value !== "string") continue
-    const variant = decl.variants.find((v) => v.tag === tagged.type.value)
+    const wantedTag = tagged.type.value
+    const variant = decl.variants.find((v) => v.tag === wantedTag)
     const record = variant === undefined ? undefined : ctx.decls.get(variant.record)
     if (record === undefined || record.k !== "record") continue
     const rest = fields.filter((f) => f.name !== decl.tagField)
@@ -1469,10 +1470,11 @@ export function collectTypeDecls(
   // a cycle through a Map/Set value or a function type refuses the
   // declaration that holds it, with TSL-E109 at its source statement (a
   // synthesized member of a union group reports at the union's alias).
-  const anchorOf = new Map<TypeId, Gathered>()
+  const anchorOf = new Map<string, Gathered>()
   for (const entry of gathered) anchorOf.set(entry.id, entry)
   const groups = declarationGroups(ctx.decls)
-  for (const [id, reason] of nonPositiveDeclarations(ctx.decls)) {
+  for (const [rawId, reason] of nonPositiveDeclarations(ctx.decls)) {
+    const id = rawId as TypeId
     if (refused.has(id)) continue
     const decl = ctx.decls.get(id)!
     const group = groups.get(id) ?? [id]

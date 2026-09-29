@@ -41,8 +41,8 @@ describe("declaration groups", () => {
     const blocked = (type: TsirType) => declEdges(record("A", ["x", type])).map((e) => e.blocked)
     expect(blocked({ k: "map", key: { k: "str" }, value: ref("A") })).toEqual([true])
     expect(blocked({ k: "set", elem: ref("A") })).toEqual([true])
-    expect(blocked({ k: "fn", params: [ref("A")], result: NUM })).toEqual([true])
-    expect(blocked({ k: "fn", params: [], result: ref("A") })).toEqual([true])
+    expect(blocked({ k: "fn", params: [ref("A")], result: NUM, throws: null })).toEqual([true])
+    expect(blocked({ k: "fn", params: [], result: ref("A"), throws: null })).toEqual([true])
     expect(blocked({ k: "array", elem: ref("A"), readonly: false })).toEqual([false])
   })
 

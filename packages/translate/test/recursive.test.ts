@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitTypeDecls } from "../src/emit.ts"
-import { emitExpr } from "../src/expr.ts"
+import { emitExpr, LIB_CALL_MODELS } from "../src/expr.ts"
 import { emitFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { print } from "../src/print.ts"
@@ -189,7 +189,7 @@ describe("bodies that cannot fall off their end (T-P0-29)", () => {
 })
 
 describe("array methods with a callback use the monadic facade (T-P0-29)", () => {
-  const lambda = e({ k: "lambda", params: [{ id: "l:r", name: "r", type: NODE }], body: [{ k: "return", value: e({ k: "field", name: "name", optionalChain: false, obj: e({ k: "var", ref: "l:r" }, NODE) }, STR) }], captures: [] }, { k: "fn", params: [NODE], result: STR } as TsirType)
+  const lambda = e({ k: "lambda", params: [{ id: "l:r", name: "r", type: NODE }], body: [{ k: "return", value: e({ k: "field", name: "name", optionalChain: false, obj: e({ k: "var", ref: "l:r" }, NODE) }, STR) }], captures: [] }, { k: "fn", params: [NODE], result: STR, throws: null } as unknown as TsirType)
   const self = e({ k: "var", ref: "l:t" }, NODE)
   const kids = e({ k: "field", name: "kids", optionalChain: false, obj: self }, { k: "array", elem: NODE, readonly: true })
   const listOfStr = { k: "array", elem: STR, readonly: false } as TsirType
@@ -209,6 +209,24 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
     const nested = { k: "array", elem: listOfStr, readonly: true } as TsirType
     const flat = e({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.flat", receiver: e({ k: "var", ref: "l:xs" }, nested), args: [] }, listOfStr)
     expect(print(emitExpr(flat, { fresh: (b: string) => b }).doc)).toBe("(TsLean.Array.flat xs)")
+  })
+})
+
+describe("every library call of the corpus has a facade row (T-P0-29)", () => {
+  it("no libCall model of a golden is emitted as a name the facade does not define", () => {
+    const dir = join(REPO, "fixtures/golden/tsir")
+    const models = new Set<string>()
+    const walk = (value: unknown): void => {
+      if (value === null || typeof value !== "object") return
+      if (Array.isArray(value)) return value.forEach(walk)
+      const node = value as Record<string, unknown>
+      if (node["k"] === "libCall" && typeof node["model"] === "string") models.add(node["model"])
+      for (const key of Object.keys(node)) walk(node[key])
+    }
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsir.json"))) walk(JSON.parse(readFileSync(join(dir, file), "utf8")))
+    expect(models.size).toBeGreaterThan(3)
+    const known = new Set([...LIB_CALL_MODELS, "lib:es/Map#constructor", "lib:es/Set#constructor"])
+    expect([...models].filter((m) => !known.has(m)).sort()).toEqual([])
   })
 })
 

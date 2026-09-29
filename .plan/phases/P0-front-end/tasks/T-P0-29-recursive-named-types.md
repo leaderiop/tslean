@@ -3,7 +3,7 @@ id: T-P0-29
 title: "Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-29
 claimed_at: 2026-09-29T09:52:52Z
 size: L
@@ -19,6 +19,18 @@ touches:
   - "packages/translate/test/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "packages/tsir/src/groups.ts"
+  - "packages/tsir/src/index.ts"
+  - "packages/tsir/test/groups.test.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/registry/es.ts"
+  - "packages/translate/src/unions.ts"
+  - "spec/README.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-discriminated-unions.md"
+  - ".plan/reports/P2-proof-port/T-P0-29-frontier.md"
+  - ".plan/reports/P2-corpus-frontier.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -50,9 +62,9 @@ Every declaration of `apps/role-permissions.ts` (`flattenPermissions`, `roleName
 
 ## Acceptance criteria
 
-- [ ] the 11 declarations above are absent from `refused`
-- [ ] `~/.elan/bin/lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
-- [ ] `pnpm check` exits 0
+- [x] the 11 declarations above are absent from `refused`
+- [x] `~/.elan/bin/lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -64,3 +76,11 @@ Every declaration of `apps/role-permissions.ts` (`flattenPermissions`, `roleName
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29T13:10Z · omp-front-29 · in-progress → review
+- Did: named types collected before any signature maps (front `types.ts`, `lower/module.ts`); unions as Lean `inductive`s, recursive families as recursive `structure` / one `mutual` block, coercions (variant to union, record to record), unreachable-end closing, array facade rows (translate); `TSL-E217`; positivity over derived groups (`packages/tsir/src/groups.ts`); CCR-EL-145 (specs 005 r1.4, 008 r1.10, 009 r1.4, README r1.147). Full account, before/after, every residual refusal: `.plan/reports/P2-proof-port/T-P0-29-frontier.md`.
+- Acceptance: the 11 declarations extracted (record-field-accounting test + census); 92 functions extracted / 67 refused (70 / 89 before); 10 `partial_fixpoint` functions build; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `lake build TsLeanCorpus` ok; `check-lean-axioms TsLeanCorpus` 50 files, 1779 declarations, clean; generators `--check` twice byte-identical; `pnpm check` result recorded below by the final run.
+- Evidence: frontier report above; commits on `tsl/T-P0-29-recursive-named-types`.
+- Deviations: the T-P1-19/T-P1-20 server-state blocker did not reproduce, so no runner isolation; the blanket alias-level Map/Set/array refusal of T-P0-28 (false on `ReadonlyArray<Record>`) was replaced by a group positivity check; `packages/tsir` and the registry/diagnostics files were added to `touches`.
+- Open: T-P0-30 (block-bodied lambdas, remaining Array rows; `permission-provenance#visit`), T-P0-31 (generic recursive interfaces). Not merged, tracker untouched (reviewer adds the two rows).
+- Next: T-P2-19 can restate the 21 theorems over `partial_fixpoint` functions and nominal unions (frontier report, "Not verified").

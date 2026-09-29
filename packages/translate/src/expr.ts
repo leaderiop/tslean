@@ -93,6 +93,11 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
 }
 
+/** The library models the translator can emit; any other `libCall` model would
+ * be emitted as a name that does not exist in the facade (T-P0-29: a test
+ * checks the corpus against this list). */
+export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
+
 /** The operations whose lowering is fallible (bind with `←`). */
 export function isMonadic(expr: TsirExpr): boolean {
   switch (expr.k) {

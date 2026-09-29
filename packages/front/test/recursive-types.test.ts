@@ -110,7 +110,7 @@ describe("recursive and mutually recursive named types (T-P0-29)", async () => {
     expect(status("hasDigit")).toMatchObject({ status: "refused", codes: ["TSL-E208"] })
     expect(status("describe")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
     expect(status("describeTwice")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
-    const present = new Set(module.functions.map((f) => f.id))
+    const present = new Set<string>(module.functions.map((f) => f.id))
     const dangling: string[] = []
     const walk = (value: unknown, owner: string): void => {
       if (value === null || typeof value !== "object") return

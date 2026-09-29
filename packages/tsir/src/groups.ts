@@ -50,14 +50,14 @@ export function declEdges(decl: TsirTypeDecl): readonly DeclEdge[] {
 /** Strongly connected components (Tarjan; ids visited in sorted order, so the
  * result is deterministic). Every declaration maps to the sorted member list
  * of its component. References to ids outside `decls` are ignored. */
-export function declarationGroups(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, readonly TypeId[]> {
-  const index = new Map<TypeId, number>()
-  const low = new Map<TypeId, number>()
-  const onStack = new Set<TypeId>()
-  const stack: TypeId[] = []
-  const groups = new Map<TypeId, readonly TypeId[]>()
+export function declarationGroups(decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlyMap<string, readonly string[]> {
+  const index = new Map<string, number>()
+  const low = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
+  const groups = new Map<string, readonly string[]>()
   let counter = 0
-  const connect = (id: TypeId): void => {
+  const connect = (id: string): void => {
     index.set(id, counter)
     low.set(id, counter)
     counter += 1
@@ -73,7 +73,7 @@ export function declarationGroups(decls: ReadonlyMap<TypeId, TsirTypeDecl>): Rea
       }
     }
     if (low.get(id) === index.get(id)) {
-      const members: TypeId[] = []
+      const members: string[] = []
       for (;;) {
         const member = stack.pop()!
         onStack.delete(member)
@@ -89,7 +89,7 @@ export function declarationGroups(decls: ReadonlyMap<TypeId, TsirTypeDecl>): Rea
 }
 
 /** Is `id` part of a cycle: a group of several members, or a self-reference? */
-export function isRecursive(decls: ReadonlyMap<TypeId, TsirTypeDecl>, groups: ReadonlyMap<TypeId, readonly TypeId[]>, id: TypeId): boolean {
+export function isRecursive(decls: ReadonlyMap<string, TsirTypeDecl>, groups: ReadonlyMap<string, readonly string[]>, id: string): boolean {
   const group = groups.get(id)
   if (group === undefined) return false
   if (group.length > 1) return true
