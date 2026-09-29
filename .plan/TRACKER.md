@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 70 |
+| `todo` | 71 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 147 |
 | `dropped` | 0 |
-| **total** | **222** |
+| **total** | **223** |
 
-Sizes: S = 70, M = 114, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 70, M = 115, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -107,6 +107,7 @@ Sizes: S = 70, M = 114, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
 | [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `claimed` | omp-front-54 |
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `todo` | — |
+| [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
