@@ -40,3 +40,6 @@ T-P0-29 interprets `ReadonlyArray` `map`/`filter`/`find`/`some`/`every`/`flat` (
 
 ### 2026-09-29 · omp-reviewer · scope note
 - T-P2-21's `meet_eq`, `meet_lower_bound_left/right` and `FilterSpec` (proof/TsLeanProofs/SecurityLabel.lean) mention `ext_es_ReadonlyArray_prototype_filter_52a44e9a` and are in scope; `join_*` does not. A mutually recursive function that recurses only through a callback currently emits Lean that fails `partial_fixpoint` monotonicity (opaque external); lifting the gate fixes it.
+
+### 2026-09-29 · omp-reviewer · scope addition (from T-P2-19 / T-P2-11c review)
+- Also in scope: the duplicated monadic helpers in the proof files (`pure_inj`, `bind_eq_pure` / `bind_eq_pure_iff` in RolePermissions, DecisionFold, PredicateAgreement, and `mapM_eq_pure` / `mapM_total` in RolePermissions): move them once into `TsLean.Spec` (library, with docstrings) and delete the copies. Acceptance addition: `grep -rn "theorem pure_inj\|theorem bind_eq_pure" proof/` finds no hit.
