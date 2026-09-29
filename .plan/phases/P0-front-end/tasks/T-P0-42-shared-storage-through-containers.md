@@ -3,9 +3,9 @@ id: T-P0-42
 title: "Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-own
+claimed_at: 2026-09-29T18:20Z
 size: M
 priority: critical-path
 depends_on: [T-P0-39]
