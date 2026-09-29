@@ -3,7 +3,7 @@ id: T-P0-34
 title: "R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-34
 claimed_at: 2026-09-29T12:48Z
 size: M
@@ -88,3 +88,10 @@ extracts (also with the expression-bodied `(x) => x + k`, so it predates T-P0-30
   - `pnpm check` → exit 0 (`scratchpad/check-omp-front-34-1.log`; 113 files, 852 tests; load 17-27, no timeout failure).
 - Deviations: none. Conservative choices recorded in spec 007 §9 (textual order stands in for execution order, so an assignment in the `else` arm after a closure created in the `then` arm is refused; a stored closure never called after the assignment is refused). Corpus cost of that conservatism: zero.
 - Residuals: (1) `scanCaptureMutations` (write half) only knows `= += -= *= /= %= ++ --`; logical/`**=`/bitwise assignment inside a lambda are caught only by my new "inside" case (same TSL-E302), fine. (2) `check-plan` warns of touch overlap with T-P0-33 on goldens/corpus (generated, regenerate on rebase; both are unchanged by this task). (3) A function-level `x = …` on a parameter still emits invalid Lean (T-P0-36).
+
+### 2026-09-29 · omp-reviewer · review → done (merged ff-only)
+- Rebased on main 2dc21af (claims only). Re-ran: `pnpm check` exit 0 (852 tests; load 21-46 from unrelated processes, no timeout failure); generators `--check` twice byte-identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 declarations clean; check-registries, check-links, check-ccr, check-dod-table, check-plan ok; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47.
+- Failing-first verified: main's `lower/expr.ts` restored -> 4/6 capture-read tests fail. Lean `#guard` expected values re-derived by hand against ECMAScript semantics (constCapture(4)=6, assignedOnceBefore(5)=6, reassignedBeforeOnly(7)=10, inPlaceMap=12, filter=11, reduce=15, nestedParam=[3,3], noCapture(3)=8): all agree.
+- Adversarial probes (scratch fixture, deleted), all refused TSL-E302 as required: closure returned after later write, closure in object literal, in array, `x++`, `--x`, `||=`, `**=`, `|=`, write by a nested lambda, closure in `switch` case, in `try` with a later write in `finally`, generator, captured param, destructuring array/object assignment, `number|undefined` capture, `cb` alias passed to `xs.map(cb)` after `k = n` (cb is not an argument literal -> not in place), a `map` whose callback returns a closure with a later write. Extracted correctly: write before the closure (`retDirect`), shadowing param, in-place `map`/`filter` with later write. `var` is TSL-E231, `for(let)` loops TSL-E215, IIFE TSL-E213, generator without capture TSL-E238 (refused earlier). Conservative over-refusals (fine, per spec): a `cb` alias used in a `map` BEFORE a later write is refused; `xs.map(x => f(x))` where `f` captured `k` and `k` is written later is refused.
+- Census: goldens/corpus byte-identical to main (zero status changes). Spec 007 rev 1.2 / 008 rev 1.12 / README 1.149; CCR-EL-147 registered once (check-ccr ok).
+- No findings requiring changes.
