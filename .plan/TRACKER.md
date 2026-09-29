@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
-| `claimed` | 5 |
+| `todo` | 63 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 131 |
+| `done` | 132 |
 | `dropped` | 0 |
-| **total** | **198** |
+| **total** | **200** |
 
-Sizes: S = 59, M = 103, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 59, M = 103, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -96,6 +96,7 @@ Sizes: S = 59, M = 103, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-42](phases/P0-front-end/tasks/T-P0-42-shared-storage-through-containers.md) | Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read) | front | M | ★ | T-P0-39 |  | `todo` | — |
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `todo` | — |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `todo` | — |
+| [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `todo` | — |
 | [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): model it as an opaque `TslValue` payload or keep the refusal with a documented reason | front | M |  | — |  | `todo` | — |
 | [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `claimed` | omp-front-mut |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
@@ -151,7 +152,7 @@ Sizes: S = 59, M = 103, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-11d](phases/P2-translator/tasks/T-P2-11d-proof-port-d.md) | Proof port: PolicyFieldOptions, PolicyHistoryOptions, PolicyRelationshipSignature, PermissionKey | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-A |
 | [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11e |
 | [T-P2-11f](phases/P2-translator/tasks/T-P2-11f-proof-port-f.md) | Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-A |
-| [T-P2-11g](phases/P2-translator/tasks/T-P2-11g-proof-port-g.md) | Proof port: JsonPredicates | translate | L |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-B |
+| [T-P2-11g](phases/P2-translator/tasks/T-P2-11g-proof-port-g.md) | Proof port: JsonPredicates | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-B |
 | [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-B |
 | [T-P2-11i](phases/P2-translator/tasks/T-P2-11i-proof-port-i.md) | Proof port: MatcherEval, MatcherRefs, FieldPathShape | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-C |
 | [T-P2-11j](phases/P2-translator/tasks/T-P2-11j-proof-port-j.md) | Proof port: PredicateTree | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-C |
@@ -168,11 +169,12 @@ Sizes: S = 59, M = 103, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `done` | omp-proof-22 |
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `done` | omp-proof-22 |
+| [T-P2-23](phases/P2-translator/tasks/T-P2-23-proof-port-gh-rerun.md) | Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus | translate | L |  | T-P2-11g, T-P2-11h, T-P0-45 |  | `todo` | — |
 | [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `todo` | — |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `todo` | — |
 | [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `todo` | — |
 | [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
