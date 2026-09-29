@@ -3,7 +3,7 @@ id: T-P2-19
 title: "Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-19
 claimed_at: 2026-09-29T00:00:00Z
 size: M
@@ -32,9 +32,9 @@ Prove the 21 legacy theorems (RolePermissions 7, RulePolicyMutual 8, ChainSafety
 
 ## Acceptance criteria
 
-- [ ] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
-- [ ] every legacy theorem listed in the report with status proved / restated / blocked (reason)
-- [ ] `pnpm check` exits 0
+- [x] `~/.elan/bin/lake build TsLeanProofs` and `node scripts/check-lean-axioms.mjs TsLeanProofs` exit 0
+- [x] every legacy theorem listed in the report with status proved / restated / blocked (reason)
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -44,3 +44,9 @@ Prove the 21 legacy theorems (RolePermissions 7, RulePolicyMutual 8, ChainSafety
 - Unblocked: T-P0-29 is merged; all 11 functions are extracted and build: `role-permissions#flattenPermissions`, `#roleNames` (`partial_fixpoint` over `TsLean.Array.mapM` and `TsLean.Array.flat`; the library's `monotone_mapM` is what lets them be `partial_fixpoint`); `policy-trees#evalChain` (`partial_fixpoint`, narrowing through `t.getDM failModel`); `rule-policy-mutual#hasRole`, `#not`, `#allOf`, `#rules`, `#makeRule`, `#ruleEffect`, `#isRules`, `#ruleCount` (non-recursive; `Union_Policy` is a real `inductive` in one `mutual` block with `Record_Rule`, helpers `Union_Policy.tsTag` and `tsAs_<Tag>`). `Record_Rule` now has both fields (`condition`, `effect`), so the T-P0-28 dropped-field obstacle (B2) is gone.
 - Remaining obstacles and notes for the prover: (D1) `partial_fixpoint` gives an unfolding equation, not a computation rule (`decide`/`rfl` do not work; `#eval` does); total-form legacy theorems need an "inherited results are ok" premise, cyclic `RNode` graphs are not Lean values. (D2) Use JS comparison operators on `JsNum` (NaN), not `omega` trichotomy. (D3) Shape coarseness: `PolicyHasRole` is the shared shape `Shape_role_78e75285` (`abbrev`), `PChain.op` is any string; state tag facts through `Union_Policy.tsTag` / constructors, never through a record's Lean type. There is no `BEq` on the recursive records or the union (`===` is identity, T-M0-08): state equalities as constructor/field equalities. `ruleCount` and `isRules` need `tsAs_Rules` to be `some` after the tag test (a `getDM failModel` that never fires on a matching tag). Array callbacks in the two role-permissions functions are the facade (`mapM`, `flat`), not `ext_es_ReadonlyArray_*` externals, so no `FindSpec`-style hypothesis is needed there; the T-P2-11b-style hypotheses remain for non-recursive functions elsewhere (T-P2-22 lifts that).
 - Depends: [T-P2-11e, T-P0-29] both done; front matter unchanged (no new blocker).
+
+### 2026-09-29 · omp-proof-19 · claimed → review
+- Did: proved/restated all 21 legacy theorems over the emitted RolePermissions (flattenPermissions/roleNames, partial_fixpoint via facade mapM/flat), RulePolicyMutual (8 non-recursive functions over the `Union_Policy` inductive) and PolicyTrees (evalChain, partial_fixpoint, JS `<=`/`<`/`===` on JsNum). Also proved totality of the two role functions on Lean values (cyclic TS graphs are not Lean values) and `evalChain_total_ints`. No external hypothesis; nothing blocked. Report: `.plan/reports/P2-proof-port/T-P2-19.md`.
+- Acceptance: `lake build TsLeanProofs` -> Build completed successfully; `node scripts/check-lean-axioms.mjs TsLeanProofs` -> "32 source files, 314 declarations, clean" (the 3 new files add no axiom/sorry); `pnpm check` -> exit 0 (log `../pnpm-check-T-P2-19-run1.log`, load average 37-53 during the run, no timeouts).
+- Refused declarations in the three fixtures: none (manifest `refused` has 0 entries for them).
+- Open: none. shared file `proof/TsLeanProofs.lean` untouched (imports already present).
