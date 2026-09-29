@@ -3,7 +3,7 @@ id: T-P2-11a
 title: "Proof port: LabelLattice"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-11a
 claimed_at: 2026-09-29T00:18:54Z
 size: L
@@ -20,7 +20,7 @@ evidence: [EV-04, EV-11]
 
 # T-P2-11a — Proof port: LabelLattice
 
-> **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** L · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-13](T-P2-13-proofs-scaffold.md), [T-P1-10](../../P1-lean-core/tasks/T-P1-10-fixpoint-reasoning.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
@@ -73,3 +73,9 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 - Did: `proof/TsLeanProofs/LabelLattice.lean` proves all 27 legacy theorems over the emitted `covers`/`compareLabels`/`joinLabel`/`labelDominates`/`meetLabel`, plus 2 new NaN/frac divergence theorems. Externals enter only through the named hypotheses `ExtFindSpec` / `ExtFilterSpec`. Report: `.plan/reports/P2-proof-port/T-P2-11a.md`.
 - Acceptance: `lake build TsLeanProofs` → ok; `check-lean-axioms TsLeanProofs` → 32 files, 84 declarations, clean; `pnpm check` → two full runs each failed only on 5 s vitest timeouts (load average ~63; different tests each run); those files pass alone.
 - Open: none blocked. `ExtFindSpec` / `ExtFilterSpec` stay assumptions until T-P5 interprets the externals.
+
+### 2026-09-29T04:40Z · omp-reviewer · review → done
+- Reviewed: diff limited to `proof/TsLeanProofs/LabelLattice.lean`, the report, the task file (matches touches). All 27 legacy theorem names present in the new file (scripted name check: none missing); 43 theorems in total (27 restated + helpers + 2 new divergences). Every statement runs over the emitted `TsLeanCorpus.Apps.LabelLattice` `covers`/`compareLabels`/`joinLabel`/`labelDominates`/`meetLabel` via `run`; `mistakenJoin` is proof-local and used only in `under_classifies_hazard` / `mistaken_is_strict_witness` (the negative/contrast result).
+- Hypotheses `ExtFindSpec`/`ExtFilterSpec` (`hf`/`hl`) checked for non-vacuity in a scratch file: a function with each external's exact signature equal to `TsLean.Array.findM` / `filterM` exists (`example : ∃ f, ∀ ε xs p, f xs p = findM p xs`), and `findM` evaluates as JS `find` on concrete data. The externals are `opaque`, so the specs are consistent (any model of the opaque constant may satisfy them). Preconditions (`a.level = .int m`) are met by the concrete witnesses.
+- Re-ran: `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` exit 0; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanProofs clean (1061/1036/84 declarations); `#print axioms` on covers_run, under_classifies_hazard, mistaken_is_strict_witness, qadi_example_denies_both → propext/Classical.choice/Quot.sound only; generators `--check` twice exit 0; check-registries/links/ccr/dod-table and check-plan exit 0.
+- `pnpm check`: run 1 exit 1 with only two 5000 ms vitest timeouts (`lower-gen` ledger-service corpus parity, `lower-module` corpus TsirProgram validation); those two tests alone take 5.6-6.2 s on this machine (load avg 90-200, 12 orphaned `yes` processes from another project); a re-run of the full `pnpm check` → exit 0.
