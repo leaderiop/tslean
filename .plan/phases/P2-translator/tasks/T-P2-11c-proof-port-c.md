@@ -3,9 +3,9 @@ id: T-P2-11c
 title: "Proof port: DecisionFold, PredicateAgreement"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-11c
+claimed_at: 2026-09-29T11:18Z
 size: L
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
