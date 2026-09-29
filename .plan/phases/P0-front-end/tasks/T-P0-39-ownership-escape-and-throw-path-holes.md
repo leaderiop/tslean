@@ -3,7 +3,7 @@ id: T-P0-39
 title: "Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-39
 claimed_at: 2026-09-29T14:52:00Z
 size: S
@@ -83,3 +83,7 @@ Accepted v0 limit (NOT part of this task): `params.ts` last-use ignores a write 
 - Follow-ups filed (all `lane: front`, added to T-P3-08 `depends_on` when silent-wrong): T-P0-40 `mutatesParams` blind to `b.items.push(1)` on a parameter and to mutation through a callee; T-P0-41 E307 does not treat opaque externals as throw sites (`b.n = 1; s.indexOf(x)`); T-P0-42 mutation through a container that holds an escaped local (`w.inner.n = 5` then read `item`); T-P0-43 R-UniqueParam accepts a last-use argument aliased earlier (`const y = x; touch(x); return y.n`); T-P0-44 (normal, loud over-refusal only, not a T-P3-08 dependency) order-insensitive escape refuses `it.n = 1; out.push(it)` and `for (const it of xs) it.n++`.
 - Deviation: a mutated parameter that escapes is now refused (TSL-E300) although the task text named only locals; it is the same R-Escape rule and the spec's own counterexample. E307 also compares callees by id (a same-name function of another module was matched by name before).
 - Open: flow-insensitivity of escape is unchanged (T-P0-44).
+
+### 2026-09-29 · omp-reviewer · review → done
+- Reviewed and merged ff-only (rebased on main f7dced9). Failing-first re-run: `git checkout main -- packages/front/src/ownership` gives 168 failed / 392 passed; restored src gives 560 passed. Whitelist audit (probed through `extractProgram` + `analyzeLocalMutation`): Object.assign / Object.freeze / Array.of / `[...xs]` / `arr.concat(item)` kept in a binding / `find` alias / callbacks storing into outer arrays are TSL-E300; `arr.concat(item).length`, `Array.from([item]).length`, `JSON.stringify(item)` are accepted and sound (the retaining value is a discarded temporary). No whitelist entry retains into a reachable place. Fixpoint is monotone, starts from "nothing retained", unknown/out-of-program callee retains everything, so mutual recursion and cycles terminate and cannot invent retention. Follow-up probes re-run: T-P0-40 (`pushParam`/`viaInner` mutatesParams `[]`), T-P0-42 (`viaWrap` accepted), T-P0-43 (`uniq` accepted): all three reproduce. T-P3-08 depends_on lists T-P0-40..43 (T-P0-44 loud-only, correctly absent). No production caller (grep: only definitions plus a comment in translate/src/backward.ts).
+- Commands: `pnpm check` exit 0 (3m01s, load avg 6-11 from unrelated processes, no timeouts, attempt 1); `gen-tsir-goldens --check`, `gen-corpus-lean --check`, `gen-lean-grids --check` twice: 48 goldens / 97 corpus files / grid byte-identical; `check-lean-axioms` TsLean 1076, TsLeanCorpus 1788, TsLeanProofs 432 clean; check-registries/links/ccr/dod-table exit 0; `check-plan` 192 tasks valid; `pnpm tsc -p packages/tsconfig.json` 0; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` run by check steps 50-51,75-76 (no generated file changed).
