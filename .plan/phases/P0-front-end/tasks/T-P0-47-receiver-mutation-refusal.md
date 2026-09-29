@@ -3,7 +3,7 @@ id: T-P0-47
 title: "Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-mut
 claimed_at: 2026-09-29T00:00:00Z
 size: M
@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/test/mutating-members.test.ts"
   - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/block-lambda.test.ts"
   - "packages/front/test/support/node-stubs.d.ts"
   - "packages/translate/test/sourcemap.test.ts"
   - ".plan/phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md"
@@ -42,7 +44,7 @@ ccr: CCR-EL-151
 
 # T-P0-47 — Receiver-mutation is never silently dropped
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path
 > **Depends on:** T-P0-38, T-P0-39 · **Origin:** T-P2-11k / T-P2-11m proof ports (`groupByHead` returns only `JsMap.empty`)
 
 ## Goal
@@ -75,3 +77,12 @@ ccr: CCR-EL-151
 - Acceptance: `pnpm vitest run packages/front/test/receiver-mutation.test.ts packages/front/test/mutating-members.test.ts` -> 32 passed (8 fail on the old wiring); generators `--check` x2 byte-identical; 47/47 `lake build TsLeanCorpus.Apps.<M>`; `lake build TsLeanCorpus TsLeanProofs` ok; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanProofs clean; `pnpm tsc -p packages/tsconfig.json` exit 0; `pnpm check` exit 0 (second run; the first stopped at the front-hygiene corpus-name gate, fixed by rewording); spec checks + `check-plan` ok.
 - Evidence: .plan/reports/P0-front-end/T-P0-47.md
 - Open: follow-ups T-P2-31, T-P0-48, T-P0-49, T-P3-10. Unmerged branches k (T-P2-23) and m (T-P2-28 proof) reference removed externals: they must be redone.
+
+### 2026-09-29T19:05Z · omp-reviewer · review → done
+- Decision: approved with reviewer amendments, merged ff-only onto main (rebased over 25 main commits, no conflicts; spec README 1.153 and CCR-EL-151 unique, no renumbering needed).
+- Escape probes (about 130 shapes through `extractProgram`, scratch fixtures, not committed): every mutating member class x operand kind, alias `p.call`, `.bind`, `.apply`, optional call, computed member (E213), destructured method (E230), spread args (E214), `Array.prototype.push.call`, `Reflect.*`, `Object.*` statics, typed arrays (E104), generics/monomorphized instances, class members, generators (E238), async, lambdas, closures, module constants, try/finally, `??`/`&&`/`?:` positions: none extracts silently. Fresh-temporary exemption: `xs.slice().sort()`, `[...xs].sort()`, `Array.from(set).reverse()`, `Object.assign({...a}, b)`, `new Map(m).set(..)` extract (correct); `const t = xs.slice(); t.sort()`, `Object.assign(a, b)`, `xs.slice()[0].push`, `Object.assign({}, a).items.push`, `({...a}).items.push`, `[a][0].push` are refused; mutation inside a lambda on a captured local is refused by E313 (and by E302 for scalar captures).
+- ESCAPE FOUND (silent wrong meaning, fixed here): interior assignment on a `let` local. The implementer recorded interior assignment as loud (T-P0-48). It is loud only for `const`/parameter roots (Lean: "Variable `o` cannot be mutated", reproduced). A `let` root emits `let mut o …; o := { o with n := 2 }` and builds, updating only that name: `let o = {n:1}; const p = o; o.n = 2; return p.n` (JS 2, Lean 1); `const b = a; a[0] = 9; b[0]`; a closure reading `o` before `o.n = 5`; `let o = q; o.n = 2; q.n`; nested `o.a.n = 7` under `const e = o.a`. Fixed with TSL-E314 (every assignment to a non-local place refused, spec 007 §4a R-InteriorAssignment, spec 008 row, same CCR-EL-151), fixtures `interior*`, two existing tests adjusted (`block-lambda.test.ts` own-local write now refused E314; `ownership-params.test.ts` extracts with the test-only `keepReceiverMutation`). Corpus census unchanged by E314 (no `fixtures/apps` interior assignment). T-P0-48 rescoped to re-admitting the provably unaliased shape.
+- Failing-first: reverting `lower/module.ts` to main fails 11 tests of the two files (8 claimed). Member table vs lib: a fake `frobnicate` added to a scratch copy of `lib.es5.d.ts` `interface Array` fails "classifies EVERY member" (`Array#frobnicate`). Census: only `groupByHead` x2 change status (90 functions + 6 constants extracted, 98 front refusals); `External.lean` loses exactly `Array#push`, `Map#get`, `Map#set`, `ReadonlyArray#slice_fe09fd66`. `keepReceiverMutation` pin test passes (set only in extract.ts, context.ts, module.ts plumbing; tests only in ownership-local/params and the receiver-mutation test).
+- Renumbering: the follow-up id T-P2-30 collided with main's `T-P2-30-array-index-callbacks-slice-interpreted`; this branch's follow-up is now T-P2-31 (file renamed, id, touches, report and handoff references fixed).
+- Acceptance: `pnpm vitest run packages/front/test/receiver-mutation.test.ts packages/front/test/mutating-members.test.ts` 32 passed before amendment; `pnpm check` attempt 1 failed at check-plan (duplicate T-P2-30, fixed), attempt 2 failed two tests (block-lambda, ownership-params, exposed by E314, fixed), attempt 3 exit 0 (3m22s, load 11); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` exit 0 (113 jobs); `check-lean-axioms` TsLean 1095 / TsLeanCorpus 1772 / TsLeanProofs 811 declarations clean; generators `--check` x2 byte-identical (48 goldens, 97 corpus files); per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; check-registries, check-links, check-ccr, check-dod-table, check-plan (207), `pnpm tsc -p packages/tsconfig.json` exit 0.
+- Open: T-P2-31 (local builders, gates T-P2-EXIT), T-P0-48, T-P0-49, T-P3-10.
