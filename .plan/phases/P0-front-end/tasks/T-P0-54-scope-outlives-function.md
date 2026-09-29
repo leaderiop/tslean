@@ -3,9 +3,9 @@ id: T-P0-54
 title: "A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-54
+claimed_at: 2026-09-29T12:00:00Z
 size: S
 priority: critical-path
 depends_on: []
@@ -19,12 +19,12 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-160
 ---
 
 # T-P0-54 — The lowering scope outlives the function
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** critical-path
+> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** critical-path
 > **Found by:** T-P5-02 (omp-adapters, 2026-09-29)
 
 ## Goal

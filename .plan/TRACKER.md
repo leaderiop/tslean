@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 68 |
-| `claimed` | 4 |
+| `todo` | 67 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
@@ -104,7 +104,7 @@ Sizes: S = 67, M = 113, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-50](phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md) | The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing | front | S |  | T-P0-41 |  | `todo` | — |
 | [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `todo` | — |
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
-| [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `todo` | — |
+| [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `claimed` | omp-front-54 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
