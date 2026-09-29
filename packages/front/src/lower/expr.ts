@@ -16,7 +16,7 @@ import type { Node } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { scanCaptureMutations } from "../ownership/captures.ts"
+import { lateCapturedWrite, scanCaptureMutations, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
@@ -1134,6 +1134,25 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
 
   const captures: LocalId[] = []
   collectCaptures(view.body, ctx, captures)
+  // The read half of R-Capture (T-P0-34): the enclosing function must not
+  // assign a captured local while this closure can still be called.
+  const late = lateCapturedWrite(
+    node as never,
+    (identifier) => bindingOf(ctx, identifier as Node),
+    consumedInPlace(ctx, node),
+    (name) => outerScope.has(name),
+  )
+  if (late !== undefined) {
+    const line = ctxSpan(ctx, late.write as Node).line
+    return refuseExpr(
+      ctx,
+      "TSL-E302",
+      node,
+      late.reason === "inside"
+        ? `the lambda assigns the captured local "${late.name}" (line ${line}): JS mutates the shared binding, the model would mutate a copy inside the callback`
+        : `the lambda reads the captured local "${late.name}", which the enclosing function assigns again at line ${line}${late.reason === "loop" ? " in a loop that also creates the lambda" : " after the lambda is created"}: JS reads the binding when the lambda runs, the model reads the value it had when the lambda was created. Bind the value to a new const before creating the lambda, or pass it as an argument`,
+    )
+  }
   if (blockBody) {
     // Block bodies, unlike expression bodies, can write. Refuse what the emitted
     // `fun … => do …` would mishandle instead of lowering it to a snapshot.
@@ -1159,6 +1178,36 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
 
   const type = typeAt(ctx, node)
   return { k: "lambda", params, body: body as TsirExpr | TsirStmt[], captures, type, span: ctxSpan(ctx, node) }
+}
+
+/** The checker binding an identifier names: the symbol id and the declaration
+ * node (a shorthand property value resolves to the variable, not the property). */
+function bindingOf(ctx: LowerContext, identifier: Node): BindingRef | undefined {
+  const parent = identifier.parent
+  const shorthand = parent !== undefined && parent.kind === SyntaxKind.ShorthandPropertyAssignment && (parent as unknown as { name: Node }).name === identifier
+  const symbol = shorthand ? ctx.checker.getShorthandAssignmentValueSymbol(parent) : ctx.checker.getSymbolAtLocation(identifier)
+  if (symbol === undefined) return undefined
+  const declaration = (symbol.valueDeclaration ?? symbol.declarations[0])?.resolve()
+  return { id: symbol.id, declaration: declaration as never }
+}
+
+/** A closure that has finished running before the next statement starts: an
+ * argument of a call of a JavaScript array method (every callback-taking one is
+ * synchronous and does not retain it), or the callee of an immediate call. A
+ * closure handed to any other function may be kept and called later. */
+function consumedInPlace(ctx: LowerContext, node: Node): boolean {
+  let child: Node = node
+  let parent = node.parent
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    child = parent
+    parent = parent.parent
+  }
+  if (parent === undefined || parent.kind !== SyntaxKind.CallExpression) return false
+  const call = parent as unknown as { expression: Node; arguments: readonly Node[] }
+  if (call.expression === child) return true
+  if (!call.arguments.includes(child)) return false
+  const origin = resolveOrigin(ctx.checker, ctx.program, call.expression)
+  return origin !== undefined && origin.k === "lib" && origin.name.includes("Array#prototype.")
 }
 
 /** The first `assign` statement under `body` (nested lambdas included) whose

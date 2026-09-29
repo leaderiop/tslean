@@ -3,7 +3,7 @@ id: T-P0-34
 title: "R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-34
 claimed_at: 2026-09-29T12:48Z
 size: M

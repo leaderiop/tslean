@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-29): CCR-EL-147 — T-P0-34: §9 R-Capture states which half is enforced where. The write half (a closure assigning a capture, or writing through one) and the read half (an enclosing-function assignment the closure would observe differently, `lateCapturedWrite`) are both enforced at the lowering (`lowerLambda`) as `TSL-E302`; the read half refuses an assignment textually after the closure or in a loop that also creates it, exempting a callback consumed in place. T-P3-08 must not duplicate either check. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 wires two rules into the lowering ahead of T-P3-08: R-Identity for `===`/`!==` (`TSL-E303`, `packages/front/src/lower/expr.ts` through `checkIdentityEquality`) and the write half of R-Capture for block-bodied lambdas (`TSL-E302`). The `Map`/`Set` key and `includes`/`indexOf` halves (`TSL-E304`) stay with T-P3-08; the array `includes`/`indexOf` rows model number elements only, so an object-typed membership test is the opaque external until then. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-132 — T-P3-01 establishes the Tier-1 rule set: the place/allocation/escape model over TSIR, the uniqueness obligation for mutating parameters, the identity rule on primitives only, exactness for reflective operations, the live-iteration rule, the throw-path rule, the callback/capture and external-contract rules, the realm assumptions, and the `TSL-E300`–`TSL-E312` diagnostic block registered in EL-COMP-008 (revision 1.6). |
 
@@ -220,6 +221,31 @@ caveat counts only if the closure never mutates). A closure that mutates a captu
 local, or that is invoked while the capturing function can still observe the local
 through another path, is refused: `TSL-E302`. A callback argument handed to a loop or
 higher-order library model is additionally subject to R-LiveIteration.
+
+*Where each half is enforced (the lowering, `lowerLambda`).* The **write half** — the
+closure assigns a captured local, or writes through a captured object — is refused by
+`scanCaptureMutations` and a place scan of the lowered body. The **read half** — the
+enclosing function assigns a captured local while the closure can still be called — is
+refused by `lateCapturedWrite`: a Lean `fun` reads a local when the closure is created,
+JavaScript when it runs, so the two agree only if no assignment can lie between. The
+decision is syntactic and conservative, over the function that declares the local
+(nested functions included):
+
+- an assignment (`=`, compound and logical assignment, `++`/`--`, a destructuring
+  assignment, the head of a `for … in/of`) **textually after** the closure is refused;
+- an assignment **inside a loop that also creates the closure** is refused when the local
+  is declared outside that loop (a closure of an earlier iteration observes the
+  assignment of a later one); a local declared in the loop body, or in a `for (let …)`
+  head, is a fresh binding per iteration and is not carried over;
+- an assignment **before** the closure is created, outside such a loop, is accepted: the
+  model captures the value JavaScript will read;
+- a callback **consumed in place** (an argument of an `Array`/`ReadonlyArray` method, or
+  an immediately invoked lambda) has finished before the next statement, so only an
+  assignment inside the closure itself is refused. A closure handed to any other function
+  may be kept by it and is not in place.
+
+Module-level `let` and function declarations inside a body are refused earlier
+(`TSL-E231`, `TSL-E232`) and never reach this check.
 
 > Counterexample (callback mutates the capture): JS prints `3`; a model that passed a
 > snapshot of the counter prints `0`.
