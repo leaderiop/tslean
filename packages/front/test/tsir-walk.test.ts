@@ -1,102 +1,15 @@
 import { describe, expect, it } from "vitest"
 import type { DeclId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { analyzeThrownTypes } from "../src/throws.ts"
+import { effectSummary } from "../src/lower/module.ts"
+import { exprParts, EXPR_FIELDS, stmtParts, STMT_FIELDS, walkExpr, walkStmts } from "../src/tsir-walk.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
+import { blockHosts, BOOM, callThrower, exprPositions, lit, local, meta, NUM, span, stmtKindCovered, stmtPositions, THROWER } from "./support/tsir-positions.ts"
 
 /** T-P0-33: the thrown-type analysis reaches a call in EVERY child position of
  * every TSIR statement and expression kind. The two case tables are mapped
  * types over the kinds, so a new `TsirStmt`/`TsirExpr` kind fails to COMPILE
  * here (as `tsir-walk.ts` fails on its `assertNever`) until it is listed. */
-
-const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
-const NUM: TsirType = { k: "num" }
-const BOOL: TsirType = { k: "bool" }
-const BOOM: TsirType = { k: "lit", value: "boom" }
-const meta = { type: NUM, span }
-const lit = (value: number): TsirExpr => ({ k: "lit", value, ...meta })
-const THROWER = "v:input.ts#thrower" as DeclId
-const local = (name: string) => `l:${name}` as never
-
-/** The call under test: reaching it makes the caller throw "boom". */
-const callThrower: TsirExpr = { k: "call", callee: THROWER, args: [], ...meta }
-
-type Wrap<K extends string> = { readonly [P in K]: (child: TsirExpr) => TsirExpr | null }
-const exprCases: Wrap<TsirExpr["k"]> = {
-  lit: () => null,
-  libConst: () => null,
-  var: () => null,
-  field: (c) => ({ k: "field", obj: c, name: "n", optionalChain: false, ...meta }),
-  index: (c) => ({ k: "index", arr: c, index: lit(0), ...meta }),
-  call: (c) => ({ k: "call", callee: local("f"), args: [c], ...meta }),
-  libCall: (c) => ({ k: "libCall", model: "lib:es/Probe#m" as never, receiver: c, args: [], ...meta }),
-  extCall: (c) => ({ k: "extCall", ext: "x:e" as never, receiver: c, args: [], ...meta }),
-  num: (c) => ({ k: "num", op: "add", args: [lit(1), c], ...meta }),
-  strConcat: (c) => ({ k: "strConcat", parts: [c], ...meta }),
-  eq: (c) => ({ k: "eq", strict: true, negate: false, l: lit(1), r: c, ...meta }),
-  logic: (c) => ({ k: "logic", op: "and", l: lit(1), r: c, ...meta }),
-  not: (c) => ({ k: "not", arg: c, ...meta }),
-  cond: (c) => ({ k: "cond", test: lit(1), then: lit(2), else: c, ...meta }),
-  object: (c) => ({ k: "object", decl: "t:r" as never, fields: [{ name: "n", value: c }], ...meta }),
-  spreadUpdate: (c) => ({ k: "spreadUpdate", base: lit(0), fields: [{ name: "n", value: c }], ...meta }),
-  spreadMerge: (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [], else: [{ k: "props", fields: [{ name: "n", value: c }] }] }], ...meta }),
-  array: (c) => ({ k: "array", items: [{ k: "spread", value: c }], ...meta }),
-  lambda: (c) => ({ k: "lambda", params: [], body: c, captures: [], ...meta }),
-  typeTest: (c) => ({ k: "typeTest", op: "isUndef", arg: c, value: null, ...meta }),
-  assumeCast: (c) => ({ k: "assumeCast", arg: c, to: NUM, assumption: "a:1" as never, ...meta }),
-  yieldStar: (c) => ({ k: "yieldStar", arg: c, ...meta }),
-}
-// Extra child positions of kinds that hold several.
-const moreExprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-  ["index.index", (c) => ({ k: "index", arr: lit(0), index: c, ...meta })],
-  ["libCall.args", (c) => ({ k: "libCall", model: "lib:es/Probe#m" as never, receiver: null, args: [c], ...meta })],
-  ["extCall.args", (c) => ({ k: "extCall", ext: "x:e" as never, args: [c], ...meta })],
-  ["eq.l", (c) => ({ k: "eq", strict: true, negate: false, l: c, r: lit(1), ...meta })],
-  ["logic.l", (c) => ({ k: "logic", op: "or", l: c, r: lit(1), ...meta })],
-  ["cond.test", (c) => ({ k: "cond", test: c, then: lit(1), else: lit(2), ...meta })],
-  ["cond.then", (c) => ({ k: "cond", test: lit(1), then: c, else: lit(2), ...meta })],
-  ["spreadUpdate.base", (c) => ({ k: "spreadUpdate", base: c, fields: [], ...meta })],
-  ["spreadMerge.spread", (c) => ({ k: "spreadMerge", sources: [{ k: "spread", value: c }], ...meta })],
-  ["spreadMerge.when.test", (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: c, then: [], else: [] }], ...meta })],
-  ["spreadMerge.when.then", (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [{ k: "spread", value: c }], else: [] }], ...meta })],
-  ["spreadMerge.props", (c) => ({ k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "n", value: c }] }], ...meta })],
-  ["array.item", (c) => ({ k: "array", items: [{ k: "item", value: c }], ...meta })],
-  ["lambda.stmt-body", (c) => ({ k: "lambda", params: [], body: [{ k: "return", value: c }], captures: [], ...meta })],
-]
-
-// Statement positions, each holding the call in ONE place (`c`).
-const ret = (value: TsirExpr | null): TsirStmt => ({ k: "return", value })
-const stmtPositionList: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirStmt]> = [
-  ["let.init", (c) => ({ k: "let", id: local("v"), name: "v", type: NUM, mutable: false, init: c })],
-  ["assign.value", (c) => ({ k: "assign", target: { k: "local", local: local("v") }, value: c })],
-  ["assign.target.index", (c) => ({ k: "assign", target: { k: "index", base: { k: "local", local: local("v") }, index: c }, value: lit(1) })],
-  ["expr", (c) => ({ k: "expr", expr: c })],
-  ["if.cond", (c) => ({ k: "if", cond: c, then: [], else: [] })],
-  ["if.then", (c) => ({ k: "if", cond: lit(1), then: [{ k: "expr", expr: c }], else: [] })],
-  ["if.else", (c) => ({ k: "if", cond: lit(1), then: [], else: [{ k: "expr", expr: c }] })],
-  ["switch.scrutinee", (c) => ({ k: "switch", scrutinee: c, cases: [], default: null })],
-  ["switch.case", (c) => ({ k: "switch", scrutinee: lit(1), cases: [{ match: { k: "literal", values: [1] }, body: [{ k: "expr", expr: c }], fallsThrough: false }], default: null })],
-  ["switch.default", (c) => ({ k: "switch", scrutinee: lit(1), cases: [], default: [{ k: "expr", expr: c }] })],
-  ["forOf.iterable", (c) => ({ k: "forOf", binding: local("y"), iterable: c, body: [], label: null })],
-  ["forOf.body", (c) => ({ k: "forOf", binding: local("y"), iterable: lit(0), body: [{ k: "expr", expr: c }], label: null })],
-  ["loop.init", (c) => ({ k: "loop", kind: "for", init: [{ k: "expr", expr: c }], cond: null, update: [], body: [], label: null })],
-  ["loop.cond", (c) => ({ k: "loop", kind: "while", init: [], cond: c, update: [], body: [], label: null })],
-  ["loop.update", (c) => ({ k: "loop", kind: "for", init: [], cond: null, update: [{ k: "expr", expr: c }], body: [], label: null })],
-  ["loop.body", (c) => ({ k: "loop", kind: "doWhile", init: [], cond: null, update: [], body: [{ k: "expr", expr: c }], label: null })],
-  ["return", (c) => ret(c)],
-  ["throw", (c) => ({ k: "throw", value: c })],
-  ["try.body", (c) => ({ k: "try", body: [{ k: "expr", expr: c }], catchBinding: null, handler: null, finalizer: [] })],
-  ["try.handler", (c) => ({ k: "try", body: [], catchBinding: null, handler: [{ k: "expr", expr: c }], finalizer: null })],
-  ["try.finalizer", (c) => ({ k: "try", body: [], catchBinding: null, handler: null, finalizer: [{ k: "expr", expr: c }] })],
-  ["genBlock.body", (c) => ({ k: "genBlock", lib: "lib:es/Probe#gen" as never, body: [{ k: "expr", expr: c }] })],
-]
-
-// Every statement kind must own at least one listed position (or be a leaf):
-// a new kind fails to compile until it is classified here.
-const stmtKindCovered: { readonly [K in TsirStmt["k"]]: "leaf" | "positions" } = {
-  let: "positions", assign: "positions", expr: "positions", if: "positions", switch: "positions", forOf: "positions",
-  loop: "positions", break: "leaf", continue: "leaf", return: "positions", throw: "positions", try: "positions", genBlock: "positions",
-}
-const stmtPositions = stmtPositionList
 
 function fn(id: string, body: readonly TsirStmt[]): TsirFunction {
   return {
@@ -124,12 +37,6 @@ describe("thrown-type walk reaches every TSIR position (T-P0-33)", () => {
     expect(thrownBy([mk(callThrower)])).toContainEqual(BOOM)
   })
 
-  // Expression kinds in their (first) child position AND in the extra ones, under an
-  // `if` condition (the position the old walk skipped) and under an assignment value.
-  const exprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-    ...Object.entries(exprCases).flatMap(([k, mk]) => (mk(lit(0)) === null ? [] : [[k, (c: TsirExpr) => mk(c)!] as const])),
-    ...moreExprPositions,
-  ]
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("expression position %s under an if condition", (_name, mk) => {
     expect(thrownBy([{ k: "if", cond: mk(callThrower), then: [], else: [] }])).toContainEqual(BOOM)
   })
@@ -149,4 +56,70 @@ describe("thrown-type walk reaches every TSIR position (T-P0-33)", () => {
     }
   })
 })
-void BOOL
+
+describe("one-level child API and field-role tables (T-P0-38)", () => {
+  it("stmtParts / exprParts agree with walkStmts / walkExpr on every listed position", () => {
+    const probe: TsirExpr = { k: "var", ref: "l:probe" as never, ...meta }
+    const reaches = (roots: readonly TsirStmt[]): boolean => {
+      let hit = false
+      walkStmts(roots, { expr: (e) => { if (e === probe) hit = true } })
+      return hit
+    }
+    for (const [name, mk] of stmtPositions) expect(reaches([mk(probe)]), name).toBe(true)
+    for (const [name, mk] of exprPositions) {
+      let hit = false
+      walkExpr(mk(probe), { expr: (e) => { if (e === probe) hit = true } })
+      expect(hit, name).toBe(true)
+    }
+  })
+
+  it("`child` fields are exactly what the one-level API exposes for a fully populated node", () => {
+    // A node kind with a `child`-role field must yield at least one part on a
+    // populated example, and a kind with none must yield none.
+    for (const [name, mk] of exprPositions) {
+      const node = mk(lit(0))
+      const kind = node.k
+      const hasChild = Object.values(EXPR_FIELDS[kind]).includes("child")
+      expect(hasChild, name).toBe(true)
+      expect(exprParts(node).length, name).toBeGreaterThan(0)
+    }
+    for (const [name, mk] of stmtPositions) {
+      const node = mk(lit(0))
+      expect(Object.values(STMT_FIELDS[node.k]).includes("child"), name).toBe(true)
+      expect(stmtParts(node).length, name).toBeGreaterThan(0)
+    }
+    expect(stmtParts({ k: "break", label: null })).toEqual([])
+    expect(exprParts(lit(0))).toEqual([])
+  })
+})
+
+describe("module effect summary reaches every TSIR position (T-P0-38)", () => {
+  const libCall: TsirExpr = { k: "libCall", model: "lib:es/Probe#m" as never, receiver: null, args: [], ...meta }
+  const P = "l:f_p" as never
+  const writeTo = (root: string): TsirStmt => ({ k: "assign", target: { k: "field", base: { k: "local", local: root as never }, name: "a" }, value: lit(1) })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("libEffects sees a lib call in statement position %s", (_name, mk) => {
+    expect(effectSummary([mk(libCall)], []).libEffects).toEqual(["lib:es/Probe#m"])
+  })
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("libEffects sees a lib call in expression position %s", (_name, mk) => {
+    expect(effectSummary([{ k: "expr", expr: mk(libCall) }], []).libEffects).toEqual(["lib:es/Probe#m"])
+  })
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a parameter write in block position %s is a param mutation", (_name, host) => {
+    expect(effectSummary([host(writeTo(P))], [P]).mutatesParams).toEqual([P])
+  })
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a non-parameter write in block position %s is a capture/local mutation", (_name, host) => {
+    const summary = effectSummary([host(writeTo("l:f_other"))], [P])
+    expect(summary.mutatesCaptures).toBe(true)
+    expect(summary.mutatesParams).toEqual([])
+  })
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a throw in block position %s sets throws", (_name, host) => {
+    expect(effectSummary([host({ k: "throw", value: lit(1) })], []).throws).toBe(true)
+  })
+  it("a lambda's own parameter write is not a capture mutation", () => {
+    const lambda: TsirExpr = { k: "lambda", params: [{ id: "l:f_q" as never, name: "q", type: NUM }], body: [writeTo("l:f_q")], captures: [], ...meta }
+    expect(effectSummary([{ k: "expr", expr: lambda }], []).mutatesCaptures).toBe(false)
+  })
+  it("control: no lib call, no writes, no throw", () => {
+    expect(effectSummary([{ k: "return", value: lit(1) }], [])).toEqual({ throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] })
+  })
+})

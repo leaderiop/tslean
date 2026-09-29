@@ -1811,7 +1811,11 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map",
+          "lib:es/Array#prototype.every",
+          "lib:es/Array#prototype.some"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false
@@ -3253,7 +3257,10 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.every",
+          "lib:es/ReadonlyArray#prototype.some"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false
@@ -3720,7 +3727,10 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/Array#prototype.flat",
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false

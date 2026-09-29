@@ -3,7 +3,7 @@ id: T-P0-38
 title: "Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-38
 claimed_at: 2026-09-29T13:36Z
 size: M
@@ -19,6 +19,11 @@ touches:
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/ownership-local.test.ts"
   - "packages/front/test/tsir-walk.test.ts"
+  - "packages/front/src/tsir-walk.ts"
+  - "packages/front/test/support/tsir-positions.ts"
+  - "packages/front/test/tsir-walk-guard.test.ts"
+  - "packages/front/test/fixtures/ownership-exact/input.ts"
+  - "fixtures/golden/tsir/*.tsir.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
@@ -60,9 +65,9 @@ Not a silent wrong meaning in the shipped pipeline today only because these pass
 
 ## Acceptance criteria
 
-- [ ] the four probes above each report TSL-E305 (front-end test, fails before)
-- [ ] `grep -rn '"k" in' packages/*/src` → no output
-- [ ] census recorded; `lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+- [x] the four probes above each report TSL-E305 (front-end test, fails before)
+- [x] `grep -rn '"k" in' packages/*/src` → no output
+- [x] census recorded; `lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
 
 ## Out of scope
 
@@ -74,3 +79,11 @@ Not a silent wrong meaning in the shipped pipeline today only because these pass
 
 ### 2026-09-29 · omp-reviewer · created (finding of the T-P0-33 review)
 - Evidence: probes above; `packages/front/src/ownership/{params,exact}.ts`, `packages/front/src/lower/module.ts:944`.
+
+### 2026-09-29 · omp-front-38 · claimed → review
+- Did: `tsir-walk.ts` now exposes one-level `stmtParts`/`exprParts`/`placeExprs` (walker built on them) and compile-time field-role tables `STMT_FIELDS`/`EXPR_FIELDS`/`PLACE_FIELDS`/`SOURCE_FIELDS`/`ITEM_FIELDS` (mapped over `keyof` each node, optional fields included: a scratch optional `extra?` on `extCall` gives TS2741, reverted), so a new OPTIONAL child field is now a compile error too (only "classified child but not visited" is caught at runtime, by the position tables). Rewrote on it: `ownership/exact.ts` (walkStmts; referencedLocals), `ownership/params.ts` (call-site/use collection; `throwAfterMutation` now sees throwing calls in any position and applies a statement's own effect after its operands; spanless statements positioned at their earliest expression), `ownership/local.ts` (escape scan via `exprParts`; statement walk now enters if/switch/loop conditions, loop init/update, place indices, non-var for-of iterables; `hasMutatingExtCall`/`mutatesRootIn` via walkStmts), `lower/module.ts` `effectSummary` (now `export`ed for tests; lambda params are not captures). All `nestedBlocks`/`allStatements`/`"k" in` idioms deleted.
+- Tests (failing-first: with the four old src files restored, 222 of 574 tests in the 5 touched test files fail; new code all pass): position tables (`support/tsir-positions.ts`, shared with T-P0-33's tables) x exactness E305 (statement, expression, block-taint, exact control, 11 source-level probes incl. the reviewer's four), params (call-site collection E301, later-use defeating last-use, throw-after-mutation E307 incl. before/own-value negatives), local (E306 by extCall and by structural write per block host, pending params per block host, E300 escape per position), effect summary (libEffects, mutatesParams, mutatesCaptures, throws), and `tsir-walk-guard.test.ts` (comment-stripped grep over packages/*/src for `"k" in`, `nestedBlocks`, `allStatements`, `Object.values(<node>)`, detector self-test, positive import check).
+- Acceptance: `grep -rn '"k" in' packages/*/src` -> no output. `pnpm check` exit 0 (log /tmp/claude-502/check-38-a.log; load 35-99 from unrelated processes, no timeout failure). Generators `--check` twice byte-identical (48 goldens, 97 corpus files); `pnpm tsc -p packages/tsconfig.json` clean; per-module `lake build TsLeanCorpus.Apps.<M>` 47/47; `lake build TsLeanCorpus TsLeanProofs` ok; `check-lean-axioms` TsLean 1061 / TsLeanCorpus 1788 / TsLeanProofs 432 clean.
+- Census (only `effects.libEffects` changes in 11 goldens, 19 functions; no throws/status/mutatesParams/mutatesCaptures change, no `throws` typed change, no manifest change, corpus Lean and source maps byte-identical, so NO merged proof affected, no theorem statement touched): decision-fold `evalNode` +Array#find (ReadonlyArray#prototype.find); field-path-project/group-by-head `groupByHead` +Map#constructor; field-path-shape `parseFieldPath` +String#split; matcher-eval `evaluateMExpr` +every,some; payment-port `findReceipt` +find; predicate-tree `evalTree` +map,every,some, `evalTreeDirect` +every,some, `explainTree` +flat,map; role-permissions `flattenPermissions`,`roleNames` +flat,map; security-label `covers` +Set#constructor, `join` +Math#max,Set#constructor, `meet` +Set#constructor,Math#min; simplify-policy `flattenAllOf`,`flattenAnyOf` +flat, `simplify` +map; visible-fields `unionFields` +Set#constructor. Reason: those libCalls sit in let/return/expression/condition/lambda positions; the old `effectSummary` only collected libCalls from `assign` values. Emission impact: `isPureBody` (translate/funs.ts:170) has no production caller (test only), so emitted purity is unchanged; 10 functions with throws null/false now evaluate `isPureBody` false (evalNode, parseFieldPath, evaluateMExpr, findReceipt, evalTree, evalTreeDirect, explainTree, flattenPermissions, roleNames, join).
+- Deviations: touches extended (list above); `effectSummary` exported; new fixture functions appended to `fixtures/ownership-exact/input.ts`; no file of T-P0-37/T-P1-21 touched.
+- Residuals: (1) `params.ts` last-use analysis does not count a write through a place root (`x.f = 1` after `f(x)`) as a later use (pre-existing, not a position miss). (2) `local.ts` `isPrimitiveExpr` skips primitive-typed calls, so an argument escaping into a call that returns a primitive is not an escape (v0 design). (3) `translate/src` generic `Object.values` walkers recurse over every child incl. `{name,value}` records, so they are not affected; not migrated.

@@ -705,7 +705,9 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/Map#constructor"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": true

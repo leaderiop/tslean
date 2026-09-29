@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { analyzeExactness } from "../src/ownership/exact.ts"
 import { extractProgram } from "../src/extract.ts"
+import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "./support/tsir-positions.ts"
+import type { TsirExpr } from "@ts-lean/tsir"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -113,5 +115,64 @@ describe("exactness analysis (T-P3-04)", () => {
     expect(JSON.stringify(first.analysis.violations)).toBe(
       JSON.stringify(second.analysis.violations),
     )
+  })
+})
+
+/** T-P0-38: the reflective read is found in EVERY TSIR position (the old walk
+ * skipped `{ name, value }` field records and condition positions). */
+describe("exactness walk reaches every position (T-P0-38)", () => {
+  const X = "l:f_x"
+  const keysOfX: TsirExpr = {
+    k: "libCall", model: "lib:es/Object#keys" as never,
+    receiver: { k: "var", ref: X as never, ...meta }, args: [], ...meta,
+  }
+  const violationsOf = (body: Parameters<typeof syntheticProgram>[0][number]["body"]): readonly string[] =>
+    analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body }])).violations.map((v) => v.code)
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("statement position %s", (_name, mk) => {
+    expect(violationsOf([mk(keysOfX)])).toEqual(["TSL-E305"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("expression position %s (under an if condition)", (_name, mk) => {
+    expect(violationsOf([{ k: "if", cond: mk(keysOfX), then: [], else: [] }])).toContain("TSL-E305")
+  })
+
+  it("a non-exact reassignment inside every block position taints the local", () => {
+    // `let a = {}` is exact; `a = x` in a nested block makes it inexact
+    // everywhere, so `Object.keys(a)` afterwards is refused.
+    const A = "l:f_a"
+    const varA: TsirExpr = { k: "var", ref: A as never, ...meta }
+    const keysOfA: TsirExpr = { k: "libCall", model: "lib:es/Object#keys" as never, receiver: varA, args: [], ...meta }
+    const objA: TsirExpr = { k: "object", decl: "t:input.ts#Rec" as never, fields: [], ...meta }
+    const reassign = { k: "assign", target: { k: "local", local: A }, value: { k: "var", ref: X, ...meta } } as never
+    for (const [name, host] of blockHosts) {
+      const body = [
+        { k: "let", id: A, name: "a", type: { k: "num" }, mutable: true, init: objA } as never,
+        host(reassign),
+        { k: "expr", expr: keysOfA } as never,
+      ]
+      expect(violationsOf(body), name).toEqual(["TSL-E305"])
+    }
+  })
+
+  it("keeps an exact local exact in every position (no false refusal)", () => {
+    const P = "l:f_p"
+    const keysOfP: TsirExpr = { k: "libCall", model: "lib:es/Object#keys" as never, receiver: { k: "var", ref: P as never, ...meta }, args: [], ...meta }
+    const letP = { k: "let", id: P, name: "p", type: { k: "num" }, mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [{ name: "a", value: lit(1) }], ...meta } } as never
+    for (const [name, mk] of stmtPositions) expect(violationsOf([letP, mk(keysOfP)]), name).toEqual([])
+  })
+
+  it("source-level probes (the reviewer's four, plus the other positions) each report TSL-E305", async () => {
+    const { program, analysis } = await analyzed()
+    const refused = new Set(analysis.violations.filter((v) => v.code === "TSL-E305").map((v) => v.decl))
+    for (const name of [
+      "posPlain", "posInField", "posInIf", "posInWhileCond", "posInForCond", "posInSpreadField",
+      "posInArray", "posInCond", "posInLambda", "posInSwitch", "posInForOf",
+    ]) {
+      expect(refused.has(fnId(program, name)), name).toBe(true)
+    }
+    for (const name of ["posExactInField", "posExactInIf"]) {
+      expect(refused.has(fnId(program, name)), name).toBe(false)
+    }
   })
 })

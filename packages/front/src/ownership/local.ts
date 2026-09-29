@@ -8,6 +8,7 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
+import { exprParts, placeExprs, stmtParts, walkStmts } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -212,79 +213,75 @@ function collect(fn: TsirFunction): Facts {
     scanChildren(expr, except)
   }
 
-  /** Descend into every expression-shaped child, including children held
-   * in wrapper objects without a `k` (TSIR `ExprField` is `{name, value}`). */
-  function scanChildren(node: object, except: LocalId | undefined): void {
-    for (const value of Object.values(node)) {
-      if (value === null || typeof value !== "object") continue
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item === null || typeof item !== "object") continue
-          if ("k" in item) scanExpr(item as TsirExpr, except)
-          else scanChildren(item, except)
-        }
-      } else if ("k" in value) {
-        scanExpr(value as TsirExpr, except)
-      } else {
-        scanChildren(value, except)
-      }
+  /** Descend into every expression-shaped child (total: object/spread fields,
+   * spread sources and array items included; see `tsir-walk.ts`). */
+  function scanChildren(node: TsirExpr, except: LocalId | undefined): void {
+    for (const part of exprParts(node)) {
+      if (Array.isArray(part)) walk(part as readonly TsirStmt[])
+      else scanExpr(part as TsirExpr, except)
     }
   }
 
   const walk = (statements: readonly TsirStmt[]): void => {
-    for (const statement of statements) {
-      if (statement.k === "let") {
-        locals.add(statement.id)
-        if (statement.init !== null) {
-          if (isAllocation(statement.init)) allocated.add(statement.id)
-          // A binding of another name aliases its initializer: whatever
-          // flows by reference into the init is now stored in this
-          // binding.
-          scanExpr(statement.init, undefined)
+    for (const statement of statements) visit(statement)
+  }
+
+  const visit = (statement: TsirStmt): void => {
+    if (statement.k === "let") {
+      locals.add(statement.id)
+      if (statement.init !== null) {
+        if (isAllocation(statement.init)) allocated.add(statement.id)
+        // A binding of another name aliases its initializer: whatever
+        // flows by reference into the init is now stored in this
+        // binding.
+        scanExpr(statement.init, undefined)
+      }
+      return
+    }
+    if (statement.k === "assign") {
+      const root = placeRoot(statement.target)
+      if (root !== undefined) {
+        const depth = placeDepth(statement.target)
+        if (depth > 0) {
+          deepMutations.push({ root, statement })
+          if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
         }
-        continue
+        // Storage into the local's OWN place reads itself (the except);
+        // a store into another root makes the value's locals escape.
+        scanExpr(statement.value, root)
       }
-      if (statement.k === "assign") {
-        const root = placeRoot(statement.target)
-        if (root !== undefined) {
-          const depth = placeDepth(statement.target)
-          if (depth > 0) {
-            deepMutations.push({ root, statement })
-            if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
-          }
-          // Storage into the local's OWN place reads itself (the except);
-          // a store into another root makes the value's locals escape.
-          scanExpr(statement.value, root)
-        }
-        continue
+      // An index expression inside the place (`a[f(x)] = v`) is evaluated
+      // like any other operand.
+      for (const index of placeExprs(statement.target)) scanExpr(index, undefined)
+      return
+    }
+    if (statement.k === "forOf") {
+      locals.add(statement.binding)
+      loopBindings.add(statement.binding)
+      const root = exprRoot(statement.iterable)
+      if (root !== undefined) forOfs.push({ root, body: statement.body })
+      // Iterating a local reads it (no alias is created); any other
+      // iterable expression is scanned like an operand.
+      if (statement.iterable.k !== "var") scanExpr(statement.iterable, undefined)
+      walk(statement.body)
+      return
+    }
+    if (statement.k === "return") {
+      if (statement.value !== null) {
+        // The root move: `return out` transfers ownership (nothing
+        // executes after the return), so a bare non-primitive local
+        // return is not an escape.
+        const bare = statement.value.k === "var" ? exprRoot(statement.value) : undefined
+        if (bare === undefined) scanExpr(statement.value, undefined)
       }
-      if (statement.k === "forOf") {
-        locals.add(statement.binding)
-        loopBindings.add(statement.binding)
-        const root = exprRoot(statement.iterable)
-        if (root !== undefined) forOfs.push({ root, body: statement.body })
-        walk(statement.body)
-        continue
-      }
-      if (statement.k === "return") {
-        if (statement.value !== null) {
-          // The root move: `return out` transfers ownership (nothing
-          // executes after the return), so a bare non-primitive local
-          // return is not an escape.
-          const bare = statement.value.k === "var" ? exprRoot(statement.value) : undefined
-          if (bare === undefined) scanExpr(statement.value, undefined)
-        }
-        continue
-      }
-      if (statement.k === "expr") {
-        scanExpr(statement.expr, undefined)
-        continue
-      }
-      if (statement.k === "throw") {
-        scanExpr(statement.value, undefined)
-        continue
-      }
-      for (const nested of nestedBlocks(statement)) walk(nested)
+      return
+    }
+    // `expr`, `throw`, and every compound statement: each expression
+    // position (conditions, discriminants, values) is scanned, each block
+    // walked, in evaluation order.
+    for (const part of stmtParts(statement)) {
+      if (Array.isArray(part)) walk(part as readonly TsirStmt[])
+      else scanExpr(part as TsirExpr, undefined)
     }
   }
 
@@ -300,19 +297,6 @@ function collect(fn: TsirFunction): Facts {
   }
 }
 
-function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
-  if (statement.k === "if") return [statement.then, statement.else]
-  if (statement.k === "loop" || statement.k === "forOf") return [statement.body]
-  if (statement.k === "try") {
-    return [statement.body, statement.handler ?? [], statement.finalizer ?? []]
-  }
-  if (statement.k === "switch") {
-    return [...statement.cases.map((c) => c.body), statement.default ?? []]
-  }
-  if (statement.k === "genBlock") return [statement.body]
-  return []
-}
-
 /** Whether the statement list contains a receiver-mutating ext-call that can
  * hit the array iterated by the loop rooted at `loopRoot`. The receiver is
  * attributed to its root local (spec 007 §12): another tracked local cannot
@@ -323,55 +307,25 @@ function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
  * refused. */
 function hasMutatingExtCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean {
   let found = false
-  const scan = (expr: TsirExpr): void => {
-    if (found) return
-    if (expr.k === "extCall") {
+  walkStmts(body, {
+    expr: (expr) => {
+      if (found || expr.k !== "extCall") return
       const last = expr.ext.slice(expr.ext.lastIndexOf(".") + 1)
-      if (MUTATING_METHODS.has(last)) {
-        const root = expr.receiver === undefined ? undefined : exprRoot(expr.receiver)
-        if (root === undefined || root === loopRoot) {
-          found = true
-          return
-        }
-      }
-    }
-    for (const value of Object.values(expr)) {
-      if (found) return
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (found) return
-          if (item !== null && typeof item === "object" && "k" in item) scan(item as TsirExpr)
-        }
-      } else if (value !== null && typeof value === "object" && "k" in value) {
-        scan(value as TsirExpr)
-      }
-    }
-  }
-  const walk = (statements: readonly TsirStmt[]): void => {
-    for (const statement of statements) {
-      if (statement.k === "assign") scan(statement.value)
-      if (statement.k === "let" && statement.init !== null) scan(statement.init)
-      if (statement.k === "expr") scan(statement.expr)
-      if (statement.k === "return" && statement.value !== null) scan(statement.value)
-      if (statement.k === "throw") scan(statement.value)
-      for (const nested of nestedBlocks(statement)) walk(nested)
-    }
-  }
-  walk(body)
+      if (!MUTATING_METHODS.has(last)) return
+      const root = expr.receiver === undefined ? undefined : exprRoot(expr.receiver)
+      if (root === undefined || root === loopRoot) found = true
+    },
+  })
   return found
 }
 
 function mutatesRootIn(root: LocalId, body: readonly TsirStmt[]): boolean {
   let found = false
-  const walk = (statements: readonly TsirStmt[]): void => {
-    for (const statement of statements) {
-      if (statement.k === "assign" && placeDepth(statement.target) > 0) {
-        if (placeRoot(statement.target) === root) found = true
-      }
-      for (const nested of nestedBlocks(statement)) walk(nested)
-    }
-  }
-  walk(body)
+  walkStmts(body, {
+    stmt: (statement) => {
+      if (statement.k === "assign" && placeDepth(statement.target) > 0 && placeRoot(statement.target) === root) found = true
+    },
+  })
   return found
 }
 

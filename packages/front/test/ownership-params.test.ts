@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { analyzeParamOwnership, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
 
 /** Hand-authored TSIR for the whole-program ownership questions. The
  * extraction-side path (analyzeLocalMutation) marks `mutatesParams`; here
@@ -240,5 +242,75 @@ describe("param ownership analysis (T-P3-05)", () => {
     const first = analyzeParamOwnership(program)
     const second = analyzeParamOwnership(program)
     expect(JSON.stringify(first)).toBe(JSON.stringify(second))
+  })
+})
+
+/** T-P0-38: call sites, later uses and throwing calls are found in EVERY TSIR
+ * position (the old walk visited only `expr`/`return`/`let`/`assign`/`throw`
+ * statements and skipped `{ name, value }` field records and conditions). */
+describe("param ownership walk reaches every position (T-P0-38)", () => {
+  const at = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
+  const num = { k: "num" } as const
+  const varX = (start: number): TsirExpr => ({ k: "var", ref: "l:caller_x" as never, type: num, span: at(start) })
+  const touchCall = (arg: TsirExpr, start: number): TsirExpr => ({ k: "call", callee: "v:input.ts#touch" as never, args: [arg], type: num, span: at(start) })
+  const boomCall = (start: number): TsirExpr => ({ k: "call", callee: "v:input.ts#boom" as never, args: [], type: num, span: at(start) })
+  const touch = {
+    name: "touch", exported: false, params: [{ name: "b" }], mutated: ["b"],
+    body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:touch_b" as never }, name: "f" }, value: { k: "lit", value: 1, type: num, span: at(5) } }] as TsirStmt[],
+  }
+  const later: TsirStmt = { k: "return", value: varX(100) }
+  const codes = (program: ReturnType<typeof syntheticProgram>, decl: string): readonly string[] =>
+    analyzeParamOwnership(program).violations.filter((v) => v.decl === decl).map((v) => v.code)
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a call site in statement position %s is collected (non-owned argument -> TSL-E301)", (_name, mk) => {
+    const program = syntheticProgram([touch, { name: "caller", exported: true, params: [{ name: "x" }], body: [mk(touchCall(varX(10), 9)), later] }])
+    expect(codes(program, "v:input.ts#touch")).toContain("TSL-E301")
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a call site in expression position %s is collected", (_name, mk) => {
+    const program = syntheticProgram([touch, { name: "caller", exported: true, params: [{ name: "x" }], body: [{ k: "expr", expr: mk(touchCall(varX(10), 9)) }, later] }])
+    expect(codes(program, "v:input.ts#touch")).toContain("TSL-E301")
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a LATER use of the argument in statement position %s defeats the last-use transfer", (_name, mk) => {
+    // touch(x) hands x over only if it is the last reference: a read of x in a
+    // condition / field / iterable after the call keeps it alive.
+    const program = syntheticProgram([touch, { name: "caller", exported: true, params: [{ name: "x" }], body: [{ k: "expr", expr: touchCall(varX(10), 9) }, mk(varX(100))] }])
+    expect(codes(program, "v:input.ts#touch")).toContain("TSL-E301")
+  })
+
+  it("control: with no later use the last-use transfer is accepted", () => {
+    const program = syntheticProgram([touch, { name: "caller", exported: true, params: [{ name: "x" }], body: [{ k: "expr", expr: touchCall(varX(10), 9) }] }])
+    expect(codes(program, "v:input.ts#touch")).toEqual([])
+  })
+
+  const mutating = (body: readonly TsirStmt[]) =>
+    syntheticProgram([
+      { name: "boom", exported: false, throws: true, body: [{ k: "throw", value: { k: "lit", value: 1, type: num, span: at(1) } }] },
+      { name: "mut", exported: false, params: [{ name: "p" }], mutated: ["p"], body },
+      { name: "caller", exported: true, params: [{ name: "q" }], body: [{ k: "expr", expr: { k: "call", callee: "v:input.ts#mut" as never, args: [{ k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: num, span: at(200) }], type: num, span: at(199) } }] },
+    ])
+  const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: { k: "lit", value: 1, type: num, span: at(20) } }
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a throwing call in statement position %s AFTER the first mutation refuses with TSL-E307", (_name, mk) => {
+    expect(codes(mutating([store, mk(boomCall(50))]), "v:input.ts#mut")).toEqual(["TSL-E307"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a throwing call in expression position %s AFTER the first mutation refuses with TSL-E307", (_name, mk) => {
+    expect(codes(mutating([store, { k: "expr", expr: mk(boomCall(50)) }]), "v:input.ts#mut")).toEqual(["TSL-E307"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a throwing call in statement position %s BEFORE the mutation is accepted", (_name, mk) => {
+    expect(codes(mutating([mk(boomCall(5)), store]), "v:input.ts#mut")).toEqual([])
+  })
+
+  it("the mutation's own value is evaluated before the store: a throwing call in it is accepted", () => {
+    const own: TsirStmt = { ...store, value: boomCall(30) } as TsirStmt
+    expect(codes(mutating([own]), "v:input.ts#mut")).toEqual([])
+  })
+
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a mutation in block position %s then a throw after it refuses with TSL-E307", (_name, host) => {
+    const thrower: TsirStmt = { k: "throw", value: { k: "lit", value: 1, type: num, span: at(60) } }
+    expect(codes(mutating([host(store), thrower]), "v:input.ts#mut")).toEqual(["TSL-E307"])
   })
 })

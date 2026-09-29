@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { blockHosts, exprPositions, meta, span, stmtPositions, syntheticProgram, lit } from "./support/tsir-positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -114,5 +116,64 @@ describe("local mutation analysis (T-P3-02)", () => {
       const seen = new Set([...facts.ownedLocals, ...facts.borrowedLocals, ...facts.escapingLocals])
       expect(seen.size).toBe(facts.ownedLocals.length + facts.borrowedLocals.length + facts.escapingLocals.length)
     }
+  })
+})
+
+/** T-P0-38: the local-mutation walk reaches every TSIR position (the old
+ * live-iteration scan skipped `{ name, value }` field records and every
+ * condition; the statement walk never entered a `for` init/update or a
+ * condition, and dropped `switch` discriminants and place indices). */
+describe("local mutation walk reaches every position (T-P0-38)", () => {
+  const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const varOf = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const XS = "l:f_xs"
+  const arrayLet = (id: string): TsirStmt => ({ k: "let", id: id as never, name: id, type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } })
+  const analyze = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string }> = []) => {
+    const program = syntheticProgram([{ name: "f", params, body }])
+    const analysis = analyzeLocalMutation(program)
+    return { analysis, decl: "v:input.ts#f", codes: analysis.violations.map((v) => v.code) }
+  }
+
+  const pushOnUnknown: TsirExpr = { k: "extCall", ext: "x:es/ReadonlyArray#prototype.push" as never, args: [], ...meta }
+  const forOfXs = (inner: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_y" as never, iterable: varOf(XS, ARR), body: inner, label: null })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("an unattributable mutating call in statement position %s of a for-of body is TSL-E306", (_name, mk) => {
+    expect(analyze([arrayLet(XS), forOfXs([mk(pushOnUnknown)])]).codes).toContain("TSL-E306")
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("an unattributable mutating call in expression position %s of a for-of body is TSL-E306", (_name, mk) => {
+    expect(analyze([arrayLet(XS), forOfXs([{ k: "expr", expr: mk(pushOnUnknown) }])]).codes).toContain("TSL-E306")
+  })
+
+  const indexWrite: TsirStmt = { k: "assign", target: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, value: lit(1) }
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a structural write to the iterated array in block position %s of a for-of body is TSL-E306", (_name, host) => {
+    expect(analyze([arrayLet(XS), forOfXs([host(indexWrite)])]).codes).toContain("TSL-E306")
+  })
+
+  it.each(blockHosts.map(([name, host]) => [name, host] as const))("a parameter field write in block position %s is marked pending", (_name, host) => {
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_p" as never }, name: "a" }, value: lit(1) }
+    const { analysis, decl } = analyze([host(write)], [{ name: "p" }])
+    expect(analysis.pendingParams.get(decl as never)).toEqual(["l:f_p"])
+    expect(analysis.violations).toEqual([])
+  })
+
+  // `o` is allocated locally, stored into a fresh record in the probed position
+  // (it escapes), and written after: TSL-E300 iff the walk saw the store.
+  const O = "l:f_o"
+  const objLet: TsirStmt = { k: "let", id: O as never, name: "o", type: REF, mutable: false, init: { k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: REF, span } }
+  const storeO: TsirExpr = { k: "object", decl: "t:input.ts#Rec" as never, fields: [{ name: "inner", value: varOf(O, REF) }], type: REF, span }
+  const writeO: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: O as never }, name: "v" }, value: lit(1) }
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("an escape in statement position %s makes a later write TSL-E300", (_name, mk) => {
+    expect(analyze([objLet, mk(storeO), writeO]).codes).toEqual(["TSL-E300"])
+  })
+
+  it("control: without the escaping store the write is accepted", () => {
+    expect(analyze([objLet, writeO]).codes).toEqual([])
+  })
+
+  it("an escape inside an object field of a returned record makes a later write TSL-E300", () => {
+    expect(analyze([objLet, { k: "expr", expr: { k: "object", decl: "t:input.ts#Rec" as never, fields: [{ name: "f", value: storeO }], type: REF, span } }, writeO]).codes).toEqual(["TSL-E300"])
   })
 })

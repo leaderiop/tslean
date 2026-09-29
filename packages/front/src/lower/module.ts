@@ -51,6 +51,7 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 
 
 import { lowerFunctionBody, lowerStmtList } from "./stmt.ts"
+import { walkStmts } from "../tsir-walk.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
  * per declaration: a declaration either lowers fully or is omitted from the
@@ -927,40 +928,31 @@ function lowerClass(
 /** The function's effect summary derives from the lowered statements: throws
  * come from `throw`, param mutation from `assign` Places rooted at a
  * parameter, and lib effects from the `libCall` models actually called. */
-function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): TsirFunction["effects"] {
+export function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): TsirFunction["effects"] {
   let throws = false
   const mutates = new Set<LocalId>()
   let mutatesCaptures = false
   const libEffects = new Set<string>()
-  const seen = new Set<TsirExpr>()
+  // A lambda's own parameters are not captures of the enclosing function.
+  const lambdaParams = new Set<LocalId>()
 
-  const walkExpr = (expr: TsirExpr): void => {
-    if (seen.has(expr)) return
-    seen.add(expr)
-    if (expr.k === "libCall") libEffects.add(expr.model)
-    for (const value of Object.values(expr)) {
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item !== null && typeof item === "object" && "k" in item) walkExpr(item as TsirExpr)
-        }
-      } else if (value !== null && typeof value === "object" && "k" in value) {
-        walkExpr(value as TsirExpr)
+  // One total walk (tsir-walk.ts, T-P0-38): every statement and expression
+  // position is reached, object/spread fields, conditions, iterables,
+  // discriminants and lambda bodies included.
+  walkStmts(statements, {
+    stmt: (statement) => {
+      if (statement.k === "throw") throws = true
+      if (statement.k === "assign") {
+        const root = placeRoot(statement.target)
+        if (root !== undefined && paramIds.includes(root)) mutates.add(root)
+        else if (root !== undefined && !lambdaParams.has(root)) mutatesCaptures = true
       }
-    }
-  }
-
-  const walkStatement = (statement: TsirStmt): void => {
-    if (statement.k === "throw") throws = true
-    if (statement.k === "assign") {
-      const root = placeRoot(statement.target)
-      if (root !== undefined && paramIds.includes(root)) mutates.add(root)
-      else if (root !== undefined) mutatesCaptures = true
-      walkExpr(statement.value)
-    }
-    for (const nested of nestedBlocks(statement)) walkStatement(nested)
-  }
-
-  for (const statement of statements) walkStatement(statement)
+    },
+    expr: (expr) => {
+      if (expr.k === "libCall") libEffects.add(expr.model)
+      if (expr.k === "lambda") for (const param of expr.params) lambdaParams.add(param.id)
+    },
+  })
   return {
     throws,
     mutatesParams: [...mutates],
@@ -968,23 +960,6 @@ function effectSummary(statements: readonly TsirStmt[], paramIds: readonly Local
     async: false,
     libEffects: [...libEffects] as LibModelId[],
   }
-}
-
-function nestedBlocks(statement: TsirStmt): readonly TsirStmt[] {
-  const out: TsirStmt[] = []
-  if (statement.k === "if") {
-    out.push(...statement.then, ...statement.else)
-  } else if (statement.k === "loop" || statement.k === "forOf") {
-    out.push(...statement.body)
-  } else if (statement.k === "try") {
-    out.push(...statement.body)
-    if (statement.handler !== null) out.push(...statement.handler)
-    if (statement.finalizer !== null) out.push(...statement.finalizer)
-  } else if (statement.k === "switch") {
-    for (const c of statement.cases) out.push(...c.body)
-    if (statement.default !== null) out.push(...statement.default)
-  }
-  return out
 }
 
 function placeRoot(place: Place): LocalId | undefined {

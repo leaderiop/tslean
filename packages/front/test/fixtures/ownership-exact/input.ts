@@ -77,3 +77,67 @@ export const keysOfCallResult = (): ReadonlyArray<string> => {
 const makePoint = (p: Point): Point => {
   return { x: p.x, y: p.y };
 };
+
+// --- T-P0-38: the same reflective read in every position ---------------------
+// Each takes a non-exact parameter and reflects over it; the position of the
+// `Object.keys(x)` call is the only difference. The analysis must refuse ALL of
+// them (a walk that only looks at `return`/`let`/`expr` statements and skips
+// `{ name, value }` field records and condition positions accepts all but the
+// first).
+
+export interface Rec {
+  readonly a: number
+}
+
+export const posPlain = (x: Rec): ReadonlyArray<string> => Object.keys(x);
+export const posInField = (x: Rec) => ({ ks: Object.keys(x) });
+export const posInIf = (x: Rec): number => {
+  if (Object.keys(x).length > 0) return 1;
+  return 0;
+};
+export const posInWhileCond = (x: Rec): number => {
+  let n = 0;
+  while (Object.keys(x).length > n) {
+    n = n + 1;
+  }
+  return n;
+};
+export const posInForCond = (x: Rec): number => {
+  let n = 0;
+  for (let i = 0; i < Object.keys(x).length; i = i + 1) {
+    n = n + 1;
+  }
+  return n;
+};
+export const posInSpreadField = (x: Rec) => {
+  const base = { a: 1 };
+  return { ...base, ks: Object.keys(x) };
+};
+export const posInArray = (x: Rec) => [Object.keys(x)];
+export const posInCond = (x: Rec, c: boolean) => (c ? Object.keys(x) : ["z"]);
+export const posInLambda = (x: Rec) => () => Object.keys(x);
+export const posInSwitch = (x: Rec): number => {
+  switch (Object.keys(x).length) {
+    case 0:
+      return 0;
+    default:
+      return 1;
+  }
+};
+export const posInForOf = (x: Rec): number => {
+  let n = 0;
+  for (const k of Object.keys(x)) {
+    n = n + k.length;
+  }
+  return n;
+};
+/** Control: literal-built, must stay accepted in every position. */
+export const posExactInField = () => {
+  const p = { a: 1 };
+  return { ks: Object.keys(p) };
+};
+export const posExactInIf = (): number => {
+  const p = { a: 1 };
+  if (Object.keys(p).length > 0) return 1;
+  return 0;
+};

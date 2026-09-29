@@ -743,7 +743,10 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.every",
+          "lib:es/ReadonlyArray#prototype.some"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false

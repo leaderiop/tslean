@@ -1,4 +1,5 @@
-import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -76,39 +77,17 @@ function reflectionOf(expr: TsirExpr): boolean {
 
 const isObjectLiteralOrigin = (expr: TsirExpr): boolean => expr.k === "object"
 
-/** Local ids referenced anywhere inside the expression. */
-function referencedLocals(expr: TsirExpr, into: Set<LocalId>): void {
-  if (expr.k === "var") {
-    const ref = String(expr.ref)
-    if (ref.startsWith("l:")) into.add(ref as LocalId)
-    return
-  }
-  for (const value of Object.values(expr)) {
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item !== null && typeof item === "object" && "k" in item) {
-          referencedLocals(item as TsirExpr, into)
-        }
-      }
-    } else if (value !== null && typeof value === "object" && "k" in value) {
-      referencedLocals(value as TsirExpr, into)
-    }
-  }
+/** Local ids referenced anywhere inside the expression (total walk: object
+ * fields, conditions and lambda bodies included). */
+function referencedLocals(root: TsirExpr, into: Set<LocalId>): void {
+  walkTsirExpr(root, {
+    expr: (expr) => {
+      if (expr.k !== "var") return
+      const ref = String(expr.ref)
+      if (ref.startsWith("l:")) into.add(ref as LocalId)
+    },
+  })
 }
-
-function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
-  if (statement.k === "if") return [statement.then, statement.else]
-  if (statement.k === "loop" || statement.k === "forOf") return [statement.body]
-  if (statement.k === "try") {
-    return [statement.body, statement.handler ?? [], statement.finalizer ?? []]
-  }
-  if (statement.k === "switch") {
-    return [...statement.cases.map((c) => c.body), statement.default ?? []]
-  }
-  if (statement.k === "genBlock") return [statement.body]
-  return []
-}
-
 
 /** Every `spread` value of a `spreadMerge`, through the branches of its `when`s. */
 function spreadValues(sources: ReadonlyArray<ObjectSource>): TsirExpr[] {
@@ -177,7 +156,7 @@ export function analyzeExactness(
         }
       }
 
-      const walkExpr = (expr: TsirExpr): void => {
+      const checkExpr = (expr: TsirExpr): void => {
         if (reflectionOf(expr)) {
           if (expr.k === "libCall" || expr.k === "extCall") {
             // The reflected value is the receiver (preserved on
@@ -208,62 +187,26 @@ export function analyzeExactness(
             }
           }
         }
-        for (const value of Object.values(expr)) {
-          if (Array.isArray(value)) {
-            for (const item of value) {
-              if (item !== null && typeof item === "object" && "k" in item) walkExpr(item as TsirExpr)
-            }
-          } else if (value !== null && typeof value === "object" && "k" in value) {
-            walkExpr(value as TsirExpr)
-          }
-        }
       }
 
-      function exprRoot(e: TsirExpr): LocalId | undefined {
-        if (e.k === "var") {
-          const ref = String(e.ref)
-          return ref.startsWith("l:") ? (ref as LocalId) : undefined
-        }
-        return undefined
-      }
-
-      const walk = (statements: readonly TsirStmt[]): void => {
-        for (const statement of statements) {
+      // One total walk: a statement is announced before its expressions, in
+      // source order, so a `let` is classified before its later uses.
+      walkStmts(fn.body, {
+        stmt: (statement) => {
           if (statement.k === "let") {
-            if (statement.init === null) continue
-            const shape = originExact(statement.init)
-            if (shape === true) exact.add(statement.id)
+            if (statement.init === null) return
+            if (originExact(statement.init)) exact.add(statement.id)
             else inexact.add(statement.id)
-            walkExpr(statement.init)
-            continue
+            return
           }
-          if (statement.k === "assign") {
+          if (statement.k === "assign" && statement.target.k === "local") {
             // A rebinding of a bare local: its origin decides exactness.
-            if (statement.target.k === "local") {
-              const shape = originExact(statement.value)
-              if (shape === true) exact.add(statement.target.local)
-              else inexact.add(statement.target.local)
-            }
-            walkExpr(statement.value)
-            continue
+            if (originExact(statement.value)) exact.add(statement.target.local)
+            else inexact.add(statement.target.local)
           }
-          if (statement.k === "expr") {
-            walkExpr(statement.expr)
-            continue
-          }
-          if (statement.k === "return" && statement.value !== null) {
-            walkExpr(statement.value)
-            continue
-          }
-          if (statement.k === "throw") {
-            walkExpr(statement.value)
-            continue
-          }
-          for (const nested of nestedBlocks(statement)) walk(nested)
-        }
-      }
-
-      walk(fn.body)
+        },
+        expr: checkExpr,
+      })
 
       for (const ref of reflectOverUnknown) {
         violations.push({

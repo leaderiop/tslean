@@ -277,7 +277,9 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/Array#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false

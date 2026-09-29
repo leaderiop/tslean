@@ -252,7 +252,10 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/Array#prototype.flat",
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false
@@ -534,7 +537,10 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/Array#prototype.flat",
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false

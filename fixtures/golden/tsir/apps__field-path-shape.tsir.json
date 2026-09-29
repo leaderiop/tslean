@@ -1297,7 +1297,9 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/String#prototype.split"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false

@@ -1,4 +1,5 @@
 import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
  * (T-P3-05, spec 007 §4 R-UniqueParam and §8 R-ThrowPath).
@@ -70,27 +71,6 @@ function isFreshAllocation(expr: TsirExpr): boolean {
   return expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
 }
 
-function nestedBlocks(statement: TsirStmt): readonly (readonly TsirStmt[])[] {
-  if (statement.k === "if") return [statement.then, statement.else]
-  if (statement.k === "loop" || statement.k === "forOf") return [statement.body]
-  if (statement.k === "try") {
-    return [statement.body, statement.handler ?? [], statement.finalizer ?? []]
-  }
-  if (statement.k === "switch") {
-    return [...statement.cases.map((c) => c.body), statement.default ?? []]
-  }
-  if (statement.k === "genBlock") return [statement.body]
-  return []
-}
-
-/** Every statement of the function in pre-order. */
-function* allStatements(body: readonly TsirStmt[]): Generator<TsirStmt> {
-  for (const statement of body) {
-    yield statement
-    for (const nested of nestedBlocks(statement)) yield* allStatements(nested)
-  }
-}
-
 function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<LocalId, number[]>): void {
   const recordRef = (ref: string, start: number): void => {
     if (!ref.startsWith("l:")) return
@@ -98,33 +78,24 @@ function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<L
     list.push(start)
     localSpans.set(ref as LocalId, list)
   }
-  const walkExpr = (expr: TsirExpr): void => {
-    const span = (expr as { readonly span?: { readonly start?: number } }).span
-    const start = span?.start ?? Number.MAX_SAFE_INTEGER
+  const visitExpr = (expr: TsirExpr): void => {
+    const start = spanStartOf(expr)
     if (expr.k === "call" && String(expr.callee).startsWith("v:")) {
       const argRefs = new Set<string>()
-      const scanArg = (arg: TsirExpr): void => {
-        const argSpan = (arg as { readonly span?: { readonly start?: number } }).span
-        const argStart = argSpan?.start ?? Number.MAX_SAFE_INTEGER
-        if (arg.k === "var") {
-          const ref = String(arg.ref)
-          if (ref.startsWith("l:")) {
+      for (const arg of expr.args) {
+        // Every reference inside the argument (object fields, conditions
+        // and lambda bodies included) is this call's own read.
+        walkTsirExpr(arg, {
+          expr: (inner) => {
+            if (inner.k !== "var") return
+            const ref = String(inner.ref)
+            if (!ref.startsWith("l:")) return
+            const argStart = spanStartOf(inner)
             argRefs.add(`${ref as LocalId}@${argStart}`)
             recordRef(ref, argStart)
-          }
-          return
-        }
-        for (const value of Object.values(arg)) {
-          if (Array.isArray(value)) {
-            for (const item of value) {
-              if (item !== null && typeof item === "object" && "k" in item) scanArg(item as TsirExpr)
-            }
-          } else if (value !== null && typeof value === "object" && "k" in value) {
-            scanArg(value as TsirExpr)
-          }
-        }
+          },
+        })
       }
-      for (const arg of expr.args) scanArg(arg)
       sites.push({
         caller: fn.id,
         callee: expr.callee as DeclId,
@@ -137,25 +108,10 @@ function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<L
     if (expr.k === "lambda") {
       for (const captured of expr.captures) recordRef(captured, start)
     }
-    for (const value of Object.values(expr)) {
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item !== null && typeof item === "object" && "k" in item) walkExpr(item as TsirExpr)
-        }
-      } else if (value !== null && typeof value === "object" && "k" in value) {
-        walkExpr(value as TsirExpr)
-      }
-    }
   }
 
-  for (const statement of allStatements(fn.body)) {
-    if (statement.k === "assign") walkExpr(statement.value)
-    else if (statement.k === "let" && statement.init !== null) walkExpr(statement.init)
-    else if (statement.k === "expr") walkExpr(statement.expr)
-    else if (statement.k === "return" && statement.value !== null) walkExpr(statement.value)
-    else if (statement.k === "throw") walkExpr(statement.value)
-    else if (statement.k === "forOf") walkExpr(statement.iterable)
-  }
+  // One total walk: every expression of the body, in every position.
+  walkStmts(fn.body, { expr: visitExpr })
 }
 
 function spanStartOf(node: unknown): number {
@@ -163,9 +119,29 @@ function spanStartOf(node: unknown): number {
   return span?.start ?? Number.MAX_SAFE_INTEGER
 }
 
+/** Where a statement sits in the source. Lowered statements carry no span of
+ * their own (only expressions do), so a statement without one is positioned at
+ * its earliest expression; a statement with no expression at all is unplaced
+ * (`MAX_SAFE_INTEGER`, after everything). */
+function statementStart(statement: TsirStmt): number {
+  const own = (statement as { readonly span?: { readonly start?: number } }).span?.start
+  if (own !== undefined) return own
+  let earliest = Number.MAX_SAFE_INTEGER
+  walkStmts([statement], {
+    expr: (expr) => {
+      const start = (expr as { readonly span?: { readonly start?: number } }).span?.start
+      if (start !== undefined && start < earliest) earliest = start
+    },
+  })
+  return earliest
+}
+
 /** The first span position where the function mutates ANY of its
  * parameters, and whether a throw (or a call to a same-module throwing
- * function) appears after it. */
+ * function, in ANY position: a `let` initialiser, a condition, an object
+ * field, a return value) appears after it. The walk is written over the
+ * one-level `stmtParts` / `exprParts` so a statement's own effect is applied
+ * AFTER its operands (`p.x = f()` evaluates `f()` before the store). */
 function throwAfterMutation(
   fn: TsirFunction,
   mutatedParams: ReadonlySet<LocalId>,
@@ -173,8 +149,31 @@ function throwAfterMutation(
 ): { readonly firstMutation: number | null; readonly throwsLater: boolean } {
   let firstMutation: number | null = null
   let throwsLater = false
-  for (const statement of allStatements(fn.body)) {
-    const start = spanStartOf(statement)
+
+  const visitParts = (parts: ReturnType<typeof exprParts>): void => {
+    for (const part of parts) {
+      if (Array.isArray(part)) for (const statement of part as readonly TsirStmt[]) visitStmt(statement)
+      else visitExpr(part as TsirExpr)
+    }
+  }
+
+  const visitExpr = (expr: TsirExpr): void => {
+    visitParts(exprParts(expr))
+    if (firstMutation === null) return
+    const isCall = expr.k === "call" || expr.k === "extCall" || expr.k === "libCall"
+    if (!isCall || spanStartOf(expr) < firstMutation) return
+    const name =
+      expr.k === "call"
+        ? String(expr.callee).replace(/^v:[^#]*#/, "")
+        : expr.k === "extCall"
+          ? String(expr.ext)
+          : String(expr.model)
+    if (throwingCallees.has(name)) throwsLater = true
+  }
+
+  const visitStmt = (statement: TsirStmt): void => {
+    const start = statementStart(statement)
+    visitParts(stmtParts(statement))
     if (statement.k === "assign") {
       let cursor: unknown = statement.target
       while (cursor !== null && typeof cursor === "object") {
@@ -196,20 +195,9 @@ function throwAfterMutation(
     if (statement.k === "throw" && firstMutation !== null && start >= firstMutation) {
       throwsLater = true
     }
-    if (statement.k === "expr" && firstMutation !== null) {
-      const expr = statement.expr
-      const isCall = expr.k === "call" || expr.k === "extCall" || expr.k === "libCall"
-      if (isCall && spanStartOf(expr) >= firstMutation) {
-        const name =
-          expr.k === "call"
-            ? String(expr.callee).replace(/^v:[^#]*#/, "")
-            : expr.k === "extCall"
-              ? String(expr.ext)
-              : String(expr.model)
-        if (throwingCallees.has(name)) throwsLater = true
-      }
-    }
   }
+
+  for (const statement of fn.body) visitStmt(statement)
   return { firstMutation, throwsLater }
 }
 

@@ -1482,7 +1482,9 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
         "throws": false
