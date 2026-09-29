@@ -1,5 +1,66 @@
 {
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
   "constants": [
     {
       "exported": false,
@@ -134,7 +195,13 @@
       "exported": true,
       "id": "v:apps/decisions-fail-closed.ts#evaluate",
       "name": "evaluate",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:role"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:role",
@@ -190,7 +257,13 @@
       "exported": true,
       "id": "v:apps/decisions-fail-closed.ts#resolverAnonymous",
       "name": "resolverAnonymous",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:subject"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:subject",
@@ -245,7 +318,13 @@
       "exported": true,
       "id": "v:apps/decisions-fail-closed.ts#resolverNever",
       "name": "resolverNever",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:subject"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:subject",

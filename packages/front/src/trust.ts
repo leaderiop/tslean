@@ -12,6 +12,14 @@ import { spanOf } from "./span.ts"
 
 let assumptionCounter = 0
 
+/** Restart the trust assumption ids (`a:trust-1`, …) for one extraction: the
+ * counter is module state, so a second extraction in the same process used to
+ * continue where the first stopped and produce a different program (T-P3-08,
+ * found by the in-process determinism test). */
+export function resetTrustAssumptionIds(): void {
+  assumptionCounter = 0
+}
+
 function nextAssumptionId(): AssumptionId {
   assumptionCounter += 1
   return `a:trust-${assumptionCounter}`

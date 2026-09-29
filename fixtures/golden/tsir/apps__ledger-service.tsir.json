@@ -11,6 +11,66 @@
         "line": 40,
         "start": 1313
       }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/ledger-service.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/ledger-service.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/ledger-service.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/ledger-service.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/ledger-service.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],
@@ -616,7 +676,16 @@
       "exported": true,
       "id": "v:apps/ledger-service.ts#applyCredit",
       "name": "applyCredit",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:accounts",
+          "l:account",
+          "l:amount",
+          "l:a"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:accounts",
@@ -932,7 +1001,14 @@
       "exported": true,
       "id": "v:apps/ledger-service.ts#lookupBalance",
       "name": "lookupBalance",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:accounts",
+          "l:account"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:accounts",

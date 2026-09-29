@@ -23,6 +23,66 @@
         "line": 72,
         "start": 3066
       }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-tree.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],
@@ -1823,7 +1883,15 @@
       "exported": true,
       "id": "v:apps/predicate-tree.ts#evalTree",
       "name": "evalTree",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:field",
+          "l:c"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
@@ -3268,7 +3336,14 @@
       "exported": true,
       "id": "v:apps/predicate-tree.ts#evalTreeDirect",
       "name": "evalTreeDirect",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:self",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",
@@ -3738,7 +3813,16 @@
       "exported": true,
       "id": "v:apps/predicate-tree.ts#explainTree",
       "name": "explainTree",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:c",
+          "l:own",
+          "l:fromChildren"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:self",

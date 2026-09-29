@@ -426,7 +426,7 @@ describe("throw-path rule across loop back-edges (T-P0-39)", () => {
 
   it("the extracted probes: c6 (for), for-of and while shapes are TSL-E307; the guard-before-loop and no-throw shapes are not", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true, reportOwnershipOnly: true })
     const byName = (name: string) => extracted.modules.flatMap((m) => m.functions).find((f) => f.name === name)
     const ownsAll = new Map<DeclId, string[]>()
     for (const name of ["c6", "c6ForOf", "c6While", "guardBeforeLoop", "loopNoThrow"]) ownsAll.set(byName(name)!.id, ["b"])
@@ -668,7 +668,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
 
   it("the extracted probes", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-params/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-params/tsconfig.json", { repoRoot: root, keepReceiverMutation: true, reportOwnershipOnly: true })
     const fns = extracted.modules.flatMap((m) => m.functions)
     const ownsAll = new Map<DeclId, string[]>(fns.map((f) => [f.id, ["b"]]))
     const analysis = analyzeParamOwnership(extracted, { ownsParamNames: ownsAll, registry: await libraryRegistry })
@@ -723,7 +723,7 @@ describe("throw classification vs the TypeScript lib (T-P0-41)", () => {
 describe("uniqueness of a last-use argument (T-P0-43)", () => {
   it("the extracted probes are TSL-E301; the controls are accepted", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true, reportOwnershipOnly: true })
     const fns = extracted.modules.flatMap((m) => m.functions)
     const analysis = analyzeParamOwnership(extracted)
     const touchId = fns.find((f) => f.name === "touch")!.id

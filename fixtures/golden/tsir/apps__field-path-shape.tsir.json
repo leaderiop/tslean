@@ -1,5 +1,66 @@
 {
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/field-path-shape.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/field-path-shape.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/field-path-shape.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/field-path-shape.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/field-path-shape.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
   "constants": [],
   "externals": [
     {
@@ -115,7 +176,14 @@
       "exported": true,
       "id": "v:apps/field-path-shape.ts#compareFieldPaths",
       "name": "compareFieldPaths",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:specA",
+          "l:specB"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:specA",
@@ -891,7 +959,14 @@
       "exported": true,
       "id": "v:apps/field-path-shape.ts#compareShapes",
       "name": "compareShapes",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:a",
@@ -1195,7 +1270,14 @@
       "exported": false,
       "id": "v:apps/field-path-shape.ts#isStrictPrefix",
       "name": "isStrictPrefix",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:shorter",
+          "l:longer"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:shorter",
@@ -1307,7 +1389,13 @@
       "exported": true,
       "id": "v:apps/field-path-shape.ts#parseFieldPath",
       "name": "parseFieldPath",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:spec"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:spec",
@@ -1599,7 +1687,14 @@
       "exported": false,
       "id": "v:apps/field-path-shape.ts#samePath",
       "name": "samePath",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:a",
@@ -2217,7 +2312,15 @@
       "exported": true,
       "id": "v:apps/field-path-shape.ts#shapeOf",
       "name": "shapeOf",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:spec"
+        ],
+        "escapingLocals": [
+          "l:segments"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:spec",

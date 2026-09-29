@@ -216,6 +216,40 @@ export const CODES = {
     title: "A closure mutates a captured local, or the capture is observed through another path",
     hint: "Return the accumulated value from the callback instead of mutating the capture.",
   },
+  // T-P3-08 (CCR-EL-152): the ownership passes run on the lowered program and
+  // refuse the declaration (`ownership/integrate.ts`). Titles and hints follow
+  // spec 008's ownership block. TSL-E305 is registered here and computed, but
+  // not yet enforced (the exactness decision, H-gate of T-P3-11).
+  "TSL-E300": {
+    block: "ownership",
+    title: "A place is mutated after its root escaped (or after a move)",
+    hint: "Mutate before the value escapes, or allocate a fresh copy after the escape.",
+  },
+  "TSL-E301": {
+    block: "ownership",
+    title: "A mutating parameter lacks proven unique ownership at some call site",
+    hint: "Pass a freshly allocated value, or make the call the last use of the argument.",
+  },
+  "TSL-E304": {
+    block: "ownership",
+    title: "Object-valued `Map`/`Set` keys or `includes`/`indexOf` membership",
+    hint: "Key collections by a primitive field of the record.",
+  },
+  "TSL-E305": {
+    block: "ownership",
+    title: "A reflective operation on a value that is not exact",
+    hint: "Narrow to an exact record (validate at the boundary) before reflecting.",
+  },
+  "TSL-E306": {
+    block: "ownership",
+    title: "The iterated array is mutated inside its own loop",
+    hint: "Iterate a copy, or collect the mutations and apply them after the loop.",
+  },
+  "TSL-E307": {
+    block: "ownership",
+    title: "Post-state on the throw path cannot be carried to a rebinding owner",
+    hint: "Rebind on both paths: return the updated value together with the failure.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES

@@ -101,7 +101,7 @@ describe("trust annotator (TSL-S4)", () => {
  * summary misses is treated as borrowed. */
 describe("parameter mutation summary (T-P0-40)", () => {
   const MUTATION_TSCONFIG = "packages/front/test/fixtures/effects/mutation/tsconfig.json"
-  const extractMutation = () => extractProgram(MUTATION_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true })
+  const extractMutation = () => extractProgram(MUTATION_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
   const summaries = async (): Promise<Map<string, readonly string[]>> => {
     const { program } = await extractMutation()
     return new Map(program.modules.flatMap((m) => m.functions.map((f) => [f.name, f.effects.mutatesParams] as const)))

@@ -84,7 +84,10 @@ export interface ExtractOptions {
   readonly repoRoot: string
   /** Pre-hash hook (T-P0-10): refines effect summaries and appends trust
    * assumptions to the built program before the content hash is computed. */
-  readonly annotate?: (program: TsirProgram, project: LoadedProject) => void
+  /** Post-lowering annotation (effects, thrown types, trust, ownership). It
+   * may refuse declarations with {@link refuseAfterLowering}, which updates
+   * `outcomes` and the program's diagnostics in place (T-P3-08). */
+  readonly annotate?: (program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[]) => void
   /** Census support (T-P0-13): extract only the module at this
    * repo-relative path (the project still opens whole, so cross-file
    * symbols resolve); other loaded files are ignored. */
@@ -112,7 +115,7 @@ export async function extractProgram(
   return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
     options?.onLoaded?.(project)
     const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true)
-    options?.annotate?.(result.program, project)
+    options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
     return { program: withContentHash(result.program), outcomes: result.outcomes }
   })
 }
@@ -353,6 +356,66 @@ function closeOverRefusedDependencies(
       return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
     })
   }
+}
+
+/** A declaration the post-lowering analyses refuse (the thrown-type rules,
+ * the ownership passes), with the span of the declaration when it is no
+ * longer in the program. */
+export interface LateRefusal {
+  readonly decl: string
+  readonly code: DiagnosticCode
+  readonly message: string
+  readonly span?: SourceSpan
+}
+
+/** Refuse declarations AFTER lowering (T-P3-08): each is removed from its
+ * module with the externals only it used, its outcome becomes `refused` with
+ * every code found for it, a located error diagnostic is added (the
+ * declaration's span, never a placeholder), and every user of a removed
+ * declaration is refused in turn (`TSL-E217`, the same closure as the
+ * lowering's). Mutates `program` and `outcomes` in place, like the rest of the
+ * annotation step; the content hash is recomputed by the caller. */
+export function refuseAfterLowering(program: TsirProgram, outcomes: DeclarationOutcome[], refusals: readonly LateRefusal[]): void {
+  if (refusals.length === 0) return
+  const diagnostics = program.diagnostics as unknown as Diagnostic[]
+  const spans = new Map<string, SourceSpan>()
+  for (const module of program.modules) {
+    for (const fn of module.functions) spans.set(fn.id, fn.span)
+    for (const constant of module.constants) spans.set(constant.id, constant.span)
+  }
+  const codesByDecl = new Map<string, DiagnosticCode[]>()
+  for (const refusal of refusals) {
+    const span = spans.get(refusal.decl) ?? refusal.span
+    if (span !== undefined) {
+      diagnostics.push({
+        code: refusal.code,
+        category: "error",
+        message: `${CODES[refusal.code].title}: ${refusal.message}`,
+        span,
+        hint: CODES[refusal.code].hint,
+      } as Diagnostic)
+    }
+    const codes = codesByDecl.get(refusal.decl) ?? []
+    if (!codes.includes(refusal.code)) codes.push(refusal.code)
+    codesByDecl.set(refusal.decl, codes)
+  }
+  for (const [decl, codes] of codesByDecl) {
+    const index = outcomes.findIndex((o) => o.decl === decl)
+    const outcome = outcomes[index]
+    if (outcome === undefined) continue
+    const merged = outcome.status === "refused" ? [...new Set([...outcome.codes, ...codes])] : codes
+    outcomes[index] = { ...outcome, status: "refused", codes: merged }
+  }
+  const pruned = program.modules.map((module) => {
+    const functions = module.functions.filter((fn) => !codesByDecl.has(fn.id))
+    const constants = module.constants.filter((constant) => !codesByDecl.has(constant.id))
+    if (functions.length === module.functions.length && constants.length === module.constants.length) return module
+    const used = new Set<string>()
+    collectExternalIds([functions, constants], used)
+    return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
+  })
+  const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics, "")
+  ;(program as { modules: readonly TsirModule[] }).modules = closed
 }
 
 function typeContext(
@@ -937,8 +1000,14 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
       if (statement.k === "throw") throws = true
       if (statement.k === "assign") {
         const root = placeRoot(statement.target)
-        if (root !== undefined && paramIds.includes(root)) mutates.add(root)
-        else if (root !== undefined && !lambdaParams.has(root)) mutatesCaptures = true
+        // A whole-parameter assignment (`x = x + 1`) rebinds the callee's own
+        // name: the caller's value is untouched, so it is not a parameter
+        // mutation (T-P3-08: counted as one, it made R-UniqueParam refuse an
+        // exported function that only rebinds, TSL-E301). Only a write into a
+        // place below the parameter reaches the caller's storage.
+        if (root !== undefined && paramIds.includes(root)) {
+          if (statement.target.k !== "local") mutates.add(root)
+        } else if (root !== undefined && !lambdaParams.has(root)) mutatesCaptures = true
       }
     },
     expr: (expr) => {

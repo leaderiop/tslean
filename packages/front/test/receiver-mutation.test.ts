@@ -299,7 +299,10 @@ describe("T-P0-47 the check over TSIR: every table member x operand kind", () =>
 
 describe("T-P0-47 the test-only opt-out", () => {
   it("keeps the declarations the lowering refuses, for the ownership-pass tests only", async () => {
-    const kept = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true })
+    // T-P3-08: the ownership passes now run in extraction and refuse `groupBuilder`
+    // themselves (TSL-E300/E307); this test is about the lowering's opt-out, so
+    // it reads the raw IR (`ownership-integration.test.ts` covers the passes).
+    const kept = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
     const status = (name: string) => kept.outcomes.find((o) => o.decl === `v:${REL}#${name}`)?.status
     expect(status("localPush")).toBe("extracted")
     expect(status("groupBuilder")).toBe("extracted")
@@ -312,16 +315,20 @@ describe("T-P0-47 the test-only opt-out", () => {
   it("is set by no production source: not the CLI, not a generator, not a script", () => {
     const root = repositoryRoot()
     const users: string[] = []
+    const reportUsers: string[] = []
     const scan = (dir: string): void => {
       for (const name of readdirSync(dir)) {
         if (name === "node_modules" || name === ".lake" || name === ".git" || name === "test" || name === "tests") continue
         const path = join(dir, name)
         if (statSync(path).isDirectory()) scan(path)
         else if (/\.(?:ts|mts|mjs|js)$/.test(name) && readFileSync(path, "utf8").includes("keepReceiverMutation")) users.push(path.slice(root.length + 1))
+        // T-P3-08's test-only twin: refuse nothing, report the ownership findings.
+        if (/\.(?:ts|mts|mjs|js)$/.test(name) && !statSync(path).isDirectory() && readFileSync(path, "utf8").includes("reportOwnershipOnly")) reportUsers.push(path.slice(root.length + 1))
       }
     }
     for (const dir of ["packages", "scripts"]) scan(join(root, dir))
     // The plumbing (option, context field, wrapper) and nothing else.
     expect(users.sort()).toEqual(["packages/front/src/extract.ts", "packages/front/src/lower/context.ts", "packages/front/src/lower/module.ts"])
+    expect(reportUsers.sort()).toEqual(["packages/front/src/extract.ts"])
   })
 })

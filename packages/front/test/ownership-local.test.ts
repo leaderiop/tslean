@@ -17,7 +17,7 @@ const OWNERSHIP_TSCONFIG = "packages/front/test/fixtures/ownership-local/tsconfi
  * receiver-mutating calls (`out.push(x)`, `m.set(k, v)`) the lowering refuses
  * for emission since T-P0-47 (TSL-E313). The assertions are unchanged. */
 async function extractOwnershipFixture() {
-  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true })
+  return extractProgram(OWNERSHIP_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
 }
 
 async function analyzed() {

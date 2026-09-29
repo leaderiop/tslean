@@ -10,7 +10,7 @@ import type {
 } from "@ts-lean/tsir"
 import { mutatingCallOf, mutatingMemberOf, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { exprParts, placeExprs, stmtParts, walkStmts } from "../tsir-walk.ts"
+import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -339,10 +339,16 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       return
     }
     if (expr.k === "field" || expr.k === "index") {
-      // A read position cannot create a new alias: whatever the chain
-      // reads was stored into its owner at an earlier store, where it
-      // already escaped. The object / array / index sub-expressions still
-      // run: a call in them is examined (`store(item).inner`).
+      // A non-primitive read hands out a value the root HOLDS (primitive reads
+      // returned above): `const e = o.a` aliases `o`'s interior, so a later
+      // `o.a.n = 7` is seen through `e` (T-P3-08; the old comment assumed the
+      // read value had escaped when it was stored, which is false for a value
+      // built inside the root's own initializer: `let o = { a: { n: 1 } }`).
+      // The root escapes like the value itself would. The object / array /
+      // index sub-expressions still run: a call in them is examined
+      // (`store(item).inner`).
+      const root = exprRoot(expr)
+      if (root !== undefined && root !== except) escaped.add(root)
       scanCalls(expr, except)
       return
     }
@@ -573,6 +579,19 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   }
 }
 
+/** The module-level declaration a place-shaped operand is rooted at
+ * (`shared`, `table.rows`), when it is not a function. */
+function moduleRoot(expr: TsirExpr): string | undefined {
+  if (expr.k === "var") {
+    const ref = String(expr.ref)
+    const type = (expr as { readonly type?: { readonly k: string } }).type
+    return ref.startsWith("v:") && type?.k !== "fn" ? ref : undefined
+  }
+  if (expr.k === "field") return moduleRoot(expr.obj)
+  if (expr.k === "index") return moduleRoot(expr.arr)
+  return undefined
+}
+
 /** The local a mutating-table call writes (T-P0-49): the root of its operand
  * (the receiver, or a static's first argument, `mutating-members.ts`), or
  * `undefined` when the write cannot be attributed to a local: no operand (a
@@ -599,6 +618,10 @@ function hasMutatingCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean 
       if (found) return
       const call = mutatingCallOf(expr)
       if (call === undefined) return
+      // A fresh temporary (`[...xs].sort()`) is a copy nothing else holds: it
+      // is not the iterated array (T-P3-08: this refused `sortedCopyInLoop`
+      // once the pass ran in extraction). An indirect invocation stays refused.
+      if (call.member.indirect !== true && call.operand !== null && isFreshTemporary(call.operand)) return
       const root = mutatedLocalOf(call)
       if (root === undefined || root === loopRoot) found = true
     },
@@ -770,6 +793,32 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
       const pending = [...facts.pendingRoots]
       if (pending.length > 0) pendingParams.set(fn.id, pending)
     }
+  }
+
+  // A module-level value written in place (`shared.push(4)` in a function, or
+  // in another constant's initializer): every function of the program reads
+  // the same value, so it has escaped by definition (spec 007 §3.2, a place
+  // whose lifetime exceeds the local scope). The per-function facts never see
+  // it (its root is not a local); T-P3-08 found it with the lowering's
+  // TSL-E313 turned off.
+  const moduleWrites = (decl: DeclId, visit: (visitor: TsirVisitor) => void): void => {
+    visit({
+      expr: (expr) => {
+        const call = mutatingCallOf(expr)
+        if (call === undefined || call.operand === null) return
+        const root = moduleRoot(call.operand)
+        if (root === undefined) return
+        violations.push({
+          decl,
+          code: "TSL-E300",
+          message: `mutation of the module-level value ${root}, which every caller shares (spec 007 R-Escape)`,
+        })
+      },
+    })
+  }
+  for (const module of program.modules) {
+    for (const fn of module.functions) moduleWrites(fn.id, (visitor) => walkStmts(fn.body, visitor))
+    for (const constant of module.constants) moduleWrites(constant.id as DeclId, (visitor) => walkExpr(constant.value, visitor))
   }
 
   // One refusal per function, rule and rooted value: a value written by several

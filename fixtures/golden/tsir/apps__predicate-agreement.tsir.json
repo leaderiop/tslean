@@ -95,6 +95,66 @@
         "line": 108,
         "start": 3404
       }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-agreement.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-agreement.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-agreement.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-agreement.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/predicate-agreement.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],
@@ -200,7 +260,13 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#compileLeaf",
       "name": "compileLeaf",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:c"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:c",
@@ -432,7 +498,15 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#evalAll2",
       "name": "evalAll2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:q",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -655,7 +729,15 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#evalAny2",
       "name": "evalAny2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:q",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -1161,7 +1243,14 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#evalMatcher",
       "name": "evalMatcher",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:c",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:c",
@@ -1346,7 +1435,14 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#evalNegate",
       "name": "evalNegate",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -1613,7 +1709,16 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#explainAll2",
       "name": "explainAll2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:p",
+          "l:withLeft",
+          "l:q"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -1885,7 +1990,16 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#explainAny2",
       "name": "explainAny2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:p",
+          "l:withLeft",
+          "l:q"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -2064,7 +2178,13 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#explainCompare",
       "name": "explainCompare",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:c"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:c",
@@ -2237,7 +2357,14 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#explainNegate",
       "name": "explainNegate",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:self",
+          "l:p"
+        ],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -2472,7 +2599,15 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#runAll2",
       "name": "runAll2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:q",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -2695,7 +2830,15 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#runAny2",
       "name": "runAny2",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:q",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -3201,7 +3344,14 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#runFilter",
       "name": "runFilter",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
@@ -3386,7 +3536,14 @@
       "exported": true,
       "id": "v:apps/predicate-agreement.ts#runNegate",
       "name": "runNegate",
-      "ownership": null,
+      "ownership": {
+        "borrowedLocals": [
+          "l:p",
+          "l:field"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
       "params": [
         {
           "id": "l:p",
