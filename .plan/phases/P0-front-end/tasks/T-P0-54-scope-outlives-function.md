@@ -32,6 +32,7 @@ touches:
   - "packages/front/test/lower-gen.test.ts"
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/specs.test.ts"
+  - "packages/front/src/specs.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/libconst-rows.test.ts"
   - "packages/translate/test/local-callee.test.ts"

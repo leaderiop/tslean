@@ -5,7 +5,7 @@ import type { Assumption, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirMo
 import { SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
-import { makeLowerContext, type LowerContext } from "./lower/context.ts"
+import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { withProject } from "./project.ts"
 import { collectTypeDecls, type TypeMapContext } from "./types.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
@@ -86,9 +86,10 @@ export function materializeSpecFile(
 }
 
 /** Lower one returned spec expression (the body expression of a synthetic
- * wrapper function) through the ordinary expression lowering. The lowering
- * context's scope map must provide the reserved `__result` binding and the
- * function's parameters, so spec identifiers resolve exactly like
+ * wrapper function) through the ordinary expression lowering. The caller binds
+ * the wrapper's parameters — the reserved `__result`, then the function's
+ * parameters — as locals by the checker's symbol (`withLocalScope` +
+ * `bindLocal`, T-P0-54), so spec identifiers resolve exactly like
  * function-body identifiers. Calls inside specs refuse: specs must be
  * side-effect free (E214). */
 export function lowerSpecExpression(
@@ -372,6 +373,14 @@ function findWrapperExpression(sf: SourceFile, index: number, start: number): No
   return found
 }
 
+/** The parameter name nodes of the `index`-th wrapper function
+ * (`__result`, then the annotated function's parameters, in order). */
+function wrapperParameterNames(sf: SourceFile, index: number): readonly Node[] {
+  const statement = (sf as unknown as { statements?: readonly Node[] }).statements?.[index]
+  const parameters = (statement as unknown as { parameters?: readonly { readonly name: Node }[] } | undefined)?.parameters ?? []
+  return parameters.map((p) => p.name)
+}
+
 /** Attach the `//@` specs of every annotated function of an extracted
  * program (one extra project pass when any annotation exists). Returns the
  * input unchanged when the program carries no annotation. */
@@ -522,9 +531,20 @@ export function attachSpecAnnotations(
             registry,
             types,
           })
-          ctx.scope.set(RESULT_NAME, `l:${RESULT_NAME}`)
-          for (const p of w.fn.params) ctx.scope.set(p.name, p.id)
-          const lowered = lowerSpecExpression(ctx, node)
+          // The wrapper's parameters are the spec's bindings, bound by the
+          // checker's symbol like any local (T-P0-54): `__result`, then the
+          // function's parameters, under the ids the function body uses.
+          const parameterNames = wrapperParameterNames(sf, wrappers.indexOf(w))
+          if (parameterNames.length !== w.fn.params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${w.fn.params.length + 1}`)
+          const lowered = withLocalScope(ctx, () => {
+            parameterNames.forEach((nameNode, i) => {
+              const param = i === 0 ? undefined : w.fn.params[i - 1]!
+              const expected = param === undefined ? `l:${RESULT_NAME}` : param.id
+              const id = bindLocal(ctx, nameNode, param === undefined ? RESULT_NAME : param.name)
+              if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
+            })
+            return lowerSpecExpression(ctx, node)
+          })
           if ("refusal" in lowered) {
             fail(w.fn)
             diagnostics.push(specDiagnostic(
