@@ -74,7 +74,7 @@ def okOf {α : Type} (r : Option (Except (JsFault Empty) α)) : Option α :=
 `
 
 function leanRun(text: string): { readonly status: number | null; readonly output: string } {
-  const lake = join(process.env.HOME ?? "", ".elan/bin/lake")
+  const lake = join(((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? "", ".elan/bin/lake")
   const build = spawnSync(lake, ["build", "TsLeanCorpus.Apps.PermissionProvenance"], { cwd: REPO, encoding: "utf8", timeout: 600000 })
   expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
   const dir = mkdtempSync(join(tmpdir(), "perm-prov-"))
