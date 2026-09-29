@@ -6,14 +6,19 @@ lane: front
 status: todo
 owner: null
 claimed_at: null
-size: S
+size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/lower-stmt.test.ts"
-kpis: [TSL-S1]
+  - "packages/front/test/fixtures/**"
+  - "packages/translate/test/fixtures/loops/input.ts"
+  - "packages/translate/test/loops.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+kpis: [TSL-S1, TSL-C1]
 adrs: []
 evidence: []
 ---
@@ -55,9 +60,24 @@ export function f(n: number): number {
 - [ ] `i++` in the update position extracts the same TSIR
 - [ ] `pnpm check` exits 0
 
+## Scope added at the T-P2-32 merge (from the dropped duplicate T-P0-55)
+
+T-P0-55 (filed by omp-translate-32 during T-P2-32) described the same crash; it is dropped as a duplicate and its extra findings belong here:
+
+1. **Statement-level `k++;` / `k--;` / `++k;` / `--k;`** are refused `TSL-E215` too (not only in the `for` update): lower them like `k = k ± 1`. Update expressions at VALUE position (`a[i++]`) stay `TSL-E215`.
+2. **Label stack.** `LabelState.loopStack` is pushed only by `lowerForLoop` (never popped there) and popped by `lowerLabeled` for every labelled loop (`while`, `do…while`, `for…of` never push), so `outer: while (c) { for (…) {…} continue outer }` is refused `TSL-E237` although `outer` is the innermost loop at the `continue`. Push/pop symmetrically for every loop kind.
+3. **`TSL-E237` / `TSL-E235` and the amended ADR-EL-010.** The translator now carries `break`/`continue` of any enclosing loop and `return` across loops and `try` (`TsLean.Loop.run` outcomes; ADR-EL-010 amendment approved by the owner 2026-09-30). Decide, and record in EL-COMP-008 under a CCR, whether `TSL-E237` (`continue outer` from a nested loop — the T-P2-32 reviewer probe `deepBreak`/`ofContinue` hit it) is retired. Reviewer finding (T-P2-32 review probe): a `switch` case that ends in `continue`, `break L` or `continue L` is refused `TSL-E235` ("fall-through") although it cannot fall through — treat those as case terminators like `break`/`return`/`throw`.
+4. Once a `for (let i = 0; i < n; i++)` extracts, add Node-checked rows for it (and for a `continue outer`/`case …: continue` shape if item 3 admits them) to the T-P2-32 loop fixture (`packages/translate/test/fixtures/loops/input.ts`, `loops.test.ts`).
+
+Acceptance (added): the three probes of item 1–3 extract (`status: extracted`, no `TypeError`), `pnpm vitest run packages/front/test/lower-stmt.test.ts packages/translate/test/loops.test.ts` passes.
+
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2026-09-29 · omp-smt · created
 - Filed from T-PS-10 (not an SMT soundness issue: extraction crashes, so nothing reaches the analyzer). Repro: the snippet above in a fresh tsconfig project, `extractProgram(tsconfig, { repoRoot })`.
+
+### 2026-09-30 · omp-reviewer · scope extended
+- Merged T-P0-55's extra findings (statement-level `x++`, the label stack, the `TSL-E237` decision, the loop-fixture row) and the T-P2-32 review's `TSL-E235` finding into this task; T-P0-55 is `dropped` (duplicate). Size S → M; touches extended accordingly (the loop fixture, EL-COMP-008 + spec/README for the CCR if a code changes meaning).
+
