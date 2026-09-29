@@ -1,4 +1,4 @@
-import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
 import { parseBuiltinMember } from "../mutating-members.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
@@ -214,7 +214,12 @@ function mutationSites(
  *    empty array without an initial value: see {@link NEEDS_INITIAL}), `with`
  *    (RangeError: index out of range), `toLocaleString` (the elements'
  *    `toLocaleString` takes locales); `Array.fromAsync` (asynchronous: outside
- *    the synchronous model).
+ *    the synchronous model); `Array.from` (§23.1.2.1: an array-like source
+ *    constructs `new Array(len)`, a RangeError for `{ length: 2 ** 32 }`,
+ *    ArrayCreate §10.4.2.2; reviewer amendment).
+ *  - `Array.prototype` `join` / `toString` / `toSorted` without a comparator:
+ *    see {@link ELEMENT_TO_STRING} (a throw site unless every element is
+ *    primitive).
  *  - `Set.prototype` set methods (§24.2.4): `difference` `intersection`
  *    `isDisjointFrom` `isSubsetOf` `isSupersetOf` `symmetricDifference` `union`
  *    read `size` / `has` / `keys` of a set-like argument (GetSetRecord:
@@ -237,7 +242,7 @@ export const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
     JSON: "parse stringify",
     Array: "reduce reduceRight toLocaleString with",
     ReadonlyArray: "reduce reduceRight toLocaleString with",
-    ArrayConstructor: "fromAsync new prototype",
+    ArrayConstructor: "from fromAsync new prototype",
     MapConstructor: "new prototype",
     Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
     ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
@@ -247,6 +252,31 @@ export const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
 
 /** `reduce` / `reduceRight` throw only without an initial value. */
 const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
+
+/** `Array.prototype` members that convert EVERY element with ToString
+ * (reviewer amendment to T-P0-41): `join` (§23.1.3.18, step 7.c.i ToString of
+ * each element), `toString` (§23.1.3.36: `join`), `toSorted` with the default
+ * comparator (§23.1.3.34 → SortCompare §23.1.3.30.2 steps 5–6: ToString of
+ * both values). ToString of an object runs ToPrimitive, i.e. the object's own
+ * `toString` / `valueOf`, and the front-end admits a record whose `toString`
+ * field is a function that throws (`{ n: 1, toString: () => { throw "x" } }`,
+ * extracted; any object assignable to the element type may carry one), so
+ * such a call is a throw site unless every element is (recursively) primitive.
+ * Owners: `Array`, `ReadonlyArray`. */
+export const ELEMENT_TO_STRING: ReadonlySet<string> = new Set(["join", "toString", "toSorted"])
+
+const PRIMITIVE_TYPE_KINDS: ReadonlySet<string> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
+
+/** Whether ToString of a value of this type runs no user code: a primitive, an
+ * option of one, an array or tuple of such (an array's `toString` is `join`). */
+function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
+  if (type === undefined) return false
+  if (PRIMITIVE_TYPE_KINDS.has(type.k)) return true
+  if (type.k === "option") return stringifiesWithoutUserCode(type.some)
+  if (type.k === "array") return stringifiesWithoutUserCode(type.elem)
+  if (type.k === "tuple") return type.elems.every(stringifiesWithoutUserCode)
+  return false
+}
 
 /** Whether an external / library call can throw by itself (T-P0-41).
  *
@@ -271,6 +301,12 @@ function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>,
   if (externalRetainsArgs(expr.ext)) return true
   const parsed = parseBuiltinMember(expr.ext)
   if (parsed === undefined) return true
+  if ((parsed.owner === "Array" || parsed.owner === "ReadonlyArray") && ELEMENT_TO_STRING.has(parsed.member)) {
+    // `toSorted(compare)` does not stringify: the comparator is a function operand (`isThrowingCall`).
+    if (parsed.member === "toSorted" && expr.args.length > 0) return false
+    const receiver = (expr.receiver as { readonly type?: TsirType } | undefined)?.type
+    return !(receiver !== undefined && (receiver.k === "array" || receiver.k === "tuple") && stringifiesWithoutUserCode(receiver))
+  }
   if (THROWING_READS.get(parsed.owner)?.has(parsed.member) !== true) return false
   return !NEEDS_INITIAL.has(parsed.member) || expr.args.length < 2
 }

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { analyzeParamOwnership, THROWING_READS, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { analyzeParamOwnership, ELEMENT_TO_STRING, THROWING_READS, type ParamOwnershipOptions } from "../src/ownership/params.ts"
 import { externalRetainsArgs } from "../src/ownership/local.ts"
 import { libraryRegistry, type LibraryRegistry } from "../src/registry/index.ts"
 import { extractProgram } from "../src/extract.ts"
@@ -520,9 +520,9 @@ const NON_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromE
     Boolean: "valueOf",
     BigInt: "valueOf",
     Math: "E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2 abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc",
-    Array: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf join keys lastIndexOf length map slice some toReversed toSorted toSpliced toString values",
-    ReadonlyArray: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf join keys lastIndexOf length map slice some toReversed toSorted toSpliced toString values",
-    ArrayConstructor: "from isArray of",
+    Array: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values",
+    ReadonlyArray: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values",
+    ArrayConstructor: "isArray of",
     Map: "entries forEach get has keys size values",
     ReadonlyMap: "entries forEach get has keys size values",
     MapConstructor: "groupBy",
@@ -639,6 +639,33 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     expect(codes([whileLoop([mk(ext("x:es/JSON#parse", 5, [lit(1, 6)], undefined)), store])])).toEqual(["TSL-E307"])
   })
 
+  // Reviewer amendment (T-P0-41): `join` / `toString` / `toSorted()` run ToString
+  // on every element, i.e. an object element's own `toString` (a record may carry
+  // a throwing function-valued `toString`): a throw site unless every element is
+  // primitive. `Array.from` of an array-like `{ length: 2 ** 32 }` is a RangeError.
+  it.each(["Array", "ReadonlyArray"].flatMap((owner) => [...ELEMENT_TO_STRING].map((member) => [owner, member] as const)))(
+    "%s#%s stringifies its elements: a throw site unless every element is primitive",
+    (owner, member) => {
+      const record = { k: "ref", decl: "t:input.ts#R" } as const
+      const arrayOf = (elem: unknown): TsirExpr => ({ k: "var", ref: "l:mut_xs" as never, type: { k: "array", elem, readonly: false } as never, span: at(49) })
+      const call = (elem: unknown, args: readonly TsirExpr[] = []): TsirStmt => expr(ext(`x:es/${owner}#prototype.${member}`, 50, args, arrayOf(elem)))
+      expect(codes([store, call(record)])).toEqual(["TSL-E307"])
+      expect(codes([store, call({ k: "array", elem: record, readonly: true })])).toEqual(["TSL-E307"])
+      expect(codes([store, call({ k: "option", some: record, none: "undef" })])).toEqual(["TSL-E307"])
+      expect(codes([store, expr(ext(`x:es/${owner}#prototype.${member}`, 50, [], lit(0, 49)))])).toEqual(["TSL-E307"])
+      expect(codes([call(record), store])).toEqual([])
+      for (const safe of [num, { k: "str" }, { k: "option", some: { k: "str" }, none: "undef" }, { k: "array", elem: num, readonly: true }, { k: "tuple", elems: [num, { k: "bool" }], readonly: false }]) {
+        expect(codes([store, call(safe)])).toEqual([])
+      }
+      if (member === "toSorted") expect(codes([store, call(record, [lit(1, 51)])])).toEqual([])
+    },
+  )
+
+  it("Array.from is a throw site (an array-like source of length 2 ** 32 is a RangeError)", () => {
+    expect(codes([store, expr(ext("x:es/ArrayConstructor#from", 50, [lit(1, 51)], undefined))])).toEqual(["TSL-E307"])
+    expect(codes([expr(ext("x:es/ArrayConstructor#from", 5, [lit(1, 6)], undefined)), store])).toEqual([])
+  })
+
   it("the extracted probes", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
     const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-params/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
@@ -678,7 +705,7 @@ describe("throw classification vs the TypeScript lib (T-P0-41)", () => {
       expect(members, owner).toBeDefined()
       for (const member of members ?? []) {
         const id = /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
-        const inThrowing = THROWING_READS.get(owner)?.has(member) === true
+        const inThrowing = THROWING_READS.get(owner)?.has(member) === true || ((owner === "Array" || owner === "ReadonlyArray") && ELEMENT_TO_STRING.has(member))
         const inSafe = NON_THROWING[owner]?.has(member) === true
         if (inThrowing && inSafe) unclassified.push(`${owner}#${member} (both)`)
         else if (!inThrowing && !inSafe && !externalRetainsArgs(id)) unclassified.push(`${owner}#${member}`)
