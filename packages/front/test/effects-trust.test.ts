@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { extractProgram } from "../src/extract.ts"
+import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { extractProgram, refineMutationEffects } from "../src/extract.ts"
+import { effectSummary } from "../src/lower/module.ts"
+import { NUM, exprPositions, lit, meta, span, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -90,5 +93,94 @@ describe("trust annotator (TSL-S4)", () => {
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     const numberInputs = module?.assumptions.filter((a) => a.k === "numberInput") ?? []
     expect(numberInputs).toHaveLength(0)
+  })
+})
+
+/** T-P0-40: `mutatesParams` is what every parameter-ownership pass starts from
+ * (spec 007 §4 R-UniqueParam, §8 R-ThrowPath); a parameter mutated in a way the
+ * summary misses is treated as borrowed. */
+describe("parameter mutation summary (T-P0-40)", () => {
+  const MUTATION_TSCONFIG = "packages/front/test/fixtures/effects/mutation/tsconfig.json"
+  const extractMutation = () => extractProgram(MUTATION_TSCONFIG, { repoRoot: repositoryRoot(), keepReceiverMutation: true })
+  const summaries = async (): Promise<Map<string, readonly string[]>> => {
+    const { program } = await extractMutation()
+    return new Map(program.modules.flatMap((m) => m.functions.map((f) => [f.name, f.effects.mutatesParams] as const)))
+  }
+
+  it.each([
+    ["pushParam", ["l:b"]],
+    ["viaInner", ["l:b"]],
+    ["viaViaInner", ["l:b"]],
+    ["viaPart", ["l:b"]],
+    ["assignInto", ["l:b"]],
+    ["viaAlias", ["l:b"]],
+    ["viaPartAlias", ["l:b"]],
+    ["viaHeld", ["l:b"]],
+    ["viaLoopBinding", ["l:b"]],
+    ["viaCallback", ["l:b"]],
+    ["ping", ["l:b"]],
+    ["pong", ["l:b"]],
+  ] as const)("%s mutates %j", async (name, expected) => {
+    expect((await summaries()).get(name)).toEqual(expected)
+  })
+
+  it.each(["viaReader", "readPing", "readPong", "sortedCopy", "copyItems", "rebuilt", "reader"])("control: %s mutates nothing", async (name) => {
+    expect((await summaries()).get(name)).toEqual([])
+  })
+
+  it("is deterministic across two extractions", async () => {
+    const first = [...(await summaries())]
+    const second = [...(await summaries())]
+    expect(second).toEqual(first)
+  })
+})
+
+/** T-P0-40: the summary sees a mutating call and a call to a mutating callee
+ * in every statement and expression position of the total visitor. */
+describe("parameter mutation in every TSIR position (T-P0-40)", () => {
+  const P = "l:f_p"
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const pVar: TsirExpr = { k: "var", ref: P as never, type: REF, span }
+  const push: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: { k: "field", obj: pVar, name: "items", optionalChain: false, type: REF, span }, args: [lit(1)], ...meta }
+  const assign: TsirExpr = { k: "extCall", ext: "x:es/ObjectConstructor#assign" as never, args: [pVar, lit(1)], ...meta }
+  const callInner: TsirExpr = { k: "call", callee: "v:input.ts#inner" as never, args: [pVar], ...meta }
+  const innerFn = { name: "inner", params: [{ name: "q" }], body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:inner_q" as never }, name: "n" }, value: lit(1) }] as TsirStmt[] }
+  const direct = (body: readonly TsirStmt[]) => effectSummary(body, [P as never]).mutatesParams
+  const transitive = (body: readonly TsirStmt[]) => {
+    const program = refineMutationEffects(syntheticProgram([innerFn, { name: "f", params: [{ name: "p" }], body }]))
+    return program.modules[0]!.functions.find((f) => f.name === "f")!.effects.mutatesParams
+  }
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("statement position %s", (_name, mk) => {
+    expect(direct([mk(push)])).toEqual([P])
+    expect(direct([mk(assign)])).toEqual([P])
+    expect(transitive([mk(callInner)])).toEqual([P])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("expression position %s", (_name, mk) => {
+    expect(direct([{ k: "expr", expr: mk(push) }])).toEqual([P])
+    expect(direct([{ k: "expr", expr: mk(assign) }])).toEqual([P])
+    expect(transitive([{ k: "expr", expr: mk(callInner) }])).toEqual([P])
+  })
+
+  it("the thrown value may be a parameter: a write through the catch binding mutates it", () => {
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_e" as never }, name: "n" }, value: lit(1) }
+    expect(direct([{ k: "try", body: [], catchBinding: "l:f_e" as never, handler: [write], finalizer: null }])).toEqual([P])
+  })
+
+  it("a lambda not passed directly to a call may receive the parameter", () => {
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_x" as never }, name: "n" }, value: lit(1) }
+    const lambda: TsirExpr = { k: "lambda", params: [{ id: "l:f_x" as never, name: "x", type: REF }], body: [write], captures: [], type: { k: "fn", params: [], result: NUM, throws: null }, span }
+    expect(direct([{ k: "let", id: "l:f_g" as never, name: "g", type: REF, mutable: false, init: lambda }])).toEqual([P])
+  })
+
+  it("controls: a read-only callee, a fresh operand and a primitive argument mutate nothing", () => {
+    const readerFn = { name: "inner", params: [{ name: "q" }], body: [{ k: "return", value: { k: "field", obj: { k: "var", ref: "l:inner_q" as never, type: REF, span }, name: "n", optionalChain: false, ...meta } }] as TsirStmt[] }
+    const program = refineMutationEffects(syntheticProgram([readerFn, { name: "f", params: [{ name: "p" }], body: [{ k: "expr", expr: callInner }] }]))
+    expect(program.modules[0]!.functions.find((f) => f.name === "f")!.effects.mutatesParams).toEqual([])
+    const freshSort: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: { k: "array", items: [{ k: "spread", value: pVar }], type: REF, span }, args: [], ...meta }
+    expect(direct([{ k: "expr", expr: freshSort }])).toEqual([])
+    const primitiveArg: TsirExpr = { k: "call", callee: "v:input.ts#inner" as never, args: [{ k: "field", obj: pVar, name: "n", optionalChain: false, ...meta }], ...meta }
+    expect(transitive([{ k: "expr", expr: primitiveArg }])).toEqual([])
   })
 })

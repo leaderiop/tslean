@@ -3,7 +3,7 @@ id: T-P0-40
 title: "`EffectSummary.mutatesParams` misses receiver-mutating calls on a parameter and mutation through a callee, so E301/E307/backward never see them"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-own
 claimed_at: 2026-09-29T17:37Z
 size: S
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/effects.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/effects-trust.test.ts"
   - "packages/front/test/fixtures/effects/**"
   - "fixtures/golden/tsir/*.tsir.json"

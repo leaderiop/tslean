@@ -11,11 +11,11 @@ import type { Assumption, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/t
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal } from "./lower/module.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
-import { refineThrowEffects } from "./effects.ts"
+import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
 
-export { refineThrowEffects } from "./effects.ts"
+export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 export { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
 export type { ExtractOptions } from "./lower/module.ts"
 
@@ -74,6 +74,8 @@ export async function extractProgram(
     keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project) => {
       refineThrowEffects(program)
+      // Parameter mutation through callees (T-P0-40): one program-wide fixpoint.
+      refineMutationEffects(program)
       const analysis = analyzeThrownTypes(program, registry)
       const { refused } = applyThrownTypes(program, analysis)
       const mutableDiagnostics = program.diagnostics as unknown as Diagnostic[]

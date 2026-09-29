@@ -29,6 +29,7 @@ import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
+import { paramMutationFacts } from "../effects.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -916,7 +917,10 @@ function lowerClass(
 
 /** The function's effect summary derives from the lowered statements: throws
  * come from `throw`, param mutation from `assign` Places rooted at a
- * parameter, and lib effects from the `libCall` models actually called. */
+ * parameter and from `paramMutationFacts` (T-P0-40: writes through an alias,
+ * calls of the mutating-member table; mutation through a callee is resolved
+ * program-wide by `refineMutationEffects`), and lib effects from the `libCall`
+ * models actually called. */
 export function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): TsirFunction["effects"] {
   let throws = false
   const mutates = new Set<LocalId>()
@@ -942,9 +946,10 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
       if (expr.k === "lambda") for (const param of expr.params) lambdaParams.add(param.id)
     },
   })
+  for (const param of paramMutationFacts(statements, paramIds).direct) mutates.add(param)
   return {
     throws,
-    mutatesParams: [...mutates],
+    mutatesParams: paramIds.filter((id) => mutates.has(id)),
     mutatesCaptures,
     async: false,
     libEffects: [...libEffects] as LibModelId[],
