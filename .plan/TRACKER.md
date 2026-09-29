@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 81 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 150 |
+| `done` | 151 |
 | `dropped` | 1 |
 | **total** | **234** |
 
@@ -83,7 +83,7 @@ Sizes: S = 75, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-29](phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md) | Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted | front | L |  | T-P0-28 |  | `done` | omp-front-29 |
 | [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `done` | omp-front-30 |
 | [T-P0-31](phases/P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) | Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing | front | M |  | T-P0-29 |  | `todo` | — |
-| [T-P0-32](phases/P0-front-end/tasks/T-P0-32-permission-provenance-visit.md) | permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused) | front | S |  | T-P0-30 | H-11 | `claimed` | omp-front-32 |
+| [T-P0-32](phases/P0-front-end/tasks/T-P0-32-permission-provenance-visit.md) | permission-provenance visit and permissionProvenance: identity-by-reference decision (fixture, assumption or keep refused) | front | S |  | T-P0-30 | H-11 | `done` | omp-front-32 |
 | [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `done` | omp-front-33 |
 | [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `done` | omp-front-34 |
 | [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `done` | omp-front-34 |
