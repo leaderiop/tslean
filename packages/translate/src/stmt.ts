@@ -539,6 +539,9 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   const name = localName(String(stmt.binding))
   const elem = stmt.iterable.type.k === "array" || stmt.iterable.type.k === "set" ? stmt.iterable.type.elem : undefined
   if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(name, elem)
+  // `for (let x of xs) { x = … }`: the binding is a mutable local of the
+  // iteration (a Lean `for` binder is not).
+  const copy = assignedOuterLocals(stmt.body).includes(name) ? [`let mut ${leanName(name)} := ${leanName(name)}`] : []
   const id = flow.counter.next++
   if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
     // Lean's `for` over the list: its `break`/`continue` are the loop's own.
@@ -547,7 +550,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
     return [
       ...iterable.bindings,
       `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
-      ...block(emitIn(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines),
+      ...block([...copy, ...emitIn(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines]),
     ]
   }
   // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
@@ -563,6 +566,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
   const iteration = [
     `let ${leanName(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
+    ...copy,
     ...emitIn(stmt.body, ctx, inner).lines,
     ...(completesNormally(stmt.body) ? tail("pure") : []),
   ]

@@ -116,6 +116,16 @@ export const closures = (n: number): number => {
   return total
 }
 
+/** A callback capturing the loop variable itself sees its iteration's value
+ * (JS: a fresh binding per iteration, ECMA-262 §14.7.4.4). */
+export const closureOverIndex = (n: number): number => {
+  let total = 0
+  for (let i = 0; i < n; i = i + 1) {
+    total = total + [1, 2].map((x) => x + i).reduce((a, b) => a + b, 0)
+  }
+  return total
+}
+
 /** NaN makes a numeric test false; a fraction makes it a model failure. */
 export const countUp = (a: number, b: number): number => {
   let c = 0

@@ -236,6 +236,11 @@ describe("loops (T-P2-32)", () => {
     expect(cont).toContain("return (TsLean.Loop.Step.next loop_1_rest)")
   })
 
+  it("a for…of binding the body reassigns is a mutable copy", () => {
+    const out = lines([stmt({ k: "forOf", binding: "l:v", iterable: XS, label: null, body: [stmt({ k: "assign", target: { k: "local", local: "l:v" }, value: lit(0) })] })])
+    expect(out.slice(0, 3)).toEqual(["for v in xs do", "  let mut v := v", "  v := (TsLean.JsNum.int 0)"])
+  })
+
   it("a jump out of a nested loop is its outcome, re-dispatched by the enclosing loop", () => {
     const inner = stmt({ k: "loop", kind: "while", init: [], cond: null, update: [], body: [stmt({ k: "break", label: "outer" })], label: null })
     const outer = stmt({ k: "loop", kind: "while", init: [], cond: null, update: [], body: [inner], label: "outer" })

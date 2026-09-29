@@ -64,6 +64,7 @@ const ROWS: readonly Row[] = [
   { fn: "firstZeroAt", args: [[]], node: 0 },
   // a callback capturing a per-iteration const.
   { fn: "closures", args: [3], node: 69 },
+  { fn: "closureOverIndex", args: [3], node: 15 },
   // NaN in a test is false; a fraction is a model failure.
   { fn: "countUp", args: [0, 10], node: 3 },
   { fn: "countUp", args: [NaN, 10], node: 0 },
