@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 61 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 107 |
+| `done` | 108 |
 | `dropped` | 0 |
 | **total** | **169** |
 
@@ -139,7 +139,7 @@ Sizes: S = 51, M = 83, L = 35 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-11m](phases/P2-translator/tasks/T-P2-11m-proof-port-m.md) | Proof port: FieldPathProject, PermissionProvenance (if landed by H-2) | translate | M |  | T-P2-13, T-P1-10 |  | `todo` | — |
 | [T-P2-12](phases/P2-translator/tasks/T-P2-12-census-e2e-bdd.md) | End-to-end census and BDD scenarios for translate/verify | translate | M |  | T-P2-10, T-P0-13 |  | `todo` | — |
 | [T-P2-13](phases/P2-translator/tasks/T-P2-13-proofs-scaffold.md) | TsLeanProofs scaffold and proof gates | translate | M |  | T-P2-09, T-P2-07 |  | `done` | omp-lean-p1-04 |
-| [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `claimed` | omp-translate-08 |
+| [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `done` | omp-translate-08 |
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
 | [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
 | [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `todo` | — |

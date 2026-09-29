@@ -3,7 +3,7 @@ id: T-P2-14
 title: "Lean output determinism gate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-translate-08
 claimed_at: 2026-09-29T10:10:00Z
 size: S
@@ -24,7 +24,7 @@ ccr: CCR-EL-144
 
 # T-P2-14 — Lean output determinism gate
 
-> **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-09](T-P2-09-corpus-lean.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md)
 
@@ -73,3 +73,8 @@ TSL-S6 covers every generated artefact, not just TSIR (review missing-task T-P2-
 - Deviations: second pass is perturbed (TZ, locale, TMPDIR, reversed module order) rather than a plain re-run: stronger than the task text requires and it exercises hidden inputs; the plain re-run property is implied.
 - Open: the gate covers the translator over the committed TSIR goldens; TSIR extraction determinism is step 71 and golden freshness step 72.
 - Next: none.
+
+### 2026-09-29T07:10Z · omp-reviewer · review → done
+- Reviewed: diff = `scripts/check-determinism.mjs --lean [--self-test]`, step 78, the `buildCorpus({ reverse })` option, DoD gate 33 (planned reservations 33-38 → 34-39; `check-dod-table`: 33 gate rows, 20 step modules agree), CCR-EL-144 (spec/README rev 1.146, DoD rev 1.96). Rebased on main after T-P2-08 merged (the stacked T-P2-08 commit dropped as already applied); no CCR or gate-number collision.
+- Re-ran: `check-determinism --lean` → 97 files (47 maps) byte-identical, 2.2 s; `--lean --self-test` → injected difference detected; `--tsir` pass; lake build of the four targets exit 0; `check-lean-axioms` clean (TsLean/TsLeanCorpus/TsLeanProofs); generators `--check` twice exit 0; spec gates + check-plan exit 0; `pnpm check` exit 0 (step 78 ran), after two runs that failed only on 5 s vitest timeouts at load 140-260.
+- Red gates re-verified by the reviewer (each reverted with `git checkout`, tree clean, `gen-corpus-lean --check` identical afterwards): (1) `Math.random()` in the emitter `header()` → 47 files differ, step 78 status 1; (3) a module-visiting counter in `header()` → 46 files differ (the reversed pass sees other numbers), gate red.
