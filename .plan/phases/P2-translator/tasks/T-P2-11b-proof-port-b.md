@@ -3,9 +3,9 @@ id: T-P2-11b
 title: "Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-11b
+claimed_at: 2026-09-29T00:17Z
 size: M
 priority: normal
 depends_on: [T-P2-13, T-P1-10]
