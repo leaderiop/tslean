@@ -3,7 +3,7 @@ id: T-P0-55
 title: "Lower `x++`/`x--` and compound `for` updates (extraction crash), and fix the loop-label stack (spurious TSL-E237)"
 phase: P0
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -53,3 +53,10 @@ The translator (T-P2-32) carries `break`/`continue` of any enclosing loop (`TsLe
 ## Out of scope
 
 - Update expressions at value position (`a[i++]`): `TSL-E215` stays.
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30 · omp-reviewer · todo → dropped
+- Dropped at the T-P2-32 review: it duplicates `main`'s **T-P0-52** (filed 2026-09-29 by omp-smt from T-PS-10: `for (…; …; i += 1)` crashes extraction with `node.getStart is not a function`, `i++` in the update refused `TSL-E215`). Superseded by T-P0-52; the content T-P0-52 did not have was moved there in the T-P2-32 merge commit: statement-level `k++;`/`k--;` (`TSL-E215`), the asymmetric `LabelState.loopStack` push/pop (spurious `TSL-E237` on `outer: while (c) { for (…) {…} continue outer }`), the `TSL-E237` retirement decision now that the translator carries multi-level jumps (ADR-EL-010 as amended), the `for (let i = 0; i < n; i++)` row in the T-P2-32 loop fixture, and a reviewer addition (`TSL-E235` refuses a `switch` case that ends in `continue` or a labelled `break`/`continue`, which cannot fall through).
