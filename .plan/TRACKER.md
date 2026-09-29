@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 3 |
+| `todo` | 81 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 149 |
+| `done` | 150 |
 | `dropped` | 1 |
-| **total** | **230** |
+| **total** | **234** |
 
-Sizes: S = 72, M = 120, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 75, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -105,8 +105,10 @@ Sizes: S = 72, M = 120, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `todo` | — |
 | [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `todo` | — |
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
-| [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `claimed` | omp-front-54 |
+| [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `done` | omp-front-54 |
 | [T-P0-55](phases/P0-front-end/tasks/T-P0-55-loop-updates-and-labels.md) | Lower `x++`/`x--` and compound `for` updates (extraction crash), and fix the loop-label stack (spurious TSL-E237) | front | M | ★ | T-P2-32 |  | `dropped` | — |
+| [T-P0-56](phases/P0-front-end/tasks/T-P0-56-shadowed-local-ids.md) | Shadowed bindings share one LocalId: the per-function analyses keyed by LocalId conflate an inner binding with the outer one | front | M |  | T-P0-54 |  | `todo` | — |
+| [T-P0-57](phases/P0-front-end/tasks/T-P0-57-externals-from-lowered-calls.md) | A module's externals omit the opaque external a modelled library entry falls back to | front | S |  | T-P0-54 |  | `todo` | — |
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `todo` | — |
 | [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
@@ -193,6 +195,8 @@ Sizes: S = 72, M = 120, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-34](phases/P2-translator/tasks/T-P2-34-cross-module-refusals.md) | Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census | translate | S |  | T-P2-32 |  | `todo` | — |
 | [T-P2-35](phases/P2-translator/tasks/T-P2-35-loop-run-reasoning.md) | Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape | lean | M |  | T-P2-32 |  | `todo` | — |
 | [T-P2-36](phases/P2-translator/tasks/T-P2-36-narrow-translator-refusals.md) | Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let` | translate | M |  | T-P2-32 |  | `todo` | — |
+| [T-P2-37](phases/P2-translator/tasks/T-P2-37-translator-local-types-scope.md) | The translator's declared-type table of locals outlives the block that declared the local | translate | S |  | T-P2-32 |  | `todo` | — |
+| [T-P2-38](phases/P2-translator/tasks/T-P2-38-zero-argument-lambda-call.md) | A call of a zero-parameter local lambda is emitted without its unit argument | translate | S |  | — |  | `todo` | — |
 | [T-P2-39](phases/P2-translator/tasks/T-P2-39-throw-non-record-value.md) | `throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type | translate | S |  | — |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32 |  | `todo` | — |
 

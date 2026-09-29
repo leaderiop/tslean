@@ -72,3 +72,16 @@ Node: `bare(2) === 5`; the emitted Lean returns `3`. This is a miscompilation (w
 
 ### 2026-09-30 · omp-reviewer · created
 - Repro: `extractProgram` on the file above, then `translateProgram` (packages/translate/src/emit.ts) on `main` 6a3e321: the Lean shown. `node -e 'function bare(a){let x=5;{let x=1;x=x+a}return x}; console.log(bare(2))'` → 5.
+
+### 2026-09-30 · omp-reviewer · still open after T-P0-54 (not fixed, not superseded)
+- Checked at the T-P0-54 merge (rebased branch = `main` 36b138b + T-P0-54): T-P0-54 scopes the lowering's SYMBOL table per block (`withLocalScope`), but `lowerStatement` still returns a bare block's statements for splicing and ids stay per name, so the TSIR is unchanged; its new well-scopedness check (`packages/front/src/tsir-scope.ts`) accepts a second `let l:x` in the same list (it only checks that references are bound). T-P0-56 (distinct ids for shadowing bindings) would remove it; T-P0-54 does not.
+- Current emission (T-P2-32 translator): the `let` shadow in the repro above now FAILS to elaborate (`mutable variable x cannot be shadowed` — loud), but the `const` shadow is **silent**:
+  ```ts
+  export function bareConst(a: number): number {
+    const x = 5
+    { const x = a * 2; if (x > 100) return x }
+    return x
+  }
+  ```
+  TSIR `let l:x = 5; let l:x = a * 2; if … return l:x; return l:x`, Lean `let x := 5; let x ← mul a 2 …; return x` → `bareConst(3)` = **6** in Lean, **5** in Node (`#guard` probe, reviewer scratch). Use this row (and `nestedBare`: `let s = 0; { let s = 10; { let s = 100; s += a } s += a } return s + a`, Node `nestedBare(1) = 1`, loud today) in the acceptance test. A cheap interim guard worth considering in the fix: `tsir-scope.ts` rejecting a `let` that rebinds an id already bound in the SAME statement list (JS forbids that redeclaration, so only splicing produces it).
+
