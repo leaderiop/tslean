@@ -3,7 +3,7 @@ id: T-P0-54
 title: "A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate"
 phase: P0
 lane: front
-status: review
+status: done
 owner: omp-front-54
 claimed_at: 2026-09-29T21:25:00Z
 size: S
@@ -33,6 +33,7 @@ touches:
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/specs.test.ts"
   - "packages/front/src/specs.ts"
+  - "packages/translate/test/stmt.test.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/libconst-rows.test.ts"
   - "packages/translate/test/local-callee.test.ts"
@@ -90,3 +91,12 @@ Lowering one module-level declaration leaves `ctx.scope` as it found it, so a la
 - Deviations: touches extended (context/stmt/gen/origin/types/index/effect adapter, test harnesses that seeded `ctx.scope` by name, new fixtures/tests, translate expr.ts + 2 new translate tests, spec 005/README, follow-up task files). Overlaps (check-plan warnings): T-PS-12 (module.ts, packages/front/test/**, goldens) and T-P2-32 (packages/translate/test/** — new files only, lean/TsLeanCorpus untouched). The brief asked the check to cover "every v: callee exists"; `extCall` membership in `module.externals` was also tried and fails on the corpus for a pre-existing reason → T-P0-57 rather than weakened.
 - Open: T-P0-56 (shadowed LocalIds in analyses), T-P0-57 (externals from lowered calls, then the extCall check), T-P2-37 (translator `ctx.locals` scope), T-P2-38 (zero-arg local lambda call emits `← f`). MERGE NOTE for T-PS-12: its `specs.ts` seeds `ctx.scope.set(RESULT_NAME, …)`/`ctx.scope.set(p.name, p.id)` — after this lands, bind the synthetic wrapper's parameters by symbol instead (`withLocalScope` + `bindLocal(ctx, parameter.name, name)` for each wrapper parameter, as `packages/front/test/specs.test.ts` now does), and update the `lowerSpecExpression` doc comment; the tsc gate fails loudly until then.
 - Next: reviewer: re-run `pnpm vitest run packages/front/test/scope.test.ts packages/translate/test/libconst-rows.test.ts packages/translate/test/local-callee.test.ts`, the generators `--check`, and `pnpm check`; regenerate TRACKER on main (four new todo tasks).
+
+### 2026-09-30T01:45Z · omp-reviewer · review → done
+- Rebased onto `main` 36b138b (T-PS-12, T-PS-11, T-P2-32 merged since the branch point). Conflicts: `spec/README.md` (append-only cell: CCR-EL-160 renumbered **1.158 → 1.162**; EL-COMP-005 1.7 needed no change, `main` is at 1.6) and `packages/translate/src/expr.ts` `libConst` (T-P2-32's refuse-first vs this branch's `LIB_CONST_VALUES` rows: kept the rows; an unknown model is now the registered `TSL-E500` refusal instead of the branch's internal error, T-P2-32's convention).
+- Merge hazard fixed (commit 0dfc3cc): T-PS-12's `packages/front/src/specs.ts` seeded `ctx.scope.set(__result …)`/`ctx.scope.set(p.name, p.id)` — `tsc` failed after the rebase (`Property 'scope' does not exist on type 'LowerContext'`, specs.ts:525/526). The spec wrapper's parameters (`__result`, then the function's) are now bound by the checker's symbol inside `withLocalScope` with `bindLocal`, asserting each id equals the function's parameter id (internal error otherwise); `lowerSpecExpression`'s doc comment updated. T-PS-12 spec tests re-run: `specs.test.ts`, `specs-wiring.test.ts`, `packages/cli/test/analyze.test.ts` (+ `scope.test.ts`, `libconst-rows.test.ts`, `local-callee.test.ts`) → 6 files / 40 tests passed.
+- Rebase semantic conflict fixed (commit 4ce4e69): T-P2-32's `stmt.test.ts` used `lib:es/Math#PI` as its example of a constant without a facade row; this branch gives it a row, so the test now names `lib:es/Math#LN2` (no row in either table). Found by the first `pnpm check` run, which also had 19 timeout-only failures at load 105–215 from unrelated processes; the 12 failing files re-run alone → 955/955 passed, then the full re-run below.
+- Verified: silent variant — with `main`'s `packages/front/src` + `packages/translate/src` checked out in this worktree, `scope.test.ts -t "silent variant"` → the refusal test FAILS (`ambientNone` extracted); on the branch → 2 passed (`TSL-E213`), Node `ambientNone()` = 7. Census: goldens differ from `main` only in lambda `captures`/`ownership.escapingLocals` metadata (5 false self-captures: `batchDecide` `l:role`, `flattenAllOf`/`flattenAnyOf`/`simplify` ×2 `l:child`; no status change; Lean corpus byte-identical). qadi census (`node scripts/tsl-census.mjs`) with the branch sources and with `main`'s sources → **byte-identical** outputs (35/564 extract, 42 modules). Note: both differ from the COMMITTED `.reports/tsl/census/qadi.json` (838+/447−), i.e. the tracked census on `main` is stale since earlier merges — not caused by this task; left untouched.
+- **T-P0-58 (bare block) is NOT fixed by this task.** Reviewer probe on the rebased branch: `lowerStatement` still splices a bare `Block` into its parent (`withLocalScope` scopes the lowering's symbol table, but the TSIR list is flat and ids are per name); `tsir-scope.ts` accepts a second `let l:x` in the same list. `bareConst(3)` (`const x = 5; { const x = a * 2; if (x > 100) return x } return x`) → emitted `let x := 5; let x := mul …; return x` → Lean **6**, Node **5** (silent); the `let` variant `bare(2)` now fails to elaborate (`mutable variable x cannot be shadowed`, loud). Evidence recorded in T-P0-58.
+- Gates (final): `pnpm check` → exit 0 (313 s, load 7–24 at the end; vitest 137 files / 3856 tests); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-tsir-goldens --check` ×2 → 48 identical, `gen-corpus-lean --check` ×2 → 128 identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` → 0 (230 jobs); `check-lean-axioms` TsLean 1397 / TsLeanCorpus 2394 / Oracle 478 / TsLeanProofs 841 decls → clean; `check-registries`/`check-links`/`check-ccr` (158/158)/`check-dod-table` → 0; `check-plan` → 0.
+
