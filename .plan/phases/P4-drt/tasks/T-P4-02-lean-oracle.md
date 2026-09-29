@@ -3,7 +3,7 @@ id: T-P4-02
 title: "Lean oracle generation"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: omp-drt-p402
 claimed_at: 2026-09-29T19:25:03Z
 size: L
