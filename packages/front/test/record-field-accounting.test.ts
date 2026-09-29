@@ -183,3 +183,86 @@ describe("no dangling references in fixtures/apps (T-P0-28)", () => {
     expect(danglingRefs(program)).toEqual([])
   })
 })
+
+/** T-P0-29: the recursive and mutually recursive named types of the corpus are
+ * emitted with EVERY field, each recursive occurrence a `ref` to the declaration
+ * (nothing expanded, nothing dropped), and every function of the eleven that
+ * T-P2-11e found refused is extracted. */
+describe("recursive type accounting (T-P0-29)", () => {
+  it("emits every recursive interface and union of fixtures/apps with all its fields as refs", { timeout: 30000 }, async () => {
+    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
+    const declsById = new Map<string, TsirTypeDecl>()
+    for (const module of program.modules) for (const decl of module.types) declsById.set(decl.id, decl)
+    const T = (file: string, name: string) => `t:apps/${file}.ts#${name}`
+    const fieldsOf = (id: string) => {
+      const decl = declsById.get(id)
+      return decl?.k === "record" ? decl.fields.map((f) => `${f.name}${f.optional ? "?" : ""}`) : undefined
+    }
+    const refsInside = (id: string): string[] => {
+      const found: string[] = []
+      const walk = (value: unknown): void => {
+        if (value === null || typeof value !== "object") return
+        if (Array.isArray(value)) return value.forEach(walk)
+        const node = value as Record<string, unknown>
+        if (node["k"] === "ref" && typeof node["decl"] === "string") found.push(node["decl"])
+        for (const key of Object.keys(node)) walk(node[key])
+      }
+      walk(declsById.get(id))
+      return found
+    }
+
+    // Self-recursive records: the exact fields of the interface, the recursive one a ref to itself.
+    const selfRecursive: readonly [string, string, readonly string[]][] = [
+      ["role-permissions", "RNode", ["name", "perms", "inherits"]],
+      ["policy-trees", "PChain", ["op", "bound", "left"]],
+      ["decision-fold", "PNode", ["tag", "key", "bound", "left", "right"]],
+      ["predicate-tree", "PNode", ["tag", "op", "bound", "children"]],
+    ]
+    for (const [file, name, expected] of selfRecursive) {
+      const id = T(file, name)
+      expect(fieldsOf(id), `${id} fields`).toEqual(expected)
+      expect(refsInside(id), `${id} refers to itself, by ref`).toContain(id)
+      expect(outcomes.find((o) => o.decl === id)?.status).toBe("typeOnly")
+    }
+    for (const [file, name, expected] of [["matcher-eval", "MExpr", ["tag", "bound", "inner"]], ["matcher-refs", "MNode", ["tag", "refTag", "inner"]]] as const) {
+      const id = T(file, name)
+      expect(fieldsOf(id), `${id} fields`).toEqual(expected)
+      expect(refsInside(id), `${id} refers to itself, by ref`).toContain(id)
+    }
+
+    // The mutually recursive interface/union groups: the union has exactly its source members as variants,
+    // each variant record exactly the member's fields without the tag, and the interface's field is the union's ref.
+    const groups: readonly [string, string, string, Record<string, readonly string[]>][] = [
+      ["rule-policy-mutual", "Policy", "Rule", { HasRole: ["role"], Not: ["policy"], AllOf: ["policies"], Rules: ["rules"] }],
+      [
+        "simplify-policy", "Policy", "PolicyRule",
+        {
+          HasPermission: ["label"], HasRole: ["label"], AllOf: ["policies", "fieldStrategy"], AnyOf: ["policies", "fieldStrategy"],
+          Rules: ["rules", "combining"], Not: ["policy"], Obliged: ["obligation", "policy"], Labeled: ["label", "policy"],
+        },
+      ],
+    ]
+    for (const [file, unionName, recordName, variants] of groups) {
+      const union = declsById.get(T(file, unionName))
+      expect(union?.k, `${file}#${unionName} is a union`).toBe("union")
+      if (union?.k !== "union") continue
+      expect(union.variants.map((v) => v.tag), `${file}#${unionName} variants`).toEqual(Object.keys(variants))
+      for (const variant of union.variants) {
+        expect(fieldsOf(variant.record), `${variant.record} fields`).toEqual(variants[variant.tag])
+      }
+      expect(fieldsOf(T(file, recordName)), `${recordName} fields`).toEqual(["condition", "effect"])
+      expect(refsInside(T(file, recordName)), `${recordName} refers to the union`).toContain(T(file, unionName))
+      expect(union.variants.some((v) => refsInside(v.record).includes(T(file, recordName))), `a variant of ${unionName} refers to ${recordName}`).toBe(true)
+      expect(outcomes.find((o) => o.decl === T(file, recordName))?.status).toBe("typeOnly")
+      expect(outcomes.find((o) => o.decl === T(file, unionName))?.status).toBe("typeOnly")
+    }
+
+    // The eleven declarations T-P2-11e found refused are extracted.
+    const eleven = [
+      ...["flattenPermissions", "roleNames"].map((n) => `v:apps/role-permissions.ts#${n}`),
+      "v:apps/policy-trees.ts#evalChain",
+      ...["hasRole", "not", "allOf", "rules", "makeRule", "ruleEffect", "isRules", "ruleCount"].map((n) => `v:apps/rule-policy-mutual.ts#${n}`),
+    ]
+    expect(eleven.map((d) => [d, outcomes.find((o) => o.decl === d)?.status])).toEqual(eleven.map((d) => [d, "extracted"]))
+  })
+})

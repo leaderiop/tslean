@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.3 · **Date:** 2026-09-28
+> **Document ID:** EL-COMP-018 · **Revision:** 1.4 · **Date:** 2026-09-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29) |
 
 ## What maps
 
@@ -67,3 +67,62 @@ classes (schema-const value lowering, object literals against union refs,
 ## Revision 1.3 — substitution-intersection normalization (T-P1-20, CCR-EL-139)
 
 `mapUnion` normalizes substitution-intersection constituents before member expansion: for `Plan & null` and `T & {}` shapes the type-param member is dropped and the carried side is kept, so recursive discriminated-union instances such as `pickStep__ref(#Plan)` form under the full typeAt contract instead of refusing. The companion ordering change (collect type declarations before lowering) is PROVEN but not landed: it requires runner-process restarts between collection and lowering because the tsgo server hosts checker state across client sessions (P2-16-adjacent infrastructure). The E103 floor of 69 holds until P2's unknown model and the runner isolation arrive; the normalization + ordering + contract trio is reusable the moment the runner isolates phases.
+
+## Revision 1.4 — recursive named types, unions as inductives (T-P0-29, CCR-EL-145)
+
+**Two-phase named types.** `lowerModule` collects the module's named declarations
+(interfaces, enums, type aliases) BEFORE any function signature maps: phase one
+registers every name (`ids`), phase two maps the bodies against the registered
+names. A recursive or mutually recursive family is therefore met as a declaration
+reference (`ref`), never re-expanded until the mapper depth bound: `RNode`
+(`inherits: ReadonlyArray<RNode>`), `PChain` (`left: PChain | undefined`), the
+interface/union pair `Rule`/`Policy` all map. (The ordering T-P1-19/T-P1-20 built
+and could not land, "the tsgo server hosts the checker state across sessions", did
+not reproduce on `main` 5accb44: the collect-then-lower run of the whole battery,
+232 front tests plus the 47-module corpus, introduced no `TSL-E100` and no changed
+primitive; the failure it recorded is not observable there.)
+
+A union type that IS a collected alias (its alias symbol names a registered alias)
+maps under that name, so the group closes by reference whichever member a signature
+meets first; a union that fails to map rolls back everything registered while it was
+in flight (no dangling reference to a half-built member). A union with exactly the
+variants of one named union (`Policy | undefined`, an array literal of variants), or a
+subset of them (a union narrowed by control flow), IS that union; an object type with a
+variant's tag literal and exactly the variant's other fields is the variant's record; an
+anonymous object type with exactly the fields of one collected interface is that
+interface. TSIR itself is unchanged: a group is the strongly connected component of the
+declaration reference graph (`declarationGroups`, `@ts-lean/tsir`), derived, not stored.
+
+**Positivity.** A reference that closes a cycle through a `Map`/`Set` value or a
+function type is refused, `TSL-E109` (array, option and tuple positions are the
+supported ones). Measured on Lean 4.34.0: `structure R where m : JsMap R` is
+accepted (the refusal of Map/Set is the ADR-EL-012 policy, not a Lean limit), a
+function-typed field returning `JsResult` is rejected (`non valid occurrence`).
+
+**Lean form.** A union is an `inductive` with one constructor per variant, carrying
+the variant's record (which has no tag field: the tag IS the constructor), plus
+`Union_X.tsTag` and one `Union_X.tsAs_<Tag> : Union_X → Option <record>` per variant.
+A recursive family is emitted at once: a single self-recursive record as a plain
+recursive `structure`, anything larger in one `mutual … end` block mixing `structure`
+and `inductive` (measured: accepted, including `List`/`Option` nesting). A union is
+nominal (never a shared `Shape_*`), and so is every record that mentions one or is
+recursive. `deriving` is not requested for a recursive family: Lean 4.34 can derive
+`BEq` for it, but a derived `BEq` would make `===` on two objects structural where
+JavaScript compares identity.
+
+**Expressions.** A variant record where the union is expected is wrapped in its
+constructor (also under `Option` and element-wise under `List`); a record where a
+differently declared record of the same fields is expected is rebuilt field by field; a
+union local read at one variant is narrowed with `tsAs_<Tag> … |>.getDM failModel`
+(a wrong narrowing is a model failure, never a wrong value); `x._tag` is `tsTag x`;
+`tagEq` compares it with the literal. A value-returning body whose end control flow can
+reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure.
+
+## What still refuses (revision 1.4)
+
+| Shape | Code |
+| --- | --- |
+| recursion that closes a cycle through a Map/Set value or a function type | `TSL-E109` |
+| a generic or anonymous recursive type (no non-generic declaration to refer to) | `TSL-E118`, at the first re-entry |
+| a union member field that does not map (`unknown`, an Effect-typed method) | that field's code, message names union, member, field |
+| a function or constant that uses a refused declaration | `TSL-E217` |

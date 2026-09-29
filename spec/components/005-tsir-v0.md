@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). |
 > | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. |
 > | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-125 — T-PS-02 populates the TsirFunction.specs field (TsirSpecs: requires/ensures TsirExpr arrays) from `//@ requires` / `//@ ensures` annotations; the reserved `__result` local binding denotes the annotated function's result inside ensures expressions, and spec expressions lower through the ordinary expression lowering so they carry the same normative types as the function body. |
@@ -82,6 +83,21 @@ has a stable origin and signature. Every data field and collection is readonly.
 | `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
+
+Declarations may reference each other, cyclically. A record field, an array element,
+an option payload or a union variant may name a declaration that (transitively) names the
+first: `RNode { inherits: RNode[] }`, or the interface/union pair `Rule { condition: Policy }`
+and `Policy = … | { _tag: "Rules", rules: Rule[] }`. No group marker is stored. A recursive
+group is the strongly connected component of the graph "record → the declarations its field
+types mention; union → its variant records" (`declarationGroups`, `packages/tsir/src/groups.ts`),
+derived from the declarations, so a decoder that predates this paragraph reads the same
+declarations (it fails only where it emits them, on a name it has not declared: a refusal at
+that consumer, never a different well-typed program). A reference that closes a cycle through a
+`map`/`set` value or a `fn` type is not produced (front-end refusal `TSL-E109`).
+
+A variant record holds the variant's own fields WITHOUT the union's tag field: the tag is the
+union's discriminant. An `object` expression of a variant record lists the tag literal among its
+fields (it is the source object literal); a consumer builds the union value from the variant.
 
 ## 4. Types
 

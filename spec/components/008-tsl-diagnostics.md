@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-09-29): CCR-EL-145 — T-P0-29 registers `TSL-E217` (a function or constant that uses a declaration which is not in the program, because that declaration was refused: the user is refused with the dependency's code named, transitively across the call graph and across modules, never emitted against a dangling `v:` reference) and sharpens two type-block rows: `TSL-E109` now means recursion that CLOSES A CYCLE through a Map/Set value or a function type (a Map holding a recursive type that is not itself on the cycle is no longer refused; recursion through arrays, options and tuples is supported), and `TSL-E118` is also the refusal of a generic or anonymous recursive type at its first re-entry (it has no non-generic declaration to refer to), instead of at the depth bound. A union whose member field cannot map is refused with THAT field's code and a message naming the union, member and field (it used to be reported as `TSL-E103`, `no common string-literal tag property`, although the union is discriminated). |
 > | Change History | 1.9 (2026-09-29): CCR-EL-142 — T-P0-25 registers `TSL-E216` (an object-literal spread source that `spreadMerge` cannot merge exactly: a non-record source, or a source whose optional key may hold an explicit `undefined`, which the `Option` carrier cannot tell from an absent key). `TSL-E214` keeps the other unsupported members and forms. |
 > | Change History | 1.8 (2026-09-28): CCR-EL-134 — T-P3-06 pins the capture and realm rules to their enforcement modules: `packages/front/src/ownership/captures.ts` (`scanCaptureMutations` — the syntactic `=`/compound/`++` scan over a lambda's captured locals — feeds `TSL-E302`) and `packages/front/src/ownership/realm.ts` (the five verbatim realm assumptions as k:`realm` TSIR assumptions attached per module, `reflectedOperationRefusal` — Proxy/Reflect/Object.defineProperty/setPrototypeOf/`__proto__` — and `accessorRefusal` for user data types under `TSL-E310`); lowering integration is T-P3-08. |
 > | Change History | 1.7 (2026-09-28): CCR-EL-133 — T-P3-03 pins the R-Identity pair to its enforcement module: `packages/front/src/ownership/identity.ts` (`checkIdentityEquality` emits `TSL-E303`, `checkIdentityKey` emits `TSL-E304`; `isPrimitiveIdentityType` defines the primitive domain — scalars, literals, option-of-primitive, string enums through the registry resolver) with the nullness carve-out (a comparison against undefined/null on an option-typed operand is a typeTest, not identity) and the spec 007 §5 counterexample as a regression test; wiring into the lowering is T-P3-08. |
@@ -77,7 +78,7 @@ native process on both normal and exceptional callback exits.
 | `TSL-E106` | types | This mapped type does not resolve to a supported shape. | `unresolved mapped type` | Write the mapped-out object type explicitly. |
 | `TSL-E107` | types | Class types are outside the verified subset. | `class WithHeritage (classes are outside v0 records)` | Use an interface plus plain functions instead of a class. |
 | `TSL-E108` | types | This intersection is not a merge of object types. | `intersection with a non-object member` | Merge the fields into one interface, or drop the non-object member. |
-| `TSL-E109` | types | A type recursing through Map or Set breaks positivity. | `interface SelfMap recurses through Map/Set` | Recursion must go through a named interface, array or option. |
+| `TSL-E109` | types | A type recursing through Map or Set (or a function type) breaks positivity. | `MapTree recurses through a Map/Set/function position` | Recursion must go through a named interface, array, tuple or option. Only a reference that closes a cycle is refused: an alias or interface that merely holds a recursive type in a Map is fine. |
 | `TSL-E110` | types | Template literal types are outside the verified subset. | `template literal type` | Use `string` or a string-literal union instead. |
 | `TSL-E111` | types | This type parameter is not instantiated. | `unresolved substitution or type parameter` | Supply type arguments so the checker sees a concrete type. |
 | `TSL-E112` | types | This generic instantiation is outside the verified subset. | `array without exactly one element type` | Use one of the supported generic types (Array, Map, Set, Record) or register the library model. |
@@ -86,7 +87,7 @@ native process on both normal and exceptional callback exits.
 | `TSL-E115` | types | Tuples with rest or optional members are outside the verified subset. | `tuple with rest or variadic member` | Use a fully specified fixed-length tuple, or an array. |
 | `TSL-E116` | types | This type reference does not resolve to a declared type. | `never` | Declare the type in a project file included by the tsconfig. |
 | `TSL-E117` | types | This union mixes literal and object members. | `union mixes literal and object members` | Split the union: object members become a discriminated union, literals stay separate. |
-| `TSL-E118` | types | This type nests deeper than the mapper supports. | `type nesting exceeded the mapper depth bound` | Name intermediate types with interfaces or type aliases. |
+| `TSL-E118` | types | This type nests deeper than the mapper supports, or is a recursive type with no non-generic declaration. | `type nesting exceeded the mapper depth bound`; `recursive type Wrapper<number> has no non-generic declaration to refer to` | Name intermediate types with interfaces or type aliases; declare a recursive type as a non-generic interface or alias (T-P0-29: named declarations are collected first and referenced, so only a generic or anonymous recursive type reaches this). |
 | `TSL-E119` | types | Reserved. | — | Do not emit. |
 | `TSL-E120` | types | Reserved. | — | Do not emit. |
 
@@ -94,7 +95,7 @@ Registered by T-P0-05 (CCR-EL-118). Producers emit these from
 `packages/front/src/types.ts`; the meanings are frozen for the code's
 lifetime.
 
-## Expression lowering block (`TSL-E200`–`TSL-E216`)
+## Expression lowering block (`TSL-E200`–`TSL-E217`)
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
@@ -115,8 +116,9 @@ lifetime.
 | `TSL-E214` | expr | This expression form is outside the verified subset. | `unsupported expression form` | Restructure the expression with supported forms. |
 | `TSL-E215` | expr | Assignment expression reached the value lowering. | `assignment desugars at statement level` | Assignments lower at statement level. |
 | `TSL-E216` | expr | An object spread source cannot be merged exactly. | `{ ...a, ...b }` where `b` is not a record, or where `b` declares `k?: T \| undefined` (an explicit `undefined` overrides `a.k` in JavaScript, and the `Option` field cannot tell it from an absent key) | Spread a record whose optional keys are declared without `\| undefined`, or write the override as an explicit property. |
+| `TSL-E217` | expr | This declaration depends on a declaration that is not extracted. | `describe uses v:apps/m.ts#hasDigit, and it is refused (TSL-E208)` | Make the callee or constant extractable (it is refused for its own reason), or inline what this declaration needs from it. |
 
-Registered by T-P0-06 (CCR-EL-119; `TSL-E216` by T-P0-25, CCR-EL-142). Producers emit these from
+Registered by T-P0-06 (CCR-EL-119; `TSL-E216` by T-P0-25, CCR-EL-142; `TSL-E217` by T-P0-29, CCR-EL-145). Producers emit these from
 `packages/front/src/lower/expr.ts`; each row has a negative test in
 `packages/front/test/lower-expr.test.ts`.
 
