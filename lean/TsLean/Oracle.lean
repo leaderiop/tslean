@@ -1,0 +1,349 @@
+import Lean.Data.Json
+import TsLean.Result
+import TsLean.Value
+import TsLean.Set
+/-!
+# The DRT oracle runtime (EL-COMP-009 §7, ADR-EL-014)
+
+The Lean side of every differential-testing comparison is a native
+executable that runs the **generated corpus definitions themselves** (the
+same constants the proofs are about — no `implemented_by` substitute) on
+decoded `tsl-value/0` arguments and reports what the model says.
+
+This module is the hand-written runtime the generated oracles share:
+
+* argument codecs from `TslValue` into the Lean carriers of the TSIR types
+  (`JsNum`, `JsString`, `Bool`, `Unit`, `List`, `Option`, `JsMap`, `JsSet`)
+  and back — generated oracles compose these with per-declaration codecs for
+  records and unions (`packages/translate/src/oracle.ts`);
+* the outcome classification of a `JsResult` run: a value, a thrown value,
+  a model failure, or a returned `none` — each a **different** outcome, so a
+  model failure or a bottom is never coerced into a value;
+* the line protocol (`serve`): one JSON request per stdin line, one JSON
+  outcome per stdout line, flushed after every line, one process for many
+  requests (T-P4-02 instruction 2).
+
+A divergence that the compiled code actually performs (a `partial_fixpoint`
+recursion that never returns) cannot be observed here — the process simply
+does not answer; the DRT runner's per-call timeout classifies it (`div?`,
+T-P4-02 instruction 1).
+-/
+namespace TsLean.Oracle
+
+open Lean (Json)
+
+/-- Why a `tsl-value/0` argument could not be handed to the model.
+
+`malformed`: the value does not inhabit the declared TypeScript type (a
+harness or generator bug — the request is rejected, nothing runs).
+`outside`: the value is a well-typed JavaScript value whose image in the
+model loses information the model's own invariants need (e.g. two distinct
+fractional `Set` keys both become `.frac`); running on the image would not
+be running on the input, so the request is answered as a model failure. -/
+inductive DecodeError where
+  | malformed (message : String)
+  | outside (reason : String)
+  deriving Repr, Inhabited
+
+/-- A decoder from the captured value to a Lean carrier. -/
+abbrev Dec (α : Type) := TslValue → Except DecodeError α
+
+/-- The canonical compact JSON text of a value, for messages. -/
+def render (v : TslValue) : String := (TslValue.toJson v).compress
+
+/-- Reject a value that does not inhabit the declared type. -/
+def malformed {α : Type} (expected : String) (v : TslValue) : Except DecodeError α :=
+  .error (.malformed s!"expected {expected}, got {render v}")
+
+/-! ## Scalar carriers -/
+
+/-- `JsNum` → captured number (EL-COMP-009 §2). A Lean `frac` has no
+magnitude; it encodes as `{"frac":""}`. -/
+def encNum : JsNum → TslValue
+  | .int i => .int i
+  | .frac => .frac
+  | .nan => .nan
+  | .posInf => .posInf
+  | .negInf => .negInf
+
+/-- Captured number → `JsNum`. `-0` folds to `int 0` (EL-COMP-006 §2); a
+fraction keeps no magnitude (EL-COMP-006 §1) — the model only ever answers
+from `frac` what holds for every finite non-integer. -/
+def decNum : Dec JsNum
+  | .int i => .ok (.int i)
+  | .negZero => .ok (.int 0)
+  | .frac => .ok .frac
+  | .nan => .ok .nan
+  | .posInf => .ok .posInf
+  | .negInf => .ok .negInf
+  | v => malformed "a number" v
+
+/-- `JsString` → captured string; `TslValue.toJson` picks the `{utf16}` form
+for lone surrogates (§3). -/
+def encStr (s : JsString) : TslValue := .str s
+
+/-- Captured string (plain or UTF-16 units) → `JsString`. -/
+def decStr : Dec JsString
+  | .str s => .ok s
+  | .utf16 units => .ok (JsString.ofUnits units.toArray)
+  | v => malformed "a string" v
+
+def encBool (b : Bool) : TslValue := .bool b
+
+def decBool : Dec Bool
+  | .bool b => .ok b
+  | v => malformed "a boolean" v
+
+/-- `undefined`/`void` are the unit carrier (`undef`, §1). -/
+def encUnit (_ : Unit) : TslValue := .undef
+
+def decUnit : Dec Unit
+  | .undef => .ok ()
+  | v => malformed "undefined" v
+
+/-- A string-literal-union (`Enum_*` = `JsString`): only a declared member
+inhabits the type. -/
+def decEnum (members : List String) : Dec JsString := fun v => do
+  let s ← decStr v
+  if members.any (fun m => JsString.ofString m == s) then .ok s
+  else malformed s!"one of {members}" v
+
+/-- A string literal type. -/
+def decLitStr (lit : String) : Dec JsString := decEnum [lit]
+
+/-- A boolean literal type. -/
+def decLitBool (lit : Bool) : Dec Bool := fun v => do
+  let b ← decBool v
+  if b == lit then .ok b else malformed s!"the literal {lit}" v
+
+/-- A number literal type: `lit` is the literal's model image; a `frac`
+literal accepts any fraction (both are `.frac` in the model). -/
+def decLitNum (lit : JsNum) : Dec JsNum := fun v => do
+  let n ← decNum v
+  if n == lit then .ok n else malformed "the number literal" v
+
+/-- An uninterpreted value (`lib`/`opaque` TSIR types are `TslValue` in the
+model): passed through unchanged. -/
+def encRaw (v : TslValue) : TslValue := v
+
+def decRaw : Dec TslValue := fun v => .ok v
+
+/-! ## Containers -/
+
+def encList {α : Type} (enc : α → TslValue) (xs : List α) : TslValue := .arr (xs.map enc)
+
+def decList {α : Type} (dec : Dec α) : Dec (List α)
+  | .arr items => items.mapM dec
+  | v => malformed "an array" v
+
+/-- `T | undefined` is `Option T`; `none` is `undefined`. -/
+def encOption {α : Type} (enc : α → TslValue) : Option α → TslValue
+  | none => .undef
+  | some x => enc x
+
+def decOption {α : Type} (dec : Dec α) : Dec (Option α)
+  | .undef => .ok none
+  | v => some <$> dec v
+
+/-- Which primitive keys a TSIR `Map`/`Set` key type admits. -/
+inductive KeyKind where
+  | num
+  | str
+  | bool
+  | any
+  deriving Repr, DecidableEq
+
+def keyAdmits : KeyKind → JsKey → Bool
+  | .any, _ => true
+  | .num, .num _ => true
+  | .str, .str _ => true
+  | .bool, .bool _ => true
+  | _, _ => false
+
+/-- Distinctness of decoded map/set keys, decided the way `new Map`/`new Set`
+did on the JavaScript side (SameValueZero, ECMA-262 §7.2.11). JavaScript keys
+arrive distinct; two keys that are equal here were not (malformed), and two
+`frac` keys cannot be told apart by the model at all (`outside`: the model's
+own `JsSet`/`JsMap` invariant — duplicate-free keys — is not decidable on the
+image). -/
+def checkDistinct (kind : KeyKind) (keys : List JsKey) : Except DecodeError Unit := do
+  let rec go : List JsKey → Except DecodeError Unit
+    | [] => .ok ()
+    | k :: rest => do
+        if !keyAdmits kind k then .error (.malformed s!"a key of kind {repr kind}, got {repr k}")
+        for other in rest do
+          match k, other with
+          | .num .frac, .num .frac => .error (.outside "nonIntegral")
+          | _, _ =>
+            if k.sameValueZero other then .error (.malformed s!"distinct keys, got {repr k} twice")
+        go rest
+  go keys
+
+def encMap {α : Type} (enc : α → TslValue) (m : JsMap α) : TslValue :=
+  .mapV (m.entries.map (fun p => (p.1, enc p.2)))
+
+def decMap {α : Type} (kind : KeyKind) (dec : Dec α) : Dec (JsMap α)
+  | .mapV entries => do
+      checkDistinct kind (entries.map (·.1))
+      let entries ← entries.mapM (fun p => do pure (p.1, ← dec p.2))
+      pure ⟨entries⟩
+  | v => malformed "a Map" v
+
+def encSet (s : JsSet) : TslValue := .setV s.entries
+
+def decSet (kind : KeyKind) : Dec JsSet
+  | .setV keys => do
+      checkDistinct kind keys
+      pure ⟨keys⟩
+  | v => malformed "a Set" v
+
+/-! ## Records
+
+A record is `{rec: [[field, value], …]}` in the declaration's field order
+(§4). The generated per-declaration codecs use these helpers. -/
+
+/-- The field list of a captured record; duplicate or undeclared fields are
+malformed. -/
+def recFields (declared : List String) : TslValue → Except DecodeError (List (String × TslValue))
+  | .recV fields => do
+      let names := fields.map (·.1)
+      for name in names do
+        if !declared.contains name then .error (.malformed s!"no field {name} is declared")
+        if (names.filter (· == name)).length != 1 then .error (.malformed s!"field {name} appears twice")
+      pure fields
+  | v => malformed "a record" v
+
+/-- A required field (present; an `undefined` value is decoded by the
+field's own decoder, e.g. an `Option` field). -/
+def reqField {α : Type} (fields : List (String × TslValue)) (name : String) (dec : Dec α) :
+    Except DecodeError α :=
+  match fields.lookup name with
+  | some v => dec v
+  | none => .error (.malformed s!"missing required field {name}")
+
+/-- An optional field (`name?: T`): absent, or present with `undefined`, is
+`none` — the model has one `none` for both (EL-COMP-009 §7.4). -/
+def optField {α : Type} (fields : List (String × TslValue)) (name : String) (dec : Dec α) :
+    Except DecodeError (Option α) :=
+  match fields.lookup name with
+  | none => .ok none
+  | some .undef => .ok none
+  | some v => some <$> dec v
+
+/-- Encode an optional field: `none` is an absent field. -/
+def optEnc {α : Type} (name : String) (enc : α → TslValue) : Option α → List (String × TslValue)
+  | none => []
+  | some x => [(name, enc x)]
+
+/-! ## Outcomes -/
+
+/-- What one oracle request produced. Every constructor is a distinct JSON
+shape (EL-COMP-009 §7.2); none of them is ever coerced into another. -/
+inductive Outcome where
+  /-- Normal completion with this value (`{"ok": v}`). -/
+  | ok (value : TslValue)
+  /-- A JavaScript exception with this thrown value (`{"throw": v}`). -/
+  | thrown (value : TslValue)
+  /-- Execution left the verified model (`{"fail": "<ModelError>"}`), or an
+  argument could not enter it (`{"fail": "input:<reason>"}`). -/
+  | fail (reason : String)
+  /-- The run returned `none` (`{"none": "external"|"divergence"}`):
+  `external` when the function reaches an unmodelled library operation (an
+  `opaque` whose compiled default is `none`; the model leaves the value
+  undetermined), `divergence` otherwise (the model denotes ⊥). -/
+  | bottom (reason : String)
+  /-- The request itself is wrong (`{"error": "<message>"}`): unknown
+  function, wrong arity, a malformed argument. Nothing ran. -/
+  | error (message : String)
+  deriving Repr, Inhabited
+
+/-- The name of a model failure, as the protocol reports it. -/
+def modelErrorName : ModelError → String
+  | .unsafeNumber => "unsafeNumber"
+  | .nonIntegral => "nonIntegral"
+  | .signOfZero => "signOfZero"
+  | .unsupported => "unsupported"
+
+/-- Classify one run of a translated computation. `reachesExternal` is the
+generator's static fact that the function's call closure contains an
+unmodelled external. -/
+def observe {ε α : Type} (enc : α → TslValue) (encErr : ε → TslValue) (reachesExternal : Bool)
+    (computation : JsResult ε α) : Outcome :=
+  match computation.run with
+  | some (.ok value) => .ok (enc value)
+  | some (.error (.thrown e)) => .thrown (encErr e)
+  | some (.error (.model m)) => .fail (modelErrorName m)
+  | none => .bottom (if reachesExternal then "external" else "divergence")
+
+/-- A decode failure as an outcome: malformed input is a request error;
+input outside the model is a model failure tagged `input:`. -/
+def ofDecodeError : DecodeError → Outcome
+  | .malformed message => .error s!"malformed argument: {message}"
+  | .outside reason => .fail s!"input:{reason}"
+
+/-- Run a decoded call: a decode error becomes its outcome, otherwise the
+outcome of the run. -/
+def runDecoded (call : Except DecodeError Outcome) : Outcome :=
+  match call with
+  | .ok outcome => outcome
+  | .error e => ofDecodeError e
+
+/-- An `Empty` thrown value never exists; generic-`ε` functions are run at
+`ε := Empty` so no thrown outcome can be fabricated for them. -/
+def encEmpty (e : Empty) : TslValue := nomatch e
+
+/-- The JSON line of an outcome. -/
+def Outcome.toJson : Outcome → Json
+  | .ok v => Json.mkObj [("ok", TslValue.toJson v)]
+  | .thrown v => Json.mkObj [("throw", TslValue.toJson v)]
+  | .fail r => Json.mkObj [("fail", .str r)]
+  | .bottom r => Json.mkObj [("none", .str r)]
+  | .error m => Json.mkObj [("error", .str m)]
+
+/-! ## Dispatch and the line protocol -/
+
+/-- One callable: the decoded argument list to an outcome. -/
+abbrev Entry := List TslValue → Outcome
+
+/-- An arity error. -/
+def arity (expected : Nat) (got : List TslValue) : Outcome :=
+  .error s!"arity: expected {expected} argument(s), got {got.length}"
+
+/-- Decode the arguments of a request (each a `tsl-value/0` JSON value). -/
+def decodeArgs (args : Array Json) : Except String (List TslValue) :=
+  args.toList.mapM fun j =>
+    match TslValue.fromJsonWith 10000 [] j with
+    | some v => .ok v
+    | none => .error s!"not a tsl-value/0 value: {j.compress}"
+
+/-- Answer one request line `{"fn": "<TSIR decl id>", "args": [v, …]}`. -/
+def handle (lookup : String → Option Entry) (line : String) : Outcome :=
+  match Json.parse line with
+  | .error e => .error s!"request is not JSON: {e}"
+  | .ok request =>
+    match request.getObjValAs? String "fn", request.getObjVal? "args" with
+    | .ok fn, .ok (.arr args) =>
+      match lookup fn with
+      | none => .error s!"unknown function {fn}"
+      | some entry =>
+        match decodeArgs args with
+        | .error e => .error s!"malformed argument: {e}"
+        | .ok values => entry values
+    | _, _ => .error "request must be {\"fn\": string, \"args\": [tsl-value, …]}"
+
+/-- The request loop: one outcome line per request line, flushed at once;
+blank lines are ignored; end of input ends the process. -/
+partial def serve (lookup : String → Option Entry) : IO Unit := do
+  let stdin ← IO.getStdin
+  let stdout ← IO.getStdout
+  let rec loop : IO Unit := do
+    let line ← stdin.getLine
+    if line.isEmpty then return
+    let trimmed := line.trimAscii.toString
+    if !trimmed.isEmpty then
+      stdout.putStrLn (Outcome.toJson (handle lookup trimmed)).compress
+      stdout.flush
+    loop
+  loop
+
+end TsLean.Oracle

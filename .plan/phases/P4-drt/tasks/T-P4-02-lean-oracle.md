@@ -15,6 +15,19 @@ touches:
   - "lean/TsLeanCorpus/**/Oracle.lean"
   - "lakefile.toml"
   - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/support/node-oracle.d.ts"
+  - "packages/translate/test/fixtures/oracle/**"
+  - "packages/translate/package.json"
+  - "pnpm-lock.yaml"
+  - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
+  - "lean/TsLean.lean"
+  - "lean/TsLean/Tests.lean"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/check-steps/80-lake-oracle.mjs"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []

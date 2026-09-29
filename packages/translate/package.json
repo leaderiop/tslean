@@ -8,5 +8,8 @@
   },
   "dependencies": {
     "@ts-lean/tsir": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }

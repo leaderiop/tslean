@@ -18,6 +18,11 @@
 // `Apps/<Module>.sourcemap.json` (T-P2-08): one source map per module, Lean
 // declaration <-> TS span, refused declarations reported (spec 004).
 //
+// `<Module>/Oracle.lean` + `Oracle.lean` (T-P4-02): the DRT oracle of each
+// module (tsl-value/0 codecs + dispatch entries running the generated
+// definitions) and the `tsl-oracle` executable root that links them
+// (`packages/translate/src/oracle.ts`, EL-COMP-009 §7).
+//
 // Lake-build status (check-step 75): see .plan/reports/P2-corpus-frontier.md.
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
@@ -30,6 +35,7 @@ import { moduleDependencies, translateProgram } from "../packages/translate/src/
 import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
 import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
 import { buildSourceMap, renderSourceMap } from "../packages/translate/src/sourcemap.ts"
+import { oracleFiles } from "../packages/translate/src/oracle.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -97,6 +103,9 @@ export function buildCorpus({ reverse = false } = {}) {
   // One canonical structure per structural record shape (T-P2-09-F4): every
   // module's `Record_X` is an abbrev of a shape declared here.
   files["Shapes.lean"] = renderShapesFile(collectShapes(covered))
+  // The DRT oracles (T-P4-02): not imported by the library root, so
+  // `lake build TsLeanCorpus` is unaffected; `lake build tsl-oracle` builds them.
+  Object.assign(files, oracleFiles(covered).files)
   const imports = ["import TsLeanCorpus.External", "import TsLeanCorpus.Shapes", ...modules
     .map((m) => {
       const p = m
@@ -135,14 +144,13 @@ async function main() {
       problems.push(`stale corpus file: ${CORPUS_DIR}/${rel} (regenerate)`)
     }
   }
-  const committedNames = readdirSync(resolve(CORPUS_DIR)).flatMap((entry) => {
-    const p = resolve(CORPUS_DIR, entry)
-    try {
-      return readdirSync(p).map((f) => `${entry}/${f}`)
-    } catch {
-      return entry === "TsLeanCorpus.lean" ? [] : [entry]
-    }
+  // Every committed file under the corpus directory, at any depth (the
+  // oracles live one level below the module files, `Apps/<M>/Oracle.lean`).
+  const walk = (rel) => readdirSync(resolve(CORPUS_DIR, rel), { withFileTypes: true }).flatMap((entry) => {
+    const child = rel === "" ? entry.name : `${rel}/${entry.name}`
+    return entry.isDirectory() ? walk(child) : [child]
   })
+  const committedNames = walk("")
   if (existsRoot()) committedNames.push("TsLeanCorpus.lean")
   for (const rel of committedNames) {
     if (!Object.hasOwn(files, rel)) problems.push(`orphan corpus file: ${CORPUS_DIR}/${rel}`)

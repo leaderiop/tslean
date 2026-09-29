@@ -19,3 +19,18 @@ srcDir = "lean"
 [[lean_lib]]
 name = "TsLeanProofs"
 srcDir = "proof"
+
+# The DRT oracles (T-P4-02, EL-COMP-009 §7): per-module `TsLeanCorpus/<M>/Oracle.lean`
+# and the linking root. Declared as a library so `check-lean-axioms` can audit
+# every oracle declaration (`TsLeanCorpus.Oracle.*`); not imported by the
+# `TsLeanCorpus` root, so the corpus build is unaffected.
+[[lean_lib]]
+name = "TsLeanCorpus.Oracle"
+srcDir = "lean"
+
+# The Lean side of every DRT comparison: one long-lived process answering
+# `{"fn", "args"}` lines with `{"ok"|"throw"|"fail"|"none"|"error"}` lines.
+[[lean_exe]]
+name = "tsl-oracle"
+srcDir = "lean"
+root = "TsLeanCorpus.Oracle"

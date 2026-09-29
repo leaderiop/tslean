@@ -9,6 +9,7 @@ import TsLean.Tests.Value
 import TsLean.Tests.Facade
 import TsLean.Tests.Effect
 import TsLean.Tests.MathCallee
+import TsLean.Tests.Oracle
 
 /-!
 Import-only aggregator for TsLean test modules.

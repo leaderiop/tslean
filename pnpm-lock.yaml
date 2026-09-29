@@ -90,6 +90,10 @@ importers:
       '@ts-lean/tsir':
         specifier: workspace:*
         version: link:../tsir
+    devDependencies:
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
   packages/tsir:
     dependencies:

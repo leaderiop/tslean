@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -103,3 +103,80 @@ references) instead of guessing. The golden corpus MUST keep both decoders
 aligned: every case decodes and re-encodes to the same canonical form on each
 side, and the committed Lean mirror `lean/TsLean/Tests/Value.lean` is checked
 against the corpus by `pnpm check` (vitest freshness plus `lake build`).
+
+## 7. The Lean oracle protocol
+
+The Lean side of a DRT comparison is the executable `tsl-oracle`
+(`lake build tsl-oracle`, root `lean/TsLeanCorpus/Oracle.lean`). It runs the
+**generated definitions themselves** — the constants the proofs are about, with
+no `implemented_by` substitute and no re-implementation — on decoded
+`tsl-value/0` arguments. The per-module oracles
+`lean/TsLeanCorpus/<Module>/Oracle.lean` and the root are generated with the
+corpus by `scripts/gen-corpus-lean.mjs` (`packages/translate/src/oracle.ts`);
+the shared runtime is `lean/TsLean/Oracle.lean`.
+
+### 7.1 Requests
+
+One process serves many requests. Each stdin line is one JSON object
+`{"fn": "<id>", "args": [v…]}` where `<id>` is the TSIR declaration id of a
+function or module constant (`v:<module path>#<name>`) and each `v` is a
+`tsl-value/0` value (§1), one per declared parameter (none for a constant). The
+oracle answers every request line with exactly one stdout line and flushes it;
+blank lines are ignored and end of input ends the process.
+
+### 7.2 Outcomes
+
+An answer line is exactly one of:
+
+| Answer | Meaning | Compared? |
+| --- | --- | --- |
+| `{"ok": v}` | normal completion with the encoded result | yes |
+| `{"throw": v}` | a JavaScript exception (`JsFault.thrown`) with the encoded thrown value | yes |
+| `{"fail": "<reason>"}` | execution left the verified model (`JsFault.model`): `unsafeNumber`, `nonIntegral`, `signOfZero`, `unsupported`; or `input:<reason>` when an argument cannot enter the model faithfully (§7.4) | no — outside the model |
+| `{"none": "external" \| "divergence"}` | the run returned `none`: `external` when the function's call closure reaches an unmodelled library operation (an `opaque` whose compiled default is `none`; the model leaves the value undetermined), `divergence` otherwise (the model denotes ⊥) | no — outside the model |
+| `{"error": "<message>"}` | the request itself is wrong (unknown id, wrong arity, a malformed or ill-typed argument, a declaration with no oracle and why); nothing ran | never — a harness defect |
+
+These shapes MUST stay distinct: a model failure, a returned `none` or a
+request error is never reported as a value. A divergence that the compiled
+code performs (a `partial_fixpoint` recursion that never returns) produces no
+answer; the runner's per-call timeout classifies it `div?` (outside the model)
+and restarts the process. A process that dies (an exhausted native stack)
+answers nothing for that request and is classified and restarted the same way.
+A function that cannot throw is run at `ε := Empty`, so no `throw` answer can be
+fabricated for it.
+
+### 7.3 Codecs
+
+Decoding is guided by the TSIR types of the declaration, not by the Lean type:
+numbers, strings, booleans and `undefined` decode into `JsNum`, `JsString`,
+`Bool` and `Unit`; arrays, tuples, `T | undefined`, `Map` and `Set` into
+`List`, products, `Option`, `JsMap` and `JsSet`; string-literal unions and
+literal types accept only their members; a record decodes from `{rec}` with
+declared fields only, each at most once and every required field present; a
+discriminated union decodes from `{variant}` by tag; a `lib`/`opaque` value
+passes through as `TslValue`. Encoding is the exact inverse and emits a record
+in the declaration's field order (§4). Because two record declarations of one
+structural shape are one Lean type (the canonical record shapes of `lean/TsLeanCorpus/Shapes.lean`) while
+their field orders may differ, the codecs are named per declaration, not
+type-class instances per Lean type. A declaration whose type has no
+`tsl-value/0` form (`null`, `bigint`, function values, an option whose `none`
+is `null`) has no oracle: its entry answers `{"error": "no oracle for <id>:
+<reason>"}`, and the generated dispatch table reports the reason.
+
+### 7.4 What the model cannot represent
+
+The comparator applies these equivalences, and only these, when it compares an
+`ok`/`throw` answer with the TypeScript capture:
+
+- `{"negZero": true}` equals `{"int": "0"}` (§2).
+- A Lean `frac` answers `{"frac": ""}`: a fraction on the TS side agrees with
+  it whatever its decimal (the model erased the magnitude; EL-COMP-006 §1).
+- An optional record field (`name?: T`) is one `Option` in Lean: an absent
+  field and a present `undefined` both decode to `none`, and `none` encodes as
+  an absent field. The comparator treats an optional field that is absent as
+  equal to one holding `{"undef": true}`.
+- Two map keys or set members that are both fractions cannot be told apart in
+  the model; such an argument answers `{"fail": "input:nonIntegral"}`.
+- An engine limit on the TS side (a `RangeError` for an exhausted call stack)
+  is not ECMAScript semantics and is classified outside the model, like `div?`.
+

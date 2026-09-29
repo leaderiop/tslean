@@ -1,0 +1,100 @@
+import TsLean.Oracle
+/-!
+Guards for the DRT oracle runtime (T-P4-02, EL-COMP-009 §7): the carrier
+codecs, the outcome classification (a model failure, a thrown value and a
+returned `none` are distinct outcomes, never a value) and the line protocol.
+-/
+namespace TsLean.Tests.Oracle
+
+open TsLean TsLean.Oracle
+
+/-- The JSON line `handle` answers for `line`. -/
+def answer (lookup : String → Option Entry) (line : String) : String :=
+  (Outcome.toJson (handle lookup line)).compress
+
+/-- A fixture computation per outcome class. -/
+def okRun : JsResult Empty JsNum := pure (.int 7)
+def throwRun : JsResult JsString JsNum := throwJs (JsString.ofString "boom")
+def failRun : JsResult Empty JsNum := failModel .nonIntegral
+def noneRun : JsResult Empty JsNum := ExceptT.mk none
+
+/-- A two-argument entry over numbers (`a + b` in the model). -/
+def addEntry : Entry
+  | [a, b] => runDecoded do
+      let x ← decNum a
+      let y ← decNum b
+      pure (observe encNum encEmpty false (JsNum.add (ε := Empty) x y))
+  | args => arity 2 args
+
+def lookup : String → Option Entry
+  | "v:t.ts#add" => some addEntry
+  | "v:t.ts#ext" => some fun _ => observe encNum encEmpty true noneRun
+  | "v:t.ts#throw" => some fun _ => observe encNum encStr false throwRun
+  | _ => none
+
+/-! ## Outcome classes stay distinct -/
+
+#guard (Outcome.toJson (observe encNum encEmpty false okRun)).compress == "{\"ok\":{\"int\":\"7\"}}"
+#guard (Outcome.toJson (observe encNum encStr false throwRun)).compress == "{\"throw\":\"boom\"}"
+#guard (Outcome.toJson (observe encNum encEmpty false failRun)).compress == "{\"fail\":\"nonIntegral\"}"
+#guard (Outcome.toJson (observe encNum encEmpty false noneRun)).compress == "{\"none\":\"divergence\"}"
+#guard (Outcome.toJson (observe encNum encEmpty true noneRun)).compress == "{\"none\":\"external\"}"
+
+/-! ## The line protocol -/
+
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"int\":\"2\"},{\"int\":\"40\"}]}" == "{\"ok\":{\"int\":\"42\"}}"
+-- `-0` enters the model as `int 0` (EL-COMP-006 §2).
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"negZero\":true},{\"int\":\"1\"}]}" == "{\"ok\":{\"int\":\"1\"}}"
+-- A fraction reaches `add` as `frac`; the model fails instead of guessing a value.
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"frac\":\"0.5\"},{\"int\":\"1\"}]}" == "{\"fail\":\"nonIntegral\"}"
+-- Beyond the safe range the model fails `unsafeNumber`.
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"int\":\"9007199254740991\"},{\"int\":\"1\"}]}" == "{\"fail\":\"unsafeNumber\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[\"NaN\",\"+Inf\"]}" == "{\"ok\":\"NaN\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#ext\",\"args\":[]}" == "{\"none\":\"external\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#throw\",\"args\":[]}" == "{\"throw\":\"boom\"}"
+-- Request errors: nothing runs.
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"int\":\"1\"}]}" == "{\"error\":\"arity: expected 2 argument(s), got 1\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[true,{\"int\":\"1\"}]}" == "{\"error\":\"malformed argument: expected a number, got true\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[null,{\"int\":\"1\"}]}" == "{\"error\":\"malformed argument: not a tsl-value/0 value: null\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#nope\",\"args\":[]}" == "{\"error\":\"unknown function v:t.ts#nope\"}"
+#guard answer lookup "{\"fn\":\"v:t.ts#add\"}" == "{\"error\":\"request must be {\\\"fn\\\": string, \\\"args\\\": [tsl-value, …]}\"}"
+#guard (answer lookup "not json").startsWith "{\"error\":\"request is not JSON"
+
+/-! ## Carrier codecs -/
+
+#guard (decStr (.utf16 [0xD800])).toOption == some (JsString.ofUnits #[0xD800])
+#guard (Outcome.toJson (.ok (encStr (JsString.ofUnits #[0xD800])))).compress == "{\"ok\":{\"utf16\":[55296]}}"
+#guard ((decEnum ["Allow", "Deny"]) (.str (JsString.ofString "Allow"))).toOption == some (JsString.ofString "Allow")
+#guard ((decEnum ["Allow", "Deny"]) (.str (JsString.ofString "Maybe"))).toOption == none
+#guard ((decOption decNum) .undef).toOption == some none
+#guard ((decOption decNum) (.int 3)).toOption == some (some (.int 3))
+#guard ((decList decBool) (.arr [.bool true, .bool false])).toOption == some [true, false]
+#guard ((decLitNum (.int 1)) (.int 2)).toOption == none
+#guard (decUnit .undef).toOption == some ()
+#guard (decUnit (.bool true)).toOption == none
+
+-- Map/Set keys arrive distinct; two `frac` keys cannot be told apart by the model.
+#guard match (decSet .num) (.setV [.num .frac, .num .frac]) with
+  | .error (.outside "nonIntegral") => true
+  | _ => false
+#guard match (decSet .num) (.setV [.num (.int 0), .num (.int 0)]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard match (decSet .str) (.setV [.num (.int 0)]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard ((decSet .any) (.setV [.num .frac, .num (.int 1)])).toOption.map (·.entries) ==
+  some [.num .frac, .num (.int 1)]
+#guard (runDecoded (do let _ ← (decSet .num) (.setV [.num .frac, .num .frac]); pure (.ok .undef))) matches .fail "input:nonIntegral"
+
+-- Records: declared fields only, each at most once; optional fields absent or `undefined` are `none`.
+#guard ((recFields ["a"]) (.recV [("a", .undef), ("b", .undef)])).toOption.isNone
+#guard ((recFields ["a"]) (.recV [("a", .undef), ("a", .undef)])).toOption.isNone
+#guard (optField [("a", .undef)] "a" decNum).toOption == some none
+#guard (optField [] "a" decNum).toOption == some none
+#guard (optField [("a", .int 1)] "a" decNum).toOption == some (some (.int 1))
+#guard (reqField [] "a" decNum).toOption.isNone
+#guard (optEnc "a" encNum none).isEmpty
+#guard (optEnc "a" encNum (some (.int 2))).map (·.1) == ["a"]
+
+end TsLean.Tests.Oracle

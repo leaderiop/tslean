@@ -1,0 +1,565 @@
+import { spawn, spawnSync } from "node:child_process"
+import type { OracleChild } from "node:child_process"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { createInterface } from "node:readline"
+import { pathToFileURL } from "node:url"
+import * as fc from "fast-check"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import type { TsirModule, TsirType, TsirTypeDecl, TslValue, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { decodeTsirProgram, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
+import type { OracleEntry } from "../src/oracle.ts"
+import { collectShapes, renderShapesFile } from "../src/shapes.ts"
+import { moduleText } from "./support/lean-probe.ts"
+import { arbitraryFor } from "../../drt/src/arbitrary.ts"
+import { runTs } from "../../drt/src/tsrunner.ts"
+import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
+
+/* T-P4-02: the Lean DRT oracle.
+ *
+ * 1. Generation: the dispatch table covers every corpus function and
+ *    constant, refusals carry a reason, output is order-independent.
+ * 2. The corpus `tsl-oracle` executable answers hand-written requests, and a
+ *    seeded differential run compares it with the REAL TypeScript (Node) on
+ *    every exported corpus function: no disagreement, Lean model failures
+ *    and returned `none` classified outside the model, never as values.
+ * 3. A fixture compiled to a native oracle covers what the corpus lacks: a
+ *    thrown record, a known-divergent `partial_fixpoint` (it times out), and
+ *    the documented known disagreements (translator bugs with their tasks). */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
+const LAKE = join(ENV.HOME ?? "", ".elan/bin/lake")
+const HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+/** The differential run's seed (CONVENTIONS §2: fixed and logged). */
+const SEED = 0x5eed4020
+/** Per function: half from the T-P4-03 deriver, half from a literal-pool
+ * generator that reaches the string-keyed branches (`tag === "compare"`). */
+const CASES_PER_FUNCTION = 24
+
+function corpusModules(): TsirModule[] {
+  const dir = join(REPO, "fixtures/golden/tsir")
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".tsir.json"))
+    .sort()
+    .map((f) => decodeTsirProgram({
+      schemaVersion: "tsir/0",
+      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+      dependencies: {},
+      modules: [JSON.parse(readFileSync(join(dir, f), "utf8"))],
+      diagnostics: [],
+      contentHash: HASH,
+    }).modules[0]!)
+    .filter((m) => m.path.startsWith("apps/"))
+}
+
+/** A long-lived oracle process: one request line in, one outcome line out. */
+class Oracle {
+  private readonly child: OracleChild
+  private readonly lines: string[] = []
+  private waiter: ((line: string) => void) | null = null
+  exited = false
+
+  constructor(command: string, args: readonly string[], cwd: string) {
+    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"] })
+    this.child.on("exit", () => {
+      this.exited = true
+    })
+    this.child.stderr.resume()
+    createInterface({ input: this.child.stdout }).on("line", (line: string) => {
+      if (this.waiter !== null) {
+        const w = this.waiter
+        this.waiter = null
+        w(line)
+      } else this.lines.push(line)
+    })
+  }
+
+  /** The answer line, or `null` when none arrives within `ms` (div?). */
+  ask(request: unknown, ms: number): Promise<string | null> {
+    this.child.stdin.write(`${JSON.stringify(request)}\n`)
+    const queued = this.lines.shift()
+    if (queued !== undefined) return Promise.resolve(queued)
+    return new Promise((done) => {
+      const timer = setTimeout(() => {
+        this.waiter = null
+        done(null)
+      }, ms)
+      this.waiter = (line) => {
+        clearTimeout(timer)
+        done(line)
+      }
+    })
+  }
+
+  close(): void {
+    this.child.stdin.end()
+    this.child.kill("SIGKILL")
+  }
+}
+
+/* ---------------- Node side and comparison ---------------- */
+
+type Outcome =
+  | { readonly k: "ok"; readonly v: unknown }
+  | { readonly k: "throw"; readonly v: unknown }
+  | { readonly k: "fail"; readonly reason: string }
+  | { readonly k: "none"; readonly reason: string }
+  | { readonly k: "error"; readonly message: string }
+  | { readonly k: "timeout" }
+  | { readonly k: "nodeStack" }
+
+function leanOutcome(line: string | null): Outcome {
+  if (line === null) return { k: "timeout" }
+  const j = JSON.parse(line) as Record<string, unknown>
+  if ("ok" in j) return { k: "ok", v: j.ok }
+  if ("throw" in j) return { k: "throw", v: j.throw }
+  if ("fail" in j) return { k: "fail", reason: String(j.fail) }
+  if ("none" in j) return { k: "none", reason: String(j.none) }
+  return { k: "error", message: String(j.error) }
+}
+
+function contextOf(modules: readonly TsirModule[]): ValueTypeContext {
+  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
+  return { resolve: (id: TypeId) => decls.get(id) }
+}
+
+function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], ctx: ValueTypeContext): Outcome {
+  const target = exports[entry.name]
+  let value: unknown
+  try {
+    value = entry.kind === "constant"
+      ? target
+      : (target as (...xs: unknown[]) => unknown)(...args.map((a, i) => decodeValue(a, entry.params[i] ?? null, ctx)))
+  } catch (error) {
+    if (error instanceof RangeError && /call stack/.test(error.message)) return { k: "nodeStack" }
+    const thrownType = entry.throws !== null && entry.throws !== "opaque" ? entry.throws : null
+    return { k: "throw", v: toJson(encodeValue(error, thrownType, ctx)) }
+  }
+  return { k: "ok", v: toJson(encodeValue(value, entry.result, ctx)) }
+}
+
+/** The comparison's equivalences (EL-COMP-009 §2, §7.4): `-0` is `int 0` in
+ * the model, a fraction carries no magnitude on the Lean side, and an
+ * optional field that is absent equals one that is `undefined`. */
+function norm(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(norm)
+  if (v === null || typeof v !== "object") return v
+  const o = v as Record<string, unknown>
+  if ("negZero" in o) return { int: "0" }
+  if ("frac" in o) return { frac: "" }
+  if ("rec" in o) {
+    return { rec: (o.rec as [string, unknown][]).filter(([, x]) => !(x !== null && typeof x === "object" && "undef" in (x as object))).map(([k, x]) => [k, norm(x)]) }
+  }
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, norm(x)]))
+}
+
+type Verdict = "agree" | `outside:${string}` | "disagree"
+
+function classify(node: Outcome, lean: Outcome): Verdict {
+  if (lean.k === "fail") return `outside:fail:${lean.reason}`
+  if (lean.k === "none") return `outside:none:${lean.reason}`
+  if (lean.k === "timeout") return "outside:div?"
+  if (node.k === "nodeStack") return "outside:node-stack"
+  if (lean.k === "error") return "disagree"
+  if ((node.k === "ok" && lean.k === "ok") || (node.k === "throw" && lean.k === "throw")) {
+    return JSON.stringify(norm(node.v)) === JSON.stringify(norm(lean.v)) ? "agree" : "disagree"
+  }
+  return "disagree"
+}
+
+/* ---------------- seeded inputs from TSIR types ---------------- */
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const NUMBERS = [0, -0, 1, -1, 2, 3, 5, 7, 42, -5, 9007199254740991, 9007199254740992, 0.5, -2.5, NaN, Infinity, -Infinity]
+const STRINGS = ["", "a", "b", "x.y", "a.b.c", "a.*", "a.**", "é", "😀", "\uD800"]
+
+function literalPools(mod: TsirModule): { readonly strings: readonly string[]; readonly numbers: readonly number[] } {
+  const strings = new Set(STRINGS)
+  const numbers = new Set(NUMBERS)
+  JSON.stringify([mod.functions, mod.constants, mod.types], (_k, v: unknown) => {
+    if (v !== null && typeof v === "object") {
+      const o = v as { k?: unknown; value?: unknown; members?: unknown; tag?: unknown }
+      if (o.k === "lit" && typeof o.value === "string") strings.add(o.value)
+      if (o.k === "lit" && typeof o.value === "number") numbers.add(o.value)
+      if (o.k === "enum" && Array.isArray(o.members)) for (const m of o.members) strings.add(String(m))
+    }
+    return v
+  })
+  return { strings: [...strings].sort(), numbers: [...numbers].sort((a, b) => (Object.is(a, b) ? 0 : String(a) < String(b) ? -1 : 1)) }
+}
+
+function generator(rand: () => number, decls: ReadonlyMap<string, TsirTypeDecl>, pools: ReturnType<typeof literalPools>) {
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!
+  const leafy = (recordId: string): boolean => {
+    const d = decls.get(recordId)
+    return d?.k !== "record" || d.fields.every((f) => f.optional || f.type.k !== "ref" || decls.get(f.type.decl)?.k === "enum")
+  }
+  const gen = (type: TsirType, depth: number): unknown => {
+    switch (type.k) {
+      case "num": return pick(pools.numbers)
+      case "str": return pick(pools.strings)
+      case "bool": return rand() < 0.5
+      case "undef": case "void": return undefined
+      case "lit": return type.value
+      case "array": return Array.from({ length: depth <= 0 ? 0 : Math.floor(rand() * 4) }, () => gen(type.elem, depth - 1))
+      case "tuple": return type.elems.map((e) => gen(e, depth - 1))
+      case "option": return depth <= 0 || rand() < 0.3 ? undefined : gen(type.some, depth - 1)
+      case "set": return new Set(Array.from({ length: Math.floor(rand() * 3) }, () => gen(type.elem, depth - 1)))
+      case "map": return new Map(Array.from({ length: Math.floor(rand() * 3) }, () => [gen(type.key, depth - 1), gen(type.value, depth - 1)]))
+      case "ref": {
+        const d = decls.get(type.decl)
+        if (d === undefined) throw new Error(`no decl ${type.decl}`)
+        switch (d.k) {
+          case "enum": return pick(d.members)
+          case "alias": return gen(d.target, depth)
+          case "record": {
+            const out: Record<string, unknown> = {}
+            for (const f of d.fields) {
+              if (f.optional) {
+                const r = rand()
+                if (r < 0.34) continue
+                if (r < 0.5) {
+                  out[f.name] = undefined
+                  continue
+                }
+              }
+              out[f.name] = gen(f.type, depth - 1)
+            }
+            return out
+          }
+          case "union": {
+            const candidates = depth <= 0 ? d.variants.filter((v) => leafy(v.record)) : d.variants
+            const v = pick(candidates.length > 0 ? candidates : d.variants)
+            return { ...(gen({ k: "ref", decl: v.record } as TsirType, depth - 1) as object), [d.tagField]: v.tag }
+          }
+        }
+      }
+    }
+    throw new Error(`no generator for ${type.k}`)
+  }
+  return gen
+}
+
+/** Does the JS value `x` inhabit the TSIR type (the TypeScript meaning, not
+ * the Lean one)? Used to keep ill-typed generated samples out of the
+ * comparison: the oracle rejects them (`malformed`) and Node runs them on
+ * values its own types exclude. */
+function inhabits(x: unknown, type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  switch (type.k) {
+    case "num": return typeof x === "number"
+    case "str": return typeof x === "string"
+    case "bool": return typeof x === "boolean"
+    case "undef": case "void": return x === undefined
+    case "null": return x === null
+    case "bigint": return typeof x === "bigint"
+    case "lit": return x === type.value
+    case "array": return Array.isArray(x) && x.every((e) => inhabits(e, type.elem, decls))
+    case "tuple": return Array.isArray(x) && x.length === type.elems.length && type.elems.every((t, i) => inhabits(x[i], t, decls))
+    case "option":
+      if (x === undefined) return type.none !== "null"
+      if (x === null) return type.none !== "undef"
+      return inhabits(x, type.some, decls)
+    case "set": return x instanceof Set && [...x].every((e) => inhabits(e, type.elem, decls))
+    case "map": return x instanceof Map && [...x].every(([k, v]) => inhabits(k, type.key, decls) && inhabits(v, type.value, decls))
+    case "ref": {
+      const d = decls.get(type.decl)
+      if (d === undefined) return false
+      switch (d.k) {
+        case "enum": return typeof x === "string" && d.members.includes(x)
+        case "alias": return inhabits(x, d.target, decls)
+        case "record": {
+          if (x === null || typeof x !== "object" || Array.isArray(x)) return false
+          const o = x as Record<string, unknown>
+          return d.fields.every((f) => (f.optional && (!(f.name in o) || o[f.name] === undefined)) || (f.name in o && inhabits(o[f.name], f.type, decls)))
+        }
+        case "union": {
+          if (x === null || typeof x !== "object") return false
+          const v = d.variants.find((c) => c.tag === (x as Record<string, unknown>)[d.tagField])
+          return v !== undefined && inhabits(x, { k: "ref", decl: v.record } as TsirType, decls)
+        }
+      }
+      return false
+    }
+    default: return true
+  }
+}
+
+/* ---------------- 1. generation ---------------- */
+
+describe("oracle generation (T-P4-02)", () => {
+  const modules = corpusModules()
+
+  it("dispatches every corpus function and constant, keyed by TSIR declaration id", () => {
+    const table = oracleTable(modules)
+    const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
+    expect(table.map((e) => e.key).sort()).toEqual(expected)
+    // No corpus function needs a refusal today; a refusal would carry its reason.
+    expect(table.filter((e) => e.refused !== null)).toEqual([])
+    const byKey = new Map(table.map((e) => [e.key, e]))
+    expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: true, throws: "opaque" })
+    expect(byKey.get("v:apps/decision-fold.ts#evalNode")).toMatchObject({ reachesExternal: false, throws: null })
+    // The `ε`-generic definitions run at `ε := Empty`: no thrown outcome can be fabricated.
+    expect(oracleFiles(modules).files["Apps/DecisionFold/Oracle.lean"]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
+  })
+
+  it("is byte-deterministic and independent of module order", () => {
+    const a = oracleFiles(modules).files
+    const b = oracleFiles([...modules].reverse()).files
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a))
+    expect(Object.keys(a)).toContain("Oracle.lean")
+  })
+
+  it("refuses, with a reason, what has no tsl-value/0 encoding (never a silent drop)", () => {
+    const path = "apps/probe.ts"
+    const f = (name: string, params: TsirType[], result: TsirType) => ({
+      id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: params.map((type, i) => ({ id: `l:p${i}`, name: `p${i}`, type })), result, throws: null,
+      effects: { throws: false, libEffects: [] }, ownership: null, body: [], span: { file: path, start: 0, end: 0, line: 1, column: 1 }, specs: null,
+    })
+    const mod = {
+      path, types: [], constants: [], externals: [], assumptions: [],
+      functions: [
+        f("takesNull", [{ k: "null" }], { k: "bool" }),
+        f("takesBigint", [{ k: "bigint" }], { k: "bool" }),
+        f("returnsFn", [], { k: "fn", params: [], result: { k: "num" }, throws: null }),
+        f("nullable", [{ k: "option", some: { k: "num" }, none: "null" }], { k: "bool" }),
+        f("fine", [{ k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: true }], { k: "set", elem: { k: "str" } }),
+      ],
+    } as unknown as TsirModule
+    const reasons = Object.fromEntries(oracleTable([mod]).map((e) => [e.name, e.refused]))
+    expect(reasons.takesNull).toMatch(/null/)
+    expect(reasons.takesBigint).toMatch(/bigint/)
+    expect(reasons.returnsFn).toMatch(/function value/)
+    expect(reasons.nullable).toMatch(/none is null/)
+    expect(reasons.fine).toBeNull()
+    const text = renderModuleOracle(mod, [mod]).body
+    expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
+  })
+})
+
+/* ---------------- 2. the corpus executable vs Node ---------------- */
+
+describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
+  const modules = corpusModules()
+  let oracle: Oracle
+
+  beforeAll(() => {
+    const build = spawnSync(LAKE, ["build", "tsl-oracle"], { cwd: REPO, encoding: "utf8", timeout: 900000 })
+    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
+  }, 900000)
+  afterAll(() => oracle?.close())
+
+  it("answers hand-written requests (value, recursion, model failure, external, request errors)", async () => {
+    const ask = async (fn: string, args: unknown[]) => oracle.ask({ fn, args }, 20000)
+    // partial_fixpoint recursion over a tree runs natively.
+    const node = (tag: string, op: string, bound: unknown, children: unknown[]) => ({ rec: [["tag", tag], ["op", op], ["bound", bound], ["children", { arr: children }]] })
+    const gte3 = node("compare", "Gte", { int: "3" }, [])
+    expect(await ask("v:apps/predicate-tree.ts#evalTree", [gte3, { int: "5" }])).toBe('{"ok":true}')
+    expect(await ask("v:apps/predicate-tree.ts#evalTree", [gte3, { frac: "3.5" }])).toBe('{"fail":"nonIntegral"}')
+    expect(await ask("v:apps/predicate-tree.ts#evalTree", [node("and", "", { int: "0" }, [gte3, node("compare", "Lt", { int: "9" }, [])]), { int: "5" }])).toBe('{"ok":true}')
+    expect(await ask("v:apps/predicate-tree.ts#explainTree", [node("negate", "", "NaN", [gte3])])).toMatch(/^\{"ok":\{"arr":\[/)
+    // An unmodelled external's compiled default is `none`: reported, never a value.
+    expect(await ask("v:apps/number-guard-erasure.ts#clampDepth", ["NaN"])).toBe('{"none":"external"}')
+    expect(await ask("v:apps/evaluator-kernels.ts#ERROR_CODES", [])).toMatch(/^\{"ok":\{"arr":\[\{"rec":\[\["tag","AuthorizationDenied"\],\["code",\{"int":"1001"\}\]\]\}/)
+    expect(await ask("v:apps/predicate-tree.ts#evalTree", [{ int: "1" }])).toBe('{"error":"arity: expected 2 argument(s), got 1"}')
+    expect(await ask("v:apps/predicate-tree.ts#evalTree", [{ rec: [["tag", "true"]] }, { int: "1" }])).toBe('{"error":"malformed argument: missing required field op"}')
+    expect(await ask("v:apps/nowhere.ts#f", [])).toBe('{"error":"unknown function v:apps/nowhere.ts#f"}')
+  }, 60000)
+
+  it(`agrees with Node on every exported corpus function (seed ${SEED}, ${CASES_PER_FUNCTION} cases each)`, async () => {
+    console.log(`oracle DRT seed: ${SEED}`)
+    const ctx = contextOf(modules)
+    const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
+    const rand = mulberry32(SEED)
+    const table = oracleTable(modules).filter((e) => e.exported && e.refused === null)
+    const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
+    const illTyped: string[] = []
+    for (const mod of modules) {
+      const entries = table.filter((e) => e.module === mod.path)
+      if (entries.length === 0) continue
+      const exports = (await import(pathToFileURL(join(REPO, "fixtures", mod.path)).href)) as Record<string, unknown>
+      const gen = generator(rand, decls, literalPools(mod))
+      for (const entry of entries) {
+        const cases = entry.kind === "constant" ? 1 : CASES_PER_FUNCTION
+        const derived = entry.params.length === 0
+          ? []
+          : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, ctx))), { seed: SEED, numRuns: cases / 2 })
+        for (let c = 0; c < cases; c += 1) {
+          const raw = c < derived.length ? derived[c]! : entry.params.map((p) => gen(p, 3))
+          if (!entry.params.every((p, i) => inhabits(raw[i], p, decls))) {
+            // T-P4-10: the deriver emits `undefined` for a ref at its depth
+            // bound. Such a sample is outside the declared type; it is
+            // counted, never compared.
+            illTyped.push(entry.key)
+            continue
+          }
+          const values = entry.params.map((p, i) => encodeValue(raw[i], p, ctx))
+          const args = values.map(toJson)
+          const lean = leanOutcome(await oracle.ask({ fn: entry.key, args }, 20000))
+          const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), ctx)
+          verdicts.push({ key: entry.key, verdict: classify(node, lean), args, node, lean })
+        }
+      }
+    }
+    const summary = new Map<string, Map<Verdict, number>>()
+    for (const v of verdicts) {
+      const row = summary.get(v.key) ?? new Map<Verdict, number>()
+      row.set(v.verdict, (row.get(v.verdict) ?? 0) + 1)
+      summary.set(v.key, row)
+    }
+    // `TSL_ORACLE_REPORT=<file>` writes the per-function verdict table and
+    // every non-agreeing case (a local report; nothing tracked is written).
+    const reportPath = ENV.TSL_ORACLE_REPORT
+    if (reportPath !== undefined && reportPath !== "") {
+      const rows = [...summary].sort().map(([key, row]) => `${key}\t${[...row].sort().map(([k, n]) => `${k}=${n}`).join(" ")}`)
+      const odd = verdicts.filter((v) => v.verdict !== "agree").map((v) => JSON.stringify(v))
+      writeFileSync(reportPath, `seed ${SEED}\nill-typed derived samples skipped (T-P4-10): ${illTyped.length}\n${rows.join("\n")}\n\n${odd.join("\n")}\n`)
+    }
+    // Every generated case is type-checked first; the deriver's ill-typed
+    // samples (T-P4-10) are the only skips, and they stay a minority.
+    expect(illTyped.length).toBeLessThan(verdicts.length / 4)
+    // The oracle never rejects a well-typed input, and never disagrees with Node.
+    expect(verdicts.filter((v) => v.lean.k === "error")).toEqual([])
+    expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])
+    // Coverage the run must reach: agreement on recursive partial_fixpoint
+    // functions, model failures on fractional inputs, and externals.
+    const count = (key: string, verdict: Verdict) => summary.get(key)?.get(verdict) ?? 0
+    for (const key of ["v:apps/decision-fold.ts#evalNode", "v:apps/predicate-tree.ts#evalTree", "v:apps/simplify-policy.ts#simplify", "v:apps/role-permissions.ts#flattenPermissions", "v:apps/rule-policy-mutual.ts#ruleCount"]) {
+      expect(count(key, "agree"), key).toBeGreaterThan(0)
+    }
+    expect(verdicts.filter((v) => v.verdict === "outside:fail:nonIntegral").length).toBeGreaterThan(0)
+    expect(verdicts.filter((v) => v.verdict === "outside:none:external").length).toBeGreaterThan(0)
+    expect(verdicts.filter((v) => v.verdict === "agree").length).toBeGreaterThan(verdicts.length / 2)
+  }, 300000)
+})
+
+/* ---------------- 3. a native fixture oracle: throw, divergence, known bugs ---------------- */
+
+const FIXTURE = "packages/translate/test/fixtures/oracle/input.ts"
+const key = (name: string) => `v:${FIXTURE}#${name}`
+
+describe("native fixture oracle: thrown values, divergence, known disagreements (T-P4-02)", () => {
+  let dir: string
+  let oracle: Oracle
+  let exports: Record<string, unknown>
+  let table: readonly OracleEntry[]
+  let ctx: ValueTypeContext
+
+  beforeAll(async () => {
+    const { program } = await extractProgram("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === FIXTURE)!
+    const oracleText = renderModuleOracle(mod, [mod])
+    table = oracleText.entries
+    ctx = contextOf([mod])
+    const root = renderOracleRoot([oracleText], [mod.path])
+    const noImports = (t: string) => t.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+    // A throwaway Lake package that requires this repository: the fixture
+    // compiles to a NATIVE executable against the repository's own TsLean build.
+    dir = mkdtempSync(join(tmpdir(), "tsl-oracle-probe-"))
+    writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+    writeFileSync(join(dir, "lakefile.toml"), `name = "probe"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_exe]]\nname = "probe"\nroot = "Probe"\n`)
+    writeFileSync(join(dir, "Probe.lean"), [
+      "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
+      noImports(renderShapesFile(collectShapes([mod]))), ...moduleText(mod), oracleText.body, root.body, "",
+    ].join("\n"))
+    const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
+    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+    exports = (await import(pathToFileURL(join(REPO, FIXTURE)).href)) as Record<string, unknown>
+  }, 900000)
+  afterAll(() => {
+    oracle?.close()
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+  })
+
+  const run = async (name: string, args: readonly unknown[], ms = 20000) => {
+    const entry = table.find((e) => e.key === key(name))!
+    const lean = leanOutcome(await oracle.ask({ fn: entry.key, args }, ms))
+    const values = args.map((a) => fromJson(a))
+    return { entry, lean, values }
+  }
+  /** Node through the T-P4-04 runner (worker isolation, per-call timeout):
+   * the real TS module, a divergent call reports `timeout`. */
+  const viaRunner = (outcome: TsRunOutcome): Outcome => {
+    switch (outcome.status) {
+      case "ok": return { k: "ok", v: toJson(outcome.result) }
+      case "thrown": return { k: "throw", v: toJson(outcome.thrown) }
+      case "timeout": return { k: "timeout" }
+      case "error": return { k: "error", message: outcome.message }
+    }
+  }
+  const compare = async (name: string, args: readonly unknown[]) => {
+    const { entry, lean, values } = await run(name, args)
+    const node = viaRunner(await runTs({
+      modulePath: join(REPO, FIXTURE), exportName: entry.name, args: values.map((v, i) => decodeValue(v, entry.params[i] ?? null, ctx)),
+      argTypes: entry.params, resultType: entry.result, thrownType: entry.throws === null || entry.throws === "opaque" ? null : entry.throws, ctx, timeoutMs: 3000,
+    }))
+    return { lean, node, verdict: classify(node, lean) }
+  }
+  /** Node in-process: an engine stack overflow is visible as a RangeError. */
+  const compareInProcess = async (name: string, args: readonly unknown[]) => {
+    const { entry, lean, values } = await run(name, args)
+    const node = nodeOutcome(exports, entry, values, ctx)
+    return { lean, node, verdict: classify(node, lean) }
+  }
+
+  it("encodes a thrown record faithfully and agrees with Node's thrown value", async () => {
+    const denied = { rec: [["_tag", "Denied"], ["reason", "division by zero"]] }
+    expect(await compare("checkedDiv", [{ int: "4" }, { int: "0" }])).toEqual({ lean: { k: "throw", v: denied }, node: { k: "throw", v: denied }, verdict: "agree" })
+    // `-0 === 0` in JS; the model folds `-0` to `int 0`: both throw.
+    expect((await compare("checkedDiv", [{ int: "4" }, { negZero: true }])).verdict).toBe("agree")
+    // 3 / 2 = 1.5: a fraction on both sides (the Lean `frac` has no magnitude).
+    expect(await compare("checkedDiv", [{ int: "3" }, { int: "2" }])).toMatchObject({ lean: { k: "ok", v: { frac: "" } }, node: { k: "ok", v: { frac: "1.5" } }, verdict: "agree" })
+  }, 60000)
+
+  it("reports model failures and NaN paths as outcomes, never as values", async () => {
+    expect(await compare("half", [{ frac: "0.5" }])).toMatchObject({ lean: { k: "fail", reason: "nonIntegral" }, verdict: "outside:fail:nonIntegral" })
+    expect(await compare("half", [{ int: "4" }])).toMatchObject({ lean: { k: "ok", v: { int: "2" } }, verdict: "agree" })
+    expect(await compare("isNaNSelf", ["NaN"])).toMatchObject({ lean: { k: "ok", v: true }, verdict: "agree" })
+    expect(await compare("isNaNSelf", ["+Inf"])).toMatchObject({ lean: { k: "ok", v: false }, verdict: "agree" })
+    expect(await compare("sumTo", [{ frac: "0.5" }])).toMatchObject({ lean: { k: "fail", reason: "nonIntegral" } })
+  }, 60000)
+
+  it("runs partial_fixpoint recursion natively; Node's stack limit is outside the model", async () => {
+    expect(await compare("sumTo", [{ int: "100" }])).toMatchObject({ lean: { k: "ok", v: { int: "5050" } }, verdict: "agree" })
+    // 10^5 frames: the native Lean oracle answers; Node exhausts its stack
+    // (a RangeError is an engine limit, not ECMAScript semantics).
+    const deep = await compareInProcess("sumTo", [{ int: "100000" }])
+    expect(deep.lean).toEqual({ k: "ok", v: { int: "5000050000" } })
+    expect(["agree", "outside:node-stack"]).toContain(deep.verdict)
+  }, 60000)
+
+  it("a known-divergent partial_fixpoint times out (div?); the process stays alive", async () => {
+    const { lean } = await run("spin", [{ int: "1" }], 3000)
+    expect(lean).toEqual({ k: "timeout" })
+    expect(oracle.exited).toBe(false)
+  }, 30000)
+
+  it("pins the known disagreements: while-loops are dropped by the translator (T-P2-32)", async () => {
+    // TS `sumBelow(4)` = 0+1+2+3 = 6; the emitted Lean drops the `while` body
+    // (stmt.ts emits `-- loop: …` and never calls `emitLoop`) and answers 0.
+    // A FRESH process: the one above is still spinning.
+    oracle.close()
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+    expect(await compare("sumBelow", [{ int: "4" }])).toMatchObject({ lean: { k: "ok", v: { int: "0" } }, node: { k: "ok", v: { int: "6" } }, verdict: "disagree" })
+    // `forever(1)` diverges in TS (the runner times out); the Lean answers
+    // the unchanged input — a value where the program has none.
+    expect(await compare("forever", [{ int: "1" }])).toMatchObject({ lean: { k: "ok", v: { int: "1" } }, node: { k: "timeout" }, verdict: "disagree" })
+    // NaN never enters the loop: both return NaN.
+    expect(await compare("forever", ["NaN"])).toMatchObject({ verdict: "agree" })
+  }, 60000)
+})
