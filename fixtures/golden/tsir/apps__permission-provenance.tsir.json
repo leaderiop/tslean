@@ -753,7 +753,6 @@
                 },
                 "captures": [
                   "l:role",
-                  "l:path",
                   "l:here"
                 ],
                 "k": "lambda",
@@ -1115,7 +1114,6 @@
                   }
                 ],
                 "captures": [
-                  "l:seen",
                   "l:here"
                 ],
                 "k": "lambda",
