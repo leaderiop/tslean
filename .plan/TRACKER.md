@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
-| `claimed` | 2 |
+| `todo` | 60 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
@@ -158,7 +158,7 @@ Sizes: S = 56, M = 95, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `todo` | — |
 | [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `done` | omp-front-18 |
 | [T-P2-19](phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md) | Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus | translate | M |  | T-P2-11e, T-P0-29 |  | `done` | omp-proof-19 |
-| [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `todo` | — |
+| [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `claimed` | omp-proof-22 |
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `claimed` | omp-proof-22 |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT |  | `todo` | — |

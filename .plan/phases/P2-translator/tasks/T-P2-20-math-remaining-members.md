@@ -3,9 +3,9 @@ id: T-P2-20
 title: "Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-22
+claimed_at: 2026-09-29T15:15Z
 size: S
 priority: normal
 depends_on: [T-P2-18]
