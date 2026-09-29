@@ -3,7 +3,7 @@ id: T-P2-11f
 title: "Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-A
 claimed_at: 2026-09-29T15:54Z
 size: M
@@ -71,3 +71,10 @@ The pilot's evidence must survive the model change. Re-proving over JsNum/JsStri
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-29 · omp-proof-A · in-progress → review
+- Did: `proof/TsLeanProofs/{SimplifyPolicy,VisibleFields,VoidAndReturnRecord,InlineObjectParam}.lean` over the emitted corpus (no facade change): all 19 legacy theorems restated and proved (legacy equations become `= pure v`, D1), 70 theorem declarations in total. SimplifyPolicy: per-tag unfolding equations, flatten laws, `simplify_total` (never faults, terminates on every Lean value), effect/combining preservation, negative witnesses (different strategy and `AnyOf` child are not absorbed), the five legacy statements. VisibleFields: the legacy WITHDRAWN general symmetry `unionFields_comm` is now proved, under one named satisfiable hypothesis `SortSpec` for the remaining opaque `ext_es_Array_prototype_sort_c2bfd8c6` (`sortSpec_model` proves it satisfiable; the order transitivity it needs is proved in the file); EV-11 witness (`"😀" < "～"`). VoidAndReturnRecord, InlineObjectParam: no hypothesis. Follow-up T-P2-29 filed (`Array#sort` to the facade, removes `SortSpec`).
+- Acceptance: `lake build TsLeanProofs` exit 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` -> 32 files, 512 declarations, clean; `#print axioms` of all 70 theorems of the four files: propext/Classical.choice/Quot.sound only; `pnpm check` exit 0 (3m42s wall, load average 12-14 from unrelated processes, no timeout failures); `node scripts/check-plan.mjs` -> 193 tasks valid. Node cross-checks: `[...new Set([...a,...b])].sort()` witnesses and the six `simplify` witnesses run against `fixtures/apps/simplify-policy.ts` with `node --experimental-strip-types`.
+- Evidence: `.plan/reports/P2-proof-port/T-P2-11f.md`.
+- Status changes: none in the manifest (no corpus change). New task T-P2-29 (todo; TRACKER row to be generated on main).
+- Open: T-P2-29.
