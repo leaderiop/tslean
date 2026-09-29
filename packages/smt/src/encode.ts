@@ -103,9 +103,10 @@ export const PRELUDE = [
   // a nonzero value over zero depends on the zero's sign (signOfZero).
   `(define-fun divFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (or (not (safeInt ${PA})) (not (safeInt ${PB})) (and (= ${PB} 0) (not (= ${PA} 0)))) (ite (and (isInf a) (isInf b)) false (ite (and (isInf a) (is-jsInt b)) (= ${PB} 0) (ite (and (is-jsInt a) (isInf b)) false true))))))`,
   `(define-fun numDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM}) (f Int)) ${JS_NUM} (ite (divFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (ite (= ${PB} 0) jsNaN (ite (= (mod ${PA} ${PB}) 0) (jsInt (div ${PA} ${PB})) (jsFrac f))) (ite (and (isInf a) (isInf b)) jsNaN (ite (isInf a) (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf) (jsInt 0)))))))`,
-  // a % b: ECMAScript remainder truncates (Int.tmod); x % 0 is NaN for every x.
+  // a % b: ECMAScript remainder truncates (Int.tmod); x % 0 is NaN for every x;
+  // a finite x % ±Infinity is x itself, fractions included (exact).
   `(define-fun tmod ((i Int) (j Int)) Int (ite (>= i 0) (mod i (abs j)) (- (mod (- i) (abs j)))))`,
-  `(define-fun modFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isZero b)) (not (isInf a)) (or (is-jsFrac a) (is-jsFrac b))))`,
+  `(define-fun modFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isZero b)) (not (isInf a)) (not (isInf b)) (or (is-jsFrac a) (is-jsFrac b))))`,
   `(define-fun numMod ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (modFail a b) h (ite (or ${NAN_EITHER} (isZero b) (isInf a)) jsNaN (ite (isInf b) a (jsInt (tmod ${PA} ${PB}))))))`,
   // Math.floor(a / b) recognized as floor division (spec 006 §3.1): exact
   // for safe ints with a nonzero divisor; every other case is havoc.
@@ -362,6 +363,10 @@ class Encoder {
     if (sort === undefined) return { t: name, s: "" }
     this.declarations.push(`(declare-const ${name} ${sort})`)
     if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${this.depth}))`)
+    // The Int payload is unbounded, so a num input may be an integer no
+    // binary64 value represents (2^53 + 1): not a JavaScript input, so a
+    // model that uses one is not exact (replay refuses to decode it).
+    if (sort === JS_NUM) this.fail("true", unrepresentable(name))
     if (type.k === "lit") {
       const lit = this.literal(type.value)
       if (lit !== undefined) this.assertions.push(`(assert (= ${name} ${lit.t}))`)
@@ -435,7 +440,14 @@ class Encoder {
 
   // --- statements -----------------------------------------------------------
 
-  private execBlock(statements: readonly TsirStmt[], start: Path): Flow {
+  /** Lower a block. A `let` is block-scoped: TSIR local ids are the source
+   * names, so a declaration that shadows an outer local reuses its id, and
+   * every path leaving the block (normally or by a jump) gets the outer
+   * binding back — otherwise `let x = 5; if (c) { let x = 1 } return x`
+   * would return 1 (a false BOUNDED; reviewer finding on T-PS-10).
+   * `scoped: false` is for a loop's `init`, whose declarations live until
+   * the loop ends (`execLoop` restores them). */
+  private execBlock(statements: readonly TsirStmt[], start: Path, scoped = true): Flow {
     let current: Path | null = start
     const breaks: Jump[] = []
     const continues: Jump[] = []
@@ -450,7 +462,29 @@ class Encoder {
       continues.push(...flow.continues)
       current = flow.normal
     }
-    return { normal: current, breaks, continues }
+    const flow: Flow = { normal: current, breaks, continues }
+    if (!scoped) return flow
+    return this.leaveScope(flow, statements.flatMap((s) => (s.k === "let" ? [s.id] : [])), start.env)
+  }
+
+  /** Restore the outer bindings of `declared` (or drop them) on every path
+   * of `flow`: the paths are leaving the scope that declared them. */
+  private leaveScope(flow: Flow, declared: readonly string[], outer: Env): Flow {
+    if (declared.length === 0) return flow
+    const restore = (path: Path): Path => {
+      const env = new Map(path.env)
+      for (const id of declared) {
+        const before = outer.get(id)
+        if (before === undefined) env.delete(id)
+        else env.set(id, before)
+      }
+      return { g: path.g, env }
+    }
+    return {
+      normal: flow.normal === null ? null : restore(flow.normal),
+      breaks: flow.breaks.map((jump) => ({ label: jump.label, path: restore(jump.path) })),
+      continues: flow.continues.map((jump) => ({ label: jump.label, path: restore(jump.path) })),
+    }
   }
 
   private exec(statement: TsirStmt, path: Path): Flow {
@@ -578,7 +612,14 @@ class Encoder {
    * `continue` paths join the update; a live path that still satisfies the
    * condition after the last iteration asserts bound-exceeded. */
   private execLoop(statement: Extract<TsirStmt, { k: "loop" }>, path: Path): Flow {
-    const init = this.execBlock(statement.init, path)
+    // The init's declarations (`for (let i = …)`) are in scope for the whole
+    // loop and leave scope with it.
+    const declared = statement.init.flatMap((s) => (s.k === "let" ? [s.id] : []))
+    return this.leaveScope(this.execLoopScoped(statement, path), declared, path.env)
+  }
+
+  private execLoopScoped(statement: Extract<TsirStmt, { k: "loop" }>, path: Path): Flow {
+    const init = this.execBlock(statement.init, path, false)
     const outerBreaks: Jump[] = [...init.breaks]
     const outerContinues: Jump[] = [...init.continues]
     const exits: (Path | null)[] = []
@@ -645,8 +686,11 @@ class Encoder {
       const has = `(< ${index} (seq.len ${seq}))`
       exits.push({ g: this.guard(and(current.g, not(has))), env: current.env })
       const env = new Map(current.env)
-      env.set(statement.binding, { t: this.define(statement.binding, `(seq.nth ${seq} ${index})`, elementSort), s: elementSort })
-      const body = this.execBlock(statement.body, { g: this.guard(and(current.g, has)), env })
+      const element = this.define(statement.binding, `(seq.nth ${seq} ${index})`, elementSort)
+      env.set(statement.binding, { t: element, s: elementSort })
+      const entered = this.guard(and(current.g, has))
+      if (elementSort === JS_NUM) this.fail(entered, unrepresentable(element))
+      const body = this.execBlock(statement.body, { g: entered, env })
       const continued: (Path | null)[] = [body.normal]
       for (const jump of body.breaks) {
         if (this.targets(jump, statement.label)) exits.push(jump.path)
@@ -663,7 +707,8 @@ class Encoder {
       this.assertions.push(`(assert (=> ${and(current.g, more)} bound-exceeded))`)
       exits.push({ g: this.guard(and(current.g, not(more))), env: current.env })
     }
-    return { normal: this.merge(exits), breaks: outerBreaks, continues: outerContinues }
+    // The loop binding is scoped to the loop: it may shadow an outer local.
+    return this.leaveScope({ normal: this.merge(exits), breaks: outerBreaks, continues: outerContinues }, [statement.binding], path.env)
   }
 
   /** `switch` with literal cases (no fall-through: a TSIR invariant): cases
@@ -761,9 +806,29 @@ class Encoder {
     // Strict equality is symmetric in JavaScript: one application per pair.
     const [x, y] = op === "eq" && b < a ? [b, a] : [a, b]
     const h = this.havoc(`hv_${op}`, [x, y], BOOL)
-    this.fail(guard, op === "eq" ? `(eqFail ${a} ${b})` : `(cmpFail ${a} ${b})`)
+    // Two fractions compare exactly in the model only through equal
+    // identities, and the solver chooses which identities coincide (a
+    // quotient's `fid_div` with a literal's, an input's with a literal's),
+    // which replay cannot reproduce: `x === 1.5` became an "exact"
+    // counterexample decoded as x = 0.5 (reviewer finding on T-PS-10).
+    // Such a comparison is a model failure: the answer stays sound (the
+    // value is unchanged), only the exact tier stops trusting it.
+    this.fail(guard, or(op === "eq" ? `(eqFail ${a} ${b})` : `(cmpFail ${a} ${b})`, `(and (is-jsFrac ${a}) (is-jsFrac ${b}))`))
     const fn = op === "lt" ? "numLt" : op === "le" ? "numLe" : "numEq"
     return `(${fn} ${a} ${b} ${h})`
+  }
+
+  /** The havoc of a quotient whose divisor may be zero. `jsInt 0` folds +0
+   * and −0 (spec 010 §2), and `x / 0` and `x / -0` are opposite infinities:
+   * two equal model operands may denote JavaScript values whose quotients
+   * differ, so congruence is unsound here (`1 / a !== 1 / b` holds for
+   * `a = 0, b = -0`; with the uninterpreted function the query was
+   * BOUNDED — reviewer finding on T-PS-10). Each occurrence with a zero
+   * divisor takes its own unconstrained value instead. */
+  private zeroDivisorHavoc(divisor: string, congruent: string, notNaN: boolean): string {
+    const own = this.fresh("hv_div0", JS_NUM)
+    if (notNaN) this.assertions.push(`(assert (not (is-jsNaN ${own})))`)
+    return `(ite (isZero ${divisor}) ${own} ${congruent})`
   }
 
   /** Arithmetic with the spec 006 failure rows as havoc. Every failing row
@@ -785,7 +850,7 @@ class Encoder {
         return `(numMul ${a} ${b} ${h})`
       }
       case "div": {
-        const h = this.havoc("hv_div", [a, b], JS_NUM, notNaN)
+        const h = this.zeroDivisorHavoc(b, this.havoc("hv_div", [a, b], JS_NUM, notNaN), true)
         this.fail(guard, `(divFail ${a} ${b})`)
         return `(numDiv ${a} ${b} ${h} ${this.fracId("fid_div", [a, b])})`
       }
@@ -795,7 +860,7 @@ class Encoder {
         return `(numMod ${a} ${b} ${h})`
       }
       case "floorDiv": {
-        const h = this.havoc("hv_floorDiv", [a, b], JS_NUM)
+        const h = this.zeroDivisorHavoc(b, this.havoc("hv_floorDiv", [a, b], JS_NUM), false)
         this.fail(guard, `(floorDivFail ${a} ${b})`)
         return `(numFloorDiv ${a} ${b} ${h})`
       }
@@ -860,7 +925,9 @@ class Encoder {
         // Out of bounds, JavaScript yields `undefined`, which the element
         // sort cannot hold: a model escape, never a silently dropped path.
         this.escape(path.g, not(inBounds), "array read out of bounds (undefined)")
-        return { t: `(seq.nth ${arr.t} (payload ${index.t}))`, s: match[1]! }
+        const element = `(seq.nth ${arr.t} (payload ${index.t}))`
+        if (match[1] === JS_NUM) this.fail(path.g, unrepresentable(element))
+        return { t: element, s: match[1]! }
       }
       case "num": {
         const args = expr.args.map((arg) => this.expr(arg, path))
@@ -986,6 +1053,13 @@ class Encoder {
         return OPAQUE
     }
   }
+}
+
+/** A JsNum term that is an unsafe integer (conservatively: every unsafe
+ * integer, representable or not, since Int cannot express "a binary64
+ * value" cheaply). */
+function unrepresentable(term: string): string {
+  return `(and (is-jsInt ${term}) (not (safeInt (payload ${term}))))`
 }
 
 function stringLiteral(text: string): string {

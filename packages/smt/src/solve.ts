@@ -18,10 +18,12 @@
 //   a reachable model escape (a state the sorts cannot represent), a solver
 //   timeout, `unknown`, or a solver error.
 //
-// Tiers, in order (each a separate solver call on the same script):
+// Tiers (each a separate solver call on the same script):
 //   1. exact     — `(not model-escape)`, `(not model-fail)`: sat → exact cex;
 //   2. havoc     — `(not model-escape)` only (skipped when no operator can
-//                  fail): sat → non-exact cex;
+//                  fail): sat → non-exact cex. It contains tier 1, so when
+//                  it applies it is asked FIRST: unsat settles the query in
+//                  one call, sat then asks tier 1 for an exact model;
 //   3. escape    — `model-escape` under the requires alone, without the
 //                  goal (skipped when no escape is possible): sat → unknown,
 //                  because the bounded model cannot say what happens after
@@ -139,16 +141,26 @@ async function solveOne(
       reason: `unsupported forms truncate the unrolling: ${query.unsupported.join("; ")}`,
     }
   }
-  const tiers: Tier[] = query.mayFail ? ["exact", "havoc"] : ["exact"]
-  for (const tier of tiers) {
-    const answer = await runTier(query, tier, timeoutMs)
-    if (answer.kind === "unknown") return answer
-    if (answer.kind === "sat") {
-      const exact = tier === "exact"
-      if (!localize || query.depth <= 1) return { kind: "counterexample", model: answer.model, depth: query.depth, exact }
-      const localized = await localizeCounterexample(tsir, fnName, query, tier, answer.model, timeoutMs)
-      return { kind: "counterexample", ...localized, exact }
+  const counterexample = async (tier: Tier, model: string): Promise<QueryResult> => {
+    const exact = tier === "exact"
+    if (!localize || query.depth <= 1) return { kind: "counterexample", model, depth: query.depth, exact }
+    const localized = await localizeCounterexample(tsir, fnName, query, tier, model, timeoutMs)
+    return { kind: "counterexample", ...localized, exact }
+  }
+  if (query.mayFail) {
+    const wide = await runTier(query, "havoc", timeoutMs)
+    if (wide.kind === "unknown") return wide
+    if (wide.kind === "sat") {
+      const narrow = await runTier(query, "exact", timeoutMs)
+      if (narrow.kind === "sat") return counterexample("exact", narrow.model)
+      // Unsat or undecided: the havoc model stands, as a non-exact
+      // counterexample that only replay can confirm.
+      return counterexample("havoc", wide.model)
     }
+  } else {
+    const answer = await runTier(query, "exact", timeoutMs)
+    if (answer.kind === "unknown") return answer
+    if (answer.kind === "sat") return counterexample("exact", answer.model)
   }
   if (query.escapes.length > 0) {
     const answer = await runTier(query, "escape", timeoutMs)
