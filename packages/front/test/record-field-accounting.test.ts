@@ -53,7 +53,10 @@ function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInt
  * is an error diagnostic of the program at the interface's own span. A field
  * silently dropped fails here. */
 describe("record field accounting (T-P0-28)", () => {
-  it("accounts for every field of every interface in fixtures/apps", async () => {
+  // T-P0-28 review: full-corpus extraction plus one extra project open for the
+  // checker property table; measured 3.2 s wall at load 42 (timed out once at
+  // 5 s in a `pnpm check` at load ~45). Explicit budget; the global 5 s limit is unchanged.
+  it("accounts for every field of every interface in fixtures/apps", { timeout: 30000 }, async () => {
     const root = repositoryRoot()
     const fixturesRoot = resolve(root, "fixtures")
     const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
@@ -174,7 +177,8 @@ describe("record refusal (T-P0-28)", async () => {
 })
 
 describe("no dangling references in fixtures/apps (T-P0-28)", () => {
-  it("resolves every type reference of the corpus program", async () => {
+  // T-P0-28 review: one full-corpus extraction, measured 2.0 s wall at load 42.
+  it("resolves every type reference of the corpus program", { timeout: 30000 }, async () => {
     const { program } = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
     expect(danglingRefs(program)).toEqual([])
   })
