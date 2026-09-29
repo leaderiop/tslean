@@ -3,7 +3,7 @@ id: T-P0-30
 title: "Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit)"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-30
 claimed_at: 2026-09-29T11:18Z
 size: M
@@ -18,6 +18,17 @@ touches:
   - "packages/translate/test/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "packages/front/src/registry/es.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/throws.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/translate/src/emit.ts"
+  - ".plan/reports/P2-corpus-frontier.md"
+  - "spec/README.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/components/016-construct-coverage.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -48,10 +59,10 @@ After T-P0-29 the last recursive-type declaration of the corpus that is refused 
 
 ## Acceptance criteria
 
-- [ ] `apps/permission-provenance.ts#visit` and `#permissionProvenance` are absent from `refused`
-- [ ] every registry entry with `status: "modelled"` either has a translator row or is lowered as an opaque external (test)
-- [ ] `~/.elan/bin/lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
-- [ ] `pnpm check` exits 0
+- [ ] `apps/permission-provenance.ts#visit` and `#permissionProvenance` are absent from `refused` (NOT MET, by design: see the handoff entry: `visit` is refused with TSL-E303 by R-Identity, not by the block lambda)
+- [x] every registry entry with `status: "modelled"` either has a translator row or is lowered as an opaque external (test: `packages/translate/test/libcall-rows.test.ts`)
+- [x] `~/.elan/bin/lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -64,3 +75,29 @@ After T-P0-29 the last recursive-type declaration of the corpus that is refused 
 
 ### 2026-09-29 · omp-reviewer · added scope (review finding of T-P0-29)
 - Also refuse (or keep opaque) a callback passed as an IDENTIFIER whose function type has two or more parameters (`xs.map(f)` with `f: (x, i) => ...`) in a facade-interpreted call: `unmodelledCallShape` (`packages/front/src/lower/expr.ts`) only checks function literals, so it lowers as the one-argument `TsLean.Array.mapM f xs` (Lean rejects it, loudly, but the front-end must refuse). Add a negative test.
+
+### 2026-09-29T14:20Z · omp-front-30 · claimed → review
+- Did (branch `tsl/T-P0-30-block-lambda-reduce`, based on `main` 72df5b1):
+  1. **Block-bodied lambdas** lower in expression position (`lowerLambda` → `lowerFunctionBody` in the lambda's own scope; `return` returns from the lambda; the translator already emitted `fun … => do …`). A lambda that assigns a captured local, or writes through a captured object, is refused `TSL-E302` (R-Capture); one that assigns its own parameter or a field of it, `TSL-E230`; both checked by name (`scanCaptureMutations`) and by place over the lowered body. A `throw`/`try` inside a lambda body now counts toward the enclosing function's thrown type and catch policy (`throws.ts`; before, a `throw` in a callback left `throws: null`).
+  2. **Array rows.** Translator rows `reduce` (`reduceM`, `Array` and `ReadonlyArray`), `slice` (both bounds explicit, absent start `0`, absent end `length`), `concat` (array of the receiver's element type), `includes` (`sameValueZeroNum`) and `indexOf` (`strictNum`) over numbers. Registry contract: `modelled` = a row exists, `opaque` = opaque external; `Array#join` and the `String`/`Number`/`Object` entries without a row are now `opaque` (a `libCall` of them would have been emitted as a facade name that does not exist; `lib:es/Array#prototype.concat` was: `TsLean.es_Array_prototype.concat`). `ReadonlyArray#reduce` registered (same recursion gate as the other ReadonlyArray callbacks). `reduce` no longer carries `throws: TypeError` in the registry: its only libCall form has an initial value and never throws it; the no-initial-value form is the opaque external (unknown thrown type). Without this, any function that folds and also throws was refused TSL-E240 (two thrown types).
+  3. **Reviewer's finding.** Callback shape is read from the checker's call signature (parameter count, rest flag), identifiers and literals alike (`callbackShape`): exactly one parameter for map/filter/find/some/every, exactly two for reduce; optional/rest parameters, `thisArg`, a callback without a single signature, `reduce` without an initial value all stay the OPAQUE EXTERNAL (as literals already did, T-P0-29), not a new refusal: this is the "refuse (or keep opaque)" of the finding, chosen because an opaque external is sound and keeps the merged proofs' `ext_*` constants. Also fixed: a zero-parameter callback (`xs.map(() => 1)`) used to lower to `fun () => …`, which Lean rejects.
+  4. **`recursiveDecl` is structural**: the function's own declaration (checker symbol, `moduleDeclId`) called or passed as an argument in its body; a name in a comment or string, `o.name(x)`, a shadowing local no longer enable the facade (hygiene gate forbids `.text ===`).
+  5. **Alias in a recursive group** (`emit.ts`): expanded inside the members, emitted after the block; alias-only recursion is a `-- TSL-E5xx:` marker and an `opaque` placeholder. No throw remains for it (the front-end never produces alias declarations; this guards foreign TSIR).
+  6. **R-Identity wired at the lowering for `===`/`!==`** (`checkIdentityEquality`, TSL-E303; spec 007 §5 says T-P3-08 wires it, the lowering only said "primitive restrictions are P3's"). Needed here: see the deviation below.
+- Deviation, first acceptance criterion NOT met: `visit` still cannot be extracted, but for a different reason. Its block-bodied lambda now lowers; `seen.some((r) => r === role)` compares two `Role` OBJECTS. JavaScript compares them by reference; the translation would compare structurally (both spec 007 §5 counterexamples flip), and the recursive `Role` has no `BEq` instance (T-P0-29 decision), so the emitted Lean did not elaborate (`failed to synthesize BEq Record_Role`: lake build red for `PermissionProvenance`). Soundly, this is TSL-E303. `visit`: TSL-E214 → TSL-E303; `permissionProvenance` stays TSL-E217. Ways forward, both outside this task: change the fixture's comparison to the primitive key (as the test fixture does, which then extracts, is `partial_fixpoint` and evaluates), or a human decision to admit an identity-by-structure assumption (the fixture's domain argument: `resolveRoleGraph` forbids duplicate names).
+- Acceptance / evidence:
+  - failing first: with `packages/front/src` and `packages/translate/src` stashed, the new tests fail 31 of 53 (front `block-lambda`, `identity-wiring`, `throws`; translate `libcall-rows`, `alias-groups`); with the change all pass.
+  - `pnpm vitest run packages/front packages/translate packages/tsir` → 51 files, 487 tests passed.
+  - `node scripts/gen-tsir-goldens.mjs && node scripts/gen-corpus-lean.mjs`, then `--check` twice → 48 goldens / 97 corpus files byte-identical, both times. The corpus Lean is byte-identical to T-P0-29's (only `PermissionProvenance.sourcemap.json` and `manifest.json` changed: `visit` E214 → E303).
+  - Per-module `lake build TsLeanCorpus.Apps.<M>`, 47 modules → 47 / 47 ok (log `scratchpad/permod-omp-front-30-1.log`); `lake build TsLeanCorpus` ok; `node scripts/check-lean-axioms.mjs TsLeanCorpus` → 50 files, 1788 declarations, clean (same as T-P0-29).
+  - `pnpm check` → exit 0 (log `scratchpad/check-omp-front-30-3.log`; 111 files, 841 tests; the first two runs failed on my own mistakes, a missing type import and the front-hygiene rule against `.text ===`, both fixed; machine load was 60 → 15, no timeout failure).
+  - `node scripts/check-plan.mjs`, `spec/scripts/check-registries|check-links|check-ccr` → ok (CCR-EL-146: spec README 1.148, EL-COMP-007 1.1, -008 1.11, -014 1.1 §6.3, -016 1.1).
+  - Real-Lean `#guard`s (`packages/translate/test/block-lambda.test.ts`): block lambdas in map/reduce (early return, capture, loop and mutable local inside the lambda, nested lambdas, throw inside the callback stops the fold), reduce left-fold argument order (123 vs 321) and the empty array, slice (absent/negative/clamped bounds), concat, includes (NaN found) vs indexOf (NaN never found), and a `visit` variant over a diamond graph (`partial_fixpoint` through `monotone_reduceM`, `d` granted once through the first path). Expected values also confirmed under Node. A wrong guard fails (control).
+- Census (`fixtures/apps`, 47 modules): functions extracted 92 → 92 (98 → 98 with the 6 constants), functions refused 67 → 67, types refused 29 → 29, manifest `refused` 96 → 96, `errorDiagnostics` 106 → 106, `partial_fixpoint` functions 10 → 10, `libCall` models in the corpus unchanged. One status/code change: `permission-provenance#visit` TSL-E214 → TSL-E303.
+- Names the merged proofs mention: none changed (corpus Lean byte-identical).
+- Findings for the reviewer, NOT fixed (each would change merged generated signatures or is outside scope):
+  * `throws.ts` `collectDirect` walks only the `expr`/`return`/`let` positions of a function body: a call in an `if` condition or an assignment value, or an extCall there, is invisible to the thrown-type analysis (measured: completing the walk changes `throws: null` to unknown for 3 functions of `field-path-shape`, `label-lattice`, `security-label`, and one `simplify-policy` function back to null). Only lambda bodies are walked completely now. The translator closes the call graph for callees, which hides most of it.
+  * A function-level assignment to a parameter (`function f(x) { x = x + 1 }`) is emitted as `x := …` on an immutable binder (Lean rejects it, loudly); refused for lambda parameters only.
+  * `throw "neg"` (a string literal) in a function whose thrown type is `TslValue` emits `throwJs (JsString…)`, which does not type-check (needs a `TslValue.str` wrap); no corpus function throws a literal. The test fixture throws a record.
+  * `.plan/TRACKER.md` untouched on the branch (protocol); `T-P3-08` will find R-Identity for `===`/`!==` and the write half of R-Capture already wired in `lower/expr.ts`.
+- Open: none inside the scope; the `visit` decision above belongs to the reviewer/human.

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30: `ArrowFunction`/`FunctionExpression` lower with an expression body or a block body; a block-bodied lambda lowers through the statement lowering in its own scope and refuses a write through a capture (`TSL-E302`) or through its own parameter (`TSL-E230`). |
 > | Change History | 1.0 (2026-09-27): CCR-EL-124 — T-P0-21 establishes the construct coverage table: every TypeScript statement, expression and type construct the lowering can meet, with its v0 status (modelled to a TSIR node, refused with a TSL-E code, or not applicable). The table replaces the idiom-level subset rules with one row per construct (09 G-C); the coverage test pins every listed SyntaxKind to the runtime enumeration and every lowering-dispatched kind to a row. |
 
 This document lists every TypeScript syntax construct the lowering can meet
@@ -70,7 +71,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `NewExpression` | modelled (Map/Set) or refused | `libCall` against registered constructor models; otherwise TSL-E205 |
 | `TaggedTemplateExpression` | refused (TSL-E206) | TSL-E206 — tagged templates |
 | `NoSubstitutionTemplateLiteral` | modelled | `lit` (string) |
-| `ArrowFunction` | modelled (lambda) or refused | `lambda` with captures; generators refuse TSL-E251 outside registered block owners |
+| `ArrowFunction` | modelled (lambda) or refused | `lambda` with captures, an expression body or a block body (statement body, own scope, `return` returns from the lambda); a write through a capture is TSL-E302, through the lambda's own parameter TSL-E230; generators refuse TSL-E251 outside registered block owners |
 | `FunctionDeclaration` | modelled | module-level function declaration; the body lowers with the statement lowering |
 | `ClassDeclaration` | refused (TSL-E107) | class declarations |
 | `EnumDeclaration` | modelled | string enums lower to enum decls; non-string enums refuse TSL-E114 |
@@ -78,7 +79,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `TypeAliasDeclaration` | modelled | collected as an alias decl (transparent) |
 | `TypeAssertionExpression` | modelled | `assumeCast` (cast assumption recorded) |
 | `ParenthesizedExpression` | modelled | transparent; lowers the inner expression |
-| `FunctionExpression` | modelled (lambda) or refused | `lambda` with captures; generators refuse TSL-E251 outside registered block owners |
+| `FunctionExpression` | modelled (lambda) or refused | as `ArrowFunction` |
 | `DeleteExpression` | refused (TSL-E202) | TSL-E202 — `delete` |
 | `TypeOfExpression` | modelled | `typeTest` (typeof) |
 | `VoidExpression` | refused (TSL-E203) | TSL-E203 — `void` |

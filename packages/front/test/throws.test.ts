@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { analyzeThrownTypes } from "../src/throws.ts"
+import { LibraryRegistry } from "../src/registry/index.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -33,11 +35,30 @@ describe("thrown-type unions (T-P0-18)", () => {
     expect(externalCaller?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "unknown" } })
   })
 
-  it("a registry entry's built-in throw surfaces as a named opaque error", async () => {
+  it("a registry entry's built-in throw surfaces as a named opaque error", () => {
+    // The mechanism, on a synthetic entry: no registered entry carries a `throws`
+    // today (`reduce` used to, until only its initial-value form became a
+    // libCall: that form never throws, T-P0-30).
+    const registry = new LibraryRegistry([
+      { id: "lib:es/Probe#throwsTypeError", kind: "fn", arity: 0, status: "modelled", throws: "TypeError" },
+    ])
+    const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+    const call = { k: "libCall", model: "lib:es/Probe#throwsTypeError", receiver: null, args: [], type: { k: "num" }, span }
+    const fn = {
+      id: "v:input.ts#probe", name: "probe", exported: true, typeParams: [], params: [], result: { k: "num" }, throws: null,
+      effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
+      ownership: null, body: [{ k: "return", value: call }], span, specs: null,
+    }
+    const program = { modules: [{ path: "input.ts", functions: [fn], types: [], constants: [], externals: [], assumptions: [] }] }
+    const analysis = analyzeThrownTypes(program as never, registry)
+    expect(analysis.thrownByFn.get("v:input.ts#probe" as never)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
+  })
+
+  it("reduce with an initial value never throws; without one it is the opaque external (unknown thrown type)", async () => {
     const { program } = await extractThrowsFixture()
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
-    const reducer = module?.functions.find((f) => f.name === "reduceCaller")
-    expect(reducer?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "es/TypeError" } })
+    expect(module?.functions.find((f) => f.name === "reduceCaller")?.throws).toBeNull()
+    expect(module?.functions.find((f) => f.name === "reduceNoInitCaller")?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "unknown" } })
   })
 
   it("a function throwing two distinct types is refused with TSL-E240", async () => {

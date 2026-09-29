@@ -26,7 +26,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
+import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseExpr, valueDeclId, type LowerContext } from "./context.ts"
 import { lowerExpr } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -662,7 +662,9 @@ function lowerFunctionLikeBound(
   const before = ctx.diagnostics.length
   const recursiveBefore = ctx.recursiveDecl?.value ?? false
   if (ctx.recursiveDecl !== undefined) {
-    ctx.recursiveDecl.value = new RegExp(`(?<![\\w$.])${name.replace(/[^\w$]/g, "\\$&")}\\s*\\(`).test(view.body.getText())
+    const nameNode = (node as unknown as { name?: Node }).name ?? (node.parent as unknown as { name?: Node } | undefined)?.name
+    const selfId = nameNode === undefined ? undefined : moduleDeclId(ctx, nameNode)
+    ctx.recursiveDecl.value = selfId !== undefined && mentionsDeclInCall(ctx, view.body, selfId)
   }
   let statements: ReturnType<typeof lowerFunctionBody>
   try {
@@ -699,6 +701,31 @@ function lowerFunctionLikeBound(
     externals,
     diagnostics: ctx.diagnostics.slice(before),
   }
+}
+
+/** Whether `body` calls the module-level declaration `selfId` or passes it as
+ * an argument (`xs.map(visit)`). Each candidate identifier is resolved through
+ * the checker to the declaration it names (a symbol, not its text), so the name
+ * in a comment or a string literal, a property called like the function
+ * (`o.visit(x)`) and a shadowing local do not count. It gates only the
+ * read-only array facade (T-P0-29), where the recursive call sits inside a
+ * callback and the callback combinator must be the monotone one. */
+function mentionsDeclInCall(ctx: LowerContext, body: Node, selfId: DeclId): boolean {
+  const isSelf = (node: Node): boolean => node.kind === SyntaxKind.Identifier && moduleDeclId(ctx, node) === selfId
+  let found = false
+  const visit = (node: Node): void => {
+    if (found) return
+    if (node.kind === SyntaxKind.CallExpression) {
+      const call = node as unknown as { expression: Node; arguments: readonly Node[] }
+      if (isSelf(call.expression) || call.arguments.some(isSelf)) {
+        found = true
+        return
+      }
+    }
+    node.forEachChild(visit)
+  }
+  visit(body)
+  return found
 }
 
 function isExported(node: Node): boolean {

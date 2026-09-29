@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 adds §6.3, the translator rows and the exact call shapes each models (registry status contract; `reduce(f, init)`, `slice`, `concat`, `includes`, `indexOf`), and states which shapes stay the opaque external. |
 > | Change History | 1.0 (2026-09-27): The `List α` array model, dense-array input boundary, index/`at`/`slice` rules, SameValueZero versus strict search, the monadic callback operations with their `partial_fixpoint` monotonicity obligations, the lazy display boundary of the default sort, comparator sign rules with the inconsistency refusal, and the built-in TypeError vocabulary are established by CCR-EL-104. |
 
 This document is the normative contract for ECMAScript `Array` objects in
@@ -118,6 +119,31 @@ translated code with a failing callback uses.
 ([ECMA-262 §23.1.3.23](https://tc39.es/ecma262/#sec-array.prototype.reduce));
 the model raises the catchable `thrown .typeError`. A proof may rely on
 `length ≥ 1` to show the throw unreachable.
+
+### 6.3 Translator rows and the call shapes they model
+
+The front-end lowers a call to a `libCall` only when its registry entry is
+`modelled`, which means the translator has a row onto the facade; an entry
+without a faithful row is `opaque` and the call is the opaque external
+(`extCall`), never a facade name that does not exist (a test checks the whole
+registry in both directions). A row models one **call shape**; a call of any
+other shape is the opaque external, decided by the front-end from the
+checker's signature and the operand types, never guessed:
+
+| Row | Modelled shape | Everything else |
+| --- | --- | --- |
+| `map`, `filter`, `find`, `some`, `every` | exactly one argument, a callback with exactly one parameter | `thisArg`; a callback declaring an index or array parameter (optional and rest parameters included, function literal or identifier alike: JavaScript passes `(value, index, array)`); a callback with no single call signature |
+| `reduce` | `reduce(f, init)`, `f` with exactly two parameters `(accumulator, element)`; a left fold, the empty array yields `init` | no initial value (the empty-array TypeError is not representable at the facade's error type); a callback that declares `(acc, x, index, array)` |
+| `flat` | no argument (depth 1) | a depth argument |
+| `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
+| `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
+| `includes`, `indexOf` | one argument, number elements (`sameValueZeroNum`, `strictNum`, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
+| `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
+
+The `ReadonlyArray` forms of the callback rows are interpreted only inside a
+function that calls or references itself (a structural test on the function
+body, not on its text): that is where the recursive call sits inside a callback
+and the monotone combinator of §6.1 is what makes `partial_fixpoint` accept it.
 
 ### 6.1 Monotonicity obligations
 

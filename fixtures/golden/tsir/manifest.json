@@ -640,7 +640,7 @@
     {
       "decl": "v:apps/permission-provenance.ts#visit",
       "codes": [
-        "TSL-E214"
+        "TSL-E303"
       ],
       "span": {
         "file": "apps/permission-provenance.ts",
@@ -2705,13 +2705,13 @@
       }
     },
     {
-      "code": "TSL-E214",
+      "code": "TSL-E303",
       "span": {
         "file": "apps/permission-provenance.ts",
-        "start": 7823,
-        "end": 8001,
-        "line": 137,
-        "column": 31
+        "start": 7448,
+        "end": 7458,
+        "line": 127,
+        "column": 24
       }
     },
     {

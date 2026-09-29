@@ -138,21 +138,89 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
       }
     }
     const ordered = mod.types.filter((d) => members.includes(d))
-    if (ordered.length === 1 && ordered[0]!.k === "record") {
-      lines.push(...structureLines(ordered[0]!, "", false))
-      return
+    // An alias cannot be a member of a `mutual` block (an `abbrev` is not an
+    // inductive family). Where it sits on a cycle, the members that mention it
+    // get its target expanded in place, and the alias is emitted after the block
+    // as the abbreviation it is. An alias that reaches itself through aliases
+    // and containers ONLY (`type J = ReadonlyArray<J>`) denotes no inductive
+    // family: it is refused with a marker comment (the front-end never produces
+    // an alias declaration; this is the guard for a foreign TSIR).
+    const aliases = new Map(ordered.filter((d): d is Extract<TsirTypeDecl, { k: "alias" }> => d.k === "alias").map((d) => [d.id as string, d]))
+    const cyclic = new Set([...aliases.values()].filter((a) => reachesAlias(a.target, a.id as string, aliases, new Set())).map((a) => a.id as string))
+    for (const a of aliases.values()) {
+      if (!cyclic.has(a.id as string)) continue
+      lines.push(`-- TSL-E5xx: type alias ${a.name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
+      lines.push(`opaque ${declName(a.id, "alias")} : Type`)
     }
-    lines.push("mutual")
-    for (const member of ordered) {
-      if (member.k === "record") lines.push(...structureLines(member, "  ", false))
-      else if (member.k === "union") lines.push(...unionInductiveLines(member, "  "))
-      else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
+    emitGroup(ordered.filter((d) => !cyclic.has(d.id as string)), new Map([...aliases].filter(([id]) => !cyclic.has(id))))
+  }
+
+  /** One `mutual` group (or a single recursive record), with the aliases of
+   * the group expanded inside its members and emitted after it. */
+  const emitGroup = (ordered: readonly TsirTypeDecl[], aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>): void => {
+    const nonAliases = ordered.filter((d) => d.k !== "alias").map((d) => (d.k === "record" ? { ...d, fields: d.fields.map((f) => ({ ...f, type: expandAliases(f.type, aliases) })) } : d))
+    if (nonAliases.length === 1 && nonAliases[0]!.k === "record") {
+      lines.push(...structureLines(nonAliases[0]!, "", false))
+    } else if (nonAliases.length > 0) {
+      lines.push("mutual")
+      for (const member of nonAliases) {
+        if (member.k === "record") lines.push(...structureLines(member, "  ", false))
+        else if (member.k === "union") lines.push(...unionInductiveLines(member, "  "))
+        else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
+      }
+      lines.push("end")
+      for (const member of nonAliases) if (member.k === "union") lines.push(...unionHelperLines(member))
     }
-    lines.push("end")
-    for (const member of ordered) if (member.k === "union") lines.push(...unionHelperLines(member))
+    for (const a of aliases.values()) {
+      if (ordered.includes(a)) lines.push(`abbrev ${declName(a.id, "alias")} := ${leanType(a.target, tctx)}`)
+    }
   }
   for (const decl of mod.types) visit(decl)
   return lines
+}
+
+/** Whether `type` reaches the alias `target` through aliases and containers
+ * (`array`/`option`/`tuple`/`map`/`set`/`fn`/`lib`) without passing a record or
+ * a union: the alias-only recursion that denotes no inductive family. */
+function reachesAlias(type: TsirType, target: string, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>, visited: Set<string>): boolean {
+  switch (type.k) {
+    case "ref": {
+      if (type.decl === target) return true
+      const next = aliases.get(type.decl)
+      if (next === undefined || visited.has(type.decl)) return false
+      visited.add(type.decl)
+      return reachesAlias(next.target, target, aliases, visited)
+    }
+    case "array": return reachesAlias(type.elem, target, aliases, visited)
+    case "option": return reachesAlias(type.some, target, aliases, visited)
+    case "set": return reachesAlias(type.elem, target, aliases, visited)
+    case "tuple": return type.elems.some((e) => reachesAlias(e, target, aliases, visited))
+    case "map": return reachesAlias(type.key, target, aliases, visited) || reachesAlias(type.value, target, aliases, visited)
+    case "fn": return type.params.some((p) => reachesAlias(p, target, aliases, visited)) || reachesAlias(type.result, target, aliases, visited)
+    case "lib": return type.args.some((a) => reachesAlias(a, target, aliases, visited))
+    default: return false
+  }
+}
+
+/** `type` with every reference to one of `aliases` replaced by the alias's
+ * target (recursively): what a member of a `mutual` group mentions in place of
+ * an alias it cannot reference by name. The caller excludes the aliases that
+ * cycle among themselves, so this terminates. */
+function expandAliases(type: TsirType, aliases: ReadonlyMap<string, Extract<TsirTypeDecl, { k: "alias" }>>): TsirType {
+  switch (type.k) {
+    case "ref": {
+      const alias = aliases.get(type.decl)
+      return alias === undefined ? type : expandAliases(alias.target, aliases)
+    }
+    case "array": return { ...type, elem: expandAliases(type.elem, aliases) }
+    case "option": return { ...type, some: expandAliases(type.some, aliases) }
+    case "set": return { ...type, elem: expandAliases(type.elem, aliases) }
+    case "tuple": return { ...type, elems: type.elems.map((e) => expandAliases(e, aliases)) }
+    case "map": return { ...type, key: expandAliases(type.key, aliases), value: expandAliases(type.value, aliases) }
+    case "fn": return { ...type, params: type.params.map((p) => expandAliases(p, aliases)), result: expandAliases(type.result, aliases) }
+    case "lib": return { ...type, args: type.args.map((a) => expandAliases(a, aliases)) }
+    default: return type
+  }
 }
 
 function freshCtx(mod: TsirModule, decls: TypeDecls): EmitContext {

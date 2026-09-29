@@ -110,6 +110,7 @@ describe("library model registry", () => {
       "lib:es/ReadonlyArray#prototype.find",
       "lib:es/ReadonlyArray#prototype.some",
       "lib:es/ReadonlyArray#prototype.every",
+      "lib:es/ReadonlyArray#prototype.reduce",
       "lib:es/Array#prototype.slice",
       "lib:es/Array#prototype.concat",
       "lib:es/Array#prototype.includes",

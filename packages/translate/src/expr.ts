@@ -80,6 +80,23 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/ReadonlyArray#prototype.some": { fn: "TsLean.Array.someM", monadic: true, receiver: "last" },
   "lib:es/Array#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
   "lib:es/ReadonlyArray#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
+  // `xs.reduce(f, init)`: a left fold in evaluation order, monadic callback
+  // `(accumulator, element)`; the empty array yields `init` (the no-initial-value
+  // form throws a TypeError and never reaches a row: the front-end keeps it the
+  // opaque external). `monotone_reduceM` keeps a recursive function that folds
+  // over its own recursive field a `partial_fixpoint` (T-P0-30).
+  "lib:es/Array#prototype.reduce": { fn: "TsLean.Array.reduceM", monadic: true, receiver: "last" },
+  "lib:es/ReadonlyArray#prototype.reduce": { fn: "TsLean.Array.reduceM", monadic: true, receiver: "last" },
+  // `xs.slice(b?, e?)` (clamped relative bounds; an absent start is `0` and an
+  // absent end is `xs.length`, filled in by the emission below), fallible on a
+  // `frac` bound.
+  "lib:es/Array#prototype.slice": { fn: "TsLean.Array.slice", monadic: true, receiver: "first" },
+  // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
+  "lib:es/Array#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
+  // `includes` (SameValueZero) and `indexOf` (strict equality) over NUMBER
+  // elements; the equality function is the row's first argument.
+  "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includes", monadic: false, receiver: "first" },
+  "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOf", monadic: false, receiver: "first" },
   // `xs.flat()` (depth 1): pure.
   "lib:es/Array#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
   "lib:es/ReadonlyArray#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
@@ -97,6 +114,12 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
  * be emitted as a name that does not exist in the facade (T-P0-29: a test
  * checks the corpus against this list). */
 export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
+
+/** The facade functions the rows name (and the equality functions
+ * `includes`/`indexOf` pass): a test checks each one exists in `TsLean`. */
+export const LIB_CALL_FACADE_NAMES: readonly string[] = [
+  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNum", "TsLean.Array.strictNum"]),
+].sort()
 
 /** The operations whose lowering is fallible (bind with `←`). */
 export function isMonadic(expr: TsirExpr): boolean {
@@ -497,7 +520,17 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         args = [args[0] === undefined ? "[]" : `(List.map ${key} ${args[0]})`]
       }
       const recv = receiver === null ? [] : [arg(receiver.doc)]
-      const all = row?.receiver === "last" ? [...args, ...recv] : [...recv, ...args]
+      if (expr.model === "lib:es/Array#prototype.slice") {
+        // slice (xs) (b) (e): both bounds explicit. `slice()` is `slice(0, length)`
+        // and `slice(b)` is `slice(b, length)` (ECMA-262 §23.1.3.27 steps 3-9: an
+        // absent `end` is the length, an absent `start` is 0).
+        args = [args[0] ?? "(TsLean.JsNum.int 0)", args[1] ?? `(TsLean.Array.length ${recv[0]})`]
+      }
+      // includes/indexOf (eq) (xs) (x): SameValueZero vs strict equality (§7.2.11 vs §7.2.14).
+      const leading = expr.model === "lib:es/Array#prototype.includes"
+        ? ["TsLean.Array.sameValueZeroNum"]
+        : expr.model === "lib:es/Array#prototype.indexOf" ? ["TsLean.Array.strictNum"] : []
+      const all = row?.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (row !== undefined && !row.monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }

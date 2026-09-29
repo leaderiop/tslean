@@ -79,8 +79,15 @@ function collectDirect(fn: TsirFunction, registry: LibraryRegistry): DirectFacts
   let callsExternal = false
   const libThrows: string[] = []
   const seenExpr = new Set<TsirExpr>()
+  const seenLambdaNodes = new Set<unknown>()
 
   const onExpr = (expr: TsirExpr): void => {
+    // A block-bodied lambda's statements run when the function calls the
+    // lambda (a `map`/`reduce` callback): a `throw` in them propagates out of
+    // the function, and so do the calls and externals in them (T-P0-30). They
+    // are walked completely (`walkLambdaBody`); the rest of the body keeps the
+    // walk of T-P0-18. A lambda that is never called over-approximates.
+    if (expr.k === "lambda" && Array.isArray(expr.body)) walkLambdaBody(expr.body)
     if (expr.k === "call" && typeof expr.callee === "string") callees.push(expr.callee)
     if (expr.k === "extCall") callsExternal = true
     if (expr.k === "libCall") {
@@ -105,6 +112,22 @@ function collectDirect(fn: TsirFunction, registry: LibraryRegistry): DirectFacts
       return
     }
     for (const nested of nestedBlocks(statement)) onStatement(nested)
+  }
+
+  // Every node under a lambda's statement body, tagged or not (a `switch`
+  // case is an untagged record holding statements): `throw` statements feed the
+  // thrown types, the other kinds go through `onExpr`.
+  const walkLambdaBody = (body: readonly TsirStmt[]): void => {
+    const walk = (value: unknown): void => {
+      if (value === null || typeof value !== "object" || seenLambdaNodes.has(value)) return
+      seenLambdaNodes.add(value)
+      if (Array.isArray(value)) return value.forEach(walk)
+      const node = value as Record<string, unknown>
+      if (node["k"] === "throw") mergeThrown(thrown, [(node["value"] as TsirExpr).type])
+      if (node["k"] === "call" || node["k"] === "extCall" || node["k"] === "libCall" || node["k"] === "lambda") onExpr(node as unknown as TsirExpr)
+      for (const key of Object.keys(node)) walk(node[key])
+    }
+    walk(body)
   }
 
   const walkExprInto = (expr: TsirExpr, visit: (e: TsirExpr) => void, seen: Set<TsirExpr>): void => {
@@ -172,6 +195,14 @@ export function analyzeThrownTypes(
     for (const statement of fn.body) {
       checkCatchPolicy(statement, fn.id, violations)
     }
+    // A `try` in a block-bodied lambda is a catch like any other (T-P0-30).
+    if (violations.every((v) => v.decl !== fn.id) && tryInLambda(fn.body)) {
+      violations.push({
+        decl: fn.id,
+        code: "TSL-E239",
+        message: `catch over an unknown-thrown union in ${fn.id} — catch is only accepted when every thrown type is known`,
+      })
+    }
   }
 
   return { thrownByFn, violations }
@@ -184,6 +215,17 @@ function checkCatchPolicy(statement: TsirStmt, fnId: DeclId, violations: ThrownV
     code: "TSL-E239",
     message: `catch over an unknown-thrown union in ${fnId} — catch is only accepted when every thrown type is known`,
   })
+}
+
+/** Whether a `try` statement sits inside the statement body of a lambda
+ * anywhere under `value`. */
+function tryInLambda(value: unknown, inLambda = false): boolean {
+  if (value === null || typeof value !== "object") return false
+  if (Array.isArray(value)) return value.some((item) => tryInLambda(item, inLambda))
+  const node = value as Record<string, unknown>
+  if (inLambda && node["k"] === "try") return true
+  const entering = inLambda || (node["k"] === "lambda" && Array.isArray(node["body"]))
+  return Object.values(node).some((child) => tryInLambda(child, entering))
 }
 
 /** Apply the analyzed thrown unions to each function's `throws` field.

@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { extractCached } from "./support/extract-cache.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const REL = "packages/front/test/fixtures/lambda/input.ts"
+
+/** T-P0-30: block-bodied lambdas in expression position lower (they were
+ * TSL-E214), a callback that observes more arguments than the facade passes
+ * is never lowered as the one-argument form (identifiers included), and the
+ * "directly recursive" gate for read-only array callbacks is structural. Each
+ * test failed before the change: see the handoff entry of T-P0-30. */
+describe("T-P0-30 front-end", async () => {
+  const { program, outcomes } = await extractCached("packages/front/test/fixtures/lambda/tsconfig.json", repositoryRoot())
+  const module = program.modules.find((m) => m.path === REL)!
+  const fnOf = (name: string): TsirFunction | undefined => module.functions.find((f) => f.name === name)
+  const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+
+  /** Every node of `value` whose `k` is one of `kinds`, depth first. */
+  const nodes = (value: unknown, kinds: readonly string[]): Record<string, unknown>[] => {
+    const found: Record<string, unknown>[] = []
+    const walk = (v: unknown): void => {
+      if (v === null || typeof v !== "object") return
+      if (Array.isArray(v)) return v.forEach(walk)
+      const node = v as Record<string, unknown>
+      if (typeof node["k"] === "string" && kinds.includes(node["k"])) found.push(node)
+      for (const key of Object.keys(node)) walk(node[key])
+    }
+    walk(value)
+    return found
+  }
+  /** The callee of each array-method call of a function: the facade model of a
+   * libCall, or the external of an extCall. */
+  const calls = (name: string): string[] =>
+    nodes(fnOf(name)?.body, ["libCall", "extCall"]).map((n) => String(n["model"] ?? n["ext"])).filter((c) => /Array/.test(c))
+
+  describe("block-bodied lambdas", () => {
+    it("lower with a statement body in map and reduce", () => {
+      for (const name of ["blockMap", "blockEarly", "blockCapture", "blockReduce"]) {
+        expect(status(name)?.status, name).toBe("extracted")
+      }
+      const map = nodes(fnOf("blockMap")?.body, ["lambda"])[0]!
+      expect(Array.isArray(map["body"])).toBe(true)
+      expect((map["body"] as TsirStmt[]).map((s) => s.k)).toEqual(["let", "return"])
+      expect(calls("blockMap")).toEqual(["lib:es/Array#prototype.map"])
+      expect(calls("blockReduce")).toEqual(["lib:es/Array#prototype.reduce"])
+    })
+
+    it("keeps an early return inside the lambda body", () => {
+      const lambda = nodes(fnOf("blockEarly")?.body, ["lambda"])[0]!
+      const body = lambda["body"] as TsirStmt[]
+      expect(body.map((s) => s.k)).toEqual(["if", "return"])
+      // The function itself ends with the single return of the map call.
+      expect(fnOf("blockEarly")?.body.map((s) => s.k)).toEqual(["return"])
+    })
+
+    it("records the captured local of a block lambda", () => {
+      const lambda = nodes(fnOf("blockCapture")?.body, ["lambda"])[0]!
+      expect(lambda["captures"]).toEqual(["l:k"])
+    })
+
+    it("refuses a lambda that assigns a captured local (TSL-E302), never a stale snapshot", () => {
+      expect(status("blockMutatesCapture")).toMatchObject({ status: "refused", codes: ["TSL-E302"] })
+      const diagnostic = program.diagnostics.find((d) => d.code === "TSL-E302")
+      expect(diagnostic?.message).toContain('"n"')
+    })
+
+    it("refuses a write through a captured object and through the lambda's own parameter, accepts one to the lambda's own local", () => {
+      expect(status("blockWritesCapturedField")).toMatchObject({ status: "refused", codes: ["TSL-E302"] })
+      expect(status("blockWritesParamField")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
+      expect(status("blockWritesOwnLocal")?.status).toBe("extracted")
+    })
+
+    it("refuses a lambda that assigns its own parameter with the statement it cannot model, not a wrong value", () => {
+      // Parameters are immutable Lean binders in the emitted lambda; a write to
+      // one is refused rather than silently shadowed.
+      expect(status("blockAssignsParam")?.status).toBe("refused")
+    })
+  })
+
+  describe("callback shape of identifiers (review finding of T-P0-29)", () => {
+    it("lowers a one-parameter identifier callback as the facade form", () => {
+      expect(calls("mapOne")).toEqual(["lib:es/Array#prototype.map"])
+      expect(calls("reducePair")).toEqual(["lib:es/Array#prototype.reduce"])
+    })
+
+    it.each(["mapTwo", "mapOptional", "mapRest", "mapNone", "mapLiteralTwo"])(
+      "%s is the opaque external, never the one-argument form",
+      (name) => {
+        expect(status(name)?.status).toBe("extracted")
+        expect(calls(name)).toEqual(["x:es/Array#prototype.map"])
+      },
+    )
+
+    it("a rest-parameter literal is refused by the type mapper (a tuple with a rest member), never lowered", () => {
+      expect(status("mapLiteralRest")?.status).toBe("refused")
+    })
+
+    it.each(["reduceTriple", "reduceLiteralTriple", "reduceNoInit"])(
+      "%s (index/array callback or no initial value) is the opaque external",
+      (name) => {
+        expect(calls(name)).toEqual(["x:es/Array#prototype.reduce"])
+      },
+    )
+  })
+
+  describe("the recursion gate is structural", () => {
+    it("a call or a reference to the function itself enables the facade", () => {
+      expect(calls("callRecursive")).toEqual(["lib:es/Array#prototype.flat", "lib:es/ReadonlyArray#prototype.map"])
+      expect(calls("referenceRecursive")).toEqual(["lib:es/ReadonlyArray#prototype.map"])
+    })
+
+    it("the function's name in a comment or a string does not", () => {
+      expect(calls("commentOnly")).toEqual(["x:es/ReadonlyArray#prototype.map"])
+    })
+
+    it("a call to another local is not a recursion", () => {
+      expect(calls("shadowedName")).toEqual(["x:es/ReadonlyArray#prototype.map"])
+    })
+  })
+
+  describe("the registered Array rows", () => {
+    it("lowers the shapes the facade models", () => {
+      expect(calls("sliceTwo")).toEqual(["lib:es/Array#prototype.slice"])
+      expect(calls("sliceOne")).toEqual(["lib:es/Array#prototype.slice"])
+      expect(calls("sliceNone")).toEqual(["lib:es/Array#prototype.slice"])
+      expect(calls("concatArrays")).toEqual(["lib:es/Array#prototype.concat"])
+      expect(calls("includesNum")).toEqual(["lib:es/Array#prototype.includes"])
+      expect(calls("indexOfNum")).toEqual(["lib:es/Array#prototype.indexOf"])
+    })
+
+    it("keeps every other shape the opaque external", () => {
+      expect(calls("concatElement")).toEqual(["x:es/Array#prototype.concat"])
+      expect(calls("includesFrom")).toEqual(["x:es/Array#prototype.includes"])
+      expect(calls("includesStr")).toEqual(["x:es/Array#prototype.includes"])
+      expect(calls("joinNums")).toEqual(["x:es/Array#prototype.join"])
+    })
+  })
+  describe("thrown types and catches through block-bodied lambdas", () => {
+    it("a throw inside a lambda body is one of the enclosing function's thrown types", () => {
+      expect(fnOf("lambdaThrower")?.throws).toEqual({ k: "lit", value: "neg" })
+      expect(fnOf("lambdaCalm")?.throws).toBeNull()
+      // a callee called from a lambda body propagates through the call graph like any other call
+      expect(fnOf("lambdaCallsThrower")?.throws).toEqual({ k: "lit", value: "boom" })
+    })
+
+    it("a catch inside a lambda body over an unknown-thrown union is refused (TSL-E239), like any other catch", () => {
+      expect(fnOf("lambdaSwallower")).toBeUndefined()
+      expect(program.diagnostics.find((d) => d.code === "TSL-E239" && d.message.includes("lambdaSwallower"))).toBeDefined()
+    })
+  })
+})

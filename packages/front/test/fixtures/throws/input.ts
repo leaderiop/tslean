@@ -39,3 +39,7 @@ export const mixedThrower = (b: boolean): number => {
 export const reduceCaller = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 
 export const chainThrower = (b: boolean): number => singleThrow(b)
+
+// T-P0-30: no initial value throws a TypeError on an empty array; it stays the
+// opaque external, whose thrown type is the unknown one.
+export const reduceNoInitCaller = (xs: number[]): number => xs.reduce((a, b) => a + b)

@@ -7,6 +7,7 @@ import type {
   LocalId,
   SourceSpan,
   TsirExpr,
+  TsirStmt,
   TsirType,
   TypeId,
 } from "@ts-lean/tsir"
@@ -15,6 +16,9 @@ import type { Node } from "../tsapi.ts"
 import { resolveOrigin } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
+import { scanCaptureMutations } from "../ownership/captures.ts"
+import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
+import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
 
@@ -339,12 +343,23 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     if (origin.k === "lib" && origin.name === "eval") {
       return refuseExpr(ctx, "TSL-E209", callee, "eval")
     }
-    // A call shape the facade form does not model (`thisArg`, an index
-    // parameter, a `flat` depth) stays an OPAQUE external, as before the
-    // facade rows existed (T-P0-29): never the one-argument form, which would
-    // be a different program.
-    if (model !== undefined && unmodelledCallShape(model, view.arguments) === undefined && (ctx.recursiveDecl?.value === true || !model.startsWith("lib:es/ReadonlyArray#"))) {
-      let receiver: TsirExpr | null = null
+    // A `modelled` registry entry has a translator row onto the TsLean facade;
+    // an `opaque` one (no faithful row yet) is an external like any library
+    // symbol. A call SHAPE the facade form does not model (`thisArg`, a callback
+    // that observes the index or the array, `reduce` without an initial value, a
+    // `flat` depth, an element type the equality rows do not cover) stays an
+    // OPAQUE external as before the facade rows existed (T-P0-29/T-P0-30):
+    // never the short form, which would be a different program.
+    const entry = model === undefined ? undefined : ctx.registry.get(model)
+    const facade =
+      model !== undefined &&
+      entry?.status === "modelled" &&
+      unmodelledCallShape(ctx, model, view.arguments) === undefined &&
+      (ctx.recursiveDecl?.value === true || !model.startsWith("lib:es/ReadonlyArray#"))
+    // The receiver is lowered once, whichever form the call takes.
+    let receiverNode: Node | undefined
+    let receiver: TsirExpr | null = null
+    if (facade) {
       // A static library member (`Math.max`) is called on the global namespace
       // object, which is a qualifier and not a value: it has no receiver and
       // the callee is NOT lowered as an identifier (that would refuse the
@@ -354,12 +369,15 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // identifier path still refuses namespace member calls).
       const staticLibraryMember = origin.k === "lib" && !origin.name.includes("#prototype.")
       if (!staticLibraryMember && callee.kind === SyntaxKind.PropertyAccessExpression) {
-        const lowered = lowerExpr(ctx, (callee as unknown as { expression: Node }).expression)
+        receiverNode = (callee as unknown as { expression: Node }).expression
+        const lowered = lowerExpr(ctx, receiverNode)
         if (isDiagnostic(lowered)) return lowered
         receiver = lowered
       }
-      const type = typeAt(ctx, node)
-      return { k: "libCall", model, receiver, args, type, span: ctxSpan(ctx, node) }
+      if (typedShapeRejection(model!, receiver, args) === undefined) {
+        const type = typeAt(ctx, node)
+        return { k: "libCall", model: model!, receiver, args, type, span: ctxSpan(ctx, node) }
+      }
     }
     if (origin.k === "package" || origin.k === "lib") {
       const type = typeAt(ctx, node)
@@ -369,13 +387,13 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           : origin.name
       // A member call keeps the value it is called on (`xs.find(f)` must not
       // become `find(f)`): the searched collection is part of the meaning.
-      const receiverNode = extCallReceiverNode(ctx, callee, origin)
-      if (receiverNode === undefined) {
+      const extReceiverNode = extCallReceiverNode(ctx, callee, origin)
+      if (extReceiverNode === undefined) {
         return { k: "extCall", ext: `x:${name}` as ExternalId, args, type, span: ctxSpan(ctx, node) }
       }
-      const receiver = lowerExpr(ctx, receiverNode)
-      if (isDiagnostic(receiver)) return receiver
-      return { k: "extCall", ext: `x:${name}` as ExternalId, receiver, args, type, span: ctxSpan(ctx, node) }
+      const extReceiver = extReceiverNode === receiverNode && receiver !== null ? receiver : lowerExpr(ctx, extReceiverNode)
+      if (isDiagnostic(extReceiver)) return extReceiver
+      return { k: "extCall", ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type, span: ctxSpan(ctx, node) }
     }
   }
 
@@ -407,29 +425,114 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
 }
 
-/** The array methods whose facade form takes exactly the callback (or nothing):
- * `thisArg`, the `(value, index, array)` callback parameters and the `flat`
- * depth are not modelled, so a call that uses them is NOT lowered as the
- * one-argument form (T-P0-29). Undefined when the call is the modelled shape;
- * otherwise the reason. */
-function unmodelledCallShape(model: string, args: readonly Node[]): string | undefined {
-  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|flat)$/.exec(model)
+/** What a callback value can observe: how many parameters its (single) call
+ * signature declares and whether one of them is a rest parameter. JavaScript
+ * calls an array callback with `(value, index, array)` (and `reduce`'s with
+ * `(accumulator, value, index, array)`), so a callback declaring more
+ * parameters than the facade passes, an optional one included, or a rest
+ * parameter, reads an argument the facade form does not supply. It is read from
+ * the checker's signature, not from the syntax: a function literal and an
+ * identifier bound to a function are the same thing here. `undefined` when the
+ * value has no single call signature (a union, an overload set, a non-function). */
+function callbackShape(ctx: LowerContext, node: Node): { readonly parameters: number; readonly rest: boolean } | undefined {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) return undefined
+  const checker = ctx.checker as unknown as {
+    readonly getSignaturesOfType?: (t: unknown, kind: number) => readonly unknown[]
+  }
+  const signatures = checker.getSignaturesOfType?.(type, 0) ?? []
+  if (signatures.length !== 1) return undefined
+  const signature = signatures[0] as { readonly parameters?: readonly unknown[]; readonly flags?: number }
+  if (signature.parameters === undefined) return undefined
+  // SignatureFlags.HasRestParameter is bit 0.
+  return { parameters: signature.parameters.length, rest: ((signature.flags ?? 0) & 1) !== 0 }
+}
+
+/** The facade rows and the exact call shape each one models (T-P0-29,
+ * T-P0-30). Undefined when the syntactic shape is modelled; otherwise the
+ * reason. The receiver and argument TYPES are checked afterwards
+ * (`typedShapeRejection`). */
+function unmodelledCallShape(ctx: LowerContext, model: string, args: readonly Node[]): string | undefined {
+  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce|flat|slice|concat|includes|indexOf)$/.exec(model)
   if (m === null) return undefined
   const method = m[1]!
-  if (method === "flat") return args.length === 0 ? undefined : "`flat` with a depth argument is not modelled (only the default depth 1)"
-  if (args.length !== 1) return `\`${method}\` with a \`thisArg\` is not modelled`
-  const callback = args[0]!
-  const view = callback as unknown as { parameters?: readonly unknown[] }
-  const isFunctionLiteral = callback.kind === SyntaxKind.ArrowFunction || callback.kind === SyntaxKind.FunctionExpression
-  if (isFunctionLiteral && (view.parameters?.length ?? 0) > 1) {
-    return `\`${method}\` callback that reads the index or the array (a second parameter) is not modelled`
+  switch (method) {
+    case "flat":
+      return args.length === 0 ? undefined : "`flat` with a depth argument is not modelled (only the default depth 1)"
+    case "slice":
+      return args.length <= 2 ? undefined : "`slice` with more than two arguments"
+    case "concat":
+      return args.length === 1 ? undefined : "`concat` is modelled only for exactly one array argument"
+    case "includes":
+    case "indexOf":
+      return args.length === 1 ? undefined : `\`${method}\` with a \`fromIndex\` is not modelled`
+    case "reduce": {
+      if (args.length !== 2) {
+        return "`reduce` without an initial value throws a TypeError on an empty array, which the facade's error type cannot carry"
+      }
+      return callbackShapeRejection(ctx, method, args[0]!, 2)
+    }
+    default: {
+      if (args.length !== 1) return `\`${method}\` with a \`thisArg\` is not modelled`
+      return callbackShapeRejection(ctx, method, args[0]!, 1)
+    }
+  }
+}
+
+function callbackShapeRejection(ctx: LowerContext, method: string, callback: Node, expected: number): string | undefined {
+  const shape = callbackShape(ctx, callback)
+  if (shape === undefined) return `the \`${method}\` callback has no single call signature`
+  if (shape.rest || shape.parameters !== expected) {
+    return `the \`${method}\` callback declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: JavaScript passes (value, index, array), the facade form passes ${expected === 2 ? "(accumulator, value)" : "the value"} only`
   }
   return undefined
 }
 
+const sameType = (a: TsirType, b: TsirType): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** The type-level part of the row shapes: which element types the equality and
+ * concatenation rows model. Undefined when the call is modelled. */
+function typedShapeRejection(model: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): string | undefined {
+  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf)$/.exec(model)
+  if (m === null) return undefined
+  if (receiver === null || receiver.type.k !== "array") return "the receiver is not an array value"
+  const elem = receiver.type.elem
+  switch (m[1]) {
+    case "slice":
+      // `slice(undefined, 2)` or an optional bound is `number | undefined`, not `num`.
+      return args.every((a) => isNumType(a.type)) ? undefined : "a `slice` bound that is not a plain number"
+    case "concat": {
+      // Only an array with the receiver's element type is spread; any other
+      // argument is appended as one element (or spread by
+      // Symbol.isConcatSpreadable), which TypeScript's own types get wrong
+      // when the element type is itself an array.
+      const other = args[0]?.type
+      return other !== undefined && other.k === "array" && sameType(other.elem, elem) ? undefined : "`concat` of something that is not an array of the receiver's element type"
+    }
+    default:
+      // SameValueZero (`includes`) and strict equality (`indexOf`) differ on
+      // NaN and are modelled over numbers only; strings, booleans and records
+      // need their own equality row (records: identity, ADR-EL-012).
+      return elem.k === "num" && args[0] !== undefined && isNumType(args[0].type) ? undefined : `\`${m[1]}\` over a non-number element type`
+  }
+}
+
+/** A declared type whose values are primitives for R-Identity: a string enum,
+ * or an alias of a primitive (`type UserId = string`). Object-like
+ * declarations are compared by reference in JavaScript, which the functional
+ * translation cannot reproduce (spec 007 §5). */
+function primitiveDeclaration(ctx: LowerContext, id: string, seen: ReadonlySet<string> = new Set()): boolean {
+  const decl = ctx.types.decls.get(id as TypeId)
+  if (decl === undefined || seen.has(id)) return false
+  if (decl.k === "enum") return true
+  if (decl.k !== "alias") return false
+  return isPrimitiveIdentityType(decl.target, { isEnumDecl: (next) => primitiveDeclaration(ctx, next, new Set([...seen, id])) })
+}
+
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
  * comparisons become `num` relations; strict equality keeps operand types
- * (primitive restrictions are P3's). Loose equality refuses. */
+ * only primitive-typed operands pass (R-Identity, TSL-E303). Loose equality
+ * refuses. */
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
@@ -496,6 +599,8 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     if (isNumType(l.type) && isNumType(r.type)) {
       return { k: "num", op: negate ? "ne" : "eq", args: [l, r], type, span: ctxSpan(ctx, node) }
     }
+    const identity = checkIdentityEquality(l.type, r.type, { isEnumDecl: (decl) => primitiveDeclaration(ctx, decl) })
+    if (!identity.ok) return refuseExpr(ctx, "TSL-E303", node, identity.reason)
     return { k: "eq", strict: true, negate, l, r, type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken ||
@@ -977,9 +1082,21 @@ function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
   return { k: "strConcat", parts, type, span: ctxSpan(ctx, node) }
 }
 
-/** Lambdas lower with expression bodies (block bodies lower through the
- * statement lowering in P0-07, which wraps the same node). Captures are the
- * lambda's free identifiers that resolve to enclosing locals. */
+/** Lambdas lower with an expression body or a block body. A block body lowers
+ * through the statement lowering (`lowerFunctionBody`) inside the lambda's own
+ * scope: a `return` in it returns from the lambda (the TSIR `lambda` node
+ * carries `body: TsirStmt[] | TsirExpr`, and the translator emits a statement
+ * body as `fun … => do …` with its own early-return structure), and a local it
+ * declares is local to it. Captures are the lambda's free identifiers that
+ * resolve to enclosing locals.
+ *
+ * Two writes the emitted `fun … => do …` cannot carry are refused, never
+ * lowered to a snapshot (R-Capture, spec 007 §9): an assignment to a CAPTURED
+ * local (TSL-E302: JS mutates the shared binding, the model would mutate a
+ * copy inside the callback and the enclosing function would still read the old
+ * value) and an assignment to the lambda's own PARAMETER (an immutable binder
+ * in Lean). Writes through a field or an element of a local object are a
+ * different matter (ownership, T-P3-08) and are not touched here. */
 function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     parameters: readonly { name: Node; type?: Node }[]
@@ -990,9 +1107,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (view.asteriskToken !== undefined) {
     return refuseExpr(ctx, "TSL-E251", node, "generator function outside a registered block owner")
   }
-  if (view.body.kind === SyntaxKind.Block) {
-    return refuseExpr(ctx, "TSL-E214", node, "block-bodied lambda lowers at statement level (P0-07)")
-  }
+  const blockBody = view.body.kind === SyntaxKind.Block
   const outerScope = new Map(ctx.scope)
   const params: { id: LocalId; name: string; type: TsirType }[] = []
   for (const parameter of view.parameters) {
@@ -1005,18 +1120,73 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
     params.push({ id, name, type: paramType })
   }
-  const body = lowerExpr(ctx, view.body)
-  // Restore the outer scope: lambdas do not leak parameters.
-  ctx.scope.clear()
-  for (const [key, value] of outerScope) ctx.scope.set(key, value)
+  const restoreScope = (): void => {
+    // Restore the outer scope: lambdas do not leak parameters or locals.
+    ctx.scope.clear()
+    for (const [key, value] of outerScope) ctx.scope.set(key, value)
+  }
+  let body: TsirExpr | readonly TsirStmt[] | Diagnostic
+  if (blockBody) body = lowerFunctionBody(ctx, view.body)
+  else body = lowerExpr(ctx, view.body)
+  restoreScope()
 
-  if (isDiagnostic(body)) return body
+  if ("code" in body) return body
 
   const captures: LocalId[] = []
   collectCaptures(view.body, ctx, captures)
+  if (blockBody) {
+    // Block bodies, unlike expression bodies, can write. Refuse what the emitted
+    // `fun … => do …` would mishandle instead of lowering it to a snapshot.
+    // By name first: an assignment `n = …`, `n += …`, `n++` to a captured local
+    // (this also catches a write to an outer name the body shadows elsewhere).
+    const captured = new Set(captures.map((id) => String(id).replace(/^l:/, "")))
+    const write = scanCaptureMutations(view.body as never, captured)[0]
+    if (write !== undefined) {
+      return refuseExpr(ctx, "TSL-E302", view.body, `the lambda assigns the captured local "${write.name}": JS mutates the shared binding, the model would mutate a copy inside the callback`)
+    }
+    // Then by place, over the lowered body: a write rooted at a local the body
+    // does not declare is a write through a capture (`o.n = …`, `a[i] = …`), and
+    // one rooted at the lambda's own parameter is a write through a borrowed
+    // argument. Neither is an effect the function summary could carry.
+    const foreign = foreignWrite(body as readonly TsirStmt[], new Set(params.map((p) => p.id)))
+    if (foreign !== undefined) {
+      const name = String(foreign.root).replace(/^l:/, "")
+      return foreign.viaParameter
+        ? refuseExpr(ctx, "TSL-E230", view.body, `the lambda assigns its own parameter "${name}" or a field of it; bind a new local (\`const y = …\`) and return it`)
+        : refuseExpr(ctx, "TSL-E302", view.body, `the lambda writes through the captured local "${name}": JS mutates the shared object, the model would mutate a copy inside the callback`)
+    }
+  }
 
   const type = typeAt(ctx, node)
-  return { k: "lambda", params, body, captures, type, span: ctxSpan(ctx, node) }
+  return { k: "lambda", params, body: body as TsirExpr | TsirStmt[], captures, type, span: ctxSpan(ctx, node) }
+}
+
+/** The first `assign` statement under `body` (nested lambdas included) whose
+ * place is rooted at a local that is not declared under `body` (a capture) or
+ * at one of the lambda's own parameters. */
+function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { readonly root: LocalId; readonly viaParameter: boolean } | undefined {
+  const declared = new Set<string>()
+  const writes: LocalId[] = []
+  const walk = (value: unknown): void => {
+    if (value === null || typeof value !== "object") return
+    if (Array.isArray(value)) return value.forEach(walk)
+    const node = value as Record<string, unknown>
+    if (node["k"] === "let") declared.add(String(node["id"]))
+    if (node["k"] === "forOf") declared.add(String(node["binding"]))
+    if (node["k"] === "try" && node["catchBinding"] !== null && node["catchBinding"] !== undefined) declared.add(String(node["catchBinding"]))
+    if (node["k"] === "assign") {
+      let place = node["target"] as { k: string; base?: unknown; local?: LocalId }
+      while (place.k !== "local") place = place.base as typeof place
+      writes.push(place.local!)
+    }
+    for (const key of Object.keys(node)) walk(node[key])
+  }
+  walk(body)
+  for (const root of writes) {
+    if (own.has(root)) return { root, viaParameter: true }
+    if (!declared.has(String(root))) return { root, viaParameter: false }
+  }
+  return undefined
 }
 
 function collectCaptures(node: Node, ctx: LowerContext, captures: LocalId[]): void {

@@ -189,6 +189,19 @@ export const CODES = {
     title: "Bare yield is outside v0 generator blocks",
     hint: "Use `yield*` on an owned Effect value.",
   },
+  // The one ownership-block code the lowering itself produces (T-P0-30,
+  // R-Capture): the rest of the block is produced by the ownership analyses,
+  // which build their diagnostics from spec 008 directly (T-P3-08 wires them).
+  "TSL-E303": {
+    block: "ownership",
+    title: "`===`/`!==` on a non-primitive-typed operand",
+    hint: "Compare a primitive key (an id field), or restructure the check.",
+  },
+  "TSL-E302": {
+    block: "ownership",
+    title: "A closure mutates a captured local, or the capture is observed through another path",
+    hint: "Return the accumulated value from the callback instead of mutating the capture.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES
