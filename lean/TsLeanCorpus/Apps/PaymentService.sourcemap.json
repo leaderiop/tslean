@@ -66,24 +66,40 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceipt",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordCharged",
       "leanLine": 23,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#RecordCharged"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceipt",
+      "leanLine": 38,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/payment-service.ts#RecordPaymentIdReceipt"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Record_Record_tagChargesIssuedReceiptState",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordStored",
       "leanLine": 21,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-service.ts#Record_tagChargesIssuedReceiptState"
+      "tsirId": "t:apps/payment-service.ts#RecordStored"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionStoredCharged",
+      "leanLine": 25,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#UnionStoredCharged"
     },
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.findReceipt",
-      "leanLine": 29,
+      "leanLine": 44,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -97,7 +113,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.PaymentService.initialPaymentState",
-      "leanLine": 28,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -111,7 +127,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.makeReceipt",
-      "leanLine": 38,
+      "leanLine": 53,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -125,7 +141,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.withStoredReceipt",
-      "leanLine": 42,
+      "leanLine": 57,
       "spanSource": "tsir",
       "ts": {
         "column": 34,
@@ -141,7 +157,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {

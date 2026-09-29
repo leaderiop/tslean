@@ -67,6 +67,381 @@
     {
       "body": [
         {
+          "cases": [
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 3034,
+                      "file": "apps/tagged-data-union.ts",
+                      "line": 65,
+                      "start": 3026
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "ACL001"
+                    },
+                    "value": "ACL001"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "MissingResource"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 3092,
+                      "file": "apps/tagged-data-union.ts",
+                      "line": 67,
+                      "start": 3084
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "ACL002"
+                    },
+                    "value": "ACL002"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "CircularRoleInheritance"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 14,
+                      "end": 3148,
+                      "file": "apps/tagged-data-union.ts",
+                      "line": 69,
+                      "start": 3140
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "ACL003"
+                    },
+                    "value": "ACL003"
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "InvalidBoundedPermits"
+                ]
+              }
+            }
+          ],
+          "default": null,
+          "k": "switch",
+          "scrutinee": {
+            "k": "field",
+            "name": "_tag",
+            "obj": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 11,
+                "end": 2976,
+                "file": "apps/tagged-data-union.ts",
+                "line": 63,
+                "start": 2972
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#QadiError",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 11,
+              "end": 2981,
+              "file": "apps/tagged-data-union.ts",
+              "line": 63,
+              "start": 2972
+            },
+            "type": {
+              "decl": "t:apps/tagged-data-union.ts#EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#errorCode",
+      "name": "errorCode",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#QadiError",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 26,
+        "end": 3154,
+        "file": "apps/tagged-data-union.ts",
+        "line": 62,
+        "start": 2931
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "arg": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 53,
+                "end": 3817,
+                "file": "apps/tagged-data-union.ts",
+                "line": 90,
+                "start": 3813
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#Decision",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 67,
+              "end": 3834,
+              "file": "apps/tagged-data-union.ts",
+              "line": 90,
+              "start": 3827
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "Allow"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#isAllow",
+      "name": "isAllow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#Decision",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 24,
+        "end": 3834,
+        "file": "apps/tagged-data-union.ts",
+        "line": 90,
+        "start": 3784
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "attribute",
+            "obj": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 68,
+                "end": 2649,
+                "file": "apps/tagged-data-union.ts",
+                "line": 56,
+                "start": 2645
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#MissingResource",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 68,
+              "end": 2659,
+              "file": "apps/tagged-data-union.ts",
+              "line": 56,
+              "start": 2645
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#missingAttribute",
+      "name": "missingAttribute",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#MissingResource",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 33,
+        "end": 2659,
+        "file": "apps/tagged-data-union.ts",
+        "line": 56,
+        "start": 2610
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "subjectId",
+            "obj": {
+              "k": "var",
+              "ref": "l:self",
+              "span": {
+                "column": 56,
+                "end": 5562,
+                "file": "apps/tagged-data-union.ts",
+                "line": 127,
+                "start": 5558
+              },
+              "type": {
+                "decl": "t:apps/tagged-data-union.ts#Stamp",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 56,
+              "end": 5572,
+              "file": "apps/tagged-data-union.ts",
+              "line": 127,
+              "start": 5558
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/tagged-data-union.ts#stampSubjectId",
+      "name": "stampSubjectId",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:self",
+          "name": "self",
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#Stamp",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 31,
+        "end": 5572,
+        "file": "apps/tagged-data-union.ts",
+        "line": 127,
+        "start": 5533
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
           "k": "return",
           "value": {
             "k": "field",
@@ -223,6 +598,339 @@
   "path": "apps/tagged-data-union.ts",
   "types": [
     {
+      "exact": true,
+      "fields": [
+        {
+          "name": "attribute",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#EvaluationErrorMissingResource",
+      "k": "record",
+      "name": "EvaluationErrorMissingResource"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "roleName",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "cycle",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#EvaluationErrorCircularRoleInheritance",
+      "k": "record",
+      "name": "EvaluationErrorCircularRoleInheritance"
+    },
+    {
+      "id": "t:apps/tagged-data-union.ts#EvaluationError",
+      "k": "union",
+      "name": "EvaluationError",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/tagged-data-union.ts#EvaluationErrorMissingResource",
+          "tag": "MissingResource"
+        },
+        {
+          "record": "t:apps/tagged-data-union.ts#EvaluationErrorCircularRoleInheritance",
+          "tag": "CircularRoleInheritance"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "roleName",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "cycle",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
+      "k": "record",
+      "name": "QadiErrorCircularRoleInheritance"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "attribute",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#QadiErrorMissingResource",
+      "k": "record",
+      "name": "QadiErrorMissingResource"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "permits",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
+      "k": "record",
+      "name": "QadiErrorInvalidBoundedPermits"
+    },
+    {
+      "id": "t:apps/tagged-data-union.ts#QadiError",
+      "k": "union",
+      "name": "QadiError",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
+          "tag": "CircularRoleInheritance"
+        },
+        {
+          "record": "t:apps/tagged-data-union.ts#QadiErrorMissingResource",
+          "tag": "MissingResource"
+        },
+        {
+          "record": "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
+          "tag": "InvalidBoundedPermits"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "durationMillis",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#DecisionAllow",
+      "k": "record",
+      "name": "DecisionAllow"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#DecisionDeny",
+      "k": "record",
+      "name": "DecisionDeny"
+    },
+    {
+      "id": "t:apps/tagged-data-union.ts#Decision",
+      "k": "union",
+      "name": "Decision",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/tagged-data-union.ts#DecisionAllow",
+          "tag": "Allow"
+        },
+        {
+          "record": "t:apps/tagged-data-union.ts#DecisionDeny",
+          "tag": "Deny"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "MissingResource"
+          }
+        },
+        {
+          "name": "attribute",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#MissingResource",
+      "k": "record",
+      "name": "MissingResource"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "CircularRoleInheritance"
+          }
+        },
+        {
+          "name": "roleName",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "cycle",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#CircularRoleInheritance",
+      "k": "record",
+      "name": "CircularRoleInheritance"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "InvalidBoundedPermits"
+          }
+        },
+        {
+          "name": "permits",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#InvalidBoundedPermits",
+      "k": "record",
+      "name": "InvalidBoundedPermits"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Allow"
+          }
+        },
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "durationMillis",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#Allow",
+      "k": "record",
+      "name": "Allow"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Deny"
+          }
+        },
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#Deny",
+      "k": "record",
+      "name": "Deny"
+    },
+    {
       "id": "t:apps/tagged-data-union.ts#EnumAllowDeny",
       "k": "enum",
       "members": [
@@ -278,10 +986,35 @@
     },
     {
       "exact": true,
-      "fields": [],
-      "id": "t:apps/tagged-data-union.ts#Record",
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "event",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#Stamp",
       "k": "record",
-      "name": "Record"
+      "name": "Stamp"
+    },
+    {
+      "id": "t:apps/tagged-data-union.ts#EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource",
+      "k": "enum",
+      "members": [
+        "CircularRoleInheritance",
+        "InvalidBoundedPermits",
+        "MissingResource"
+      ],
+      "name": "EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource"
     }
   ]
 }

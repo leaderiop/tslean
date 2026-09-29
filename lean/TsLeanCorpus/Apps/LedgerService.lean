@@ -15,8 +15,23 @@ abbrev Record_Account := TsLeanCorpus.Shapes.Shape_account_balance_1104bf93
 abbrev Enum_EnumFailedTransferred := TsLean.JsString
 /-- `TransferOutcome`: the canonical shape `Shape_tag_accounts_error_079954d2` (structural identity, T-P2-09-F4). -/
 abbrev Record_TransferOutcome := TsLeanCorpus.Shapes.Shape_tag_accounts_error_079954d2
-/-- `Record_tagAccountsError`: the canonical shape `Shape_tag_accounts_error_079954d2` (structural identity, T-P2-09-F4). -/
-abbrev Record_Record_tagAccountsError := TsLeanCorpus.Shapes.Shape_tag_accounts_error_079954d2
+/-- `RecordFailed`: the canonical shape `Shape_accounts_error_2e7057a5` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFailed := TsLeanCorpus.Shapes.Shape_accounts_error_2e7057a5
+/-- `RecordTransferred`: the canonical shape `Shape_accounts_error_2e7057a5` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordTransferred := TsLeanCorpus.Shapes.Shape_accounts_error_2e7057a5
+/-- `UnionFailedTransferred`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+inductive Union_UnionFailedTransferred where
+  | Failed (v : Record_RecordFailed)
+  | Transferred (v : Record_RecordTransferred)
+def Union_UnionFailedTransferred.tsTag : Union_UnionFailedTransferred → TsLean.JsString
+  | .Failed _ => (TsLean.JsString.ofUtf16 "Failed")
+  | .Transferred _ => (TsLean.JsString.ofUtf16 "Transferred")
+def Union_UnionFailedTransferred.tsAs_Failed : Union_UnionFailedTransferred → Option Record_RecordFailed
+  | .Failed v => some v
+  | _ => none
+def Union_UnionFailedTransferred.tsAs_Transferred : Union_UnionFailedTransferred → Option Record_RecordTransferred
+  | .Transferred v => some v
+  | _ => none
 end TsLeanCorpus.Apps.LedgerService
 
 namespace TsLeanCorpus.Apps.LedgerService

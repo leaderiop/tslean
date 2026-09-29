@@ -30,6 +30,7 @@ import { declareLocal, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, r
 import { lowerExpr } from "./expr.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { paramMutationFacts } from "../effects.ts"
+import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -41,6 +42,18 @@ function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   const type = ctx.checker.getTypeAtLocation([node])[0]
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type as CheckerType, node, 0)
+}
+
+/** The inferred return type of a function-like node (its one call signature). */
+function returnTypeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
+  const checker = ctx.checker as unknown as { readonly getSignaturesOfType?: (t: unknown, kind: number) => readonly unknown[] }
+  const signatures = checker.getSignaturesOfType?.(type, 0) ?? []
+  if (signatures.length !== 1) return refuseExpr(ctx, "TSL-E230", node, "a function without exactly one call signature")
+  const result = ctx.checker.getReturnTypeOfSignature(signatures[0] as never)
+  if (result === undefined) return refuseExpr(ctx, "TSL-E230", node, "a function whose return type does not resolve")
+  return mapType(ctx.types, result as CheckerType, node, 0)
 }
 
 function span(ctx: LowerContext, node: Node) {
@@ -103,6 +116,12 @@ export interface ExtractOptions {
    * IR that mutates a receiver. `receiver-mutation.test.ts` pins that no
    * production source sets it. */
   readonly keepReceiverMutation?: boolean | undefined
+  /** TEST ONLY (T-P5-02). Keep the declarations TSL-E400 withholds: Effect
+   * computations the translator cannot emit yet (T-P5-03b). Nothing that emits
+   * or reports on the program may set this; it exists so the Effect adapter's
+   * TSIR encoding (EL-COMP-011 §10) is tested on the real corpus.
+   * `adapter-effect.test.ts` pins that no production source sets it. */
+  readonly keepEffectComputations?: boolean | undefined
 }
 
 export async function extractProgram(
@@ -114,7 +133,7 @@ export async function extractProgram(
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
   return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
     options?.onLoaded?.(project)
-    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true)
+    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
     options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
     return { program: withContentHash(result.program), outcomes: result.outcomes }
   })
@@ -139,6 +158,7 @@ export function buildProgram(
   repoRoot: string,
   onlyModule?: string | undefined,
   keepReceiverMutation = false,
+  keepEffectComputations = false,
 ): ExtractResult {
   const sourceFiles = project.sourceFiles.filter(
     (file) =>
@@ -219,6 +239,7 @@ export function buildProgram(
       types: typeContext(project, file, repoRoot),
       mono,
       keepReceiverMutation,
+      keepEffectComputations,
     })
     // Two-phase named types (T-P0-29): every named declaration of the module
     // is registered (ids, then bodies) BEFORE any signature maps, so a
@@ -735,6 +756,14 @@ function lowerFunctionLikeBound(
   if (view.body === undefined) {
     return refuseExpr(ctx, "TSL-E230", node, `function ${name} has no body`)
   }
+  // A function that builds a Layer is dependency-injection wiring, outside
+  // every verified function (EL-COMP-011 §5, T-P5-02).
+  if (view.type !== undefined) {
+    const declared = typeAt(ctx, view.type)
+    if (!("code" in declared) && declared.k === "lib" && declared.model === LAYER_TYPE) {
+      return refuseExpr(ctx, "TSL-E402", node, `${name} returns a Layer (EL-COMP-011 §5)`)
+    }
+  }
   const before = ctx.diagnostics.length
   const statements = lowerFunctionBody(ctx, view.body)
   if (isDiagnostic(statements)) return statements
@@ -745,7 +774,10 @@ function lowerFunctionLikeBound(
     ctx.diagnostics.push(mutation)
     return mutation
   }
-  const loweredResult = view.type === undefined ? typeAt(ctx, node) : typeAt(ctx, view.type)
+  // Without an annotation the result is the signature's RETURN type (the type
+  // at the node is the function's own type; T-P5-02 found it on the
+  // unannotated service accessors, `static readonly op = (id) => Tag.use(…)`).
+  const loweredResult = view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
   // Safety net (TSL-S1): no unmappable type may ride into the IR inside a
@@ -753,6 +785,12 @@ function lowerFunctionLikeBound(
   // literal) run first; anything left is refused here, never emitted.
   const embedded = findEmbeddedDiagnostic([params, statements, result])
   if (embedded !== undefined) return embedded
+  // An Effect computation has no Lean emission yet (T-P5-03b): withheld, as a
+  // located refusal, never emitted as something else (TSL-E400, T-P5-02).
+  if (ctx.keepEffectComputations !== true) {
+    const use = effectComputationUse([statements, params, result])
+    if (use !== undefined) return refuseExpr(ctx, "TSL-E400", node, `${name} ${use}`)
+  }
   const externals = collectExternals(ctx, node)
   const effects = effectSummary(statements, paramIds)
   return {
@@ -833,6 +871,22 @@ function lowerModuleConst(
       continue
     }
     const initializer = (declaration as unknown as { initializer?: Node }).initializer
+    // A const-form Context.Service declaration is a port of the services
+    // record (EL-COMP-011 §5): no value IR (T-P5-02).
+    if (serviceTable(ctx.checker, ctx.sourceFiles).byDeclaration.has(declaration)) {
+      outcomes.push({ decl: id, status: "typeOnly", codes: [] })
+      continue
+    }
+    // A Layer value is dependency-injection wiring (§5): recognized, never
+    // verified.
+    {
+      const declared = typeAt(ctx, nameNode)
+      if (!("code" in declared) && declared.k === "lib" && declared.model === LAYER_TYPE) {
+        const diagnostic = refuseStmt(ctx, "TSL-E402", statement, `${name} is a Layer (EL-COMP-011 §5)`)
+        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+        continue
+      }
+    }
     // Schema wiring (T-P1-16): `const X = Schema.Union([...])` / `Schema.Struct(...)`
     // consts carry the module's TYPE definitions — the type mapper owns them
     // (collectTypeDecls → the alias/union capability). They produce no value
@@ -896,6 +950,14 @@ function lowerModuleConst(
     }
     const constType = typeAt(ctx, nameNode)
     if ("code" in constType) return [{ decl: id, status: "refused", codes: [constType.code as DiagnosticCode] }]
+    if (ctx.keepEffectComputations !== true) {
+      const use = effectComputationUse([lowered, constType])
+      if (use !== undefined) {
+        const diagnostic = refuseStmt(ctx, "TSL-E400", statement, `${name} ${use}`)
+        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+        continue
+      }
+    }
     constants.push({
       id,
       name,
@@ -925,6 +987,21 @@ function lowerClass(
     heritageClauses?: readonly Node[]
     members: readonly Node[]
   }
+  // Effect adapter classes (T-P5-02): a tagged data class is the record of its
+  // data fields (EL-COMP-011 §6; the type mapper declares it), and a
+  // class-form Context.Service is a port whose static accessors are functions
+  // (§5). Both extend a LIBRARY class, which the adapter owns (E121 is for
+  // user class inheritance).
+  const data = dataClassOf(ctx.checker, statement)
+  if (data !== undefined) {
+    if (data.hasMembers) {
+      const diagnostic = refuseStmt(ctx, "TSL-E401", statement, `the ${data.kind} class ${name} declares members; v0 maps a data class whose body is empty`)
+      return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+    return [{ decl: typeId, status: "typeOnly", codes: [] }]
+  }
+  const port = serviceTable(ctx.checker, ctx.sourceFiles).byDeclaration.get(statement)
+  if (port !== undefined) return lowerServiceClass(ctx, statement, name, typeId, rel, port, functions, externals)
   if ((view.heritageClauses?.length ?? 0) > 0) {
     const diagnostic = refuseStmt(ctx, "TSL-E121", statement, `class ${name} has heritage — v0 supports only standalone record classes`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
@@ -974,6 +1051,41 @@ function lowerClass(
     methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
   }
   return [{ decl: typeId, status: "extracted", codes: [] }, ...methodOutcomes]
+}
+
+/** A class-form Context.Service (EL-COMP-011 §5): the class is a port (no
+ * value type), each `static readonly op = (…) => …` accessor is a function
+ * `Class.op`; any other member refuses the class (TSL-E403). */
+function lowerServiceClass(
+  ctx: LowerContext,
+  statement: Node,
+  name: string,
+  typeId: `t:${string}#${string}`,
+  rel: string,
+  port: ReturnType<ReturnType<typeof serviceTable>["byDeclaration"]["get"]> & object,
+  functions: TsirFunction[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  const stray = port.strayMembers[0]
+  if (stray !== undefined) {
+    const diagnostic = refuseStmt(ctx, "TSL-E403", stray, `the service class ${name} declares a member that is not a \`static readonly\` accessor function`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
+  const exported = isExported(statement)
+  const outcomes: DeclarationOutcome[] = [{ decl: typeId, status: "typeOnly", codes: [] }]
+  for (const [member, accessor] of [...port.accessors].sort(([a], [b]) => a.localeCompare(b))) {
+    const decl = `v:${rel}#${name}.${member}`
+    const lowered = lowerFunctionLike(ctx, accessor, `${name}.${member}`, rel, undefined, exported)
+    if ("code" in lowered) {
+      ctx.diagnostics.push(lowered)
+      outcomes.push({ decl, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      continue
+    }
+    functions.push(lowered.function)
+    externals.push(...lowered.externals)
+    outcomes.push({ decl, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+  }
+  return outcomes
 }
 
 // --- effects ----------------------------------------------------------------

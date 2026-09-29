@@ -1130,13 +1130,32 @@
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
+          "name": "accounts",
           "optional": false,
           "type": {
-            "k": "lit",
-            "value": "Transferred"
+            "elem": {
+              "decl": "t:apps/ledger-service.ts#Account",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
           }
         },
+        {
+          "name": "error",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/ledger-service.ts#RecordFailed",
+      "k": "record",
+      "name": "RecordFailed"
+    },
+    {
+      "exact": true,
+      "fields": [
         {
           "name": "accounts",
           "optional": false,
@@ -1157,9 +1176,25 @@
           }
         }
       ],
-      "id": "t:apps/ledger-service.ts#Record_tagAccountsError",
+      "id": "t:apps/ledger-service.ts#RecordTransferred",
       "k": "record",
-      "name": "Record_tagAccountsError"
+      "name": "RecordTransferred"
+    },
+    {
+      "id": "t:apps/ledger-service.ts#UnionFailedTransferred",
+      "k": "union",
+      "name": "UnionFailedTransferred",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/ledger-service.ts#RecordFailed",
+          "tag": "Failed"
+        },
+        {
+          "record": "t:apps/ledger-service.ts#RecordTransferred",
+          "tag": "Transferred"
+        }
+      ]
     }
   ]
 }

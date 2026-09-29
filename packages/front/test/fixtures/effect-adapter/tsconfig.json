@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "skipLibCheck": true,
+    "types": [],
+    "erasableSyntaxOnly": false
+  },
+  "files": [
+    "rows.ts",
+    "services.ts",
+    "data.ts",
+    "refusals.ts"
+  ]
+}

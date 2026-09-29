@@ -126,6 +126,143 @@
       "id": "t:apps/service-port.ts#User",
       "k": "record",
       "name": "User"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "findUser",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "decl": "t:apps/service-port.ts#User",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#DatabaseService",
+      "k": "record",
+      "name": "DatabaseService"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "record",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "k": "bool"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#AuditService",
+      "k": "record",
+      "name": "AuditService"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "Audit",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/service-port.ts#AuditService",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "Database",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/service-port.ts#DatabaseService",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#ServicesAuditDatabase",
+      "k": "record",
+      "name": "ServicesAuditDatabase"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "Database",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/service-port.ts#DatabaseService",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#ServicesDatabase",
+      "k": "record",
+      "name": "ServicesDatabase"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "Audit",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/service-port.ts#AuditService",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/service-port.ts#ServicesAudit",
+      "k": "record",
+      "name": "ServicesAudit"
     }
   ]
 }

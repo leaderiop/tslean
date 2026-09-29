@@ -18,6 +18,7 @@ import type {
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
+import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 
 /** A checker type. The unstable API's `Type` interface. */
 export type CheckerType = Parameters<Checker["isArrayType"]>[0]
@@ -219,7 +220,7 @@ const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCas
 const synthesizedName = (kind: string, parts: readonly string[]): string =>
   `${kind}${parts.map(capitalize).join("")}`
 
-function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: string): TypeId {
+export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: string): TypeId {
   const root = ctx.repoRoot.endsWith("/") ? ctx.repoRoot : `${ctx.repoRoot}/`
   const file = sourceFile.fileName.startsWith(root)
     ? sourceFile.fileName.slice(root.length)
@@ -275,7 +276,7 @@ function literalParts(parts: readonly CheckerType[]): readonly (string | number 
 const isObjectFlagged = (parts: readonly CheckerType[]): boolean =>
   parts.every((p) => hasFlag(p, TypeFlags.Object))
 
-function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] | undefined {
+export function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] | undefined {
   // Type-argument access lives on the checker, not the type handle. It is
   // reference-only: non-reference handles panic the native checker, so the
   // object flag gates the call and any residual native panic degrades to a
@@ -465,6 +466,14 @@ function mapAliasTargetNode(
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
+    if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => member.isUnionType())) {
+      // A member naming another union alias (`QadiError = EvaluationError |
+      // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
+      // nodes no longer align with the parts, so the schema-text fallback
+      // (which reads a member's node) is not offered (T-P5-02).
+      const flat = members.flatMap((member) => (member.isUnionType() ? member.getTypes() : [member]))
+      return mapUnion(ctx, flat, at, depth, nameHint)
+    }
     return targetNode.kind === SyntaxKind.UnionType
       ? mapUnion(ctx, members, at, depth, nameHint, unionNode.types)
       : mapIntersection(ctx, members, at, depth)
@@ -608,6 +617,11 @@ export function mapType(
   if (depth > maxDepth) {
     return typeDiagnostic(ctx, "TSL-E118", at, "type nesting exceeded the mapper depth bound")
   }
+
+  // Library adapter types first (T-P5-02, EL-COMP-011 §2/§10): `Effect`,
+  // `Result`, `Option`, `Layer`, service tags, keyed on declaration origin.
+  const adapted = mapEffectType(ctx, type, at, depth)
+  if (adapted !== undefined) return adapted
 
   // Named declarations resolve to refs before anything else. The declaration
   // symbol name — not type-object identity — is the stable cache key: the
@@ -929,8 +943,12 @@ function mapDiscriminatedUnion(
         break
       }
       if (fields.length === 0) {
+        // A tagged data class member contributes its declared data fields
+        // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
+        const data = dataClassOfType(ctx.checker, member)
         for (const prop of checkerProps) {
           if (prop.name === tagField) continue
+          if (data !== undefined && !data.fields.has(prop.name)) continue
           const propType = ctx.checker.getTypeOfSymbol(prop)
           if (propType === undefined) {
             usable = false
@@ -1157,6 +1175,14 @@ function mapObject(
 
   let indexInfos = indexInfosOf(ctx, type)
   let properties = ctx.checker.getPropertiesOfType(type)
+  // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
+  // declared data fields are the record (its own module registered the class
+  // by name; here it maps like the equivalent anonymous record).
+  const dataClass = dataClassOfType(ctx.checker, type)
+  if (dataClass !== undefined) {
+    properties = properties.filter((p) => dataClass.fields.has(p.name))
+    indexInfos = []
+  }
 
   // Property relations on anonymous object handles can come back empty when
   // the handle was acquired through a schema or wrapper path; the widened
@@ -1172,7 +1198,7 @@ function mapObject(
     }
   }
 
-  const lib = libTypeFor(ctx, type, at, properties, indexInfos.length)
+  const lib = dataClass === undefined ? libTypeFor(ctx, type, at, properties, indexInfos.length) : undefined
   if (lib !== undefined) return lib
 
   if (indexInfos.length > 0) {
@@ -1225,7 +1251,10 @@ function mapObject(
   // variant's record, not a second anonymous record of the same shape
   // (T-P0-29). The tag itself is the union's constructor, not a field.
   const variant = variantRecordOf(ctx, fields)
-  if (variant !== undefined) return { k: "ref", decl: variant }
+  if (variant !== undefined) {
+    if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
+    return { k: "ref", decl: variant }
+  }
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
   // `Rule`): TypeScript compares records by shape, and a recursive or
@@ -1233,11 +1262,15 @@ function mapObject(
   // must not become a second same-shape declaration. Two interfaces of one
   // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
   const named = namedRecordOf(ctx, fields)
-  if (named !== undefined) return { k: "ref", decl: named }
+  if (named !== undefined) {
+    if (dataClass !== undefined) registerDataClassRecord(ctx, named, dataClass)
+    return { k: "ref", decl: named }
+  }
   const names = properties.map((p) => p.name).sort()
   const name = synthesizedName("Record", names)
   const id = declIdFor(ctx, ctx.sourceFile, name)
   ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+  if (dataClass !== undefined) registerDataClassRecord(ctx, id, dataClass)
   return { k: "ref", decl: id }
 }
 
@@ -1432,6 +1465,13 @@ export function collectTypeDecls(
     if (entry.kind === SyntaxKind.EnumDeclaration) {
       ctx.ids.set(entry.name, entry.id)
     }
+    // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
+    // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
+    // fields, registered like an interface (T-P5-02).
+    if (entry.kind === SyntaxKind.ClassDeclaration) {
+      const data = dataClassOf(ctx.checker, entry.declaration)
+      if (data !== undefined && !data.hasMembers) ctx.ids.set(entry.name, entry.id)
+    }
   }
 
 
@@ -1486,9 +1526,13 @@ export function collectTypeDecls(
     ctx.aliases.set(entry.name, mapped)
   }
 
-  // Pass 4 — classes are refused outright (v0 subset).
+  // Pass 4 — classes are refused outright (v0 subset), except the Effect
+  // adapter's: tagged data classes (records, pass 5) and service classes
+  // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
+  const services = serviceTable(ctx.checker, ctx.sourceFiles)
   for (const entry of gathered) {
     if (entry.kind === SyntaxKind.ClassDeclaration) {
+      if (dataClassOf(ctx.checker, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
       ctx.diagnostics.push(
         typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (classes are outside v0 records)`),
       )
@@ -1502,23 +1546,31 @@ export function collectTypeDecls(
   const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
-    if (entry.kind !== SyntaxKind.InterfaceDeclaration) continue
+    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.checker, entry.declaration) : undefined
+    if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
     if (ctx.aliases.has(entry.name)) continue
     interfaces.push(entry)
     const fields: TsirField[] = []
     let failure: Diagnostic | undefined
+    const label = data === undefined ? "interface" : "class"
     for (const prop of ctx.checker.getPropertiesOfType(entry.type)) {
+      // A data class's instance type also carries the Error/Pipeable members
+      // of its base; only the declared data fields are the record (§6).
+      if (data !== undefined && !data.fields.has(prop.name)) continue
       const propType = ctx.checker.getTypeOfSymbol(prop)
       const mapped =
         propType === undefined
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${prop.name}`)
           : mapPropertyField(ctx, prop, propType, entry.declaration, 1)
       if (isDiagnostic(mapped)) {
-        failure = { ...mapped, message: `interface ${entry.name} is refused, field ${prop.name}: ${mapped.message}` }
+        failure = { ...mapped, message: `${label} ${entry.name} is refused, field ${prop.name}: ${mapped.message}` }
         break
       }
       fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+    }
+    if (failure === undefined && data !== undefined && fields.length !== data.fields.size) {
+      failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)
     }
     if (failure !== undefined) {
       refused.set(entry.id, failure)
@@ -1526,6 +1578,7 @@ export function collectTypeDecls(
       continue
     }
     ctx.decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
+    if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
 
   // Strict positivity of recursive groups (T-P0-29): a reference that closes

@@ -499,6 +499,64 @@
       "id": "t:apps/payment-port.ts#GatewayResult",
       "k": "record",
       "name": "GatewayResult"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "charge",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              },
+              {
+                "k": "num"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "decl": "t:apps/payment-port.ts#GatewayResult",
+                  "k": "ref"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#GatewayService",
+      "k": "record",
+      "name": "GatewayService"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "Gateway",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-port.ts#GatewayService",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#ServicesGateway",
+      "k": "record",
+      "name": "ServicesGateway"
     }
   ]
 }

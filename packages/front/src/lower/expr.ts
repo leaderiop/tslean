@@ -20,6 +20,7 @@ import { lateCapturedWrite, scanCaptureMutations, type BindingRef } from "../own
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
+import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { findEmbeddedDiagnostic, freshAssumption, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
@@ -128,10 +129,11 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case 216: // SyntaxKind.TaggedTemplate — present at runtime, not in the static declarations
     case SyntaxKind.YieldExpression:
     case SyntaxKind.TaggedTemplateExpression: {
-      // The runtime enum collides: YieldExpression and TaggedTemplate
-      // Expression share value 216 in the unstable declarations. The tagged
-      // form carries backticks in its text.
-      if (node.getText().includes("`")) {
+      // The static declarations collide YieldExpression and TaggedTemplate
+      // Expression; the node itself tells them apart: a tagged template has a
+      // `tag` (T-P5-02 — the earlier backtick test took `yield* f(`…`)`, a
+      // yield whose operand holds a template literal, for a tagged template).
+      if ((node as unknown as { tag?: unknown }).tag !== undefined) {
         return refuseExpr(ctx, "TSL-E206", node, "tagged template literal")
       }
       // `yield*` lowers to yieldStar and is legal only inside generator
@@ -143,8 +145,9 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
       }
       const arg = lowerExpr(ctx, yieldView.expression)
       if (isDiagnostic(arg)) return arg
-      const type = typeAt(ctx, node)
-      return { k: "yieldStar", arg, type, span: ctxSpan(ctx, node) }
+      // The Effect adapter types the bound value by the operand's success
+      // channel and checks its channels against the block's (T-P5-02).
+      return lowerYieldStar(ctx, node, arg)
     }
     case SyntaxKind.TaggedTemplateExpression:
       return refuseExpr(ctx, "TSL-E206", node, "tagged template literal")
@@ -188,6 +191,10 @@ function lowerIdentifier(ctx: LowerContext, node: Node, shorthand?: Node): Lower
   const text = (node as unknown as { text?: string }).text ?? ""
   if (text === "eval") return refuseExpr(ctx, "TSL-E209", node, "eval")
   if (text === "arguments") return refuseExpr(ctx, "TSL-E210", node, "the `arguments` object")
+  // A Context.Service tag: a port read under `yield*`, a refusal elsewhere
+  // (Effect adapter, EL-COMP-011 §5, T-P5-02).
+  const tag = lowerTagReference(ctx, node)
+  if (tag !== undefined) return tag
   // A module-level declaration is named by its symbol (through imports,
   // aliases and re-exports), never by the identifier's text.
   const declId = resolveModuleDecl(ctx, node, shorthand)
@@ -253,11 +260,16 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
     const model = LIB_CONSTS.get(qualified)
     if (model !== undefined) return libConst(ctx, node, model)
   }
+  // Effect module values and service-tag members (Effect adapter, T-P5-02).
+  const effectMember = refuseEffectMember(ctx, node)
+  if (effectMember !== undefined) return effectMember
   const view = node as unknown as { expression: Node; name: Node; questionDotToken?: unknown }
   const optionalChain = view.questionDotToken !== undefined
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
   const name = (view.name as unknown as { text: string }).text
+  const dataMember = refuseDataClassMember(ctx, node, obj, name)
+  if (dataMember !== undefined) return dataMember
   const type = typeAt(ctx, node)
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
 }
@@ -298,6 +310,12 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E209", callee, "eval")
   }
 
+  // The Effect adapter's calls (T-P5-02, EL-COMP-011 §4/§5): admitted rows,
+  // service-tag members, port operations, and the refusal of every other
+  // Effect export (Schema excepted: §6 is the type mapper's).
+  const adapted = lowerEffectCall(ctx, node)
+  if (adapted !== undefined) return adapted
+
   const origin = resolveOrigin(ctx.checker, ctx.program, callee)
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
 
@@ -307,11 +325,10 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (model !== undefined) {
     const entry = ctx.registry.get(model)
     if (entry?.status === "block-owner") {
-      const generator = view.arguments[0]
-      if (generator === undefined) {
+      if (view.arguments.length === 0) {
         return refuseExpr(ctx, "TSL-E214", node, "block owner without a generator argument")
       }
-      return lowerGeneratorFunction(ctx, generator, model)
+      return lowerGeneratorFunction(ctx, node, view.arguments, model)
     }
   }
 

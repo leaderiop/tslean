@@ -1,0 +1,1012 @@
+/** The Effect adapter, front-end half (T-P5-02; EL-COMP-011, ADR-EL-016).
+ *
+ * Effect is a library adapter: everything here is keyed on DECLARATION
+ * ORIGIN (a symbol declared in `node_modules/effect/dist/<Module>.d.ts`, plus
+ * its export name), never on import text or property-name shape (§1). The
+ * adapter owns four things:
+ *
+ * - **types** (§2, §4, §10): `Effect<A, E, R>` ↦ `lib pkg:effect/Effect#Effect
+ *   [A, E, R]`, where a `never` channel is `lib:ts/never#type` and `R` is the
+ *   services record, a synthesized record with one field per port KEY (the
+ *   runtime identity of a `Context.Service`, EL-COMP-011 §5); `Result.Result`,
+ *   `Option.Option` and `Layer.Layer` map to their `lib` types; the tagged data
+ *   classes (`Data.TaggedError`/`TaggedClass`/`Class`, `Schema.TaggedError`)
+ *   map as the interface of their declared data fields plus `_tag` (§6);
+ * - **ports** (§5): the project's `Context.Service` declarations (const and
+ *   class form), their static accessors, and the reads/operations on them;
+ * - **expressions** (§3, §4, §7): `Effect.gen` blocks, `yield*`, and the
+ *   admitted rows in their data-first form, lowered to the encoding of §10;
+ * - **refusals** (§9): every other Effect form is a located diagnostic of the
+ *   adapter block (TSL-E401…E405), never an opaque external or an
+ *   approximation.
+ *
+ * Lean emission of an Effect computation is the translator's (T-P5-03b); until
+ * it exists every declaration whose lowered IR uses the adapter's runtime
+ * surface is withheld with TSL-E400 (`effectComputationUse`), exactly as
+ * T-P0-47 withholds a receiver mutation the emitter would drop. A TEST-ONLY
+ * extraction option (`lower/module.ts`) keeps them so the encoding stays
+ * tested. */
+import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
+import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
+import type { Checker, Node, SourceFile } from "../tsapi.ts"
+import { refuse, type DiagnosticCode } from "../diagnostics.ts"
+import { unalias } from "../origin.ts"
+import { spanOf } from "../span.ts"
+import { declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
+import type { LowerContext } from "../lower/context.ts"
+import { refuseExpr, valueDeclId } from "../lower/context.ts"
+import { lowerExpr, type Lowered } from "../lower/expr.ts"
+
+// --- model ids (EL-COMP-011 §10) --------------------------------------------
+
+export const EFFECT_TYPE: LibModelId = "pkg:effect/Effect#Effect"
+export const RESULT_TYPE: LibModelId = "pkg:effect/Result#Result"
+export const OPTION_TYPE: LibModelId = "pkg:effect/Option#Option"
+export const LAYER_TYPE: LibModelId = "pkg:effect/Layer#Layer"
+export const NEVER_TYPE_MODEL: LibModelId = "lib:ts/never#type"
+export const PORT_READ: LibModelId = "pkg:effect/Context#Service"
+export const PORT_OP: LibModelId = "pkg:effect/Context#Service.op"
+export const GEN: LibModelId = "pkg:effect/Effect#gen"
+
+export const NEVER: TsirType = { k: "lib", model: NEVER_TYPE_MODEL, args: [] }
+
+/** The admitted §4/§7 rows and their DATA-FIRST arity. */
+const ROWS: Readonly<Record<string, number>> = {
+  succeed: 1,
+  fail: 1,
+  sync: 1,
+  map: 2,
+  flatMap: 2,
+  catchTag: 3,
+  catch: 2,
+  result: 1,
+  option: 1,
+  all: 1,
+}
+
+/** Effect modules whose TYPES are runtime Effect machinery: a type from one of
+ * these the adapter does not map is outside the admitted surface (TSL-E401).
+ * `Schema`, `Brand`, `Data`, `Types` stay with the type mapper's own rules. */
+const RUNTIME_MODULES = new Set([
+  "effect", "exit", "cause", "fiber", "fiberid", "stream", "scope", "context", "layer", "queue", "ref",
+  "deferred", "schedule", "runtime", "managedruntime", "result", "option", "pubsub", "sink", "channel",
+])
+
+// --- declaration origin -----------------------------------------------------
+
+type TsSymbol = NonNullable<ReturnType<Checker["getSymbolAtLocation"]>>
+
+interface EffectName {
+  /** Lower-cased module file name (`effect`, `context`, `data`, `schema`…). */
+  readonly module: string
+  readonly name: string
+}
+
+const EFFECT_DIST = /\/node_modules\/effect\/dist\/([^/]+)\.d\.ts$/i
+
+function effectNameOfSymbol(symbol: { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined): EffectName | undefined {
+  const path = symbol?.declarations?.[0]?.path
+  if (symbol === undefined || typeof path !== "string") return undefined
+  const m = EFFECT_DIST.exec(path.replaceAll("\\", "/"))
+  return m === null ? undefined : { module: m[1]!.toLowerCase(), name: symbol.name }
+}
+
+/** The Effect export a name node (an identifier, or the name of a property
+ * access) refers to, through import aliases. The NAME is the export's (the
+ * symbol before unaliasing): `Effect.catch` is declared `catch_` and exported
+ * `as catch`, `Effect.void` likewise (§1: origin plus EXPORT name). */
+function effectNameAt(checker: Checker, node: Node): EffectName | undefined {
+  const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
+  const symbol = checker.getSymbolAtLocation(target)
+  if (symbol === undefined) return undefined
+  const declared = effectNameOfSymbol(unalias(checker, symbol) as never)
+  if (declared === undefined) return undefined
+  return symbol.name.startsWith("__") ? declared : { module: declared.module, name: symbol.name }
+}
+
+interface TypeView {
+  readonly flags: number
+  getSymbol?: () => { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined
+  getAliasSymbol?: () => { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined
+  getTarget?: () => CheckerType | undefined
+  isUnionType(): boolean
+  getTypes(): readonly CheckerType[]
+}
+const view = (type: CheckerType): TypeView => type as unknown as TypeView
+
+/** The Effect declaration a checker type names: its alias symbol first
+ * (`Result`, `Option` are aliases of a union), then its own symbol. */
+function effectTypeName(type: CheckerType): (EffectName & { readonly alias: boolean }) | undefined {
+  const alias = effectNameOfSymbol(view(type).getAliasSymbol?.())
+  if (alias !== undefined) return { ...alias, alias: true }
+  const own = effectNameOfSymbol(view(type).getSymbol?.())
+  return own === undefined ? undefined : { ...own, alias: false }
+}
+
+/** A stable identity for the NAMED declaration a type names:
+ * `<decl path>#<name>`. Anonymous types (`__type`, `__object`) have none: two
+ * type literals of one file would otherwise share it. */
+function identityOfType(type: CheckerType): string | undefined {
+  const symbol = view(type).getSymbol?.()
+  const path = symbol?.declarations?.[0]?.path
+  if (symbol === undefined || typeof path !== "string" || symbol.name.startsWith("__")) return undefined
+  return `${path}#${symbol.name}`
+}
+
+const isNever = (type: CheckerType): boolean => (type.flags & TypeFlags.Never) !== 0
+
+// --- small AST helpers ------------------------------------------------------
+
+type AnyNode = Node & Record<string, unknown>
+const n = (node: Node): AnyNode => node as AnyNode
+const textOf = (node: Node | undefined): string | undefined =>
+  node === undefined ? undefined : ((node as unknown as { text?: string }).text)
+
+function stringLiteral(node: Node | undefined): string | undefined {
+  if (node === undefined) return undefined
+  if (node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return textOf(node)
+  return undefined
+}
+
+function hasModifier(node: Node, kind: number): boolean {
+  const modifiers = (node as unknown as { modifiers?: readonly Node[] }).modifiers ?? []
+  return modifiers.some((m) => m.kind === kind)
+}
+
+// --- services (EL-COMP-011 §5) ----------------------------------------------
+
+export interface ServicePort {
+  /** The runtime identity of the port (`Context.Service(key)`). */
+  readonly key: string
+  readonly form: "const" | "class"
+  /** Identity of the requirement type (`identityOfType`): the identifier type
+   * argument of the const form, the class itself for the class form. */
+  readonly identity: string
+  /** Identity of the port's operations record (the Shape). */
+  readonly shapeIdentity: string | undefined
+  readonly shapeType: CheckerType
+  /** The symbol id of the tag value (the const, or the class). */
+  readonly tagSymbol: number
+  readonly declaration: Node
+  readonly file: SourceFile
+  /** Class form: the tag's name, and its `static readonly op = (…) => …`
+   * accessors (member name → arrow function node). */
+  readonly className?: string | undefined
+  readonly accessors: ReadonlyMap<string, Node>
+  /** Class-form members that are not accessors (refused, TSL-E403). */
+  readonly strayMembers: readonly Node[]
+}
+
+export interface ServiceTable {
+  readonly ports: readonly ServicePort[]
+  readonly byIdentity: ReadonlyMap<string, readonly ServicePort[]>
+  readonly byTagSymbol: ReadonlyMap<number, ServicePort>
+  readonly byShapeIdentity: ReadonlyMap<string, readonly ServicePort[]>
+  readonly byDeclaration: ReadonlyMap<Node, ServicePort>
+}
+
+const tables = new WeakMap<Checker, ServiceTable>()
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key)
+  if (list === undefined) map.set(key, [value])
+  else list.push(value)
+}
+
+/** The project's `Context.Service` ports, collected once per checker session. */
+export function serviceTable(checker: Checker, sourceFiles: readonly SourceFile[]): ServiceTable {
+  const cached = tables.get(checker)
+  if (cached !== undefined) return cached
+  const ports: ServicePort[] = []
+  for (const file of sourceFiles) {
+    if (file.isDeclarationFile) continue
+    for (const statement of file.statements ?? []) {
+      if (statement.kind === SyntaxKind.VariableStatement) {
+        const list = n(statement)["declarationList"] as { declarations?: readonly Node[] } | undefined
+        for (const declaration of list?.declarations ?? []) {
+          const port = constFormPort(checker, file, declaration)
+          if (port !== undefined) ports.push(port)
+        }
+      } else if (statement.kind === SyntaxKind.ClassDeclaration) {
+        const port = classFormPort(checker, file, statement)
+        if (port !== undefined) ports.push(port)
+      }
+    }
+  }
+  const byIdentity = new Map<string, ServicePort[]>()
+  const byShapeIdentity = new Map<string, ServicePort[]>()
+  const byTagSymbol = new Map<number, ServicePort>()
+  const byDeclaration = new Map<Node, ServicePort>()
+  for (const port of ports) {
+    push(byIdentity, port.identity, port)
+    if (port.shapeIdentity !== undefined) push(byShapeIdentity, port.shapeIdentity, port)
+    byTagSymbol.set(port.tagSymbol, port)
+    byDeclaration.set(port.declaration, port)
+  }
+  const table: ServiceTable = { ports, byIdentity, byTagSymbol, byShapeIdentity, byDeclaration }
+  tables.set(checker, table)
+  return table
+}
+
+/** `const Tag = Context.Service<Identifier, Shape = Identifier>("key")`. */
+function constFormPort(checker: Checker, file: SourceFile, declaration: Node): ServicePort | undefined {
+  const init = n(declaration)["initializer"] as Node | undefined
+  if (init === undefined || init.kind !== SyntaxKind.CallExpression) return undefined
+  const call = n(init)
+  const callee = call["expression"] as Node
+  const name = effectNameAt(checker, callee)
+  if (name?.module !== "context" || name.name !== "Service") return undefined
+  const args = (call["arguments"] as readonly Node[] | undefined) ?? []
+  const key = stringLiteral(args[0])
+  const typeArgs = (call["typeArguments"] as readonly Node[] | undefined) ?? []
+  const nameNode = n(declaration)["name"] as Node
+  const tag = checker.getSymbolAtLocation(nameNode)
+  if (key === undefined || typeArgs.length === 0 || tag === undefined) return undefined
+  const identifierType = checker.getTypeAtLocation([typeArgs[0]!])[0]
+  const shapeType = checker.getTypeAtLocation([typeArgs[1] ?? typeArgs[0]!])[0]
+  if (identifierType === undefined || shapeType === undefined) return undefined
+  const identity = identityOfType(identifierType)
+  if (identity === undefined) return undefined
+  return {
+    key,
+    form: "const",
+    identity,
+    shapeIdentity: identityOfType(shapeType),
+    shapeType,
+    tagSymbol: tag.id,
+    declaration,
+    file,
+    accessors: new Map(),
+    strayMembers: [],
+  }
+}
+
+/** `class Tag extends Context.Service<Tag, Shape>()("key") { static readonly
+ * op = (…) => Tag.use(…) }`. */
+function classFormPort(checker: Checker, file: SourceFile, declaration: Node): ServicePort | undefined {
+  const heritage = heritageExpression(declaration)
+  if (heritage === undefined || heritage.expression.kind !== SyntaxKind.CallExpression) return undefined
+  const outer = n(heritage.expression)
+  const inner = outer["expression"] as Node
+  if (inner.kind !== SyntaxKind.CallExpression) return undefined
+  const innerCall = n(inner)
+  const name = effectNameAt(checker, innerCall["expression"] as Node)
+  if (name?.module !== "context" || name.name !== "Service") return undefined
+  const typeArgs = (innerCall["typeArguments"] as readonly Node[] | undefined) ?? []
+  const key = stringLiteral(((outer["arguments"] as readonly Node[] | undefined) ?? [])[0])
+  const nameNode = n(declaration)["name"] as Node | undefined
+  if (key === undefined || typeArgs.length < 2 || nameNode === undefined) return undefined
+  const tag = checker.getSymbolAtLocation(nameNode)
+  const selfType = checker.getTypeAtLocation([nameNode])[0]
+  const shapeType = checker.getTypeAtLocation([typeArgs[1]!])[0]
+  if (tag === undefined || selfType === undefined || shapeType === undefined) return undefined
+  const identity = identityOfType(selfType)
+  if (identity === undefined) return undefined
+  const accessors = new Map<string, Node>()
+  const strayMembers: Node[] = []
+  for (const member of (n(declaration)["members"] as readonly Node[] | undefined) ?? []) {
+    const init = n(member)["initializer"] as Node | undefined
+    const memberName = textOf(n(member)["name"] as Node | undefined)
+    const isAccessor =
+      member.kind === SyntaxKind.PropertyDeclaration &&
+      hasModifier(member, SyntaxKind.StaticKeyword) &&
+      hasModifier(member, SyntaxKind.ReadonlyKeyword) &&
+      memberName !== undefined &&
+      init !== undefined &&
+      (init.kind === SyntaxKind.ArrowFunction || init.kind === SyntaxKind.FunctionExpression)
+    if (isAccessor) accessors.set(memberName!, init!)
+    else strayMembers.push(member)
+  }
+  return {
+    key,
+    form: "class",
+    identity,
+    shapeIdentity: identityOfType(shapeType),
+    shapeType,
+    tagSymbol: tag.id,
+    declaration,
+    file,
+    className: textOf(nameNode),
+    accessors,
+    strayMembers,
+  }
+}
+
+function heritageExpression(declaration: Node): { readonly expression: Node; readonly typeArguments: readonly Node[] } | undefined {
+  const clauses = (n(declaration)["heritageClauses"] as readonly Node[] | undefined) ?? []
+  if (clauses.length !== 1) return undefined
+  const clause = n(clauses[0]!)
+  if (clause["token"] !== SyntaxKind.ExtendsKeyword) return undefined
+  const types = (clause["types"] as readonly Node[] | undefined) ?? []
+  if (types.length !== 1) return undefined
+  const expression = n(types[0]!)["expression"] as Node | undefined
+  if (expression === undefined) return undefined
+  return { expression, typeArguments: (n(types[0]!)["typeArguments"] as readonly Node[] | undefined) ?? [] }
+}
+
+/** The port a tag reference names (an identifier bound to a const-form tag or
+ * naming a class-form tag), or undefined. */
+export function portOfTagReference(checker: Checker, table: ServiceTable, node: Node): ServicePort | undefined {
+  if (table.ports.length === 0 || node.kind !== SyntaxKind.Identifier) return undefined
+  const symbol = checker.getSymbolAtLocation(node)
+  if (symbol === undefined) return undefined
+  return table.byTagSymbol.get(unalias(checker, symbol).id)
+}
+
+// --- tagged data classes (EL-COMP-011 §6) -----------------------------------
+
+export interface DataClass {
+  readonly kind: "Data.TaggedError" | "Data.TaggedClass" | "Data.Class" | "Schema.TaggedError"
+  /** The `_tag` value (tagged forms). */
+  readonly tag: string | undefined
+  /** The declared data fields, `_tag` included for tagged forms. */
+  readonly fields: ReadonlySet<string>
+  /** Whether the class body declares members (refused: TSL-E401). */
+  readonly hasMembers: boolean
+}
+
+const dataClasses = new WeakMap<Node, DataClass | null>()
+
+/** A class declaration extending one of the tagged data constructors. */
+export function dataClassOf(checker: Checker, declaration: Node): DataClass | undefined {
+  if (declaration.kind !== SyntaxKind.ClassDeclaration) return undefined
+  const cached = dataClasses.get(declaration)
+  if (cached !== undefined) return cached ?? undefined
+  const found = computeDataClass(checker, declaration)
+  dataClasses.set(declaration, found ?? null)
+  return found
+}
+
+function computeDataClass(checker: Checker, declaration: Node): DataClass | undefined {
+  const heritage = heritageExpression(declaration)
+  if (heritage === undefined) return undefined
+  const hasMembers = ((n(declaration)["members"] as readonly Node[] | undefined) ?? []).length > 0
+  const propsOf = (typeNode: Node | undefined): string[] | undefined => {
+    if (typeNode === undefined) return undefined
+    const type = checker.getTypeAtLocation([typeNode])[0]
+    return type === undefined ? undefined : checker.getPropertiesOfType(type).map((p) => p.name)
+  }
+  const expression = heritage.expression
+  if (expression.kind === SyntaxKind.CallExpression) {
+    const call = n(expression)
+    const callee = call["expression"] as Node
+    const args = (call["arguments"] as readonly Node[] | undefined) ?? []
+    if (callee.kind === SyntaxKind.CallExpression) {
+      // Schema.TaggedError<Self>()("Tag", { fields })
+      const name = effectNameAt(checker, n(callee)["expression"] as Node)
+      if (name?.module !== "schema" || name.name !== "TaggedError") return undefined
+      const tag = stringLiteral(args[0])
+      const object = args[1]
+      if (tag === undefined || object === undefined || object.kind !== SyntaxKind.ObjectLiteralExpression) return undefined
+      const names: string[] = ["_tag"]
+      for (const property of (n(object)["properties"] as readonly Node[] | undefined) ?? []) {
+        if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return undefined
+        const key = textOf(n(property)["name"] as Node | undefined)
+        if (key === undefined) return undefined
+        names.push(key)
+      }
+      return { kind: "Schema.TaggedError", tag, fields: new Set(names), hasMembers }
+    }
+    const name = effectNameAt(checker, callee)
+    if (name?.module !== "data" || (name.name !== "TaggedError" && name.name !== "TaggedClass")) return undefined
+    const tag = stringLiteral(args[0])
+    const props = propsOf(heritage.typeArguments[0])
+    if (tag === undefined || props === undefined || heritage.typeArguments.length !== 1) return undefined
+    return { kind: name.name === "TaggedError" ? "Data.TaggedError" : "Data.TaggedClass", tag, fields: new Set(["_tag", ...props]), hasMembers }
+  }
+  const name = effectNameAt(checker, expression)
+  if (name?.module !== "data" || name.name !== "Class" || heritage.typeArguments.length !== 1) return undefined
+  const props = propsOf(heritage.typeArguments[0])
+  return props === undefined ? undefined : { kind: "Data.Class", tag: undefined, fields: new Set(props), hasMembers }
+}
+
+/** The record declarations the type mapper produced for data classes, per
+ * checker session and program-wide (a data class is also mapped in the
+ * modules that import it), so a lowered member read can be checked by the
+ * record its receiver has. */
+const dataClassRecords = new WeakMap<Checker, Map<string, DataClass>>()
+
+export function registerDataClassRecord(ctx: TypeMapContext, id: TypeId, data: DataClass): void {
+  let map = dataClassRecords.get(ctx.checker)
+  if (map === undefined) {
+    map = new Map()
+    dataClassRecords.set(ctx.checker, map)
+  }
+  map.set(id, data)
+}
+
+/** The data class a checker type is an instance of (by its declaration). */
+export function dataClassOfType(checker: Checker, type: CheckerType): DataClass | undefined {
+  const symbol = view(type).getSymbol?.() as unknown as { flags?: number; valueDeclaration?: { resolve?: () => Node | undefined }; declarations?: readonly { resolve?: () => Node | undefined }[] } | undefined
+  if (symbol === undefined || ((symbol.flags ?? 0) & SymbolFlags.Class) === 0) return undefined
+  const declaration = (symbol.valueDeclaration ?? symbol.declarations?.[0])?.resolve?.()
+  return declaration === undefined ? undefined : dataClassOf(checker, declaration)
+}
+
+// --- type mapping (EL-COMP-011 §2, §4, §10) ---------------------------------
+
+function typeRefusal(ctx: TypeMapContext, code: DiagnosticCode, at: Node, detail: string): Diagnostic {
+  return refuse(code, at, ctx.sourceFile, detail, ctx.repoRoot)
+}
+
+const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic => (value as Diagnostic).code !== undefined
+
+/** One Effect channel: `never` is the uninhabited `lib:ts/never#type`. */
+function mapChannel(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
+  return isNever(type) ? NEVER : mapType(ctx, type, at, depth + 1)
+}
+
+const sanitize = (key: string): string => key.replace(/[^A-Za-z0-9]+/g, "_")
+const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
+
+/** The services record for a set of ports: one field per port KEY (the
+ * runtime identity; two tags with one key share the slot), sorted, each typed
+ * by the port's operations record. */
+export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[], at: Node, depth: number): TsirType | Diagnostic {
+  const byKey = new Map<string, ServicePort>()
+  for (const port of ports) {
+    const seen = byKey.get(port.key)
+    if (seen !== undefined && seen.shapeIdentity !== port.shapeIdentity) {
+      return typeRefusal(ctx, "TSL-E403", at, `two services share the key "${port.key}" with different operation records`)
+    }
+    byKey.set(port.key, port)
+  }
+  const keys = [...byKey.keys()].sort()
+  const fields: TsirField[] = []
+  for (const key of keys) {
+    const shape = mapType(ctx, byKey.get(key)!.shapeType, at, depth + 1)
+    if (isDiagnostic(shape)) return shape
+    fields.push({ name: key, type: shape, optional: false })
+  }
+  const name = `Services${keys.map((k) => capitalize(sanitize(k))).join("")}`
+  const id: TypeId = declIdFor(ctx, ctx.sourceFile, name)
+  if (!ctx.decls.has(id)) ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+  return { k: "ref", decl: id }
+}
+
+/** The requirement channel `R`: `never` is `lib:ts/never#type` (Lean `Unit`);
+ * otherwise every member of the union must be a recognized port. */
+function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
+  if (isNever(type)) return NEVER
+  const table = serviceTable(ctx.checker, ctx.sourceFiles)
+  const parts = view(type).isUnionType() ? view(type).getTypes() : [type]
+  const ports: ServicePort[] = []
+  for (const part of parts) {
+    const identity = identityOfType(part)
+    const found = identity === undefined ? undefined : table.byIdentity.get(identity)
+    if (found === undefined || found.length === 0) {
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${ctx.checker.typeToString(part)} is not a Context.Service port of the project`)
+    }
+    const keys = new Set(found.map((p) => p.key))
+    if (keys.size > 1) {
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${ctx.checker.typeToString(part)} names several ports (${[...keys].sort().join(", ")}): the key, not the type, is the runtime identity`)
+    }
+    ports.push(found[0]!)
+  }
+  return servicesRecord(ctx, ports, at, depth)
+}
+
+interface TypeFacts {
+  readonly name: (EffectName & { readonly alias: boolean }) | undefined
+  readonly identity: string | undefined
+}
+
+/** Per checker session, the adapter-relevant facts of a type handle by id: the
+ * type mapper consults the adapter on every type, so the symbol round trips
+ * happen once per type. */
+const typeFacts = new WeakMap<Checker, Map<number, TypeFacts>>()
+
+function factsOf(checker: Checker, type: CheckerType): TypeFacts {
+  const id = (type as unknown as { readonly id?: number }).id
+  let cache = typeFacts.get(checker)
+  if (cache === undefined) {
+    cache = new Map()
+    typeFacts.set(checker, cache)
+  }
+  if (id !== undefined) {
+    const hit = cache.get(id)
+    if (hit !== undefined) return hit
+  }
+  const facts: TypeFacts = { name: effectTypeName(type), identity: identityOfType(type) }
+  if (id !== undefined) cache.set(id, facts)
+  return facts
+}
+
+/** The adapter's type mapping, consulted first by `mapType`: undefined when
+ * the type is not the adapter's (the ordinary mapping applies). */
+export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const { name, identity } = factsOf(ctx.checker, type)
+  if (name === undefined) {
+    // A class-form service tag used as a value TYPE (its instance type).
+    if (identity !== undefined) {
+      const table = serviceTable(ctx.checker, ctx.sourceFiles)
+      if (table.ports.length > 0 && (table.byIdentity.get(identity) ?? []).some((p) => p.form === "class")) {
+        return typeRefusal(ctx, "TSL-E403", at, `the service class ${ctx.checker.typeToString(type)} is a port, not a value type`)
+      }
+    }
+    return undefined
+  }
+  if (name.module === "effect" && name.name === "Effect" && !name.alias) {
+    const args = typeArgumentsOf(ctx, type)
+    if (args === undefined || args.length !== 3) return typeRefusal(ctx, "TSL-E401", at, "an Effect type without its three channels")
+    const a = mapChannel(ctx, args[0]!, at, depth)
+    if (isDiagnostic(a)) return a
+    const e = mapChannel(ctx, args[1]!, at, depth)
+    if (isDiagnostic(e)) return e
+    const r = mapRequirements(ctx, args[2]!, at, depth)
+    if (isDiagnostic(r)) return r
+    return { k: "lib", model: EFFECT_TYPE, args: [a, e, r] }
+  }
+  if (name.module === "result" && name.name === "Result" && name.alias) {
+    const success = view(type).isUnionType() ? view(type).getTypes().find((t) => effectTypeName(t)?.name === "Success") : undefined
+    const args = success === undefined ? undefined : typeArgumentsOf(ctx, success)
+    if (args === undefined || args.length !== 2) return typeRefusal(ctx, "TSL-E401", at, "a Result type whose channels do not resolve")
+    const a = mapChannel(ctx, args[0]!, at, depth)
+    if (isDiagnostic(a)) return a
+    const e = mapChannel(ctx, args[1]!, at, depth)
+    if (isDiagnostic(e)) return e
+    return { k: "lib", model: RESULT_TYPE, args: [a, e] }
+  }
+  if (name.module === "option" && name.name === "Option" && name.alias) {
+    const some = view(type).isUnionType() ? view(type).getTypes().find((t) => effectTypeName(t)?.name === "Some") : undefined
+    const args = some === undefined ? undefined : typeArgumentsOf(ctx, some)
+    if (args === undefined || args.length !== 1) return typeRefusal(ctx, "TSL-E401", at, "an Option type whose value type does not resolve")
+    const a = mapChannel(ctx, args[0]!, at, depth)
+    if (isDiagnostic(a)) return a
+    return { k: "lib", model: OPTION_TYPE, args: [a] }
+  }
+  if (name.module === "layer" && name.name === "Layer") return { k: "lib", model: LAYER_TYPE, args: [] }
+  if (name.module === "context") {
+    return typeRefusal(ctx, "TSL-E403", at, `the Context type ${name.name} is a port or a context, not a value type`)
+  }
+  if (RUNTIME_MODULES.has(name.module)) {
+    return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${ctx.checker.typeToString(type)})`)
+  }
+  return undefined
+}
+
+// --- the gate (TSL-E400) ----------------------------------------------------
+
+/** The first use of the adapter's runtime surface in a lowered value (a
+ * declaration's params, body and result), described for the TSL-E400 message;
+ * undefined when there is none. Type declarations are never withheld. */
+export function effectComputationUse(value: unknown): string | undefined {
+  // Callers pass `[body, params, result]`-ordered values: the message names a
+  // construct of the body first.
+  if (value === null || typeof value !== "object") return undefined
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = effectComputationUse(item)
+      if (hit !== undefined) return hit
+    }
+    return undefined
+  }
+  const node = value as Record<string, unknown>
+  const at = (): string => {
+    const span = node["span"] as SourceSpan | undefined
+    return span === undefined ? "" : ` (line ${span.line})`
+  }
+  if (node["k"] === "genBlock") return "runs an Effect.gen block"
+  if (node["k"] === "yieldStar") return `binds an effect with yield*${at()}`
+  if (node["k"] === "libCall" && typeof node["model"] === "string" && node["model"].startsWith("pkg:effect/")) {
+    return `builds an effect with ${rowLabel(node["model"])}${at()}`
+  }
+  if (node["k"] === "lib" && typeof node["model"] === "string" && (node["model"].startsWith("pkg:effect/") || node["model"] === NEVER_TYPE_MODEL)) {
+    return `has a value of the Effect type ${node["model"]}`
+  }
+  for (const key of Object.keys(node)) {
+    const hit = effectComputationUse(node[key])
+    if (hit !== undefined) return hit
+  }
+  return undefined
+}
+
+function rowLabel(model: string): string {
+  if (model === PORT_READ) return "a service port read"
+  if (model === PORT_OP) return "a service port operation"
+  return model.replace(/^pkg:effect\/(\w+)#/, "$1.")
+}
+
+// --- channel embedding (EL-COMP-011 §4 "Composition widens the channels") ---
+
+const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
+const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
+const isNeverType = (type: TsirType): boolean => type.k === "lib" && type.model === NEVER_TYPE_MODEL
+
+/** Whether an error type `sub` embeds into `sup` by a union injection: `never`,
+ * the same type, a string literal or enum inside a wider enum or `string`, a
+ * number literal inside `number`, a variant (or a named record equal to one)
+ * of a `_tag` union, or a sub-union of it. */
+export function embedsError(ctx: TypeMapContext, sub: TsirType, sup: TsirType): boolean {
+  if (isNeverType(sub) || sameType(sub, sup)) return true
+  const members = (type: TsirType): readonly string[] | undefined => {
+    if (type.k === "lit" && typeof type.value === "string") return [type.value]
+    if (type.k !== "ref") return undefined
+    const decl = ctx.decls.get(type.decl)
+    return decl?.k === "enum" ? decl.members : undefined
+  }
+  const subMembers = members(sub)
+  if (subMembers !== undefined) {
+    if (sup.k === "str") return true
+    const supMembers = members(sup)
+    return supMembers !== undefined && subMembers.every((m) => supMembers.includes(m))
+  }
+  if (sub.k === "lit" && typeof sub.value === "number") return sup.k === "num"
+  if (sup.k !== "ref" || sub.k !== "ref") return false
+  const union = ctx.decls.get(sup.decl)
+  if (union?.k !== "union") return false
+  const variantOf = (record: TypeId): boolean => {
+    if (union.variants.some((v) => v.record === record)) return true
+    const decl = ctx.decls.get(record)
+    if (decl?.k !== "record") return false
+    const tag = decl.fields.find((f) => f.name === union.tagField)
+    const tagType = tag?.type
+    if (tagType === undefined || tagType.k !== "lit" || typeof tagType.value !== "string") return false
+    const tagValue = tagType.value
+    const variant = union.variants.find((v) => v.tag === tagValue)
+    const own = variant === undefined ? undefined : ctx.decls.get(variant.record)
+    if (own?.k !== "record") return false
+    const rest = decl.fields.filter((f) => f.name !== union.tagField)
+    return rest.length === own.fields.length && own.fields.every((f) => rest.some((g) => g.name === f.name && g.optional === f.optional && sameType(g.type, f.type)))
+  }
+  const subDecl = ctx.decls.get(sub.decl)
+  if (subDecl?.k === "union") return subDecl.tagField === union.tagField && subDecl.variants.every((v) => union.variants.some((w) => w.tag === v.tag))
+  return variantOf(sub.decl)
+}
+
+/** Whether a requirement channel `sub` embeds into `sup` by record projection. */
+export function embedsRequirements(ctx: TypeMapContext, sub: TsirType, sup: TsirType): boolean {
+  if (isNeverType(sub) || sameType(sub, sup)) return true
+  if (sub.k !== "ref" || sup.k !== "ref") return false
+  const a = ctx.decls.get(sub.decl)
+  const b = ctx.decls.get(sup.decl)
+  if (a?.k !== "record" || b?.k !== "record") return false
+  return a.fields.every((f) => b.fields.some((g) => g.name === f.name && sameType(g.type, f.type)))
+}
+
+/** The `[A, E, R]` channels of an Effect-typed TSIR type. */
+export function effectChannels(type: TsirType): readonly [TsirType, TsirType, TsirType] | undefined {
+  if (type.k !== "lib" || type.model !== EFFECT_TYPE || type.args.length !== 3) return undefined
+  return [type.args[0]!, type.args[1]!, type.args[2]!]
+}
+
+export function spanIn(node: Node, sf: SourceFile, repoRoot: string): SourceSpan {
+  return spanOf(node, sf, repoRoot)
+}
+
+// --- expressions (EL-COMP-011 §3, §4, §5, §7, §10) --------------------------
+
+
+const isLowerRefusal = (value: Lowered | Diagnostic | TsirType): value is Diagnostic => (value as Diagnostic).code !== undefined
+
+function typeAtNode(ctx: LowerContext, node: Node): TsirType | Diagnostic {
+  const type = ctx.checker.getTypeAtLocation([node])[0]
+  if (type === undefined) throw new Error(`ts-lean internal error: no checker type at SyntaxKind ${node.kind}`)
+  return mapType(ctx.types, type, node, 0)
+}
+
+function spanAt(ctx: LowerContext, node: Node): SourceSpan {
+  return spanOf(node, ctx.sf, ctx.repoRoot)
+}
+
+/** The enclosing `Effect.gen` blocks' effect types, innermost last: a `yield*`
+ * operand's channels must embed into the block's (composition widening). */
+const genStacks = new WeakMap<LowerContext, TsirType[]>()
+
+export function enterGenBlock(ctx: LowerContext, effect: TsirType): void {
+  const stack = genStacks.get(ctx) ?? []
+  stack.push(effect)
+  genStacks.set(ctx, stack)
+}
+
+export function leaveGenBlock(ctx: LowerContext): void {
+  genStacks.get(ctx)?.pop()
+}
+
+/** A port read: the tag evaluated as an effect (`yield* Tag`), typed
+ * `Effect<Shape, never, Services{key}>`. */
+function portRead(ctx: LowerContext, port: ServicePort, at: Node): Lowered {
+  const shape = mapType(ctx.types, port.shapeType, at, 0)
+  if (isLowerRefusal(shape)) return shape
+  const services = servicesRecord(ctx.types, [port], at, 0)
+  if (isLowerRefusal(services)) return services
+  const span = spanAt(ctx, at)
+  return {
+    k: "libCall",
+    model: PORT_READ,
+    receiver: null,
+    args: [{ k: "lit", value: port.key, type: { k: "lit", value: port.key }, span }],
+    type: { k: "lib", model: EFFECT_TYPE, args: [shape, NEVER, services] },
+    span,
+  }
+}
+
+/** A reference to a service tag: legal only as the operand of `yield*` (a port
+ * read). Undefined when the identifier is not a tag. */
+export function lowerTagReference(ctx: LowerContext, node: Node): Lowered | undefined {
+  const table = serviceTable(ctx.checker, ctx.sourceFiles)
+  const port = portOfTagReference(ctx.checker, table, node)
+  if (port === undefined) return undefined
+  const parent = node.parent as Node | undefined
+  if (parent !== undefined && parent.kind === SyntaxKind.YieldExpression && n(parent)["asteriskToken"] !== undefined) {
+    return portRead(ctx, port, node)
+  }
+  return refuseExpr(ctx, "TSL-E403", node, `the service tag ${textOf(node) ?? port.key} is used as a value outside \`yield*\`, a static accessor or Tag.use/useSync`)
+}
+
+/** Calls the adapter owns: members of a service tag (`Tag.use(f)`,
+ * `Tag.useSync(f)`, a class-form static accessor), the operations of a port
+ * value (`db.findUser(id)`), and every call whose callee is an Effect export
+ * other than `Effect.gen` (the block owner, `lower/gen.ts`) and `Schema.*`
+ * (§6, the type mapper's). Undefined when the call is none of these. */
+export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefined {
+  if (node.kind !== SyntaxKind.CallExpression) return undefined
+  const call = n(node)
+  const callee = call["expression"] as Node
+  const args = (call["arguments"] as readonly Node[] | undefined) ?? []
+  const table = serviceTable(ctx.checker, ctx.sourceFiles)
+  if (callee.kind === SyntaxKind.PropertyAccessExpression && table.ports.length > 0) {
+    const receiver = n(callee)["expression"] as Node
+    const member = textOf(n(callee)["name"] as Node) ?? ""
+    const port = portOfTagReference(ctx.checker, table, receiver)
+    if (port !== undefined) return lowerTagMember(ctx, node, callee, port, member, args)
+    const operation = lowerPortOperation(ctx, node, callee, receiver, args, table)
+    if (operation !== undefined) return operation
+  }
+  const name = effectNameAt(ctx.checker, callee)
+  if (name === undefined || name.module === "schema") return undefined
+  // `pipe` and the other members every Effect value inherits: on a Schema
+  // value they are §6's (the type mapper's and its refusals), not the
+  // runtime surface's.
+  if ((name.module === "pipeable" || name.module === "inspectable") && callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const receiverType = ctx.checker.getTypeAtLocation([n(callee)["expression"] as Node])[0]
+    if (receiverType !== undefined && factsOf(ctx.checker, receiverType).name?.module === "schema") return undefined
+  }
+  if (name.module === "effect" && name.name === "gen") return undefined
+  if (name.module === "effect" && ROWS[name.name] !== undefined) return lowerRow(ctx, node, name.name, args)
+  if (name.module === "layer") {
+    return refuseExpr(ctx, "TSL-E402", node, `Layer.${name.name}(…) binds a concrete value to a port (EL-COMP-011 §5)`)
+  }
+  if (name.module === "context") {
+    return refuseExpr(ctx, "TSL-E403", node, `Context.${name.name}(…) outside a module-level service declaration`)
+  }
+  return refuseExpr(ctx, "TSL-E401", callee, `${effectLabel(name)} is not a row of EL-COMP-011 §4`)
+}
+
+function effectLabel(name: EffectName): string {
+  return name.module === "effect" ? `Effect.${name.name}` : `${capitalize(name.module)}.${name.name}`
+}
+
+function lowerArgs(ctx: LowerContext, args: readonly Node[]): TsirExpr[] | Diagnostic {
+  const out: TsirExpr[] = []
+  for (const arg of args) {
+    const lowered = lowerExpr(ctx, arg)
+    if (isLowerRefusal(lowered)) return lowered
+    out.push(lowered)
+  }
+  return out
+}
+
+function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: ServicePort, member: string, args: readonly Node[]): Lowered {
+  if (member === "use" || member === "useSync") {
+    // Context.js: `use(f) = withFiber(fiber => f(get(fiber.context, this)))` —
+    // the port read followed by `f` (a flatMap); `useSync` wraps `f`'s value
+    // (a map). A JavaScript exception inside `f` is a defect either way.
+    if (args.length !== 1) return refuseExpr(ctx, "TSL-E403", node, `Tag.${member} takes exactly one function`)
+    const read = portRead(ctx, port, n(callee)["expression"] as Node)
+    if (isLowerRefusal(read)) return read
+    const f = lowerExpr(ctx, args[0]!)
+    if (isLowerRefusal(f)) return f
+    const type = typeAtNode(ctx, node)
+    if (isLowerRefusal(type)) return type
+    const model: LibModelId = member === "use" ? "pkg:effect/Effect#flatMap" : "pkg:effect/Effect#map"
+    return { k: "libCall", model, receiver: null, args: [read, f], type, span: spanAt(ctx, node) }
+  }
+  if (port.form === "class" && port.accessors.has(member) && port.className !== undefined) {
+    const lowered = lowerArgs(ctx, args)
+    if (!Array.isArray(lowered)) return lowered as Diagnostic
+    const type = typeAtNode(ctx, node)
+    if (isLowerRefusal(type)) return type
+    return { k: "call", callee: valueDeclId(ctx.repoRoot, port.file.fileName, `${port.className}.${member}`), args: lowered, type, span: spanAt(ctx, node) }
+  }
+  return refuseExpr(ctx, "TSL-E403", callee, `${textOf(n(callee)["expression"] as Node) ?? port.key}.${member} is neither Tag.use/useSync nor a static accessor of the service class`)
+}
+
+/** `port.op(args)` on a value whose type is a port's operations record. */
+function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receiver: Node, args: readonly Node[], table: ServiceTable): Lowered | undefined {
+  const receiverType = ctx.checker.getTypeAtLocation([receiver])[0]
+  const identity = receiverType === undefined ? undefined : identityOfType(receiverType)
+  if (identity === undefined || (table.byShapeIdentity.get(identity) ?? []).length === 0) return undefined
+  if (n(callee)["questionDotToken"] !== undefined || n(node)["questionDotToken"] !== undefined) {
+    return refuseExpr(ctx, "TSL-E403", callee, "an optional-chained port operation")
+  }
+  const member = textOf(n(callee)["name"] as Node) ?? ""
+  const obj = lowerExpr(ctx, receiver)
+  if (isLowerRefusal(obj)) return obj
+  const fnType = typeAtNode(ctx, callee)
+  if (isLowerRefusal(fnType)) return fnType
+  if (fnType.k !== "fn") return refuseExpr(ctx, "TSL-E403", callee, `${member} is not an operation (a function-typed member) of the port`)
+  const lowered = lowerArgs(ctx, args)
+  if (!Array.isArray(lowered)) return lowered as Diagnostic
+  const type = typeAtNode(ctx, node)
+  if (isLowerRefusal(type)) return type
+  const field: TsirExpr = { k: "field", obj, name: member, optionalChain: false, type: fnType, span: spanAt(ctx, callee) }
+  return { k: "libCall", model: PORT_OP, receiver: field, args: lowered, type, span: spanAt(ctx, node) }
+}
+
+const DATA_FIRST: Readonly<Record<string, string>> = {
+  succeed: "Effect.succeed(a)",
+  fail: "Effect.fail(e)",
+  sync: "Effect.sync(() => a)",
+  map: "Effect.map(ea, f)",
+  flatMap: "Effect.flatMap(ea, f)",
+  catchTag: "Effect.catchTag(ea, \"Tag\", handler)",
+  catch: "Effect.catch(ea, handler)",
+  result: "Effect.result(ea)",
+  option: "Effect.option(ea)",
+  all: "Effect.all([ea, eb, …])",
+}
+
+function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly Node[]): Lowered {
+  const arity = ROWS[name]!
+  if (args.length < arity) {
+    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} in its data-last (curried) form: v0 admits the data-first call ${DATA_FIRST[name]}`)
+  }
+  if (args.length > arity) {
+    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} with ${args.length} arguments: v0 admits ${DATA_FIRST[name]} only (no options, no array of tags, no fallback handler)`)
+  }
+  if (name === "catchTag" && stringLiteral(args[1]) === undefined) {
+    return refuseExpr(ctx, "TSL-E401", args[1]!, "Effect.catchTag with a tag that is not one string literal (an array of tags, or a computed tag)")
+  }
+  if (name === "all") {
+    const list = args[0]!
+    const elements = list.kind === SyntaxKind.ArrayLiteralExpression ? ((n(list)["elements"] as readonly Node[] | undefined) ?? []) : undefined
+    if (elements === undefined || elements.some((e) => e.kind === SyntaxKind.SpreadElement)) {
+      return refuseExpr(ctx, "TSL-E401", list, "Effect.all over something other than a tuple literal of effects (a record, an iterable, a spread)")
+    }
+  }
+  const lowered = name === "all" ? lowerTuple(ctx, args[0]!) : lowerArgs(ctx, args)
+  if (!Array.isArray(lowered)) return lowered as Diagnostic
+  const type = name === "all" ? allResultType(ctx, node, lowered[0]!) : typeAtNode(ctx, node)
+  if (isLowerRefusal(type)) return type
+  const channels = effectChannels(type)
+  if (channels === undefined) return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} whose result is not an Effect`)
+  const effectArg = (i: number): readonly [TsirType, TsirType, TsirType] | undefined => effectChannels(lowered[i]!.type)
+  switch (name) {
+    case "sync": {
+      const thunk = lowered[0]!
+      if (thunk.type.k !== "fn" || thunk.type.params.length !== 0) {
+        return refuseExpr(ctx, "TSL-E401", args[0]!, "Effect.sync takes a zero-argument thunk")
+      }
+      break
+    }
+    case "map":
+    case "flatMap":
+    case "result":
+    case "option":
+    case "catch":
+    case "catchTag": {
+      const protectedEffect = effectArg(0)
+      if (protectedEffect === undefined) return refuseExpr(ctx, "TSL-E401", args[0]!, `the first argument of Effect.${name} is not an Effect`)
+      if (name === "catchTag" || name === "catch") {
+        const handler = lowered[name === "catchTag" ? 2 : 1]!
+        const handled = handler.type.k === "fn" ? effectChannels(handler.type.result) : undefined
+        if (handled === undefined) return refuseExpr(ctx, "TSL-E401", args[name === "catchTag" ? 2 : 1]!, `the handler of Effect.${name} does not return an Effect`)
+        const [a] = protectedEffect
+        if (!isNeverType(handled[0]) && !sameType(handled[0], a)) {
+          return refuseExpr(ctx, "TSL-E405", node, `the handler of Effect.${name} succeeds with another type than the protected effect (the model keeps one success type A)`)
+        }
+        if (!embedsRequirements(ctx.types, handled[2], channels[2]) || !embedsRequirements(ctx.types, protectedEffect[2], channels[2])) {
+          return refuseExpr(ctx, "TSL-E405", node, `the requirements of Effect.${name}'s operands do not embed into its own`)
+        }
+        if (name === "catchTag") {
+          const tag = stringLiteral(args[1])!
+          const e = protectedEffect[1]
+          const union = e.k === "ref" ? ctx.types.decls.get(e.decl) : undefined
+          if (union?.k !== "union" || union.tagField !== "_tag" || !union.variants.some((v) => v.tag === tag)) {
+            return refuseExpr(ctx, "TSL-E405", args[1]!, `Effect.catchTag("${tag}") on an error type that is not a _tag union with a "${tag}" variant (the runtime matches the _tag field only)`)
+          }
+          if (!embedsError(ctx.types, handled[1], e)) {
+            return refuseExpr(ctx, "TSL-E405", node, "the handler of Effect.catchTag fails with an error type that is not never or a sub-union of the protected effect's (the model keeps E)")
+          }
+        }
+      }
+      break
+    }
+    case "all": {
+      if (lowered[0]!.k !== "array" || lowered[0]!.items.some((item) => effectChannels(item.value.type) === undefined)) {
+        return refuseExpr(ctx, "TSL-E401", args[0]!, "Effect.all over a tuple whose members are not all effects")
+      }
+      break
+    }
+  }
+  return { k: "libCall", model: `pkg:effect/Effect#${name}` as LibModelId, receiver: null, args: lowered, type, span: spanAt(ctx, node) }
+}
+
+/** The tuple literal `[ea, eb, …]` of `Effect.all`, lowered member by member
+ * and typed as the tuple of the members' types (the literal's own checker type
+ * would go through the type mapper's tuple rule, which refuses every tuple
+ * today, T-P0-52). */
+function lowerTuple(ctx: LowerContext, list: Node): TsirExpr[] | Diagnostic {
+  const elements = (n(list)["elements"] as readonly Node[] | undefined) ?? []
+  const items = lowerArgs(ctx, elements)
+  if (!Array.isArray(items)) return items
+  const array: TsirExpr = {
+    k: "array",
+    items: items.map((value) => ({ k: "item" as const, value })),
+    type: { k: "tuple", elems: items.map((item) => item.type), readonly: false },
+    span: spanAt(ctx, list),
+  }
+  return [array]
+}
+
+/** The type of `Effect.all([ea, eb, …])`: the checker's success type is a
+ * mapped tuple type (`{ -readonly [K in keyof Arg]: … }`) with no element
+ * flags, so the success channel is the tuple of the members' successes, while
+ * the error and requirement channels are the checker's. */
+function allResultType(ctx: LowerContext, node: Node, list: TsirExpr): TsirType | Diagnostic {
+  if (list.k !== "array") return refuseExpr(ctx, "TSL-E401", node, "Effect.all over something other than a tuple literal of effects")
+  const elems: TsirType[] = []
+  for (const item of list.items) {
+    const channels = effectChannels(item.value.type)
+    if (item.k !== "item" || channels === undefined) return refuseExpr(ctx, "TSL-E401", node, "Effect.all over a tuple whose members are not all effects")
+    elems.push(channels[0])
+  }
+  const checkerType = ctx.checker.getTypeAtLocation([node])[0]
+  const args = checkerType === undefined ? undefined : typeArgumentsOf(ctx.types, checkerType)
+  if (args === undefined || args.length !== 3) return refuseExpr(ctx, "TSL-E401", node, "Effect.all whose result is not an Effect")
+  const e = mapChannel(ctx.types, args[1]!, node, 0)
+  if (isLowerRefusal(e)) return e
+  const r = mapRequirements(ctx.types, args[2]!, node, 0)
+  if (isLowerRefusal(r)) return r
+  return { k: "lib", model: EFFECT_TYPE, args: [{ k: "tuple", elems, readonly: false }, e, r] }
+}
+
+/** `yield* operand` inside an `Effect.gen` block: the operand must be an effect
+ * whose channels embed into the block's; the bound value has type `A`. */
+export function lowerYieldStar(ctx: LowerContext, node: Node, arg: TsirExpr): Lowered {
+  const channels = effectChannels(arg.type)
+  if (channels === undefined) {
+    return refuseExpr(ctx, "TSL-E401", node, "yield* of a value that is not an Effect (a yieldable error, an Option or Result value, an iterable)")
+  }
+  const stack = genStacks.get(ctx) ?? []
+  const block = stack.length === 0 ? undefined : effectChannels(stack[stack.length - 1]!)
+  if (block !== undefined) {
+    if (!embedsError(ctx.types, channels[1], block[1])) {
+      return refuseExpr(ctx, "TSL-E405", node, "the yielded effect's error type is not never or a sub-union of the Effect.gen block's")
+    }
+    if (!embedsRequirements(ctx.types, channels[2], block[2])) {
+      return refuseExpr(ctx, "TSL-E405", node, "the yielded effect's requirements are not a subset of the Effect.gen block's")
+    }
+  }
+  return { k: "yieldStar", arg, type: channels[0], span: spanAt(ctx, node) }
+}
+
+/** A property read the adapter refuses before its receiver lowers: a value
+ * member of an Effect module (`Effect.void`, `Context.empty`…, Schema
+ * excepted) or a member of a service tag. Undefined otherwise. */
+export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | undefined {
+  const receiver = n(node)["expression"] as Node
+  const member = textOf(n(node)["name"] as Node) ?? ""
+  if (receiver.kind === SyntaxKind.Identifier && !ctx.scope.has(textOf(receiver) ?? "")) {
+    const table = serviceTable(ctx.checker, ctx.sourceFiles)
+    if (portOfTagReference(ctx.checker, table, receiver) !== undefined) {
+      return refuseExpr(ctx, "TSL-E403", node, `the member ${member} of a service tag is read as a value`)
+    }
+    const name = effectNameAt(ctx.checker, node)
+    if (name !== undefined && name.module !== "schema") {
+      return refuseExpr(ctx, "TSL-E401", node, `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)
+    }
+  }
+  return undefined
+}
+
+/** A member read on a tagged data class instance outside its declared data
+ * fields (`e.message`, `e.pipe`): the Error and Pipeable members are not
+ * modelled, so the read refuses instead of naming a field the record lacks. */
+export function refuseDataClassMember(ctx: LowerContext, node: Node, obj: TsirExpr, member: string): Diagnostic | undefined {
+  if (obj.type.k !== "ref") return undefined
+  const data = dataClassRecords.get(ctx.checker)?.get(obj.type.decl)
+  if (data === undefined || data.fields.has(member)) return undefined
+  return refuseExpr(ctx, "TSL-E401", node, `the member ${member} of a ${data.kind} instance is not one of its declared data fields (the Error and Pipeable members are not modelled)`)
+}

@@ -30,6 +30,20 @@
     },
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_GatewayService",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1403,
+        "file": "apps/payment-port.ts",
+        "line": 43,
+        "start": 1286
+      },
+      "tsirId": "t:apps/payment-port.ts#GatewayService"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome",
       "leanLine": 15,
       "spanSource": "statement",
@@ -57,9 +71,17 @@
       "tsirId": "t:apps/payment-port.ts#PaymentState"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_ServicesGateway",
+      "leanLine": 21,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-port.ts#ServicesGateway"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
-      "leanLine": 22,
+      "leanLine": 26,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -75,35 +97,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1403,
-        "file": "apps/payment-port.ts",
-        "line": 43,
-        "start": 1286
-      },
-      "tsirId": "t:apps/payment-port.ts#GatewayService"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1470,
-        "file": "apps/payment-port.ts",
-        "line": 47,
-        "start": 1405
-      },
-      "tsirId": "v:apps/payment-port.ts#Gateway"
-    },
-    {
-      "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {

@@ -17,8 +17,23 @@ abbrev Record_PaymentState := TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c
 abbrev Enum_EnumChargedStored := TsLean.JsString
 /-- `PaymentOutcome`: the canonical shape `Shape_tag_chargesIssued_receipt_state_c2834ea0` (structural identity, T-P2-09-F4). -/
 abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
-/-- `Record_tagChargesIssuedReceiptState`: the canonical shape `Shape_tag_chargesIssued_receipt_state_c2834ea0` (structural identity, T-P2-09-F4). -/
-abbrev Record_Record_tagChargesIssuedReceiptState := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
+/-- `RecordStored`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordStored := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
+/-- `RecordCharged`: the canonical shape `Shape_chargesIssued_receipt_state_f12a4877` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordCharged := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
+/-- `UnionStoredCharged`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
+inductive Union_UnionStoredCharged where
+  | Stored (v : Record_RecordStored)
+  | Charged (v : Record_RecordCharged)
+def Union_UnionStoredCharged.tsTag : Union_UnionStoredCharged → TsLean.JsString
+  | .Stored _ => (TsLean.JsString.ofUtf16 "Stored")
+  | .Charged _ => (TsLean.JsString.ofUtf16 "Charged")
+def Union_UnionStoredCharged.tsAs_Stored : Union_UnionStoredCharged → Option Record_RecordStored
+  | .Stored v => some v
+  | _ => none
+def Union_UnionStoredCharged.tsAs_Charged : Union_UnionStoredCharged → Option Record_RecordCharged
+  | .Charged v => some v
+  | _ => none
 /-- `RecordPaymentIdReceipt`: the canonical shape `Shape_paymentId_receipt_42c429e9` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordPaymentIdReceipt := TsLeanCorpus.Shapes.Shape_paymentId_receipt_42c429e9
 end TsLeanCorpus.Apps.PaymentService

@@ -174,10 +174,17 @@ describe("lowerExpr generator blocks", () => {
           }
         })
         if (initializer === undefined) throw new Error("simple not found")
-        const expr = lowerExpr(ctx, initializer) as unknown as Record<string, unknown>
-        // The block-owner lowering returns the generator lambda whose body
-        // is the genBlock statement wrapping the lowered generator statements.
+        const call = lowerExpr(ctx, initializer) as unknown as Record<string, unknown>
+        // The block-owner lowering returns the owner's libCall (typed as the
+        // Effect, T-P5-02) whose one argument is the generator lambda; the
+        // lambda's body is the genBlock statement wrapping the lowered
+        // generator statements.
+        expect(call.k).toBe("libCall")
+        expect(call.model).toBe("pkg:effect/Effect#gen")
+        expect((call.type as { model?: string }).model).toBe("pkg:effect/Effect#Effect")
+        const expr = (call.args as Record<string, unknown>[])[0]!
         expect(expr.k).toBe("lambda")
+        expect(expr.params).toEqual([])
         const statements = expr.body as TsirStmt[]
         expect(statements).toHaveLength(1)
         const genBlock = statements[0] as unknown as {
@@ -289,10 +296,12 @@ describe("lowerExpr generator blocks", () => {
             node.forEachChild(visit)
             return
           }
-          const lowered = lowerExpr(ctx, node) as unknown as {
+          const call = lowerExpr(ctx, node) as unknown as {
             k?: string
-            body?: { k?: string }[]
+            args?: { k?: string; body?: { k?: string }[] }[]
           }
+          expect(call.k, JSON.stringify(call)).toBe("libCall")
+          const lowered = call.args?.[0] ?? {}
           expect(lowered.k, JSON.stringify(lowered)).toBe("lambda")
           const statements = lowered.body ?? []
           expect(statements).toHaveLength(1)

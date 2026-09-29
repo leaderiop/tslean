@@ -250,6 +250,37 @@ export const CODES = {
     title: "Post-state on the throw path cannot be carried to a rebinding owner",
     hint: "Rebind on both paths: return the updated value together with the failure.",
   },
+  // The Effect adapter block (T-P5-02, CCR-EL-156; EL-COMP-011 §9–§10).
+  "TSL-E400": {
+    block: "adapters",
+    title: "An Effect computation has no Lean emission in this version",
+    hint: "Keep the logic you want verified in plain functions that the Effect.gen body calls; the Effect computation itself is emitted once the translator's Effect adapter (T-P5-03b) lands.",
+  },
+  "TSL-E401": {
+    block: "adapters",
+    title: "Effect API outside the admitted surface",
+    hint: "Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple).",
+  },
+  "TSL-E402": {
+    block: "adapters",
+    title: "A Layer construction is dependency-injection wiring: recognized, never verified",
+    hint: "Keep Layer wiring outside the verified functions: verified code reaches a port only through `yield*`, and proofs quantify over the services record.",
+  },
+  "TSL-E403": {
+    block: "adapters",
+    title: "A service port is used outside its admitted shape",
+    hint: "Declare ports with Context.Service (const or class form) and reach them through `yield* Tag`, a static accessor defined with `Tag.use`, or `Tag.use`/`Tag.useSync`.",
+  },
+  "TSL-E404": {
+    block: "adapters",
+    title: "`throw` or `try` inside an Effect.gen body is outside v0",
+    hint: "Fail on the typed channel with `return yield* Effect.fail(e)`: a JavaScript exception there is a defect, and try/finally interacts with generator finalization. Move exception handling into a plain function.",
+  },
+  "TSL-E405": {
+    block: "adapters",
+    title: "The channels of a composed Effect do not embed",
+    hint: "Make the error type of every composed effect `never` or a sub-union of the enclosing one, catch a tag only on a `_tag` union that has it, and keep a handler's success type equal to the protected effect's.",
+  },
 } as const
 
 export type DiagnosticCode = keyof typeof CODES

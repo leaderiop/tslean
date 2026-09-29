@@ -29,3 +29,4 @@ import TsLeanProofs.RecordUnknownWidening
 import TsLeanProofs.NumberGuardErasure
 import TsLeanProofs.FieldPathProject
 import TsLeanProofs.PermissionProvenance
+import TsLeanProofs.EffectDataGuards

@@ -2,8 +2,30 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistory",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureHistoryShape",
       "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1477,
+        "file": "apps/signature-history.ts",
+        "line": 29,
+        "start": 1291
+      },
+      "tsirId": "t:apps/signature-history.ts#SignatureHistoryShape"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput",
+      "leanLine": 15,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -33,7 +55,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E121"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {
@@ -43,25 +65,11 @@
         "line": 36,
         "start": 1479
       },
-      "tsirId": "t:apps/signature-history.ts#SignatureHistory"
+      "tsirId": "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
     },
     {
       "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1477,
-        "file": "apps/signature-history.ts",
-        "line": 29,
-        "start": 1291
-      },
-      "tsirId": "t:apps/signature-history.ts#SignatureHistoryShape"
-    },
-    {
-      "codes": [
-        "TSL-E213"
+        "TSL-E402"
       ],
       "reporter": "front",
       "ts": {
@@ -75,7 +83,7 @@
     },
     {
       "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {
@@ -89,7 +97,7 @@
     },
     {
       "codes": [
-        "TSL-E213"
+        "TSL-E402"
       ],
       "reporter": "front",
       "ts": {

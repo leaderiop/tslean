@@ -7,7 +7,9 @@ export interface LibraryModelEntry {
   readonly id: LibModelId
   readonly kind: "fn" | "method" | "type"
   readonly arity: number
-  readonly status: "modelled" | "opaque" | "block-owner"
+  /** `adapter` (T-P5-02): lowered by a library adapter (`src/adapters/*`) into
+   * its own TSIR rows, never a facade `libCall` or an opaque external. */
+  readonly status: "modelled" | "opaque" | "block-owner" | "adapter"
   readonly packageRange?: string
   /** The built-in error this entry throws (T-P0-18), e.g. reduce on empty →
    * TypeError. Absent = the entry never throws. */

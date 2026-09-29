@@ -96,6 +96,56 @@
       "exact": true,
       "fields": [
         {
+          "name": "name",
+          "optional": true,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "signaturesFor",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "decl": "t:apps/signature-history.ts#SignatureQuery",
+                "k": "ref"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/signature-history.ts#SignatureHistoryShape",
+      "k": "record",
+      "name": "SignatureHistoryShape"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
           "name": "subjectId",
           "optional": false,
           "type": {
@@ -120,6 +170,22 @@
       "id": "t:apps/signature-history.ts#SignatureInput",
       "k": "record",
       "name": "SignatureInput"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "qadi/SignatureHistory",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory",
+      "k": "record",
+      "name": "ServicesQadi_SignatureHistory"
     }
   ]
 }

@@ -45,6 +45,8 @@ export interface LowerContext {
   readonly mono?: MonoPlan | undefined
   /** TEST ONLY (T-P0-47): do not refuse receiver-mutating calls or interior assignments (TSL-E313, TSL-E314). */
   readonly keepReceiverMutation?: boolean | undefined
+  /** TEST ONLY (T-P5-02): do not withhold Effect computations (TSL-E400). */
+  readonly keepEffectComputations?: boolean | undefined
 }
 
 /** The id of a module-level value declaration: `v:<repo-relative file>#<name>`. */
@@ -110,6 +112,7 @@ export function makeLowerContext(inputs: {
   types: TypeMapContext
   mono?: MonoPlan
   keepReceiverMutation?: boolean
+  keepEffectComputations?: boolean
 }): LowerContext {
   return {
     checker: inputs.checker,
@@ -127,6 +130,7 @@ export function makeLowerContext(inputs: {
     genDepth: { value: 0 },
     mono: inputs.mono,
     keepReceiverMutation: inputs.keepReceiverMutation === true,
+    keepEffectComputations: inputs.keepEffectComputations === true,
   }
 }
 

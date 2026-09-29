@@ -55,7 +55,7 @@
     {
       "decl": "v:apps/authorization-service.ts#authorize",
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/authorization-service.ts",
@@ -66,22 +66,9 @@
       }
     },
     {
-      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+      "decl": "v:apps/class-service-port.ts#Directory.findUser",
       "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 798,
-        "end": 898,
-        "line": 21,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/class-service-port.ts#Directory",
-      "codes": [
-        "TSL-E121"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/class-service-port.ts",
@@ -94,7 +81,7 @@
     {
       "decl": "v:apps/class-service-port.ts#lookupName",
       "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/class-service-port.ts",
@@ -107,7 +94,7 @@
     {
       "decl": "t:apps/cross-module-tagged-error.ts#AccessFailure",
       "codes": [
-        "TSL-E121"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
@@ -120,7 +107,7 @@
     {
       "decl": "v:apps/cross-module-tagged-error.ts#failureSubjectId",
       "codes": [
-        "TSL-E111"
+        "TSL-E101"
       ],
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
@@ -133,7 +120,7 @@
     {
       "decl": "v:apps/decisions-fail-closed.ts#resolveAttribute",
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/decisions-fail-closed.ts",
@@ -406,7 +393,7 @@
     {
       "decl": "v:apps/ledger-service.ts#transfer",
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/ledger-service.ts",
@@ -612,35 +599,9 @@
       }
     },
     {
-      "decl": "t:apps/payment-port.ts#GatewayService",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1286,
-        "end": 1403,
-        "line": 43,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/payment-port.ts#Gateway",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1405,
-        "end": 1470,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/payment-port.ts#checkout",
       "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/payment-port.ts",
@@ -653,7 +614,7 @@
     {
       "decl": "v:apps/payment-service.ts#processPayment",
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/payment-service.ts",
@@ -1028,61 +989,9 @@
       }
     },
     {
-      "decl": "t:apps/service-port.ts#DatabaseService",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 826,
-        "end": 906,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/service-port.ts#AuditService",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 980,
-        "end": 1061,
-        "line": 28,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/service-port.ts#Database",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1062,
-        "end": 1130,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/service-port.ts#Audit",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 1131,
-        "end": 1190,
-        "line": 32,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/service-port.ts#activate",
       "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/service-port.ts",
@@ -1093,22 +1002,9 @@
       }
     },
     {
-      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+      "decl": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
       "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1291,
-        "end": 1477,
-        "line": 29,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/signature-history.ts#SignatureHistory",
-      "codes": [
-        "TSL-E121"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/signature-history.ts",
@@ -1121,7 +1017,7 @@
     {
       "decl": "v:apps/signature-history.ts#SignatureHistoryNone",
       "codes": [
-        "TSL-E213"
+        "TSL-E402"
       ],
       "span": {
         "file": "apps/signature-history.ts",
@@ -1134,7 +1030,7 @@
     {
       "decl": "v:apps/signature-history.ts#signatureHistoryFromSignatures",
       "codes": [
-        "TSL-E213"
+        "TSL-E402"
       ],
       "span": {
         "file": "apps/signature-history.ts",
@@ -1147,182 +1043,13 @@
     {
       "decl": "v:apps/signature-history.ts#signatureCount",
       "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "span": {
         "file": "apps/signature-history.ts",
         "start": 3223,
         "end": 3463,
         "line": 82,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#MissingResource",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1594,
-        "end": 1723,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#CircularRoleInheritance",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1725,
-        "end": 1894,
-        "line": 35,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#InvalidBoundedPermits",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1896,
-        "end": 2015,
-        "line": 42,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#EvaluationError",
-      "codes": [
-        "TSL-E111"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2085,
-        "end": 2156,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#QadiError",
-      "codes": [
-        "TSL-E103"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2367,
-        "end": 2430,
-        "line": 52,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/tagged-data-union.ts#missingAttribute",
-      "codes": [
-        "TSL-E111"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2578,
-        "end": 2659,
-        "line": 56,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/tagged-data-union.ts#errorCode",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2906,
-        "end": 3154,
-        "line": 62,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#Allow",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3156,
-        "end": 3279,
-        "line": 73,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#Deny",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3281,
-        "end": 3394,
-        "line": 78,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#Decision",
-      "codes": [
-        "TSL-E111"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3543,
-        "end": 3578,
-        "line": 85,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/tagged-data-union.ts#isAllow",
-      "codes": [
-        "TSL-E111"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3761,
-        "end": 3834,
-        "line": 90,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#Stamp",
-      "codes": [
-        "TSL-E121"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5449,
-        "end": 5501,
-        "line": 125,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/tagged-data-union.ts#stampSubjectId",
-      "codes": [
-        "TSL-E111"
-      ],
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5503,
-        "end": 5572,
-        "line": 127,
         "column": 1
       }
     }
@@ -1375,6 +1102,26 @@
         "start": 743,
         "end": 796,
         "line": 16,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 798,
+        "end": 898,
+        "line": 21,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/class-service-port.ts#Directory",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 900,
+        "end": 1079,
+        "line": 25,
         "column": 1
       }
     },
@@ -1695,6 +1442,26 @@
         "start": 1008,
         "end": 1061,
         "line": 34,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/payment-port.ts#GatewayService",
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 1286,
+        "end": 1403,
+        "line": 43,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:apps/payment-port.ts#Gateway",
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 1405,
+        "end": 1470,
+        "line": 47,
         "column": 1
       }
     },
@@ -2139,6 +1906,46 @@
       }
     },
     {
+      "decl": "t:apps/service-port.ts#DatabaseService",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 826,
+        "end": 906,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/service-port.ts#AuditService",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 980,
+        "end": 1061,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:apps/service-port.ts#Database",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1062,
+        "end": 1130,
+        "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:apps/service-port.ts#Audit",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 1131,
+        "end": 1190,
+        "line": 32,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/service-port.ts#PortError",
       "span": {
         "file": "apps/service-port.ts",
@@ -2155,6 +1962,26 @@
         "start": 1183,
         "end": 1289,
         "line": 24,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1291,
+        "end": 1477,
+        "line": 29,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/signature-history.ts#SignatureHistory",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1479,
+        "end": 1727,
+        "line": 36,
         "column": 1
       }
     },
@@ -2219,6 +2046,86 @@
       }
     },
     {
+      "decl": "t:apps/tagged-data-union.ts#MissingResource",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1594,
+        "end": 1723,
+        "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#CircularRoleInheritance",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1725,
+        "end": 1894,
+        "line": 35,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#InvalidBoundedPermits",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1896,
+        "end": 2015,
+        "line": 42,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#EvaluationError",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2085,
+        "end": 2156,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#QadiError",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2367,
+        "end": 2430,
+        "line": 52,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#Allow",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3156,
+        "end": 3279,
+        "line": 73,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#Deny",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3281,
+        "end": 3394,
+        "line": 78,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#Decision",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3543,
+        "end": 3578,
+        "line": 85,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/tagged-data-union.ts#Trace",
       "span": {
         "file": "apps/tagged-data-union.ts",
@@ -2235,6 +2142,16 @@
         "start": 5362,
         "end": 5447,
         "line": 120,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#Stamp",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 5449,
+        "end": 5501,
+        "line": 125,
         "column": 1
       }
     },
@@ -2261,57 +2178,37 @@
   ],
   "errorDiagnostics": [
     {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/authorization-service.ts",
-        "start": 1036,
-        "end": 1080,
-        "line": 35,
-        "column": 4
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 900,
-        "end": 1079,
-        "line": 25,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 1217,
-        "end": 1235,
+        "start": 975,
+        "end": 1319,
         "line": 31,
-        "column": 25
+        "column": 26
       }
     },
     {
-      "code": "TSL-E107",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/class-service-port.ts",
-        "start": 900,
-        "end": 1079,
-        "line": 25,
-        "column": 1
+        "start": 1025,
+        "end": 1077,
+        "line": 26,
+        "column": 30
+      }
+    },
+    {
+      "code": "TSL-E400",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 1107,
+        "end": 1265,
+        "line": 29,
+        "column": 27
       }
     },
     {
       "code": "TSL-E101",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 798,
-        "end": 898,
-        "line": 21,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
         "start": 1540,
@@ -2321,33 +2218,13 @@
       }
     },
     {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/cross-module-tagged-error.ts",
-        "start": 1788,
-        "end": 1792,
-        "line": 38,
-        "column": 34
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/cross-module-tagged-error.ts",
-        "start": 1540,
-        "end": 1753,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/decisions-fail-closed.ts",
-        "start": 1925,
-        "end": 1957,
-        "line": 50,
-        "column": 4
+        "start": 1882,
+        "end": 2092,
+        "line": 47,
+        "column": 33
       }
     },
     {
@@ -2551,13 +2428,13 @@
       }
     },
     {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/ledger-service.ts",
-        "start": 1740,
-        "end": 1770,
-        "line": 53,
-        "column": 4
+        "start": 1665,
+        "end": 2411,
+        "line": 48,
+        "column": 25
       }
     },
     {
@@ -2711,43 +2588,23 @@
       }
     },
     {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/payment-port.ts",
-        "start": 1428,
-        "end": 1470,
-        "line": 47,
-        "column": 24
+        "start": 1997,
+        "end": 2680,
+        "line": 63,
+        "column": 25
       }
     },
     {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 2353,
-        "end": 2362,
-        "line": 70,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1286,
-        "end": 1403,
-        "line": 43,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/payment-service.ts",
-        "start": 1953,
-        "end": 1982,
+        "start": 1911,
+        "end": 2483,
         "line": 61,
-        "column": 73
+        "column": 31
       }
     },
     {
@@ -3031,303 +2888,53 @@
       }
     },
     {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/service-port.ts",
-        "start": 1086,
-        "end": 1130,
-        "line": 31,
+        "start": 1571,
+        "end": 2038,
+        "line": 44,
         "column": 25
       }
     },
     {
-      "code": "TSL-E101",
+      "code": "TSL-E400",
       "span": {
-        "file": "apps/service-port.ts",
-        "start": 1152,
-        "end": 1190,
-        "line": 32,
-        "column": 22
+        "file": "apps/signature-history.ts",
+        "start": 1643,
+        "end": 1725,
+        "line": 40,
+        "column": 35
       }
     },
     {
-      "code": "TSL-E213",
+      "code": "TSL-E402",
       "span": {
-        "file": "apps/service-port.ts",
-        "start": 1739,
-        "end": 1750,
-        "line": 49,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 826,
-        "end": 906,
-        "line": 23,
+        "file": "apps/signature-history.ts",
+        "start": 1774,
+        "end": 1954,
+        "line": 45,
         "column": 1
       }
     },
     {
-      "code": "TSL-E101",
+      "code": "TSL-E402",
       "span": {
-        "file": "apps/service-port.ts",
-        "start": 980,
-        "end": 1061,
-        "line": 28,
-        "column": 1
+        "file": "apps/signature-history.ts",
+        "start": 2348,
+        "end": 2991,
+        "line": 59,
+        "column": 47
       }
     },
     {
-      "code": "TSL-E121",
+      "code": "TSL-E400",
       "span": {
         "file": "apps/signature-history.ts",
-        "start": 1479,
-        "end": 1727,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1858,
-        "end": 1874,
-        "line": 46,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 2765,
-        "end": 2781,
-        "line": 69,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E213",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 3392,
-        "end": 3422,
-        "line": 86,
+        "start": 3253,
+        "end": 3463,
+        "line": 82,
         "column": 31
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1479,
-        "end": 1727,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1291,
-        "end": 1477,
-        "line": 29,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1594,
-        "end": 1723,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1725,
-        "end": 1894,
-        "line": 35,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1896,
-        "end": 2015,
-        "line": 42,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2611,
-        "end": 2615,
-        "line": 56,
-        "column": 34
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2932,
-        "end": 2936,
-        "line": 62,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3156,
-        "end": 3279,
-        "line": 73,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3281,
-        "end": 3394,
-        "line": 78,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3785,
-        "end": 3789,
-        "line": 90,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E121",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5449,
-        "end": 5501,
-        "line": 125,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5534,
-        "end": 5538,
-        "line": 127,
-        "column": 32
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2085,
-        "end": 2156,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2367,
-        "end": 2430,
-        "line": 52,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E111",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3543,
-        "end": 3578,
-        "line": 85,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1594,
-        "end": 1723,
-        "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1725,
-        "end": 1894,
-        "line": 35,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 1896,
-        "end": 2015,
-        "line": 42,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3156,
-        "end": 3279,
-        "line": 73,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3281,
-        "end": 3394,
-        "line": 78,
-        "column": 1
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 5449,
-        "end": 5501,
-        "line": 125,
-        "column": 1
       }
     },
     {

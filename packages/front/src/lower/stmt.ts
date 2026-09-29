@@ -145,11 +145,22 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
       return [ { k: "return", value } ]
     }
     case SyntaxKind.ThrowStatement: {
+      // Inside an Effect.gen body a JavaScript exception is a DEFECT (a
+      // different channel from the typed failure, EL-COMP-011 §2), not lowered
+      // in v0 (T-P5-02).
+      if ((ctx.genDepth?.value ?? 0) > 0) {
+        return refuseStmt(ctx, "TSL-E404", node, "`throw` inside an Effect.gen body raises a defect, not a typed failure")
+      }
       const value = lowerExpr(ctx, firstChild(node))
       if ("code" in value) return value
       return [ { k: "throw", value } ]
     }
     case SyntaxKind.TryStatement:
+      // A typed failure never reaches a JavaScript catch, and a `finally`
+      // runs on generator finalization (T-P5-02, EL-COMP-011 §2).
+      if ((ctx.genDepth?.value ?? 0) > 0) {
+        return refuseStmt(ctx, "TSL-E404", node, "`try` inside an Effect.gen body (a typed failure is not caught by it, and `finally` runs on generator finalization)")
+      }
       return lowerTry(ctx, node)
     case SyntaxKind.LabeledStatement:
       return lowerLabeled(ctx, node)

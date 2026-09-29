@@ -32,11 +32,19 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.LedgerService.Record_Record_tagAccountsError",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordFailed",
       "leanLine": 19,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/ledger-service.ts#Record_tagAccountsError"
+      "tsirId": "t:apps/ledger-service.ts#RecordFailed"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred",
+      "leanLine": 21,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#RecordTransferred"
     },
     {
       "kind": "type",
@@ -53,9 +61,17 @@
       "tsirId": "t:apps/ledger-service.ts#TransferOutcome"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred",
+      "leanLine": 23,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/ledger-service.ts#UnionFailedTransferred"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LedgerService.applyCredit",
-      "leanLine": 24,
+      "leanLine": 39,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -69,7 +85,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LedgerService.lookupBalance",
-      "leanLine": 39,
+      "leanLine": 54,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -85,7 +101,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E101"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {

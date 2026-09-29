@@ -3,23 +3,163 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumAllowDeny",
-      "leanLine": 11,
+      "leanLine": 79,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/tagged-data-union.ts#EnumAllowDeny"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Record",
-      "leanLine": 17,
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Enum_EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource",
+      "leanLine": 87,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/tagged-data-union.ts#Record"
+      "tsirId": "t:apps/tagged-data-union.ts#EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Allow",
+      "leanLine": 75,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 3279,
+        "file": "apps/tagged-data-union.ts",
+        "line": 73,
+        "start": 3156
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Allow"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_CircularRoleInheritance",
+      "leanLine": 71,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1894,
+        "file": "apps/tagged-data-union.ts",
+        "line": 35,
+        "start": 1725
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#CircularRoleInheritance"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow",
+      "leanLine": 52,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#DecisionAllow"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny",
+      "leanLine": 54,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#DecisionDeny"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Deny",
+      "leanLine": 77,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 3394,
+        "file": "apps/tagged-data-union.ts",
+        "line": 78,
+        "start": 3281
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Deny"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#EvaluationErrorCircularRoleInheritance"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#EvaluationErrorMissingResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_InvalidBoundedPermits",
+      "leanLine": 73,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 2015,
+        "file": "apps/tagged-data-union.ts",
+        "line": 42,
+        "start": 1896
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#InvalidBoundedPermits"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource",
+      "leanLine": 69,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1723,
+        "file": "apps/tagged-data-union.ts",
+        "line": 31,
+        "start": 1594
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#MissingResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance",
+      "leanLine": 28,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits",
+      "leanLine": 32,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource",
+      "leanLine": 30,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/tagged-data-union.ts#QadiErrorMissingResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp",
+      "leanLine": 85,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 5501,
+        "file": "apps/tagged-data-union.ts",
+        "line": 125,
+        "start": 5449
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Stamp"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_StampInput",
-      "leanLine": 15,
+      "leanLine": 83,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -33,7 +173,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace",
-      "leanLine": 13,
+      "leanLine": 81,
       "spanSource": "statement",
       "ts": {
         "column": 1,
@@ -45,9 +185,107 @@
       "tsirId": "t:apps/tagged-data-union.ts#Trace"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision",
+      "leanLine": 56,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 3578,
+        "file": "apps/tagged-data-union.ts",
+        "line": 85,
+        "start": 3543
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Decision"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 2156,
+        "file": "apps/tagged-data-union.ts",
+        "line": 47,
+        "start": 2085
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#EvaluationError"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError",
+      "leanLine": 34,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 2430,
+        "file": "apps/tagged-data-union.ts",
+        "line": 52,
+        "start": 2367
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#QadiError"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.errorCode",
+      "leanLine": 92,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 3154,
+        "file": "apps/tagged-data-union.ts",
+        "line": 62,
+        "start": 2931
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#errorCode"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.isAllow",
+      "leanLine": 101,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3834,
+        "file": "apps/tagged-data-union.ts",
+        "line": 90,
+        "start": 3784
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#isAllow"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.missingAttribute",
+      "leanLine": 104,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 33,
+        "end": 2659,
+        "file": "apps/tagged-data-union.ts",
+        "line": 56,
+        "start": 2610
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#missingAttribute"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.stampSubjectId",
+      "leanLine": 107,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 5572,
+        "file": "apps/tagged-data-union.ts",
+        "line": 127,
+        "start": 5533
+      },
+      "tsirId": "v:apps/tagged-data-union.ts#stampSubjectId"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
-      "leanLine": 22,
+      "leanLine": 110,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -61,7 +299,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
-      "leanLine": 25,
+      "leanLine": 113,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -74,189 +312,6 @@
     }
   ],
   "module": "apps/tagged-data-union.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3279,
-        "file": "apps/tagged-data-union.ts",
-        "line": 73,
-        "start": 3156
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#Allow"
-    },
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1894,
-        "file": "apps/tagged-data-union.ts",
-        "line": 35,
-        "start": 1725
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#CircularRoleInheritance"
-    },
-    {
-      "codes": [
-        "TSL-E111"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3578,
-        "file": "apps/tagged-data-union.ts",
-        "line": 85,
-        "start": 3543
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#Decision"
-    },
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3394,
-        "file": "apps/tagged-data-union.ts",
-        "line": 78,
-        "start": 3281
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#Deny"
-    },
-    {
-      "codes": [
-        "TSL-E111"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2156,
-        "file": "apps/tagged-data-union.ts",
-        "line": 47,
-        "start": 2085
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#EvaluationError"
-    },
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2015,
-        "file": "apps/tagged-data-union.ts",
-        "line": 42,
-        "start": 1896
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#InvalidBoundedPermits"
-    },
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 1723,
-        "file": "apps/tagged-data-union.ts",
-        "line": 31,
-        "start": 1594
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#MissingResource"
-    },
-    {
-      "codes": [
-        "TSL-E103"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2430,
-        "file": "apps/tagged-data-union.ts",
-        "line": 52,
-        "start": 2367
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#QadiError"
-    },
-    {
-      "codes": [
-        "TSL-E121"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 5501,
-        "file": "apps/tagged-data-union.ts",
-        "line": 125,
-        "start": 5449
-      },
-      "tsirId": "t:apps/tagged-data-union.ts#Stamp"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3154,
-        "file": "apps/tagged-data-union.ts",
-        "line": 62,
-        "start": 2906
-      },
-      "tsirId": "v:apps/tagged-data-union.ts#errorCode"
-    },
-    {
-      "codes": [
-        "TSL-E111"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 3834,
-        "file": "apps/tagged-data-union.ts",
-        "line": 90,
-        "start": 3761
-      },
-      "tsirId": "v:apps/tagged-data-union.ts#isAllow"
-    },
-    {
-      "codes": [
-        "TSL-E111"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2659,
-        "file": "apps/tagged-data-union.ts",
-        "line": 56,
-        "start": 2578
-      },
-      "tsirId": "v:apps/tagged-data-union.ts#missingAttribute"
-    },
-    {
-      "codes": [
-        "TSL-E111"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 5572,
-        "file": "apps/tagged-data-union.ts",
-        "line": 127,
-        "start": 5503
-      },
-      "tsirId": "v:apps/tagged-data-union.ts#stampSubjectId"
-    }
-  ],
+  "refused": [],
   "version": "tsl-map/1"
 }

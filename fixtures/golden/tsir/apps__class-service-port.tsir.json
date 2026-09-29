@@ -87,6 +87,61 @@
       "id": "t:apps/class-service-port.ts#User",
       "k": "record",
       "name": "User"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "findUser",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "decl": "t:apps/class-service-port.ts#User",
+                  "k": "ref"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/class-service-port.ts#DirectoryShape",
+      "k": "record",
+      "name": "DirectoryShape"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "qadi/Directory",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/class-service-port.ts#DirectoryShape",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:apps/class-service-port.ts#ServicesQadi_Directory",
+      "k": "record",
+      "name": "ServicesQadi_Directory"
     }
   ]
 }

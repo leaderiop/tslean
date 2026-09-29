@@ -2,6 +2,28 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_DirectoryShape",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 898,
+        "file": "apps/class-service-port.ts",
+        "line": 21,
+        "start": 798
+      },
+      "tsirId": "t:apps/class-service-port.ts#DirectoryShape"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directory",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/class-service-port.ts#ServicesQadi_Directory"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_User",
       "leanLine": 11,
       "spanSource": "statement",
@@ -19,7 +41,7 @@
   "refused": [
     {
       "codes": [
-        "TSL-E121"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {
@@ -29,25 +51,11 @@
         "line": 25,
         "start": 900
       },
-      "tsirId": "t:apps/class-service-port.ts#Directory"
+      "tsirId": "v:apps/class-service-port.ts#Directory.findUser"
     },
     {
       "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 898,
-        "file": "apps/class-service-port.ts",
-        "line": 21,
-        "start": 798
-      },
-      "tsirId": "t:apps/class-service-port.ts#DirectoryShape"
-    },
-    {
-      "codes": [
-        "TSL-E213"
+        "TSL-E400"
       ],
       "reporter": "front",
       "ts": {

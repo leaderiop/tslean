@@ -16,9 +16,36 @@ open TsLean
 
 namespace TsLeanCorpus.Shapes
 
+structure Shape_findUser_bfa2ca86 where
+  findUser : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+
+structure Shape_record_c5b397be where
+  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+
+structure Shape_Audit_Database_ddf5517c where
+  Audit : TsLeanCorpus.Shapes.Shape_record_c5b397be
+  Database : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+
+structure Shape_Audit_a1fc5fe7 where
+  Audit : TsLeanCorpus.Shapes.Shape_record_c5b397be
+
+structure Shape_Database_c0e64d95 where
+  Database : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+
+structure Shape_charge_7d8469bd where
+  charge : (TsLean.JsString → TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+
+structure Shape_Gateway_725416f6 where
+  Gateway : TsLeanCorpus.Shapes.Shape_charge_7d8469bd
+
 structure Shape_account_balance_1104bf93 where
   account : TsLean.JsString
   balance : TsLean.JsNum
+  deriving Repr, BEq
+
+structure Shape_accounts_error_2e7057a5 where
+  accounts : (List TsLeanCorpus.Shapes.Shape_account_balance_1104bf93)
+  error : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_action_resource_43287537 where
@@ -42,6 +69,10 @@ structure Shape_applies_effect_1e7f5995 where
   effect : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_attribute_0aa36796 where
+  «attribute» : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_authCode_bdf0ab41 where
   authCode : TsLean.JsString
   deriving Repr, BEq
@@ -61,6 +92,12 @@ structure Shape_charges_payments_7d05c9c0 where
   payments : (List TsLeanCorpus.Shapes.Shape_paymentId_receipt_42c429e9)
   deriving Repr, BEq
 
+structure Shape_chargesIssued_receipt_state_f12a4877 where
+  chargesIssued : TsLean.JsNum
+  receipt : TsLean.JsString
+  state : TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c0
+  deriving Repr, BEq
+
 structure Shape_code_tag_e261c9a4 where
   code : TsLean.JsNum
   tag : TsLean.JsString
@@ -76,6 +113,11 @@ structure Shape_count_id_c70aace1 where
   id : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_cycle_roleName_bc585437 where
+  cycle : (List TsLean.JsString)
+  roleName : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_depth_839b7232 where
   depth : TsLean.JsNum
   deriving Repr, BEq
@@ -87,6 +129,11 @@ structure Shape_depth_ef348f30 where
 structure Shape_depth_fields_69d3beff where
   depth : (Option TsLean.JsNum)
   fields : (Option (List TsLean.JsString))
+  deriving Repr, BEq
+
+structure Shape_durationMillis_subjectId_b3e44954 where
+  durationMillis : TsLean.JsNum
+  subjectId : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_empty_e3b0c442 where
@@ -143,6 +190,15 @@ structure Shape_meaning_resourceId_subjectId_5bf6a62e where
   subjectId : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_resourceId_subjectId_96747652 where
+  resourceId : (Option TsLean.JsString)
+  subjectId : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_name_signaturesFor_a762628d where
+  name : (Option TsLean.JsString)
+  signaturesFor : (TsLeanCorpus.Shapes.Shape_resourceId_subjectId_96747652 → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
+
 structure Shape_op_value_3f08a928 where
   op : TsLean.JsString
   value : TsLean.JsNum
@@ -158,13 +214,23 @@ structure Shape_permission_user_00653eea where
   user : TsLean.JsString
   deriving Repr, BEq
 
-structure Shape_record_c8ea4b9f where
-  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue Unit)
+structure Shape_permits_ad727a43 where
+  permits : TsLean.JsNum
+  deriving Repr, BEq
 
-structure Shape_resourceId_subjectId_96747652 where
-  resourceId : (Option TsLean.JsString)
+structure Shape_qadiDirectory_dd1136cc where
+  «qadi/Directory» : TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
+
+structure Shape_qadiSignatureHistory_0ca88b55 where
+  «qadi/SignatureHistory» : TsLeanCorpus.Shapes.Shape_name_signaturesFor_a762628d
+
+structure Shape_reason_subjectId_58705b84 where
+  reason : TsLean.JsString
   subjectId : TsLean.JsString
   deriving Repr, BEq
+
+structure Shape_record_c8ea4b9f where
+  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue Unit)
 
 structure Shape_role_78e75285 where
   role : TsLean.JsString
@@ -180,6 +246,11 @@ structure Shape_tag_accounts_error_079954d2 where
   error : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_tag_attribute_27b1cec6 where
+  _tag : TsLean.JsString
+  «attribute» : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_tag_chargesIssued_receipt_state_c2834ea0 where
   _tag : TsLean.JsString
   chargesIssued : TsLean.JsNum
@@ -187,11 +258,23 @@ structure Shape_tag_chargesIssued_receipt_state_c2834ea0 where
   state : TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c0
   deriving Repr, BEq
 
+structure Shape_tag_cycle_roleName_e9b9c0bc where
+  _tag : TsLean.JsString
+  cycle : (List TsLean.JsString)
+  roleName : TsLean.JsString
+  deriving Repr, BEq
+
 structure Shape_tag_depth_fields_relation_e72ae5d1 where
   _tag : TsLean.JsString
   depth : (Option TsLean.JsNum)
   fields : (Option (List TsLean.JsString))
   relation : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_tag_durationMillis_subjectId_079113d0 where
+  _tag : TsLean.JsString
+  durationMillis : TsLean.JsNum
+  subjectId : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_tag_event_fields_scope_3aaca488 where
@@ -225,6 +308,17 @@ structure Shape_tag_fields_role_d716c316 where
 structure Shape_tag_path_f11b7eb6 where
   _tag : TsLean.JsString
   path : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_tag_permits_f065f5f6 where
+  _tag : TsLean.JsString
+  permits : TsLean.JsNum
+  deriving Repr, BEq
+
+structure Shape_tag_reason_subjectId_f0de425c where
+  _tag : TsLean.JsString
+  reason : TsLean.JsString
+  subjectId : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_tag_value_47794f9a where

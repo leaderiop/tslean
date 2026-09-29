@@ -15,6 +15,10 @@ abbrev Record_PaymentState := TsLeanCorpus.Shapes.Shape_charges_payments_7d05c9c
 abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_receipt_state_c2834ea0
 /-- `GatewayResult`: the canonical shape `Shape_authCode_bdf0ab41` (structural identity, T-P2-09-F4). -/
 abbrev Record_GatewayResult := TsLeanCorpus.Shapes.Shape_authCode_bdf0ab41
+/-- `GatewayService`: the canonical shape `Shape_charge_7d8469bd` (structural identity, T-P2-09-F4). -/
+abbrev Record_GatewayService := TsLeanCorpus.Shapes.Shape_charge_7d8469bd
+/-- `ServicesGateway`: the canonical shape `Shape_Gateway_725416f6` (structural identity, T-P2-09-F4). -/
+abbrev Record_ServicesGateway := TsLeanCorpus.Shapes.Shape_Gateway_725416f6
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort

@@ -911,13 +911,35 @@
       "exact": true,
       "fields": [
         {
-          "name": "_tag",
+          "name": "state",
           "optional": false,
           "type": {
-            "k": "lit",
-            "value": "Charged"
+            "decl": "t:apps/payment-service.ts#PaymentState",
+            "k": "ref"
           }
         },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#RecordStored",
+      "k": "record",
+      "name": "RecordStored"
+    },
+    {
+      "exact": true,
+      "fields": [
         {
           "name": "state",
           "optional": false,
@@ -941,9 +963,25 @@
           }
         }
       ],
-      "id": "t:apps/payment-service.ts#Record_tagChargesIssuedReceiptState",
+      "id": "t:apps/payment-service.ts#RecordCharged",
       "k": "record",
-      "name": "Record_tagChargesIssuedReceiptState"
+      "name": "RecordCharged"
+    },
+    {
+      "id": "t:apps/payment-service.ts#UnionStoredCharged",
+      "k": "union",
+      "name": "UnionStoredCharged",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:apps/payment-service.ts#RecordStored",
+          "tag": "Stored"
+        },
+        {
+          "record": "t:apps/payment-service.ts#RecordCharged",
+          "tag": "Charged"
+        }
+      ]
     },
     {
       "exact": true,
