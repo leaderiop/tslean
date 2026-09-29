@@ -284,7 +284,15 @@ interface Facts {
   readonly pendingRoots: Set<LocalId>
 }
 
-function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
+/** A call site whose own argument reference to `local` is not an escape: the
+ * uniqueness query of R-UniqueParam (T-P0-43) asks whether the local escaped
+ * ANYWHERE ELSE. */
+interface ExcludedArgument {
+  readonly site: TsirExpr
+  readonly local: LocalId
+}
+
+function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: ExcludedArgument): Facts {
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
@@ -351,7 +359,12 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       // A local function value is an unknown callee (T-P3-06 refines);
       // its arguments may be captured or mutated in any way.
       const unknownCallee = String(expr.callee).startsWith("l:")
-      for (const arg of expr.args) scanExpr(arg, unknownCallee ? undefined : except)
+      expr.args.forEach((arg, index) => {
+        // The queried call's own argument: not an escape when the callee keeps
+        // nothing and the result is dropped (a kept result may BE the argument).
+        if (resultDiscarded && isExcludedArgument(expr, arg, index)) return
+        scanExpr(arg, unknownCallee ? undefined : except)
+      })
       if (!unknownCallee) return
     }
     if (expr.k === "lambda") {
@@ -389,9 +402,19 @@ function collect(fn: TsirFunction, retains: RetentionOracle): Facts {
       else scanCalls(receiver, except)
     }
     expr.args.forEach((arg, index) => {
+      if (isExcludedArgument(expr, arg, index)) return
       if (retained(index)) scanExpr(arg, except)
       else scanCalls(arg, except)
     })
+  }
+
+  /** Whether `arg` is the queried local passed at the queried call site to a
+   * same-program parameter the callee does not keep. */
+  function isExcludedArgument(call: TsirExpr, arg: TsirExpr, index: number): boolean {
+    if (excluded === undefined || call !== excluded.site || call.k !== "call") return false
+    if (arg.k !== "var" || String(arg.ref) !== excluded.local) return false
+    const callee = String(call.callee)
+    return callee.startsWith("v:") && !retains(callee as DeclId, index)
   }
 
   /** Examine an expression only for the calls it contains: every operand of
@@ -577,7 +600,7 @@ function mutatesRootIn(root: LocalId, body: readonly TsirStmt[]): boolean {
  * adds parameters, so it terminates after at most `#params + 1` rounds and a
  * recursive read-only function is not made retaining by its own recursion. A
  * callee outside the program keeps every argument. */
-function retentionFixpoint(functions: readonly TsirFunction[]): Map<DeclId, Facts> {
+function retentionFixpoint(functions: readonly TsirFunction[]): { readonly facts: Map<DeclId, Facts>; readonly oracle: RetentionOracle } {
   const byId = new Map<DeclId, TsirFunction>()
   for (const fn of functions) byId.set(fn.id, fn)
   const retained = new Map<DeclId, Set<number>>()
@@ -601,7 +624,7 @@ function retentionFixpoint(functions: readonly TsirFunction[]): Map<DeclId, Fact
       })
       retained.set(fn.id, set)
     }
-    if (!changed) return facts
+    if (!changed) return { facts, oracle }
   }
 }
 
@@ -612,7 +635,7 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
   const violations: LocalMutationViolation[] = []
 
   const functions = program.modules.flatMap((m) => m.functions)
-  const factsByFn = retentionFixpoint(functions)
+  const factsByFn = retentionFixpoint(functions).facts
 
   for (const module of program.modules) {
     for (const fn of module.functions) {
@@ -716,4 +739,26 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
     return true
   })
   return { ownershipByFn, pendingParams, violations: unique }
+}
+
+/** What R-UniqueParam needs to know about a last-use argument (T-P0-43). */
+export interface ArgumentOwnership {
+  /** The local escaped somewhere other than this call's own argument position:
+   * bound to another name, stored into a container, captured, handed to a
+   * retaining callee, or kept by this very callee or through the call's result. */
+  readonly escapedElsewhere: boolean
+  /** Every definition of the local allocates in the caller (spec 007 §1). */
+  readonly allocated: boolean
+  /** The local is a parameter of the caller (its owner is the caller's caller). */
+  readonly isParam: boolean
+}
+
+/** The escape and allocation facts of a local at one call site, over the whole
+ * program's retention summaries (computed once). Pure. */
+export function argumentOwnershipOracle(program: TsirProgram): (fn: TsirFunction, local: LocalId, site: TsirExpr) => ArgumentOwnership {
+  const { oracle } = retentionFixpoint(program.modules.flatMap((m) => m.functions))
+  return (fn, local, site) => {
+    const facts = collect(fn, oracle, { site, local })
+    return { escapedElsewhere: facts.escaped.has(local), allocated: facts.allocated.has(local), isParam: fn.params.some((p) => p.id === local) }
+  }
 }

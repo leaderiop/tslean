@@ -715,3 +715,72 @@ describe("throw classification vs the TypeScript lib (T-P0-41)", () => {
     expect(unclassified).toEqual([])
   })
 })
+
+/** T-P0-43: R-UniqueParam's last use is not enough: a reference created BEFORE
+ * the call (an alias, a store, a capture, the callee's other parameter) is still
+ * reachable and observes the mutation, while the backward function rebinds only
+ * the argument name (spec 007 §4). */
+describe("uniqueness of a last-use argument (T-P0-43)", () => {
+  it("the extracted probes are TSL-E301; the controls are accepted", async () => {
+    const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+    const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-local/tsconfig.json", { repoRoot: root, keepReceiverMutation: true })
+    const fns = extracted.modules.flatMap((m) => m.functions)
+    const analysis = analyzeParamOwnership(extracted)
+    const touchId = fns.find((f) => f.name === "touch")!.id
+    const touchReadId = fns.find((f) => f.name === "touchRead")!.id
+    const messages = analysis.violations.filter((v) => v.decl === touchId || v.decl === touchReadId).map((v) => v.message)
+    for (const caller of ["aliasBefore", "storedBefore", "wrappedBefore", "sameTwice", "partOfOther"]) {
+      expect(messages.some((m) => m.includes(`call site in ${fns.find((f) => f.name === caller)!.id} `)), caller).toBe(true)
+    }
+    for (const caller of ["freshArg", "readBefore", "deadStoreAfter"]) {
+      expect(messages.some((m) => m.includes(`call site in ${fns.find((f) => f.name === caller)!.id} `)), caller).toBe(false)
+    }
+    expect(analysis.backwardFns.has(touchId)).toBe(false)
+  })
+
+  const at = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
+  const ref = { k: "ref", decl: "t:input.ts#Rec" } as const
+  const arrT = { k: "array", elem: ref, readonly: false } as const
+  const num = { k: "num" } as const
+  const X = "l:caller_x"
+  const x = (start: number): TsirExpr => ({ k: "var", ref: X as never, type: ref, span: at(start) })
+  const obj = (start: number, fields: ReadonlyArray<{ name: string; value: TsirExpr }> = []): TsirExpr => ({ k: "object", decl: "t:input.ts#Rec" as never, fields, type: ref, span: at(start) })
+  const letX: TsirStmt = { k: "let", id: X as never, name: "x", type: ref, mutable: false, init: obj(1) }
+  const touchCall = (args: readonly TsirExpr[], start: number): TsirStmt => ({ k: "expr", expr: { k: "call", callee: "v:input.ts#touch" as never, args, type: num, span: at(start) } })
+  const touch = { name: "touch", exported: false, params: [{ name: "b" }, { name: "c" }], mutated: ["b"], body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:touch_b" as never }, name: "f" }, value: { k: "lit", value: 1, type: num, span: at(0) } }] as TsirStmt[] }
+  const codes = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string }> = []): readonly string[] =>
+    analyzeParamOwnership(syntheticProgram([touch, { name: "caller", exported: true, params, body }])).violations.filter((v) => v.decl === "v:input.ts#touch").map((v) => v.code)
+  const push = (arg: TsirExpr, start: number): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: { k: "var", ref: "l:caller_bag" as never, type: arrT, span: at(start) }, args: [arg], type: num, span: at(start) })
+  const letBag: TsirStmt = { k: "let", id: "l:caller_bag" as never, name: "bag", type: arrT, mutable: false, init: { k: "array", items: [], type: arrT, span: at(2) } }
+
+  it("controls: a fresh last use, a caller parameter's last use", () => {
+    expect(codes([letX, touchCall([x(50), obj(52)], 49)])).toEqual([])
+    expect(codes([touchCall([{ k: "var", ref: "l:caller_p" as never, type: ref, span: at(50) }, obj(52)], 49)], [{ name: "p" }])).toEqual([])
+  })
+
+  it("an alias, a store, a wrap, a capture before the call: TSL-E301", () => {
+    expect(codes([letX, { k: "let", id: "l:caller_y" as never, name: "y", type: ref, mutable: false, init: x(10) }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    expect(codes([letX, letBag, { k: "expr", expr: push(x(10), 9) }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    expect(codes([letX, { k: "let", id: "l:caller_w" as never, name: "w", type: ref, mutable: false, init: obj(10, [{ name: "inner", value: x(11) }]) }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    const lambda: TsirExpr = { k: "lambda", params: [], body: { k: "lit", value: 1, type: num, span: at(11) }, captures: [X as never], type: { k: "fn", params: [], result: num, throws: null }, span: at(10) }
+    expect(codes([letX, { k: "let", id: "l:caller_g" as never, name: "g", type: ref, mutable: false, init: lambda }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+  })
+
+  it("the same call passes the argument again, directly or inside another argument: TSL-E301", () => {
+    expect(codes([letX, touchCall([x(50), x(51)], 49)])).toEqual(["TSL-E301"])
+    expect(codes([letX, touchCall([x(50), obj(51, [{ name: "inner", value: x(52) }])], 49)])).toEqual(["TSL-E301"])
+  })
+
+  it("a local bound to a value allocated elsewhere: TSL-E301", () => {
+    const bound: TsirStmt = { k: "let", id: X as never, name: "x", type: ref, mutable: false, init: { k: "field", obj: { k: "var", ref: "l:caller_p" as never, type: ref, span: at(1) }, name: "inner", optionalChain: false, type: ref, span: at(1) } }
+    expect(codes([bound, touchCall([x(50), obj(52)], 49)], [{ name: "p" }])).toEqual(["TSL-E301"])
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a retaining store of the argument in statement position %s before the call: TSL-E301", (_name, mk) => {
+    expect(codes([letX, letBag, mk(push(x(10), 9)), touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+  })
+
+  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a retaining store of the argument in expression position %s before the call: TSL-E301", (_name, mk) => {
+    expect(codes([letX, letBag, { k: "expr", expr: mk(push(x(10), 9)) }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+  })
+})

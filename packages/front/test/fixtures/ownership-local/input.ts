@@ -332,3 +332,74 @@ export const primitiveContainer = (): number => {
   w.n = 5;
   return item.n + w.n;
 };
+
+// --- T-P0-43: a last-use argument that another reference still reaches ---------
+
+/** Mutates its parameter; called only below. */
+const touch = (b: Item): void => {
+  b.n = 1;
+};
+
+/** Mutates its first parameter and reads its second. */
+const touchRead = (a: Item, b: Item): number => {
+  a.n = 1;
+  return b.n;
+};
+
+/** The T-P0-43 probes: JS 1, and the stored / wrapped value is changed. */
+export const aliasBefore = (): number => {
+  const x: Item = { n: 0 };
+  const y = x;
+  touch(x);
+  return y.n;
+};
+
+export const storedBefore = (): Item[] => {
+  const x: Item = { n: 0 };
+  const bag: Item[] = [];
+  bag.push(x);
+  touch(x);
+  return bag;
+};
+
+export const wrappedBefore = (): { inner: Item } => {
+  const x: Item = { n: 0 };
+  const w = { inner: x };
+  touch(x);
+  return w;
+};
+
+/** The same object as both parameters of one call: JS returns 1. */
+export const sameTwice = (): number => {
+  const x: Item = { n: 0 };
+  return touchRead(x, x);
+};
+
+/** A local bound to a part of another value: the other value observes it. */
+export const partOfOther = (w: { inner: Item }): number => {
+  const x = w.inner;
+  touch(x);
+  return w.inner.n;
+};
+
+/** Controls: a fresh local, a read-only earlier use, the accepted v0 residual
+ * (a store after the call is dead in the model: `x` is not read again). */
+export const freshArg = (): number => {
+  const x: Item = { n: 0 };
+  touch(x);
+  return 0;
+};
+
+export const readBefore = (): number => {
+  const x: Item = { n: 0 };
+  const k = x.n;
+  touch(x);
+  return k;
+};
+
+export const deadStoreAfter = (): number => {
+  const x: Item = { n: 0 };
+  touch(x);
+  x.n = 2;
+  return 0;
+};

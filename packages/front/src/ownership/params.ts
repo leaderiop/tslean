@@ -2,7 +2,7 @@ import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, Ts
 import { paramMutationFacts } from "../effects.ts"
 import { parseBuiltinMember } from "../mutating-members.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { externalRetainsArgs } from "./local.ts"
+import { argumentOwnershipOracle, externalRetainsArgs, type ArgumentOwnership } from "./local.ts"
 import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
@@ -11,7 +11,10 @@ import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../ts
  * A function that mutates a parameter is accepted only when EVERY call
  * site passes a uniquely owned argument — a fresh allocation (an object or
  * array literal in the caller), or a local whose LAST use in the caller is
- * this call (ownership transfers at the last reference). Exported
+ * this call (ownership transfers at the last reference) and that no other
+ * reference reaches: not aliased, stored, captured or kept before the call, not
+ * passed again by the same call, and allocated by the caller or a parameter of
+ * it (T-P0-43). Exported
  * functions with unknown callers are refused (TSL-E301) unless the
  * parameter is carried through a DECLARED owns-boundary (`//@ owns
  * <param>`, passed as an analysis option until the annotation scanner
@@ -74,6 +77,8 @@ interface CallSite {
   readonly caller: DeclId
   readonly callee: DeclId
   readonly args: readonly TsirExpr[]
+  /** The call expression itself (the escape query excludes its own argument). */
+  readonly expr: TsirExpr
   /** Span start of the call expression, for last-use ordering. */
   readonly spanStart: number
   /** `local@spanStart` keys of the argument references themselves — the
@@ -115,6 +120,7 @@ function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<L
         caller: fn.id,
         callee: expr.callee as DeclId,
         args: expr.args,
+        expr,
         spanStart: start,
         argRefs,
       })
@@ -443,6 +449,41 @@ function throwAfterMutation(
   return { firstMutation, throwsLater }
 }
 
+/** Why a last-use argument is still not uniquely owned at the call (T-P0-43),
+ * or `undefined` when it is. Spec 007 §4: "no other reference is reachable
+ * afterwards". A reference created BEFORE the call stays reachable: an alias
+ * binding, a store into a container, a capture, a retaining callee, the call's
+ * kept result (`ownership/local.ts` escape facts, the call's own argument
+ * position excluded); another argument of the same call (`touch2(x, x)`: the
+ * callee's two parameters are one object); a local that is not locally
+ * allocated (bound to another value, a loop element, a callback parameter). A
+ * parameter of the caller is the caller's to pass on: its own callers are
+ * checked, since the caller now mutates it too (T-P0-40). */
+function notUniqueAtCall(
+  caller: TsirFunction,
+  site: CallSite,
+  index: number,
+  local: LocalId,
+  ownershipOf: (fn: TsirFunction, local: LocalId, site: TsirExpr) => ArgumentOwnership,
+): string | undefined {
+  const again = site.args.some((arg, i) => {
+    if (i === index) return false
+    let found = false
+    walkTsirExpr(arg, {
+      expr: (inner) => {
+        if (inner.k === "var" && String(inner.ref) === local) found = true
+        if (inner.k === "lambda" && inner.captures.includes(local)) found = true
+      },
+    })
+    return found
+  })
+  if (again) return "the same call passes it again"
+  const facts = ownershipOf(caller, local, site.expr)
+  if (facts.escapedElsewhere) return "it was aliased, stored, captured or kept elsewhere"
+  if (!facts.allocated && !facts.isParam) return "it is bound to a value allocated elsewhere"
+  return undefined
+}
+
 /** Analyze the whole program. Pure and order-stable. */
 export function analyzeParamOwnership(
   program: TsirProgram,
@@ -497,6 +538,7 @@ export function analyzeParamOwnership(
     }
   }
 
+  const ownershipOf = argumentOwnershipOracle(program)
   const backwardFns = new Map<DeclId, LocalId[]>()
   const violations: ParamOwnershipViolation[] = []
   const assumedContracts: ParamOwnershipAssumption[] = []
@@ -574,7 +616,18 @@ export function analyzeParamOwnership(
             const lastOther = occurrences.filter(
               (pos) => pos !== site.spanStart && !site.argRefs.has(`${local}@${pos}`),
             )
-            if (occurrences.length > 0 && site.spanStart >= Math.max(...lastOther, -1)) continue
+            if (occurrences.length > 0 && site.spanStart >= Math.max(...lastOther, -1)) {
+              const caller = byId.get(site.caller)
+              const why = caller === undefined ? "its caller is unknown" : notUniqueAtCall(caller, site, paramDecls.indexOf(param), local, ownershipOf)
+              if (why === undefined) continue
+              accepted = false
+              violations.push({
+                decl: fn.id,
+                code: "TSL-E301",
+                message: `call site in ${site.caller} passes ${local} as its last use for mutated parameter ${param.id}, but ${why}: another reference observes the callee's mutation (spec 007 R-UniqueParam)`,
+              })
+              continue
+            }
           }
         }
         accepted = false
