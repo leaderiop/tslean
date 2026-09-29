@@ -65,6 +65,107 @@ function runTsirDeterminism() {
   process.exit(process.exitCode ?? 0)
 }
 
+/** Lean output determinism gate (T-P2-14, TSL-S6): translate the corpus twice
+ * in SEPARATE child processes and fail on any byte difference in the
+ * generated Lean (modules, `External.lean`, `Shapes.lean`, root import list)
+ * or the source maps (`*.sourcemap.json`). The two passes are also perturbed
+ * so that hidden inputs show up as differences: the second pass runs under a
+ * different time zone, locale and temp dir and visits the TSIR goldens in the
+ * REVERSE order, so a dependence on the clock, the locale, the environment or
+ * the module visiting order changes bytes. A missing or extra file is a
+ * difference too.
+ *
+ * `--self-test` proves the comparator itself: the second pass appends one
+ * random byte sequence to one generated file, and the gate must then FAIL
+ * (exit 1); the self-test exits 0 only when it does, and 1 when the injected
+ * difference went unnoticed. */
+function runLeanDeterminism(selfTest) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tsl-lean-det-"))
+  const repoUrl = `file://${process.cwd()}`
+  const runnerScript = `
+    import { mkdirSync, writeFileSync } from "node:fs"
+    import { dirname, join } from "node:path"
+    import { buildCorpus } from "${repoUrl}/scripts/gen-corpus-lean.mjs"
+    const [outDir, reverse, inject] = process.argv.slice(2)
+    const { files } = buildCorpus({ reverse: reverse === "reverse" })
+    const names = Object.keys(files)
+    if (inject === "inject") files[names[names.length - 1]] += "-- " + Math.random() + "\\n"
+    for (const [rel, content] of Object.entries(files)) {
+      const p = join(outDir, rel)
+      mkdirSync(dirname(p), { recursive: true })
+      writeFileSync(p, content, "utf8")
+    }
+  `
+  const runnerPath = path.join(root, "runner.mjs")
+  fs.writeFileSync(runnerPath, runnerScript)
+  const passes = [
+    { dir: path.join(root, "first"), order: "forward", inject: "clean", env: { TZ: "UTC", LC_ALL: "C", LANG: "C" } },
+    {
+      dir: path.join(root, "second"),
+      order: "reverse",
+      inject: selfTest ? "inject" : "clean",
+      env: { TZ: "Pacific/Auckland", LC_ALL: "en_US.UTF-8", LANG: "en_US.UTF-8", TMPDIR: root },
+    },
+  ]
+  const listFiles = (dir, base = "") =>
+    fs.readdirSync(path.join(dir, base), { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? listFiles(dir, `${base}${entry.name}/`) : [`${base}${entry.name}`],
+    )
+  try {
+    for (const pass of passes) {
+      fs.mkdirSync(pass.dir, { recursive: true })
+      const result = spawnSync(
+        process.execPath,
+        ["--experimental-strip-types", runnerPath, pass.dir, pass.order, pass.inject],
+        { cwd: process.cwd(), stdio: "pipe", encoding: "utf8", env: { ...process.env, ...pass.env } },
+      )
+      if (result.status !== 0) {
+        console.error(`lean-determinism: child process failed (exit ${result.status})\n${(result.stderr ?? "").slice(0, 2000)}`)
+        return 4
+      }
+    }
+    const [first, second] = passes.map((pass) => new Map(listFiles(pass.dir).sort().map((rel) => [rel, fs.readFileSync(path.join(pass.dir, rel))])))
+    const names = [...new Set([...first.keys(), ...second.keys()])].sort()
+    const differing = []
+    let maps = 0
+    for (const name of names) {
+      const a = first.get(name)
+      const b = second.get(name)
+      if (a === undefined || b === undefined) differing.push(`${name}: present in only one pass`)
+      else if (!a.equals(b)) differing.push(`${name}: first differing byte offset ${firstDifference(a, b)}`)
+      if (name.endsWith(".sourcemap.json")) maps += 1
+    }
+    if (selfTest) {
+      if (differing.length === 0) {
+        console.error("lean-determinism --self-test: an injected byte difference was NOT detected")
+        return 1
+      }
+      console.log(`lean-determinism --self-test: injected difference detected (${differing[0]})`)
+      return 0
+    }
+    if (differing.length > 0) {
+      console.error(`lean-determinism: ${differing.length} file(s) differ between the two processes:`)
+      for (const line of differing.slice(0, 20)) console.error(`  ${line}`)
+      return 1
+    }
+    if (names.length === 0) {
+      console.error("lean-determinism: the corpus translation produced no files")
+      return 4
+    }
+    console.log(
+      `lean-determinism: ${names.length} generated files (${maps} source maps) byte-identical across two processes ` +
+        "(second pass: other TZ/locale/TMPDIR, reversed module order)",
+    )
+    return 0
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}
+
+if (process.argv.includes("--lean")) {
+  process.exit(runLeanDeterminism(process.argv.includes("--self-test")))
+}
+
 if (process.argv.includes("--tsir")) {
   runTsirDeterminism()
   process.exit(process.exitCode ?? 0)
@@ -200,7 +301,7 @@ if (args.length === 1 && args[0] === "--tsir") {
 }
 
 if (args.length > 0) {
-  console.error("usage: node scripts/check-determinism.mjs [--tsir]")
+  console.error("usage: node scripts/check-determinism.mjs [--tsir | --lean [--self-test]]")
   process.exit(4)
 }
 

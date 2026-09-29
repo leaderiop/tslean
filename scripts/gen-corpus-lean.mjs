@@ -41,18 +41,21 @@ const pascal = (segment) =>
     .map((w) => (w === "" ? "" : w[0].toUpperCase() + w.slice(1)))
     .join("")
 
-function goldenModuleFiles() {
-  return readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json"))
+function goldenModuleFiles(reverse = false) {
+  const names = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json"))
+  // `reverse` is the determinism gate's (T-P2-14) order perturbation: the
+  // output must not depend on the order modules are visited.
+  return reverse ? names.sort().reverse() : names
 }
 
 /** Translate the golden modules (one Lean file per app module — lake maps a
  * module name to exactly one file). */
-export function buildCorpus() {
+export function buildCorpus({ reverse = false } = {}) {
   const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
   const files = {}
   const modules = []
   const covered = []
-  for (const name of goldenModuleFiles()) {
+  for (const name of goldenModuleFiles(reverse)) {
     const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
     const program = decodeTsirProgram({
       schemaVersion: "tsir/0",
