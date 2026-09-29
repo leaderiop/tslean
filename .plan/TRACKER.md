@@ -7,16 +7,16 @@
 | Status | Count |
 |---|---|
 | `todo` | 56 |
-| `claimed` | 9 |
+| `claimed` | 10 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
 | `done` | 126 |
 | `dropped` | 0 |
-| **total** | **192** |
+| **total** | **193** |
 
-Sizes: S = 58, M = 98, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 58, M = 99, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -96,6 +96,7 @@ Sizes: S = 58, M = 98, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-42](phases/P0-front-end/tasks/T-P0-42-shared-storage-through-containers.md) | Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read) | front | M | ★ | T-P0-39 |  | `todo` | — |
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `todo` | — |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `todo` | — |
+| [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `claimed` | omp-front-mut |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
