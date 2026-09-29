@@ -73,6 +73,17 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   fn("Math", "min", 2),
   fn("Math", "max", 2),
   fn("Math", "abs", 1),
+  // The facade rows of the remaining modelled members (T-P2-20). The rows are the
+  // EL-COMP-006 §3.1 tables: ints pass through `ceil`/`trunc`/`round`, NaN and the
+  // infinities are fixpoints, a `frac` fails `nonIntegral`; `sign` folds -0 to 0 (§2);
+  // `pow` is exact for safe integer bases and non-negative exponents with a safe
+  // result and fails `unsupported` for every other shape (NaN ** 0, 1 ** Infinity,
+  // negative or fractional exponents), never a wrong value.
+  fn("Math", "ceil", 1),
+  fn("Math", "trunc", 1),
+  fn("Math", "round", 1),
+  fn("Math", "sign", 1),
+  fn("Math", "pow", 2),
   fn("Number", "isInteger", 1, "opaque"),
   fn("Number", "isFinite", 1, "opaque"),
   fn("Number", "isNaN", 1, "opaque"),

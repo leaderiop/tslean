@@ -72,6 +72,12 @@ describe("evaluation order (ANF)", () => {
     expect(text(call("lib:es/Math#max"))).toContain("TsLean.Math.max []")
     expect(text(call("lib:es/Math#floor", X))).toContain("TsLean.Math.floor x")
     expect(text(call("lib:es/Math#abs", X))).toContain("TsLean.Math.abs x")
+    for (const member of ["ceil", "trunc", "round", "sign"]) {
+      expect(text(call(`lib:es/Math#${member}`, X))).toContain(`TsLean.Math.${member} x`)
+      expect(isMonadic(call(`lib:es/Math#${member}`, X))).toBe(true)
+    }
+    expect(text(call("lib:es/Math#pow", X, lit(2)))).toMatch(/TsLean\.Math\.pow x .+/)
+    expect(isMonadic(call("lib:es/Math#pow", X, lit(2)))).toBe(true)
     expect(isMonadic(call("lib:es/Math#max", X))).toBe(true)
   })
 

@@ -40,4 +40,67 @@ private def run (r : JsResult Unit JsNum) := r.run
 -- NaN wins over frac (NaN row is checked first)
 #guard run (TsLean.Math.max [.frac, .nan]) = some (.ok .nan)
 
+/-! ### `ceil` / `trunc` / `round` / `sign` / `pow` (T-P2-20)
+
+Each guard is checked against Node (`node -e` over the same inputs, recorded in the
+T-P2-20 handoff). Over the v0 domain the three rounding members are the identity on
+integers, NaN and the infinities (`Math.round`'s half-toward-+infinity rule only
+concerns non-integers, and a `frac` is a model failure, never a wrong value). A
+folded signed zero is the model's decision (EL-COMP-006 §2): `Math.ceil(-0)` and
+`Math.sign(-0)` are `-0` in JavaScript, `int 0` here. `pow` is exact for safe
+integer bases and non-negative exponents with a safe result (a 1375-case grid
+over bases -40..40 and exponents 0..60 matched `Math.pow` and `**` exactly) and
+fails `unsupported` on every other shape, including `NaN ** 0` (JS: 1) and
+`1 ** Infinity` (JS: NaN), which the model cannot answer faithfully. -/
+
+-- ceil / trunc / round: integers, NaN and the infinities are fixed points
+#guard run (TsLean.Math.ceil (.int 5)) = some (.ok (.int 5))
+#guard run (TsLean.Math.ceil (.int (-7))) = some (.ok (.int (-7)))
+#guard run (TsLean.Math.ceil .nan) = some (.ok .nan)
+#guard run (TsLean.Math.ceil .posInf) = some (.ok .posInf)
+#guard run (TsLean.Math.ceil .negInf) = some (.ok .negInf)
+#guard run (TsLean.Math.ceil (.int 0)) = some (.ok (.int 0))
+#guard run (TsLean.Math.trunc (.int (-7))) = some (.ok (.int (-7)))
+#guard run (TsLean.Math.trunc .nan) = some (.ok .nan)
+#guard run (TsLean.Math.trunc .posInf) = some (.ok .posInf)
+#guard run (TsLean.Math.trunc .negInf) = some (.ok .negInf)
+#guard run (TsLean.Math.round (.int 5)) = some (.ok (.int 5))
+#guard run (TsLean.Math.round (.int (-5))) = some (.ok (.int (-5)))
+#guard run (TsLean.Math.round .nan) = some (.ok .nan)
+#guard run (TsLean.Math.round .posInf) = some (.ok .posInf)
+#guard run (TsLean.Math.round .negInf) = some (.ok .negInf)
+-- a frac (Math.round(2.5) is 3, Math.round(-2.5) is -2, Math.ceil(0.5) is 1, ...) is a model failure
+#guard run (TsLean.Math.ceil .frac) = some (.error (.model .nonIntegral))
+#guard run (TsLean.Math.trunc .frac) = some (.error (.model .nonIntegral))
+#guard run (TsLean.Math.round .frac) = some (.error (.model .nonIntegral))
+-- sign (Node: 1, -1, 0, NaN, 1, -1; sign(-0) = -0 folded to 0)
+#guard run (TsLean.Math.sign (.int 5)) = some (.ok (.int 1))
+#guard run (TsLean.Math.sign (.int (-5))) = some (.ok (.int (-1)))
+#guard run (TsLean.Math.sign (.int 0)) = some (.ok (.int 0))
+#guard run (TsLean.Math.sign .nan) = some (.ok .nan)
+#guard run (TsLean.Math.sign .posInf) = some (.ok (.int 1))
+#guard run (TsLean.Math.sign .negInf) = some (.ok (.int (-1)))
+#guard run (TsLean.Math.sign .frac) = some (.error (.model .nonIntegral))
+-- pow (Node: 2**10 = 1024, 0**0 = 1, x**0 = 1, 0**5 = 0, (-1)**3 = -1, (-1)**4 = 1, (-2)**3 = -8, 1**50 = 1)
+#guard run (TsLean.Math.pow (.int 2) (.int 10)) = some (.ok (.int 1024))
+#guard run (TsLean.Math.pow (.int 0) (.int 0)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int 7) (.int 0)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int (-7)) (.int 0)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int 0) (.int 5)) = some (.ok (.int 0))
+#guard run (TsLean.Math.pow (.int (-1)) (.int 3)) = some (.ok (.int (-1)))
+#guard run (TsLean.Math.pow (.int (-1)) (.int 4)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int (-2)) (.int 3)) = some (.ok (.int (-8)))
+#guard run (TsLean.Math.pow (.int 1) (.int 50)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int 3) (.int 33)) = some (.ok (.int 5559060566555523))
+-- unmodelled shapes fail `unsupported` (Node: NaN**0 = 1, 1**Infinity = NaN, 2**-1 = 0.5, 0**-1 = Infinity,
+-- (-8)**(1/3) = NaN, 2**Infinity = Infinity, 2**53 = 9007199254740992 is not a safe result, 10**308 = 1e308)
+#guard run (TsLean.Math.pow .nan (.int 0)) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 1) .posInf) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 2) (.int (-1))) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 0) (.int (-1))) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int (-8)) .frac) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 2) .posInf) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 2) (.int 53)) = some (.error (.model .unsupported))
+#guard run (TsLean.Math.pow (.int 10) (.int 308)) = some (.error (.model .unsupported))
+
 end TsLean.Tests.MathCallee

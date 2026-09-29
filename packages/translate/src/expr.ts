@@ -112,6 +112,11 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/Math#min": { fn: "TsLean.Math.min", monadic: true, receiver: "first" },
   "lib:es/Math#floor": { fn: "TsLean.Math.floor", monadic: true, receiver: "first" },
   "lib:es/Math#abs": { fn: "TsLean.Math.abs", monadic: true, receiver: "first" },
+  "lib:es/Math#ceil": { fn: "TsLean.Math.ceil", monadic: true, receiver: "first" },
+  "lib:es/Math#trunc": { fn: "TsLean.Math.trunc", monadic: true, receiver: "first" },
+  "lib:es/Math#round": { fn: "TsLean.Math.round", monadic: true, receiver: "first" },
+  "lib:es/Math#sign": { fn: "TsLean.Math.sign", monadic: true, receiver: "first" },
+  "lib:es/Math#pow": { fn: "TsLean.Math.pow", monadic: true, receiver: "first" },
   // `s.has(v)` on a set of strings or booleans: pure `JsSet.has` on the key the
   // element type names (SameValueZero, ECMA-262 §24.2.3.7). Number elements use
   // the fallible `hasM` (see `libRow`): two erased `frac` keys cannot be told apart.

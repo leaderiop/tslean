@@ -354,6 +354,22 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("lowers Math.ceil / trunc / round / sign / pow to receiver-less libCalls, one argument per parameter (T-P2-20)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      for (const [name, member, arity] of [["mathCeil", "ceil", 1], ["mathTrunc", "trunc", 1], ["mathRound", "round", 1], ["mathSign", "sign", 1], ["mathPow", "pow", 2]] as const) {
+        const call = asExpr(lowerByName(name)) as unknown as { k: string; model: string; receiver: unknown; args: TsirExpr[] }
+        expect(call).toMatchObject({ k: "libCall", model: `lib:es/Math#${member}`, receiver: null })
+        expect(call.args).toHaveLength(arity)
+      }
+    })
+  })
+
+  it("refuses a spread argument of Math.pow instead of dropping it (TSL-E214)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(lowerByName("mathPowSpread")).toHaveProperty("code", "TSL-E214")
+    })
+  })
+
   it("refuses a spread argument of Math.max instead of dropping it (TSL-E214)", async () => {
     await exprFixture(({ lowerByName }) => {
       expect(lowerByName("mathMaxSpread")).toHaveProperty("code", "TSL-E214")
