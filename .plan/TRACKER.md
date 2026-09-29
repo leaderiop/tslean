@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 63 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 132 |
+| `done` | 133 |
 | `dropped` | 0 |
 | **total** | **200** |
 
@@ -153,7 +153,7 @@ Sizes: S = 59, M = 103, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-11e](phases/P2-translator/tasks/T-P2-11e-proof-port-e.md) | Proof port: RolePermissions, RulePolicyMutual, ChainSafety | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11e |
 | [T-P2-11f](phases/P2-translator/tasks/T-P2-11f-proof-port-f.md) | Proof port: SimplifyPolicy, VisibleFields, VoidAndReturnRecord, InlineObjectParam | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-A |
 | [T-P2-11g](phases/P2-translator/tasks/T-P2-11g-proof-port-g.md) | Proof port: JsonPredicates | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-B |
-| [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-B |
+| [T-P2-11h](phases/P2-translator/tasks/T-P2-11h-proof-port-h.md) | Proof port: JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-B |
 | [T-P2-11i](phases/P2-translator/tasks/T-P2-11i-proof-port-i.md) | Proof port: MatcherEval, MatcherRefs, FieldPathShape | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-C |
 | [T-P2-11j](phases/P2-translator/tasks/T-P2-11j-proof-port-j.md) | Proof port: PredicateTree | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-C |
 | [T-P2-11k](phases/P2-translator/tasks/T-P2-11k-proof-port-k.md) | Proof port: GroupByHead, IterativeRoleNames | translate | L |  | T-P2-13, T-P1-10 |  | `claimed` | omp-proof-D |
