@@ -196,8 +196,8 @@ describe("corpus source maps (47 modules)", () => {
     }
   })
 
-  it("totals: 68 functions, 6 constants, 124 types (50 spanned), 127 front refusals, no translator refusals", () => {
+  it("totals: 70 functions, 6 constants, 124 types (50 spanned), 125 front refusals, no translator refusals", () => {
     const maps = modules.map((m) => JSON.parse(load(m).committed))
-    expect(summarize(maps)).toEqual({ functions: 68, constants: 6, types: 124, typesWithSpan: 50, typesWithoutSpan: 74, refusedFront: 127, refusedTranslator: 0 })
+    expect(summarize(maps)).toEqual({ functions: 70, constants: 6, types: 124, typesWithSpan: 50, typesWithoutSpan: 74, refusedFront: 125, refusedTranslator: 0 })
   })
 })
