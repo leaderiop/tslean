@@ -15,12 +15,29 @@
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/rule-policy-mutual.ts#Record_tagRole"
+    }
+  ],
+  "module": "apps/rule-policy-mutual.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1681,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 29,
+        "start": 1410
+      },
+      "tsirId": "t:apps/rule-policy-mutual.ts#Policy"
     },
     {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule",
-      "leanLine": 15,
-      "spanSource": "statement",
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
       "ts": {
         "column": 1,
         "end": 1408,
@@ -29,10 +46,7 @@
         "start": 1324
       },
       "tsirId": "t:apps/rule-policy-mutual.ts#Rule"
-    }
-  ],
-  "module": "apps/rule-policy-mutual.ts",
-  "refused": [
+    },
     {
       "codes": [
         "TSL-E103"

@@ -1,5 +1,20 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.DecisionFold.Record_PNode",
+      "leanLine": 10,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1347,
+        "file": "apps/decision-fold.ts",
+        "line": 18,
+        "start": 969
+      },
+      "tsirId": "t:apps/decision-fold.ts#PNode"
+    }
+  ],
   "module": "apps/decision-fold.ts",
   "refused": [
     {

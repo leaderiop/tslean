@@ -815,6 +815,129 @@
       "id": "t:apps/payment-service.ts#Record_tagChargesIssuedReceiptState",
       "k": "record",
       "name": "Record_tagChargesIssuedReceiptState"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "paymentId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#Charge",
+      "k": "record",
+      "name": "Charge"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "paymentId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#PaymentRecord",
+      "k": "record",
+      "name": "PaymentRecord"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "charges",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-service.ts#Charge",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "payments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-service.ts#PaymentRecord",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#PaymentState",
+      "k": "record",
+      "name": "PaymentState"
+    },
+    {
+      "id": "t:apps/payment-service.ts#EnumChargedStored",
+      "k": "enum",
+      "members": [
+        "Charged",
+        "Stored"
+      ],
+      "name": "EnumChargedStored"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-service.ts#EnumChargedStored",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "state",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-service.ts#PaymentState",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-service.ts#PaymentOutcome",
+      "k": "record",
+      "name": "PaymentOutcome"
     }
   ]
 }

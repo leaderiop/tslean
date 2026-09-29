@@ -94,20 +94,6 @@
       "id": "t:apps/service-port.ts#User",
       "k": "record",
       "name": "User"
-    },
-    {
-      "exact": true,
-      "fields": [],
-      "id": "t:apps/service-port.ts#DatabaseService",
-      "k": "record",
-      "name": "DatabaseService"
-    },
-    {
-      "exact": true,
-      "fields": [],
-      "id": "t:apps/service-port.ts#AuditService",
-      "k": "record",
-      "name": "AuditService"
     }
   ]
 }

@@ -4,6 +4,41 @@
   "externals": [],
   "functions": [],
   "path": "apps/policy-trees.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "left",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/policy-trees.ts#PChain",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/policy-trees.ts#PChain",
+      "k": "record",
+      "name": "PChain"
+    }
+  ]
 }
 

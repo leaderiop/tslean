@@ -36,22 +36,6 @@
         "Permit"
       ],
       "name": "EnumDenyPermit"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "effect",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
-            "k": "ref"
-          }
-        }
-      ],
-      "id": "t:apps/rule-policy-mutual.ts#Rule",
-      "k": "record",
-      "name": "Rule"
     }
   ]
 }

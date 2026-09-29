@@ -388,6 +388,58 @@
       "id": "t:apps/policy-field-options.ts#Record_tagFieldsRole",
       "k": "record",
       "name": "Record_tagFieldsRole"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-field-options.ts#FieldOptions",
+      "k": "record",
+      "name": "FieldOptions"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "role",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-field-options.ts#RolePolicy",
+      "k": "record",
+      "name": "RolePolicy"
     }
   ]
 }

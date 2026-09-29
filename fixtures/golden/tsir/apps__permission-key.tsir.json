@@ -296,6 +296,50 @@
       "id": "t:apps/permission-key.ts#RecordAllowedKey",
       "k": "record",
       "name": "RecordAllowedKey"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "resource",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "action",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/permission-key.ts#Permission",
+      "k": "record",
+      "name": "Permission"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "allowed",
+          "optional": false,
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "id": "t:apps/permission-key.ts#Grant",
+      "k": "record",
+      "name": "Grant"
     }
   ]
 }

@@ -1,0 +1,181 @@
+import { readdirSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirTypeDecl } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
+import { withProject } from "../src/project.ts"
+import { SymbolFlags, SyntaxKind } from "../src/tsapi.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+interface TsInterface {
+  readonly file: string
+  readonly name: string
+  readonly fields: readonly { readonly name: string; readonly optional: boolean }[]
+}
+
+/** The interfaces of a project, with their property tables read straight off
+ * the checker (the ground truth the golden records are compared against). */
+function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInterface[] {
+  return withProject({ repoRoot, tsconfig }, ({ checker, sourceFiles }) => {
+    const found: TsInterface[] = []
+    for (const file of sourceFiles) {
+      if (file.isDeclarationFile) continue
+      const rel = file.fileName.startsWith(`${repoRoot}/`) ? file.fileName.slice(repoRoot.length + 1) : file.fileName
+      const rooted = rel.startsWith(`${prefix}/`) ? rel.slice(prefix.length + 1) : rel
+      if (!rooted.startsWith("apps/") && !rooted.includes("record-refusal/")) continue
+      for (const statement of file.statements ?? []) {
+        if (statement.kind !== SyntaxKind.InterfaceDeclaration) continue
+        const nameNode = (statement as unknown as { name?: never }).name
+        if (nameNode === undefined) continue
+        const symbol = checker.getSymbolAtLocation(nameNode)
+        const type = checker.getTypeAtLocation([nameNode])[0]
+        if (symbol === undefined || type === undefined) continue
+        found.push({
+          file: rooted,
+          name: symbol.name,
+          fields: checker
+            .getPropertiesOfType(type)
+            .map((p) => ({ name: p.name, optional: (p.flags & SymbolFlags.Optional) !== 0 })),
+        })
+      }
+    }
+    return found
+  })
+}
+
+/** T-P0-28 (TSL-S2): the front-end never emits a record with a different
+ * shape than its interface. Every interface of `fixtures/apps` is either a
+ * TSIR record with EXACTLY the interface's fields (by name, in checker
+ * order, with the same optionality) or a refused `t:` declaration whose code
+ * is an error diagnostic of the program at the interface's own span. A field
+ * silently dropped fails here. */
+describe("record field accounting (T-P0-28)", () => {
+  it("accounts for every field of every interface in fixtures/apps", async () => {
+    const root = repositoryRoot()
+    const fixturesRoot = resolve(root, "fixtures")
+    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
+    const interfaces = interfacesOf(fixturesRoot, "tsconfig.json", "")
+    expect(readdirSync(join(root, "fixtures/apps")).length).toBeGreaterThan(40)
+    expect(interfaces.length).toBeGreaterThan(20)
+
+    const declsById = new Map<string, TsirTypeDecl>()
+    for (const module of program.modules) for (const decl of module.types) declsById.set(decl.id, decl)
+    const outcomeById = new Map(outcomes.map((o) => [o.decl as string, o]))
+
+    const failures: string[] = []
+    let emitted = 0
+    let refused = 0
+    for (const iface of interfaces) {
+      const id = `t:${iface.file}#${iface.name}`
+      const outcome = outcomeById.get(id)
+      const decl = declsById.get(id)
+      if (outcome?.status === "refused") {
+        refused += 1
+        if (decl !== undefined) failures.push(`${id}: refused but still emitted as a ${decl.k}`)
+        const errorAtSite = program.diagnostics.some(
+          (d) =>
+            d.category === "error" &&
+            outcome.codes.includes(d.code as never) &&
+            d.span.file === iface.file &&
+            outcome.span !== undefined &&
+            d.span.start === outcome.span.start,
+        )
+        if (outcome.codes.length === 0 || !errorAtSite) failures.push(`${id}: refusal has no error diagnostic at the interface`)
+        continue
+      }
+      if (decl === undefined) {
+        failures.push(`${id}: neither a record nor a refusal (vanished)`)
+        continue
+      }
+      emitted += 1
+      if (decl.k !== "record") {
+        failures.push(`${id}: interface emitted as ${decl.k}`)
+        continue
+      }
+      const golden = decl.fields.map((f) => `${f.name}${f.optional ? "?" : ""}`)
+      const source = iface.fields.map((f) => `${f.name}${f.optional ? "?" : ""}`)
+      if (JSON.stringify([...golden].sort()) !== JSON.stringify([...source].sort())) {
+        failures.push(`${id}: record fields [${golden.join(", ")}] differ from the interface [${source.join(", ")}]`)
+      }
+    }
+    expect(failures).toEqual([])
+    expect(emitted + refused).toBe(interfaces.length)
+    expect(emitted).toBeGreaterThan(15)
+  })
+})
+
+/** Every `ref` in the program (type declarations, function/constant types
+ * and expression nodes) resolves to an emitted declaration: a refused type
+ * never lingers as a dangling reference. */
+function danglingRefs(
+  program: Awaited<ReturnType<typeof extractProgram>>["program"],
+): string[] {
+  const known = new Set<string>()
+  for (const module of program.modules) for (const decl of module.types) known.add(decl.id)
+  const dangling: string[] = []
+  const walk = (value: unknown, owner: string): void => {
+    if (value === null || typeof value !== "object") return
+    if (Array.isArray(value)) return value.forEach((v) => walk(v, owner))
+    const node = value as Record<string, unknown>
+    if (node["k"] === "ref" && typeof node["decl"] === "string" && !known.has(node["decl"])) {
+      dangling.push(`${owner} -> ${node["decl"]}`)
+    }
+    if (node["k"] === "object" && typeof node["decl"] === "string" && !known.has(node["decl"])) {
+      dangling.push(`${owner} -> ${node["decl"]}`)
+    }
+    for (const key of Object.keys(node)) walk(node[key], owner)
+  }
+  for (const module of program.modules) walk(module, module.path)
+  return dangling
+}
+
+describe("record refusal (T-P0-28)", async () => {
+  const root = repositoryRoot()
+  const rel = "packages/front/test/fixtures/record-refusal/input.ts"
+  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/record-refusal/tsconfig.json", { repoRoot: root })
+  const module = program.modules.find((m) => m.path === rel)
+  const emitted = (name: string) => module?.types.find((t) => t.name === name)
+  const outcome = (name: string, kind: "t" | "v" = "t") => outcomes.find((o) => o.decl === `${kind}:${rel}#${name}`)
+
+  it("emits a record whose fields all map, with every field", () => {
+    const good = emitted("Good")
+    expect(good?.k).toBe("record")
+    expect(good?.k === "record" ? good.fields.map((f) => f.name) : []).toEqual(["a", "b"])
+    expect(emitted("Fine")?.k).toBe("record")
+    expect(outcome("Good")?.status).toBe("typeOnly")
+  })
+
+  it("refuses a record with an unmappable field instead of emitting it without the field (TSL-E101)", () => {
+    expect(emitted("Bad")).toBeUndefined()
+    expect(outcome("Bad")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+    const site = program.diagnostics.filter((d) => d.category === "error" && d.span.file === rel && d.span.line === 13)
+    expect(site.map((d) => d.code)).toEqual(["TSL-E101"])
+    expect(site[0]?.message).toContain("field bad")
+  })
+
+  it("refuses everything that depends on the refused record, transitively, with the root cause's code", () => {
+    for (const name of ["Holder", "OptionalHolder", "Outer", "ThroughAlias", "HolderAlias"]) {
+      expect(emitted(name), `${name} must not be emitted`).toBeUndefined()
+      expect(outcome(name), `${name} outcome`).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+    }
+    for (const name of ["useBad", "useHolder"]) {
+      expect(outcome(name, "v")?.status, `${name} must refuse`).toBe("refused")
+    }
+    expect(outcome("useGood", "v")?.status).toBe("extracted")
+    expect(outcome("useFine", "v")?.status).toBe("extracted")
+  })
+
+  it("leaves no dangling reference to a refused declaration anywhere in the program", () => {
+    expect(danglingRefs(program)).toEqual([])
+  })
+})
+
+describe("no dangling references in fixtures/apps (T-P0-28)", () => {
+  it("resolves every type reference of the corpus program", async () => {
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
+    expect(danglingRefs(program)).toEqual([])
+  })
+})

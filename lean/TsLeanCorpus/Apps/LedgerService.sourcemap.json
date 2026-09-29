@@ -93,6 +93,20 @@
   "refused": [
     {
       "codes": [
+        "TSL-E109"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 715,
+        "file": "apps/ledger-service.ts",
+        "line": 20,
+        "start": 670
+      },
+      "tsirId": "t:apps/ledger-service.ts#Accounts"
+    },
+    {
+      "codes": [
         "TSL-E101"
       ],
       "reporter": "front",

@@ -53,6 +53,19 @@
   ],
   "refused": [
     {
+      "decl": "t:apps/authorization-service.ts#Grants",
+      "codes": [
+        "TSL-E109"
+      ],
+      "span": {
+        "file": "apps/authorization-service.ts",
+        "start": 617,
+        "end": 658,
+        "line": 19,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/authorization-service.ts#authorize",
       "codes": [
         "TSL-E101"
@@ -62,6 +75,19 @@
         "start": 950,
         "end": 1319,
         "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/class-service-port.ts#DirectoryShape",
+      "codes": [
+        "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 798,
+        "end": 898,
+        "line": 21,
         "column": 1
       }
     },
@@ -88,6 +114,19 @@
         "start": 1081,
         "end": 1265,
         "line": 29,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/combining-algorithms.ts#Rules",
+      "codes": [
+        "TSL-E109"
+      ],
+      "span": {
+        "file": "apps/combining-algorithms.ts",
+        "start": 1324,
+        "end": 1363,
+        "line": 33,
         "column": 1
       }
     },
@@ -378,6 +417,19 @@
       }
     },
     {
+      "decl": "t:apps/ledger-service.ts#Accounts",
+      "codes": [
+        "TSL-E109"
+      ],
+      "span": {
+        "file": "apps/ledger-service.ts",
+        "start": 670,
+        "end": 715,
+        "line": 20,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/ledger-service.ts#transfer",
       "codes": [
         "TSL-E101"
@@ -413,6 +465,32 @@
         "start": 1369,
         "end": 1775,
         "line": 24,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/matcher-union.ts#ValueRef",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 2611,
+        "end": 2654,
+        "line": 45,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/matcher-union.ts#Matcher",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 2656,
+        "end": 3131,
+        "line": 47,
         "column": 1
       }
     },
@@ -586,6 +664,19 @@
       }
     },
     {
+      "decl": "t:apps/payment-port.ts#GatewayService",
+      "codes": [
+        "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 1286,
+        "end": 1403,
+        "line": 43,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/payment-port.ts#Gateway",
       "codes": [
         "TSL-E101"
@@ -755,6 +846,32 @@
       }
     },
     {
+      "decl": "t:apps/record-unknown-widening.ts#Resource",
+      "codes": [
+        "TSL-E106"
+      ],
+      "span": {
+        "file": "apps/record-unknown-widening.ts",
+        "start": 1180,
+        "end": 1236,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/record-unknown-widening.ts#Stamped",
+      "codes": [
+        "TSL-E106"
+      ],
+      "span": {
+        "file": "apps/record-unknown-widening.ts",
+        "start": 1238,
+        "end": 1345,
+        "line": 25,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/record-unknown-widening.ts#stamp",
       "codes": [
         "TSL-E106"
@@ -803,6 +920,32 @@
         "start": 1025,
         "end": 1198,
         "line": 24,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/rule-policy-mutual.ts#Rule",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1324,
+        "end": 1408,
+        "line": 24,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/rule-policy-mutual.ts#Policy",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1410,
+        "end": 1681,
+        "line": 29,
         "column": 1
       }
     },
@@ -937,6 +1080,32 @@
       }
     },
     {
+      "decl": "t:apps/schema-alias-widening.ts#RoleName",
+      "codes": [
+        "TSL-E108"
+      ],
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2121,
+        "end": 2164,
+        "line": 39,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/schema-alias-widening.ts#SubjectId",
+      "codes": [
+        "TSL-E108"
+      ],
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2166,
+        "end": 2223,
+        "line": 41,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/schema-alias-widening.ts#describeRole",
       "codes": [
         "TSL-E108"
@@ -950,6 +1119,19 @@
       }
     },
     {
+      "decl": "t:apps/schema-struct-widening.ts#Obligation",
+      "codes": [
+        "TSL-E106"
+      ],
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1457,
+        "end": 1504,
+        "line": 30,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
         "TSL-E208"
@@ -959,6 +1141,19 @@
         "start": 1506,
         "end": 1617,
         "line": 32,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/schema-struct-widening.ts#Signature",
+      "codes": [
+        "TSL-E108"
+      ],
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1794,
+        "end": 1839,
+        "line": 40,
         "column": 1
       }
     },
@@ -985,6 +1180,19 @@
         "start": 1959,
         "end": 2072,
         "line": 44,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/schema-union-widening.ts#ValueRef",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/schema-union-widening.ts",
+        "start": 1514,
+        "end": 1557,
+        "line": 28,
         "column": 1
       }
     },
@@ -1106,6 +1314,32 @@
       }
     },
     {
+      "decl": "t:apps/service-port.ts#DatabaseService",
+      "codes": [
+        "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 826,
+        "end": 906,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/service-port.ts#AuditService",
+      "codes": [
+        "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 980,
+        "end": 1061,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/service-port.ts#Database",
       "codes": [
         "TSL-E101"
@@ -1141,6 +1375,19 @@
         "start": 1547,
         "end": 2038,
         "line": 44,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
+      "codes": [
+        "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1291,
+        "end": 1477,
+        "line": 29,
         "column": 1
       }
     },
@@ -1193,6 +1440,32 @@
         "start": 3223,
         "end": 3463,
         "line": 82,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/simplify-policy.ts#PolicyRule",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 1953,
+        "end": 2045,
+        "line": 33,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/simplify-policy.ts#Policy",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 2047,
+        "end": 2786,
+        "line": 38,
         "column": 1
       }
     },
@@ -1301,6 +1574,32 @@
       }
     },
     {
+      "decl": "t:apps/tagged-data-union.ts#EvaluationError",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2085,
+        "end": 2156,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#QadiError",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2367,
+        "end": 2430,
+        "line": 52,
+        "column": 1
+      }
+    },
+    {
       "decl": "v:apps/tagged-data-union.ts#missingAttribute",
       "codes": [
         "TSL-E111"
@@ -1349,6 +1648,19 @@
         "start": 3281,
         "end": 3394,
         "line": 78,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/tagged-data-union.ts#Decision",
+      "codes": [
+        "TSL-E103"
+      ],
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3543,
+        "end": 3578,
+        "line": 85,
         "column": 1
       }
     },
@@ -1404,16 +1716,6 @@
       }
     },
     {
-      "decl": "t:apps/authorization-service.ts#Grants",
-      "span": {
-        "file": "apps/authorization-service.ts",
-        "start": 617,
-        "end": 658,
-        "line": 19,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/authorization-service.ts#AuthorizationError",
       "span": {
         "file": "apps/authorization-service.ts",
@@ -1444,16 +1746,6 @@
       }
     },
     {
-      "decl": "t:apps/class-service-port.ts#DirectoryShape",
-      "span": {
-        "file": "apps/class-service-port.ts",
-        "start": 798,
-        "end": 898,
-        "line": 21,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/combining-algorithms.ts#RuleEffect",
       "span": {
         "file": "apps/combining-algorithms.ts",
@@ -1480,16 +1772,6 @@
         "start": 1239,
         "end": 1322,
         "line": 28,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/combining-algorithms.ts#Rules",
-      "span": {
-        "file": "apps/combining-algorithms.ts",
-        "start": 1324,
-        "end": 1363,
-        "line": 33,
         "column": 1
       }
     },
@@ -1624,16 +1906,6 @@
       }
     },
     {
-      "decl": "t:apps/ledger-service.ts#Accounts",
-      "span": {
-        "file": "apps/ledger-service.ts",
-        "start": 670,
-        "end": 715,
-        "line": 20,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/ledger-service.ts#TransferError",
       "span": {
         "file": "apps/ledger-service.ts",
@@ -1734,26 +2006,6 @@
       }
     },
     {
-      "decl": "t:apps/matcher-union.ts#ValueRef",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2611,
-        "end": 2654,
-        "line": 45,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/matcher-union.ts#Matcher",
-      "span": {
-        "file": "apps/matcher-union.ts",
-        "start": 2656,
-        "end": 3131,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/payment-port.ts#Charge",
       "span": {
         "file": "apps/payment-port.ts",
@@ -1790,16 +2042,6 @@
         "start": 1008,
         "end": 1061,
         "line": 34,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/payment-port.ts#GatewayService",
-      "span": {
-        "file": "apps/payment-port.ts",
-        "start": 1286,
-        "end": 1403,
-        "line": 43,
         "column": 1
       }
     },
@@ -2074,26 +2316,6 @@
       }
     },
     {
-      "decl": "t:apps/record-unknown-widening.ts#Resource",
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1180,
-        "end": 1236,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/record-unknown-widening.ts#Stamped",
-      "span": {
-        "file": "apps/record-unknown-widening.ts",
-        "start": 1238,
-        "end": 1345,
-        "line": 25,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/role-permissions.ts#RNode",
       "span": {
         "file": "apps/role-permissions.ts",
@@ -2110,26 +2332,6 @@
         "start": 1280,
         "end": 1322,
         "line": 22,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/rule-policy-mutual.ts#Rule",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1324,
-        "end": 1408,
-        "line": 24,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/rule-policy-mutual.ts#Policy",
-      "span": {
-        "file": "apps/rule-policy-mutual.ts",
-        "start": 1410,
-        "end": 1681,
-        "line": 29,
         "column": 1
       }
     },
@@ -2154,26 +2356,6 @@
       }
     },
     {
-      "decl": "t:apps/schema-alias-widening.ts#RoleName",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2121,
-        "end": 2164,
-        "line": 39,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/schema-alias-widening.ts#SubjectId",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2166,
-        "end": 2223,
-        "line": 41,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/schema-struct-widening.ts#Obligation",
       "span": {
         "file": "apps/schema-struct-widening.ts",
@@ -2184,32 +2366,12 @@
       }
     },
     {
-      "decl": "t:apps/schema-struct-widening.ts#Obligation",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1457,
-        "end": 1504,
-        "line": 30,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/schema-struct-widening.ts#Signature",
       "span": {
         "file": "apps/schema-struct-widening.ts",
         "start": 1619,
         "end": 1793,
         "line": 34,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/schema-struct-widening.ts#Signature",
-      "span": {
-        "file": "apps/schema-struct-widening.ts",
-        "start": 1794,
-        "end": 1839,
-        "line": 40,
         "column": 1
       }
     },
@@ -2274,16 +2436,6 @@
       }
     },
     {
-      "decl": "t:apps/schema-union-widening.ts#ValueRef",
-      "span": {
-        "file": "apps/schema-union-widening.ts",
-        "start": 1514,
-        "end": 1557,
-        "line": 28,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/security-label.ts#SecurityLabel",
       "span": {
         "file": "apps/security-label.ts",
@@ -2314,26 +2466,6 @@
       }
     },
     {
-      "decl": "t:apps/service-port.ts#DatabaseService",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 826,
-        "end": 906,
-        "line": 23,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/service-port.ts#AuditService",
-      "span": {
-        "file": "apps/service-port.ts",
-        "start": 980,
-        "end": 1061,
-        "line": 28,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/service-port.ts#PortError",
       "span": {
         "file": "apps/service-port.ts",
@@ -2350,16 +2482,6 @@
         "start": 1183,
         "end": 1289,
         "line": 24,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/signature-history.ts#SignatureHistoryShape",
-      "span": {
-        "file": "apps/signature-history.ts",
-        "start": 1291,
-        "end": 1477,
-        "line": 29,
         "column": 1
       }
     },
@@ -2400,56 +2522,6 @@
         "start": 1909,
         "end": 1951,
         "line": 31,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/simplify-policy.ts#PolicyRule",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 1953,
-        "end": 2045,
-        "line": 33,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/simplify-policy.ts#Policy",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 2047,
-        "end": 2786,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#EvaluationError",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2085,
-        "end": 2156,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#QadiError",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 2367,
-        "end": 2430,
-        "line": 52,
-        "column": 1
-      }
-    },
-    {
-      "decl": "t:apps/tagged-data-union.ts#Decision",
-      "span": {
-        "file": "apps/tagged-data-union.ts",
-        "start": 3543,
-        "end": 3578,
-        "line": 85,
         "column": 1
       }
     },
@@ -2516,6 +2588,16 @@
       }
     },
     {
+      "code": "TSL-E109",
+      "span": {
+        "file": "apps/authorization-service.ts",
+        "start": 617,
+        "end": 658,
+        "line": 19,
+        "column": 1
+      }
+    },
+    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/class-service-port.ts",
@@ -2576,6 +2658,36 @@
       }
     },
     {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 900,
+        "end": 1079,
+        "line": 25,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/class-service-port.ts",
+        "start": 798,
+        "end": 898,
+        "line": 21,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E109",
+      "span": {
+        "file": "apps/combining-algorithms.ts",
+        "start": 1324,
+        "end": 1363,
+        "line": 33,
+        "column": 1
+      }
+    },
+    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/cross-module-tagged-error.ts",
@@ -2613,6 +2725,16 @@
         "end": 1792,
         "line": 38,
         "column": 34
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/cross-module-tagged-error.ts",
+        "start": 1540,
+        "end": 1753,
+        "line": 31,
+        "column": 1
       }
     },
     {
@@ -3036,6 +3158,16 @@
       }
     },
     {
+      "code": "TSL-E109",
+      "span": {
+        "file": "apps/ledger-service.ts",
+        "start": 670,
+        "end": 715,
+        "line": 20,
+        "column": 1
+      }
+    },
+    {
       "code": "TSL-E118",
       "span": {
         "file": "apps/matcher-eval.ts",
@@ -3336,6 +3468,26 @@
       }
     },
     {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 2611,
+        "end": 2654,
+        "line": 45,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/matcher-union.ts",
+        "start": 2656,
+        "end": 3131,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/payment-port.ts",
@@ -3393,6 +3545,16 @@
         "end": 2362,
         "line": 70,
         "column": 24
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/payment-port.ts",
+        "start": 1286,
+        "end": 1403,
+        "line": 43,
+        "column": 1
       }
     },
     {
@@ -3513,6 +3675,16 @@
         "end": 1009,
         "line": 26,
         "column": 4
+      }
+    },
+    {
+      "code": "TSL-E110",
+      "span": {
+        "file": "apps/permission-support.ts",
+        "start": 498,
+        "end": 627,
+        "line": 10,
+        "column": 1
       }
     },
     {
@@ -3653,6 +3825,26 @@
         "end": 1499,
         "line": 32,
         "column": 34
+      }
+    },
+    {
+      "code": "TSL-E106",
+      "span": {
+        "file": "apps/record-unknown-widening.ts",
+        "start": 1180,
+        "end": 1236,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E106",
+      "span": {
+        "file": "apps/record-unknown-widening.ts",
+        "start": 1238,
+        "end": 1345,
+        "line": 25,
+        "column": 1
       }
     },
     {
@@ -3856,43 +4048,23 @@
       }
     },
     {
-      "code": "TSL-E208",
+      "code": "TSL-E103",
       "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
-        "line": 36,
-        "column": 76
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1410,
+        "end": 1681,
+        "line": 29,
+        "column": 1
       }
     },
     {
-      "code": "TSL-E208",
+      "code": "TSL-E103",
       "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2034,
-        "end": 2044,
-        "line": 36,
-        "column": 76
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2096,
-        "end": 2120,
-        "line": 38,
-        "column": 25
-      }
-    },
-    {
-      "code": "TSL-E108",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2254,
-        "end": 2258,
-        "line": 43,
-        "column": 30
+        "file": "apps/rule-policy-mutual.ts",
+        "start": 1324,
+        "end": 1408,
+        "line": 24,
+        "column": 1
       }
     },
     {
@@ -3933,6 +4105,66 @@
         "end": 2258,
         "line": 43,
         "column": 30
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2034,
+        "end": 2044,
+        "line": 36,
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E208",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2034,
+        "end": 2044,
+        "line": 36,
+        "column": 76
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2096,
+        "end": 2120,
+        "line": 38,
+        "column": 25
+      }
+    },
+    {
+      "code": "TSL-E108",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2254,
+        "end": 2258,
+        "line": 43,
+        "column": 30
+      }
+    },
+    {
+      "code": "TSL-E108",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2121,
+        "end": 2164,
+        "line": 39,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E108",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2166,
+        "end": 2223,
+        "line": 41,
+        "column": 1
       }
     },
     {
@@ -4013,6 +4245,26 @@
         "end": 1994,
         "line": 44,
         "column": 35
+      }
+    },
+    {
+      "code": "TSL-E106",
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1457,
+        "end": 1504,
+        "line": 30,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E108",
+      "span": {
+        "file": "apps/schema-struct-widening.ts",
+        "start": 1794,
+        "end": 1839,
+        "line": 40,
+        "column": 1
       }
     },
     {
@@ -4153,6 +4405,16 @@
         "end": 2855,
         "line": 59,
         "column": 27
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/schema-union-widening.ts",
+        "start": 1514,
+        "end": 1557,
+        "line": 28,
+        "column": 1
       }
     },
     {
@@ -4316,6 +4578,26 @@
       }
     },
     {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 826,
+        "end": 906,
+        "line": 23,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/service-port.ts",
+        "start": 980,
+        "end": 1061,
+        "line": 28,
+        "column": 1
+      }
+    },
+    {
       "code": "TSL-E121",
       "span": {
         "file": "apps/signature-history.ts",
@@ -4436,6 +4718,76 @@
       }
     },
     {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1479,
+        "end": 1727,
+        "line": 36,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E101",
+      "span": {
+        "file": "apps/signature-history.ts",
+        "start": 1291,
+        "end": 1477,
+        "line": 29,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 3245,
+        "end": 3250,
+        "line": 64,
+        "column": 26
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 3491,
+        "end": 3499,
+        "line": 73,
+        "column": 3
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 3681,
+        "end": 3686,
+        "line": 77,
+        "column": 26
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 3927,
+        "end": 3935,
+        "line": 86,
+        "column": 3
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 4340,
+        "end": 4346,
+        "line": 95,
+        "column": 26
+      }
+    },
+    {
       "code": "TSL-E103",
       "span": {
         "file": "apps/simplify-policy.ts",
@@ -4489,50 +4841,20 @@
       "code": "TSL-E103",
       "span": {
         "file": "apps/simplify-policy.ts",
-        "start": 3245,
-        "end": 3250,
-        "line": 64,
-        "column": 26
+        "start": 2047,
+        "end": 2786,
+        "line": 38,
+        "column": 1
       }
     },
     {
       "code": "TSL-E103",
       "span": {
         "file": "apps/simplify-policy.ts",
-        "start": 3491,
-        "end": 3499,
-        "line": 73,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3681,
-        "end": 3686,
-        "line": 77,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 3927,
-        "end": 3935,
-        "line": 86,
-        "column": 3
-      }
-    },
-    {
-      "code": "TSL-E103",
-      "span": {
-        "file": "apps/simplify-policy.ts",
-        "start": 4340,
-        "end": 4346,
-        "line": 95,
-        "column": 26
+        "start": 1953,
+        "end": 2045,
+        "line": 33,
+        "column": 1
       }
     },
     {
@@ -4733,6 +5055,96 @@
         "end": 5538,
         "line": 127,
         "column": 32
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2085,
+        "end": 2156,
+        "line": 47,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 2367,
+        "end": 2430,
+        "line": 52,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E103",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3543,
+        "end": 3578,
+        "line": 85,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1594,
+        "end": 1723,
+        "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1725,
+        "end": 1894,
+        "line": 35,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 1896,
+        "end": 2015,
+        "line": 42,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3156,
+        "end": 3279,
+        "line": 73,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 3281,
+        "end": 3394,
+        "line": 78,
+        "column": 1
+      }
+    },
+    {
+      "code": "TSL-E107",
+      "span": {
+        "file": "apps/tagged-data-union.ts",
+        "start": 5449,
+        "end": 5501,
+        "line": 125,
+        "column": 1
       }
     }
   ]

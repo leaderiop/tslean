@@ -4,6 +4,48 @@
   "externals": [],
   "functions": [],
   "path": "apps/predicate-tree.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "op",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "children",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/predicate-tree.ts#PNode",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/predicate-tree.ts#PNode",
+      "k": "record",
+      "name": "PNode"
+    }
+  ]
 }
 

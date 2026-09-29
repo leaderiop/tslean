@@ -11,6 +11,10 @@ namespace TsLeanCorpus.Apps.PolicyFieldOptions
 abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 /-- `Record_tagFieldsRole`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
 abbrev Record_Record_tagFieldsRole := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
+/-- `FieldOptions`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_FieldOptions := TsLeanCorpus.Shapes.Shape_fields_1c7206da
+/-- `RolePolicy`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
+abbrev Record_RolePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
 end TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions

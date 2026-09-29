@@ -9,9 +9,23 @@
       "tsirId": "t:apps/void-and-return-record.ts#RecordFields"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_Sink",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1717,
+        "file": "apps/void-and-return-record.ts",
+        "line": 31,
+        "start": 1649
+      },
+      "tsirId": "t:apps/void-and-return-record.ts#Sink"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey",
-      "leanLine": 16,
+      "leanLine": 18,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

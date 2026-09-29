@@ -7,6 +7,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PolicyTrees
 -- generated from apps/policy-trees.ts — do not edit
+structure Record_PChain where
+  op : TsLean.JsString
+  bound : TsLean.JsNum
+  left : (Option Record_PChain)
 end TsLeanCorpus.Apps.PolicyTrees
 
 namespace TsLeanCorpus.Apps.PolicyTrees

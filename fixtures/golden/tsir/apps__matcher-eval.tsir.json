@@ -4,6 +4,41 @@
   "externals": [],
   "functions": [],
   "path": "apps/matcher-eval.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "inner",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/matcher-eval.ts#MExpr",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/matcher-eval.ts#MExpr",
+      "k": "record",
+      "name": "MExpr"
+    }
+  ]
 }
 

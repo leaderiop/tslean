@@ -15,6 +15,34 @@
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/signature-history.ts#RecordResourceIdSubjectId"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 2078,
+        "file": "apps/signature-history.ts",
+        "line": 50,
+        "start": 1956
+      },
+      "tsirId": "t:apps/signature-history.ts#SignatureInput"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1289,
+        "file": "apps/signature-history.ts",
+        "line": 24,
+        "start": 1183
+      },
+      "tsirId": "t:apps/signature-history.ts#SignatureQuery"
     }
   ],
   "module": "apps/signature-history.ts",
@@ -32,6 +60,20 @@
         "start": 1479
       },
       "tsirId": "t:apps/signature-history.ts#SignatureHistory"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1477,
+        "file": "apps/signature-history.ts",
+        "line": 29,
+        "start": 1291
+      },
+      "tsirId": "t:apps/signature-history.ts#SignatureHistoryShape"
     },
     {
       "codes": [

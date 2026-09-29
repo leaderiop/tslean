@@ -26,6 +26,34 @@
       "reporter": "front",
       "ts": {
         "column": 1,
+        "end": 3131,
+        "file": "apps/matcher-union.ts",
+        "line": 47,
+        "start": 2656
+      },
+      "tsirId": "t:apps/matcher-union.ts#Matcher"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2654,
+        "file": "apps/matcher-union.ts",
+        "line": 45,
+        "start": 2611
+      },
+      "tsirId": "t:apps/matcher-union.ts#ValueRef"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
         "end": 3200,
         "file": "apps/matcher-union.ts",
         "line": 57,

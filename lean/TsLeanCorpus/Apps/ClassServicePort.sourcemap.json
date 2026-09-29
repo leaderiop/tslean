@@ -7,6 +7,20 @@
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/class-service-port.ts#RecordIdName"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_User",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 796,
+        "file": "apps/class-service-port.ts",
+        "line": 16,
+        "start": 743
+      },
+      "tsirId": "t:apps/class-service-port.ts#User"
     }
   ],
   "module": "apps/class-service-port.ts",
@@ -24,6 +38,20 @@
         "start": 900
       },
       "tsirId": "t:apps/class-service-port.ts#Directory"
+    },
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 898,
+        "file": "apps/class-service-port.ts",
+        "line": 21,
+        "start": 798
+      },
+      "tsirId": "t:apps/class-service-port.ts#DirectoryShape"
     },
     {
       "codes": [

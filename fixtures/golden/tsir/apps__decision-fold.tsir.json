@@ -4,6 +4,60 @@
   "externals": [],
   "functions": [],
   "path": "apps/decision-fold.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "key",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "bound",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "left",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/decision-fold.ts#PNode",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "name": "right",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/decision-fold.ts#PNode",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/decision-fold.ts#PNode",
+      "k": "record",
+      "name": "PNode"
+    }
+  ]
 }
 

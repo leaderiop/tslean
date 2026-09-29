@@ -429,6 +429,112 @@
       "id": "t:apps/payment-port.ts#RecordAuthCode",
       "k": "record",
       "name": "RecordAuthCode"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "paymentId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#Charge",
+      "k": "record",
+      "name": "Charge"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "charges",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-port.ts#Charge",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        },
+        {
+          "name": "payments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/payment-port.ts#Charge",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": false
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#PaymentState",
+      "k": "record",
+      "name": "PaymentState"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "state",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/payment-port.ts#PaymentState",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "receipt",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "chargesIssued",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#PaymentOutcome",
+      "k": "record",
+      "name": "PaymentOutcome"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "authCode",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/payment-port.ts#GatewayResult",
+      "k": "record",
+      "name": "GatewayResult"
     }
   ]
 }

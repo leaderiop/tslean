@@ -1,5 +1,20 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyTrees.Record_PChain",
+      "leanLine": 10,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1079,
+        "file": "apps/policy-trees.ts",
+        "line": 17,
+        "start": 904
+      },
+      "tsirId": "t:apps/policy-trees.ts#PChain"
+    }
+  ],
   "module": "apps/policy-trees.ts",
   "refused": [
     {

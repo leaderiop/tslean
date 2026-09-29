@@ -13,6 +13,34 @@
   "refused": [
     {
       "codes": [
+        "TSL-E108"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2164,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 39,
+        "start": 2121
+      },
+      "tsirId": "t:apps/schema-alias-widening.ts#RoleName"
+    },
+    {
+      "codes": [
+        "TSL-E108"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2223,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 41,
+        "start": 2166
+      },
+      "tsirId": "t:apps/schema-alias-widening.ts#SubjectId"
+    },
+    {
+      "codes": [
         "TSL-E107"
       ],
       "reporter": "front",

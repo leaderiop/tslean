@@ -2,6 +2,70 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Enum_EnumChargedStored",
+      "leanLine": 23,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/payment-service.ts#EnumChargedStored"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_Charge",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 768,
+        "file": "apps/payment-service.ts",
+        "line": 18,
+        "start": 685
+      },
+      "tsirId": "t:apps/payment-service.ts#Charge"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_PaymentOutcome",
+      "leanLine": 25,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1316,
+        "file": "apps/payment-service.ts",
+        "line": 33,
+        "start": 989
+      },
+      "tsirId": "t:apps/payment-service.ts#PaymentOutcome"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_PaymentRecord",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 860,
+        "file": "apps/payment-service.ts",
+        "line": 23,
+        "start": 770
+      },
+      "tsirId": "t:apps/payment-service.ts#PaymentRecord"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_PaymentState",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 987,
+        "file": "apps/payment-service.ts",
+        "line": 28,
+        "start": 862
+      },
+      "tsirId": "t:apps/payment-service.ts#PaymentState"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordChargesPayments",
       "leanLine": 13,
       "spanSource": null,
@@ -27,7 +91,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.findReceipt",
-      "leanLine": 21,
+      "leanLine": 31,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -41,7 +105,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.PaymentService.initialPaymentState",
-      "leanLine": 20,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 1,
@@ -55,7 +119,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.makeReceipt",
-      "leanLine": 30,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -69,7 +133,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentService.withStoredReceipt",
-      "leanLine": 34,
+      "leanLine": 44,
       "spanSource": "tsir",
       "ts": {
         "column": 34,

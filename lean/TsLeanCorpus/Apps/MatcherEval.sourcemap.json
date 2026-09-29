@@ -1,5 +1,20 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherEval.Record_MExpr",
+      "leanLine": 10,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1422,
+        "file": "apps/matcher-eval.ts",
+        "line": 22,
+        "start": 1232
+      },
+      "tsirId": "t:apps/matcher-eval.ts#MExpr"
+    }
+  ],
   "module": "apps/matcher-eval.ts",
   "refused": [
     {

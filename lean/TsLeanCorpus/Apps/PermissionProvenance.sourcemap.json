@@ -2,11 +2,67 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Permission",
+      "leanLine": 13,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 6926,
+        "file": "apps/permission-provenance.ts",
+        "line": 104,
+        "start": 6839
+      },
+      "tsirId": "t:apps/permission-provenance.ts#Permission"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 7210,
+        "file": "apps/permission-provenance.ts",
+        "line": 115,
+        "start": 7073
+      },
+      "tsirId": "t:apps/permission-provenance.ts#PermissionGrant"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_RecordActionResource",
       "leanLine": 11,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/permission-provenance.ts#RecordActionResource"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Role",
+      "leanLine": 14,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 7071,
+        "file": "apps/permission-provenance.ts",
+        "line": 109,
+        "start": 6928
+      },
+      "tsirId": "t:apps/permission-provenance.ts#Role"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState",
+      "leanLine": 20,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 7324,
+        "file": "apps/permission-provenance.ts",
+        "line": 121,
+        "start": 7212
+      },
+      "tsirId": "t:apps/permission-provenance.ts#WalkState"
     }
   ],
   "module": "apps/permission-provenance.ts",

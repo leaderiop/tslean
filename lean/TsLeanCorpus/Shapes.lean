@@ -85,12 +85,13 @@ structure Shape_depth_fields_69d3beff where
   fields : (Option (List TsLean.JsString))
   deriving Repr, BEq
 
-structure Shape_effect_4fe13642 where
-  effect : TsLean.JsString
-  deriving Repr, BEq
-
 structure Shape_empty_e3b0c442 where
   unit : Unit := ()
+  deriving Repr, BEq
+
+structure Shape_event_subjectId_9273488c where
+  event : TsLean.JsString
+  subjectId : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_fields_1c7206da where
@@ -106,6 +107,12 @@ structure Shape_fields_scope_signerRole_298257f8 where
   fields : (Option (List TsLean.JsString))
   scope : (Option TsLean.JsString)
   signerRole : (Option TsLean.JsString)
+  deriving Repr, BEq
+
+structure Shape_grantedBy_path_permission_db7a450f where
+  grantedBy : TsLean.JsString
+  path : (List TsLean.JsString)
+  permission : TsLean.JsString
   deriving Repr, BEq
 
 structure Shape_id_name_3fd87da5 where
@@ -142,6 +149,9 @@ structure Shape_permission_user_00653eea where
   permission : TsLean.JsString
   user : TsLean.JsString
   deriving Repr, BEq
+
+structure Shape_record_c8ea4b9f where
+  record : (TsLean.JsString → TsLean.JsResult TsLean.TslValue Unit)
 
 structure Shape_resourceId_subjectId_96747652 where
   resourceId : (Option TsLean.JsString)

@@ -88,6 +88,21 @@
     }
   ],
   "module": "apps/combining-algorithms.ts",
-  "refused": [],
+  "refused": [
+    {
+      "codes": [
+        "TSL-E109"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1363,
+        "file": "apps/combining-algorithms.ts",
+        "line": 33,
+        "start": 1324
+      },
+      "tsirId": "t:apps/combining-algorithms.ts#Rules"
+    }
+  ],
   "version": "tsl-map/1"
 }

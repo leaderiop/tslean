@@ -13,6 +13,10 @@ abbrev Record_Record := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 abbrev Enum_EnumAllowDeny := TsLean.JsString
 /-- `RecordLabelPolicyTag`: the canonical shape `Shape_label_policyTag_24041c45` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordLabelPolicyTag := TsLeanCorpus.Shapes.Shape_label_policyTag_24041c45
+/-- `Trace`: the canonical shape `Shape_label_policyTag_24041c45` (structural identity, T-P2-09-F4). -/
+abbrev Record_Trace := TsLeanCorpus.Shapes.Shape_label_policyTag_24041c45
+/-- `StampInput`: the canonical shape `Shape_event_subjectId_9273488c` (structural identity, T-P2-09-F4). -/
+abbrev Record_StampInput := TsLeanCorpus.Shapes.Shape_event_subjectId_9273488c
 end TsLeanCorpus.Apps.TaggedDataUnion
 
 namespace TsLeanCorpus.Apps.TaggedDataUnion

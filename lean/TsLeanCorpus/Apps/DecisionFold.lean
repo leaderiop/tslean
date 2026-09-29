@@ -7,6 +7,12 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.DecisionFold
 -- generated from apps/decision-fold.ts — do not edit
+structure Record_PNode where
+  tag : TsLean.JsString
+  key : TsLean.JsString
+  bound : TsLean.JsNum
+  left : (Option Record_PNode)
+  right : (Option Record_PNode)
 end TsLeanCorpus.Apps.DecisionFold
 
 namespace TsLeanCorpus.Apps.DecisionFold

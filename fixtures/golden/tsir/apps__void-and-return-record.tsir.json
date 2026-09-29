@@ -192,6 +192,30 @@
       "id": "t:apps/void-and-return-record.ts#RecordFields",
       "k": "record",
       "name": "RecordFields"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "record",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              }
+            ],
+            "result": {
+              "k": "void"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:apps/void-and-return-record.ts#Sink",
+      "k": "record",
+      "name": "Sink"
     }
   ]
 }

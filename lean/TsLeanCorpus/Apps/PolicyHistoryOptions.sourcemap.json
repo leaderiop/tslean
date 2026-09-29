@@ -10,6 +10,48 @@
     },
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 935,
+        "file": "apps/policy-history-options.ts",
+        "line": 16,
+        "start": 860
+      },
+      "tsirId": "t:apps/policy-history-options.ts#FieldOptions"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryOptions",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1031,
+        "file": "apps/policy-history-options.ts",
+        "line": 20,
+        "start": 937
+      },
+      "tsirId": "t:apps/policy-history-options.ts#HistoryOptions"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryPolicy",
+      "leanLine": 23,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1183,
+        "file": "apps/policy-history-options.ts",
+        "line": 24,
+        "start": 1033
+      },
+      "tsirId": "t:apps/policy-history-options.ts#HistoryPolicy"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields",
       "leanLine": 11,
       "spanSource": null,
@@ -35,7 +77,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey",
-      "leanLine": 22,
+      "leanLine": 28,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -49,7 +91,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.hasActed",
-      "leanLine": 30,
+      "leanLine": 36,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

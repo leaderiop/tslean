@@ -3,7 +3,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllowDeny",
-      "leanLine": 13,
+      "leanLine": 15,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/simplify-policy.ts#EnumAllowDeny"
@@ -11,7 +11,7 @@
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumDenyOverridesFirstApplicable",
-      "leanLine": 17,
+      "leanLine": 13,
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable"
@@ -23,12 +23,29 @@
       "spanSource": null,
       "ts": null,
       "tsirId": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion"
+    }
+  ],
+  "module": "apps/simplify-policy.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2786,
+        "file": "apps/simplify-policy.ts",
+        "line": 38,
+        "start": 2047
+      },
+      "tsirId": "t:apps/simplify-policy.ts#Policy"
     },
     {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule",
-      "leanLine": 15,
-      "spanSource": "statement",
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
       "ts": {
         "column": 1,
         "end": 2045,
@@ -37,10 +54,7 @@
         "start": 1953
       },
       "tsirId": "t:apps/simplify-policy.ts#PolicyRule"
-    }
-  ],
-  "module": "apps/simplify-policy.ts",
-  "refused": [
+    },
     {
       "codes": [
         "TSL-E103"

@@ -7,6 +7,10 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.MatcherEval
 -- generated from apps/matcher-eval.ts — do not edit
+structure Record_MExpr where
+  tag : TsLean.JsString
+  bound : TsLean.JsNum
+  inner : (Option Record_MExpr)
 end TsLeanCorpus.Apps.MatcherEval
 
 namespace TsLeanCorpus.Apps.MatcherEval

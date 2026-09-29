@@ -2,6 +2,20 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions",
+      "leanLine": 15,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 886,
+        "file": "apps/policy-field-options.ts",
+        "line": 16,
+        "start": 811
+      },
+      "tsirId": "t:apps/policy-field-options.ts#FieldOptions"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields",
       "leanLine": 11,
       "spanSource": null,
@@ -17,9 +31,23 @@
       "tsirId": "t:apps/policy-field-options.ts#Record_tagFieldsRole"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/policy-field-options.ts",
+        "line": 25,
+        "start": 1201
+      },
+      "tsirId": "t:apps/policy-field-options.ts#RolePolicy"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey",
-      "leanLine": 18,
+      "leanLine": 22,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -33,7 +61,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.hasRole",
-      "leanLine": 26,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 24,

@@ -187,6 +187,51 @@
       "id": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag",
       "k": "record",
       "name": "RecordLabelPolicyTag"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "policyTag",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/tagged-data-union.ts#EnumAllowDeny",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#Trace",
+      "k": "record",
+      "name": "Trace"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subjectId",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "event",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/tagged-data-union.ts#StampInput",
+      "k": "record",
+      "name": "StampInput"
     }
   ]
 }

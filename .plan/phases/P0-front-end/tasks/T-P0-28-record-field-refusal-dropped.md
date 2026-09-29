@@ -3,7 +3,7 @@ id: T-P0-28
 title: "A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface)"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: omp-front-28
 claimed_at: 2026-09-29T08:55:09Z
 size: S
@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/record-field-accounting.test.ts"
   - ".plan/reports/P2-proof-port/T-P0-28-frontier.md"
+  - ".plan/reports/P2-corpus-frontier.md"
+  - "packages/front/test/fixtures/record-refusal/**"
   - "packages/front/test/types.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
@@ -26,7 +28,7 @@ ccr: null
 
 # T-P0-28 — A record whose field fails to map is refused, not silently emitted without the field
 
-> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P2-11e](T-P2-11e-proof-port-e.md) (finding)
 > **Unblocks:** honest proofs over any module that mentions `Rule`, `PolicyRule` (T-P2-19)
 
@@ -48,9 +50,9 @@ A translation that silently drops a field is an unsound translation (a proof abo
 
 ## Acceptance criteria
 
-- [ ] no golden record has fewer fields than its TS interface (script: compare `types[].fields` with the interface property lists; the report of T-P2-11e has the comparison)
-- [ ] `errorDiagnostics` lists the refusal for the interface
-- [ ] `pnpm check` exits 0
+- [x] no golden record has fewer fields than its TS interface (script: compare `types[].fields` with the interface property lists; the report of T-P2-11e has the comparison)
+- [x] `errorDiagnostics` lists the refusal for the interface
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 

@@ -1,5 +1,20 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PredicateTree.Record_PNode",
+      "leanLine": 10,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1786,
+        "file": "apps/predicate-tree.ts",
+        "line": 23,
+        "start": 1408
+      },
+      "tsirId": "t:apps/predicate-tree.ts#PNode"
+    }
+  ],
   "module": "apps/predicate-tree.ts",
   "refused": [
     {

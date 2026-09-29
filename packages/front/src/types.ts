@@ -291,6 +291,35 @@ function refsDecl(type: TsirType, id: string): boolean {
   }
 }
 
+/** Every decl id a mapped type mentions. */
+function typeRefs(type: TsirType): TypeId[] {
+  switch (type.k) {
+    case "ref": return [type.decl]
+    case "array": return typeRefs(type.elem)
+    case "tuple": return type.elems.flatMap(typeRefs)
+    case "option": return typeRefs(type.some)
+    case "map": return [...typeRefs(type.key), ...typeRefs(type.value)]
+    case "set": return typeRefs(type.elem)
+    case "fn": return [...type.params.flatMap(typeRefs), ...typeRefs(type.result)]
+    case "lib": return type.args.flatMap(typeRefs)
+    default: return []
+  }
+}
+
+/** The decl ids a declaration mentions (field types, variant records,
+ * alias target). */
+function declRefs(decl: TsirTypeDecl): TypeId[] {
+  switch (decl.k) {
+    case "record": return decl.fields.flatMap((f) => typeRefs(f.type))
+    case "union": return decl.variants.map((v) => v.record)
+    case "alias": return typeRefs(decl.target)
+    default: return []
+  }
+}
+
+const isGenericDeclaration = (declaration: Node): boolean =>
+  ((declaration as unknown as { typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0
+
 /** Positivity: a self-reference reached through a Map/Set position makes the
  * recursion non-positive (EL-COMP-009/ADR-EL-012). */
 function refThroughCollection(type: TsirType, id: string): boolean {
@@ -566,6 +595,10 @@ export function mapType(
   if (typeName !== undefined) {
     const declaredId = ctx.ids.get(typeName)
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
+    // A record refused at collection time (T-P0-28) re-refuses at every
+    // reference site with its own code.
+    const refusedRecord = ctx.aliases.get(typeName)
+    if (refusedRecord !== undefined && isDiagnostic(refusedRecord)) return refusedRecord
     if (ctx.refusedEnums.has(typeName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${typeName}`)
     }
@@ -1166,11 +1199,18 @@ export function collectTypeDecls(
   // interfaces cache their refusal instead, and classes are refused.
   for (const entry of gathered) {
     if (entry.kind === SyntaxKind.InterfaceDeclaration) {
+      if (isGenericDeclaration(entry.declaration)) {
+        // A generic interface is not one record: every instantiation maps
+        // inline at its use site. Registering the name would make
+        // `Role<"admin">` resolve to the default-constraint shape.
+        continue
+      }
       if (indexInfosOf(ctx, entry.type).length > 0) {
-        ctx.aliases.set(
-          entry.name,
-          typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature"),
-        )
+        const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
+        ctx.aliases.set(entry.name, refusal)
+        // T-P0-28: the refusal is a located diagnostic of the module, not
+        // only a cache entry.
+        ctx.diagnostics.push(refusal)
       } else {
         ctx.ids.set(entry.name, entry.id)
       }
@@ -1241,7 +1281,7 @@ export function collectTypeDecls(
       continue
     }
     ctx.aliases.set(entry.name, mapped)
-
+  }
 
   // Pass 4 — classes are refused outright (v0 subset).
   for (const entry of gathered) {
@@ -1253,29 +1293,93 @@ export function collectTypeDecls(
   }
 
   // Pass 5 — interfaces: fields map against the (already registered) decl
-  // ids, so self-references resolve to refs.
+  // ids, so self-references resolve to refs. A record whose field cannot be
+  // mapped is REFUSED as a whole (T-P0-28): emitting it without the field
+  // would make every proof about the record a proof about another type.
+  const refused = new Map<TypeId, Diagnostic>()
+  const interfaces: Gathered[] = []
   for (const entry of gathered) {
     if (entry.kind !== SyntaxKind.InterfaceDeclaration) continue
+    if (isGenericDeclaration(entry.declaration)) continue
     if (ctx.aliases.has(entry.name)) continue
+    interfaces.push(entry)
     const fields: TsirField[] = []
+    let failure: Diagnostic | undefined
     for (const prop of ctx.checker.getPropertiesOfType(entry.type)) {
       const propType = ctx.checker.getTypeOfSymbol(prop)
-      if (propType === undefined) continue
-      const mapped = mapPropertyField(ctx, prop, propType, entry.declaration, 1)
+      const mapped =
+        propType === undefined
+          ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${prop.name}`)
+          : mapPropertyField(ctx, prop, propType, entry.declaration, 1)
       if (isDiagnostic(mapped)) {
-        ctx.diagnostics.push(mapped)
-        continue
+        failure = { ...mapped, message: `interface ${entry.name} is refused, field ${prop.name}: ${mapped.message}` }
+        break
       }
       if (refThroughCollection(mapped, entry.id)) {
-        ctx.diagnostics.push(
-          typeDiagnostic(ctx, "TSL-E109", entry.declaration, `interface ${entry.name} recurses through Map/Set`),
-        )
-        continue
+        failure = typeDiagnostic(ctx, "TSL-E109", entry.declaration, `interface ${entry.name} recurses through Map/Set`)
+        break
       }
       fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
     }
+    if (failure !== undefined) {
+      refused.set(entry.id, failure)
+      ctx.diagnostics.push(failure)
+      continue
+    }
     ctx.decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
   }
+
+  // Transitive refusal (T-P0-28): anything that mentions a refused type is
+  // refused with the root cause's code, to a fixpoint — a declaration, an
+  // interface or an alias, never silently emitted around a hole.
+  const nameOf = new Map<TypeId, Gathered>(interfaces.map((entry) => [entry.id, entry]))
+  const refuseDependent = (id: TypeId, at: Node, label: string, dependency: TypeId): void => {
+    const root = refused.get(dependency)!
+    const code = (root.code in TYPE_CODES ? root.code : "TSL-E116") as TypeDiagnosticCode
+    const derived: Diagnostic = {
+      ...typeDiagnostic(ctx, code, at, `${label} is refused because it depends on ${dependency}, which is refused (${root.code})`),
+      code: root.code,
+    }
+    refused.set(id, derived)
+    ctx.diagnostics.push(derived)
+  }
+  for (let changed = true; changed;) {
+    changed = false
+    for (const decl of [...ctx.decls.values()]) {
+      if (refused.has(decl.id)) continue
+      const dependency = declRefs(decl).find((ref) => refused.has(ref))
+      if (dependency === undefined) continue
+      const entry = nameOf.get(decl.id)
+      if (entry === undefined) {
+        // A synthesized declaration (union, inline record): no source
+        // statement of its own, so it carries the root cause without a
+        // second diagnostic.
+        refused.set(decl.id, refused.get(dependency)!)
+      } else {
+        refuseDependent(decl.id, entry.declaration, `interface ${entry.name}`, dependency)
+      }
+      changed = true
+    }
+    for (const entry of gathered) {
+      if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
+      const target = ctx.aliases.get(entry.name)
+      if (target === undefined || isDiagnostic(target)) continue
+      const dependency = typeRefs(target).find((ref) => refused.has(ref))
+      if (dependency === undefined) continue
+      refuseDependent(entry.id, entry.declaration, `type alias ${entry.name}`, dependency)
+      ctx.aliases.set(entry.name, refused.get(entry.id)!)
+      changed = true
+    }
+  }
+  // Publish the refusals: the declaration leaves the decl table and the
+  // name resolves to the refusal at every later reference site.
+  for (const [id, diagnostic] of refused) {
+    ctx.decls.delete(id)
+    const entry = nameOf.get(id)
+    if (entry !== undefined) {
+      ctx.ids.delete(entry.name)
+      ctx.aliases.set(entry.name, diagnostic)
+    }
   }
   return ctx.decls
 }

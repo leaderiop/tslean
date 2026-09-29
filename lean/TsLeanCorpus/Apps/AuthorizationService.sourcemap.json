@@ -55,6 +55,20 @@
   "refused": [
     {
       "codes": [
+        "TSL-E109"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 658,
+        "file": "apps/authorization-service.ts",
+        "line": 19,
+        "start": 617
+      },
+      "tsirId": "t:apps/authorization-service.ts#Grants"
+    },
+    {
+      "codes": [
         "TSL-E101"
       ],
       "reporter": "front",

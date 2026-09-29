@@ -16,31 +16,6 @@
       "name": "EnumFirstIntersectionUnion"
     },
     {
-      "id": "t:apps/simplify-policy.ts#EnumAllowDeny",
-      "k": "enum",
-      "members": [
-        "Allow",
-        "Deny"
-      ],
-      "name": "EnumAllowDeny"
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "effect",
-          "optional": false,
-          "type": {
-            "decl": "t:apps/simplify-policy.ts#EnumAllowDeny",
-            "k": "ref"
-          }
-        }
-      ],
-      "id": "t:apps/simplify-policy.ts#PolicyRule",
-      "k": "record",
-      "name": "PolicyRule"
-    },
-    {
       "id": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
       "k": "enum",
       "members": [
@@ -48,6 +23,15 @@
         "FirstApplicable"
       ],
       "name": "EnumDenyOverridesFirstApplicable"
+    },
+    {
+      "id": "t:apps/simplify-policy.ts#EnumAllowDeny",
+      "k": "enum",
+      "members": [
+        "Allow",
+        "Deny"
+      ],
+      "name": "EnumAllowDeny"
     }
   ]
 }

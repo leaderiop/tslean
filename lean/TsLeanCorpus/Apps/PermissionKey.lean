@@ -11,6 +11,10 @@ namespace TsLeanCorpus.Apps.PermissionKey
 abbrev Record_RecordActionResource := TsLeanCorpus.Shapes.Shape_action_resource_43287537
 /-- `RecordAllowedKey`: the canonical shape `Shape_allowed_key_ace7e277` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordAllowedKey := TsLeanCorpus.Shapes.Shape_allowed_key_ace7e277
+/-- `Permission`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
+abbrev Record_Permission := TsLeanCorpus.Shapes.Shape_action_resource_43287537
+/-- `Grant`: the canonical shape `Shape_allowed_key_ace7e277` (structural identity, T-P2-09-F4). -/
+abbrev Record_Grant := TsLeanCorpus.Shapes.Shape_allowed_key_ace7e277
 end TsLeanCorpus.Apps.PermissionKey
 
 namespace TsLeanCorpus.Apps.PermissionKey

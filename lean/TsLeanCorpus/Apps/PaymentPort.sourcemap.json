@@ -2,6 +2,62 @@
   "entries": [
     {
       "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_Charge",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 749,
+        "file": "apps/payment-port.ts",
+        "line": 16,
+        "start": 684
+      },
+      "tsirId": "t:apps/payment-port.ts#Charge"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult",
+      "leanLine": 25,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1061,
+        "file": "apps/payment-port.ts",
+        "line": 34,
+        "start": 1008
+      },
+      "tsirId": "t:apps/payment-port.ts#GatewayResult"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome",
+      "leanLine": 23,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 941,
+        "file": "apps/payment-port.ts",
+        "line": 26,
+        "start": 827
+      },
+      "tsirId": "t:apps/payment-port.ts#PaymentOutcome"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentState",
+      "leanLine": 21,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 825,
+        "file": "apps/payment-port.ts",
+        "line": 21,
+        "start": 751
+      },
+      "tsirId": "t:apps/payment-port.ts#PaymentState"
+    },
+    {
+      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_RecordAuthCode",
       "leanLine": 17,
       "spanSource": null,
@@ -35,7 +91,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
-      "leanLine": 22,
+      "leanLine": 30,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -49,6 +105,20 @@
   ],
   "module": "apps/payment-port.ts",
   "refused": [
+    {
+      "codes": [
+        "TSL-E101"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1403,
+        "file": "apps/payment-port.ts",
+        "line": 43,
+        "start": 1286
+      },
+      "tsirId": "t:apps/payment-port.ts#GatewayService"
+    },
     {
       "codes": [
         "TSL-E101"

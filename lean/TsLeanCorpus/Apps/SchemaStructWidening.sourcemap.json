@@ -9,6 +9,34 @@
       "reporter": "front",
       "ts": {
         "column": 1,
+        "end": 1504,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 30,
+        "start": 1457
+      },
+      "tsirId": "t:apps/schema-struct-widening.ts#Obligation"
+    },
+    {
+      "codes": [
+        "TSL-E108"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 1839,
+        "file": "apps/schema-struct-widening.ts",
+        "line": 40,
+        "start": 1794
+      },
+      "tsirId": "t:apps/schema-struct-widening.ts#Signature"
+    },
+    {
+      "codes": [
+        "TSL-E106"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
         "end": 1957,
         "file": "apps/schema-struct-widening.ts",
         "line": 42,

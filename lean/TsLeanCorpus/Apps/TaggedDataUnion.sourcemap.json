@@ -25,9 +25,37 @@
       "tsirId": "t:apps/tagged-data-union.ts#RecordLabelPolicyTag"
     },
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_StampInput",
+      "leanLine": 19,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 5447,
+        "file": "apps/tagged-data-union.ts",
+        "line": 120,
+        "start": 5362
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#StampInput"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace",
+      "leanLine": 17,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 4855,
+        "file": "apps/tagged-data-union.ts",
+        "line": 105,
+        "start": 4765
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Trace"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
-      "leanLine": 20,
+      "leanLine": 24,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -41,7 +69,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
-      "leanLine": 23,
+      "leanLine": 27,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -85,6 +113,20 @@
     },
     {
       "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3578,
+        "file": "apps/tagged-data-union.ts",
+        "line": 85,
+        "start": 3543
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#Decision"
+    },
+    {
+      "codes": [
         "TSL-E121"
       ],
       "reporter": "front",
@@ -96,6 +138,20 @@
         "start": 3281
       },
       "tsirId": "t:apps/tagged-data-union.ts#Deny"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2156,
+        "file": "apps/tagged-data-union.ts",
+        "line": 47,
+        "start": 2085
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#EvaluationError"
     },
     {
       "codes": [
@@ -124,6 +180,20 @@
         "start": 1594
       },
       "tsirId": "t:apps/tagged-data-union.ts#MissingResource"
+    },
+    {
+      "codes": [
+        "TSL-E103"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2430,
+        "file": "apps/tagged-data-union.ts",
+        "line": 52,
+        "start": 2367
+      },
+      "tsirId": "t:apps/tagged-data-union.ts#QadiError"
     },
     {
       "codes": [

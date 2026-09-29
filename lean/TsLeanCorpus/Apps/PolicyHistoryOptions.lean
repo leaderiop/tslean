@@ -15,6 +15,12 @@ abbrev Enum_EnumAnyResource := TsLean.JsString
 abbrev Record_RecordFieldsScope := TsLeanCorpus.Shapes.Shape_fields_scope_8cd0515e
 /-- `Record_tagEventFieldsScope`: the canonical shape `Shape_tag_event_fields_scope_3aaca488` (structural identity, T-P2-09-F4). -/
 abbrev Record_Record_tagEventFieldsScope := TsLeanCorpus.Shapes.Shape_tag_event_fields_scope_3aaca488
+/-- `FieldOptions`: the canonical shape `Shape_fields_1c7206da` (structural identity, T-P2-09-F4). -/
+abbrev Record_FieldOptions := TsLeanCorpus.Shapes.Shape_fields_1c7206da
+/-- `HistoryOptions`: the canonical shape `Shape_fields_scope_8cd0515e` (structural identity, T-P2-09-F4). -/
+abbrev Record_HistoryOptions := TsLeanCorpus.Shapes.Shape_fields_scope_8cd0515e
+/-- `HistoryPolicy`: the canonical shape `Shape_tag_event_fields_scope_3aaca488` (structural identity, T-P2-09-F4). -/
+abbrev Record_HistoryPolicy := TsLeanCorpus.Shapes.Shape_tag_event_fields_scope_3aaca488
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

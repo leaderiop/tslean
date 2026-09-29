@@ -1,5 +1,20 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherRefs.Record_MNode",
+      "leanLine": 10,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 1367,
+        "file": "apps/matcher-refs.ts",
+        "line": 18,
+        "start": 1079
+      },
+      "tsirId": "t:apps/matcher-refs.ts#MNode"
+    }
+  ],
   "module": "apps/matcher-refs.ts",
   "refused": [
     {

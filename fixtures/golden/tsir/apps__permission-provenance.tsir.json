@@ -26,6 +26,132 @@
       "id": "t:apps/permission-provenance.ts#RecordActionResource",
       "k": "record",
       "name": "RecordActionResource"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "resource",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "action",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/permission-provenance.ts#Permission",
+      "k": "record",
+      "name": "Permission"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permissions",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#Permission",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "inherits",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#Role",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/permission-provenance.ts#Role",
+      "k": "record",
+      "name": "Role"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "permission",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "grantedBy",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/permission-provenance.ts#PermissionGrant",
+      "k": "record",
+      "name": "PermissionGrant"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "seen",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#Role",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "grants",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/permission-provenance.ts#PermissionGrant",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/permission-provenance.ts#WalkState",
+      "k": "record",
+      "name": "WalkState"
     }
   ]
 }

@@ -207,10 +207,16 @@ export function buildProgram(
     })
     const lowered = lowerModuleDeclarations(context, file, rel)
     moduleDiagnostics.push(...lowered.diagnostics)
+    const types = typeDeclarations(context, file)
+    // T-P0-28: type-collection refusals (unmappable field, refused
+    // dependency, index signature, class, enum, alias) are diagnostics of
+    // the module, and the type declaration they sit on is a refused
+    // outcome — never a `typeOnly` declaration that quietly lost a field.
+    surfaceTypeRefusals(context, moduleDiagnostics, lowered.outcomes)
     for (const outcome of lowered.outcomes) outcomes.push(outcome)
     modules.push({
       path: rel,
-      types: typeDeclarations(context, file),
+      types,
       functions: [...lowered.functions].sort((a, b) => a.name.localeCompare(b.name)),
       constants: lowered.constants,
       externals: lowered.externals,
@@ -248,6 +254,33 @@ function typeContext(
     aliases: new Map(),
     refusedEnums: new Set<string>(),
     diagnostics: [],
+  }
+}
+
+function sameSpan(a: SourceSpan, b: SourceSpan): boolean {
+  return a.file === b.file && a.start === b.start && a.end === b.end
+}
+
+/** Merge the diagnostics `collectTypeDecls` recorded into the module's and
+ * turn every `typeOnly` outcome whose statement carries one into a refusal
+ * with that code. Idempotent against diagnostics lowering already emitted. */
+function surfaceTypeRefusals(
+  ctx: LowerContext,
+  moduleDiagnostics: Diagnostic[],
+  outcomes: DeclarationOutcome[],
+): void {
+  for (const diagnostic of ctx.types.diagnostics) {
+    const known = moduleDiagnostics.some(
+      (d) => d.code === diagnostic.code && d.message === diagnostic.message && sameSpan(d.span, diagnostic.span),
+    )
+    if (!known) moduleDiagnostics.push(diagnostic)
+    const index = outcomes.findIndex(
+      (o) => o.status === "typeOnly" && o.decl.startsWith("t:") && o.span !== undefined && sameSpan(o.span, diagnostic.span),
+    )
+    const outcome = outcomes[index]
+    if (outcome !== undefined) {
+      outcomes[index] = { ...outcome, status: "refused", codes: [diagnostic.code as DiagnosticCode] }
+    }
   }
 }
 

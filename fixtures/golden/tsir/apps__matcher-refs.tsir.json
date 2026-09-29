@@ -4,6 +4,41 @@
   "externals": [],
   "functions": [],
   "path": "apps/matcher-refs.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "refTag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "inner",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "decl": "t:apps/matcher-refs.ts#MNode",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "id": "t:apps/matcher-refs.ts#MNode",
+      "k": "record",
+      "name": "MNode"
+    }
+  ]
 }
 

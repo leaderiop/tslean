@@ -4,6 +4,45 @@
   "externals": [],
   "functions": [],
   "path": "apps/role-permissions.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "perms",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "inherits",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/role-permissions.ts#RNode",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/role-permissions.ts#RNode",
+      "k": "record",
+      "name": "RNode"
+    }
+  ]
 }
 
