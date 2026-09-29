@@ -481,6 +481,12 @@ function notUniqueAtCall(
   const facts = ownershipOf(caller, local, site.expr)
   if (facts.escapedElsewhere) return "it was aliased, stored, captured or kept elsewhere"
   if (!facts.allocated && !facts.isParam) return "it is bound to a value allocated elsewhere"
+  // The callee writes the argument's storage and may write BELOW its slots
+  // (`touchW = (w) => { w.inner.n = 1 }`): a value the argument holds by
+  // reference is reached, and its other holder (`const w = { inner: x }`: `x`)
+  // observes the write, while the backward function rebinds only `w` (reviewer
+  // amendment; the local analogue is T-P0-42's rule in `ownership/local.ts`).
+  if (facts.holdsShared) return "it holds, by reference, a value another name also holds"
   return undefined
 }
 

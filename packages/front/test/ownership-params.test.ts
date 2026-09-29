@@ -776,6 +776,24 @@ describe("uniqueness of a last-use argument (T-P0-43)", () => {
     expect(codes([bound, touchCall([x(50), obj(52)], 49)], [{ name: "p" }])).toEqual(["TSL-E301"])
   })
 
+
+  // Reviewer amendment: the argument itself is fresh and unaliased, but it HOLDS
+  // a value another name holds (T-P0-42 contents): the callee may write below
+  // its slots (`w.inner.n = 1`), which the other holder observes, while the
+  // backward function rebinds only the argument. Node: `const x = { n: 0 };
+  // const w = { inner: x }; touchW(w); x.n` is 1.
+  it("an argument that holds, by reference, a value another name holds: TSL-E301; fresh contents accepted", () => {
+    const W = "l:caller_w"
+    const w = (start: number): TsirExpr => ({ k: "var", ref: W as never, type: ref, span: at(start) })
+    const letW = (inner: TsirExpr): TsirStmt => ({ k: "let", id: W as never, name: "w", type: ref, mutable: false, init: obj(10, [{ name: "inner", value: inner }]) })
+    expect(codes([letX, letW(x(11)), touchCall([w(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    const moduleValue: TsirExpr = { k: "var", ref: "v:input.ts#SHARED" as never, type: ref, span: at(11) }
+    expect(codes([letW(moduleValue), touchCall([w(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    const storeInto: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: W as never }, name: "inner" }, value: x(20) }
+    expect(codes([letX, letW(obj(11)), storeInto, touchCall([w(50), obj(52)], 49)])).toEqual(["TSL-E301"])
+    expect(codes([letW(obj(11)), touchCall([w(50), obj(52)], 49)])).toEqual([])
+  })
+
   it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a retaining store of the argument in statement position %s before the call: TSL-E301", (_name, mk) => {
     expect(codes([letX, letBag, mk(push(x(10), 9)), touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
   })

@@ -283,6 +283,10 @@ interface Facts {
   readonly forOfs: ReadonlyArray<{ readonly root: LocalId; readonly body: readonly TsirStmt[] }>
   /** Field/index mutations rooted at a parameter or loop binding. */
   readonly pendingRoots: Set<LocalId>
+  /** The parameters of every function value (lambda) in the body (reviewer
+   * amendment to T-P0-43): a write rooted at one writes the storage of whatever
+   * the function value is called with. */
+  readonly lambdaParams: ReadonlySet<LocalId>
 }
 
 /** A call site whose own argument reference to `local` is not an escape: the
@@ -550,7 +554,14 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     },
   })
   for (const local of reboundElsewhere) allocated.delete(local)
+  const lambdaParams = new Set<LocalId>()
+  walkStmts(fn.body, {
+    expr: (expr) => {
+      if (expr.k === "lambda") for (const param of expr.params) lambdaParams.add(param.id)
+    },
+  })
   return {
+    lambdaParams,
     locals,
     allocated,
     params,
@@ -691,6 +702,24 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
           }
           continue
         }
+        // A write through a function value's own parameter (`aa.forEach((a) => {
+        // a.push(9) })`, `const f = (a) => { a.push(1) }; f(inner)`) writes the
+        // storage of the value the callback is CALLED with: an element of the
+        // host's receiver, the receiver itself (`forEach`'s third argument), or
+        // anything a function value is handed. JavaScript mutates the caller's
+        // value; the model passes the callback a value, so the write is lost to
+        // every other holder (reviewer amendment to T-P0-43; v0 refuses a lambda
+        // that mutates its parameter, T-P3-05 / T-P3-06, as TSL-E230 does at
+        // lowering for an assignment). Parameter mutation through callbacks is
+        // in `mutatesParams` (T-P0-40).
+        if (facts.lambdaParams.has(root)) {
+          violations.push({
+            decl: fn.id,
+            code: "TSL-E300",
+            message: `mutation through ${root}, a parameter of a function value: it writes the value the function is called with, which the caller still holds (spec 007 R-Escape)`,
+          })
+          continue
+        }
         if (!facts.locals.has(root)) continue // captures: T-P3-06
         if (!facts.allocated.has(root)) {
           violations.push({
@@ -765,6 +794,10 @@ export interface ArgumentOwnership {
   readonly allocated: boolean
   /** The local is a parameter of the caller (its owner is the caller's caller). */
   readonly isParam: boolean
+  /** The local's storage holds, by reference, a value another name (or the
+   * outside) also holds (T-P0-42 contents): `const w = { inner: x }` holds `x`
+   * (reviewer amendment to T-P0-43). */
+  readonly holdsShared: boolean
 }
 
 /** The escape and allocation facts of a local at one call site, over the whole
@@ -773,6 +806,12 @@ export function argumentOwnershipOracle(program: TsirProgram): (fn: TsirFunction
   const { oracle } = retentionFixpoint(program.modules.flatMap((m) => m.functions))
   return (fn, local, site) => {
     const facts = collect(fn, oracle, { site, local })
-    return { escapedElsewhere: facts.escaped.has(local), allocated: facts.allocated.has(local), isParam: fn.params.some((p) => p.id === local) }
+    const held = facts.contents.get(local)
+    return {
+      escapedElsewhere: facts.escaped.has(local),
+      allocated: facts.allocated.has(local),
+      isParam: fn.params.some((p) => p.id === local),
+      holdsShared: held !== undefined && (held.locals.size > 0 || held.unknown),
+    }
   }
 }

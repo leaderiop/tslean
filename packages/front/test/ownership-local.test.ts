@@ -554,3 +554,43 @@ describe("a mutating call through a call result", () => {
     expect(analysis.pendingParams.size).toBe(0)
   })
 })
+
+/** Reviewer amendment to T-P0-43: a write through a function value's own
+ * parameter writes the value the function is called with (an element of the
+ * host's receiver, the receiver itself, anything a function value is handed),
+ * which the caller still holds; the model passes the callback a value. Node:
+ * `const inner = []; [inner].forEach((a) => { a.push(9) }); inner.length` is 1. */
+describe("mutation through a function value's parameter (reviewer amendment to T-P0-43)", () => {
+  const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+  const ARR2: TsirType = { k: "array", elem: ARR, readonly: false }
+  const v = (id: string, type: TsirType = ARR): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const letInner: TsirStmt = { k: "let", id: "l:f_inner" as never, name: "inner", type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } }
+  const letAa: TsirStmt = { k: "let", id: "l:f_aa" as never, name: "aa", type: ARR2, mutable: false, init: { k: "array", items: [{ k: "item", value: v("l:f_inner") }] as never, type: ARR2, span } }
+  const lambda = (body: readonly TsirStmt[]): TsirExpr =>
+    ({ k: "lambda", params: [{ id: "l:f_a", name: "a", type: ARR }], body, captures: [], type: { k: "fn", params: [ARR], result: { k: "void" }, throws: null }, span }) as never
+  const pushA: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: v("l:f_a"), args: [lit(9)], ...meta } }
+  const writeA: TsirStmt = { k: "assign", target: { k: "index", base: { k: "local", local: "l:f_a" as never }, index: lit(0) } as never, value: lit(9) }
+  const assignA: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:es/ObjectConstructor#assign" as never, args: [v("l:f_a"), { k: "array", items: [], type: ARR, span }], ...meta } }
+  const forEach = (cb: TsirExpr): TsirStmt => ({ k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.forEach" as never, receiver: v("l:f_aa", ARR2), args: [cb], ...meta } })
+  const codes = (body: readonly TsirStmt[]): readonly string[] => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((x) => x.code)
+
+  it.each([["a mutating call", pushA], ["an element write", writeA], ["a static writing its first argument", assignA]] as const)("%s through a callback's parameter: TSL-E300", (_name, write) => {
+    expect(codes([letInner, letAa, forEach(lambda([write]))])).toEqual(["TSL-E300"])
+  })
+
+  it("a function value not passed directly (called later with a local): TSL-E300", () => {
+    const letF: TsirStmt = { k: "let", id: "l:f_g" as never, name: "g", type: { k: "fn", params: [ARR], result: { k: "void" }, throws: null }, mutable: false, init: lambda([pushA]) }
+    const callG: TsirStmt = { k: "expr", expr: { k: "call", callee: "l:f_g" as never, args: [v("l:f_inner")], ...meta } }
+    expect(codes([letInner, letF, callG])).toContain("TSL-E300")
+  })
+
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("the write in statement position %s of the callback body: TSL-E300", (_name, mk) => {
+    const inner = pushA.k === "expr" ? pushA.expr : lit(0)
+    expect(codes([letInner, letAa, forEach(lambda([mk(inner)]))])).toContain("TSL-E300")
+  })
+
+  it("controls: a callback that only reads its parameter", () => {
+    const readA: TsirStmt = { k: "expr", expr: { k: "field", obj: v("l:f_a"), name: "length", optionalChain: false, ...meta } as never }
+    expect(codes([letInner, letAa, forEach(lambda([readA]))])).toEqual([])
+  })
+})
