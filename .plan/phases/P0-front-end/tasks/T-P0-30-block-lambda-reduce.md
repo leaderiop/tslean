@@ -61,3 +61,6 @@ After T-P0-29 the last recursive-type declaration of the corpus that is refused 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · omp-reviewer · added scope (review finding of T-P0-29)
+- Also refuse (or keep opaque) a callback passed as an IDENTIFIER whose function type has two or more parameters (`xs.map(f)` with `f: (x, i) => ...`) in a facade-interpreted call: `unmodelledCallShape` (`packages/front/src/lower/expr.ts`) only checks function literals, so it lowers as the one-argument `TsLean.Array.mapM f xs` (Lean rejects it, loudly, but the front-end must refuse). Add a negative test.

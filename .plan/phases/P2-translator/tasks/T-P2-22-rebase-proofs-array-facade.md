@@ -37,3 +37,6 @@ T-P0-29 interprets `ReadonlyArray` `map`/`filter`/`find`/`some`/`every`/`flat` (
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · omp-reviewer · scope note
+- T-P2-21's `meet_eq`, `meet_lower_bound_left/right` and `FilterSpec` (proof/TsLeanProofs/SecurityLabel.lean) mention `ext_es_ReadonlyArray_prototype_filter_52a44e9a` and are in scope; `join_*` does not. A mutually recursive function that recurses only through a callback currently emits Lean that fails `partial_fixpoint` monotonicity (opaque external); lifting the gate fixes it.
