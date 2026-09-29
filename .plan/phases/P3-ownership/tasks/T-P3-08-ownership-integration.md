@@ -3,9 +3,9 @@ id: T-P3-08
 title: "Integrate ownership passes into extract, TSIR and the translator"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-p308
+claimed_at: 2026-09-29T19:30:00Z
 size: M
 priority: normal
 depends_on: [T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38, T-P0-39, T-P0-40, T-P0-41, T-P0-42, T-P0-43]
@@ -21,6 +21,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-152
 ---
 
 # T-P3-08 — Integrate ownership passes into extract, TSIR and the translator
