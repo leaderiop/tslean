@@ -3,7 +3,7 @@ id: T-P2-21
 title: "Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings)"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: omp-proof-21
 claimed_at: 2026-09-29T09:52Z
 size: M
@@ -58,3 +58,10 @@ T-P2-11b could not port `join_dominates_left`, `join_dominates_right` and `mem_d
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-29 · omp-proof-21 · claimed → in-progress
+- Did: `proof/TsLeanProofs/SecurityLabel.lean` gains `dedupStrings`, `mem_dedupStrings`, `join_eq`, `join_dominates_left/right`, `join_witness`, `join_nan_level_not_dominates`, `join_frac_level_fails`, `FilterSpec`, `meet_eq`, `meet_lower_bound_left/right`. Report `.plan/reports/P2-proof-port/T-P2-21.md`.
+
+### 2026-09-29 · omp-proof-21 · in-progress → review
+- Acceptance: `lake build TsLeanProofs` exit 0; `check-lean-axioms TsLeanProofs` clean (32 files, 212 decls); `join_dominates_left/right` stated over emitted `join` with integral-level precondition (NaN/frac counter-witnesses proved); only external hypothesis is `FilterSpec` (meet only, satisfiable by `TsLean.Array.filterM`, listed in report); `pnpm check` exit 0 (load 35).
+- Open: none blocked. Legacy `join_upper_bound`/`meet_lower_bound`/absorption belong to the LabelLattice module (already ported).
