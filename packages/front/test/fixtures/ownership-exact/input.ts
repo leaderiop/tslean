@@ -232,3 +232,24 @@ export const keysOfWidenedAlias = (): ReadonlyArray<string> => {
 
 /** `Object.getOwnPropertyNames` reflects like `Object.keys`. */
 export const ownNamesOfParam = (p: Point): ReadonlyArray<string> => Object.getOwnPropertyNames(p)
+
+/** An alias taken before the rebinding, re-taken on the next iteration: the
+ * alias is not exact either (the classification is a fixpoint, not one pass). */
+export const keysOfAliasBeforeLoopRebind = (p: Point, n: number): number => {
+  let a: Point = { x: 1, y: 2 }
+  let b: Point = { x: 1, y: 2 }
+  let total = 0
+  let i = 0
+  while (i < n) {
+    b = a
+    total = total + Object.keys(b).length
+    a = p
+    i = i + 1
+  }
+  return total
+}
+
+/** `Object.assign(target, source)` copies the source's own enumerable keys: a
+ * reflective read of the source (the target is a fresh literal, TSL-E313
+ * admits it). */
+export const assignFromParam = (p: Point): Point => Object.assign({ x: 0, y: 0 }, p)

@@ -227,3 +227,57 @@ describe("exactness precision and holes (T-P3-08)", () => {
     expect(exactOf(param)).toEqual([])
   })
 })
+
+/** T-P3-08, second slice: the holes of the T-P3-04 analysis that do not depend
+ * on the value/local distinction. */
+describe("exactness depth, widening and own-key readers (T-P3-08)", () => {
+  const codesOf = (analysis: ReturnType<typeof analyzeExactness>, decl: string): readonly string[] =>
+    analysis.violations.filter((v) => v.decl === decl).map((v) => v.code)
+
+  it.each([
+    // JSON.stringify serializes every nested own key: a literal local holding a parameter.
+    "stringifyHolder",
+    // A local declared at a wider type than its value (`const narrow: Point = wide`).
+    "keysOfWidenedAlias",
+    // Every reader of own keys, not only keys/values/entries.
+    "ownNamesOfParam",
+    "assignFromParam",
+    // Flow: a rebinding later in the loop reaches the read on the next iteration,
+    "keysBeforeLoopRebind",
+    // also through an alias re-taken each iteration.
+    "keysOfAliasBeforeLoopRebind",
+  ])("refuses %s with TSL-E305", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(codesOf(analysis, fnId(program, name))).toEqual(["TSL-E305"])
+  })
+
+  it("a local written by a mutating call is no longer exact (Object.assign(o, x) adds x's keys)", () => {
+    const O = "l:f_o"
+    const varO = { k: "var", ref: O, ...meta } as unknown as TsirExpr
+    const body = [
+      { k: "let", id: O, name: "o", type: { k: "num" }, mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta } } as never,
+      { k: "expr", expr: { k: "extCall", ext: "x:es/ObjectConstructor#assign", args: [varO, { k: "var", ref: "l:f_x", ...meta }], ...meta } } as never,
+      { k: "expr", expr: { k: "libCall", model: "lib:es/Object#keys", receiver: varO, args: [], ...meta } } as never,
+    ]
+    const analysis = analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body }]))
+    // Two findings: the assign reads x's own keys, and Object.keys reads o.
+    expect(analysis.violations.map((v) => v.code)).toEqual(["TSL-E305", "TSL-E305"])
+    expect(analysis.exactLocalsByFn.get("v:input.ts#f")).not.toContain(O)
+  })
+
+  it("an interior write of a non-exact value makes the local not deeply exact (stringify), a declared key keeps it shallowly exact", () => {
+    const O = "l:f_o"
+    // A record-typed reference (the synthetic `meta` type is `num`, a primitive has no keys).
+    const varO = { k: "var", ref: O, ...meta, type: { k: "ref", decl: "t:input.ts#Rec" } } as unknown as TsirExpr
+    const body = (reader: TsirExpr) => [
+      { k: "let", id: O, name: "o", type: { k: "num" }, mutable: true, init: { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta } } as never,
+      { k: "assign", target: { k: "field", base: { k: "local", local: O }, name: "f" }, value: { k: "var", ref: "l:f_x", ...meta } } as never,
+      { k: "expr", expr: reader } as never,
+    ]
+    const stringify = { k: "extCall", ext: "x:es/JSON#stringify", args: [varO], ...meta } as unknown as TsirExpr
+    const keys = { k: "libCall", model: "lib:es/Object#keys", receiver: varO, args: [], ...meta } as unknown as TsirExpr
+    const codes = (reader: TsirExpr) => analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: body(reader) }])).violations.map((v) => v.code)
+    expect(codes(stringify)).toEqual(["TSL-E305"])
+    expect(codes(keys)).toEqual([])
+  })
+})
