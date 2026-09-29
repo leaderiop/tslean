@@ -3,9 +3,9 @@ id: T-P2-21
 title: "Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-proof-21
+claimed_at: 2026-09-29T09:52Z
 size: M
 priority: normal
 depends_on: [T-P2-18, T-P2-11b]
