@@ -147,6 +147,27 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     expect(module.assumptions.map((a) => a.id)).toContain("a:spec.first.ensures0.nonNull.1")
   }, 60_000)
 
+  it("attaches a block only to the function declared right below it, never to a same-named function elsewhere (reviewer finding)", async () => {
+    const dir = project([
+      "export function g(x: number): number { return x }",
+      "export function h(y: number): number {",
+      "  //@ ensures __result > 100",
+      "  const g = (z: number): number => z",
+      "  return g(y)",
+      "}",
+      "//@ ensures __result > 0",
+      "export const multi =",
+      "  (x: number): number => x",
+      "",
+    ].join("\n"))
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    // The block inside h belongs to the nested lambda, not to the top-level g.
+    expect(fn(program, "g").specs).toBeNull()
+    expect(specDiagnostics(program)).toEqual(["TSL-E261 index.ts:3:3"])
+    // A declaration split after `=` still attaches.
+    expect(fn(program, "multi").specs?.ensures).toHaveLength(1)
+  }, 60_000)
+
   it("leaves a program without annotations unchanged", async () => {
     const dir = project("export function f(n: number): number {\n  return n\n}\n")
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })

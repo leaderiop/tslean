@@ -207,6 +207,10 @@ interface AnnotationBlock {
   readonly malformed: readonly Diagnostic[]
   /** The name the declaration after the block binds, if it declares one. */
   readonly declName: string | undefined
+  /** The 1-based lines where the declared function may start: the line
+   * after the block, and the next one when that line ends with `=`
+   * (`export const f =` / `  (x: number) => …`). */
+  readonly declLines: readonly number[]
   readonly span: SourceSpan
 }
 
@@ -281,6 +285,7 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
       lines: parsed,
       malformed,
       declName,
+      declLines: next === undefined ? [] : next.text.trimEnd().endsWith("=") ? [cursor + 1, cursor + 2] : [cursor + 1],
       span: lineSpan(file, index + 1, first.start, blockStart, blockEnd),
     })
     index = cursor
@@ -389,13 +394,19 @@ export function attachSpecAnnotations(
     if (!text.includes("//@")) continue
     for (const block of scanSpecAnnotations(module.path, text)) {
       diagnostics.push(...block.malformed)
-      const fn = block.declName === undefined ? undefined : module.functions.find((f) => f.name === block.declName)
+      // The function must be the declaration on the line after the block,
+      // not merely share its name: a `//@` block above a nested
+      // `const g = …` inside another body attached to a top-level `g`
+      // (reviewer finding on T-PS-12).
+      const fn = block.declName === undefined
+        ? undefined
+        : module.functions.find((f) => f.name === block.declName && block.declLines.includes(f.span.line))
       if (fn === undefined) {
         diagnostics.push(specDiagnostic(
           "TSL-E261",
           block.declName === undefined
             ? "Spec annotation is not attached to a function: no declaration follows the `//@` block"
-            : `Spec annotation is not attached to an extracted function: \`${block.declName}\` is not a function the front-end extracted (refused, or not a function)`,
+            : `Spec annotation is not attached to an extracted function: \`${block.declName}\` on line ${String(block.declLines[0])} is not a function the front-end extracted (refused, nested in another body, or not a function)`,
           block.span,
           "Put the `//@` lines directly above the function they specify, and make sure that function extracts.",
         ))
