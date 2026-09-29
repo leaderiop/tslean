@@ -3,9 +3,9 @@ id: T-PS-12
 title: "Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them"
 phase: PS
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt
+claimed_at: 2026-09-29T22:50:00Z
 size: M
 priority: critical-path
 depends_on: [T-PS-02, T-PS-03]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-C6, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-157
 ---
 
 # T-PS-12 — Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them

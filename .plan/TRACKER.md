@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 67 |
-| `claimed` | 5 |
+| `todo` | 66 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
@@ -232,7 +232,7 @@ Sizes: S = 65, M = 111, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
 | [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `claimed` | omp-smt |
 | [T-PS-11](phases/PS-smt/tasks/T-PS-11-replay-unbound-and-nan-inputs.md) | Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded | smt | S |  | T-PS-04 |  | `todo` | — |
-| [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `todo` | — |
+| [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `claimed` | omp-smt |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
