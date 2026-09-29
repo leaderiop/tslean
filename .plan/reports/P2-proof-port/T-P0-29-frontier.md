@@ -26,7 +26,7 @@
 | `partial_fixpoint` functions in the corpus | 0 | 10 |
 | per-module `lake build TsLeanCorpus.Apps.<M>` green | 47 / 47 | 47 / 47 |
 | `lake build TsLeanCorpus` | ok | ok |
-| `check-lean-axioms TsLeanCorpus` | 50 files, 1324 declarations, clean | 50 files, 1779 declarations, clean |
+| `check-lean-axioms TsLeanCorpus` | 50 files, 1324 declarations, clean | 50 files, 1788 declarations, clean |
 
 Records fall 98 to 85 because 13 anonymous records that were structural expansions of a NAMED interface (`RecordIdName` for `User`, `RecordActionResource` for `Permission`, ...) are now the named interface's `ref`; nothing was dropped (the total field-by-field accounting test is green and extended). `errorDiagnostics` falls because an identical diagnostic (code, message, span) used to be listed once per reference site of a refused named type (`Rule` at line 24 appeared four times); it is now listed once.
 
