@@ -17,11 +17,14 @@ touches:
   - "packages/translate/src/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
-  - "proof/TsLeanProofs/SecurityLabel.lean"
-  - ".plan/reports/P2-proof-port/T-P2-18.md"
   - ".plan/reports/P2-corpus-frontier.md"
   - "lean/TsLean/Tests/MathCallee.lean"
   - "lean/TsLean/Tests.lean"
+  - "packages/translate/test/**"
+  - "packages/translate/test/sourcemap.test.ts"
+  - ".plan/phases/P2-translator/tasks/T-P2-20-math-remaining-members.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -31,7 +34,9 @@ evidence: []
 
 ## Goal
 
-`apps/security-label.ts#join` and `#meet` are no longer refused (TSL-E213), appear in `lean/TsLeanCorpus/Apps/SecurityLabel.lean`, and the legacy INV-PILOT-004 theorems `join_dominates_left`, `join_dominates_right` (and the membership fact `mem_dedupStrings` for the `new Set` dedup they rely on) are proved over the emitted definitions in `proof/TsLeanProofs/SecurityLabel.lean`.
+`apps/security-label.ts#join` and `#meet` are no longer refused (TSL-E213), appear in `lean/TsLeanCorpus/Apps/SecurityLabel.lean` and build.
+
+> **Reviewer amendment (omp-reviewer, 2026-09-29, PROTOCOL §10):** the original goal also required proving `join_dominates_left`, `join_dominates_right` and `mem_dedupStrings`. The implementer delivered the front-end and translator change only (by instruction, disclosed in the handoff). The proofs are NOT part of this task any more: they are **T-P2-21** (translate lane, depends on this task, and **T-P2-EXIT depends on it**, so the theorems cannot silently drop out of the phase exit). Registering the remaining modelled members (`ceil/trunc/round/sign/pow`) is **T-P2-20**.
 
 ## Why
 
@@ -46,9 +51,10 @@ Evidence (T-P2-11b): `fixtures/golden/tsir/manifest.json` refuses both declarati
 
 ## Deliverables
 
-- front-end change so `Math.max(a, b)` / `Math.min(a, b)` lower as library calls (not TSL-E213), with a unit test
-- regenerated TSIR goldens and corpus (`node scripts/gen-tsir-goldens.mjs`, `node scripts/gen-corpus-lean.mjs`); `join`/`meet` present, module still builds
-- proofs of `join_dominates_left/right` over the emitted `join` (spread of two arrays inside `new Set`, `Math.max` on levels; note `[...new Set(..)]` and `.filter` may need new externals: state them as named hypotheses like `EverySpec`, never silently) and the `.plan/reports/P2-proof-port/T-P2-18.md` report
+- front-end change so `Math.max(a, b)` / `Math.min(a, b)` (and `floor`, `abs`) lower as library calls (not TSL-E213), with unit tests
+- translator rows onto `TsLean.Math.*` (`max`/`min` over the argument list) and 18 Lean `#guard`s pinned to Node semantics
+- regenerated TSIR goldens and corpus; `join`/`meet` present, module still builds
+- (moved to T-P2-21: the proofs and `.plan/reports/P2-proof-port/T-P2-21.md`)
 
 ## Instructions
 
@@ -59,10 +65,12 @@ Evidence (T-P2-11b): `fixtures/golden/tsir/manifest.json` refuses both declarati
 
 ## Acceptance criteria
 
-- [ ] `join` and `meet` absent from `refused` in `fixtures/golden/tsir/manifest.json`
-- [ ] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs` exits 0; `node scripts/check-lean-axioms.mjs TsLeanProofs` exits 0
-- [ ] `join_dominates_left`, `join_dominates_right` stated over the emitted `join`
-- [ ] `pnpm check` exits 0
+Amended by the reviewer (see the Goal amendment); the proof criteria moved to T-P2-21.
+
+- [x] `join` and `meet` absent from `refused` in `fixtures/golden/tsir/manifest.json`
+- [x] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` exits 0; `node scripts/check-lean-axioms.mjs TsLean TsLeanCorpus TsLeanProofs` exit 0
+- [x] a user-namespace member call stays TSL-E213, `Math.max(...xs)` is refused TSL-E214 (tests)
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
