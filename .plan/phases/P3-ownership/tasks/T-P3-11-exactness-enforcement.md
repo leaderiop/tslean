@@ -3,9 +3,9 @@ id: T-P3-11
 title: "Enforce R-Exact (TSL-E305) in extraction under a sixth realm assumption (H-12 option b): declared properties are own, enumerable data properties"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-own-311
+claimed_at: 2026-09-30T12:00Z
 size: M
 priority: normal
 depends_on: [T-P3-08]
@@ -30,7 +30,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-162
 ---
 
 # T-P3-11 — Enforce R-Exact in extraction under a sixth realm assumption
