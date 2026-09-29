@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 70 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 1 |
 | `review` | 0 |
-| `done` | 139 |
+| `done` | 140 |
 | `dropped` | 0 |
 | **total** | **212** |
 
@@ -93,7 +93,7 @@ Sizes: S = 64, M = 110, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-39](phases/P0-front-end/tasks/T-P0-39-ownership-escape-and-throw-path-holes.md) | Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop | front | S | ★ | T-P0-38 |  | `done` | omp-front-39 |
 | [T-P0-40](phases/P0-front-end/tasks/T-P0-40-param-mutation-summary-blind-spots.md) | `EffectSummary.mutatesParams` misses receiver-mutating calls on a parameter and mutation through a callee, so E301/E307/backward never see them | front | S | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-41](phases/P0-front-end/tasks/T-P0-41-throw-path-external-throw-sites.md) | E307 ignores opaque externals (and throwing library models) as throw sites: `b.n = 1; s.indexOf(x)` is accepted although the function summary says it throws | front | S | ★ | T-P0-39 |  | `done` | omp-front-own |
-| [T-P0-42](phases/P0-front-end/tasks/T-P0-42-shared-storage-through-containers.md) | Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read) | front | M | ★ | T-P0-39 |  | `claimed` | omp-front-own |
+| [T-P0-42](phases/P0-front-end/tasks/T-P0-42-shared-storage-through-containers.md) | Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read) | front | M | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `claimed` | omp-front-own |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `todo` | — |
 | [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `todo` | — |
