@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 1 |
+| `todo` | 62 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -81,7 +81,7 @@ Sizes: S = 53, M = 89, L = 36 (S ≤ ½ day · M 1–2 days · L 3–5 days of f
 | [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `todo` | — |
 | [T-P0-28](phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md) | A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface) | front | S |  | — |  | `done` | omp-front-28 |
 | [T-P0-29](phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md) | Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted | front | L |  | T-P0-28 |  | `done` | omp-front-29 |
-| [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `todo` | — |
+| [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `claimed` | omp-front-30 |
 | [T-P0-31](phases/P0-front-end/tasks/T-P0-31-generic-recursive-interfaces.md) | Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing | front | M |  | T-P0-29 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 

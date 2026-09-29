@@ -3,9 +3,9 @@ id: T-P0-30
 title: "Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-30
+claimed_at: 2026-09-29T11:18Z
 size: M
 priority: normal
 depends_on: [T-P0-29]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-146
 ---
 
 # T-P0-30 — Block-bodied lambdas in expression position, and the remaining registered Array methods
