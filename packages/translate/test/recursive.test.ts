@@ -305,12 +305,48 @@ open TsLeanCorpus.Apps.RulePolicyMutual in
     let leaf ← hasRole (ε := Empty) (s "a")
     let r ← makeRule (ε := Empty) leaf (s "Deny")
     ruleEffect (ε := Empty) r).run = some (.ok (s "Deny"))
--- simplify-policy type-checks only: its flatten helpers map over an OPAQUE external (a non-recursive
--- function keeps the pre-existing external), so simplify cannot be evaluated here.
+-- simplify-policy (T-P2-22): its flatten helpers are the monadic facade in a non-recursive function too, so
+-- \`simplify\` evaluates. The rendering below is the one the Node script used to compute the expected strings.
+namespace TsLeanCorpus.Apps.SimplifyPolicy
+def sj (xs : List JsString) : JsString :=
+  match xs with
+  | [] => s ""
+  | x :: rest => rest.foldl (fun acc r => (acc.append (s ",")).append r) x
+instance : Inhabited JsString := ⟨s ""⟩
+partial def render : Union_Policy → JsString
+  | .HasPermission v => (s "P:").append v.label
+  | .HasRole v => (s "R:").append v.label
+  | .Not v => ((s "Not(").append (render v.policy)).append (s ")")
+  | .Labeled v => ((((s "L:").append v.label).append (s "(")).append (render v.policy)).append (s ")")
+  | .Obliged v => ((((s "O:").append v.obligation).append (s "(")).append (render v.policy)).append (s ")")
+  | .Rules v => ((s "Rules[").append (sj (v.rules.map fun r => (render r.condition).append ((s "=").append r.effect)))).append ((s "]").append v.combining)
+  | .AllOf v => ((s "AllOf[").append (sj (v.policies.map render))).append ((s "]").append v.fieldStrategy)
+  | .AnyOf v => ((s "AnyOf[").append (sj (v.policies.map render))).append ((s "]").append v.fieldStrategy)
+def sim (p : Union_Policy) : JsResult Empty JsString := do
+  let r ← simplify p
+  pure (render r)
+def leafR (l : String) : Union_Policy := Union_Policy.HasRole ⟨s l⟩
+def leafP (l : String) : Union_Policy := Union_Policy.HasPermission ⟨s l⟩
+def allOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AllOf ⟨ps, s f⟩
+def anyOf (ps : List Union_Policy) (f : String) : Union_Policy := Union_Policy.AnyOf ⟨ps, s f⟩
+#guard (sim (leafR "a")).run = some (.ok (s "R:a"))
+#guard (sim (allOf [allOf [leafR "a", leafR "b"] "Union", leafP "p"] "Union")).run = some (.ok (s "AllOf[R:a,R:b,P:p]Union"))
+#guard (sim (allOf [allOf [leafR "a", leafR "b"] "Intersection", leafP "p"] "Union")).run = some (.ok (s "AllOf[AllOf[R:a,R:b]Intersection,P:p]Union"))
+#guard (sim (allOf [leafR "a"] "Union")).run = some (.ok (s "R:a"))
+#guard (sim (anyOf [anyOf [leafR "a", leafR "b"] "First", leafR "c"] "First")).run = some (.ok (s "AnyOf[R:a,R:b,R:c]First"))
+#guard (sim (anyOf [anyOf [leafR "a"] "Union"] "Union")).run = some (.ok (s "R:a"))
+#guard (sim (Union_Policy.Not ⟨allOf [allOf [leafR "a", leafR "b"] "Union"] "Union"⟩)).run = some (.ok (s "Not(AllOf[R:a,R:b]Union)"))
+#guard (sim (Union_Policy.Rules ⟨[⟨allOf [leafR "a"] "Union", s "Allow"⟩, ⟨leafR "b", s "Deny"⟩], s "DenyOverrides"⟩)).run
+  = some (.ok (s "Rules[R:a=Allow,R:b=Deny]DenyOverrides"))
+#guard (sim (Union_Policy.Labeled ⟨s "L", Union_Policy.Obliged ⟨s "log", anyOf [allOf [leafR "a", allOf [leafR "b", leafR "c"] "Union"] "Union"] "Union"⟩⟩)).run
+  = some (.ok (s "L:L(O:log(AllOf[R:a,R:b,R:c]Union))"))
+#guard (sim (allOf [] "Union")).run = some (.ok (s "AllOf[]Union"))
+#guard (sim (allOf [anyOf [leafR "a"] "Union", allOf [leafR "b"] "Union"] "Union")).run = some (.ok (s "AllOf[R:a,R:b]Union"))
+end TsLeanCorpus.Apps.SimplifyPolicy
 `
 
 describe("the emitted recursive corpus type-checks and computes (real Lean)", () => {
-  it("role-permissions, policy-trees, rule-policy-mutual and simplify-policy build with partial_fixpoint and evaluate to the TypeScript results", { timeout: 400000 }, async () => {
+  it("role-permissions, policy-trees, rule-policy-mutual and simplify-policy build with partial_fixpoint and ALL evaluate to the TypeScript results", { timeout: 400000 }, async () => {
     const mods = ["role-permissions", "policy-trees", "rule-policy-mutual", "simplify-policy"].map(golden)
     const text = `${HEADER(mods)}\n${mods.flatMap(moduleText).join("\n")}\n${GUARDS}`
     expect(text).toContain("partial_fixpoint")

@@ -76,8 +76,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.map",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.map",
             "receiver": {
               "k": "var",
               "ref": "l:roles",
@@ -116,10 +116,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.map"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#batchDecide",
@@ -154,13 +156,7 @@
         "start": 2589
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -309,8 +305,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -499,8 +495,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -641,10 +637,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#denyOverrides",
@@ -676,13 +674,7 @@
         "start": 1857
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -756,8 +748,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:rules",
@@ -914,10 +906,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/combining-algorithms.ts#firstApplicable",
@@ -949,13 +943,7 @@
         "start": 1549
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {

@@ -64,6 +64,9 @@ interface LibCallRow {
   readonly receiver: "first" | "last"
 }
 
+/** The `has` models of the two set owners (`Set`, `ReadonlySet`): one row. */
+const SET_HAS_MODELS: ReadonlySet<string> = new Set(["lib:es/Set#prototype.has", "lib:es/ReadonlySet#prototype.has"])
+
 const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   // Array methods with a callback: the monadic facade forms (the callback is a
   // `JsResult` function), receiver LAST. They are structural recursions on the
@@ -109,6 +112,11 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/Math#min": { fn: "TsLean.Math.min", monadic: true, receiver: "first" },
   "lib:es/Math#floor": { fn: "TsLean.Math.floor", monadic: true, receiver: "first" },
   "lib:es/Math#abs": { fn: "TsLean.Math.abs", monadic: true, receiver: "first" },
+  // `s.has(v)` on a set of strings or booleans: pure `JsSet.has` on the key the
+  // element type names (SameValueZero, ECMA-262 §24.2.3.7). Number elements use
+  // the fallible `hasM` (see `libRow`): two erased `frac` keys cannot be told apart.
+  "lib:es/Set#prototype.has": { fn: "TsLean.JsSet.has", monadic: false, receiver: "first" },
+  "lib:es/ReadonlySet#prototype.has": { fn: "TsLean.JsSet.has", monadic: false, receiver: "first" },
   "lib:es/Map#constructor": { fn: "TsLean.JsMap.empty", monadic: false, receiver: "first" },
   "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
 }
@@ -121,7 +129,7 @@ export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
 /** The facade functions the rows name (and the equality functions
  * `includes`/`indexOf` pass): a test checks each one exists in `TsLean`. */
 export const LIB_CALL_FACADE_NAMES: readonly string[] = [
-  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNumM", "TsLean.Array.strictNumM", "TsLean.JsSet.ofValuesM"]),
+  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNumM", "TsLean.Array.strictNumM", "TsLean.JsSet.hasM", "TsLean.JsSet.ofValuesM"]),
 ].sort()
 
 /** The row of a `libCall`: the table row, except that a `Set` of numbers is
@@ -130,6 +138,9 @@ export const LIB_CALL_FACADE_NAMES: readonly string[] = [
 function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow | undefined {
   if (expr.model === "lib:es/Set#constructor" && expr.type.k === "set" && setKey(expr.type.elem) === "TsLean.JsKey.num") {
     return { fn: "TsLean.JsSet.ofValuesM", monadic: true, receiver: "first" }
+  }
+  if (SET_HAS_MODELS.has(expr.model) && expr.receiver !== null && expr.receiver.type.k === "set" && setKey(expr.receiver.type.elem) === "TsLean.JsKey.num") {
+    return { fn: "TsLean.JsSet.hasM", monadic: true, receiver: "first" }
   }
   return LIB_CALL_TABLE[expr.model]
 }
@@ -598,6 +609,11 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (expr.model === "lib:es/Set#constructor") {
         const key = expr.type.k === "set" ? setKey(expr.type.elem) : "TsLean.JsKey.str"
         args = [args[0] === undefined ? "[]" : `(List.map ${key} ${args[0]})`]
+      }
+      if (SET_HAS_MODELS.has(expr.model)) {
+        // The set holds `JsKey`s: the argument is wrapped in the key the element type names.
+        const key = expr.receiver !== null && expr.receiver.type.k === "set" ? setKey(expr.receiver.type.elem) : "TsLean.JsKey.str"
+        args = args.map((a) => `(${key} ${a})`)
       }
       const recv = receiver === null ? [] : [arg(receiver.doc)]
       if (expr.model === "lib:es/Array#prototype.slice") {

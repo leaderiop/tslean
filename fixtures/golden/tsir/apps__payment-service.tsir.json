@@ -196,8 +196,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "field",
               "name": "payments",
@@ -368,10 +368,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/payment-service.ts#findReceipt",
@@ -409,13 +411,7 @@
         "start": 1425
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {

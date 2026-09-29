@@ -11,7 +11,7 @@ const REL = "packages/front/test/fixtures/lambda/input.ts"
 /** T-P0-30: block-bodied lambdas in expression position lower (they were
  * TSL-E214), a callback that observes more arguments than the facade passes
  * is never lowered as the one-argument form (identifiers included), and the
- * "directly recursive" gate for read-only array callbacks is structural. Each
+ * read-only array callbacks are the facade everywhere (T-P2-22 lifted the recursion gate). Each
  * test failed before the change: see the handoff entry of T-P0-30. */
 describe("T-P0-30 front-end", async () => {
   const { program, outcomes } = await extractCached("packages/front/test/fixtures/lambda/tsconfig.json", repositoryRoot())
@@ -107,18 +107,23 @@ describe("T-P0-30 front-end", async () => {
     )
   })
 
-  describe("the recursion gate is structural", () => {
-    it("a call or a reference to the function itself enables the facade", () => {
+  // T-P2-22 removed the recursion gate: the read-only array callback methods
+  // lower to the monadic facade in EVERY function, so a recursive function, a
+  // function that only mentions its own name in a comment or string, and one
+  // that calls another local all lower the same way (before, only the first two
+  // shapes of the T-P0-30 gate were the facade).
+  describe("read-only array callbacks are the facade in every function", () => {
+    it("a call or a reference to the function itself", () => {
       expect(calls("callRecursive")).toEqual(["lib:es/Array#prototype.flat", "lib:es/ReadonlyArray#prototype.map"])
       expect(calls("referenceRecursive")).toEqual(["lib:es/ReadonlyArray#prototype.map"])
     })
 
-    it("the function's name in a comment or a string does not", () => {
-      expect(calls("commentOnly")).toEqual(["x:es/ReadonlyArray#prototype.map"])
+    it("the function's name in a comment or a string is irrelevant", () => {
+      expect(calls("commentOnly")).toEqual(["lib:es/ReadonlyArray#prototype.map"])
     })
 
-    it("a call to another local is not a recursion", () => {
-      expect(calls("shadowedName")).toEqual(["x:es/ReadonlyArray#prototype.map"])
+    it("a call to another local is irrelevant", () => {
+      expect(calls("shadowedName")).toEqual(["lib:es/ReadonlyArray#prototype.map"])
     })
   })
 

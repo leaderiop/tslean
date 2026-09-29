@@ -382,8 +382,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -520,10 +520,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#allOf",
@@ -553,13 +555,7 @@
         "start": 2544
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -645,8 +641,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:applies",
@@ -783,10 +779,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/evaluator-kernels.ts#anyOf",
@@ -816,13 +814,7 @@
         "start": 2729
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {

@@ -98,12 +98,12 @@ def flattenOneAllOf {ε : Type} (child : Union_Policy) (fieldStrategy : Enum_Enu
       let child_AllOf_3 ← (Union_Policy.tsAs_AllOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       return (List.map (fun x => (Union_Policy.AllOf x)) (TsLean.List.ofArray [child_AllOf_3]))
     return (TsLean.List.ofArray [child])
-def flattenAllOf (policies : (List Union_Policy)) (fieldStrategy : Enum_EnumFirstIntersectionUnion) : TsLean.JsResult TsLean.TslValue (List Union_Policy) :=
+def flattenAllOf {ε : Type} (policies : (List Union_Policy)) (fieldStrategy : Enum_EnumFirstIntersectionUnion) : TsLean.JsResult ε (List Union_Policy) :=
   do
-    let es_ReadonlyArray_prototype_map_5 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_81351ac2 policies (fun (child : Union_Policy) => do
+    let mapM_5 ← TsLean.Array.mapM (fun (child : Union_Policy) => do
         let flattenOneAllOf_4 ← flattenOneAllOf child fieldStrategy
-        pure flattenOneAllOf_4)
-    return (TsLean.Array.flat es_ReadonlyArray_prototype_map_5)
+        pure flattenOneAllOf_4) policies
+    return (TsLean.Array.flat mapM_5)
 def flattenOneAnyOf {ε : Type} (child : Union_Policy) (fieldStrategy : Enum_EnumFirstIntersectionUnion) : TsLean.JsResult ε (List Union_Policy) :=
   do
     if ((Union_Policy.tsTag child) == (TsLean.JsString.ofUtf16 "AnyOf")) then
@@ -114,13 +114,13 @@ def flattenOneAnyOf {ε : Type} (child : Union_Policy) (fieldStrategy : Enum_Enu
       let child_AnyOf_8 ← (Union_Policy.tsAs_AnyOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       return (List.map (fun x => (Union_Policy.AnyOf x)) (TsLean.List.ofArray [child_AnyOf_8]))
     return (TsLean.List.ofArray [child])
-def flattenAnyOf (policies : (List Union_Policy)) (fieldStrategy : Enum_EnumFirstIntersectionUnion) : TsLean.JsResult TsLean.TslValue (List Union_Policy) :=
+def flattenAnyOf {ε : Type} (policies : (List Union_Policy)) (fieldStrategy : Enum_EnumFirstIntersectionUnion) : TsLean.JsResult ε (List Union_Policy) :=
   do
-    let es_ReadonlyArray_prototype_map_10 ← TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_map_81351ac2 policies (fun (child : Union_Policy) => do
+    let mapM_10 ← TsLean.Array.mapM (fun (child : Union_Policy) => do
         let flattenOneAnyOf_9 ← flattenOneAnyOf child fieldStrategy
-        pure flattenOneAnyOf_9)
-    return (TsLean.Array.flat es_ReadonlyArray_prototype_map_10)
-def simplify (policy : Union_Policy) : TsLean.JsResult TsLean.TslValue Union_Policy :=
+        pure flattenOneAnyOf_9) policies
+    return (TsLean.Array.flat mapM_10)
+def simplify {ε : Type} (policy : Union_Policy) : TsLean.JsResult ε Union_Policy :=
   do
     if ((Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "HasPermission")) then
       let policy_HasPermission_11 ← (Union_Policy.tsAs_HasPermission policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)

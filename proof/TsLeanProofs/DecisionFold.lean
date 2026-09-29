@@ -54,7 +54,9 @@ over resolved leaves, deny by default.
 
 namespace TsLeanProofs.DecisionFold
 
-open TsLean TsLeanCorpus.Apps.DecisionFold
+open TsLean TsLean.Spec TsLeanCorpus.Apps.DecisionFold
+
+attribute [local simp] TsLean.Spec.pure_inj
 
 /-! ## Structural induction over the tree -/
 
@@ -78,29 +80,6 @@ theorem pnode_ind (P : Option Record_PNode → Prop) (hnone : P none)
         · apply ih; simp at h ⊢; omega
 
 /-! ## JsResult and JsNum helpers -/
-
-theorem bind_eq_pure_iff {ε α β : Type} (m : JsResult ε α) (f : α → JsResult ε β) (b : β) :
-    (m >>= f) = pure b ↔ ∃ a, m = pure a ∧ f a = pure b := by
-  constructor
-  · intro h
-    cases m with
-    | none => cases h
-    | some res =>
-      cases res with
-      | error e => cases h
-      | ok a => exact ⟨a, rfl, h⟩
-  · rintro ⟨a, rfl, h⟩
-    simpa using h
-
-/-- `pure` is injective on the ok outcome (the carrier is `ExceptT _ Option`, whose
-`pure` simp cannot see through). -/
-@[simp] theorem pure_inj {ε α : Type} (a b : α) :
-    ((pure a : JsResult ε α) = pure b) ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg TsLean.run h
-    simpa using this
-  · rintro rfl; rfl
 
 /-- A bind whose head fails with a model fault fails with it. -/
 theorem failModel_bind {ε α β : Type} (e : ModelError) (f : α → JsResult ε β) :

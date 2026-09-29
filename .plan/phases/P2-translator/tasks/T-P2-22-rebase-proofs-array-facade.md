@@ -3,7 +3,7 @@ id: T-P2-22
 title: "Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-proof-22
 claimed_at: 2026-09-29T14:51Z
 size: M
@@ -17,6 +17,14 @@ touches:
   - "packages/front/src/lower/context.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
+  - "lean/TsLean/Spec.lean"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/registry/es.ts"
+  - "packages/front/test/**"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/**"
+  - "spec/**"
+  - ".plan/reports/P2-proof-port/T-P2-22.md"
 kpis: [TSL-E3, TSL-S2]
 adrs: [ADR-EL-011]
 evidence: []

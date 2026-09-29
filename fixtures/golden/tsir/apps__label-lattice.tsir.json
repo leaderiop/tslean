@@ -537,7 +537,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#compareLabels",
@@ -573,13 +573,7 @@
         "start": 1364
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -671,8 +665,8 @@
                         }
                       }
                     ],
-                    "ext": "x:es/ReadonlyArray#prototype.find",
-                    "k": "extCall",
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.find",
                     "receiver": {
                       "k": "var",
                       "ref": "l:outer",
@@ -767,8 +761,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.find",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
               "k": "var",
               "ref": "l:inner",
@@ -866,10 +860,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#covers",
@@ -910,13 +906,7 @@
         "start": 1005
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1166,8 +1156,8 @@
                         }
                       }
                     ],
-                    "ext": "x:es/ReadonlyArray#prototype.find",
-                    "k": "extCall",
+                    "k": "libCall",
+                    "model": "lib:es/ReadonlyArray#prototype.find",
                     "receiver": {
                       "k": "field",
                       "name": "compartments",
@@ -1278,8 +1268,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.filter",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.filter",
             "receiver": {
               "k": "field",
               "name": "compartments",
@@ -1460,10 +1450,13 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.filter",
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#joinLabel",
@@ -1499,13 +1492,7 @@
         "start": 2282
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1687,7 +1674,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#labelDominates",
@@ -1722,13 +1709,7 @@
         "start": 3076
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -2000,8 +1981,8 @@
                               }
                             }
                           ],
-                          "ext": "x:es/ReadonlyArray#prototype.find",
-                          "k": "extCall",
+                          "k": "libCall",
+                          "model": "lib:es/ReadonlyArray#prototype.find",
                           "receiver": {
                             "k": "field",
                             "name": "compartments",
@@ -2112,8 +2093,8 @@
                       }
                     }
                   ],
-                  "ext": "x:es/ReadonlyArray#prototype.filter",
-                  "k": "extCall",
+                  "k": "libCall",
+                  "model": "lib:es/ReadonlyArray#prototype.filter",
                   "receiver": {
                     "k": "field",
                     "name": "compartments",
@@ -2182,10 +2163,13 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.filter",
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#meetLabel",
@@ -2221,13 +2205,7 @@
         "start": 2768
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],

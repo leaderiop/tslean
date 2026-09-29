@@ -1,5 +1,4 @@
 import TsLean
-import TsLeanCorpus.External
 import TsLeanCorpus.Apps.EvaluatorKernels
 
 /-!
@@ -11,11 +10,13 @@ ERROR_CODES}` (INV-QD-014, INV-QD-005, INV-QD-010).
 
 ## Assumptions (named, never silent)
 
-`allOf`/`anyOf` call `Array.prototype.find` (opaque external
-`ext_es_ReadonlyArray_prototype_find_f8f2d354`, at `boolean`).  Their theorems
-use it ONLY through `FindBoolSpec` (first element whose callback returns true;
-callback faults propagate).  The history-port kernels and the error-code table
-need no assumption.
+None.  `allOf`/`anyOf` call `Array.prototype.find`, which is the monadic
+facade `TsLean.Array.findM` since T-P2-22 (before it, an opaque
+`ReadonlyArray` `find` external and the hypothesis
+`FindBoolSpec`; the behaviour that hypothesis assumed is the definition of
+`findM`, see `findM_pure`).  The emitted kernels no longer throw, so they are
+generic in the fault type `ε`; the theorems are stated for every `ε` (the old
+statements were the instance `ε := TslValue`).
 
 The `answer` of `hasActedPolicy` is a `JsString` (the three-valued enum
 collapses to `JsString`); statements quantify over arbitrary strings.
@@ -25,34 +26,20 @@ namespace TsLeanProofs.EvaluatorKernels
 
 open TsLean TsLeanCorpus.Apps.EvaluatorKernels
 
-/-- Reference semantics of `Array.prototype.find` over `JsResult`. -/
-def findM {ε α : Type} : List α → (α → JsResult ε Bool) → JsResult ε (Option α)
-  | [], _ => pure none
-  | x :: xs, p => do
-      let b ← p x
-      if b then pure (some x) else findM xs p
-
-/-- ASSUMPTION: `find` at `boolean` agrees with `findM`. -/
-def FindBoolSpec : Prop :=
-  ∀ (xs : List Bool) (p : Bool → JsResult TslValue Bool),
-    TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_f8f2d354 xs p = findM xs p
-
+/-- `TsLean.Array.findM` (the emitted `find`) on a total pure predicate is `List.find?`. -/
 theorem findM_pure {ε α : Type} (xs : List α) (f : α → Bool) :
-    findM (ε := ε) xs (fun x => pure (f x)) = pure (xs.find? f) := by
+    TsLean.Array.findM (ε := ε) (fun x => pure (f x)) xs = pure (xs.find? f) := by
   induction xs with
-  | nil => simp [findM]
+  | nil => simp [TsLean.Array.findM]
   | cons x xs ih =>
-    simp only [findM, pure_bind, List.find?_cons]
+    simp only [TsLean.Array.findM, pure_bind, List.find?_cons]
     cases f x <;> simp [ih]
 
 /-- `allOf` is the conjunction of the whole list (closed form, every list). -/
-theorem allOf_eq (hF : FindBoolSpec) (applies : List Bool) :
-    allOf applies = pure (applies.all id) := by
-  have hF' : ∀ (xs : List Bool) (p : Bool → JsResult TslValue Bool),
-      TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_f8f2d354 xs p = findM xs p := hF
+theorem allOf_eq {ε : Type} (applies : List Bool) :
+    (allOf applies : JsResult ε Bool) = pure (applies.all id) := by
   unfold allOf
-  simp only [hF']
-  have := findM_pure (ε := TslValue) applies (fun a => a == false)
+  have := findM_pure (ε := ε) applies (fun a => a == false)
   simp only [this, pure_bind]
   have hall : applies.all id = decide (false ∉ applies) := by
     rw [Bool.eq_iff_iff]
@@ -66,13 +53,10 @@ theorem allOf_eq (hF : FindBoolSpec) (applies : List Bool) :
   by_cases hm : false ∈ applies <;> simp [hm, Option.isNone_iff_eq_none, List.find?_eq_none]
 
 /-- `anyOf` is the disjunction of the whole list (closed form, every list). -/
-theorem anyOf_eq (hF : FindBoolSpec) (applies : List Bool) :
-    anyOf applies = pure (applies.any id) := by
-  have hF' : ∀ (xs : List Bool) (p : Bool → JsResult TslValue Bool),
-      TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_find_f8f2d354 xs p = findM xs p := hF
+theorem anyOf_eq {ε : Type} (applies : List Bool) :
+    (anyOf applies : JsResult ε Bool) = pure (applies.any id) := by
   unfold anyOf
-  simp only [hF']
-  have := findM_pure (ε := TslValue) applies (fun a => a == true)
+  have := findM_pure (ε := ε) applies (fun a => a == true)
   simp only [this, pure_bind]
   have hany : applies.any id = decide (true ∈ applies) := by
     rw [Bool.eq_iff_iff]
@@ -82,20 +66,20 @@ theorem anyOf_eq (hF : FindBoolSpec) (applies : List Bool) :
 
 /-- INV-QD-005: AllOf is blind beyond its first denial — the tail is never
 consulted (symbolic tail). -/
-theorem allOf_stops_at_first_false (hF : FindBoolSpec) (rest : List Bool) :
-    allOf (false :: rest) = pure false := by
-  rw [allOf_eq hF]; simp
+theorem allOf_stops_at_first_false {ε : Type} (rest : List Bool) :
+    (allOf (false :: rest) : JsResult ε Bool) = pure false := by
+  rw [allOf_eq]; simp
 
 /-- INV-QD-005: AnyOf is blind beyond its first allow — symbolic tail. -/
-theorem anyOf_stops_at_first_true (hF : FindBoolSpec) (rest : List Bool) :
-    anyOf (true :: rest) = pure true := by
-  rw [anyOf_eq hF]; simp
+theorem anyOf_stops_at_first_true {ε : Type} (rest : List Bool) :
+    (anyOf (true :: rest) : JsResult ε Bool) = pure true := by
+  rw [anyOf_eq]; simp
 
 /-- INV-QD-005, the pure agreement: over fully-known leaves the combinators are
 exactly conjunction and disjunction. -/
-theorem allOf_anyOf_agree (hF : FindBoolSpec) (x y : Bool) :
-    allOf [x, y] = pure (x && y) ∧ anyOf [x, y] = pure (x || y) := by
-  rw [allOf_eq hF, anyOf_eq hF]; cases x <;> cases y <;> simp
+theorem allOf_anyOf_agree {ε : Type} (x y : Bool) :
+    (allOf [x, y] : JsResult ε Bool) = pure (x && y) ∧ (anyOf [x, y] : JsResult ε Bool) = pure (x || y) := by
+  rw [allOf_eq, anyOf_eq]; cases x <;> cases y <;> simp
 
 /-- INV-QD-014: the unwired port denies BOTH polarities — the three-valued
 answer satisfies neither policy (any error type). -/

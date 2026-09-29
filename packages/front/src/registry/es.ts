@@ -10,7 +10,7 @@ import type { LibraryModelEntry } from "./index.ts"
 // (packages/translate/test/libcall-rows.test.ts) checks both directions over
 // the whole registry.
 const method = (
-  owner: "Array" | "ReadonlyArray" | "String",
+  owner: "Array" | "ReadonlyArray" | "Set" | "ReadonlySet" | "String",
   name: string,
   arity: number,
   throws?: "TypeError" | "RangeError",
@@ -63,6 +63,10 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   method("String", "startsWith", 1, undefined, "opaque"),
   method("String", "endsWith", 1, undefined, "opaque"),
   method("String", "includes", 1, undefined, "opaque"),
+  // `Set.prototype.has` (ECMA-262 §24.2.3.7): the row is `TsLean.JsSet.has`
+  // (`hasM` over numbers), applied to the key the element type names.
+  method("Set", "has", 1),
+  method("ReadonlySet", "has", 1),
   method("String", "split", 0),
   method("String", "trim", 0, undefined, "opaque"),
   fn("Math", "floor", 1),

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-29): CCR-EL-150 — T-P2-22 lifts the structural recursion gate of §6.3: the `ReadonlyArray` callback rows are interpreted in every function, so mutual recursion through a callback works and the proofs over generated code drop their hypotheses about the former opaque externals. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-149 — T-P1-21 makes the number element equalities fallible (§5): two erased `frac` operands fail `nonIntegral` instead of comparing equal, so `[0.5].includes(0.7)` no longer answers `true`; the search rows of §6.3 use `includesM`/`indexOfM` and the pure number equalities are removed. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 adds §6.3, the translator rows and the exact call shapes each models (registry status contract; `reduce(f, init)`, `slice`, `concat`, `includes`, `indexOf`), and states which shapes stay the opaque external. |
 > | Change History | 1.0 (2026-09-27): The `List α` array model, dense-array input boundary, index/`at`/`slice` rules, SameValueZero versus strict search, the monadic callback operations with their `partial_fixpoint` monotonicity obligations, the lazy display boundary of the default sort, comparator sign rules with the inconsistency refusal, and the built-in TypeError vocabulary are established by CCR-EL-104. |
@@ -155,10 +156,17 @@ checker's signature and the operand types, never guessed:
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
-The `ReadonlyArray` forms of the callback rows are interpreted only inside a
-function that calls or references itself (a structural test on the function
-body, not on its text): that is where the recursive call sits inside a callback
-and the monotone combinator of §6.1 is what makes `partial_fixpoint` accept it.
+The `ReadonlyArray` forms of the callback rows (`map`, `filter`, `find`,
+`some`, `every`, `reduce`, `flat`) are interpreted in **every** function, exactly
+like the `Array` forms: a recursive call may sit inside a callback of any
+function, including one that never names itself (mutual recursion through a
+callback, `f` calls `g` inside `xs.map(...)` and `g` calls `f`), and the
+monotone combinators of §6.1 are what make `partial_fixpoint` accept it. A call
+shape the rows do not model (§6.3 table) is the opaque external whatever the
+function is. A callback method modelled by a row is no longer an uninterpreted
+constant, so a proof about generated code needs no hypothesis about it: the
+behaviour is the definition of `TsLean.Array.mapM`/`filterM`/`findM`/`someM`/
+`everyM`/`reduceM` (T-P2-22).
 
 ### 6.1 Monotonicity obligations
 

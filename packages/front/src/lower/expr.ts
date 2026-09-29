@@ -354,8 +354,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     const facade =
       model !== undefined &&
       entry?.status === "modelled" &&
-      unmodelledCallShape(ctx, model, view.arguments) === undefined &&
-      (ctx.recursiveDecl?.value === true || !model.startsWith("lib:es/ReadonlyArray#"))
+      unmodelledCallShape(ctx, model, view.arguments) === undefined
     // The receiver is lowered once, whichever form the call takes.
     let receiverNode: Node | undefined
     let receiver: TsirExpr | null = null
@@ -493,6 +492,15 @@ const sameType = (a: TsirType, b: TsirType): boolean => JSON.stringify(a) === JS
 /** The type-level part of the row shapes: which element types the equality and
  * concatenation rows model. Undefined when the call is modelled. */
 function typedShapeRejection(model: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): string | undefined {
+  if (model === "lib:es/Set#prototype.has" || model === "lib:es/ReadonlySet#prototype.has") {
+    // The row wraps the argument in the key the ELEMENT type names, so the set
+    // must hold strings, numbers or booleans and the argument must be of that
+    // kind (a `Set<Role>` of records, or a union element, has no key row).
+    if (receiver === null || receiver.type.k !== "set") return "the receiver is not a set value"
+    const kind = receiver.type.elem.k
+    if (kind !== "str" && kind !== "num" && kind !== "bool") return "a `Set.prototype.has` over an element type that is not string, number or boolean"
+    return args.length === 1 && args[0]!.type.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
+  }
   const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf)$/.exec(model)
   if (m === null) return undefined
   if (receiver === null || receiver.type.k !== "array") return "the receiver is not an array value"

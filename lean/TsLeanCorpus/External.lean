@@ -37,42 +37,12 @@ opaque ext_es_NumberConstructor_isInteger_0da01d74 {ε : Type} (p0 : TsLean.JsNu
 opaque ext_es_NumberConstructor_isNaN_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
 
 /-- `x:es/ReadonlyArray#prototype.every` -/
-opaque ext_es_ReadonlyArray_prototype_every_2e32d59c {ε : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsResult ε Bool)) : TsLean.JsResult ε Bool
-
-/-- `x:es/ReadonlyArray#prototype.every` -/
 opaque ext_es_ReadonlyArray_prototype_every_6b4deab0 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsNum → TsLean.JsResult ε Bool)) : TsLean.JsResult ε Bool
-
-/-- `x:es/ReadonlyArray#prototype.filter` -/
-opaque ext_es_ReadonlyArray_prototype_filter_52a44e9a {ε : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (List TsLean.JsString)
-
-/-- `x:es/ReadonlyArray#prototype.find` -/
-opaque ext_es_ReadonlyArray_prototype_find_97d8dff4 {ε : Type} {α0 : Type} (p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option α0)
-
-/-- `x:es/ReadonlyArray#prototype.find` -/
-opaque ext_es_ReadonlyArray_prototype_find_a4151eb7 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option TsLean.JsString)
-
-/-- `x:es/ReadonlyArray#prototype.find` -/
-opaque ext_es_ReadonlyArray_prototype_find_f8f2d354 {ε : Type} (p0 : (List Bool)) (p1 : (Bool → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option Bool)
-
-/-- `x:es/ReadonlyArray#prototype.map` -/
-opaque ext_es_ReadonlyArray_prototype_map_27d183f0 {ε : Type} {α0 : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsResult ε α0)) : TsLean.JsResult ε (List α0)
-
-/-- `x:es/ReadonlyArray#prototype.map` -/
-opaque ext_es_ReadonlyArray_prototype_map_81351ac2 {ε : Type} {α0 : Type} (p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε (List α0))) : TsLean.JsResult ε (List (List α0))
-
-/-- `x:es/ReadonlyArray#prototype.map` -/
-opaque ext_es_ReadonlyArray_prototype_map_9d2cbee3 {ε : Type} {α0 : Type} (p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε α0)) : TsLean.JsResult ε (List α0)
 
 /-- `x:es/ReadonlyArray#prototype.slice` -/
 opaque ext_es_ReadonlyArray_prototype_slice_06b01382 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : TsLean.JsNum) (p2 : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsString)
 
 /-- `x:es/ReadonlyArray#prototype.slice` -/
 opaque ext_es_ReadonlyArray_prototype_slice_fe09fd66 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsString)
-
-/-- `x:es/ReadonlyArray#prototype.some` -/
-opaque ext_es_ReadonlyArray_prototype_some_21477a74 {ε : Type} (p0 : (List (List TsLean.JsString))) (p1 : ((List TsLean.JsString) → TsLean.JsResult ε Bool)) : TsLean.JsResult ε Bool
-
-/-- `x:es/Set#prototype.has` -/
-opaque ext_es_Set_prototype_has_c5f85306 {ε : Type} (p0 : TsLean.JsSet) (p1 : TsLean.JsString) : TsLean.JsResult ε Bool
 
 end TsLeanCorpus.External

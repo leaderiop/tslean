@@ -14,7 +14,7 @@ Every theorem is stated over the emitted definitions
 Both are `partial_fixpoint` functions over `JsResult`.  Their `ReadonlyArray`
 callbacks (`self.inherits.map(...)`, `.flat()`) are interpreted through the
 facade (`TsLean.Array.mapM`, `TsLean.Array.flat`), NOT through opaque
-`ext_es_ReadonlyArray_*` externals: **no external hypothesis is used here**.
+`ReadonlyArray` externals: **no external hypothesis is used here**.
 `partial_fixpoint` yields the unfolding equation only (no computation rule),
 so every proof rewrites with it; there is no `decide`/`rfl` on a recursive call.
 
@@ -36,72 +36,9 @@ needs nothing) and combined with totality into the legacy "∃ result" form.
 
 namespace TsLeanProofs.RolePermissions
 
-open TsLean TsLeanCorpus.Apps.RolePermissions
+open TsLean TsLean.Spec TsLeanCorpus.Apps.RolePermissions
 
 /-! ## Monadic helpers (JsResult = ExceptT (JsFault ε) Option) -/
-
-/-- Pointwise relation between two lists (`List.Forall₂` is not in core). -/
-inductive Pw {α β : Type} (R : α → β → Prop) : List α → List β → Prop
-  | nil : Pw R [] []
-  | cons {a b as bs} : R a b → Pw R as bs → Pw R (a :: as) (b :: bs)
-
-theorem Pw.imp {α β : Type} {R S : α → β → Prop} (h : ∀ a b, R a b → S a b) :
-    ∀ {xs ys}, Pw R xs ys → Pw S xs ys
-  | _, _, .nil => .nil
-  | _, _, .cons hab t => .cons (h _ _ hab) (Pw.imp h t)
-
-/-- `pure` is injective. -/
-theorem pure_inj {ε α : Type} {a b : α} (h : (pure a : JsResult ε α) = pure b) : a = b := by
-  have := congrArg run h
-  simp only [run_pure, Option.some.injEq, Except.ok.injEq] at this
-  exact this
-
-/-- Inversion of a bind that returned a value. -/
-theorem bind_eq_pure {ε α β : Type} {m : JsResult ε α} {k : α → JsResult ε β} {z : β}
-    (h : (m >>= k) = pure z) : ∃ y, m = pure y ∧ k y = pure z := by
-  have h' := congrArg run h
-  rw [run_bind] at h'
-  cases hm : run m with
-  | none => simp [hm] at h'
-  | some r =>
-    cases r with
-    | error f => simp [hm] at h'
-    | ok y =>
-      refine ⟨y, ?_, ?_⟩
-      · exact ExceptT.ext (by simpa [run] using hm)
-      · simp only [hm, Option.bind_some] at h'
-        exact ExceptT.ext (by simpa [run] using h')
-
-/-- `mapM` that returned a list, pointwise. -/
-theorem mapM_eq_pure {ε α β : Type} (f : α → JsResult ε β) :
-    ∀ (xs : List α) (ys : List β), TsLean.Array.mapM f xs = pure ys →
-      Pw (fun x y => f x = pure y) xs ys := by
-  intro xs
-  induction xs with
-  | nil =>
-    intro ys h
-    have : ys = [] := (pure_inj (a := ([] : List β)) (b := ys) h).symm
-    subst this; exact .nil
-  | cons x xs ih =>
-    intro ys h
-    simp only [TsLean.Array.mapM] at h
-    obtain ⟨y, hy, h2⟩ := bind_eq_pure h
-    obtain ⟨ys', hys', h3⟩ := bind_eq_pure h2
-    have := pure_inj h3
-    subst this
-    exact .cons hy (ih _ hys')
-
-/-- `mapM` with a pointwise-total callback returns. -/
-theorem mapM_total {ε α β : Type} (f : α → JsResult ε β) :
-    ∀ (xs : List α), (∀ x ∈ xs, ∃ y, f x = pure y) → ∃ ys, TsLean.Array.mapM f xs = pure ys := by
-  intro xs
-  induction xs with
-  | nil => intro _; exact ⟨[], rfl⟩
-  | cons x xs ih =>
-    intro h
-    obtain ⟨y, hy⟩ := h x (by simp)
-    obtain ⟨ys, hys⟩ := ih (fun z hz => h z (by simp [hz]))
-    exact ⟨y :: ys, by simp [TsLean.Array.mapM, hy, hys]⟩
 
 /-- `mapM` over a singleton. -/
 theorem mapM_singleton {ε α β : Type} (f : α → JsResult ε β) (x : α) (y : β)
@@ -151,8 +88,8 @@ theorem flatten_returns {ε : Type} (self : Record_RNode) (ps : List JsString)
       Pw (fun r q => flattenPermissions (ε := ε) r = pure q) self.inherits rs ∧
         ps = self.perms ++ TsLean.Array.flat rs := by
   rw [flatten_unfold] at h
-  obtain ⟨rs, hrs, h2⟩ := bind_eq_pure h
-  refine ⟨rs, ?_, (pure_inj h2).symm⟩
+  obtain ⟨rs, hrs, h2⟩ := (bind_eq_pure_iff _ _ _).1 h
+  refine ⟨rs, ?_, (pure_inj.1 h2).symm⟩
   refine Pw.imp ?_ (mapM_eq_pure _ _ _ hrs)
   intro x y hxy
   simpa using hxy
@@ -163,8 +100,8 @@ theorem names_returns {ε : Type} (self : Record_RNode) (ns : List JsString)
       Pw (fun r q => roleNames (ε := ε) r = pure q) self.inherits rs ∧
         ns = TsLean.Array.flat rs ++ TsLean.List.ofArray [self.name] := by
   rw [names_unfold] at h
-  obtain ⟨rs, hrs, h2⟩ := bind_eq_pure h
-  refine ⟨rs, ?_, (pure_inj h2).symm⟩
+  obtain ⟨rs, hrs, h2⟩ := (bind_eq_pure_iff _ _ _).1 h
+  refine ⟨rs, ?_, (pure_inj.1 h2).symm⟩
   refine Pw.imp ?_ (mapM_eq_pure _ _ _ hrs)
   intro x y hxy
   simpa using hxy
@@ -261,7 +198,7 @@ theorem flatten_inherits_parent {ε : Type} (self parent : Record_RNode)
     (perm : JsString) (hperm : perm ∈ ps) : perm ∈ ps' := by
   obtain ⟨rs, hF, hps'⟩ := flatten_returns self ps' hself
   obtain ⟨q, hq, hpq⟩ := forall₂_mem_left hF parent hp
-  have hqps : q = ps := pure_inj (hpq.symm.trans hparent)
+  have hqps : q = ps := pure_inj.1 (hpq.symm.trans hparent)
   subst hqps
   rw [hps']
   refine List.mem_append_right _ ?_
@@ -286,7 +223,7 @@ theorem names_inherits_parent {ε : Type} (self parent : Record_RNode)
     (n : JsString) (hn : n ∈ ns) : n ∈ ns' := by
   obtain ⟨rs, hF, hns'⟩ := names_returns self ns' hself
   obtain ⟨q, hq, hpq⟩ := forall₂_mem_left hF parent hp
-  have hqns : q = ns := pure_inj (hpq.symm.trans hparent)
+  have hqns : q = ns := pure_inj.1 (hpq.symm.trans hparent)
   subst hqns
   rw [hns']
   refine List.mem_append_left _ ?_

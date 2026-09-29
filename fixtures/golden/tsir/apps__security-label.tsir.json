@@ -1,32 +1,7 @@
 {
   "assumptions": [],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/Set#prototype.has",
-      "origin": {
-        "k": "lib",
-        "name": "es/Set#prototype.has"
-      },
-      "params": [],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/Set#prototype.has",
-      "origin": {
-        "k": "lib",
-        "name": "es/Set#prototype.has"
-      },
-      "params": [],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -562,7 +537,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/security-label.ts#compareLabels",
@@ -598,13 +573,7 @@
         "start": 1664
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -769,8 +738,8 @@
                       }
                     }
                   ],
-                  "ext": "x:es/Set#prototype.has",
-                  "k": "extCall",
+                  "k": "libCall",
+                  "model": "lib:es/Set#prototype.has",
                   "receiver": {
                     "k": "var",
                     "ref": "l:have",
@@ -833,8 +802,8 @@
                 }
               }
             ],
-            "ext": "x:es/ReadonlyArray#prototype.every",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.every",
             "receiver": {
               "k": "var",
               "ref": "l:narrower",
@@ -869,11 +838,13 @@
       "effects": {
         "async": false,
         "libEffects": [
-          "lib:es/Set#constructor"
+          "lib:es/Set#constructor",
+          "lib:es/ReadonlyArray#prototype.every",
+          "lib:es/Set#prototype.has"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": false,
       "id": "v:apps/security-label.ts#covers",
@@ -914,13 +885,7 @@
         "start": 1432
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1383,7 +1348,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/security-label.ts#labelDominates",
@@ -1418,13 +1383,7 @@
         "start": 2042
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1608,8 +1567,8 @@
                                       }
                                     }
                                   ],
-                                  "ext": "x:es/Set#prototype.has",
-                                  "k": "extCall",
+                                  "k": "libCall",
+                                  "model": "lib:es/Set#prototype.has",
                                   "receiver": {
                                     "k": "var",
                                     "ref": "l:inB",
@@ -1672,8 +1631,8 @@
                                 }
                               }
                             ],
-                            "ext": "x:es/ReadonlyArray#prototype.filter",
-                            "k": "extCall",
+                            "k": "libCall",
+                            "model": "lib:es/ReadonlyArray#prototype.filter",
                             "receiver": {
                               "k": "field",
                               "name": "compartments",
@@ -1780,11 +1739,13 @@
         "async": false,
         "libEffects": [
           "lib:es/Set#constructor",
-          "lib:es/Math#min"
+          "lib:es/Math#min",
+          "lib:es/ReadonlyArray#prototype.filter",
+          "lib:es/Set#prototype.has"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/security-label.ts#meet",
@@ -1820,13 +1781,7 @@
         "start": 2402
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-29): CCR-EL-150 — T-P2-22 adds the `Set.prototype.has` translator row (§3): `JsSet.has` for string and boolean elements, `JsSet.hasM` for numbers; other element types stay the opaque external. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-149 — T-P1-21 adds the `frac` fault to number keys (§1): two erased `frac` keys cannot be told apart, so the fallible `…M` operations fail `nonIntegral` and the translator emits `JsSet.ofValuesM` for a `Set` of numbers; the pure operations stay exact for string, boolean and integral/NaN/infinity keys only. |
 > | Change History | 1.0 (2026-09-27): The `JsKey` SameValueZero key vocabulary, insertion-ordered `JsMap`/`JsSet` functional-update rules including the first-position overwrite and delete-then-set reordering, the `Math` namespace as the EL-COMP-006 rows under JavaScript names, and the exact-record `Object` surface are established by CCR-EL-106. |
 
@@ -68,6 +69,12 @@ duplicated value, `add` on a present value is a no-op that preserves order,
 `delete`-then-`add` moves the value to the end, `has`/`size`/`values()`
 follow §2's rows, and mutation is modeled as functional updates under
 ADR-EL-012. Set union/intersection/difference (ES2024) are refused in v0 (§6).
+
+`s.has(v)` on a `Set` or `ReadonlySet` of strings or booleans is a translator
+row onto `JsSet.has` with the argument wrapped in the key the element type
+names (`JsKey.str`/`JsKey.bool`); over numbers it is the fallible `JsSet.hasM`
+(§1). A set of another element type (records: identity-keyed, EL-COMP-007
+R-Identity; unions) keeps the opaque external (T-P2-22).
 
 ## 4. `Math`
 

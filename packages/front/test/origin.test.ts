@@ -121,6 +121,8 @@ describe("library model registry", () => {
       "lib:es/String#prototype.startsWith",
       "lib:es/String#prototype.endsWith",
       "lib:es/String#prototype.includes",
+      "lib:es/Set#prototype.has",
+      "lib:es/ReadonlySet#prototype.has",
       "lib:es/String#prototype.split",
       "lib:es/String#prototype.trim",
       "lib:es/Math#floor",

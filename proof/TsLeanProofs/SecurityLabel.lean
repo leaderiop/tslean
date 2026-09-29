@@ -1,6 +1,5 @@
 import TsLean
 import TsLean.Set
-import TsLeanCorpus.External
 import TsLeanCorpus.Apps.SecurityLabel
 
 /-!
@@ -10,18 +9,23 @@ Every theorem below is stated over the emitted definitions
 `TsLeanCorpus.Apps.SecurityLabel.{covers, compareLabels, labelDominates}`
 (`lean/TsLeanCorpus/Apps/SecurityLabel.lean`), not over a re-derived model.
 
-## Assumptions (named, never silent)
+## Assumptions
 
-`covers` calls two library operations the facade does not model, so they are
-`opaque` constants in `TsLeanCorpus.External` and therefore uninterpreted.
-A theorem about `covers` (and about `compareLabels`/`labelDominates`, which
-call it) relies on them ONLY through these two explicit hypotheses:
+None (T-P2-22).  `covers` is emitted over the monadic facade:
+`Array.prototype.every` is `TsLean.Array.everyM`, `Array.prototype.filter` is
+`TsLean.Array.filterM` and `Set.prototype.has` is `TsLean.JsSet.has`.  Before
+T-P2-22 all three were opaque externals in `TsLeanCorpus.External` and the
+theorems below took the hypotheses `EverySpec`, `SetHasSpec` and (for `meet`)
+`FilterSpec` that identified them with the reference semantics; those
+hypotheses are gone, the identification is now the definition (see
+`everyM_pure`, `filterM_pure`, `has_ofValues_str`).  No emitted function here
+throws any more, so they are generic in the fault type `ε` and the theorems
+are stated for every `ε` (the old statements were the instance
+`ε := TslValue`).
 
-* `EverySpec`  — `ext_es_ReadonlyArray_prototype_every` is `Array.prototype.every`
-  (ECMA-262 §23.1.3.6): left to right, stop at the first falsy callback result,
-  propagate a fault.
-* `SetHasSpec` — `ext_es_Set_prototype_has` is `Set.prototype.has` on the model set
-  (`JsSet.has`, SameValueZero).
+The `every` call passes a callback of one parameter, so it is the facade form;
+the two-parameter `every` (`ReadonlyArray#prototype.every` with an index) stays
+an opaque external elsewhere in the corpus and is not used here.
 
 ## `join` / `meet` (T-P2-21)
 
@@ -31,10 +35,7 @@ states the legacy `join_dominates_left`, `join_dominates_right` and
 
 * integral levels (`a.level = .int i`, `b.level = .int j`): NaN and a
   fractional level break the claim (`join_nan_level_not_dominates`,
-  `join_frac_level_fails` are the counter-witnesses);
-* `FilterSpec` — `ext_es_ReadonlyArray_prototype_filter` is
-  `Array.prototype.filter` (`TsLean.Array.filterM`), used by `meet` only.
-  `join` uses no external.
+  `join_frac_level_fails` are the counter-witnesses).
 
 See `.plan/reports/P2-proof-port/T-P2-21.md`.
 -/
@@ -43,24 +44,7 @@ namespace TsLeanProofs.SecurityLabel
 
 open TsLean TsLeanCorpus.Apps.SecurityLabel
 
-/-- Reference semantics of `Array.prototype.every` over the `JsResult` carrier. -/
-def everyM {ε α : Type} : List α → (α → JsResult ε Bool) → JsResult ε Bool
-  | [], _ => pure true
-  | x :: xs, p => do
-      let b ← p x
-      if b then everyM xs p else pure false
-
-/-- ASSUMPTION: the uninterpreted `every` external agrees with `everyM`
-(at the instantiation `covers` uses). -/
-def EverySpec : Prop :=
-  ∀ (xs : List JsString) (p : JsString → JsResult TslValue Bool),
-    TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_2e32d59c xs p = everyM xs p
-
-/-- ASSUMPTION: the uninterpreted `Set.prototype.has` external is the model's `JsSet.has`. -/
-def SetHasSpec : Prop :=
-  ∀ (s : JsSet) (c : JsString),
-    TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 (ε := TslValue) s c
-      = pure (s.has (.str c))
+variable {ε : Type}
 
 theorem sameValueZero_str (k : JsKey) (c : JsString) :
     k.sameValueZero (.str c) = true ↔ k = .str c := by
@@ -107,26 +91,22 @@ theorem has_ofValues_str (wider : List JsString) (c : JsString) :
   rw [Bool.eq_iff_iff, has_str_iff]
   simpa [JsSet.ofValues, JsSet.empty] using this
 
+/-- `TsLean.Array.everyM` (the emitted `every`) on a total pure predicate is `List.all`. -/
 theorem everyM_pure {ε α : Type} (xs : List α) (f : α → Bool) :
-    everyM (ε := ε) xs (fun c => pure (f c)) = pure (xs.all f) := by
+    TsLean.Array.everyM (ε := ε) (fun c => pure (f c)) xs = pure (xs.all f) := by
   induction xs with
-  | nil => simp [everyM]
+  | nil => simp [TsLean.Array.everyM]
   | cons x xs ih =>
-    simp only [everyM, pure_bind, List.all_cons]
+    simp only [TsLean.Array.everyM, pure_bind, List.all_cons]
     cases f x <;> simp [ih]
 
 /-- `covers` computes the membership test on the emitted code: it never
 faults or diverges and returns `narrower.all (· ∈ wider)`.  (Empty
 `narrower` short-circuits to `true`, which agrees.) -/
-theorem covers_eq (hE : EverySpec) (hH : SetHasSpec) (wider narrower : List JsString) :
-    covers wider narrower = pure (narrower.all (fun c => decide (c ∈ wider))) := by
-  have hE' : ∀ (xs : List JsString) (p : JsString → JsResult TslValue Bool),
-      TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_2e32d59c xs p = everyM xs p := hE
-  have hH' : ∀ (s : JsSet) (c : JsString),
-      TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 (ε := TslValue) s c
-        = pure (s.has (.str c)) := hH
+theorem covers_eq (wider narrower : List JsString) :
+    covers (ε := ε) wider narrower = pure (narrower.all (fun c => decide (c ∈ wider))) := by
   unfold covers
-  simp only [JsNum.strictEq, TsLean.Array.length, hE', hH', has_ofValues_str, pure_bind]
+  simp only [JsNum.strictEq, TsLean.Array.length, has_ofValues_str, pure_bind]
   cases narrower with
   | nil => simp
   | cons n ns =>
@@ -137,31 +117,31 @@ theorem covers_eq (hE : EverySpec) (hH : SetHasSpec) (wider narrower : List JsSt
 
 /-- INV-PILOT-004 support (legacy `covers_of_subset`): if every element of
 `narrower` is in `wider`, `covers wider narrower` returns `true`. -/
-theorem covers_of_subset (hE : EverySpec) (hH : SetHasSpec) (wider narrower : List JsString)
+theorem covers_of_subset (wider narrower : List JsString)
     (h : ∀ y, y ∈ narrower → y ∈ wider) :
-    covers wider narrower = pure true := by
+    covers (ε := ε) wider narrower = pure true := by
   have : narrower.all (fun c => decide (c ∈ wider)) = true := by
     simp only [List.all_eq_true, decide_eq_true_eq]; exact h
-  rw [covers_eq hE hH, this]
+  rw [covers_eq, this]
 
 /-- Converse of `covers_of_subset`: a `true` result means the subset holds. -/
-theorem subset_of_covers (hE : EverySpec) (hH : SetHasSpec) (wider narrower : List JsString)
-    (h : covers wider narrower = pure true) : ∀ y, y ∈ narrower → y ∈ wider := by
-  rw [covers_eq hE hH] at h
+theorem subset_of_covers (wider narrower : List JsString)
+    (h : covers (ε := ε) wider narrower = pure true) : ∀ y, y ∈ narrower → y ∈ wider := by
+  rw [covers_eq] at h
   have h2 : narrower.all (fun c => decide (c ∈ wider)) = true := by
     have h3 : (some (Except.ok (narrower.all (fun c => decide (c ∈ wider)))) :
-        Option (Except (JsFault TslValue) Bool)) = some (Except.ok true) := congrArg ExceptT.run h
+        Option (Except (JsFault ε) Bool)) = some (Except.ok true) := congrArg ExceptT.run h
     exact Except.ok.inj (Option.some.inj h3)
   simpa [List.all_eq_true] using h2
 
 /-- Negative form: a compartment of `narrower` missing from `wider` makes
 `covers` return `false`. -/
-theorem covers_of_not_subset (hE : EverySpec) (hH : SetHasSpec) (wider narrower : List JsString)
+theorem covers_of_not_subset (wider narrower : List JsString)
     (h : ¬ ∀ y, y ∈ narrower → y ∈ wider) :
-    covers wider narrower = pure false := by
+    covers (ε := ε) wider narrower = pure false := by
   have : narrower.all (fun c => decide (c ∈ wider)) = false := by
     simpa [List.all_eq_true] using h
-  rw [covers_eq hE hH, this]
+  rw [covers_eq, this]
 
 /-- The precondition of the level comparison: both levels are integral numbers
 (always the case for real labels; NaN and non-integral levels are NOT, see
@@ -172,30 +152,30 @@ def LevelGe (a b : Record_SecurityLabel) : Prop :=
 /-- Legacy `labelDominates_of_dominates`: an integral level at least `b`'s and a
 covering compartment set make `labelDominates a b` return `true`, for every
 label. -/
-theorem labelDominates_of_dominates (hE : EverySpec) (hH : SetHasSpec)
+theorem labelDominates_of_dominates
     (a b : Record_SecurityLabel) (hlvl : LevelGe a b)
     (hcov : ∀ y, y ∈ b.compartments → y ∈ a.compartments) :
-    labelDominates a b = pure true := by
+    labelDominates (ε := ε) a b = pure true := by
   obtain ⟨i, j, ha, hb, hij⟩ := hlvl
-  have hc := covers_of_subset hE hH a.compartments b.compartments hcov
+  have hc := covers_of_subset (ε := ε) a.compartments b.compartments hcov
   by_cases hrev : (∀ y, y ∈ a.compartments → y ∈ b.compartments) ∧ i ≤ j
   · -- "Equal"
-    have hc' := covers_of_subset hE hH b.compartments a.compartments hrev.1
+    have hc' := covers_of_subset (ε := ε) b.compartments a.compartments hrev.1
     simp [labelDominates, compareLabels, ha, hb, hij, hrev.2, hc, hc', JsNum.ge, JsNum.le]
   · have hn : ¬ ((∀ y, y ∈ a.compartments → y ∈ b.compartments) ∧ i ≤ j) := hrev
     by_cases hcv : ∀ y, y ∈ a.compartments → y ∈ b.compartments
-    · have hc' := covers_of_subset hE hH b.compartments a.compartments hcv
+    · have hc' := covers_of_subset (ε := ε) b.compartments a.compartments hcv
       have hji : ¬ i ≤ j := fun h => hn ⟨hcv, h⟩
       simp [labelDominates, compareLabels, ha, hb, hij, hji, hc, hc', JsNum.ge, JsNum.le]
-    · have hc' := covers_of_not_subset hE hH b.compartments a.compartments hcv
+    · have hc' := covers_of_not_subset (ε := ε) b.compartments a.compartments hcv
       simp [labelDominates, compareLabels, ha, hb, hij, hc, hc', JsNum.ge, JsNum.le]
 
 /-- Legacy `labelDominates_refl`, restated with the precondition the TS program
 actually needs: a label whose level is an integral number dominates itself. -/
-theorem labelDominates_refl (hE : EverySpec) (hH : SetHasSpec)
+theorem labelDominates_refl
     (a : Record_SecurityLabel) (i : Int) (hi : a.level = .int i) :
-    labelDominates a a = pure true :=
-  labelDominates_of_dominates hE hH a a ⟨i, i, hi, hi, Int.le_refl i⟩ (fun _ h => h)
+    labelDominates (ε := ε) a a = pure true :=
+  labelDominates_of_dominates a a ⟨i, i, hi, hi, Int.le_refl i⟩ (fun _ h => h)
 
 /-- Satisfiability witness for the reflexivity precondition. -/
 example : ∃ a : Record_SecurityLabel, a.level = .int 3 :=
@@ -206,7 +186,7 @@ level is NaN does not dominate itself (`NaN >= NaN` is `false`), so the
 `i` precondition of `labelDominates_refl` cannot be dropped.  Needs no
 assumption on the externals (`&&` short-circuits before `covers`). -/
 theorem labelDominates_nan_level (cs : List JsString) :
-    labelDominates ({ compartments := cs, level := .nan } : Record_SecurityLabel)
+    labelDominates (ε := ε) ({ compartments := cs, level := .nan } : Record_SecurityLabel)
       { compartments := cs, level := .nan } = pure false := by
   have h1 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Equal") = false := by decide
   have h2 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Dominates") = false := by decide
@@ -214,14 +194,14 @@ theorem labelDominates_nan_level (cs : List JsString) :
 
 /-- `compareLabels` is the identity on equal integral-level, mutually covering
 labels: "Equal". -/
-theorem compareLabels_equal (hE : EverySpec) (hH : SetHasSpec)
+theorem compareLabels_equal
     (a b : Record_SecurityLabel) (i : Int)
     (ha : a.level = .int i) (hb : b.level = .int i)
     (h1 : ∀ y, y ∈ b.compartments → y ∈ a.compartments)
     (h2 : ∀ y, y ∈ a.compartments → y ∈ b.compartments) :
-    compareLabels a b = pure (JsString.ofUtf16 "Equal") := by
-  have c1 := covers_of_subset hE hH _ _ h1
-  have c2 := covers_of_subset hE hH _ _ h2
+    compareLabels (ε := ε) a b = pure (JsString.ofUtf16 "Equal") := by
+  have c1 := covers_of_subset (ε := ε) _ _ h1
+  have c2 := covers_of_subset (ε := ε) _ _ h2
   simp [compareLabels, ha, hb, c1, c2, JsNum.ge, JsNum.le]
 
 /-! ## `join` / `meet` over the emitted definitions (T-P2-21) -/
@@ -274,25 +254,25 @@ theorem join_eq {ε : Type} (a b : Record_SecurityLabel) (i j : Int)
 
 /-- Legacy `join_dominates_left` (INV-PILOT-004, ADR-QD-029), over the emitted
 `join`: the join of two labels with integral levels dominates the left operand. -/
-theorem join_dominates_left (hE : EverySpec) (hH : SetHasSpec)
+theorem join_dominates_left
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    (join a b >>= fun m => labelDominates m a) = (pure true : JsResult TslValue Bool) := by
+    (join a b >>= fun m => labelDominates m a) = (pure true : JsResult ε Bool) := by
   rw [join_eq a b i j ha hb]
   simp only [pure_bind]
-  refine labelDominates_of_dominates hE hH _ a ⟨_, i, rfl, ha, ?_⟩ ?_
+  refine labelDominates_of_dominates _ a ⟨_, i, rfl, ha, ?_⟩ ?_
   · split <;> omega
   · intro y hy
     exact (mem_dedupStrings _ y).2 (List.mem_append_left _ hy)
 
 /-- Legacy `join_dominates_right`, the dual. -/
-theorem join_dominates_right (hE : EverySpec) (hH : SetHasSpec)
+theorem join_dominates_right
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    (join a b >>= fun m => labelDominates m b) = (pure true : JsResult TslValue Bool) := by
+    (join a b >>= fun m => labelDominates m b) = (pure true : JsResult ε Bool) := by
   rw [join_eq a b i j ha hb]
   simp only [pure_bind]
-  refine labelDominates_of_dominates hE hH _ b ⟨_, j, rfl, hb, ?_⟩ ?_
+  refine labelDominates_of_dominates _ b ⟨_, j, rfl, hb, ?_⟩ ?_
   · split <;> omega
   · intro y hy
     exact (mem_dedupStrings _ y).2 (List.mem_append_right _ hy)
@@ -307,7 +287,7 @@ example : ∃ a b : Record_SecurityLabel, a.level = .int 2 ∧ b.level = .int 1 
 `(1,[B])` is `(2,[A,B])`, so the under-classifying "higher level's own
 compartments" label `(2,[A])` is strictly below it in the compartment set. -/
 theorem join_witness :
-    join (ε := TslValue) { compartments := [JsString.ofUtf16 "A"], level := .int 2 }
+    join (ε := ε) { compartments := [JsString.ofUtf16 "A"], level := .int 2 }
       { compartments := [JsString.ofUtf16 "B"], level := .int 1 }
       = pure { compartments := [JsString.ofUtf16 "A", JsString.ofUtf16 "B"], level := .int 2 } := by
   rw [join_eq _ _ 2 1 rfl rfl]
@@ -322,10 +302,10 @@ so the ordering is "Incomparable"). No assumption on the externals is needed
 (`&&` short-circuits before `covers`). -/
 theorem join_nan_level_not_dominates (a b : Record_SecurityLabel)
     (ha : a.level = .nan) :
-    (join a b >>= fun m => labelDominates m a) = (pure false : JsResult TslValue Bool) := by
+    (join a b >>= fun m => labelDominates m a) = (pure false : JsResult ε Bool) := by
   have h1 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Equal") = false := by decide
   have h2 : (JsString.ofUtf16 "Incomparable" == JsString.ofUtf16 "Dominates") = false := by decide
-  have hm : (TsLean.Math.max [a.level, b.level] : JsResult TslValue JsNum) = pure .nan := by
+  have hm : (TsLean.Math.max [a.level, b.level] : JsResult ε JsNum) = pure .nan := by
     rw [ha]; cases hb : b.level <;> rfl
   unfold join
   simp only [hm, pure_bind]
@@ -336,30 +316,15 @@ level and an integral one the emitted `join` leaves the verified model
 (`failModel .nonIntegral`) instead of returning a label. -/
 theorem join_frac_level_fails (a b : Record_SecurityLabel) (j : Int)
     (ha : a.level = .frac) (hb : b.level = .int j) :
-    (join a b : JsResult TslValue Record_SecurityLabel)
+    (join a b : JsResult ε Record_SecurityLabel)
       = TsLean.failModel .nonIntegral := by
   unfold join
   rw [ha, hb]
   rfl
 
-/-! ### `meet` (uses the opaque `filter` external, through `FilterSpec` only) -/
+/-! ### `meet` (the emitted `filter` is `TsLean.Array.filterM`) -/
 
-/-- ASSUMPTION: the uninterpreted `Array.prototype.filter` external (at
-`string[]`, `string -> boolean`) is the model's monadic filter `TsLean.Array.filterM`.
-Satisfiable: `TsLean.Array.filterM` has exactly the external's signature
-(`scratch check` in the T-P2-21 report). Stated at the fault type `ε` that
-`meet` is instantiated with. -/
-def FilterSpec (ε : Type) : Prop :=
-  ∀ (xs : List JsString) (p : JsString → JsResult ε Bool),
-    TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a xs p
-      = TsLean.Array.filterM p xs
-
-/-- Satisfiability of `FilterSpec`'s statement shape: the reference function has the
-external's exact signature, so the hypothesis is inhabited by an interpretation
-of the external (it cannot be proved of the `opaque` constant itself). -/
-example (ε : Type) : (xs : List JsString) → (p : JsString → JsResult ε Bool) →
-    JsResult ε (List JsString) := fun xs p => TsLean.Array.filterM p xs
-
+/-- `TsLean.Array.filterM` (the emitted `filter`) on a total pure predicate is `List.filter`. -/
 theorem filterM_pure {ε α : Type} (xs : List α) (q : α → Bool) :
     TsLean.Array.filterM (ε := ε) (fun x => pure (q x)) xs = pure (xs.filter q) := by
   induction xs with
@@ -367,47 +332,40 @@ theorem filterM_pure {ε α : Type} (xs : List α) (q : α → Bool) :
   | cons x xs ih =>
     simp only [TsLean.Array.filterM, pure_bind, ih, List.filter_cons]
 
-/-- Closed form of the emitted `meet` on integral levels, given the two named
-hypotheses on the externals. -/
-theorem meet_eq (hF : FilterSpec TslValue) (hH : SetHasSpec)
+/-- Closed form of the emitted `meet` on integral levels. -/
+theorem meet_eq
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    meet a b = pure
+    meet (ε := ε) a b = pure
       ({ level := .int (if i ≤ j then i else j),
          compartments := dedupStrings
            (a.compartments.filter (fun c => decide (c ∈ b.compartments))) } :
         Record_SecurityLabel) := by
-  have hF' : ∀ (xs : List JsString) (p : JsString → JsResult TslValue Bool),
-      TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_filter_52a44e9a xs p
-        = TsLean.Array.filterM p xs := hF
-  have hH' : ∀ (s : JsSet) (c : JsString),
-      TsLeanCorpus.External.ext_es_Set_prototype_has_c5f85306 (ε := TslValue) s c
-        = pure (s.has (.str c)) := hH
   unfold meet
   rw [ha, hb, min_int]
-  simp only [pure_bind, hF', hH', has_ofValues_str, filterM_pure]
+  simp only [pure_bind, has_ofValues_str, filterM_pure]
   rfl
 
 /-- `meet` is a lower bound (left): `a` dominates `meet a b`, for integral levels. -/
-theorem meet_lower_bound_left (hE : EverySpec) (hH : SetHasSpec) (hF : FilterSpec TslValue)
+theorem meet_lower_bound_left
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    (meet a b >>= fun m => labelDominates a m) = (pure true : JsResult TslValue Bool) := by
-  rw [meet_eq hF hH a b i j ha hb]
+    (meet a b >>= fun m => labelDominates a m) = (pure true : JsResult ε Bool) := by
+  rw [meet_eq a b i j ha hb]
   simp only [pure_bind]
-  refine labelDominates_of_dominates hE hH a _ ⟨i, _, ha, rfl, ?_⟩ ?_
+  refine labelDominates_of_dominates a _ ⟨i, _, ha, rfl, ?_⟩ ?_
   · split <;> omega
   · intro y hy
     exact (List.mem_filter.1 ((mem_dedupStrings _ y).1 hy)).1
 
 /-- `meet` is a lower bound (right): `b` dominates `meet a b`. -/
-theorem meet_lower_bound_right (hE : EverySpec) (hH : SetHasSpec) (hF : FilterSpec TslValue)
+theorem meet_lower_bound_right
     (a b : Record_SecurityLabel) (i j : Int)
     (ha : a.level = .int i) (hb : b.level = .int j) :
-    (meet a b >>= fun m => labelDominates b m) = (pure true : JsResult TslValue Bool) := by
-  rw [meet_eq hF hH a b i j ha hb]
+    (meet a b >>= fun m => labelDominates b m) = (pure true : JsResult ε Bool) := by
+  rw [meet_eq a b i j ha hb]
   simp only [pure_bind]
-  refine labelDominates_of_dominates hE hH b _ ⟨j, _, hb, rfl, ?_⟩ ?_
+  refine labelDominates_of_dominates b _ ⟨j, _, hb, rfl, ?_⟩ ?_
   · split <;> omega
   · intro y hy
     simpa using (List.mem_filter.1 ((mem_dedupStrings _ y).1 hy)).2

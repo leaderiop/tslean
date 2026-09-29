@@ -107,8 +107,8 @@
                   }
                 }
               ],
-              "ext": "x:es/ReadonlyArray#prototype.map",
-              "k": "extCall",
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
               "receiver": {
                 "k": "var",
                 "ref": "l:policies",
@@ -169,11 +169,12 @@
       "effects": {
         "async": false,
         "libEffects": [
-          "lib:es/Array#prototype.flat"
+          "lib:es/Array#prototype.flat",
+          "lib:es/ReadonlyArray#prototype.map"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": false,
       "id": "v:apps/simplify-policy.ts#flattenAllOf",
@@ -217,13 +218,7 @@
         "start": 3487
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -330,8 +325,8 @@
                   }
                 }
               ],
-              "ext": "x:es/ReadonlyArray#prototype.map",
-              "k": "extCall",
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.map",
               "receiver": {
                 "k": "var",
                 "ref": "l:policies",
@@ -392,11 +387,12 @@
       "effects": {
         "async": false,
         "libEffects": [
-          "lib:es/Array#prototype.flat"
+          "lib:es/Array#prototype.flat",
+          "lib:es/ReadonlyArray#prototype.map"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": false,
       "id": "v:apps/simplify-policy.ts#flattenAnyOf",
@@ -440,13 +436,7 @@
         "start": 3923
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -2672,7 +2662,7 @@
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/simplify-policy.ts#simplify",
@@ -2700,13 +2690,7 @@
         "start": 4339
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],

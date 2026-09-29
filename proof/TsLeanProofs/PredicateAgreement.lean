@@ -48,17 +48,9 @@ INV-QD-021: the explanation covers every policy node).
 
 namespace TsLeanProofs.PredicateAgreement
 
-open TsLean TsLeanCorpus.Apps.PredicateAgreement
+open TsLean TsLean.Spec TsLeanCorpus.Apps.PredicateAgreement
 
-/-- `pure` is injective on the ok outcome (the carrier is `ExceptT _ Option`, whose
-`pure` simp cannot see through). -/
-@[simp] theorem pure_inj {ε α : Type} (a b : α) :
-    ((pure a : JsResult ε α) = pure b) ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg TsLean.run h
-    simpa using this
-  · rintro rfl; rfl
+attribute [local simp] TsLean.Spec.pure_inj
 
 /-- The compiled row filter of a matcher (what `compileLeaf` returns). -/
 def compiled (c : Record_Compare) : Record_RowFilter := ⟨c.op, c.bound⟩
@@ -242,19 +234,6 @@ theorem fragment_nonempty (op : JsString) (s : String) : (fragment op s).units.s
   have h8 : (JsString.ofUtf16 "Compare ").units.size ≠ 0 := by decide
   simp only [fragment, JsString.append, Array.size_append]
   omega
-
-theorem bind_eq_pure_iff {ε α β : Type} (m : JsResult ε α) (f : α → JsResult ε β) (b : β) :
-    (m >>= f) = pure b ↔ ∃ a, m = pure a ∧ f a = pure b := by
-  constructor
-  · intro h
-    cases m with
-    | none => cases h
-    | some res =>
-      cases res with
-      | error e => cases h
-      | ok a => exact ⟨a, rfl, h⟩
-  · rintro ⟨a, rfl, h⟩
-    simpa using h
 
 /-- Legacy `explainCompare_frag_nonempty`: every fragment `explainCompare c` returns
 is non-empty, whatever the matcher (the statement is about the emitted function's

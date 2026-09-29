@@ -1,11 +1,11 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.5 · **Date:** 2026-09-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.6 · **Date:** 2026-09-29
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22) |
 
 ## What maps
 
@@ -117,7 +117,7 @@ differently declared record of the same fields is expected is rebuilt field by f
 union local read at one variant is narrowed with `tsAs_<Tag> … |>.getDM failModel`
 (a wrong narrowing is a model failure, never a wrong value); `x._tag` is `tsTag x`;
 `tagEq` compares it with the literal. A value-returning body whose end control flow can
-reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure. The read-only-array callback methods are interpreted (monadic facade) only inside a directly recursive function (its own name occurs in its body), where a recursive call inside the callback needs the proven monotone form; elsewhere the pre-existing opaque external stays, so the proofs written against `ext_*` are unchanged (re-basing them: T-P2-22).
+reach (an exhaustive `if`/`switch` chain has no final `else`) closes with a model failure. The read-only-array callback methods are interpreted (monadic facade, EL-COMP-014 §6.3) in every function, so a recursive call inside a callback, including mutual recursion that goes only through a callback, has the proven monotone form (T-P2-22).
 
 ## What still refuses (revision 1.4)
 
