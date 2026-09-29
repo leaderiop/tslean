@@ -156,7 +156,7 @@ describe("statement emission", () => {
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "yieldStar", arg: X }) })])).toMatch(/^TSL-E500: `yield\*`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: X, value: null, type: { k: "bool" } }) })])).toMatch(/^TSL-E500: the type test `isArray`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
-    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libConst", model: "lib:es/Math#PI" }) })])).toMatch(/^TSL-E500: the library constant/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libConst", model: "lib:es/Math#LN2" }) })])).toMatch(/^TSL-E500: the library constant/)
     // An uninitialised optional local starts at `none` (JS `undefined`).
     expect(lines([stmt({ k: "let", id: "l:o", name: "o", type: { k: "option", some: NUM, none: "undef" }, mutable: true, init: null })])).toEqual(["let mut o : (Option TsLean.JsNum) := none"])
   })
