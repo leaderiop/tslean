@@ -3,7 +3,7 @@ id: T-P2-11m
 title: "Proof port: FieldPathProject, PermissionProvenance (if landed by H-2)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-proof-D
 claimed_at: 2026-09-29T16:01Z
 size: M
@@ -82,3 +82,8 @@ Amended by the reviewer (see the Goal amendment); the counterpart criterion for 
 - Open: T-P2-27 (PermissionProvenance port after H-11 / T-P0-32), T-P2-28 (FieldPathProject `project` after T-P2-25 and T-P2-31; the builder follow-up was referenced here as T-P2-23 on the branch, an id taken on `main` by the JSON re-run, repointed at merge). TRACKER rows for both to be added by the merger.
 - Next: reviewer merges.
 
+### 2026-09-29T19:40Z · omp-reviewer · review → done
+- Rebased onto `main` after T-P0-47 (CCR-EL-151) and T-P2-11k. The manifest now refuses `v:apps/field-path-project.ts#groupByHead` TSL-E313 and its four externs are gone from `lean/TsLeanCorpus/Apps/FieldPathProject.lean`, so the second-copy `groupByHead` theorems (10: `sliceSpec_satisfiable`, `mapGetSpec_satisfiable`, `mapSetSpec_satisfiable`, `specs_satisfiable`, `groupByHead_nil`, `groupByHead_cons_nil`, `groupByHead_ok_empty`, `forIn_unit_pure`, `groupByHead_eq_empty`, `groupByHead_mem_false`) and 4 defs (`SliceSpec`, `MapGetSpec`, `MapSetSpec`, `Specs`) were RETIRED; the analysis is kept in the report as historical evidence (superseded: fixed by refusal in T-P0-47). The `grantsWhole_*` theorems are KEPT: the emitted `grantsWhole` body is unchanged by T-P0-47 (diff of the corpus module checked), statements re-checked against it, closed form re-verified against Node on the fixture's own `grantsWhole` (24 493 inputs, 0 mismatches). Replaced a deprecated `if_false` by `ite_false` (build warning).
+- Plan: T-P2-28 now depends on T-P2-25 (on main) and T-P2-31 (`projectRec` calls the refused `groupByHead`); its T-P2-23 reference repointed to T-P2-31; T-P2-31 depends on T-P2-11m; T-P2-27 and T-P2-28 added to `T-P2-EXIT.depends_on`. PermissionProvenance stays blocked on T-P0-32 / H-11 (not decided). Ids T-P2-27/28 were free on main.
+- Verified on this tree (= main after the ff merge): `grep -c ^theorem` FieldPathProject 10 (report agrees), PermissionProvenance 0; `lake build TsLeanProofs` -> 78 jobs, exit 0; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests` -> 113 jobs, exit 0; `check-lean-axioms` TsLean 1095 / TsLeanCorpus 1772 / TsLeanProofs 833 declarations, clean; environment audit (`Lean.collectAxioms` over every `TsLeanProofs.*` constant) -> 0 outside {propext, Classical.choice, Quot.sound}; no `sorry`/`admit`/`native_decide`/`axiom` in the diff; generators `gen-lean-grids`, `gen-tsir-goldens`, `gen-corpus-lean` `--check` twice -> exit 0; `check-registries`, `check-links`, `check-ccr`, `check-dod-table` exit 0; `pnpm tsc -p packages/tsconfig.json` exit 0; `check-plan` 210 valid; `pnpm check` -> exit 0 (392 s, 1824 tests, load average 24-36 from unrelated processes; a first run had one timeout-only failure, `ownership-local.test.ts` e2d 40 s vs 5 s, which passed alone, 285/285).
+- Decision: `done` on the reviewer conditions (T-P2-11e precedent): Goal and acceptance amended to what was delivered; obligation carried by T-P2-27, T-P2-28 and T-P2-31, all in `T-P2-EXIT.depends_on`.
