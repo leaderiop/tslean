@@ -3,9 +3,9 @@ id: T-P0-38
 title: "Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-38
+claimed_at: 2026-09-29T13:36Z
 size: M
 priority: critical-path
 depends_on: [T-P0-33]
