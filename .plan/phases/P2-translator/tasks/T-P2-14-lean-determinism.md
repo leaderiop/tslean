@@ -3,9 +3,9 @@ id: T-P2-14
 title: "Lean output determinism gate"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-08
+claimed_at: 2026-09-29T10:10:00Z
 size: S
 priority: normal
 depends_on: [T-P2-09]
@@ -16,6 +16,7 @@ touches:
 kpis: [TSL-S6]
 adrs: []
 evidence: []
+ccr: CCR-EL-144
 ---
 
 # T-P2-14 — Lean output determinism gate
