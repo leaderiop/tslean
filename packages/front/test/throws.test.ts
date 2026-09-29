@@ -65,8 +65,8 @@ describe("thrown-type unions (T-P0-18)", () => {
     const { program } = await extractThrowsFixture()
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     expect(module?.functions.find((f) => f.name === "mixedThrower")).toBeUndefined()
-    const e240 = program.diagnostics.find((d) => d.code === "TSL-E240")
-    expect(e240?.message).toContain("mixedThrower")
+    const e240 = program.diagnostics.find((d) => d.code === "TSL-E240" && d.message.includes("mixedThrower"))
+    expect(e240).toBeDefined()
   })
 
   it("a catch over a known thrown union is accepted", async () => {
@@ -81,7 +81,49 @@ describe("thrown-type unions (T-P0-18)", () => {
     const { program } = await extractThrowsFixture()
     const module = program.modules.find((m) => m.path.endsWith("input.ts"))
     expect(module?.functions.find((f) => f.name === "swallower")).toBeUndefined()
-    const e239 = program.diagnostics.find((d) => d.code === "TSL-E239")
-    expect(e239?.message).toContain("swallower")
+    const e239 = program.diagnostics.find((d) => d.code === "TSL-E239" && d.message.includes("swallower"))
+    expect(e239).toBeDefined()
+  })
+})
+
+describe("thrown-type walk is complete (T-P0-33)", () => {
+  const RECORD_THROWN = (fns: readonly { name: string; throws: unknown }[], name: string) => fns.find((f) => f.name === name)?.throws
+  const typed = [
+    "atIfCond", "atWhileCond", "atForCond", "atForUpdate", "atAssignValue", "atSwitchScrutinee", "atForOfIterable", "atObjectField",
+    "atArrayItem", "atLogicOperand", "atCondOperand", "atStrConcat", "atSpreadUpdate", "atReceiver", "atTypeTest", "atNonNull",
+    "atLambdaExpr", "atIndexExpr",
+  ]
+  it.each(typed)("%s carries the callee's thrown type", async (name) => {
+    const { program } = await extractThrowsFixture()
+    const fns = program.modules.find((m) => m.path.endsWith("input.ts"))?.functions ?? []
+    const boom = RECORD_THROWN(fns, "boomCode")
+    expect(boom).toMatchObject({ k: "ref" })
+    const got = RECORD_THROWN(fns, name)
+    // atSwitchScrutinee/atForOfIterable/atReceiver call `boomList`, which throws a
+    // record of its own: only the presence of a record thrown type matters here.
+    expect(fns.some((f) => f.name === name), `${name} is extracted`).toBe(true)
+    expect(got, `${name}.throws`).toMatchObject({ k: "ref" })
+  })
+
+  it.each(typed)("%s: the effect summary agrees with the typed thrown type", async (name) => {
+    const { program } = await extractThrowsFixture()
+    const fns = program.modules.find((m) => m.path.endsWith("input.ts"))?.functions ?? []
+    // effects.ts used to skip untagged `{ name, value }` field records: a throwing
+    // call in an object literal left `effects.throws` false while `throws` was set.
+    expect(fns.find((f) => f.name === name)?.effects.throws, `${name}.effects.throws`).toBe(true)
+  })
+
+  it.each(["catchAtIfCond", "catchAtAssign", "catchNested"])("%s is refused TSL-E239", async (name) => {
+    const { program } = await extractThrowsFixture()
+    const fns = program.modules.find((m) => m.path.endsWith("input.ts"))?.functions ?? []
+    expect(fns.find((f) => f.name === name)).toBeUndefined()
+    expect(program.diagnostics.some((d) => d.code === "TSL-E239" && d.message.includes(name))).toBe(true)
+  })
+
+  it("a second thrown type reached from an if condition is refused TSL-E240", async () => {
+    const { program } = await extractThrowsFixture()
+    const fns = program.modules.find((m) => m.path.endsWith("input.ts"))?.functions ?? []
+    expect(fns.find((f) => f.name === "mixedAtCond")).toBeUndefined()
+    expect(program.diagnostics.some((d) => d.code === "TSL-E240" && d.message.includes("mixedAtCond"))).toBe(true)
   })
 })

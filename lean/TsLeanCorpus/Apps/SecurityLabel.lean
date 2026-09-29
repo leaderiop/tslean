@@ -59,7 +59,7 @@ def labelDominates (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLea
     let compareLabels_11 ← compareLabels a b
     let ordering := compareLabels_11
     return ((ordering == (TsLean.JsString.ofUtf16 "Equal")) || (ordering == (TsLean.JsString.ofUtf16 "Dominates")))
-def meet {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult ε Record_SecurityLabel :=
+def meet (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult TsLean.TslValue Record_SecurityLabel :=
   do
     let inB := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str b.compartments))
     let min_12 ← TsLean.Math.min [a.level, b.level]

@@ -144,7 +144,13 @@
         "start": 2873
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -916,7 +922,13 @@
         "start": 2393
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     },
     {
@@ -2198,7 +2210,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/field-path-shape.ts#shapeOf",
@@ -2225,7 +2237,13 @@
         "start": 1403
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

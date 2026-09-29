@@ -2185,7 +2185,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/label-lattice.ts#meetLabel",
@@ -2221,7 +2221,13 @@
         "start": 2768
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

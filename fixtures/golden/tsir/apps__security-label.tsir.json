@@ -1776,7 +1776,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": false
+        "throws": true
       },
       "exported": true,
       "id": "v:apps/security-label.ts#meet",
@@ -1812,7 +1812,13 @@
         "start": 2402
       },
       "specs": null,
-      "throws": null,
+      "throws": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
       "typeParams": []
     }
   ],

@@ -1,6 +1,7 @@
-import type { DeclId, ExternalId, TsirExternal, TsirFunction, TsirProgram, TsirStmt, TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { DeclId, TsirFunction, TsirProgram, TsirType } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
+import { walkStmts } from "./tsir-walk.ts"
 
 /** Thrown-type analysis and catch policy (T-P0-18, review D-7).
  *
@@ -48,106 +49,47 @@ function mergeThrown(target: TsirType[], addition: readonly TsirType[]): boolean
   return changed
 }
 
-function nestedBlocks(statement: TsirStmt): readonly TsirStmt[] {
-  const out: TsirStmt[] = []
-  if (statement.k === "if") {
-    out.push(...statement.then, ...statement.else)
-  } else if (statement.k === "loop" || statement.k === "forOf") {
-    out.push(...statement.body)
-  } else if (statement.k === "try") {
-    out.push(...statement.body)
-    if (statement.handler !== null) out.push(...statement.handler)
-    if (statement.finalizer !== null) out.push(...statement.finalizer)
-  } else if (statement.k === "switch") {
-    for (const c of statement.cases) out.push(...c.body)
-    if (statement.default !== null) out.push(...statement.default)
-  }
-  return out
-}
-
 /** Direct facts collected from one function's lowered body. */
 interface DirectFacts {
   readonly thrown: TsirType[]
   readonly callees: string[]
   readonly callsExternal: boolean
   readonly libThrows: string[]
+  /** A `try` statement anywhere in the body, lambda bodies included. */
+  readonly hasTry: boolean
 }
 
+/** One TOTAL walk over the body (`tsir-walk.ts`, exhaustive by construction:
+ * T-P0-33): a call in an `if` condition, an assignment value, a loop
+ * condition, a `for...of` iterable or a `switch` discriminant is as visible
+ * as one in an `expr` statement. A block-bodied lambda's statements run when
+ * the function calls the lambda (a `map`/`reduce` callback), so a `throw`,
+ * call, external or `try` in them belongs to the function (T-P0-30); a lambda
+ * that is never called over-approximates. */
 function collectDirect(fn: TsirFunction, registry: LibraryRegistry): DirectFacts {
   const thrown: TsirType[] = []
   const callees: string[] = []
   let callsExternal = false
+  let hasTry = false
   const libThrows: string[] = []
-  const seenExpr = new Set<TsirExpr>()
-  const seenLambdaNodes = new Set<unknown>()
 
-  const onExpr = (expr: TsirExpr): void => {
-    // A block-bodied lambda's statements run when the function calls the
-    // lambda (a `map`/`reduce` callback): a `throw` in them propagates out of
-    // the function, and so do the calls and externals in them (T-P0-30). They
-    // are walked completely (`walkLambdaBody`); the rest of the body keeps the
-    // walk of T-P0-18. A lambda that is never called over-approximates.
-    if (expr.k === "lambda" && Array.isArray(expr.body)) walkLambdaBody(expr.body)
-    if (expr.k === "call" && typeof expr.callee === "string") callees.push(expr.callee)
-    if (expr.k === "extCall") callsExternal = true
-    if (expr.k === "libCall") {
-      libThrows.push(expr.model)
-      const entry = registry.get(expr.model)
-      if (entry?.throws !== undefined) mergeThrown(thrown, [{ k: "opaque", origin: { k: "lib", name: `es/${entry.throws}` } }])
-    }
-  }
-
-  const onStatement = (statement: TsirStmt): void => {
-    if (statement.k === "throw") mergeThrown(thrown, [statement.value.type])
-    if (statement.k === "expr") {
-      walkExprInto(statement.expr, onExpr, seenExpr)
-      return
-    }
-    if (statement.k === "return" && statement.value !== null) {
-      walkExprInto(statement.value, onExpr, seenExpr)
-      return
-    }
-    if (statement.k === "let" && statement.init !== null) {
-      walkExprInto(statement.init, onExpr, seenExpr)
-      return
-    }
-    for (const nested of nestedBlocks(statement)) onStatement(nested)
-  }
-
-  // Every node under a lambda's statement body, tagged or not (a `switch`
-  // case is an untagged record holding statements): `throw` statements feed the
-  // thrown types, the other kinds go through `onExpr`.
-  const walkLambdaBody = (body: readonly TsirStmt[]): void => {
-    const walk = (value: unknown): void => {
-      if (value === null || typeof value !== "object" || seenLambdaNodes.has(value)) return
-      seenLambdaNodes.add(value)
-      if (Array.isArray(value)) return value.forEach(walk)
-      const node = value as Record<string, unknown>
-      if (node["k"] === "throw") mergeThrown(thrown, [(node["value"] as TsirExpr).type])
-      if (node["k"] === "call" || node["k"] === "extCall" || node["k"] === "libCall" || node["k"] === "lambda") onExpr(node as unknown as TsirExpr)
-      for (const key of Object.keys(node)) walk(node[key])
-    }
-    walk(body)
-  }
-
-  const walkExprInto = (expr: TsirExpr, visit: (e: TsirExpr) => void, seen: Set<TsirExpr>): void => {
-    if (seen.has(expr)) return
-    seen.add(expr)
-    visit(expr)
-    for (const value of Object.values(expr)) {
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item !== null && typeof item === "object" && "k" in item) walkExprInto(item as TsirExpr, visit, seen)
-        }
-      } else if (value !== null && typeof value === "object" && "k" in value) {
-        walkExprInto(value as TsirExpr, visit, seen)
+  walkStmts(fn.body, {
+    stmt: (statement) => {
+      if (statement.k === "throw") mergeThrown(thrown, [statement.value.type])
+      if (statement.k === "try") hasTry = true
+    },
+    expr: (expr) => {
+      if (expr.k === "call" && typeof expr.callee === "string") callees.push(expr.callee)
+      if (expr.k === "extCall") callsExternal = true
+      if (expr.k === "libCall") {
+        libThrows.push(expr.model)
+        const entry = registry.get(expr.model)
+        if (entry?.throws !== undefined) mergeThrown(thrown, [{ k: "opaque", origin: { k: "lib", name: `es/${entry.throws}` } }])
       }
-    }
-  }
-
-  for (const statement of fn.body) onStatement(statement)
+    },
+  })
   if (callsExternal) mergeThrown(thrown, [UNKNOWN_THROWN])
-  return { thrown, callees, callsExternal, libThrows }
+  return { thrown, callees, callsExternal, libThrows, hasTry }
 }
 
 /** Thrown-type fixpoint over the program's functions. */
@@ -159,6 +101,7 @@ export function analyzeThrownTypes(
   const thrownByFn = new Map<DeclId, TsirType[]>()
   const calleesByFn = new Map<string, readonly string[]>()
   const externalByFn = new Map<DeclId, boolean>()
+  const hasTryByFn = new Map<DeclId, boolean>()
   const violations: ThrownViolation[] = []
 
   for (const fn of functions) {
@@ -166,6 +109,7 @@ export function analyzeThrownTypes(
     thrownByFn.set(fn.id, direct.thrown)
     calleesByFn.set(fn.id, direct.callees)
     externalByFn.set(fn.id, direct.callsExternal)
+    hasTryByFn.set(fn.id, direct.hasTry)
   }
 
   // Fixpoint: merge callee sets into callers until stable.
@@ -192,11 +136,10 @@ export function analyzeThrownTypes(
     const thrown = thrownByFn.get(fn.id) ?? []
     const hasUnknown = thrown.some((t) => typeKey(t) === typeKey(UNKNOWN_THROWN))
     if (!hasUnknown) continue
-    for (const statement of fn.body) {
-      checkCatchPolicy(statement, fn.id, violations)
-    }
-    // A `try` in a block-bodied lambda is a catch like any other (T-P0-30).
-    if (violations.every((v) => v.decl !== fn.id) && tryInLambda(fn.body)) {
+    // Any `try` of the function, at any depth and inside lambda bodies, is a
+    // catch over that union (T-P0-33: the policy used to look at top-level
+    // `try` statements only).
+    if (hasTryByFn.get(fn.id) === true) {
       violations.push({
         decl: fn.id,
         code: "TSL-E239",
@@ -206,26 +149,6 @@ export function analyzeThrownTypes(
   }
 
   return { thrownByFn, violations }
-}
-
-function checkCatchPolicy(statement: TsirStmt, fnId: DeclId, violations: ThrownViolation[]): void {
-  if (statement.k !== "try") return
-  violations.push({
-    decl: fnId,
-    code: "TSL-E239",
-    message: `catch over an unknown-thrown union in ${fnId} — catch is only accepted when every thrown type is known`,
-  })
-}
-
-/** Whether a `try` statement sits inside the statement body of a lambda
- * anywhere under `value`. */
-function tryInLambda(value: unknown, inLambda = false): boolean {
-  if (value === null || typeof value !== "object") return false
-  if (Array.isArray(value)) return value.some((item) => tryInLambda(item, inLambda))
-  const node = value as Record<string, unknown>
-  if (inLambda && node["k"] === "try") return true
-  const entering = inLambda || (node["k"] === "lambda" && Array.isArray(node["body"]))
-  return Object.values(node).some((child) => tryInLambda(child, entering))
 }
 
 /** Apply the analyzed thrown unions to each function's `throws` field.

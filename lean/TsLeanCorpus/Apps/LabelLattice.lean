@@ -65,7 +65,7 @@ def labelDominates (a : Record_SecLabel) (b : Record_SecLabel) : TsLean.JsResult
         let compareLabels_13 ← compareLabels a b
         pure (compareLabels_13 == (TsLean.JsString.ofUtf16 "Dominates"))
     return or_14
-def meetLabel {ε : Type} (a : Record_SecLabel) (b : Record_SecLabel) : TsLean.JsResult ε Record_SecLabel :=
+def meetLabel (a : Record_SecLabel) (b : Record_SecLabel) : TsLean.JsResult TsLean.TslValue Record_SecLabel :=
   do
     let ge_15 ← TsLean.JsNum.ge a.level b.level
     let level := (if ge_15 then b.level else a.level)

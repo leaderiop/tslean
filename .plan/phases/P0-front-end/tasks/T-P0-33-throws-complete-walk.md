@@ -3,7 +3,7 @@ id: T-P0-33
 title: "Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-33
 claimed_at: 2026-09-29T12:47Z
 size: M
@@ -12,6 +12,9 @@ depends_on: [T-P0-30]
 human_gate: null
 touches:
   - "packages/front/src/throws.ts"
+  - "packages/front/src/tsir-walk.ts"
+  - "packages/front/src/effects.ts"
+  - "packages/front/test/tsir-walk.test.ts"
   - "packages/front/test/throws.test.ts"
   - "packages/front/test/fixtures/throws/**"
   - "packages/translate/src/funs.ts"
@@ -67,3 +70,17 @@ Make the thrown-type analysis (`packages/front/src/throws.ts`, `collectDirect`) 
 
 ### 2026-09-29 · omp-reviewer · created (finding of the T-P0-30 review)
 - Evidence: probes above; the implementer's measurement (3 functions gain `unknown`, 1 returns to null) is in the T-P0-30 handoff entry.
+
+### 2026-09-29 · omp-front-33 · in-progress (code done; blocked on merged-proof adaptation, reviewer to coordinate)
+- Did: new `packages/front/src/tsir-walk.ts` = TOTAL visitor over `TsirStmt`/`TsirExpr` (every child position: assign place index, if/loop/switch/forOf conditions/iterables/discriminants, loop init/update, genBlock, try handler/finalizer, object/spreadUpdate fields, spreadMerge sources incl. `when`, array items, extCall/libCall receivers, strConcat, typeTest, assumeCast, yieldStar, lambda expression and statement bodies). Every `switch` ends in `assertNever(x: never)`: a new node kind is a compile error. `throws.ts` `collectDirect` now uses it (the hand-rolled `nestedBlocks`/`walkExprInto`/`walkLambdaBody` are gone) and the catch policy is "any `try` anywhere in the body, at any depth or in a lambda" (it used to look at top-level `try` statements only, so a `try` nested in an `if`/loop escaped TSL-E239). `effects.ts` uses the same walk (see root cause).
+- Root cause found beyond the task text: the old generic walk tested `"k" in item`, and `ExprField` records (`{ name, value }`: object literal fields, spreadUpdate fields, spreadMerge `props`) have no `k`, so a call inside an object literal was invisible to BOTH `throws.ts` and `effects.ts` (`effects.throws` was false for `shapeOf`, `meetLabel`, `meet` while their bodies call externals). All 5 corpus changes below are object-field positions or their callers. `ownership/params.ts` and `ownership/exact.ts` carry the same `"k" in` idiom (NOT touched: T-P0-34/35 area) -> residual.
+- Tests: `packages/front/test/tsir-walk.test.ts` (synthetic TSIR: 21 statement positions, every expression kind x its child positions x {if condition, assignment value}, nested/lambda `try`; the case tables are mapped types over the kinds so a new kind fails to compile) and `throws.test.ts` (fixture probes: if/while/for cond, for update, assignment value, switch discriminant, for-of iterable, object field, array item, logic/cond operand, strConcat, spread update, receiver, typeTest, cast, lambda, index; effect summary agrees; TSL-E239 for external in if condition / assignment / nested `try`; TSL-E240 via an if-condition callee). Failing-first: with the old `throws.ts` restored, 13 fixture tests + 77 synthetic tests fail; with the new walk 138/138 pass.
+- Corpus census (before -> after, `throws` typed field; goldens compared by name):
+  - `field-path-shape`: `shapeOf` null -> unknown (effects.throws false -> true); `compareShapes` null -> unknown; `compareFieldPaths` null -> unknown (effects.throws already true)
+  - `label-lattice`: `meetLabel` null -> unknown (effects.throws false -> true)
+  - `security-label`: `meet` null -> unknown (effects.throws false -> true)
+  - `simplify-policy`: no change on `main` (the flip-back the T-P0-30 reviewer saw is relative to the T-P0-30 branch tip, not to main HEAD 2a70ad2). Manifest unchanged (no declaration status change); 5 functions change `throws`, 3 change `effects.throws`.
+  - Each verified against the TS source: `shapeOf` returns object literals whose field is `segments.slice(0, -1)`, an opaque external (`x:es/ReadonlyArray#prototype.slice`); `meetLabel` -> `.filter(...)`/`.find(...)` externals in an object field; `meet` -> `.filter`/`Set#has` externals in an object field; `compareShapes` calls `samePath`/`isStrictPrefix` (both already `unknown`, they use `.every`) in `if` conditions; `compareFieldPaths` calls `compareShapes(shapeOf(..), ..)`. So `unknown` is the correct (conservative) summary, consistent with the `let` form and with `effects.throws`, which was already true for the two callers.
+  - Emitted Lean: exactly 3 lines change, `shapeOf`/`meetLabel`/`meet` go from `{ε : Type} ... JsResult ε R` to `JsResult TsLean.TslValue R` (the compare* pair emit no throwers difference: they were already `JsResult TslValue` via the translator's callee-based `throwers`).
+- Merged proofs affected (NOT edited, per instruction): `lake build TsLeanProofs` fails in `proof/TsLeanProofs/SecurityLabel.lean` (`meet_eq` line 375 `meet (ε := TslValue) a b`; `meet_lower_bound_left`/`_right` depend on it) and `proof/TsLeanProofs/LabelLattice.lean` (`meetLabel_run {ε : Type}` line 180-182 `meetLabel (ε := ε) a b`, and its uses at 408, 427 `meetLabel (ε := TslValue)`; dependents `meet_lower_bound`, `join_meet_absorption`, `#print axioms` lines 555, 559, 560). Nothing else fails. Proposed mechanical adaptation (UNVERIFIED, I did not edit proofs): drop `(ε := TslValue)` in `meet_eq`; in `LabelLattice` drop `{ε : Type}` from `meetLabel_run`, write `meetLabel a b` in its statement and at 408/427, and replace `ε` by `TslValue` inside its proof (`findM (ε := TslValue)`, `JsResult TslValue Bool`); the lemma loses its generality in ε because the emitted `meetLabel` is no longer ε-polymorphic.
+- Acceptance: `pnpm vitest run packages/front/test/throws.test.ts packages/front/test/tsir-walk.test.ts` -> 138 passed; `pnpm tsc -p packages/tsconfig.json` -> clean; both generators `--check` twice -> byte-identical (48 goldens, 97 corpus files); `lake build TsLeanCorpus.Apps.<M>` 47/47 ok; `lake build TsLeanCorpus` ok; `check-lean-axioms TsLeanCorpus` -> 50 files, 1788 declarations, clean; `check-corpus-sourcemaps` ok; lean-determinism ok. `pnpm check` (log check-33-a.log, load ~20-26 from unrelated processes): exit 1 ONLY at the proof build step (76): 112 test files / 974 tests passed before it; steps after 76 (77 regeneration, 78 lean-determinism, 79 sourcemaps) were run individually and pass. `lake build TsLeanProofs` and `check-lean-axioms TsLeanProofs` therefore NOT yet green: they need the proof adaptation above.

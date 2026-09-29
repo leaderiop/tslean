@@ -67,7 +67,7 @@ def parseFieldPath {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε (Li
   do
     let split_18 ← TsLean.JsString.split spec (some (TsLean.JsString.ofUtf16 ".")) none
     return split_18
-def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε Record_SpecShape :=
+def shapeOf (spec : TsLean.JsString) : TsLean.JsResult TsLean.TslValue Record_SpecShape :=
   do
     let parseFieldPath_19 ← parseFieldPath spec
     let segments := parseFieldPath_19
