@@ -3,7 +3,7 @@ id: T-P2-11b
 title: "Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-proof-11b
 claimed_at: 2026-09-29T00:17Z
 size: M
