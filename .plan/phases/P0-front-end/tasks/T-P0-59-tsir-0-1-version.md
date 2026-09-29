@@ -3,9 +3,9 @@ id: T-P0-59
 title: "Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-tsir-59
+claimed_at: 2026-09-30T00:00:00Z
 size: M
 priority: critical-path
 depends_on: []
@@ -25,7 +25,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-161
 ---
 
 # T-P0-59 — Move TSIR to the `tsir/0.1` spelling
