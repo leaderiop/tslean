@@ -31,6 +31,7 @@ touches:
   - "packages/cli/test/verify.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/014-jsarray-semantics.md"
+  - "spec/components/013-tsl-report.md"
   - "spec/README.md"
   - ".plan/reports/P2-proof-port/T-P2-30.md"
 kpis: [TSL-S2, TSL-E3]

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-30): CCR-EL-175 — T-P2-30: the examples of an external hypothesis no longer name `ExtEvery`, `ExtSlice` (T-P2-30 interprets `ReadonlyArray#every` with an index callback and `slice`, and `FieldPathShape` drops both premises) or `SortSpec` (T-P2-29 dropped it); the closed-hypothesis example is `∀ a, clampDepth a = pure a`, which reaches the opaque `Number.isNaN`, instead of `samePath`, which no longer reaches an opaque. Examples only; the classification is unchanged. |
 > | Change History | 1.2 (2026-09-30): CCR-EL-170 — T-P2-43: `verify --project` runs every step on a project other than the corpus, in a generated Lake workspace (its TSIR and manifest under `tsir/`, the translated tree under a root namespace of its own, a lakefile requiring this repository for `TsLean`, an optional proof library), instead of reporting translate/build/audit/theorems `skipped`; `proofLibrary` is `null` without one and nothing is claimed. `ts-lean translate` reads the output of `ts-lean extract --out` (which now writes the `tsir-goldens/1` manifest), takes `--namespace` (default `TsLeanCorpus`, byte-identical corpus), removes the generated files it no longer produces under the `<Root>/` tree it owns (never a file it does not generate: refused, exit 2), and refuses modules the layout cannot hold (`TSL-E510`, exit 2). Every extraction refuses an ill-typed project or one without `strict` (TSL-E001/TSL-E002, exit 2, located). Reviewer amendment (claude-reviewer-p243): a hand-written file saying "do not edit" under `<Root>/` was deleted as generated, a hand-written `<Root>.lean` and a user's `manifest.json` in `extract --out` were overwritten, and `verify --project` overwrote a `lakefile.toml`/`lean-toolchain` already in `--workspace` and ran a `lakefile.lean` found there; now only files carrying the translator's own marker lines (or `tsl-map/1`, an imports-only root module, a TSIR document named after its module, a `tsir-goldens` manifest) are overwritten or removed, symbolic links never, and a workspace that `verify` did not generate is refused; the root namespace and proof library names are compared without case. A theorem's `about` counted a proof library's own constant named under a generated declaration (`<Root>.M.f.fake`) as that declaration, so a theorem about it was reported PROVEN about `f` (on the corpus too); a corpus constant is now one the generated library declares, and the proof library's is followed through its definition like its other definitions. |
 > | Change History | 1.1 (2026-09-30): CCR-EL-169 — T-P2-45: the **audit** step replays every declaration of the audited libraries outside the toolchain through the kernel (the replay the **theorems** step already ran, now one shared implementation) and refuses compiler overrides and elaboration-time user code; a declaration added without kernel checking fails the audit, not only the theorems step. Both steps read each constant from its declaring module's own `.olean` data and refuse a module that re-declares another module's constant (the kernel result is not `ok` then). |
 > | Change History | 1.0 (2026-09-30): CCR-EL-166 — T-P2-10 establishes `ts-lean translate`, `ts-lean verify` and the `tsl-report/0` document: the pipeline steps and exit codes, the report shape, the PROVEN/UNPROVEN claim levels (BOUNDED, TESTED, REFUTED, ASSUMED reserved), the assumption register, how a theorem is attributed to TypeScript declarations and to the assumptions it rests on, and how failures are located at TypeScript source lines. Reviewer amendment (omp-reviewer): PROVEN also requires the kernel replay of the theorem's dependency closure outside the toolchain (§3, `kernelChecked`); hypotheses are classified by the opaque constants they constrain and `about` follows the proof library's declarations by module (§3); the golden manifest is decoded strictly (§1.1); the corpus golden is the report's digest (§6, `--digest`). |
@@ -277,12 +278,12 @@ declares under the generated namespace (a proof library's
 included) is classified by what it constrains, never by its name. It is
 **external** when it constrains an opaque constant: its type, through the
 proof library's own declarations, reaches an opaque constant outside the
-toolchain (an external of `TsLeanCorpus.External`, e.g. `ExtEvery`,
-`ExtSlice`, `SortSpec`, the `Number.is*` `Specs`, or an `opaque` of the proof
+toolchain (an external of `TsLeanCorpus.External`, e.g. through the
+`Number.is*` `Specs` of `NumberGuardErasure`, or an `opaque` of the proof
 library); or it is **closed** (it mentions none of the statement's value
 inputs) and a corpus declaration it names reaches an opaque constant through
-its dependency closure (`∀ a b, samePath a b = pure true` fixes what `every`
-returns). The theorem then assumes a behaviour of code the model does not
+its dependency closure (`∀ a, clampDepth a = pure a` fixes what
+`Number.isNaN` returns). The theorem then assumes a behaviour of code the model does not
 define; the hypothesis enters the register as `h:<constant>` (the proof
 library constant at its head, or its type when it has none) and lists the
 opaque constants it constrains. Otherwise it is a **premise**, part of what
