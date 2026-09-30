@@ -1,0 +1,44 @@
+/* TSIR version handling (EL-COMP-005 §8, CCR-EL-161, T-P0-59).
+ *
+ * This is the ONLY module that spells a TSIR version: producers write
+ * `SCHEMA_VERSION`, consumers check `ACCEPTED_SCHEMA_VERSIONS`. A consumer
+ * never silently reinterprets a version it does not know, and the decoders
+ * refuse unknown keys (`STRICT_PARSE_OPTIONS`), so a document from a newer
+ * producer fails loudly in an older consumer instead of being read with the
+ * new parts dropped. */
+
+/** The spelling every producer writes. `tsir/0.1` = `tsir/0` plus the
+ * additive changes EL-COMP-005 §8 lists (receiver, spreadMerge,
+ * ownership facts). */
+export const SCHEMA_VERSION = "tsir/0.1" as const
+
+/** The `tsir/0` family's first spelling (CCR-EL-095). Still accepted: every
+ * document ever written under it is a `tsir/0.1` document with the same
+ * meaning (EL-COMP-005 §8 "Accepted range"), so reading it as 0.1 is
+ * lossless. No producer writes it any more. */
+export const TSIR_0 = "tsir/0" as const
+
+/** Every version the decoders of this package understand, newest first. */
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0] as const
+export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
+
+export function isAcceptedSchemaVersion(value: unknown): value is AcceptedSchemaVersion {
+  return (ACCEPTED_SCHEMA_VERSIONS as readonly unknown[]).includes(value)
+}
+
+/** Parse options every TSIR decoder uses: refuse a key the schema does not
+ * declare instead of stripping it (Effect Schema's default is to strip). */
+export const STRICT_PARSE_OPTIONS = { onExcessProperty: "error" } as const
+
+/** The refusal message for a version outside the accepted range. */
+export function unsupportedVersionMessage(consumer: string, version: unknown): string {
+  const shown = typeof version === "string" ? `"${version}"` : String(version)
+  return `${consumer}: unsupported TSIR schema version ${shown} (accepted: ${ACCEPTED_SCHEMA_VERSIONS.map((v) => `"${v}"`).join(", ")})`
+}
+
+/** Refuse a document whose `schemaVersion` is outside the accepted range,
+ * before its shape is decoded (a clearer message than a union mismatch). */
+export function assertAcceptedSchemaVersion(consumer: string, data: unknown): void {
+  const version = data !== null && typeof data === "object" ? (data as { readonly schemaVersion?: unknown }).schemaVersion : undefined
+  if (!isAcceptedSchemaVersion(version)) throw new Error(unsupportedVersionMessage(consumer, version))
+}

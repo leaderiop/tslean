@@ -20,6 +20,7 @@ import { resolve } from "node:path"
 import { summarize, verifySourceMap } from "../packages/translate/src/sourcemap.ts"
 import { declName, leanName } from "../packages/translate/src/types.ts"
 import { namespacePrefix } from "../packages/translate/src/layout.ts"
+import { decodeTsirModule } from "../packages/tsir/src/index.ts"
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
 const CORPUS_DIR = "lean/TsLeanCorpus"
@@ -32,7 +33,7 @@ export function checkCorpusSourceMaps() {
   const maps = []
   const seenMapFiles = new Set()
   for (const name of readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()) {
-    const mod = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+    const mod = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8")))
     if (!mod.path.startsWith("apps/")) continue
     const base = `${CORPUS_DIR}/${leanBase(mod.path)}`
     const mapPath = `${base}.sourcemap.json`

@@ -16,7 +16,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -283,7 +283,7 @@ export function buildProgram(
   })
 
   const program: Omit<TsirProgram, "contentHash"> = {
-    schemaVersion: "tsir/0",
+    schemaVersion: SCHEMA_VERSION,
     project: {
       tsconfig: tsconfigPath,
       compilerOptions: serializableOptions(project.options as unknown as Record<string, unknown>),

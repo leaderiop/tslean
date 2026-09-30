@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
 import { extractProgram } from "../src/lower/module.ts"
 import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
@@ -152,7 +153,7 @@ const letS = (id: string, init: TsirExpr | null): TsirStmt => ({ k: "let", id, n
 
 function program(body: readonly TsirStmt[], params: readonly string[] = [], extra: readonly TsirFunction[] = []): TsirProgram {
   const f = { id: "v:p.ts#f", name: "f", exported: true, typeParams: [], params: params.map((id) => ({ id, name: id.slice(2), type: NUM })), result: NUM, throws: null, effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null, body, span: SPAN, specs: null }
-  return { schemaVersion: "tsir/0", project: { tsconfig: "t", compilerOptions: {}, typescriptVersion: "7" }, dependencies: {}, modules: [{ path: "p.ts", types: [], functions: [f, ...extra], constants: [], externals: [], assumptions: [] }], diagnostics: [], contentHash: "0".repeat(64) } as unknown as TsirProgram
+  return { schemaVersion: SCHEMA_VERSION, project: { tsconfig: "t", compilerOptions: {}, typescriptVersion: "7" }, dependencies: {}, modules: [{ path: "p.ts", types: [], functions: [f, ...extra], constants: [], externals: [], assumptions: [] }], diagnostics: [], contentHash: "0".repeat(64) } as unknown as TsirProgram
 }
 
 /** The well-scopedness check itself (EL-COMP-005 §5.1), on hand-built bodies. */

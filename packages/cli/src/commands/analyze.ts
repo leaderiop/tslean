@@ -76,7 +76,6 @@ const SPAN = { file: "bench.ts", start: 0, end: 0, line: 1, column: 1 }
 
 function benchFn(name: string, paramId: string, body: readonly unknown[], ensures: readonly unknown[]): TsirModule {
   return {
-    schemaVersion: "tsir/0",
     path: "bench.ts",
     types: [],
     functions: [
@@ -98,10 +97,6 @@ function benchFn(name: string, paramId: string, body: readonly unknown[], ensure
     constants: [],
     externals: [],
     assumptions: [],
-    diagnostics: [],
-    project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-    dependencies: {},
-    contentHash: "bench",
   } as unknown as TsirModule
 }
 

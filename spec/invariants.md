@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.2 |
+> | Revision       | 1.3 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.3 (2026-09-30): INV-EL-008 names the TSIR version range (`tsir/0.1` written, `tsir/0.1` and `tsir/0` read) and the refusal of unknown keys (EL-COMP-005 §8, CCR-EL-161). |
 > | Change History | 1.2 (2026-09-28): INV-EL-006..010 give ADR-EL-002/003/004/005/006 their enforced invariants — workspace boundaries, the single TypeScript API import surface, TSIR validation/determinism, origin-only recognition, and type-valid extracted input — with the merge gates that enforce them (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): INV-EL-001..005 give ADR-EL-007/008/009/011 their enforced invariants — Node grid agreement, fault-channel distinguishability, axiom hygiene, and the monotone-combinator registration — with the Lean gates that enforce them (CCR-EL-108). |
 > | Change History | 1.0 (2026-09-22): Initial scaffold — zero invariants, format contract declared (CCR-EL-001). |
@@ -98,7 +99,8 @@ other unstable import fails resolution).
 ## INV-EL-008: TSIR artifacts validate and are deterministic
 
 Every TSIR artifact validates against the Effect Schema
-(`schemaVersion: "tsir/0"`), and extraction plus canonical serialization
+(`schemaVersion: "tsir/0.1"`; readers accept `tsir/0.1` and `tsir/0` and
+refuse unknown versions and unknown keys, EL-COMP-005 §8), and extraction plus canonical serialization
 are byte-identical across processes.
 **Source**: `packages/tsir/src/schema.ts` (`decodeTsirProgram`); the
 serializer's canonical encoding (sorted keys, 2-space indent, trailing

@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { emitFunction, emitFunctions, errorTypeName, isPureBody, moduleRefusals, mutualGroups } from "../src/funs.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
@@ -42,7 +43,6 @@ function fnDouble(): TsirModule["functions"][number] {
 
 function module(functions: TsirModule["functions"]): TsirModule {
   return {
-    schemaVersion: "tsir/0",
     path: "input.ts",
     types: [],
     functions,
@@ -144,7 +144,7 @@ describe("translateProgram", () => {
   it("assembles Types/Funs/FunsExternal_Template per module in namespaces", () => {
     const fn = fnDouble()
     const program = {
-      schemaVersion: "tsir/0",
+      schemaVersion: SCHEMA_VERSION,
       project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
       dependencies: {},
       modules: [module([fn])],

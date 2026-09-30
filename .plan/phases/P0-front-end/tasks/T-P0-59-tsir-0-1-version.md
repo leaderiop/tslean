@@ -3,7 +3,7 @@ id: T-P0-59
 title: "Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-tsir-59
 claimed_at: 2026-09-30T00:00:00Z
 size: M
@@ -22,6 +22,24 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
+  - "spec/behaviors/002-p0-extract-pipeline.md"
+  - "spec/invariants.md"
+  - "scripts/gen-tsir-goldens.mjs"
+  - "scripts/check-corpus-sourcemaps.mjs"
+  - "fixtures/README.md"
+  - "packages/front/test/lower-module.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/ownership-realm.test.ts"
+  - "packages/front/test/scope.test.ts"
+  - "packages/front/test/support/tsir-positions.ts"
+  - "packages/front/test/write.test.ts"
+  - "packages/smt/test/reify.test.ts"
+  - "packages/translate/test/funs.test.ts"
+  - "packages/translate/test/guard.test.ts"
+  - "packages/translate/test/load.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/cli/test/analyze.test.ts"
 kpis: []
 adrs: []
 evidence: []

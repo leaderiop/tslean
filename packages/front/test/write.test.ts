@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { decodeTsirProgram, toCanonicalJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram, toCanonicalJson } from "@ts-lean/tsir"
 import { moduleFileName, validateProgram, writeProgram } from "../src/write.ts"
 import { withProject } from "../src/project.ts"
 
@@ -20,7 +20,7 @@ function buildMinimalProgram(): ReturnType<typeof decodeTsirProgram> {
       // Build a minimal program shape by hand — the point is to test the
       // serializer's canonical output, not the extractor.
       return decodeTsirProgram({
-        schemaVersion: "tsir/0",
+        schemaVersion: SCHEMA_VERSION,
         project: {
           tsconfig: "packages/front/test/fixtures/types/tsconfig.json",
           compilerOptions: { strict: true },

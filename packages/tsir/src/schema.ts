@@ -1,6 +1,9 @@
 import { Schema } from "effect"
 
-export const SCHEMA_VERSION = "tsir/0" as const
+import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
+import type { AcceptedSchemaVersion } from "./version.ts"
+
+export { SCHEMA_VERSION } from "./version.ts"
 
 export type RelPath = string
 export type TypeId = `t:${string}#${string}`
@@ -242,8 +245,27 @@ export type CompilerOptionValue = string | number | boolean | null
 export interface ProjectInfo { readonly tsconfig: RelPath; readonly compilerOptions: Readonly<Record<string, CompilerOptionValue>>; readonly typescriptVersion: string }
 const CompilerOptionValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])
 export const ProjectInfo: Schema.Codec<ProjectInfo> = Schema.Struct({ tsconfig: RelPath, compilerOptions: Schema.Record(Schema.String, CompilerOptionValue), typescriptVersion: Schema.String })
-export interface TsirProgram { readonly schemaVersion: typeof SCHEMA_VERSION; readonly project: ProjectInfo; readonly dependencies: Readonly<Record<string, string>>; readonly modules: ReadonlyArray<TsirModule>; readonly diagnostics: ReadonlyArray<Diagnostic>; readonly contentHash: string }
+export interface TsirProgram { readonly schemaVersion: AcceptedSchemaVersion; readonly project: ProjectInfo; readonly dependencies: Readonly<Record<string, string>>; readonly modules: ReadonlyArray<TsirModule>; readonly diagnostics: ReadonlyArray<Diagnostic>; readonly contentHash: string }
 const Sha256 = declaredString((value) => /^[0-9a-f]{64}$/.test(value), "lowercase SHA-256 digest")
-export const TsirProgram: Schema.Codec<TsirProgram> = Schema.Struct({ schemaVersion: Schema.Literal(SCHEMA_VERSION), project: ProjectInfo, dependencies: Schema.Record(Schema.String, Schema.String), modules: Schema.Array(TsirModule), diagnostics: Schema.Array(Diagnostic), contentHash: Sha256 })
-export const decodeTsirProgram = Schema.decodeUnknownSync(TsirProgram)
-export const encodeTsirProgram = Schema.encodeSync(TsirProgram)
+export const TsirProgram: Schema.Codec<TsirProgram> = Schema.Struct({ schemaVersion: Schema.Literals(ACCEPTED_SCHEMA_VERSIONS), project: ProjectInfo, dependencies: Schema.Record(Schema.String, Schema.String), modules: Schema.Array(TsirModule), diagnostics: Schema.Array(Diagnostic), contentHash: Sha256 })
+const decodeProgramStrict = Schema.decodeUnknownSync(TsirProgram, STRICT_PARSE_OPTIONS)
+const decodeModuleStrict = Schema.decodeUnknownSync(TsirModule, STRICT_PARSE_OPTIONS)
+
+/** Decode a TSIR program (EL-COMP-005 §8): a version outside
+ * `ACCEPTED_SCHEMA_VERSIONS` and a key the schema does not declare, at any
+ * depth, are refused, never dropped or reinterpreted. */
+export function decodeTsirProgram(data: unknown): TsirProgram {
+  assertAcceptedSchemaVersion("ts-lean/tsir", data)
+  return decodeProgramStrict(data)
+}
+
+/** Decode one module document stored without its envelope (the per-module
+ * goldens, `*.tsir.json` module files): a module carries no version, so the
+ * caller states the version its container declares, and the same rules as
+ * `decodeTsirProgram` apply. */
+export function decodeTsirModule(schemaVersion: unknown, data: unknown): TsirModule {
+  if (!isAcceptedSchemaVersion(schemaVersion)) throw new Error(unsupportedVersionMessage("ts-lean/tsir", schemaVersion))
+  return decodeModuleStrict(data)
+}
+
+export const encodeTsirProgram = Schema.encodeSync(TsirProgram, STRICT_PARSE_OPTIONS)

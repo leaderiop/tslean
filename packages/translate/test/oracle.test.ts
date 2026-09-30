@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { decodeTsirProgram, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
 import type { OracleEntry } from "../src/oracle.ts"
@@ -46,7 +46,7 @@ function corpusModules(): TsirModule[] {
     .filter((f) => f.endsWith(".tsir.json"))
     .sort()
     .map((f) => decodeTsirProgram({
-      schemaVersion: "tsir/0",
+      schemaVersion: SCHEMA_VERSION,
       project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
       dependencies: {},
       modules: [JSON.parse(readFileSync(join(dir, f), "utf8"))],

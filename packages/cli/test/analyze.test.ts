@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
+import { benchSet } from "../src/commands/analyze.ts"
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
@@ -180,5 +181,16 @@ describe("ts-lean analyze CLI", () => {
     ])
     expect(r.stdout).toContain("spec annotation: index.ts:6:1 TSL-E260")
     expect(readdirSync(dir).sort()).toEqual(["analyze.json", "index.ts", "tsconfig.json"])
+  })
+})
+
+describe("analyze bench modules", () => {
+  // T-P0-59: a bench module is a TsirModule and carries only its keys (it
+  // used to carry the program envelope, `schemaVersion` included, which the
+  // strict TSIR decoders refuse as unknown keys).
+  it("carry exactly the TsirModule keys", () => {
+    for (const { tsir } of benchSet()) {
+      expect(Object.keys(tsir).sort()).toEqual(["assumptions", "constants", "externals", "functions", "path", "types"])
+    }
   })
 })

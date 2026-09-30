@@ -14,7 +14,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { extractProgram } from "../packages/front/src/index.ts"
-import { toCanonicalJson } from "../packages/tsir/src/index.ts"
+import { SCHEMA_VERSION, toCanonicalJson } from "../packages/tsir/src/index.ts"
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
 const APPS_PREFIX = "apps/"
@@ -65,6 +65,10 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
 
   const manifest = {
     goldenVersion: "tsir-goldens/1",
+    // The module goldens are envelope-less TSIR modules: this is the version
+    // they were written under, which every reader states back to the decoder
+    // (`decodeTsirModule`, EL-COMP-005 §8) instead of assuming one.
+    schemaVersion: SCHEMA_VERSION,
     source: "fixtures/tsconfig.json",
     scope: "fixtures/apps",
     modules: covered.sort(),

@@ -45,7 +45,6 @@ function buildProgram(fns: readonly FnSpec[]): TsirProgram {
   return {
     modules: [
       {
-        schemaVersion: "tsir/0",
         path: "input.ts",
         types: [],
         functions: fns.map((spec) => ({

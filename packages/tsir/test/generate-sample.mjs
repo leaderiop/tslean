@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { toCanonicalJson, withContentHash } from "../src/index.ts"
+import { SCHEMA_VERSION, toCanonicalJson, withContentHash } from "../src/index.ts"
 
 const span = { file: "src/sample.ts", start: 0, end: 1, line: 1, column: 1 }
 const num = { k: "num" }
@@ -71,7 +71,7 @@ const body = [
 const assumptions = ["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption"].map((k) => ({ id: `a:${k}`, k, span, note: `${k} sample` }))
 const aliases = typeSamples.map((target, index) => ({ k: "alias", id: `t:src/sample.ts#T${index}`, name: `T${index}`, target }))
 const unhashed = {
-  schemaVersion: "tsir/0",
+  schemaVersion: SCHEMA_VERSION,
   project: { tsconfig: "tsconfig.json", compilerOptions: { strict: true, target: "ESNext" }, typescriptVersion: "7.0.2" },
   dependencies: { effect: "4.0.0-rc.117" },
   modules: [{

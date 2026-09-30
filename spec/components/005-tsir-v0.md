@@ -5,16 +5,17 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). |
-> | Change History | 1.6 (2026-09-29): CCR-EL-152 — T-P3-08: the front-end fills every function's `ownership` (spec 007 §2: `ownedLocals`, `borrowedLocals`, `escapingLocals`, disjoint) and gives every module the five `realm` assumptions of spec 007 §10; `mutatesParams` lists a parameter only when a place BELOW it is written (a whole-parameter rebinding is the callee's own name). No key, node or kind is added, so the `tsir/0` spelling is kept (§8). |
+> | Change History | 1.8 (2026-09-30): CCR-EL-161 — T-P0-59 follows §8's own rule, as the human owner decided (2026-09-30): the additive changes made since `tsir/0` take the minor spelling `tsir/0.1`, and the three paragraphs that kept the `tsir/0` spelling for them (`extCall.receiver`, `spreadMerge`, the populated `ownership` facts) are withdrawn. §8 now records the version history (what `tsir/0.1` adds) and the accepted-range rule: producers write `tsir/0.1`; every decoder accepts exactly `tsir/0.1` and `tsir/0` (reading `tsir/0` as `tsir/0.1` is lossless, argued in §8), refuses any other version before decoding, and refuses every key the schema does not declare, at any depth, instead of dropping it, so a future additive key fails loudly in an older consumer. §1's `schemaVersion` row states the range. The versions are spelled only in `packages/tsir/src/version.ts`; module documents stored without their envelope (the corpus goldens) take their version from their container (the golden manifest's `schemaVersion`). |
+> | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: the rule holds for every accepted version, §8.] |
+> | Change History | 1.6 (2026-09-29): CCR-EL-152 — T-P3-08: the front-end fills every function's `ownership` (spec 007 §2: `ownedLocals`, `borrowedLocals`, `escapingLocals`, disjoint) and gives every module the five `realm` assumptions of spec 007 §10; `mutatesParams` lists a parameter only when a place BELOW it is written (a whole-parameter rebinding is the callee's own name). No key, node or kind is added, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: withdrawn — this change is part of `tsir/0.1`, §8.] |
 > | Change History | 1.5 (2026-09-29): CCR-EL-148 — T-P0-37: `option.none` may still say `both` on the wire, but the front-end never produces it (a type holding both `null` and `undefined` is refused, `TSL-E123`) and the translator refuses to emit it: the Lean `Option` has one `none`, and `null === undefined` is false. |
-> | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). |
-> | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. |
-> | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. |
+> | Change History | 1.4 (2026-09-29): CCR-EL-145 — T-P0-29 states, in §3, that the declarations of a module may reference each other cyclically (recursive and mutually recursive groups) and that no group marker is stored (a group is derived: the strongly connected component of the reference graph), and what a variant record is (the variant's fields WITHOUT the tag; an `object` whose `decl` is a variant record still lists the tag literal among its fields, and a `tagEq` test of a union-typed value compares the union's discriminant). No key, node or required shape changes, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: the rule holds for every accepted version, §8.] |
+> | Change History | 1.3 (2026-09-29): CCR-EL-142 — T-P0-25 adds the `spreadMerge` expression (§6): an object literal with several spreads, or a property before a spread that can override it, keeps every source in JavaScript order (`props` groups, `spread` values, and `when` for the spread of a conditional). Later sources win per key; an optional key of a spread source falls through to the earlier value when absent; a later explicit property overrides even with `undefined`. A source whose optional key may hold an explicit `undefined` is refused (`TSL-E216`). §8 records why this new node, which occurs only where the front-end used to refuse, keeps the `tsir/0` spelling. [1.8, CCR-EL-161: withdrawn — this change is part of `tsir/0.1`, §8.] |
+> | Change History | 1.2 (2026-09-28): CCR-EL-141 — T-P0-23 gives `extCall` an optional `receiver` expression so the front-end stops dropping the receiver of member calls routed to external declarations (`xs.find(f)` was `find(f)`). The key is absent for a call with no receiver, so every receiver-less document stays valid and means what it meant; §8 records why this additive key keeps the `tsir/0` spelling. [1.8, CCR-EL-161: withdrawn — this change is part of `tsir/0.1`, §8.] |
 > | Change History | 1.1 (2026-09-27): CCR-EL-125 — T-PS-02 populates the TsirFunction.specs field (TsirSpecs: requires/ensures TsirExpr arrays) from `//@ requires` / `//@ ensures` annotations; the reserved `__result` local binding denotes the annotated function's result inside ensures expressions, and spec expressions lower through the ordinary expression lowering so they carry the same normative types as the function body. |
 > | Change History | 1.0 (2026-09-26): TSIR v0 contract, Effect Schema boundary, canonical serialization, and refusal policy established by CCR-EL-095. |
 
@@ -29,7 +30,7 @@ A `TsirProgram` has these required fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `schemaVersion` | `"tsir/0"` | Consumers refuse every other version. |
+| `schemaVersion` | `"tsir/0.1"` | Producers write `tsir/0.1`. Consumers accept exactly the range of §8 (`tsir/0.1`, `tsir/0`) and refuse every other version. |
 | `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
@@ -288,28 +289,58 @@ change unit. The TSIR test suite compares the complete set of `k` literals in
 the exhaustive sample with the marker set in this document, so either side
 drifting fails the merge gate.
 
-An additive **optional** key on an existing node, whose absence keeps the meaning
-every earlier document had, does not change the family spelling: `extCall.receiver`
-(CCR-EL-141) is the first such key. A producer omits it for a receiver-less call, a
-consumer that predates it reads a receiver-less call, and no persisted `tsir/0`
-document needs migration (the only persisted documents are the regenerated goldens
-and `sample.tsir.json`). A required key, a removed key, or a changed meaning still
-follows the rules above.
+### 8.1 Version history
 
-A new node kind also keeps the spelling when it can only appear where the producer used
-to refuse: `spreadMerge` (CCR-EL-142) replaces the `TSL-E214` refusal of an object literal
-with several spreads, so no persisted `tsir/0` document contains a construct whose meaning
-changed, and a consumer that predates it fails to decode the new document (a refusal,
-never a reinterpretation).
+| Spelling | Adds | Registered |
+| --- | --- | --- |
+| `tsir/0` | The contract of this document: envelope, identifiers, types, expressions, statements, declarations, canonical encoding; `TsirFunction.specs` filled from `//@ requires` / `//@ ensures`. | CCR-EL-095, CCR-EL-125 |
+| `tsir/0.1` | The optional `extCall.receiver` key: a member call carries the value it is called on; a call with no receiver omits the key. | CCR-EL-141 |
+| | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
+| | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 
-Populating a field that already exists with the meaning it already has keeps the spelling too:
-`TsirFunction.ownership` (CCR-EL-152) was always `OwnershipFacts | null` with the meaning of
-EL-COMP-007 §2, and the front-end wrote `null`; it now writes the facts. A decoder that predates
-this decodes the same shape (no key, node or literal is new) and, if it reads the facts, reads
-exactly what they always meant; the translator never read them. The `realm` assumptions use the
-existing kind. The `mutatesParams` refinement (a whole-parameter rebinding no longer counts)
-narrows an over-approximation that no persisted document exercised: no function of the
-regenerated goldens had a non-empty `mutatesParams`, and the entry of the hand-written exemplar
-`sample.tsir.json` still means a mutated parameter, so no persisted `tsir/0` document changes
-meaning; a consumer that trusted the old over-approximation refuses more than it needs, never
-less.
+The rules stated since `tsir/0` without a new key, node or kind (the front-end never
+produces `option.none = "both"`, CCR-EL-148; cyclic declaration groups and variant
+records, CCR-EL-145; the scoping rule of §5.1, CCR-EL-160) hold for every accepted
+version: they describe what a well-formed document of the family is.
+
+### 8.2 Accepted range
+
+Producers write `tsir/0.1`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+`decodeTsirModule`), and through them the translator (`loadProgram`), the corpus
+generator (which also writes the corpus source maps and DRT oracles) and the source-map
+gate, accepts exactly `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+`packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
+other producer or consumer names them through it.
+
+- **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
+  (including a later minor such as `tsir/0.2`, and a missing one) is refused before its
+  shape is decoded, with a message naming the accepted range.
+- **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
+  decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
+  maps `project.compilerOptions` and `dependencies` take any key). So a document that
+  carries an addition a consumer does not know fails loudly in that consumer even if its
+  producer forgot to change the spelling, and an encoder refuses an in-memory value with
+  an extra key instead of stripping it.
+- **Reading `tsir/0` as `tsir/0.1` is lossless.** `tsir/0.1` only adds: an optional key
+  whose absence means what it always meant (a call with no receiver), a node kind that
+  never occurs in a `tsir/0` document, and facts in a field that `tsir/0` already had
+  with the same meaning (`ownership`, the `realm` kind); the `mutatesParams`
+  narrowing only lets a consumer refuse less, never accept what a `tsir/0` reading
+  refused. So every `tsir/0` document decodes under the `tsir/0.1` schema to the same
+  value, keeps its `schemaVersion`, and re-encodes to the same bytes. A document the
+  front-end wrote under the `tsir/0` spelling while the withdrawn carve-outs were in
+  force may already carry a receiver, a `spreadMerge` or ownership facts: it is a
+  `tsir/0.1` document under the old spelling and reads as such. A document written
+  before CCR-EL-141 by a front-end that dropped a member call's receiver reads as the
+  receiver-less call it states; that loss happened in its producer, not in the reading.
+- **Envelope-less modules take their container's version.** A module stored on its own
+  (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
+  extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container
+  states it (the golden `manifest.json` key `schemaVersion`, the program index), and a
+  reader passes that version to `decodeTsirModule`, which applies the same rules.
+- **Generated Lean files** carry the producer's spelling in their header
+  (`GENERATED by ts-lean translate (tsir/0.1)`); the regeneration guard recognises a
+  header naming any accepted version, since the header's hash covers the body only.
+
+The next additive change takes `tsir/0.2` and is appended to the range only if every
+earlier document reads losslessly under it; otherwise it is a `tsir/1` change.

@@ -210,7 +210,6 @@ describe("replayCounterexample", () => {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, "index.ts"), body)
     const tsir = {
-      schemaVersion: "tsir/0",
       path: "index.ts",
       types: [],
       functions: [

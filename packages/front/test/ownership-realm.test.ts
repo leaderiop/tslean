@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
@@ -125,7 +126,7 @@ describe("realm assumptions", () => {
 
   it("attaches the realm assumptions to every module of a program", () => {
     const program = {
-      schemaVersion: "tsir/0",
+      schemaVersion: SCHEMA_VERSION,
       project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
       dependencies: {},
       modules: [

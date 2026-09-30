@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { decodeTsirProgram } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram } from "@ts-lean/tsir"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import {
   buildSourceMap,
@@ -185,7 +185,7 @@ describe("corpus source maps (47 modules)", () => {
     for (const m of modules) {
       const { leanText, committed } = load(m)
       const program = decodeTsirProgram({
-        schemaVersion: "tsir/0",
+        schemaVersion: SCHEMA_VERSION,
         project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
         dependencies: {},
         modules: [m],

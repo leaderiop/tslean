@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { decodeTsirProgram } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram } from "@ts-lean/tsir"
 import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
@@ -92,7 +92,7 @@ describe("extractProgram on the repository corpus project", () => {
   // global 5 s limit stays; this test states its own budget explicitly.
   it("produces a TsirProgram that validates against the tsir schema", { timeout: 30000 }, async () => {
     const { program } = await extractCached("fixtures/tsconfig.json", repositoryRoot())
-    expect(program.schemaVersion).toBe("tsir/0")
+    expect(program.schemaVersion).toBe(SCHEMA_VERSION)
     expect(() => decodeTsirProgram(program)).not.toThrow()
     expect(program.modules.length).toBeGreaterThan(0)
     // All-or-nothing per declaration means a module whose every declaration

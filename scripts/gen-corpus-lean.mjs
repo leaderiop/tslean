@@ -63,8 +63,10 @@ export function buildCorpus({ reverse = false } = {}) {
   const covered = []
   for (const name of goldenModuleFiles(reverse)) {
     const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+    // The goldens' version is the manifest's (T-P0-59): the envelope carries
+    // it, so a golden set outside the accepted range is refused here.
     const program = decodeTsirProgram({
-      schemaVersion: "tsir/0",
+      schemaVersion: manifest.schemaVersion,
       project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
       dependencies: {},
       modules: [rawModule],

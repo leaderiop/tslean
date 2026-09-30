@@ -132,7 +132,6 @@ export function syntheticProgram(fns: readonly SyntheticFn[]): TsirProgram {
   return {
     modules: [
       {
-        schemaVersion: "tsir/0",
         path: "input.ts",
         types: [],
         functions: fns.map((spec) => ({

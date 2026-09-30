@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-002 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-30): BEH-EL-007 names the accepted version range instead of the single `tsir/0` spelling: producers write `tsir/0.1`, readers accept exactly `tsir/0.1` and `tsir/0` and refuse other versions and unknown keys (EL-COMP-005 §8, CCR-EL-161). |
 > | Change History | 1.0 (2026-09-28): BEH-EL-005..009 give ADR-EL-002/003/004/005/006 their normative statements, invariants, and enforcement rows (CCR-EL-127). |
 
 The P0 half of the pipeline — `@ts-lean/front`, `@ts-lean/tsir`, `@ts-lean/cli`
@@ -63,8 +64,10 @@ RECOMMENDED: Front-end modules receive `Checker`/`Program`/`SourceFile`
 
 ```text
 REQUIREMENT: Every TSIR artifact SHALL validate against the Effect Schema
-  definition in @ts-lean/tsir and SHALL carry `schemaVersion: "tsir/0"`;
-  readers SHALL reject other versions with a clear error.
+  definition in @ts-lean/tsir and SHALL carry `schemaVersion: "tsir/0.1"`;
+  readers SHALL accept exactly the range of EL-COMP-005 §8 (`tsir/0.1`,
+  `tsir/0`), SHALL reject other versions with a clear error, and SHALL
+  reject a key the schema does not declare instead of dropping it.
 REQUIREMENT: Extraction and serialization SHALL be deterministic: the same
   input yields byte-identical canonical JSON across processes.
 RECOMMENDED: Serializers write one canonical file per module plus a program
