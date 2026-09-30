@@ -3,7 +3,7 @@ id: T-P3-14
 title: "Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites)"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-p314
 claimed_at: 2026-09-30T18:00Z
 size: S
@@ -14,6 +14,9 @@ touches:
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/translate/test/widening-flows.test.ts"
+  - "packages/front/test/fixtures/ownership-exact/input.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []

@@ -331,6 +331,17 @@ export const widenedParam = (r: Rule): string => {
   const n: NotedRule = r
   return n.note ?? "none"
 }
+/** The same widening through an `as` cast (T-P3-14): the translation converts
+ * the cast's operand to the cast's type, rebuilding it with `note := none`. */
+export const castWidened = (r: Rule): string => (r as NotedRule).note ?? "none"
+/** And through a non-null assertion over an optional value, converted
+ * element-wise under the option. */
+export const castWidenedOption = (r: Rule | undefined): string => {
+  const n = r as NotedRule | undefined
+  return n?.note ?? "none"
+}
+/** A cast of a fresh literal keeps its key set: accepted. */
+export const castOfLiteral = (): string => ({ condition: "c", effect: "e" } as NotedRule).note ?? "none"
 
 // Reflection over an admitted spread's result: refused with TSL-E305.
 

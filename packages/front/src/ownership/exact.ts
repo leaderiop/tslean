@@ -2,7 +2,7 @@ import { toCanonicalJson } from "@ts-lean/tsir"
 import type { DeclId, LocalId, ObjectSource, SourceSpan, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { mutatingCallOf } from "../mutating-members.ts"
-import { stmtParts, walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
+import { exprParts, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "../tsir-walk.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -488,23 +488,56 @@ function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<stri
   return undefined
 }
 
+/** The result type a `return` inside each lambda of `parts` flows into: the
+ * lambda's own result when its type is a function type, otherwise the
+ * enclosing one (the translator's lambda context inherits the enclosing
+ * `resultType` then; T-P3-14). */
+function lambdaResults(parts: readonly TsirPart[], enclosing: TsirType | undefined, out: Map<TsirExpr, TsirType | undefined>): void {
+  for (const part of parts) {
+    if (Array.isArray(part)) {
+      for (const statement of part as readonly TsirStmt[]) lambdaResults(stmtParts(statement), enclosing, out)
+      continue
+    }
+    const expr = part as TsirExpr
+    if (expr.k === "lambda") {
+      const own = expr.type.k === "fn" ? expr.type.result : enclosing
+      out.set(expr, own)
+      lambdaResults(exprParts(expr), own, out)
+    } else lambdaResults(exprParts(expr), enclosing, out)
+  }
+}
+
 /** Every place a value flows into a declared type the translator converts it
- * to: a `let` initializer, a `return` (of the function or of a lambda), a
- * lambda's expression body, a required field of an object literal, an
- * argument of a same-program function, and each arm of a conditional. */
+ * to (the `coerceTo` sites of the translator's `expr.ts` / `stmt.ts`): a `let`
+ * initializer, a `return` (of the function or of a lambda), a lambda's
+ * expression body, a required field of an object literal, an argument of a
+ * same-program function, each arm of a conditional, an `as` cast / non-null
+ * assertion (`assumeCast`, to its type), and a thrown value (to the
+ * function's thrown type, lambdas included: their context inherits it). A
+ * lambda whose type is not a function type returns into the enclosing result.
+ * `packages/translate/test/widening-flows.test.ts` fails when the translator
+ * converts a record anywhere this list does not reach (T-P3-14). */
 function wideningFlows(
   body: readonly TsirStmt[] | TsirExpr,
   result: TsirType | undefined,
+  thrown: TsirType | undefined,
   decls: ReadonlyMap<string, TsirTypeDecl>,
   params: ReadonlyMap<string, readonly TsirType[]>,
   out: { readonly value: TsirExpr; readonly to: TsirType }[],
 ): void {
+  const lambdas = new Map<TsirExpr, TsirType | undefined>()
+  lambdaResults([body as TsirPart], result, lambdas)
   const visitor: TsirVisitor = {
     stmt: (statement) => {
       if (statement.k === "let" && statement.init !== null) out.push({ value: statement.init, to: statement.type })
+      if (statement.k === "throw" && thrown !== undefined) out.push({ value: statement.value, to: thrown })
     },
     expr: (expr) => {
       if (expr.k === "cond") out.push({ value: expr.then, to: expr.type }, { value: expr.else, to: expr.type })
+      if (expr.k === "assumeCast") {
+        out.push({ value: expr.arg, to: expr.type })
+        if (typeKey(expr.to) !== typeKey(expr.type)) out.push({ value: expr.arg, to: expr.to })
+      }
       if (expr.k === "object") {
         const decl = decls.get(expr.decl)
         if (decl?.k === "record") {
@@ -519,7 +552,7 @@ function wideningFlows(
         if (types !== undefined) expr.args.forEach((a, i) => { if (types[i] !== undefined) out.push({ value: a, to: types[i] as TsirType }) })
       }
       if (expr.k === "lambda") {
-        const lambdaResult = expr.type.k === "fn" ? expr.type.result : undefined
+        const lambdaResult = expr.type.k === "fn" ? expr.type.result : lambdas.get(expr)
         if (Array.isArray(expr.body)) {
           const returns: TsirExpr[] = []
           returnValues(expr.body as readonly TsirStmt[], returns)
@@ -631,7 +664,7 @@ export function analyzeExactness(
     const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators)), fns: deepFns, deep: true }
     checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, () => {
       const flows: { value: TsirExpr; to: TsirType }[] = []
-      wideningFlows(fn.body, fn.result, decls, paramTypes, flows)
+      wideningFlows(fn.body, fn.result, fn.throws ?? undefined, decls, paramTypes, flows)
       return flows
     })
     exactLocalsByFn.set(fn.id, shallow)
@@ -642,7 +675,7 @@ export function analyzeExactness(
     const none: Members<LocalId> = { has: () => false }
     checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, deep: false }, { locals: none, fns: deepFns, deep: true }, new Set(), () => {
       const flows: { value: TsirExpr; to: TsirType }[] = [{ value: constant.value, to: constant.type }]
-      wideningFlows(constant.value, undefined, decls, paramTypes, flows)
+      wideningFlows(constant.value, undefined, undefined, decls, paramTypes, flows)
       return flows
     })
   }

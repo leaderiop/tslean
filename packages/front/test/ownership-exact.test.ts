@@ -345,6 +345,8 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     ["a6Uncovered", "the result field `note` is neither declared by Rule nor set after the spread"],
     ["a6WidenedLater", "widening of a spreadUpdate expression to NotedRule reads `note`"],
     ["widenedParam", "widening of l:r to NotedRule reads `note`"],
+    ["castWidened", "widening of l:r to NotedRule reads `note`"],
+    ["castWidenedOption", "widening of l:r to option reads `note`"],
     ["a6ErrorView", "the result field `message` is copied from ErrorView, whose value may be an instance of an Error-derived data class"],
   ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
     const result = await enforcedResult()
@@ -521,5 +523,57 @@ describe("the Object.create witness is outside realm assumption 6 (H-12)", () =>
     const widened: { condition: string; effect: string; note?: string } = rule
     // JavaScript reads the excess key; the translation rebuilt the record with `note := none`.
     expect(widened.note).toBe("excess")
+  })
+})
+
+/** T-P3-14: the widening check visits every flow the translator converts a
+ * record at — the guard `packages/translate/test/widening-flows.test.ts` found
+ * three it missed: an `as` cast / non-null assertion (`assumeCast`), a thrown
+ * value (to the function's thrown type), and a `return` in a lambda whose type
+ * is not a function type (its context inherits the enclosing result). */
+describe("widening flows the translator converts (T-P3-14)", () => {
+  const REL = "packages/front/test/fixtures/ownership-exact/input.ts"
+  const SRC = { k: "ref", decl: "t:input.ts#Src" } as const
+  const DST = { k: "ref", decl: "t:input.ts#Dst" } as const
+  const types = [
+    { k: "record", id: "t:input.ts#Src", name: "Src", fields: [{ name: "a", type: { k: "num" }, optional: false }], exact: false },
+    { k: "record", id: "t:input.ts#Dst", name: "Dst", fields: [{ name: "a", type: { k: "num" }, optional: false }, { name: "note", type: { k: "str" }, optional: true }], exact: false },
+  ]
+  const probe = { k: "var", ref: "l:f_r", type: SRC, span: meta.span } as unknown as TsirExpr
+  /** `f(r: Src)` returning and throwing `Dst`, with the given body. */
+  const program = (body: readonly unknown[]) => {
+    const base = syntheticProgram([{ name: "f", params: [{ name: "r", type: SRC }], throws: true, body: body as never }])
+    const [module] = base.modules
+    return { ...base, modules: [{ ...module!, types, functions: module!.functions.map((fn) => ({ ...fn, result: DST, throws: DST })) }] } as never
+  }
+  const widenings = (body: readonly unknown[]) => analyzeExactness(program(body)).violations.filter((v) => v.message.startsWith("widening of ")).map((v) => v.message)
+
+  it("an `as` cast of a parameter to a record with an extra optional field is refused; of a fresh literal, extracted", async () => {
+    const result = await enforcedResult()
+    const outcome = result.outcomes.find((o) => o.decl === `v:${REL}#castOfLiteral`)
+    expect(outcome?.status).toBe("extracted")
+    const cast = { k: "assumeCast", arg: probe, to: DST, assumption: "a:cast.1", type: DST, span: meta.span }
+    expect(widenings([{ k: "let", id: "l:n", name: "n", type: DST, mutable: false, init: cast }])).toEqual(["widening of l:f_r to Dst reads `note`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)"])
+  })
+
+  it("a thrown value flows into the function's thrown type, inside a lambda too", () => {
+    expect(widenings([{ k: "throw", value: probe }])).toHaveLength(1)
+    const lambda = { k: "lambda", params: [], body: [{ k: "throw", value: probe }], captures: [], type: { k: "fn", params: [], result: { k: "num" }, throws: null }, span: meta.span }
+    expect(widenings([{ k: "expr", expr: lambda }])).toHaveLength(1)
+  })
+
+  it("a return in a lambda whose type is not a function type flows into the enclosing result", () => {
+    const bare = { k: "lambda", params: [], body: [{ k: "return", value: probe }], captures: [], type: { k: "num" }, span: meta.span }
+    expect(widenings([{ k: "expr", expr: bare }])).toHaveLength(1)
+    // Its own function type wins when it has one (Src → Src: no widening).
+    const typed = { ...bare, type: { k: "fn", params: [], result: SRC, throws: null } }
+    expect(widenings([{ k: "expr", expr: typed }])).toEqual([])
+  })
+
+  it("JavaScript reads the excess key through the cast (the model's rebuild would give `none`)", () => {
+    interface Rule { readonly condition: string; readonly effect: string }
+    interface NotedRule extends Rule { readonly note?: string }
+    const rule: Rule = { condition: "c", effect: "e", note: "excess" } as Rule
+    expect((rule as NotedRule).note).toBe("excess")
   })
 })
