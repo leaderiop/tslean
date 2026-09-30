@@ -3,7 +3,7 @@ id: T-P2-41
 title: "Extracted `&&`/`||`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate"
 phase: P2
 lane: translate
-status: claimed
+status: done
 owner: omp-translate-40
 claimed_at: 2026-09-30T19:00Z
 size: S
@@ -15,6 +15,8 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/truthiness.test.ts"
   - "packages/translate/test/fixtures/truthiness/**"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/stmt.test.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
@@ -62,3 +64,10 @@ Loud today (the Lean does not elaborate), never silent:
 - Gates: `pnpm check` on 13f3133 → exit 0 (7m05s, vitest 4028/4028 + 7/7; the first run on a16d7fe failed 6 unit tests whose hand-built conditions were number-typed, fixed in 13f3133); on a16d7fe: `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → all 0 (corpus and EmittedLoops byte-identical); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → success; `check-lean-axioms` ×4 → clean; `check-plan` → 0. Every translator fixture emits byte-identically; the T-P2-40 validator passes over the new fixture (the `v` of an option's truthiness is a closed binder; `or_l_N` is supplied).
 - Deviations: touches narrowed at claim (`truthiness.test.ts` + fixture; T-P4-10 had held `oracle.test.ts`), `packages/translate/src/stmt.ts` added (loop and `if` tests), then `expr.test.ts`/`stmt.test.ts` added: their hand-built TSIR typed test conditions and comparisons as numbers, which now (correctly) take `ToBoolean`; they now carry the boolean type the front-end gives. Tests of `if`/`? :`/`while` on numbers are covered beyond the task's `&&`/`||`/`!` (same defect).
 - Open: none.
+
+### 2026-09-30 · omp-reviewer · review → done
+- Front matter still said `claimed`; set to `done`; `packages/translate/test/{expr,stmt}.test.ts` added to touches (the handoff named them, the front matter did not).
+- Probes (reviewer harness, real Lean vs fresh Node): 71 rows, 67 agree, 4 refused with located codes, none disagree. ToBoolean: `-0 || 5` = 5, `NaN || 5` = 5, `0.5 || 5` = the model's `frac`, `±Infinity || 5`, `-0 && 5` = 0 (`int 0`), `NaN && 5` = NaN, `-0.5 && 5` = 5, `!-0`/`!NaN` true, `!0.25` false, `!!0`/`!!-7`; strings `"" || "d"`, `"a" && ""`, `"" && "x"`, `s ? 1 : 2` for `""`/`"0"`; options `x || 3` for undefined/0/NaN/2, `if (x)` for 0/undefined/4 (0 is falsy: no `!== undefined` shortcut), `!x`; `number | null` `x || 4` for null/0/7; a literal union with an empty member `!c`; bigint `0n ? 1 : 2` = 2, `-2n` = 1; `while (i)`. Single evaluation: `boom(n) || 5` throws once for -1, 5 for 0, 2 for 2 (left bound once, `let or_l_N`); right side only when needed: `1 || boom(-1)` = 1, `0 || boom(-1)` throws, `0 && boom(-1)` = 0, `1 && boom(-1)` throws. ToString: `"v" + n` for 0, `-0` → "v0", -5, ±(2^53-1) exact, NaN/Infinity/-Infinity; model failure (never a string) for 2^53, 1e20, 1e21, -1e21 and 0.5 (the boundary claim holds: every safe integer is below 1e21, so digits are always JavaScript's form); template `${n}!`, `n + ""`, `s += n`, `"b:" + false`, `"o:" + undefined`/`-3`, `"n" + -5n` = "n-5". Refused: a literal-union `c || "red"` (`TSL-E500`, `ref`/`lit` carriers), `r && r.a` (`TSL-E500`), `String(n)` (front `TSL-E213`), `number || string` (front `TSL-E103`).
+- Minor (not blocking, into T-P2-46): the bigint concatenation writes `toString` unqualified, outside `EMITTER_VOCABULARY`; a local or module function named `toString` makes it fail to elaborate (loud).
+- Gates at this commit (the stack top): `pnpm check` → exit 0 (535 s); tsc → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → byte-identical (129 corpus files, 48 goldens, EmittedLoops); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 241 jobs ok; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanCorpus.Oracle/TsLeanProofs clean; `pnpm ts-lean verify --gate --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, 595/595 PROVEN, digest unchanged; check-registries/links/ccr/dod-table → 0; check-plan → 0; per-module `lake build TsLeanCorpus.Apps.<M>` → 47/47.
+- Decision: approved, merged.
