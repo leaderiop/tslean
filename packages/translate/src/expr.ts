@@ -452,12 +452,12 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const parts = expr.parts.map((part) => {
         const e = emitExpr(part, ctx)
         bindings.push(...e.bindings)
-        if (part.type.k === "num") {
-          const s = bindMonadic("str", `TsLean.JsNum.toJsString ${arg(e.doc)}`, ctx)
-          bindings.push(s.binding)
-          return raw(`(TsLean.JsString.ofUtf16 ${s.name})`)
-        }
-        return e.doc
+        const s = stringPart(arg(e.doc), part.type, ctx)
+        if (s === undefined) return refuse("TSL-E500", `a \`${part.type.k}\` value in a string concatenation has no exact ToString in the model`)
+        if (s.monadic === undefined) return raw(s.pure)
+        const bound = bindMonadic("str", s.monadic, ctx)
+        bindings.push(bound.binding)
+        return raw(`(TsLean.JsString.ofUtf16 ${bound.name})`)
       })
       const empty = raw(`(TsLean.JsString.ofUtf16 "")`)
       const combined = parts.length === 0 ? empty : parts.reduce((l, r) => raw(`(TsLean.JsString.append ${arg(l)} ${arg(r)})`))
@@ -552,7 +552,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     }
     case "not": {
       const inner = emitExpr(expr.arg, ctx)
-      return { bindings: inner.bindings, doc: raw(`(!${arg(inner.doc)})`) }
+      return { bindings: inner.bindings, doc: raw(`(!${arg(testDoc(inner.doc, expr.arg.type, ctx))})`) }
     }
     case "logic": {
       const l = emitExpr(expr.l, ctx)
@@ -574,6 +574,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
           doc: ident(bound.name),
         }
       }
+      if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, ctx)
       if (r.bindings.length === 0) {
         return { bindings: l.bindings, doc: paren(binop(expr.op === "and" ? "&&" : "||", l.doc, r.doc)) }
       }
@@ -583,7 +584,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return { bindings: [...l.bindings, ...conditionalBinding(bound, render(l.doc), thenLines, elseLines)], doc: ident(bound.name) }
     }
     case "cond": {
-      const t = emitExpr(expr.test, ctx)
+      const tested = emitExpr(expr.test, ctx)
+      const t: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, expr.test.type, ctx) }
       // Each branch is a value of the conditional's type (a variant of the
       // union, a record assigned to a differently declared record).
       const a = coerceTo(emitExpr(expr.then, ctx), expr.then.type, expr.type, ctx)
@@ -943,6 +945,142 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
   }
 
   return emitFrom(expr.sources, [], [])
+}
+
+/** Is `type` a boolean (or a boolean literal)? */
+function isBoolType(type: TsirType): boolean {
+  return type.k === "bool" || (type.k === "lit" && typeof type.value === "boolean")
+}
+
+/** JavaScript `ToBoolean` (ECMA-262 §7.1.2) of the value `term` of `type`, as a
+ * Lean `Bool` term (T-P2-41), or undefined when the model has no exact one
+ * (an opaque value). A number is falsy exactly when it is `0` (`-0` is the
+ * model's `int 0`) or `NaN` — the value-erased `frac` is a finite non-integer,
+ * never zero, so it is truthy; a string when it is empty; `undefined`/`null`
+ * always; an object, array, map, set or function never; an option when it is
+ * absent, else as its payload. The term is pure, so dropping it (a constant
+ * answer) loses no effect. */
+export function truthiness(term: string, type: TsirType, ctx: EmitContext, aliases: ReadonlySet<string> = new Set()): string | undefined {
+  switch (type.k) {
+    case "bool":
+      return term
+    case "lit":
+      return typeof type.value === "boolean" ? term : typeof type.value === "number" ? (type.value !== 0 ? "true" : "false") : type.value !== "" ? "true" : "false"
+    case "num":
+      return `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
+    case "str":
+      return `(!${term}.units.isEmpty)`
+    case "bigint":
+      return `(${term} != 0)`
+    case "undef":
+    case "null":
+    case "void":
+      return "false"
+    case "array":
+    case "tuple":
+    case "map":
+    case "set":
+    case "fn":
+      return "true"
+    case "option": {
+      if (type.none === "both") return undefined
+      const some = truthiness("v", type.some, ctx, aliases)
+      return some === undefined ? undefined : `(match ${term} with | some v => ${some} | none => false)`
+    }
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      if (decl === undefined) return undefined
+      if (decl.k === "record" || decl.k === "union") return "true"
+      if (decl.k === "enum") return truthiness(term, { k: "str" }, ctx, aliases)
+      if (aliases.has(type.decl)) return undefined
+      return truthiness(term, decl.target, ctx, new Set([...aliases, type.decl]))
+    }
+    default:
+      return undefined
+  }
+}
+
+/** A tested value (`if`, `? :`, a loop test, `!`) as a Lean `Bool`: itself
+ * when it is one, else its `ToBoolean`; refused when the model has none. */
+export function testDoc(doc: LeanDoc, type: TsirType, ctx: EmitContext): LeanDoc {
+  if (isBoolType(type)) return doc
+  const t = truthiness(arg(doc), type, ctx)
+  return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : raw(t)
+}
+
+/** `a || b` / `a && b` over non-boolean operands (ECMA-262 §13.13): the value
+ * of an operand, not a boolean. `a || b` is `a` when `a` is truthy, else `b`;
+ * `a && b` is `b` when `a` is truthy, else `a`; `b` is evaluated only on the
+ * path that reaches it. The left value is bound once (`let or_l_N := a`) and
+ * tested with {@link truthiness}. Both operands must have the result's Lean
+ * type, except `a || b` with an optional `a` whose payload has it (`x || 0`
+ * for `x: number | undefined`): a truthy `a` is present, so it is unwrapped
+ * (a model failure if not, never a wrong value). Any other shape (`0 || ""`,
+ * a union result) has no single carrier and is refused. */
+function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: EmitContext): Emission {
+  const want = tyOf(expr.type, ctx)
+  const sameL = tyOf(expr.l.type, ctx) === want
+  const sameR = tyOf(expr.r.type, ctx) === want
+  const optionL = expr.op === "or" && expr.l.type.k === "option" && tyOf(expr.l.type.some, ctx) === want
+  if (!sameR || !(sameL || optionL)) {
+    return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
+  }
+  const left = ctx.fresh(`${expr.op}_l`)
+  const test = truthiness(left, expr.l.type, ctx)
+  if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
+  const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
+  if (!optionL && r.bindings.length === 0) {
+    const doc = expr.op === "or" ? `(if ${test} then ${left} else ${arg(r.doc)})` : `(if ${test} then ${arg(r.doc)} else ${left})`
+    return { bindings, doc: raw(doc) }
+  }
+  const bound = bindMonadic(expr.op, "", ctx)
+  const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
+  const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
+  const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
+  return { bindings: [...bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
+}
+
+/** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17
+ * ToString): `pure` a pure `JsString` term, or `monadic` a `JsResult ε
+ * String` term to bind first (a number: `JsNum.toJsString`, exact for an
+ * integer and the named values, a model failure for the value-erased `frac`
+ * and an unsafe integer — never a guessed string). */
+function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
+  const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
+  switch (type.k) {
+    case "str":
+      return { pure: term }
+    case "num":
+      return { monadic: `TsLean.JsNum.toJsString ${term}` }
+    case "bool":
+      return { pure: `(if ${term} then ${str("true")} else ${str("false")})` }
+    case "bigint":
+      return { pure: `(TsLean.JsString.ofUtf16 (toString ${term}))` }
+    case "lit":
+      return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, aliases)
+    case "undef":
+    case "void":
+      return { pure: str("undefined") }
+    case "null":
+      return { pure: str("null") }
+    case "option": {
+      if (type.none === "both") return undefined
+      const absent = type.none === "null" ? "null" : "undefined"
+      const some = stringPart("v", type.some, ctx, aliases)
+      if (some === undefined) return undefined
+      const present = some.monadic !== undefined ? some.monadic : `pure (${some.pure}).toString`
+      if (some.monadic === undefined) return { pure: `(match ${term} with | some v => ${some.pure} | none => ${str(absent)})` }
+      return { monadic: `(match ${term} with | some v => ${present} | none => pure ${JSON.stringify(absent)})` }
+    }
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      if (decl?.k === "enum") return { pure: term }
+      if (decl?.k === "alias" && !aliases.has(type.decl)) return stringPart(term, decl.target, ctx, new Set([...aliases, type.decl]))
+      return undefined
+    }
+    default:
+      return undefined
+  }
 }
 
 /** `a[i]`: `atIndex` yields an option (out of range is `undefined`). With

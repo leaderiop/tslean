@@ -2,7 +2,7 @@ import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { Emission, EmitContext } from "./expr.ts"
-import { coerceTo, emitExpr, emitIndex, indentBlock, iterableList, tyOf } from "./expr.ts"
+import { coerceTo, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
 import { isNilType, isOptionType, leanName, localName } from "./types.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
@@ -322,7 +322,8 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
       return emitExpr(stmt.expr, ctx).bindings
     }
     case "if": {
-      const cond = emitExpr(stmt.cond, ctx)
+      const tested = emitExpr(stmt.cond, ctx)
+      const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
       const thenLines = emitBlock(stmt.then, ctx, flow).lines
       const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
       return [
@@ -576,7 +577,11 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: EmitCont
     lines.push(`let ${state0} ← (do`, ...indentBlock([...emitIn(initLets, ctx, initFlow).lines, `pure ${tuple(stateVars)}`], 4), "  )")
   }
   const state = tuple(stateVars)
-  const cond = (): Emission | null => (stmt.cond === null ? null : emitExpr(stmt.cond, ctx))
+  const cond = (): Emission | null => {
+    if (stmt.cond === null) return null
+    const tested = emitExpr(stmt.cond, ctx)
+    return { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
+  }
   const target: Target = { id, label: stmt.label, kind: "loop", frame: flow.frame }
   const tail = (keyword: "return" | "pure"): readonly string[] => {
     if (stmt.kind === "doWhile") {
