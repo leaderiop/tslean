@@ -13,6 +13,8 @@ function expr(e: Record<string, unknown>): TsirExpr {
 }
 
 const X = expr({ k: "var", ref: "l:x" })
+/** `x` where a test reads it: a boolean (a `number` test is its ToBoolean, T-P2-41). */
+const XB = expr({ k: "var", ref: "l:x", type: { k: "bool" } })
 const lit = (value: number | string | boolean | null): TsirExpr => expr({ k: "lit", value })
 const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args })
 
@@ -91,7 +93,7 @@ describe("evaluation order (ANF)", () => {
   })
 
   it("keeps short-circuit: a && f() does not evaluate f in the ANF bindings", () => {
-    const e = expr({ k: "logic", op: "and", l: X, r: expr({ k: "call", callee: "v:m#f", args: [] }) })
+    const e = expr({ k: "logic", op: "and", l: XB, r: expr({ k: "call", callee: "v:m#f", args: [], type: { k: "bool" } }), type: { k: "bool" } })
     const doBody = emitExprDo(e, ctx())
     // The fallible right operand is bound INSIDE the branch that reaches it.
     expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
@@ -144,7 +146,7 @@ describe("emission shapes", () => {
   })
 
   it("emits cond as if-then-else", () => {
-    const e = expr({ k: "cond", test: X, then: lit(1), else: lit(2) })
+    const e = expr({ k: "cond", test: XB, then: lit(1), else: lit(2) })
     expect(text(e)).toBe("(if x then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 2))")
   })
 

@@ -15,7 +15,11 @@ function expr(e: Record<string, unknown>): TsirExpr {
 
 const X = expr({ k: "var", ref: "l:x" })
 const lit = (value: number): TsirExpr => expr({ k: "lit", value })
-const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args })
+/** A comparison is a boolean, as the front-end types it (a `number` test is
+ * its ToBoolean, T-P2-41). */
+const COMPARISONS = new Set(["lt", "le", "gt", "ge", "eq", "ne"])
+const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args, ...(COMPARISONS.has(op) ? { type: { k: "bool" } } : {}) })
+const XB = expr({ k: "var", ref: "l:x", type: { k: "bool" } })
 
 function ctx() {
   let counter = 0
@@ -66,7 +70,7 @@ describe("statement emission", () => {
     const out = lines([
       stmt({
         k: "if",
-        cond: X,
+        cond: XB,
         then: [stmt({ k: "return", value: lit(1) })],
         else: [stmt({ k: "return", value: lit(2) })],
       }),
@@ -170,7 +174,7 @@ describe("statement emission", () => {
     // The closing `break` leaves the switch, not the enclosing loop.
     expect(closing.some((l) => l.trim() === "break")).toBe(false)
     // `case 1: if (x) break; f(); break` → `if x then pure () else f()`.
-    const early = lines([sw([stmt({ k: "if", cond: X, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) }), stmt({ k: "break", label: null })])])
+    const early = lines([sw([stmt({ k: "if", cond: XB, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) }), stmt({ k: "break", label: null })])])
     expect(early.some((l) => l.trim() === "break")).toBe(false)
     expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let f_\d+ ← f/)
     // One inside a `try` cannot be moved.
