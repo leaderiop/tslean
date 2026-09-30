@@ -3,7 +3,7 @@ id: T-P2-30
 title: "Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-p230
 claimed_at: 2026-09-30T16:00Z
 size: M
@@ -14,6 +14,7 @@ touches:
   - "lean/TsLean/Array.lean"
   - "lean/TsLean/Spec.lean"
   - "lean/TsLean/Tests/GridArray.lean"
+  - "lean/TsLean/Tests/Array.lean"
   - "scripts/grids/array.mjs"
   - "packages/front/src/registry/es.ts"
   - "packages/front/src/lower/expr.ts"

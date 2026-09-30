@@ -248,6 +248,77 @@ def everyM (p : α → JsResult ε Bool) : List α → JsResult ε Bool
     let ok ← p x
     if ok then everyM p xs else pure false
 
+/-! ### Callbacks that read the index (§6)
+
+JavaScript calls an array callback with `(element, index, array)` (ECMA-262
+§23.1.3.5 step 6.c.ii and the other callback methods): the index is the Number
+`k`, the position of the element in the (dense) receiver, `JsNum.int k` here.
+The `…IdxFromM` walks carry the position `k` of their first element; the
+`…IdxM` forms start at `0` and are what the translator emits for a callback
+that declares the index parameter. Evaluation order, short-circuiting and
+fault propagation are those of the index-free forms above, element by element
+from the left; the callback is called exactly once per visited element. -/
+
+/-- JS `a.map((x, i) => ..)`: the walk from position `k`. -/
+def mapIdxFromM (f : α → JsNum → JsResult ε β) : Nat → List α → JsResult ε (List β)
+  | _, [] => pure []
+  | k, x :: xs => do
+    let y ← f x (.int k)
+    let ys ← mapIdxFromM f (k + 1) xs
+    pure (y :: ys)
+
+/-- JS `a.map((x, i) => ..)` with a monadic callback (§6). -/
+def mapIdxM (f : α → JsNum → JsResult ε β) (xs : List α) : JsResult ε (List β) :=
+  mapIdxFromM f 0 xs
+
+/-- JS `a.filter((x, i) => ..)`: the walk from position `k`. -/
+def filterIdxFromM (p : α → JsNum → JsResult ε Bool) : Nat → List α → JsResult ε (List α)
+  | _, [] => pure []
+  | k, x :: xs => do
+    let keep ← p x (.int k)
+    let rest ← filterIdxFromM p (k + 1) xs
+    pure (if keep then x :: rest else rest)
+
+/-- JS `a.filter((x, i) => ..)` with a monadic predicate (§6). -/
+def filterIdxM (p : α → JsNum → JsResult ε Bool) (xs : List α) : JsResult ε (List α) :=
+  filterIdxFromM p 0 xs
+
+/-- JS `a.find((x, i) => ..)`: the walk from position `k`. -/
+def findIdxFromM (p : α → JsNum → JsResult ε Bool) : Nat → List α → JsResult ε (Option α)
+  | _, [] => pure none
+  | k, x :: xs => do
+    let hit ← p x (.int k)
+    if hit then pure (some x) else findIdxFromM p (k + 1) xs
+
+/-- JS `a.find((x, i) => ..)` with a monadic predicate (§6): the first
+matching element, or `none` (undefined). -/
+def findIdxM (p : α → JsNum → JsResult ε Bool) (xs : List α) : JsResult ε (Option α) :=
+  findIdxFromM p 0 xs
+
+/-- JS `a.some((x, i) => ..)`: the walk from position `k`. -/
+def someIdxFromM (p : α → JsNum → JsResult ε Bool) : Nat → List α → JsResult ε Bool
+  | _, [] => pure false
+  | k, x :: xs => do
+    let hit ← p x (.int k)
+    if hit then pure true else someIdxFromM p (k + 1) xs
+
+/-- JS `a.some((x, i) => ..)` with a monadic predicate (§6). -/
+def someIdxM (p : α → JsNum → JsResult ε Bool) (xs : List α) : JsResult ε Bool :=
+  someIdxFromM p 0 xs
+
+/-- JS `a.every((x, i) => ..)`: the walk from position `k` (ECMA-262
+§23.1.3.5: elements in order, the index passed as the Number `k`, stopping at
+the first `false`, a callback fault propagating). -/
+def everyIdxFromM (p : α → JsNum → JsResult ε Bool) : Nat → List α → JsResult ε Bool
+  | _, [] => pure true
+  | k, x :: xs => do
+    let ok ← p x (.int k)
+    if ok then everyIdxFromM p (k + 1) xs else pure false
+
+/-- JS `a.every((x, i) => ..)` with a monadic predicate (§6). -/
+def everyIdxM (p : α → JsNum → JsResult ε Bool) (xs : List α) : JsResult ε Bool :=
+  everyIdxFromM p 0 xs
+
 /-- JS `a.includes(x)` with a fallible element equality (ECMA-262 §23.1.3.15;
 §5): the elements are compared in order and the walk stops at the first hit,
 so a failing comparison reached before a hit fails the whole call. Number
@@ -279,6 +350,18 @@ def reduceM (f : β → α → JsResult ε β) (init : β) : List α → JsResul
   | x :: xs => do
     let acc ← f init x
     reduceM f acc xs
+
+/-- JS `a.reduce((acc, x, i) => .., init)`: the fold from position `k`. -/
+def reduceIdxFromM (f : β → α → JsNum → JsResult ε β) : Nat → β → List α → JsResult ε β
+  | _, init, [] => pure init
+  | k, init, x :: xs => do
+    let acc ← f init x (.int k)
+    reduceIdxFromM f (k + 1) acc xs
+
+/-- JS `a.reduce((acc, x, i) => .., init)` with a monadic callback (§6): with
+an initial value the first call receives index `0` (ECMA-262 §23.1.3.23). -/
+def reduceIdxM (f : β → α → JsNum → JsResult ε β) (init : β) (xs : List α) : JsResult ε β :=
+  reduceIdxFromM f 0 init xs
 
 /-- JS `a.reduce(f)` with a monadic callback and no initial value (§6):
 TypeError on the empty array, exactly like `reduce1`. -/
@@ -612,6 +695,146 @@ theorem monotone_reduceM [PartialOrder γ] (f : γ → β → α → JsResult ε
 
 open Lean.Order in
 @[partial_fixpoint_monotone]
+theorem monotone_mapIdxFromM [PartialOrder γ] (f : γ → α → JsNum → JsResult ε β) :
+    ∀ (xs : List α) (k : Nat), monotone f → monotone (fun g => mapIdxFromM (f g) k xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ _; exact monotone_const (pure [] : JsResult ε (List β))
+  | cons x xs ih =>
+      intro k h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => f g x) (monotone_apply x f h)
+      · apply monotone_of_monotone_apply
+        intro y
+        apply monotone_bind
+        · exact ih (k + 1) h
+        · exact monotone_const (fun ys => pure (y :: ys))
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_mapIdxM [PartialOrder γ] (f : γ → α → JsNum → JsResult ε β)
+    (xs : List α) (h : monotone f) : monotone (fun g => mapIdxM (f g) xs) :=
+  monotone_mapIdxFromM f xs 0 h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_filterIdxFromM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool) :
+    ∀ (xs : List α) (k : Nat), monotone p → monotone (fun g => filterIdxFromM (p g) k xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ _; exact monotone_const (pure [] : JsResult ε (List α))
+  | cons x xs ih =>
+      intro k h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => p g x) (monotone_apply x p h)
+      · apply monotone_of_monotone_apply
+        intro keep
+        apply monotone_bind
+        · exact ih (k + 1) h
+        · exact monotone_const
+            (fun rest => pure (if keep = true then x :: rest else rest))
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_filterIdxM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool)
+    (xs : List α) (h : monotone p) : monotone (fun g => filterIdxM (p g) xs) :=
+  monotone_filterIdxFromM p xs 0 h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_findIdxFromM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool) :
+    ∀ (xs : List α) (k : Nat), monotone p → monotone (fun g => findIdxFromM (p g) k xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ _; exact monotone_const (pure none : JsResult ε (Option α))
+  | cons x xs ih =>
+      intro k h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => p g x) (monotone_apply x p h)
+      · apply monotone_of_monotone_apply
+        intro hit
+        cases hit with
+        | true => exact monotone_const (pure (some x))
+        | false => exact ih (k + 1) h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_findIdxM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool)
+    (xs : List α) (h : monotone p) : monotone (fun g => findIdxM (p g) xs) :=
+  monotone_findIdxFromM p xs 0 h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_someIdxFromM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool) :
+    ∀ (xs : List α) (k : Nat), monotone p → monotone (fun g => someIdxFromM (p g) k xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ _; exact monotone_const (pure false : JsResult ε Bool)
+  | cons x xs ih =>
+      intro k h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => p g x) (monotone_apply x p h)
+      · apply monotone_of_monotone_apply
+        intro hit
+        cases hit with
+        | true => exact monotone_const (pure true : JsResult ε Bool)
+        | false => exact ih (k + 1) h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_someIdxM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool)
+    (xs : List α) (h : monotone p) : monotone (fun g => someIdxM (p g) xs) :=
+  monotone_someIdxFromM p xs 0 h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_everyIdxFromM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool) :
+    ∀ (xs : List α) (k : Nat), monotone p → monotone (fun g => everyIdxFromM (p g) k xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ _; exact monotone_const (pure true : JsResult ε Bool)
+  | cons x xs ih =>
+      intro k h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => p g x) (monotone_apply x p h)
+      · apply monotone_of_monotone_apply
+        intro ok
+        cases ok with
+        | true => exact ih (k + 1) h
+        | false => exact monotone_const (pure false : JsResult ε Bool)
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_everyIdxM [PartialOrder γ] (p : γ → α → JsNum → JsResult ε Bool)
+    (xs : List α) (h : monotone p) : monotone (fun g => everyIdxM (p g) xs) :=
+  monotone_everyIdxFromM p xs 0 h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_reduceIdxFromM [PartialOrder γ] (f : γ → β → α → JsNum → JsResult ε β) :
+    ∀ (xs : List α) (k : Nat) (init : β), monotone f →
+      monotone (fun g => reduceIdxFromM (f g) k init xs) := by
+  intro xs
+  induction xs with
+  | nil => intro _ init _; simp only [reduceIdxFromM]; exact monotone_const (pure init)
+  | cons x xs ih =>
+      intro k init h
+      apply monotone_bind
+      · exact monotone_apply (JsNum.int k) (fun g => f g init x)
+          (monotone_apply x (fun g => f g init) (monotone_apply init f h))
+      · apply monotone_of_monotone_apply
+        intro acc
+        exact ih (k + 1) acc h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_reduceIdxM [PartialOrder γ] (f : γ → β → α → JsNum → JsResult ε β)
+    (init : β) (xs : List α) (h : monotone f) :
+    monotone (fun g => reduceIdxM (f g) init xs) :=
+  monotone_reduceIdxFromM f xs 0 init h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
 theorem monotone_reduce1M [PartialOrder γ]
     (f : γ → α → α → JsResult JsBuiltinError α) :
     ∀ xs : List α, monotone f →
@@ -742,6 +965,68 @@ theorem reduceM_pure_total (f : β → α → JsResult ε β) (f' : β → α �
       intro init
       simp only [reduceM, run_bind, h init x, ih]
       simp
+
+/-! ### Index-reading callbacks (§6)
+
+For a pure callback the index walks are the list functions over the elements
+paired with their positions (`List.zipIdx k`, the index passed as
+`JsNum.int j`). -/
+
+theorem mapIdxFromM_pure (q : α → JsNum → β) (xs : List α) :
+    ∀ k, (mapIdxFromM (fun x i => (pure (q x i) : JsResult ε β)) k xs)
+      = pure (xs.zipIdx k |>.map (fun (x, j) => q x (.int j))) := by
+  induction xs with
+  | nil => intro k; rfl
+  | cons x xs ih => intro k; simp [mapIdxFromM, ih, List.zipIdx_cons]
+
+theorem filterIdxFromM_pure (q : α → JsNum → Bool) (xs : List α) :
+    ∀ k, (filterIdxFromM (fun x i => (pure (q x i) : JsResult ε Bool)) k xs)
+      = pure ((xs.zipIdx k |>.filter (fun (x, j) => q x (.int j))).map Prod.fst) := by
+  induction xs with
+  | nil => intro k; rfl
+  | cons x xs ih =>
+    intro k
+    simp only [filterIdxFromM, pure_bind, ih, List.zipIdx_cons, List.filter_cons]
+    cases q x (.int k) <;> simp
+
+theorem findIdxFromM_pure (q : α → JsNum → Bool) (xs : List α) :
+    ∀ k, (findIdxFromM (fun x i => (pure (q x i) : JsResult ε Bool)) k xs)
+      = pure ((xs.zipIdx k |>.find? (fun (x, j) => q x (.int j))).map Prod.fst) := by
+  induction xs with
+  | nil => intro k; rfl
+  | cons x xs ih =>
+    intro k
+    simp only [findIdxFromM, pure_bind, List.zipIdx_cons, List.find?_cons]
+    cases q x (.int k) <;> simp [ih]
+
+theorem someIdxFromM_pure (q : α → JsNum → Bool) (xs : List α) :
+    ∀ k, (someIdxFromM (fun x i => (pure (q x i) : JsResult ε Bool)) k xs)
+      = pure (xs.zipIdx k |>.any (fun (x, j) => q x (.int j))) := by
+  induction xs with
+  | nil => intro k; rfl
+  | cons x xs ih =>
+    intro k
+    simp only [someIdxFromM, pure_bind, List.zipIdx_cons, List.any_cons]
+    cases q x (.int k) <;> simp [ih]
+
+/-- For a pure callback `everyIdxFromM` is `List.all` over the elements paired
+with their indices from `k` (the T-P2-11i reference `everyFrom_pure`). -/
+theorem everyIdxFromM_pure (q : α → JsNum → Bool) (xs : List α) :
+    ∀ k, (everyIdxFromM (fun x i => (pure (q x i) : JsResult ε Bool)) k xs)
+      = pure (xs.zipIdx k |>.all (fun (x, j) => q x (.int j))) := by
+  induction xs with
+  | nil => intro k; rfl
+  | cons x xs ih =>
+    intro k
+    simp only [everyIdxFromM, pure_bind, List.zipIdx_cons, List.all_cons]
+    cases q x (.int k) <;> simp [ih]
+
+theorem reduceIdxFromM_pure (q : β → α → JsNum → β) (xs : List α) :
+    ∀ k init, (reduceIdxFromM (fun acc x i => (pure (q acc x i) : JsResult ε β)) k init xs)
+      = pure (xs.zipIdx k |>.foldl (fun acc (x, j) => q acc x (.int j)) init) := by
+  induction xs with
+  | nil => intro k init; rfl
+  | cons x xs ih => intro k init; simp [reduceIdxFromM, ih, List.zipIdx_cons]
 
 /-! ### The comparator-less string sort (§7)
 

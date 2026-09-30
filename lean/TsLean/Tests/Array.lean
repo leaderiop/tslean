@@ -82,4 +82,64 @@ partial_fixpoint
 
 #guard run (countKept 3) = some (.ok 3)
 
+/-! The index-passing combinators (T-P2-30): a recursive call inside each
+`…IdxM` callback, which also reads the index. Each definition compiles only
+because the combinator's monotonicity lemma is registered. -/
+
+def depthMap (n : Nat) : JsResult Unit (List JsNum) := do
+  if n = 0 then
+    return []
+  TsLean.Array.mapIdxM (fun _ i => depthMap (n - 1) >>= fun _ => pure i) (List.range n)
+partial_fixpoint
+
+#guard run (depthMap 3) = some (.ok [.int 0, .int 1, .int 2])
+
+def keptAtEven (n : Nat) : JsResult Unit Nat := do
+  if n = 0 then
+    return 0
+  let kept ← TsLean.Array.filterIdxM
+    (fun _ i => keptAtEven (n - 1) >>= fun _ => pure (decide (i = .int 0) || decide (i = .int 2)))
+    (List.range n)
+  return kept.length
+partial_fixpoint
+
+#guard run (keptAtEven 3) = some (.ok 2)
+
+def findAt (n : Nat) : JsResult Unit (Option Nat) := do
+  if n = 0 then
+    return none
+  TsLean.Array.findIdxM (fun _ i => findAt (n - 1) >>= fun _ => pure (decide (i = .int 1)))
+    (List.range n)
+partial_fixpoint
+
+#guard run (findAt 3) = some (.ok (some 1))
+
+def someAt (n : Nat) : JsResult Unit Bool := do
+  if n = 0 then
+    return false
+  TsLean.Array.someIdxM (fun _ i => someAt (n - 1) >>= fun _ => pure (decide (i = .int 2)))
+    (List.range n)
+partial_fixpoint
+
+#guard run (someAt 3) = some (.ok true)
+#guard run (someAt 2) = some (.ok false)
+
+def everyAt (n : Nat) : JsResult Unit Bool := do
+  if n = 0 then
+    return true
+  TsLean.Array.everyIdxM (fun (x : Nat) i => everyAt (n - 1) >>= fun _ => pure (decide (i = .int (x : Int))))
+    (List.range n)
+partial_fixpoint
+
+#guard run (everyAt 3) = some (.ok true)
+
+def indexSum (n : Nat) : JsResult Unit JsNum := do
+  if n = 0 then
+    return .int 0
+  TsLean.Array.reduceIdxM (fun acc _ i => indexSum (n - 1) >>= fun _ => JsNum.add acc i)
+    (.int 0) (List.range n)
+partial_fixpoint
+
+#guard run (indexSum 4) = some (.ok (.int 6))
+
 end TsLean.Tests.Array

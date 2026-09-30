@@ -308,6 +308,128 @@ function encReduce1MAdd(xs) {
   return `#guard (TsLean.Array.${op} : JsResult JsBuiltinError JsNum).run = some (.ok (${lit(acc)}))`
 }
 
+// --- callbacks that read the index (§6, T-P2-30) ---
+//
+// JavaScript calls the callback with `(element, index, array)`; the
+// `…IdxM` facade forms pass `(element, JsNum.int index)`. Every row RUNS the
+// JavaScript callback in Node on the same array, so the index values, the
+// visiting order, short-circuiting and the callback call count are Node's:
+// the `throwAt j` rows wrap a predicate in a callback that throws at index `j`,
+// so a row throws in Node iff the walk reaches position `j`, and the model must
+// reach exactly the same positions. A model failure (`nonIntegral`) is
+// asserted only when the JavaScript run passed an erased `frac` element to a
+// comparison the model cannot decide (a `frac` against an int index), which
+// the JavaScript side of the row records.
+
+const THROWN = Symbol("thrown")
+
+// A callback in both languages: `lean` has type `JsNum → JsNum → JsResult
+// Unit Bool`; `js(x, i)` returns the same Boolean, or marks `frac` when the
+// model cannot decide the comparison (the element's value is erased).
+const IDX_PREDS = {
+  eqIdx: { lean: `(fun x i => JsNum.strictEq x i)`, js: (x, i) => ({ value: x === i, frac: false }) },
+  idxLt2: { lean: `(fun _ i => JsNum.lt i (.int 2))`, js: (_x, i) => ({ value: i < 2, frac: false }) },
+  ltIdx: { lean: `(fun x i => JsNum.lt x i)`, js: (x, i) => ({ value: x < i, frac: isFrac(x) }) },
+}
+
+const IDX_ARRAYS = [
+  [],
+  [0],
+  [7],
+  [0, 1, 2],
+  [5, 1, 2],
+  [0, 1, 5, 3],
+  [-1, 0, 1, 2],
+  [NaN, 1],
+  [Infinity, 1, -Infinity],
+  [0, 1.5, 2],
+]
+
+// The Lean callback for `pred`, throwing `()` at index `j` first when `j` is a
+// number (the JS callback tests the index before evaluating the predicate too).
+function idxLean(pred, j) {
+  if (j === undefined) return IDX_PREDS[pred].lean
+  return `(fun x i => do if (← JsNum.strictEq i (.int ${j})) then throwJs () else ${IDX_PREDS[pred].lean} x i)`
+}
+
+// Runs `method` on `xs` in Node with the JS callback; returns
+// `{ kind: "ok", value }`, `{ kind: "thrown" }` or `{ kind: "frac" }` (the run
+// reached an undecidable `frac` comparison before any other outcome) and the
+// visited indices (every call is recorded, so the call count is Node's).
+function runIdx(method, xs, pred, j) {
+  const visited = []
+  let fracHit = false
+  const callback = (x, i, arr) => {
+    check(arr === xs, "the third callback argument is the receiver")
+    check(typeof i === "number" && Number.isInteger(i), "the index is an integer Number")
+    visited.push(i)
+    if (fracHit) throw THROWN
+    if (j !== undefined && i === j) throw THROWN
+    const r = IDX_PREDS[pred].js(x, i)
+    if (r.frac) {
+      fracHit = true
+      throw THROWN
+    }
+    return r.value
+  }
+  let value
+  try {
+    value = xs[method](callback)
+  } catch (e) {
+    check(e === THROWN, `unexpected ${String(e)}`)
+    return { kind: fracHit ? "frac" : "thrown", visited }
+  }
+  return { kind: "ok", value, visited }
+}
+
+function encIdxResult(r, okEncode) {
+  if (r.kind === "thrown") return `some (.error (.thrown ()))`
+  if (r.kind === "frac") return failModel("nonIntegral")
+  return okEncode(r.value)
+}
+
+function encIdxOp(method, xs, pred, j) {
+  const r = runIdx(method, xs, pred, j)
+  const cb = idxLean(pred, j)
+  switch (method) {
+    case "every":
+      return `#guard (TsLean.Array.everyIdxM ${cb} ${listLit(xs)} : JsResult Unit Bool).run = ${encIdxResult(r, okBool)}`
+    case "some":
+      return `#guard (TsLean.Array.someIdxM ${cb} ${listLit(xs)} : JsResult Unit Bool).run = ${encIdxResult(r, okBool)}`
+    case "find":
+      return `#guard (TsLean.Array.findIdxM ${cb} ${listLit(xs)} : JsResult Unit (Option JsNum)).run = ${encIdxResult(r, (v) => (v === undefined ? okNone : okSome(v)))}`
+    case "filter":
+      return `#guard (TsLean.Array.filterIdxM ${cb} ${listLit(xs)} : JsResult Unit (List JsNum)).run = ${encIdxResult(r, (v) => `some (.ok ${listLit(v)})`)}`
+    default:
+      throw new Error(method)
+  }
+}
+
+// `map((x, i) => i)`: the index values themselves; `map((x, i) => x === i)`.
+function encMapIdx(xs) {
+  const js = xs.map((_x, i) => i)
+  check(js.every((i, k) => i === k), "map passes the positions 0, 1, ..")
+  return `#guard (TsLean.Array.mapIdxM (fun _ i => pure i) ${listLit(xs)} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(js)})`
+}
+
+function encMapIdxEq(xs, j) {
+  const r = runIdx("map", xs, "eqIdx", j)
+  const ok = (v) => `some (.ok [${v.map((b) => (b ? "true" : "false")).join(", ")}])`
+  return `#guard (TsLean.Array.mapIdxM ${idxLean("eqIdx", j)} ${listLit(xs)} : JsResult Unit (List Bool)).run = ${encIdxResult(r, ok)}`
+}
+
+// `reduce((acc, x, i) => [...acc, i], [])`: the visited indices, in order;
+// `reduce((acc, x, i) => acc + x * 0 + i, 0)` would coerce, so the sum row adds
+// the index only.
+function encReduceIdx(xs) {
+  const js = xs.reduce((acc, _x, i) => [...acc, i], [])
+  const sum = xs.reduce((acc, _x, i) => acc + i, 0)
+  return [
+    `#guard (TsLean.Array.reduceIdxM (fun (acc : List JsNum) _ i => pure (acc ++ [i])) [] ${listLit(xs)} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(js)})`,
+    `#guard (TsLean.Array.reduceIdxM (fun acc (_ : JsNum) i => JsNum.add acc i) (.int 0) ${listLit(xs)} : JsResult Unit JsNum).run = ${okNum(sum)}`,
+  ]
+}
+
 // --- flattening ---
 
 function encFlat(xss) {
@@ -484,6 +606,27 @@ const SLICE_ROWS = [
   [[1, 2, 3, 4], -Infinity, 4],
   [[1, 2, 3, 4], NaN, 2],
   [[1, 2, 3, 4], 1.5, 3],
+  // `segments.slice(0, -1)` (T-P2-30: FieldPathShape's `shapeOf`) and the
+  // other negative / out-of-range / infinite / NaN end bounds.
+  [[1, 2, 3, 4], 0, -1],
+  [[1], 0, -1],
+  [[], 0, -1],
+  [[1, 2, 3, 4], -1, -1],
+  [[1, 2, 3, 4], -3, -1],
+  [[1, 2, 3, 4], 0, -4],
+  [[1, 2, 3, 4], 0, -5],
+  [[1, 2, 3, 4], 3, 100],
+  [[1, 2, 3, 4], 4, 4],
+  [[1, 2, 3, 4], 5, 2],
+  [[1, 2, 3, 4], 0, -Infinity],
+  [[1, 2, 3, 4], Infinity, 4],
+  [[1, 2, 3, 4], 0, NaN],
+  [[1, 2, 3, 4], -0, 2],
+  [[1, 2, 3, 4], 2 ** 60, 2],
+  [[1, 2, 3, 4], 0, 2 ** 60],
+  [[1, 2, 3, 4], -(2 ** 60), 2],
+  [[1, 2, 3, 4], 1, 2.5],
+  [[], 0, 0],
 ]
 
 const JOIN_ROWS = [
@@ -704,6 +847,32 @@ function generate() {
   guards.push(`#guard (TsLean.Array.reduce1 (fun (a _ : JsNum) => a) ([] : List JsNum) : JsResult JsBuiltinError JsNum).run = some (.error (.thrown .typeError))`)
   for (const xs of REDUCE1M_ARRAYS) guards.push(encReduce1MAdd(xs))
 
+  // Callbacks that read the index (§6, T-P2-30): every/some/find/filter with
+  // each predicate, alone and throwing at every position (so the reached
+  // positions, and the call count, are Node's), map and reduce index values.
+  guards.push(sectionComment("everyIdxM/someIdxM/findIdxM/filterIdxM/mapIdxM/reduceIdxM — callbacks passed (element, index), EL-COMP-014 §6"))
+  let idxRows = 0
+  for (const xs of IDX_ARRAYS) {
+    for (const method of ["every", "some", "find", "filter"]) {
+      for (const pred of Object.keys(IDX_PREDS)) {
+        for (const j of [undefined, ...xs.map((_x, k) => k)]) {
+          guards.push(encIdxOp(method, xs, pred, j))
+          idxRows += 1
+        }
+      }
+    }
+    guards.push(encMapIdx(xs))
+    idxRows += 1
+    for (const j of [undefined, ...xs.map((_x, k) => k)]) {
+      guards.push(encMapIdxEq(xs, j))
+      idxRows += 1
+    }
+    for (const g of encReduceIdx(xs)) {
+      guards.push(g)
+      idxRows += 1
+    }
+  }
+
   // Flattening (§6).
   guards.push(sectionComment("flat/flatMap/flatMapM — depth-1 flattening, EL-COMP-014 §6"))
   for (const xss of FLAT_ROWS) guards.push(encFlat(xss))
@@ -751,7 +920,7 @@ function generate() {
   guards.push(sectionComment("sortDefaultStr — comparator-less string sort, UTF-16 code-unit order (EV-11: \"😀\" < \"～\"), EL-COMP-014 §7"))
   for (const xs of STR_SORT_ROWS) guards.push(encSortDefaultStr(xs))
 
-  const counts = `Grid: ${INDEX_ARRAYS.length * 6} getIndex rows, ${INDEX_ARRAYS.length * 8} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${cmpRows + SORTED_ROWS.length + STR_SORT_ROWS.length} sorting rows.`
+  const counts = `Grid: ${INDEX_ARRAYS.length * 6} getIndex rows, ${INDEX_ARRAYS.length * 8} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${idxRows} index-callback rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${cmpRows + SORTED_ROWS.length + STR_SORT_ROWS.length} sorting rows.`
   return {
     title: "GridArray",
     intro: [
