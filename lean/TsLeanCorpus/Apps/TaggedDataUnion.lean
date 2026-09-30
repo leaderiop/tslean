@@ -103,7 +103,7 @@ def isAllow {ε : Type} (self : Union_Decision) : TsLean.JsResult ε Bool :=
     return ((Union_Decision.tsTag self) == (TsLean.JsString.ofUtf16 "Allow"))
 def missingAttribute {ε : Type} (self : Record_MissingResource) : TsLean.JsResult ε TsLean.JsString :=
   do
-    return self.attribute
+    return self.«attribute»
 def stampSubjectId {ε : Type} (self : Record_Stamp) : TsLean.JsResult ε TsLean.JsString :=
   do
     return self.subjectId

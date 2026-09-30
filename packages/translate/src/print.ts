@@ -1,4 +1,5 @@
 import type { LeanDoc } from "./leandoc.ts"
+import { mangleIdent } from "./names.ts"
 
 /** Render a LeanDoc AST to Lean source text. Pure and deterministic: the same
  * AST always produces the same string. Handles precedence, parenthesization,
@@ -184,23 +185,12 @@ function escapeString(s: string): string {
   return `"${escaped}"`
 }
 
-/** Escape an identifier with `«»` when it contains non-identifier characters
- * or matches a Lean keyword. */
+/** One segment of an identifier, spelled by the single escaping function
+ * (`mangleIdent`, T-P2-46); a segment already quoted by it stays as is. */
 function escapeIdent(name: string): string {
-  if (/^[a-zA-Z_'][a-zA-Z0-9_'!?]*$/.test(name) && !LEAN_KEYWORDS.has(name)) {
-    return name
-  }
-  return `«${name}»`
+  if (/^«[^«»]*»$/.test(name)) return name
+  return mangleIdent(name)
 }
-
-const LEAN_KEYWORDS = new Set([
-  "begin", "end", "fun", "if", "then", "else", "match", "with", "let", "in",
-  "do", "return", "have", "show", "assume", "apply", "exact", "intro", "refine",
-  "inductive", "structure", "def", "theorem", "axiom", "variable", "universe",
-  "import", "open", "export", "section", "namespace", "example", "class",
-  "instance", "deriving", "retract", "unsafe", "partial", "private", "protected",
-  "qualified", "prelude", "set_option", "nest", "mutual", "escaping",
-])
 
 function printDo(body: readonly LeanDoc[], indent: number): string {
   const inner = indent + 2

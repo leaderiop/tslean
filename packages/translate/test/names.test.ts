@@ -64,8 +64,11 @@ describe("type and value namespaces", () => {
 })
 
 describe("collision detection", () => {
-  it("detects two distinct TS ids mangling to the same Lean name", () => {
-    expect(() => checkCollision("from", "«from»", "«from»")).toThrow(ManglingCollision)
+  it("spells two distinct TS ids apart, so no mangled collision arises (T-P2-46)", () => {
+    // Before T-P2-46 the name `«from»` (a quoted field) was emitted as itself,
+    // colliding with the keyword `from` quoted; the quotes are now escaped.
+    expect(mangleIdent("«from»")).toBe("«⟪00AB⟫from⟪00BB⟫»")
+    expect(() => checkCollision("from", "«from»", "«from»")).not.toThrow(ManglingCollision)
   })
 
   it("allows identical names (same TS id, not a collision)", () => {

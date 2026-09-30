@@ -1055,7 +1055,7 @@ function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: Rea
     case "bool":
       return { pure: `(if ${term} then ${str("true")} else ${str("false")})` }
     case "bigint":
-      return { pure: `(TsLean.JsString.ofUtf16 (toString ${term}))` }
+      return { pure: `(TsLean.JsString.ofUtf16 (Int.repr ${term}))` }
     case "lit":
       return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, aliases)
     case "undef":
