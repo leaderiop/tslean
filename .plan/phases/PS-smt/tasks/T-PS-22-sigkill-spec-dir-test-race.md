@@ -3,14 +3,15 @@ id: T-PS-22
 title: "specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check`"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps18
+claimed_at: 2026-09-30T15:03:17Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/front/src/specs.ts"
   - "packages/front/test/specs-wiring.test.ts"
 kpis: []
 adrs: []

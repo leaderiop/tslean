@@ -3,9 +3,9 @@ id: T-PS-18
 title: "The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps18
+claimed_at: 2026-09-30T15:03:17Z
 size: S
 priority: normal
 depends_on: [T-PS-13]
