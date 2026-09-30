@@ -263,7 +263,18 @@ async function analyzeModule(
       parts = [{ verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }]
     }
     const ms = Number(process.hrtime.bigint() - started) / 1e6
-    rows.push(...parts.map((p) => ({ module: mod.path, fn: fn.name, ...p, ms })))
+    // Row keys in the smt-analyze/1 order: verdict, depth, query, reason, ms.
+    rows.push(
+      ...parts.map((p) => ({
+        module: mod.path,
+        fn: fn.name,
+        verdict: p.verdict,
+        ...(p.depth === undefined ? {} : { depth: p.depth }),
+        ...(p.query === undefined ? {} : { query: p.query }),
+        ...(p.reason === undefined ? {} : { reason: p.reason }),
+        ms,
+      })),
+    )
     functions.push({ ...aggregateVerdict(parts), ms })
   }
   return { rows, functions }
