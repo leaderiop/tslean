@@ -3,7 +3,7 @@ id: T-P2-43
 title: "`ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out`"
 phase: P2
 lane: evidence
-status: review
+status: done
 owner: claude-impl-p243
 claimed_at: 2026-09-30T00:00:00Z
 size: M
@@ -41,7 +41,7 @@ ccr: CCR-EL-170
 
 # T-P2-43 — `verify` / `translate` beyond the repository corpus
 
-> **Status:** `review` · **Size:** M · **Lane:** evidence · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** evidence · **Priority:** normal
 > **Found by:** T-P2-10 (omp-drt-cli), 2026-09-30.
 
 ## Goal
@@ -82,3 +82,17 @@ T-P2-10 verifies the repository corpus, the only project with committed TSIR gol
 - Gates: `pnpm check` → exit 0 (153 test files passed; first run hit the known T-PS-19 smt check-isolation flake and a 5 s default timeout on my usage test, fixed with an explicit timeout); `pnpm tsc -p packages/tsconfig.json` → 0; `node scripts/check-plan.mjs` → valid; `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` → OK.
 - Open: the report's theorem `file` for a `--proof-dir` library is relative to the generated workspace (may contain `../`), as EL-COMP-013 states for Lean locations. The DRT oracle files are generated in the project workspace but not built by verify (as for the corpus, where a separate gate builds them).
 
+
+### 2026-09-30T12:10Z · claude-reviewer-p243 · review → done
+- Rebased onto main (`59625f98`, after T-P2-48 / T-PS-19): clean, no spec revision collision (spec/README 1.172 over main's 1.171).
+- Probes (scratch project, real `verify --project` runs): (a) proof library outside the workspace with `set_option debug.skipKernelTC true` + `sorry` → audit fail (both the option and `sorry` located at `../proofs/ProjProofs.lean`), theorem UNPROVEN, verdict fail; (b) proof dir holding `TsLeanProject/Evil.lean` → `bad import` (Lake resolves `<Root>.*` to the generated library only), build fail; (c) a proof-library module importing a deleted proof module with its stale `.olean` still in `.lake` → build fail, nothing PROVEN; (d) a stale `lakefile.lean` in the workspace was preferred by Lake over the generated `lakefile.toml` (Lean code run at configure time) — FIXED; (e) **a proof library's `def TsLeanProject.Index.double.fake : Nat := 3` with `theorem fake_is_three : …fake = 3` was reported PROVEN "about `v:index.ts#double`"** (the introspection took every constant under the root prefix for a generated one; the corpus path had the same rule) — FIXED; (f) a declaration injected into the generated namespace under a fresh name → about no declaration (correct); duplicate names → build/introspection fail (correct).
+- Findings fixed on branch (commits `45bdb962`, `b889d2b2`), each with a test red before the fix and green after:
+  - [x] `translate`/`verify` write mode: a file was "generated" if it merely contained `do not edit` — a hand-written file saying so under `<Root>/` would be deleted; a hand-written `<Root>.lean` and a user file at a generated path were overwritten; symbolic links followed. Now only files starting `import TsLean` with the translator's own marker line (`-- generated from <m> — do not edit`, or the `scripts/gen-corpus-lean.mjs … do not edit.` docstring line), `tsl-map/1` maps, and an imports-only root module are overwritten or removed; a symlink on a written/removed path is refused; exit 2, nothing written (`verify.test.ts` "translate beyond the corpus").
+  - [x] `extract --out` overwrote any `manifest.json` and deleted any `*.tsir.json` in `--out`: now `staleTsirFiles` (shared with verify's `tsir/`) only overwrites/removes a `tsir-goldens` manifest, the program index, and module documents named after their own module path; otherwise exit 2, nothing written (`extract.test.ts`).
+  - [x] `verify --project` overwrote a `lakefile.toml`/`lean-toolchain` already in `--workspace` (e.g. `--workspace <repo>`) and built with a `lakefile.lean` there: `workspaceProblem` refuses a workspace it did not generate (usage, exit 2).
+  - [x] `--namespace`/`--proofs` compared with the repository's libraries and each other without case (`TsLeanproofs`, `TsleanProject`: one file on a case-insensitive FS).
+  - [x] introspection `reach`: a corpus constant is one the generated library declares (`!inProofLib`); a proof library's constant under the root is followed through its definition (`verify.test.ts` proof-library case now asserts `fake_is_three` has `about: []`). EL-COMP-013 §3 About states it; reviewer amendment in the 1.2 Change History (CCR-EL-170).
+  - [x] `withLeanRoot` refuses an asynchronous `emit` (the root would be restored before its work ran); otherwise the global is set/restored in `finally` around a synchronous translation, no module-level cache bakes the root in (checked), default root byte-identical.
+- Judged OK: `leanLayoutProblems`/TSL-E510 and `extractTypeValid` tests are red on main (no `--namespace`, extraction of ill-typed projects exits 0) and green here; the 120 s timeout is on a new usage test that spawns ~12 CLI processes (the file's other tests use 300–900 s), not a weakened gate. Audit covers both libraries in project mode (`check-lean-axioms <Root>` and `<Proofs>` in the workspace, lakefile check following `[[require]]` to the repository) and the kernel replay covers the proof theorems and every generated definition they reach.
+- Commands: `pnpm check` → 0 (twice; 155 files, 4182 tests); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean --check` (129 identical), `gen-tsir-goldens --check` (48 identical), `check-regeneration`, `gen-lean-grids/tokens/loop-examples --check` → 0; `translate` write mode on the corpus → 0, no diff; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 0; `check-lean-axioms` TsLean / TsLeanCorpus / TsLeanProofs → clean; `pnpm ts-lean verify --gate --report <scratch> --digest <scratch>` → verdict pass, 595 PROVEN, kernel replay 1705, digest byte-identical to `packages/cli/test/golden/corpus.report.digest.json`; check-registries / check-links / check-ccr / check-dod-table → OK; `check-plan` → valid (overlap warnings with T-P2-29/T-PS-21 by glob only).
+- Follow-ups: none filed (the open points of the implementer's entry stand as documented behaviour).
