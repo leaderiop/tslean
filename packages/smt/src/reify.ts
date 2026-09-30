@@ -443,7 +443,7 @@ function isResultRef(expr: TsirExpr): boolean {
 /** What an equality ensures `__result === e` or `e === __result` (`num`
  * `eq`, or a strict `eq` that is not negated) demands of the result: `e`
  * evaluated over `inputs`, the parameter bindings WITHOUT `__result`, so an
- * `e` whose value reads the result fails to evaluate and has no expected
+ * `e` whose value reads the result throws in evalExpr and has no expected
  * value (T-PS-20). Any other clause, or an evaluation failure: undefined. */
 export function expectedOf(clause: TsirExpr, inputs: ReadonlyMap<string, unknown>): { readonly value: unknown } | undefined {
   let sides: readonly [TsirExpr, TsirExpr] | undefined
