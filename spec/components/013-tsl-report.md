@@ -87,7 +87,7 @@ serialized):
   "format": "tsl-report/0",
   "verdict": "pass",
   "project": { "tsconfig": "fixtures/tsconfig.json", "sourceRoot": "fixtures", "scope": "fixtures/apps",
-               "tsirSchemaVersion": "tsir/0.1", "tsirProducedVersion": "tsir/0.1",
+               "tsirSchemaVersion": "tsir/0.2", "tsirProducedVersion": "tsir/0.2",
                "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
                "claimLevels": { "PROVEN": "…", "UNPROVEN": "…" } },
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
@@ -173,7 +173,7 @@ it is about and every corpus declaration they reach (`deps`), of those
 declarations' assumptions, plus its external hypotheses. `boundaries` holds
 `model-fault` when any of them has `modelFault` other than `none`: the model
 stops with a model fault where JavaScript computes outside it, and an opaque
-external may return anything, so the theorem covers JavaScript behaviour on
+external may return anything, so the theorem speaks about JavaScript behaviour on
 such inputs only as far as its statement says.
 
 ## 4. The assumption register

@@ -481,7 +481,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     addRegister({
       id: "b:model-fault",
       kind: "model-boundary",
-      statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem covers the JavaScript behaviour on such inputs only as far as its statement says",
+      statement: "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says",
       scope: "theorem",
       source: null,
     }, null, null)

@@ -792,7 +792,7 @@
       "modules": [],
       "scope": "theorem",
       "source": null,
-      "statement": "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem covers the JavaScript behaviour on such inputs only as far as its statement says"
+      "statement": "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, signOfZero, unsupported) where JavaScript computes outside it, and an opaque external may return anything; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says"
     },
     {
       "decls": [],
@@ -805,7 +805,7 @@
       "source": {
         "column": 1,
         "file": "fixtures/README.md",
-        "line": 71
+        "line": 72
       },
       "statement": "the fixture deviates from its origin (fixtures/README.md provenance row, human gate H-11): theorems about it are about the fixture as changed"
     },
@@ -16832,8 +16832,8 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.1",
-    "tsirSchemaVersion": "tsir/0.1"
+    "tsirProducedVersion": "tsir/0.2",
+    "tsirSchemaVersion": "tsir/0.2"
   },
   "steps": [
     {
@@ -16843,7 +16843,7 @@
       "step": "extract"
     },
     {
-      "detail": "47 modules (TSIR tsir/0.1, strict decoder), 248 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "47 modules (TSIR tsir/0.2, strict decoder), 248 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"

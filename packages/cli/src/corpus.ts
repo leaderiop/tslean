@@ -98,7 +98,7 @@ export function tsirGoldenFiles(
     typeSpans,
     errorDiagnostics,
     realmReliances,
-    // contentHash deliberately NOT recorded: it covers the in-memory program
+    // contentHash deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.
   }

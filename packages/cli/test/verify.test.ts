@@ -216,9 +216,9 @@ describe("ts-lean translate (T-P2-10)", () => {
       return dir
     }
     expect(runCli(["translate", "--tsir", make(() => {}), "--out", tempDir("tsl-translate-ok-")]).code).toBe(0)
-    const version = runCli(["translate", "--tsir", make((m) => { m.schemaVersion = "tsir/0.2" }), "--out", tempDir("tsl-x-")])
+    const version = runCli(["translate", "--tsir", make((m) => { m.schemaVersion = "tsir/9.9" }), "--out", tempDir("tsl-x-")])
     expect(version.code).toBe(2)
-    expect(version.stderr).toMatch(/tsir\/0\.2/)
+    expect(version.stderr).toMatch(/tsir\/9\.9/)
     const extra = runCli(["translate", "--tsir", make((_m, mod) => { mod.surprise = true }), "--out", tempDir("tsl-x-")])
     expect(extra.code).toBe(2)
     expect(extra.stderr).toMatch(/surprise/)
