@@ -3,15 +3,16 @@ id: T-P4-11
 title: "Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-245
+claimed_at: 2026-09-30T06:55Z
 size: S
 priority: normal
 depends_on: [T-P4-10]
 human_gate: null
 touches:
   - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
   - "packages/translate/src/oracle.ts"
   - "packages/translate/test/oracle.test.ts"
   - "packages/drt/src/arbitrary.ts"
