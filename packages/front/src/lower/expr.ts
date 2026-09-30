@@ -21,6 +21,7 @@ import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../owne
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
+import { libraryCallFlowRefusal } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
@@ -407,7 +408,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // service-tag members, port operations, and the refusal of every other
   // Effect export (Schema excepted: §6 is the type mapper's).
   const adapted = lowerEffectCall(ctx, node)
-  if (adapted !== undefined) return adapted
+  if (adapted !== undefined) return isDiagnostic(adapted) ? adapted : (libraryCallFlowRefusal(ctx, node, qualifiedText(callee) ?? "an adapter call") ?? adapted)
 
   const origin = resolveOrigin(ctx.checker, ctx.program, callee)
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
@@ -430,6 +431,14 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     const lowered = lowerExpr(ctx, arg)
     if (isDiagnostic(lowered)) return lowered
     args.push(lowered)
+  }
+
+  // A non-record argument where the callee's resolved signature expects a
+  // record (T-P3-15): the external's Lean signature follows the call site, so
+  // only the checker still knows the parameter types.
+  if (node.kind === SyntaxKind.NewExpression || origin?.k === "lib" || origin?.k === "package") {
+    const refused = libraryCallFlowRefusal(ctx, node, origin?.k === "lib" ? origin.name : origin?.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : qualifiedText(callee) ?? "a library constructor")
+    if (refused !== undefined) return refused
   }
 
   if (node.kind === SyntaxKind.NewExpression) {

@@ -632,8 +632,8 @@ describe("a non-record value flowing into a declared record type (T-P3-15)", () 
     ["nrCast", "structural flow of l:xs into Len"],
     ["nrOption", "structural flow of l:xs into Len | undefined"],
     ["nrLambdaReturn", "structural flow of l:xs into Len"],
-    ["nrCallback", "structural flow of the value map passes to its callback's parameter 1 into Len"],
-    ["nrReduce", "structural flow of the result of reduce's callback into Len"],
+    ["nrCallback", "structural flow of argument 1 of es/ReadonlyArray#prototype.map ((Len) => number) into its parameter type (number[], number, number[][]) => number at `(param 1)`: the value there is an array"],
+    ["nrReduce", "structural flow of argument 1 of es/ReadonlyArray#prototype.reduce"],
     ["nrLocalCall", "structural flow of l:xs into Len"],
     ["nrFunctionValue", "structural flow of l:h into (number[]) => number at `(param 1)`: the value there is an array"],
     ["nrNested", "structural flow of l:a into LenBox at `v`: the value there is an array"],
@@ -641,7 +641,12 @@ describe("a non-record value flowing into a declared record type (T-P3-15)", () 
   ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
-    const messages = result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message)
+    // An array method's callback is refused at the call by the lowering
+    // (`lower/call-flows.ts`, the resolved signature), the rest by R-Exact.
+    const messages = [
+      ...result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message),
+      ...result.program.diagnostics.filter((d) => d.code === "TSL-E305" && d.span.file === REL).map((d) => d.message),
+    ]
     expect(messages.join("\n")).toContain(why)
     // The spread no longer credits realm assumption 6 for a false premise.
     expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
@@ -732,5 +737,76 @@ describe("a non-record value flowing into a declared record type (T-P3-15)", () 
     expect(structural(arr, call("x:es/Array#prototype.sort", { k: "array", elem: arr, readonly: false }, [LEN, LEN]))).toHaveLength(2)
     // The index parameter of an element callback is a number: a record there is a flow too.
     expect(structural(arr, call("x:es/Array#prototype.forEach", { k: "array", elem: LEN, readonly: true }, [LEN, LEN]))).toEqual([expect.stringContaining("parameter 2 into Len: the value there is a number")])
+  })
+})
+
+/** Review of T-P3-15: the translation builds an external's Lean signature from
+ * the call site, so a non-record value handed to a library, external or
+ * adapter call whose RESOLVED signature expects a record type-checked in Lean
+ * (`Array.from(xss, (l: Len) => ({ ...l }))` credited assumption 6). The
+ * lowering relates each argument to its instantiated parameter type
+ * (`lower/call-flows.ts`) and refuses at the argument. */
+describe("a non-record value handed to a library or external call expecting a record (T-P3-15 review)", () => {
+  const REL = "packages/front/test/fixtures/ownership-exact/input.ts"
+  const outcomeOf = (result: ExtractResult, name: string) => {
+    const found = result.outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+    return { status: found?.status, codes: found?.codes.map(String) }
+  }
+
+  it.each([
+    ["nrExtArrayFrom", 513, "structural flow of argument 1 of es/ArrayConstructor#from (number[][]) into its parameter type Len at `[]`: the value there is an array"],
+    ["nrExtArrayOf", 516, "structural flow of argument 1 of es/ArrayConstructor#of (number[]) into its parameter type Len: the value there is an array"],
+    ["nrExtFill", 517, "structural flow of argument 1 of es/Array#prototype.fill (number[]) into its parameter type Len: the value there is an array"],
+    ["nrExtMapSet", 518, "structural flow of argument 2 of es/Map#prototype.set (number[]) into its parameter type Len: the value there is an array"],
+    ["nrExtPromise", 519, "into its parameter type Len: the value there is an array"],
+    ["nrExtArrayFromElements", 520, "into its parameter type Len at `[]`: the value there is an array"],
+    ["nrExtSetConstructor", 521, "into its parameter type Len at `[]`: the value there is an array"],
+    ["nrExtStringOf", 522, "into its parameter type Len: the value there is a string"],
+  ])("%s is refused with TSL-E305 at the argument (line %i)", async (name, line, why) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.file === REL && d.span.line === line)
+    expect(diagnostic?.message).toContain(why)
+    expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
+  })
+
+  it("an Effect adapter call: `Effect.succeed<Len>(xs)` is refused at the argument; a record is not a flow", async () => {
+    const effect = await extractProgram("packages/front/test/fixtures/ownership-exact/effect/tsconfig.json", { repoRoot: repositoryRoot() })
+    const rel = "packages/front/test/fixtures/ownership-exact/effect/input.ts"
+    const status = (name: string) => effect.outcomes.find((o) => o.decl === `v:${rel}#${name}`)
+    expect(status("nrEffectSucceed")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    expect(effect.program.diagnostics.find((d) => d.code === "TSL-E305")?.message).toContain("structural flow of argument 1 of Effect.succeed (number[]) into its parameter type Len: the value there is an array")
+    // No Effect computation is emitted yet (TSL-E400); a record argument adds no E305.
+    expect(status("effectRecordSucceed")).toMatchObject({ status: "refused", codes: ["TSL-E400"] })
+    expect(status("nrEffectMapCallback")).toMatchObject({ status: "refused", codes: ["TSL-E400"] })
+  }, 60_000)
+
+  it("Object.fromEntries and structuredClone are refused by earlier rules (a tuple entry, an ambient callee)", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "nrExtFromEntries")).toEqual({ status: "refused", codes: ["TSL-E115"] })
+    expect(outcomeOf(result, "nrExtStructuredClone")).toEqual({ status: "refused", codes: ["TSL-E213"] })
+  })
+
+  it("records and non-record parameters through the same calls are unchanged", async () => {
+    const result = await enforcedResult()
+    for (const name of ["extRecordsFrom", "extRecordMapSet", "extNumberSet"]) expect(outcomeOf(result, name), name).toEqual({ status: "extracted", codes: [] })
+    // The record callback's spread still relies on assumption 6, as any record spread does.
+    expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#extRecordsFrom`).map((r) => r.id)).toEqual(["a:realm.6.extRecordsFrom.1"])
+  })
+
+  it("the parameter types mapped for the check leave no declaration behind", async () => {
+    // `fill`'s parameter is the receiver literal's own inline record; a library
+    // signature's inline types must not reach the module's type declarations.
+    const result = await enforcedResult()
+    const names = result.program.modules.flatMap((m) => m.types.map((t) => t.name))
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it("Node: the values these calls hold lose the record's field under a spread", () => {
+    const len = (v: { readonly length: number }): unknown => ({ ...v }).length
+    expect(Array.from([[1, 2]], (l: { readonly length: number }) => len(l))).toEqual([undefined])
+    expect(Array.of<{ readonly length: number }>([1, 2]).map(len)).toEqual([undefined])
+    expect([{ length: 1 }].fill([1, 2]).map(len)).toEqual([undefined])
+    expect([...new Map<string, { readonly length: number }>().set("a", [1, 2]).values()].map(len)).toEqual([undefined])
   })
 })

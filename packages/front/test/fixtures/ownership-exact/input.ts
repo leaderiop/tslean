@@ -504,3 +504,26 @@ export const nrRecordToRecord = (l: Len): Len => {
   const v: Len = l
   return { ...v }
 }
+
+// T-P3-15 review: a non-record value handed to a library, external or
+// adapter call whose resolved signature expects a record. The external's Lean
+// signature follows the call site, so these compiled; refused at the call
+// (TSL-E305, located at the argument). The Effect adapter's calls: effect/input.ts.
+export const nrExtArrayFrom = (xss: ReadonlyArray<ReadonlyArray<number>>): number => {
+  const ls = Array.from(xss, (l: Len) => ({ ...l }))
+  return ls.length
+}
+export const nrExtArrayOf = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Array.of<Len>(xs)
+export const nrExtFill = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => [{ length: 1 }].fill(xs)
+export const nrExtMapSet = (xs: ReadonlyArray<number>): ReadonlyMap<string, Len> => new Map<string, Len>().set("a", xs)
+export const nrExtPromise = (xs: ReadonlyArray<number>): Promise<Len> => Promise.resolve<Len>(xs)
+export const nrExtArrayFromElements = (xss: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<Len> => Array.from<Len>(xss)
+export const nrExtSetConstructor = (xs: ReadonlyArray<number>): ReadonlySet<Len> => new Set<Len>([xs])
+export const nrExtStringOf = (s: string): ReadonlyArray<Len> => Array.of<Len>(s)
+/** Refused earlier by other rules (a tuple entry, an ambient callee). */
+export const nrExtFromEntries = (xs: ReadonlyArray<number>): { readonly [k: string]: Len } => Object.fromEntries<Len>([["a", xs]])
+export const nrExtStructuredClone = (xs: ReadonlyArray<number>): Len => structuredClone<Len>(xs)
+/** Records through the same calls: unchanged. */
+export const extRecordsFrom = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => Array.from(rs, (r: Rule) => ({ ...r }))
+export const extRecordMapSet = (r: Rule): ReadonlyMap<string, Rule> => new Map<string, Rule>().set("a", r)
+export const extNumberSet = (xs: ReadonlyArray<number>): ReadonlySet<number> => new Set(xs)

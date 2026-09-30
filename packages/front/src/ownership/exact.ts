@@ -68,7 +68,10 @@ import { REALM_ASSUMPTIONS } from "./realm.ts"
  * (`length`, `name` own but non-enumerable; `size`, `toFixed` inherited), so
  * a spread copies none of them, and the translation has no conversion. With
  * it, a value of a record type in verified code is an object record, which
- * condition 2 of the assumption-6 admission (`realmSixGap`) relies on. */
+ * condition 2 of the assumption-6 admission (`realmSixGap`) relies on. A
+ * library / external / adapter callee's parameters are not in TSIR: the
+ * lowering relates those arguments to the checker's resolved signature
+ * (`lower/call-flows.ts`), with `nonRecordFlow`. */
 
 export interface ExactnessViolation {
   readonly decl: DeclId
@@ -707,7 +710,7 @@ function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>)
  * and tuples element-wise, options, Map / Set components, functions
  * (parameters contravariantly, the result covariantly), library type
  * arguments. */
-function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly kind: string } | undefined {
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly kind: string } | undefined {
   if (depth > 16 || typeKey(from) === typeKey(to)) return undefined
   const src = unaliased(from, decls)
   const dst = unaliased(to, decls)
@@ -774,7 +777,7 @@ function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, 
 }
 
 /** A short rendering of a type for a finding. */
-function describeType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): string {
+export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): string {
   if (depth > 4) return "…"
   switch (type.k) {
     case "ref":

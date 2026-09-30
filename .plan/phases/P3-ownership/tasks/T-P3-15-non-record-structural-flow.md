@@ -15,6 +15,8 @@ touches:
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/fixtures/ownership-exact/**"
   - "packages/translate/test/widening-flows.test.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/expr.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
