@@ -3,7 +3,7 @@ id: T-P4-11
 title: "Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind"
 phase: P4
 lane: drt
-status: claimed
+status: review
 owner: omp-lean-245
 claimed_at: 2026-09-30T06:55Z
 size: S
@@ -47,9 +47,15 @@ Out of the oracle's reach by design (do not "fix"): a fractional number literal 
 
 ## Acceptance criteria
 
-- [ ] a probe of 20 well-typed and 20 ill-typed set/map encodings gets the same verdict from `encodingInhabits` and the oracle decoders
-- [ ] `pnpm check` exits 0
+- [x] a probe of 20 well-typed and 20 ill-typed set/map encodings gets the same verdict from `encodingInhabits` and the oracle decoders
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T07:15Z · omp-lean-245 · claimed → review
+- Did: `lean/TsLean/Oracle.lean`: `KeyKind` gains `strIn`/`numIn`/`boolIn` (enum or string-literal members, number-literal model image, boolean literal); `keyAdmits` checks membership, so `decSet`/`decMap` refuse a non-member key as `malformed`; `checkDistinct`'s SameValueZero and two-fractions `outside` unchanged (a fractional literal key admits any `frac`, like `decLitNum`: out of reach by design). `packages/translate/src/oracle.ts`: `keyKind` emits the members for `lit` and enum keys (through aliases); `argumentDecoder` exported so tests compare the real decoder terms. `packages/drt/src/arbitrary.ts`: `encodingInhabits` docstring loses the key divergence note (keeps the fractional-literal one); `inhabits`/`encodingInhabits` track the aliases expanded since the last component step and return false on an alias-only cycle (also through `T | undefined`, which consumes nothing), instead of recursing without bound. Tests: 12 new Lean `#guard`s (`lean/TsLean/Tests/Oracle.lean`, member ok / non-member malformed for strIn/numIn/boolIn in sets and maps, distinctness and `outside` kept); `arbitrary.test.ts`: the T-P4-10 "stricter than the oracle" test flipped to agreement, new alias-cycle test (fails on the old code with unbounded recursion); `oracle.test.ts`: differential spot-check.
+- Acceptance: probe of 20 well-typed + 20 ill-typed set/map encodings (`Set<Enum>`, `Map<Enum, number>`, `Set<"x">`, `Set<3>`, `Set<true>`, `Map<3, string>`, plus `Set<string>`/`Set<number>` controls; utf16 forms, duplicates, `-0`, wrong kinds, non-set) → the Lean decoders from `argumentDecoder` and `encodingInhabits` agree on 40/40 (`pnpm vitest run packages/translate/test/oracle.test.ts -t T-P4-11` → pass); with the old `keyKind` restored the same test reports 13 disagreements (red check, reverted). `pnpm check` → exit 0 (second run at load ≈ 5; the first failed only `packages/smt/test/check-isolation.test.ts` "short timeout … next check" → `unknown`, passes alone 12/12 ×2; filed T-PS-19 on main). `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean --check` ×2 → 129 files byte-identical (no corpus oracle has a Set/Map argument, so no generated change); `lake build TsLean TsLean.Tests TsLean.Examples TsLeanCorpus TsLeanProofs tsl-oracle` → ok; `check-lean-axioms` on the five libraries → clean with the main script and with the T-P2-45 kernel-replay script; `check-plan` → 0. Rebased on main after T-P2-40's merge (clean; tests re-run 47/47).
+- Deviations: touches `lean/TsLean/Tests/Oracle.lean` (added at claim). `packages/translate/src/oracle.ts` overlaps the translator lane's globs (T-P2-37/38/39/41): the change is `keyKind` plus one exported helper, hunks disjoint from theirs (their oracle.ts edits are the import block and `renderEntries`).
+- Open: T-PS-19 (flaky SMT isolation test under load). Next: none.
