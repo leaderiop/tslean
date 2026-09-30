@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 6 |
+| `todo` | 78 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 181 |
+| `done` | 182 |
 | `dropped` | 3 |
-| **total** | **267** |
+| **total** | **268** |
 
-Sizes: S = 97, M = 132, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 97, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -219,6 +219,7 @@ Sizes: S = 97, M = 132, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `todo` | — |
 | [T-P2-55](phases/P2-translator/tasks/T-P2-55-cross-module-value-reference.md) | A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier` instead of a translation | translate | S |  | T-P2-50 |  | `todo` | — |
 | [T-P2-56](phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md) | A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = "q"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws) | front | M | ★ | T-P2-50 |  | `claimed` | claude-impl-p256 |
+| [T-P2-57](phases/P2-translator/tasks/T-P2-57-unconverted-record-flows-ill-typed.md) | Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read) | translate | M |  | T-P3-14 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
@@ -238,7 +239,7 @@ Sizes: S = 97, M = 132, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P3-11](phases/P3-ownership/tasks/T-P3-11-exactness-enforcement.md) | Enforce R-Exact (TSL-E305) in extraction under a sixth realm assumption (H-12 option b): declared properties are own, enumerable data properties | front | M |  | T-P3-08 | H-12 | `done` | omp-own-311 |
 | [T-P3-12](phases/P3-ownership/tasks/T-P3-12-realm-refusals.md) | Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations | front | M |  | T-P3-08 |  | `todo` | — |
 | [T-P3-13](phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md) | A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast` | front | S |  | T-P3-11, T-P0-59 |  | `todo` | — |
-| [T-P3-14](phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md) | Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites) | front | S |  | T-P3-11 |  | `claimed` | claude-impl-p314 |
+| [T-P3-14](phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md) | Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites) | front | S |  | T-P3-11 |  | `done` | claude-impl-p314 |
 | [T-P3-15](phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md) | Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type | front | S |  | T-P3-11 |  | `todo` | — |
 | [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT |  | `todo` | — |
 
