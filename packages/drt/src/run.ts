@@ -160,6 +160,8 @@ export class OracleProcess {
   private timer: ReturnType<typeof setTimeout> | null = null
   /** Restarts after a timeout or a crash (reported with the run). */
   restarts = 0
+  /** Answer lines that arrived with no request pending (§7.1 violation). */
+  unsolicited = 0
 
   private readonly spec: OracleCommand
   private readonly timeoutMs: number
@@ -213,7 +215,12 @@ export class OracleProcess {
 
   private answer(a: LeanAnswer): void {
     const head = this.queue.shift()
-    if (head === undefined) return
+    if (head === undefined) {
+      // More answer lines than requests: the one-line-per-request protocol
+      // is broken, so every pairing is suspect (reported as harness).
+      this.unsolicited += 1
+      return
+    }
     head.done(a)
     this.armTimer()
   }
@@ -755,11 +762,18 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   let outOfModel = 0
   for (let start = 0; start < cases.length; start += CHUNK) {
     const chunk = cases.slice(start, start + CHUNK)
-    const [leans, nodes] = await Promise.all([
-      lane.oracle.ask(chunk.map((c) => c.request)),
+    const probe = syncProbe(fn.key, start)
+    const [answers, nodes] = await Promise.all([
+      lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
       worker.run(chunk.map((c) => nodeCall(fn, c, opts.ctx))),
     ])
-    const verdicts: Verdict[] = chunk.map((c, i) => classifyCase(c, captureNode(fn, c, nodes[i]!, opts.ctx), leans[i]!, sig, opts.ctx))
+    const leans = answers.slice(0, chunk.length)
+    // Answers carry no request id: the self-identifying probe after the
+    // chunk proves every answer before it was paired with its own request.
+    const inStep = probe.matches(answers[chunk.length]!)
+    const verdicts: Verdict[] = chunk.map((c, i) => inStep
+      ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.ctx), leans[i]!, sig, opts.ctx)
+      : { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" })
     // A timeout or a crash on either side may be the machine, not the
     // program: such a case is re-run once on fresh processes with a
     // RETRY_FACTOR× longer budget, and that verdict is the case's verdict (a
@@ -816,6 +830,16 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
   return { report, divergent, harness }
 }
 
+/** A request no oracle can answer with a value: an unknown declaration id
+ * carrying a nonce, which the oracle names in its `error` answer (§7.2). */
+export function syncProbe(key: string, start: number): { readonly request: string; matches(a: LeanAnswer): boolean } {
+  const id = `v:tsl-drt-sync#${key}@${start}`
+  return {
+    request: JSON.stringify({ fn: id, args: [] }),
+    matches: (a) => a.k === "error" && a.message.includes(id),
+  }
+}
+
 /** Run one case on fresh processes (confirmation / shrinking). */
 export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "ctx">, fresh: { oracle: OracleProcess; worker: ModuleWorker }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
   const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.worker.run([nodeCall(fn, c, opts.ctx)])])
@@ -827,8 +851,8 @@ export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptio
 
 const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
-    case "ok": return `ok ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "throw": return `throw ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "ok": return `ok ${JSON.stringify(unambiguousJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "throw": return `throw ${JSON.stringify(unambiguousJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}`
     case "stack": return "RangeError: call stack exhausted"
     case "timeout": return `timeout after ${n.ms} ms`
@@ -984,6 +1008,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     }
   }
   const functions = runnable.map((f) => runs.get(f.key)!.report)
+  const unsolicited = lanes.reduce((n, lane) => n + lane.oracle.unsolicited, 0)
   const divergenceRecords: DivergenceRecord[] = []
   for (const fn of runnable) {
     const run = runs.get(fn.key)!
@@ -993,6 +1018,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     }
   }
   const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
+  if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)

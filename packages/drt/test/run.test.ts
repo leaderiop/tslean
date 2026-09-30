@@ -80,6 +80,7 @@ child.stdout.on("data", (chunk) => {
     const line = outBuf.slice(0, nl); outBuf = outBuf.slice(nl + 1)
     const isTarget = pending.shift()
     process.stdout.write((isTarget ? mutate(line) : line) + "\\n")
+    if (isTarget && mutation === "double") process.stdout.write(line + "\\n")
   }
 })
 child.on("exit", (code) => process.exit(code ?? 1))
@@ -211,6 +212,13 @@ describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
       expect(report.totals.agree).toBe(0)
     }, 120000)
   }
+
+  it("an oracle that answers one request twice is out of step: every case of the chunk is a harness failure, never paired silently", async () => {
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("double", EVAL_TREE), 10))
+    expect(report.verdict).toBe("fail")
+    expect(report.totals.harness).toBeGreaterThanOrEqual(10)
+    expect(report.harness.some((h) => h.detail.includes("out of step"))).toBe(true)
+  }, 120000)
 
   it("a divergence that does not reproduce on fresh processes is flaky, and fails the gate", async () => {
     const report = await runDrt(baseOptions(pick(RULE_COUNT), proxied("flaky-int+1", RULE_COUNT)))
