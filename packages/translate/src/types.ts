@@ -12,7 +12,9 @@ import { mangleIdent } from "./names.ts"
  *   lit "s" / 1 / true → the carrier of the literal (JsString/JsNum/Bool)
  *   array → `List T`          tuple → `T × U`           option → `Option T`
  *   map → `TsLean.JsMap V`    set → `TsLean.JsSet`
- *   fn → `A → B → TsLean.JsResult ε R` (lambdas are emitted in `JsResult`)
+ *   fn → `A → B → TsLean.JsResult ε R` (lambdas are emitted in `JsResult`);
+ *        no parameter → `Unit → TsLean.JsResult ε R` (a thunk: its body runs
+ *        at each call, never where it is created)
  *   ref → the declared record/enum/alias/union name (`Record_X`, `Enum_X`…)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
@@ -76,7 +78,10 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
       return "TsLean.JsSet"
     case "fn": {
       const err = ctx.err ?? "TsLean.TslValue"
-      const params = type.params.map((p) => leanType(p, ctx))
+      // A function of no parameter is a function of `Unit`, like the lambda
+      // `fun () => do …` that builds one (T-P2-38): a bare `JsResult` value
+      // would be computed where the function is created.
+      const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => leanType(p, ctx))
       return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
     }
     default:

@@ -427,7 +427,14 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "var": {
       const name = localName(String(expr.ref))
       if (name === "__result") return pure(ident(ctx.resultName ?? "__result"))
-      return narrow(String(expr.ref), expr.type, ctx) ?? pure(raw(refLeanName(String(expr.ref))))
+      // A module function of no parameter is a `def` with no binder (a
+      // `JsResult` value); as a function VALUE it is the thunk `Unit → …`
+      // every other function of no parameter is (T-P2-38).
+      const ref = String(expr.ref)
+      if (ref.startsWith("v:") && calleeIsLocal(ref, ctx) && expr.type.k === "fn" && expr.type.params.length === 0 && ctx.fnSigs?.get(name)?.params.length === 0) {
+        return pure(raw(`(fun () => ${refLeanName(ref)})`))
+      }
+      return narrow(ref, expr.type, ctx) ?? pure(raw(refLeanName(ref)))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -632,7 +639,11 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // function has the same spelling (T-P0-54).
       const sig = String(expr.callee).startsWith("v:") && calleeIsLocal(String(expr.callee), ctx) ? ctx.fnSigs?.get(name) : undefined
       const { bindings, argDocs } = emitArgs(expr.args, ctx, sig?.params)
-      const bound = bindMonadic(name, [qualifiedCallee(String(expr.callee), ctx), ...argDocs.map(arg)].join(" "), ctx)
+      // A local callee is a function VALUE (a lambda, a parameter): with no
+      // argument it is applied to `()` (a module function of no parameter is
+      // a `def` with no binder, called as it is; T-P2-38).
+      const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
+      const bound = bindMonadic(name, [qualifiedCallee(String(expr.callee), ctx), ...argDocs.map(arg), ...unit].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
