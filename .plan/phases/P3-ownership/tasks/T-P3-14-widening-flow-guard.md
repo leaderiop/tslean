@@ -17,7 +17,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-173
 ---
 
 # T-P3-14 — Keep the widening check and the translator's conversions in step
