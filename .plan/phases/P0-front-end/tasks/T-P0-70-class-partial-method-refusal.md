@@ -1,5 +1,5 @@
 ---
-id: T-P0-67
+id: T-P0-70
 title: "A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated"
 phase: P0
 lane: front
@@ -19,7 +19,7 @@ evidence: []
 ccr: null
 ---
 
-# T-P0-67 — Partial class-method refusal
+# T-P0-70 — Partial class-method refusal
 
 > **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** claude-impl-p256 (noted, T-P2-56 handoff), confirmed by the T-P2-56 reviewer (2026-09-30).
