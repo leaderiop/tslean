@@ -3,9 +3,9 @@ id: T-BUG-01
 title: "`runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze`"
 phase: BUG
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug01
+claimed_at: 2026-10-01T00:00:00Z
 size: S
 priority: critical-path
 depends_on: []
