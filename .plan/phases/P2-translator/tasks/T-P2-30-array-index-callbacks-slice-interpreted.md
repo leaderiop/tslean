@@ -3,9 +3,9 @@ id: T-P2-30
 title: "Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p230
+claimed_at: 2026-09-30T16:00Z
 size: M
 priority: normal
 depends_on: [T-P2-11i, T-P2-22]
@@ -17,16 +17,22 @@ touches:
   - "scripts/grids/array.mjs"
   - "packages/front/src/registry/es.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/origin.test.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/array-index-callbacks.test.ts"
+  - "packages/translate/test/fixtures/array-index-callbacks/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "proof/TsLeanProofs/FieldPathShape.lean"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/README.md"
   - ".plan/reports/P2-proof-port/T-P2-30.md"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]
 evidence: []
-ccr: null
+ccr: CCR-EL-175
 ---
 
 # T-P2-30 — index-callback `every`/`some` and `slice` are facade calls, not externals
