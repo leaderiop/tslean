@@ -3,9 +3,9 @@ id: T-P4-05
 title: "Comparator, classification, shrinking and the `ts-lean drt` gate"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p405
+claimed_at: 2026-09-30T13:11:12Z
 size: L
 priority: critical-path
 depends_on: [T-P4-02, T-P4-03, T-P4-04, T-P4-10]
@@ -20,6 +20,7 @@ touches:
 kpis: [TSL-S3, TSL-P4]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-174
 ---
 
 # T-P4-05 — Comparator, classification, shrinking and the `ts-lean drt` gate
