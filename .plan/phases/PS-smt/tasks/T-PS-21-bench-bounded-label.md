@@ -3,9 +3,9 @@ id: T-PS-21
 title: "`analyze --bench` labels an entry BOUNDED only when every query of it is bounded"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps21
+claimed_at: 2026-09-30T10:59:46Z
 size: S
 priority: normal
 depends_on: []
