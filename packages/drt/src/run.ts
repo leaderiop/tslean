@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
 import { decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirModule, TsirType, ValueTypeContext } from "@ts-lean/tsir"
-import { arbitraryFor, encodingInhabits, inhabits } from "./arbitrary.ts"
-import type { LiteralPools } from "./arbitrary.ts"
+import { argumentsArbitrary, encodingInhabits, inhabits } from "./arbitrary.ts"
+import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { classify, parseLeanLine, retype, undeclaredFields, verdictLabel } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 
@@ -93,13 +93,92 @@ export interface DrtOptions {
   readonly log?: (line: string) => void
 }
 
+const numberKey = (x: number): string => (Object.is(x, -0) ? "-0" : String(x))
+const sortNumbers = (xs: Iterable<number>): number[] => [...xs].sort((a, b) => (numberKey(a) < numberKey(b) ? -1 : numberKey(a) > numberKey(b) ? 1 : 0))
+
+interface PoolSets {
+  readonly strings: Set<string>
+  readonly numbers: Set<number>
+}
+
+const newPool = (): PoolSets => ({ strings: new Set(), numbers: new Set() })
+/** A string that equals none of `pool`'s: the directed pool's "no literal
+ * matched" entry, so the fall-through branch after a chain of literal tests
+ * (`op` not "Eq", "Neq" or "Gte") is drawn as often as each literal. */
+const missing = (pool: ReadonlySet<string>): string => {
+  let miss = ""
+  while (pool.has(miss)) miss += "_"
+  return miss
+}
+
+const freeze = (p: PoolSets): LeafPool => ({
+  ...(p.strings.size > 0 ? { strings: [...p.strings, missing(p.strings)].sort() } : {}),
+  ...(p.numbers.size > 0 ? { numbers: sortNumbers(p.numbers) } : {}),
+})
+
+/** The literal a comparison holds on one side, and the other side. */
+const COMPARISONS: ReadonlySet<string> = new Set(["lt", "le", "gt", "ge", "eq", "ne", "neq"])
+
+/** The directed pools of a module (T-P4-07): for every comparison of a
+ * record field or a parameter with a literal (`self.tag === "compare"`,
+ * `op === "Eq"`, `t.level >= 3`), the literal is added to that field's
+ * (by field name) or that parameter's pool, a number with its neighbours
+ * ±1 (the boundary of `<`/`<=`). */
+function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params: Map<string, Map<number, PoolSets>> } {
+  const fields = new Map<string, PoolSets>()
+  const params = new Map<string, Map<number, PoolSets>>()
+  const addTo = (pool: PoolSets, lit: unknown): void => {
+    if (typeof lit === "string") pool.strings.add(lit)
+    else if (typeof lit === "number") {
+      pool.numbers.add(lit)
+      pool.numbers.add(lit + 1)
+      pool.numbers.add(lit - 1)
+    }
+  }
+  for (const fn of mod.functions) {
+    const index = new Map<string, number>(fn.params.map((p, i) => [p.id as string, i] as const))
+    const pair = (a: unknown, b: unknown): void => {
+      for (const [lit, other] of [[a, b], [b, a]] as const) {
+        const l = lit as { k?: unknown; value?: unknown }
+        const o = other as { k?: unknown; name?: unknown; ref?: unknown }
+        if (l?.k !== "lit" || o === null || typeof o !== "object") continue
+        if (o.k === "field" && typeof o.name === "string") {
+          if (!fields.has(o.name)) fields.set(o.name, newPool())
+          addTo(fields.get(o.name)!, l.value)
+        } else if (o.k === "var" && typeof o.ref === "string" && index.has(o.ref)) {
+          const byIndex = params.get(fn.id) ?? new Map<number, PoolSets>()
+          params.set(fn.id, byIndex)
+          const i = index.get(o.ref)!
+          if (!byIndex.has(i)) byIndex.set(i, newPool())
+          addTo(byIndex.get(i)!, l.value)
+        }
+      }
+    }
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) {
+        v.forEach(walk)
+        return
+      }
+      if (v === null || typeof v !== "object") return
+      const o = v as { k?: unknown; op?: unknown; l?: unknown; r?: unknown; args?: unknown }
+      if (o.k === "eq") pair(o.l, o.r)
+      if (o.k === "num" && typeof o.op === "string" && COMPARISONS.has(o.op) && Array.isArray(o.args) && o.args.length === 2) pair(o.args[0], o.args[1])
+      for (const x of Object.values(v)) walk(x)
+    }
+    walk(fn.body)
+  }
+  return { fields, params }
+}
+
 /** The string and number literals of a module's code and types, plus
  * boundary values: mixed into `str`/`num` leaves so literal-guarded branches
- * (`tag === "compare"`) are reached. Sorted, so pools are deterministic. */
+ * (`tag === "compare"`) are reached; and the directed pools of its fields
+ * and parameters (`directedPools`). Sorted, so pools are deterministic. */
 export function literalPools(mod: TsirModule): LiteralPools {
   // "NaN", "+Inf", "-Inf" and "Infinity": strings spelled like the number
-  // sentinels of tsl-value/0 (T-P4-12) are exercised in every run.
-  const strings = new Set<string>(["", "a", "b", "x.y", "a.b.c", "é", "😀", "\uD800", "NaN", "+Inf", "-Inf", "Infinity"])
+  // sentinels of tsl-value/0 (T-P4-12) are exercised in every run; "～"
+  // against "😀" orders differently by code unit and by code point (EV-11).
+  const strings = new Set<string>(["", "a", "b", "x.y", "a.b.c", "é", "😀", "～", "\uD800", "NaN", "+Inf", "-Inf", "Infinity"])
   const numbers = new Set<number>([0, -0, 1, -1, 2, 3, 5, 7, 42, -5, 9007199254740991, 9007199254740992, 0.5, -2.5, NaN, Infinity, -Infinity])
   JSON.stringify([mod.functions, mod.constants, mod.types], (_k, v: unknown) => {
     if (v !== null && typeof v === "object") {
@@ -114,10 +193,16 @@ export function literalPools(mod: TsirModule): LiteralPools {
     }
     return v
   })
-  const numberKey = (x: number): string => (Object.is(x, -0) ? "-0" : String(x))
+  const directed = directedPools(mod)
+  const byName = <T>(m: ReadonlyMap<string, T>): [string, T][] => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return {
     strings: [...strings].sort(),
-    numbers: [...numbers].sort((a, b) => (numberKey(a) < numberKey(b) ? -1 : numberKey(a) > numberKey(b) ? 1 : 0)),
+    numbers: sortNumbers(numbers),
+    fields: Object.fromEntries(byName(directed.fields).map(([name, pool]) => [name, freeze(pool)] as const)),
+    params: Object.fromEntries(byName(directed.params).map(([fn, byIndex]) => {
+      const n = Math.max(...byIndex.keys()) + 1
+      return [fn, Array.from({ length: n }, (_, i) => (byIndex.has(i) ? freeze(byIndex.get(i)!) : null))] as const
+    })),
   }
 }
 
@@ -135,10 +220,14 @@ export function functionSeed(seed: number, key: string): number {
   return h & 0x7fffffff
 }
 
-/** The generator of one function's inputs (the argument tuple). */
+/** The generator of one function's inputs (the argument tuple): the
+ * T-P4-03 deriver with the module's literal pools, the function's
+ * parameter-directed pools and correlated values (`argumentsArbitrary`,
+ * T-P4-07). */
 export function caseArbitrary(fn: DrtFunction, ctx: ValueTypeContext, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
-  const options = literals === undefined ? {} : { literals }
-  return fc.tuple(...fn.params.map((p) => arbitraryFor(p, ctx, options))) as unknown as fc.Arbitrary<unknown[]>
+  if (literals === undefined) return argumentsArbitrary(fn.params, ctx)
+  const paramPools = literals.params?.[fn.key]
+  return argumentsArbitrary(fn.params, ctx, paramPools === undefined ? { literals } : { literals, paramPools })
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -886,7 +975,19 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
   const confirmer = fresh()
   try {
-    const again = await runSingle(fn, first, opts, confirmer)
+    let again = await runSingle(fn, first, opts, confirmer)
+    if (!sameKind(again.verdict) && timeSensitive(again.verdict)) {
+      // A confirmation that timed out or crashed may be the machine, not the
+      // program: re-run once with the RETRY_FACTOR× budget, as a case is
+      // (§8.5), so load never turns a real divergence into `flaky`.
+      const slow = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs * RETRY_FACTOR, true) }
+      try {
+        again = await runSingle(fn, first, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, slow)
+      } finally {
+        slow.oracle.close()
+        slow.worker.close()
+      }
+    }
     if (!sameKind(again.verdict)) return { ...base, status: "flaky", minimal: null }
   } finally {
     confirmer.oracle.close()
