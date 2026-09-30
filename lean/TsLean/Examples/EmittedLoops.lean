@@ -543,10 +543,10 @@ def shadow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         let lt_111 ← TsLean.JsNum.lt i n
         if !lt_111 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let mut t := i
-        let add_112 ← TsLean.JsNum.add t (TsLean.JsNum.int 1)
-        t := add_112
-        let add_113 ← TsLean.JsNum.add s t
+        let mut «t#2» := i
+        let add_112 ← TsLean.JsNum.add («t#2») (TsLean.JsNum.int 1)
+        «t#2» := add_112
+        let add_113 ← TsLean.JsNum.add s («t#2»)
         s := add_113
         let add_114 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
         i := add_114
