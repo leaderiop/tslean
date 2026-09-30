@@ -26,14 +26,17 @@
  *   `.olean` although the environment attributes the name to another module
  *   (a re-declaration `importModules` accepted; see `Outside`). The
  *   constants audited and replayed are read from each module's own data;
+ * - `reserved`: a constant outside the toolchain whose name lies under
+ *   `_tslAuditCopy`, the prefix the replay reserves for the fresh names of
+ *   theorem copies (it could collide with one and replace it);
  * - `replay`: the declaration the kernel rejected on replay, with its module;
  * - `axiom`: an axiom declared outside the toolchain (any name);
  * - `uses-axiom`: a declaration outside the toolchain that depends,
  *   transitively and through the toolchain, on an axiom other than `propext`,
  *   `Classical.choice`, `Quot.sound` (`sorryAx`, `Lean.ofReduceBool` from
  *   `native_decide` / `decide +native`, `Lean.trustCompiler`, …);
- * - `unsafe`: an `unsafe` constant outside the toolchain other than the
- *   `_unsafe_rec` auxiliary Lean itself generates for a `partial def`;
+ * - `unsafe`: an `unsafe` constant outside the toolchain (none is exempt: a
+ *   `partial def`'s `_unsafe_rec` auxiliary is `partial`, not `unsafe`);
  * - `extension`: a module outside the toolchain that populates an environment
  *   extension on the denylist below (code the compiler runs instead of the
  *   kernel definition, or user code the elaborator runs);
@@ -100,8 +103,14 @@ def shadowedModules (env : Environment) (trusted : NameSet) : IO (Array Name) :=
     if !trusted.contains m && (← (modToFilePath dir m "olean").pathExists) then out := out.push m
   return out
 
+/-- The prefix of the fresh names the replay gives theorem copies. It is
+reserved: a constant outside the toolchain under it could collide with a
+copy and replace it in the replay set, so such a constant is refused
+(\`Outside.reserved\`). -/
+def auditCopyPrefix : Name := \`_tslAuditCopy
+
 /-- The fresh name under which a copy of theorem \`n\` is replayed. -/
-def auditCopyName (n : Name) : Name := \`_tslAuditCopy ++ n
+def auditCopyName (n : Name) : Name := auditCopyPrefix ++ n
 
 /-- A theorem renamed for the replay (its proof checked against its type). -/
 def renamedTheorem (fresh : Name) : ConstantInfo → Option ConstantInfo
@@ -124,7 +133,9 @@ never replayed.
   \`f.eq_1\` in every module that needs it) is accepted: every such copy is
   in \`copies\` and is replayed under a fresh name, so its proof is checked
   whichever copy the environment kept.
-- Every other re-declaration is in \`redeclared\`, and refused. -/
+- Every other re-declaration is in \`redeclared\`, and refused.
+- A constant under the reserved \`auditCopyPrefix\` is in \`reserved\`, and
+  refused: its name could equal a copy's fresh name. -/
 structure Outside where
   consts : Std.HashMap Name ConstantInfo := {}
   /-- The module whose \`.olean\` declares the constant (the first one). -/
@@ -133,6 +144,8 @@ structure Outside where
   copies : Std.HashMap Name (Array ConstantInfo) := {}
   /-- (constant, re-declaring module, module the environment attributes it to) -/
   redeclared : Array (Name × Name × Name) := #[]
+  /-- (constant, declaring module) for each constant under \`auditCopyPrefix\` -/
+  reserved : Array (Name × Name) := #[]
 
 def Outside.contains (o : Outside) (n : Name) : Bool := o.consts.contains n
 
@@ -162,6 +175,8 @@ def outsideDecls (env : Environment) (trusted : NameSet) : Outside := Id.run do
     let some i := env.getModuleIdx? m | continue
     let some md := env.header.moduleData[i.toNat]? | continue
     for n in md.constNames, ci in md.constants do
+      if auditCopyPrefix.isPrefixOf n then
+        out := { out with reserved := out.reserved.push (n, m) }
       let some j := env.getModuleIdxFor? n
         | out := { out with redeclared := out.redeclared.push (n, m, \`«<none>») }
       if j.toNat == i.toNat then
@@ -183,6 +198,12 @@ def outsideDecls (env : Environment) (trusted : NameSet) : Outside := Id.run do
 
 def redeclaredMessage (r : Name × Name × Name) : String :=
   s!"{r.1} (module {r.2.1}) redeclares a constant of module {r.2.2}"
+
+def reservedDetail : String :=
+  s!"a constant under the prefix {auditCopyPrefix}, which the kernel replay reserves for the fresh names of theorem copies"
+
+def reservedMessage (r : Name × Name) : String :=
+  s!"{r.1} (module {r.2}): {reservedDetail}"
 
 /-- Every constant outside the toolchain reached from \`roots\` (roots
 included), following used constants, mutual blocks, constructors and
@@ -279,6 +300,8 @@ def audit (lib : Name) : IO Unit := do
   let out := outsideDecls env trusted
   for r in out.redeclared do
     finding "redeclare" r.1 r.2.1 s!"redeclares a constant of module {r.2.2} (the environment attributes it to that module, so it would be neither audited nor replayed as this module's)"
+  for r in out.reserved do
+    finding "reserved" r.1 r.2 reservedDetail
   let consts := out.copies.fold (init := out.consts) fun acc _ cs => cs.foldl (fun acc c => acc.insert c.name c) acc
   let declModule (n : Name) : Option Name := out.declModule[n]?
   let untrusted (n : Name) : Bool := consts.contains n
@@ -363,7 +386,7 @@ end TslKernelAudit
 }
 
 export interface AuditFinding {
-  readonly kind: "shadow" | "redeclare" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
+  readonly kind: "shadow" | "redeclare" | "reserved" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
   readonly decl: string | null
   readonly module: string | null
   readonly detail: string

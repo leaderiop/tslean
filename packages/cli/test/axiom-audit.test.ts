@@ -159,6 +159,9 @@ const LIBS: Readonly<Record<string, string>> = {
     "  addDecl (.thmDecl { name := `Dup.t, levelParams := [], type := mkConst ``True, value := mkConst ``Nat.zero, all := [`Dup.t] })",
   ].join("\n"),
   DupUser: ["import DupC", "import DupB", "theorem DupUser.u : True := Dup.t"].join("\n"),
+  // A constant under the prefix the replay reserves for renamed theorem
+  // copies: it could collide with a copy and replace it in the replay set.
+  Reserved: "def _tslAuditCopy.x : Nat := 0",
 }
 
 /** Libraries built only as dependencies of an audited one. */
@@ -295,6 +298,10 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
 
   it("every copy of a theorem two modules declare is replayed, not only the one the environment kept", () => {
     red("DupUser", /kernel replay rejected Dup\.t \(module DupC\): .*declaration type mismatch/)
+  })
+
+  it("a constant under the replay's reserved copy prefix _tslAuditCopy is refused", () => {
+    red("Reserved", /_tslAuditCopy\.x \(module Reserved\): a constant under the prefix _tslAuditCopy, which the kernel replay reserves/)
   })
 })
 

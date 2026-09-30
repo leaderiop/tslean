@@ -122,7 +122,8 @@ def run : CommandElabM Unit := do
   let env ← getEnv
   let trusted ← TslKernelAudit.toolchainModules env
   -- Constants outside the toolchain as their own modules declare them (a
-  -- re-declaration of a toolchain constant is refused below: kernel-audit.ts).
+  -- re-declaration of a toolchain constant, and a constant under the replay's
+  -- reserved copy prefix, are refused below: kernel-audit.ts).
   let out := TslKernelAudit.outsideDecls env trusted
   let untrusted (n : Name) : Bool := out.contains n
   let mut names : Array Name := #[]
@@ -138,8 +139,9 @@ def run : CommandElabM Unit := do
   let shadowed ← TslKernelAudit.shadowedModules env trusted
   let err? ← if !shadowed.isEmpty then
       pure (some s!"modules outside the toolchain carry toolchain module names: {shadowed}")
-    else if !out.redeclared.isEmpty then
-      pure (some (String.intercalate "; " (out.redeclared.toList.map TslKernelAudit.redeclaredMessage)))
+    else if !out.redeclared.isEmpty || !out.reserved.isEmpty then
+      pure (some (String.intercalate "; " (out.redeclared.toList.map TslKernelAudit.redeclaredMessage ++
+        out.reserved.toList.map TslKernelAudit.reservedMessage)))
     else TslKernelAudit.replay trusted consts
   let kernel := match err? with
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]

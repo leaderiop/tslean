@@ -629,6 +629,7 @@ function kernelAudit(library, tempDir) {
       case "axiom":
       case "unsafe":
       case "redeclare":
+      case "reserved":
         fail(`${named(finding)}: ${finding.detail}`)
         break
       default:
@@ -640,7 +641,7 @@ function kernelAudit(library, tempDir) {
 
 /** The source file of each module outside the toolchain the library imports:
  * `<package>/<srcDir>/<A/B>.lean` for a source directory of an audited
- * package (see \`checkPackages\`). A module whose source cannot be found fails
+ * package (see `checkPackages`). A module whose source cannot be found fails
  * the audit (the scan must read every module whose declarations it vouches
  * for); a module found under two source directories has both scanned. */
 function moduleSources(moduleNames, packages) {
