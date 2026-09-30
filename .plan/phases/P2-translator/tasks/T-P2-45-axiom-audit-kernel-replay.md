@@ -3,9 +3,9 @@ id: T-P2-45
 title: "`check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today"
 phase: P2
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-245
+claimed_at: 2026-09-30T00:00Z
 size: S
 priority: normal
 depends_on: [T-P2-10]
