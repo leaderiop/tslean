@@ -3,7 +3,7 @@ id: T-P2-29
 title: "`Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-p229
 claimed_at: 2026-09-30T10:08Z
 size: M
