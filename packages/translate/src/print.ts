@@ -133,7 +133,9 @@ export function isWellFormedUtf16(s: string): boolean {
  * split keeps every ordinary literal's emitted text unchanged. */
 export function jsStringTerm(s: string): string {
   if (isWellFormedUtf16(s)) return `(TsLean.JsString.ofUtf16 ${escapeString(s)})`
-  const units = Array.from({ length: s.length }, (_, i) => `0x${s.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")}`)
+  // Decimal units: a numeral is one token for every reader of the text (the
+  // name-capture validator reads `0xD800` as `0` and a name `xD800`).
+  const units = Array.from({ length: s.length }, (_, i) => String(s.charCodeAt(i)))
   return `(TsLean.JsString.ofUnits #[${units.join(", ")}])`
 }
 

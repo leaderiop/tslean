@@ -1,18 +1,17 @@
 ---
 id: T-P2-48
-title: "Strings the TS 7 checker API returns (literal type values, property names) drop a leading U+FEFF and turn lone surrogates into U+FFFD: recover them from source or refuse"
+title: "Literal-union members, tags and property names the checker reports with U+FFFD are refused (T-P2-47): recover their exact units from the declaring nodes"
 phase: P2
 lane: front
 status: todo
 owner: null
 claimed_at: null
 size: M
-priority: critical-path
+priority: normal
 depends_on: [T-P2-47]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/src/tsapi.ts"
   - "packages/front/src/lower/literal-text.ts"
   - "packages/front/test/checker-string-fidelity.test.ts"
   - "packages/front/test/fixtures/checker-string-fidelity/**"
@@ -24,7 +23,7 @@ ccr: null
 
 # T-P2-48 — Checker string fidelity
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Found by:** T-P2-47 (omp-translate-47, 2026-09-30), lone-surrogate and BOM probes.
 
 ## Goal
@@ -33,17 +32,14 @@ Every string the front-end takes from the checker API (a string literal type's `
 
 ## Why (measured, typescript@7.0.2, real pipeline)
 
-The API decodes every string with `Wtf8Decoder` (`dist/api/node/wtf8.js`), a `TextDecoder` built without `ignoreBOM`: a U+FEFF at the start of each decoded segment is **dropped** (`dist/api/node/msgpack.js:40`, `node.js:285`). Checker strings also arrive with a lone surrogate replaced by U+FFFD (`"\uD801"` as three U+FFFD).
+Checker strings (a literal type's `value`, a property name) arrive with a lone surrogate replaced by U+FFFD (`"\uD801"` as three U+FFFD); a leading U+FEFF survives there (probed: a `{ kind: "\uFEFFa" }` tag keeps it). The AST side is different: node `text` is decoded per segment by `Wtf8Decoder` (`dist/api/node/wtf8.js`, a `TextDecoder` without `ignoreBOM`, `node.js:285`), which drops a leading U+FEFF — T-P2-47 fixed that by cooking literal text from the source (`lower/literal-text.ts`).
 
-T-P2-47 fixed the AST side (literal text is cooked from the source, `lower/literal-text.ts`) and the literal type typed at its own node, and refuses a checker string holding U+FFFD (`checkerTextIsExact`: TSL-E100 / TSL-E103). Still open:
-
-1. **SILENT:** a literal-union member or a discriminant tag whose value starts with U+FEFF (`{ kind: "﻿a" } | { kind: "b" }`) reaches TSIR as `"a"`: `tsTag` returns `"a"` while `x.kind === "﻿a"` compares against the exact expression literal — false in Lean, true in Node. Same for a property name starting with U+FEFF.
-2. **LOUD but over-broad:** a literal-union member or tag holding a genuine U+FFFD is refused (the checker's image of it is indistinguishable from a lone surrogate's).
+T-P2-47 refuses (LOUD) every checker string holding U+FFFD that is not typed at its own literal node (`checkerTextIsExact`: TSL-E100 / TSL-E103). That refusal is over-broad: a literal union `"\uD800" | "ok"`, a tag `kind: "\uD801"`, a property named `"\uD800"`, and any of these holding a genuine U+FFFD, are refused where the source determines them exactly.
 
 ## Instructions
 
-1. Recover the exact value from the declaring node: a union member's `LiteralType` node (`memberNodes` of `mapDiscriminatedUnion`/the literal-union path), a tag property's declaration type node, a property's name node (`exactLiteralText` for a quoted name). Where no node exists (a type computed across modules), refuse when the value could be inexact (empty-after-BOM cannot be detected, so refuse every checker-only string literal type unless a node confirms it), or make the adapter decode BOM-preserving (`tsapi.ts` is the only place allowed to touch `typescript/unstable/*`).
-2. Tests: `"﻿a"` / `"\uD800"` / `"�"` as literal-union members, tags and property names, each through extract→emit→`lake env lean` against Node; the corpus byte-identical.
+1. Recover the exact value from the declaring node: a union member's `LiteralType` node (`memberNodes` of the literal-union / `mapDiscriminatedUnion` paths; members are a set, so an order-free match of the inexact checker values against the cooked node texts suffices), a tag property's declaration type node, a quoted property name node (`exactLiteralText`). Refuse only where no node determines the value.
+2. Tests: `"\uD800"`, `"\uFFFD"`, `"\uFEFFa"` as literal-union members, tags and property names, each through extract→emit→`lake env lean` against Node; the corpus byte-identical.
 
 ## Acceptance criteria
 
