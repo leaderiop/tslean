@@ -3,7 +3,7 @@ id: T-P2-47
 title: "A string literal holding a lone surrogate is emitted as a Lean string literal, where the surrogate becomes U+FFFD: a silent miscompilation"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: omp-translate-47
 claimed_at: "2026-09-30T12:00:00Z"
 size: S
@@ -14,7 +14,12 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/print.ts"
   - "packages/translate/src/emit.ts"
-  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/unions.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/literal-text.ts"
+  - "packages/tsir/src/value.ts"
+  - ".plan/phases/P2-translator/tasks/T-P2-48-checker-string-fidelity.md"
   - "packages/translate/test/lone-surrogate-literals.test.ts"
   - "packages/translate/test/fixtures/lone-surrogate-literals/**"
 kpis: [TSL-S1]
