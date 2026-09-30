@@ -3,8 +3,8 @@ id: T-P2-45
 title: "`check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today"
 phase: P2
 lane: lean
-status: review
-owner: omp-lean-245
+status: in-progress
+owner: omp-lean-245b
 claimed_at: 2026-09-30T00:00Z
 size: S
 priority: normal
@@ -62,3 +62,7 @@ The audit (DoD row "no `axiom`, `sorry`, `admit`, `native_decide`") scans tokens
 - Timings (load avg 50–90): per library old gate 3.5–4.8 s, new gate 6.8–9.0 s (import + toolchain base import ≈ 3 s, replay 0.4–3.7 s); `pnpm check` adds ≈ 4×3.5 s + ≈ 9 s for the new TsLeanProofs audit; axiom-audit.test.ts ≈ 80–110 s wall (runs in parallel with other vitest files).
 - Deviations: touches extended (CCR reserved on main in 9b9a21e): `packages/cli/src/kernel-audit.ts` (the shared implementation), `packages/cli/test/verify.test.ts` (its skipKernelTC case asserted `audit: pass`, the hole this task closes), `scripts/check-steps/76-lake-proofs.mjs`, four spec docs; plus `packages/cli/src/node-cli.d.ts` (declares `execFile` for the parallel test runner; added here, not reserved on main). The replay skips `partial`/`unsafe` constants (Lean's `replay` does); sound because the kernel forbids a safe constant to reference either — shown by the UnsafeProof case.
 - Open: none filed. Residual: the trusted base is the running toolchain binary and its `lib/lean` oleans (by design).
+
+### 2026-09-30T10:00Z · omp-lean-245b · review → in-progress
+- Owner decision (human owner, 2026-09-30): T-P2-45 goes back to implementation to fix the static review findings of the stopped review (unverified, read from the code): (1) a module re-declaring a toolchain constant is trusted and never replayed; (2) the source scan hides code inside interpolated strings, treats `!`/`?` as identifier characters before a character literal, and misses `set_option«…»`; (3) the lakefile check misses sub-tables, quoted/escaped keys, `precompileModules`, `extraDepTargets`, and `[[require]]` is undecided; (4) the scan's coverage, the trusted base and the LEAN_PATH/elan override are undocumented; (5) a theorem mentioning a `partial def` may fail replay. Each is to be confirmed against Lean v4.34.0's sources before the code changes.
+- Rebased onto main 180f4fb1; spec/README collision with CCR-EL-168 (1.170): this task's entry renumbered 1.171 (Revision 1.171), CCR-EL-169 kept.
