@@ -191,5 +191,12 @@ describe("Array#sort through the facade (T-P2-29)", () => {
     const inPlace = outcomes.find((o) => o.decl === `v:${SHAPES}#sortInPlace`)!
     expect(inPlace.status).toBe("refused")
     expect(JSON.stringify(inPlace)).toContain("TSL-E313")
+    // Reviewer: a side-effecting comparator is refused, never lowered (the
+    // model's n² calls would not match the engine's call sequence).
+    for (const [name, code] of [["sortCountingCalls", "TSL-E302"], ["sortRecordingCmp", "TSL-E313"]] as const) {
+      const outcome = outcomes.find((o) => o.decl === `v:${SHAPES}#${name}`)!
+      expect(outcome.status, name).toBe("refused")
+      expect(JSON.stringify(outcome), name).toContain(code)
+    }
   })
 })

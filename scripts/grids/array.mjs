@@ -361,6 +361,20 @@ const CMP = {
     lean: `(fun a b => do let d ← JsNum.sub b a; let m ← JsNum.mod (← JsNum.add d (.int 3)) (.int 3); if m == .int 0 then pure (.int 0) else if m == .int 1 then pure (.int (-1)) else pure (.int 1))`,
     js: (a, b) => { const m = ((b - a) + 3) % 3; return m === 0 ? 0 : m === 1 ? -1 : 1 },
   },
+  // Reviewer (T-P2-29): "equal within 1". Antisymmetric, reflexive and `<`
+  // transitive, but "equal" is not transitive (1 = 2 = 3, 1 < 3): consistent
+  // only on rows without such a chain ([1, 5, 9] answers, [1, 2, 3] fails).
+  near: {
+    lean: `(fun a b => do let d ← JsNum.sub a b; if (← JsNum.lt d (.int 2)) && (← JsNum.lt (.int (-2)) d) then pure (.int 0) else pure d)`,
+    js: (a, b) => { const d = a - b; return d < 2 && -2 < d ? 0 : d },
+  },
+  // Reviewer (T-P2-29): the common `a < b ? -1 : 1` idiom never answers
+  // "equal", so `cmp(a, a) = 1` breaks reflexivity: never consistent on two
+  // or more elements (Node happens to sort distinct keys; the model fails).
+  neverZero: {
+    lean: `(fun a b => do if (← JsNum.lt a b) then pure (.int (-1)) else pure (.int 1))`,
+    js: (a, b) => (a < b ? -1 : 1),
+  },
 }
 
 // What the model computes for a comparator sort (EL-COMP-014 §7), simulated
@@ -719,6 +733,10 @@ function generate() {
   }
   for (const xs of [[0, 1, 2], [2, 1, 0], [1, 2, 0, 1]]) {
     guards.push(encToSorted(xs, "cyclic"))
+    cmpRows += 1
+  }
+  for (const xs of [[1, 5, 9], [9, 5, 1], [2, 3, 1], [3, 2, 1], [1, 2, 4, 5], [7, 1, 4]]) {
+    guards.push(encToSorted(xs, "near"))
     cmpRows += 1
   }
   for (const xs of [[10, 9, 1], [4, 1, 1, 7, 4], [3, NaN, 1]]) {

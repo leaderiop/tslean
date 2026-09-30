@@ -155,7 +155,7 @@ checker's signature and the operand types, never guessed:
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
-| `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, aliases); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
+| `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, literal unions, aliases the IR does not resolve to `string` or `number`); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
 The `ReadonlyArray` forms of the callback rows (`map`, `filter`, `find`,
@@ -226,6 +226,11 @@ answer is then exact or a failure, never a guess:
   broken transitivity, an element unequal to itself — is an inconsistent
   comparator whose order the specification leaves implementation-defined, and
   the model fails `unsupported`.
+
+The comparator is pure by construction: a comparator that writes a captured
+binding (TSL-E302) or mutates a captured collection (TSL-E313) is refused by
+the front-end, so calling it on more pairs than an engine does changes no
+observable state.
 
 The cost is `n²` comparator calls; the combinators `cmpSignM`, `signMatrix`,
 `toSorted` and `sort` carry `@[partial_fixpoint_monotone]` lemmas (§6.1), so a
