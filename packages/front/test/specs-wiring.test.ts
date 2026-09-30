@@ -2,13 +2,17 @@
 // extractProgram, every annotation that cannot be attached is a located
 // diagnostic, and the pass leaves nothing behind.
 
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import * as fs from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import * as childProcess from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { sweepStaleSpecDirs } from "../src/specs.ts"
 
 const FIXTURE_DIR = decodeURIComponent(new URL("./fixtures/specs", import.meta.url).pathname)
 
@@ -173,5 +177,107 @@ describe("extractProgram attaches //@ specs (T-PS-12)", () => {
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(fn(program, "f").specs).toBeNull()
     expect(specDiagnostics(program)).toEqual([])
+  }, 60_000)
+})
+
+// --- T-PS-13: an interrupted pass leaves no spec directory ------------------
+
+// The workspace typechecks against tiny Node stubs; the child-process and fs
+// members these tests use are typed here.
+interface Child {
+  readonly pid: number
+  kill(signal: string): boolean
+  on(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown
+}
+const spawn = (childProcess as unknown as { spawn(cmd: string, args: readonly string[], options: { readonly stdio: "ignore" }): Child }).spawn
+const nodeFs = fs as unknown as { utimesSync(path: string, atime: number, mtime: number): void; symlinkSync(target: string, path: string): void }
+const nodeProcess = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly pid: number; readonly ppid: number } }).process
+
+const EXTRACT_URL = pathToFileURL(decodeURIComponent(new URL("../src/extract.ts", import.meta.url).pathname)).href
+
+/** A project whose spec pass lasts long enough to be interrupted: many
+ * annotated functions (the pass opens a second TypeScript project). */
+function bigAnnotatedProject(): string {
+  const parts: string[] = []
+  for (let i = 0; i < 300; i += 1) parts.push(`//@ requires n > ${i}\n//@ ensures __result > ${i}\nexport function f${i}(n: number): number {\n  return n + 1\n}\n`)
+  return project(parts.join(""))
+}
+
+const specDirs = (dir: string): readonly string[] => readdirSync(dir).filter((name) => name.startsWith(".ts-lean-specs-"))
+
+/** Spawn an extraction of `dir` in a child process, signal it as soon as its
+ * spec directory exists, and return how it ended. No fixed delay: the
+ * directory's appearance is the trigger, and a pass that ended before the
+ * signal fails the test (exit code 0 instead of the signal). */
+async function interruptedExtraction(dir: string, signal: string): Promise<{ readonly code: number | null; readonly signal: string | null }> {
+  const script = join(dir, "..", `${dir.split("/").pop()!}-child.mjs`)
+  writeFileSync(script, `const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nawait extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\n`)
+  tempDirs.push(script)
+  const child = spawn(nodeProcess.execPath, ["--experimental-strip-types", "--no-warnings", script], { stdio: "ignore" })
+  const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("exit", (code, sig) => resolve({ code, signal: sig })))
+  let done = false
+  void exited.then(() => { done = true })
+  // Wait (bounded by the test timeout) for the spec directory to appear.
+  while (!done && specDirs(dir).length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
+  expect(done, "the extraction ended before its spec directory was observed").toBe(false)
+  child.kill(signal)
+  return exited
+}
+
+describe("the spec directory never outlives the pass (T-PS-13)", () => {
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    it(`${signal} mid-pass: the process ends by ${signal} and no .ts-lean-specs-* directory remains`, async () => {
+      const dir = bigAnnotatedProject()
+      const ended = await interruptedExtraction(dir, signal)
+      expect(ended.signal).toBe(signal)
+      expect(specDirs(dir)).toEqual([])
+      expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
+    }, 300_000)
+  }
+
+  it("SIGKILL cannot be caught: the next extraction of the root sweeps the dead owner's directory", async () => {
+    const dir = bigAnnotatedProject()
+    const ended = await interruptedExtraction(dir, "SIGKILL")
+    expect(ended.signal).toBe("SIGKILL")
+    const left = specDirs(dir)
+    expect(left).toHaveLength(1)
+    expect(JSON.parse(readFileSync(join(dir, left[0]!, "owner.json"), "utf8"))).toMatchObject({ pid: expect.any(Number) })
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
+    expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
+  }, 300_000)
+
+  it("the sweep removes only spec directories whose owner is gone, never anything else", () => {
+    const dir = project("export const x = 1\n")
+    const make = (name: string, files: Readonly<Record<string, string>>): void => {
+      mkdirSync(join(dir, name))
+      for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, name, file), text)
+    }
+    make(".ts-lean-specs-dead01", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }), "specs.ts": "" })
+    make(".ts-lean-specs-alive1", { "owner.json": JSON.stringify({ pid: nodeProcess.ppid }), "specs.ts": "" })
+    make(".ts-lean-specs-extra1", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }), "notes.txt": "user file" })
+    make(".ts-lean-specs-fresh1", { "specs.ts": "" })
+    make(".ts-lean-specs-stale1", { "tsconfig.json": "{}" })
+    make(".ts-lean-specs-badpid", { "owner.json": "{\"pid\":\"x\"}" })
+    make(".ts-lean-specs-toolong7", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }) })
+    make("specs-dir", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }) })
+    nodeFs.symlinkSync(join(dir, ".ts-lean-specs-dead01"), join(dir, ".ts-lean-specs-link01"))
+    const old = Date.now() / 1000 - 3600
+    nodeFs.utimesSync(join(dir, ".ts-lean-specs-stale1"), old, old)
+    const removed = sweepStaleSpecDirs(dir)
+    expect([...removed].sort()).toEqual([".ts-lean-specs-dead01", ".ts-lean-specs-stale1"])
+    expect(readdirSync(dir).sort()).toEqual([".ts-lean-specs-alive1", ".ts-lean-specs-badpid", ".ts-lean-specs-extra1", ".ts-lean-specs-fresh1", ".ts-lean-specs-link01", ".ts-lean-specs-toolong7", "index.ts", "specs-dir", "tsconfig.json"])
+  })
+
+  it("stays under the root: a tsconfig naming `types` resolves them from the root's node_modules (moved to the OS temp dir it fails TS2688)", async () => {
+    // The project fails to load at all when `types` cannot be resolved, so
+    // the function need not use the declaration.
+    const dir = project("//@ ensures __result > 0\nexport function g(n: number): number {\n  return n + 1\n}\n")
+    mkdirSync(join(dir, "node_modules", "@types", "foo"), { recursive: true })
+    writeFileSync(join(dir, "node_modules", "@types", "foo", "index.d.ts"), "declare const FOO: number\n")
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...JSON.parse(TSCONFIG), compilerOptions: { ...JSON.parse(TSCONFIG).compilerOptions, types: ["foo"] } }))
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(specDiagnostics(program)).toEqual([])
+    expect(fn(program, "g").specs?.ensures).toHaveLength(1)
   }, 60_000)
 })

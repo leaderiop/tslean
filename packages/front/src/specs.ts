@@ -1,5 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import * as fs from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import * as workerThreads from "node:worker_threads"
 import { withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "./tsapi.ts"
@@ -552,7 +554,8 @@ export function attachSpecAnnotations(
         wrappers.push({ module: entry.module, fn: entry.fn, annotation, name, start, end: content.length, exprStart })
       }
     }
-    const dir = mkdtempSync(join(root, ".ts-lean-specs-"))
+    sweepStaleSpecDirs(root)
+    const dir = createSpecDir(root)
     const syntheticPath = join(dir, "specs.ts")
     // The directory is created under the root, so the path is root-relative.
     const synthetic = syntheticPath.slice(root.length + 1).replaceAll("\\", "/")
@@ -676,7 +679,7 @@ export function attachSpecAnnotations(
         diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${error instanceof Error ? error.message : String(error)}`, annotationSpan(w), "Report this with the annotated source."))
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      removeSpecDir(dir)
     }
   }
 
@@ -701,6 +704,137 @@ export function attachSpecAnnotations(
     ...result,
     program: withContentHash({ ...rest, modules, diagnostics: [...result.program.diagnostics, ...diagnostics] }),
   }
+}
+
+// --- the synthetic spec directory's lifetime (T-PS-13) ------------------------
+//
+// The directory must live under the user's root: the generated tsconfig
+// `extends` the user's, and TypeScript resolves `compilerOptions.types`
+// (and the automatic `@types` inclusion) from the directory of the project
+// it opens — moved to os.tmpdir(), a user tsconfig with `"types": ["node"]`
+// fails with TS2688 and every spec is refused (measured; pinned by a test).
+// So the directory stays a dot-directory under the root, and its removal
+// does not depend on `finally` alone, which never runs when Node dies of a
+// signal's default action:
+//
+// - while any spec directory exists, one listener per signal (SIGINT,
+//   SIGTERM, SIGHUP) is installed. Installing it makes Node defer the signal
+//   to the event loop, so the synchronous pass finishes (or fails, if the
+//   terminal's signal also stopped the checker process) and its `finally`
+//   removes the directory; the listener then removes any directory still
+//   live and, when it is the process's only listener for that signal,
+//   uninstalls itself and re-raises the signal, so the process ends exactly
+//   as the default action would (killed by that signal). When the host has
+//   its own listener, the host decides and nothing is re-raised. The
+//   listener stays installed after the pass: removing it while a signal is
+//   still undelivered would drop that signal (the pass is synchronous, so a
+//   signal that arrived during it is only delivered afterwards).
+// - SIGKILL and crashes cannot be caught: each directory records its owner
+//   pid (`owner.json`), and every pass first removes the spec directories of
+//   the root whose owner is dead (or, without an owner file, older than a
+//   minute), touching nothing else: only `.ts-lean-specs-XXXXXX` directories
+//   (not symlinks) that hold nothing but the files the pass writes.
+
+const SPEC_DIR_PREFIX = ".ts-lean-specs-"
+const SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
+const OWNER_FILE = "owner.json"
+const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json", OWNER_FILE])
+const OWNERLESS_STALE_MS = 60_000
+const CLEANUP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
+
+// The workspace typechecks against tiny Node stubs (no @types/node); the
+// members this lifetime code needs are typed here, at their only use.
+type CleanupSignal = (typeof CLEANUP_SIGNALS)[number]
+interface NodeProcess {
+  readonly pid: number
+  on(signal: CleanupSignal, listener: (signal: CleanupSignal) => void): unknown
+  removeListener(signal: CleanupSignal, listener: (signal: CleanupSignal) => void): unknown
+  listenerCount(signal: CleanupSignal): number
+  kill(pid: number, signal?: CleanupSignal | 0): boolean
+}
+const nodeProcess = (globalThis as unknown as { readonly process: NodeProcess }).process
+const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number } }
+const isMainThread = (workerThreads as unknown as { readonly isMainThread: boolean }).isMainThread
+
+const liveSpecDirs = new Set<string>()
+let signalCleanupInstalled = false
+
+function onCleanupSignal(signal: CleanupSignal): void {
+  for (const dir of liveSpecDirs) rmSync(dir, { recursive: true, force: true })
+  liveSpecDirs.clear()
+  if (nodeProcess.listenerCount(signal) === 1) {
+    for (const s of CLEANUP_SIGNALS) nodeProcess.removeListener(s, onCleanupSignal)
+    signalCleanupInstalled = false
+    nodeProcess.kill(nodeProcess.pid, signal)
+  }
+}
+
+function installSignalCleanup(): void {
+  // Signals are delivered to the main thread only.
+  if (signalCleanupInstalled || !isMainThread) return
+  signalCleanupInstalled = true
+  for (const signal of CLEANUP_SIGNALS) nodeProcess.on(signal, onCleanupSignal)
+}
+
+function createSpecDir(root: string): string {
+  installSignalCleanup()
+  const dir = mkdtempSync(join(root, SPEC_DIR_PREFIX))
+  liveSpecDirs.add(dir)
+  writeFileSync(join(dir, OWNER_FILE), `${JSON.stringify({ pid: nodeProcess.pid })}\n`)
+  return dir
+}
+
+function removeSpecDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true })
+  liveSpecDirs.delete(dir)
+}
+
+function processAlive(pid: number): boolean {
+  if (pid === nodeProcess.pid) return true
+  try {
+    nodeProcess.kill(pid, 0)
+    return true
+  } catch (error) {
+    // EPERM: the process exists but belongs to someone else.
+    return (error as { readonly code?: string }).code === "EPERM"
+  }
+}
+
+/** Remove the spec directories an interrupted pass left under `root`. */
+export function sweepStaleSpecDirs(root: string, now: number = Date.now()): readonly string[] {
+  const removed: string[] = []
+  let names: readonly string[]
+  try {
+    names = readdirSync(root)
+  } catch {
+    return removed
+  }
+  for (const name of names) {
+    if (!SPEC_DIR_NAME.test(name)) continue
+    const dir = join(root, name)
+    if (liveSpecDirs.has(dir)) continue
+    try {
+      // lstat: a symlink named like a spec directory is never followed.
+      const stat = nodeFs.lstatSync(dir)
+      if (!stat.isDirectory()) continue
+      const files = readdirSync(dir)
+      if (files.some((file) => !SPEC_DIR_FILES.has(file))) continue
+      let stale: boolean
+      if (files.includes(OWNER_FILE)) {
+        const pid = (JSON.parse(readFileSync(join(dir, OWNER_FILE), "utf8")) as { pid?: unknown }).pid
+        if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) continue
+        stale = pid === nodeProcess.pid || !processAlive(pid)
+      } else {
+        stale = now - stat.mtimeMs > OWNERLESS_STALE_MS
+      }
+      if (!stale) continue
+      rmSync(dir, { recursive: true, force: true })
+      removed.push(name)
+    } catch {
+      // Unreadable or vanished meanwhile: not ours to judge.
+    }
+  }
+  return removed
 }
 
 function renameAssumptions(value: unknown, renamed: ReadonlyMap<string, string>): unknown {
