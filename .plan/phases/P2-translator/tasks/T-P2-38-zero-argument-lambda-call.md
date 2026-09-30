@@ -3,7 +3,7 @@ id: T-P2-38
 title: "A call of a zero-parameter local lambda is emitted without its unit argument"
 phase: P2
 lane: translate
-status: claimed
+status: done
 owner: omp-translate-40
 claimed_at: 2026-09-30T17:00Z
 size: S
@@ -59,3 +59,10 @@ export function shorthand(k: number): { readonly k: number } {
 - Gates (6cc6e6f): `pnpm check` → exit 0 (6m55s, vitest 4024/4024 + 7/7); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → all 0; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → success; `check-lean-axioms` ×4 → clean; `check-plan` → 0.
 - Deviations: touches narrowed at claim (test glob → `zero-arg-call.test.ts` + its fixture; T-P4-10 held `oracle.test.ts`) and `packages/translate/src/types.ts` added (the Unit parameter of the type). The goal's "distinguish local callees" is kept; the type change is what makes a local callee that is a PARAMETER (not a lambda) take `()` too.
 - Open: none.
+
+### 2026-09-30 · omp-reviewer · review → done
+- Front matter still said `claimed` (the implementer's `→ review` entry did not flip it); set to `done`. `packages/translate/src/funs.ts` added to touches (reviewer fix below).
+- Finding (fixed by the reviewer, commit "T-P2-38: reviewer: a module function read as a value is emitted before its reader"): a module function read as a VALUE was not an edge of the use graph (`callGraph` counted calls only), so a reader ordered before the function (`const g = seven; return g() + a`, `twice(five)` from a function sorting before `five`) emitted `(fun () => seven)` before `def seven`: `Unknown identifier` (loud; the task's own `passModuleFn` passed by ordering luck). `collectCallees` now counts `v:` value reads; regression row `aliasLater(1) = 8` in `zero-arg-call.test.ts` (fails without the fix: `Unknown identifier seven`); the `let f_10 ← f ()` assertion made counter-independent (`/let f_\d+ ← f \(\)/`). Corpus and EmittedLoops byte-identical.
+- Probes (reviewer harness, real Lean vs fresh Node): 9/9 — a throwing local thunk passed to `apply` and not called returns `n` (Node 3), called throws; a throwing MODULE function of no parameter passed as a value and not called; `const g = five; g()`; a thunk returning a thunk; `twice(five)`; an inline thunk; before the fix 2 of them did not elaborate.
+- Gates on this commit: tsc → 0; `pnpm vitest run packages/translate` → 287/287; `gen-corpus-lean --check` → 129 byte-identical (the `Unit →` type change touches no merged proof: no zero-parameter function type in the corpus); check-plan → 0. Full gates at the stack top (see T-P2-37 entry).
+- Decision: approved (with the reviewer fix), merged.
