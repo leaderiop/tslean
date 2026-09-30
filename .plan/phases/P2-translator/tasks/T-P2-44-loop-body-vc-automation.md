@@ -1,5 +1,5 @@
 ---
-id: T-P2-41
+id: T-P2-44
 title: "`tsl_vcgen` closes an emitted loop body without manual unfolding: JsNum leaf specs and a let-transparent `tsl_finish`"
 phase: P2
 lane: lean
@@ -21,7 +21,7 @@ evidence: []
 ccr: null
 ---
 
-# T-P2-41 — Loop-body verification conditions close with the facade alone
+# T-P2-44 — Loop-body verification conditions close with the facade alone
 
 > **Filed by:** T-P2-35 (omp-lean-235), 2026-09-30.
 
