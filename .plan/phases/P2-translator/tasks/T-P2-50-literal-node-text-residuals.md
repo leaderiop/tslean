@@ -3,7 +3,7 @@ id: T-P2-50
 title: "An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = \"q\"`, `q = \"p\"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-p250
 claimed_at: 2026-09-30T10:48:02Z
 size: M
@@ -16,7 +16,17 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/translate/src/emit.ts"
   - "packages/translate/test/literal-node-text.test.ts"
-  - "packages/translate/test/fixtures/literal-node-text/**"
+  - "packages/front/test/fixtures/literal-node-text/**"
+  - "packages/front/src/lower/literal-text.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/translate/src/print.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/unions.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/test/checker-string-fidelity.test.ts"
+  - ".plan/phases/P2-translator/tasks/T-P2-53-refused-owner-lean-errors.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
@@ -25,7 +35,7 @@ ccr: null
 
 # T-P2-50 — Literal node texts and checker property names: the T-P2-47 residuals
 
-> **Status:** `claimed` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
+> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
 > **Found by:** the T-P2-47/T-P2-46 review (omp-reviewer-3, 2026-09-30), reviewer probe on the T-P2-46 stack (extract → emit → real Lean vs fresh Node). Step 0 found by T-P2-48 (claude-impl-48) and shown silent by its review (claude-reviewer-48, 2026-09-30).
 
 ## Goal
