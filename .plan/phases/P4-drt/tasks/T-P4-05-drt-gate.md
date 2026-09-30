@@ -3,7 +3,7 @@ id: T-P4-05
 title: "Comparator, classification, shrinking and the `ts-lean drt` gate"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: claude-impl-p405
 claimed_at: 2026-09-30T13:11:12Z
 size: L
@@ -61,9 +61,9 @@ TSL-S3 (0 divergences) is the P4 hard gate, and the evidence level TESTED(K, see
 
 ## Acceptance criteria
 
-- [ ] `pnpm ts-lean drt --profile pr` exits 0 on the corpus
-- [ ] the nightly profile completes and records ≥ 10⁶ cases with 0 divergences (paste the report summary)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm ts-lean drt --profile pr` exits 0 on the corpus
+- [x] the nightly profile completes and records ≥ 10⁶ cases with 0 divergences (paste the report summary)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -76,3 +76,13 @@ TSL-S3 (0 divergences) is the P4 hard gate, and the evidence level TESTED(K, see
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-30T16:40Z · claude-impl-p405 · in-progress → review
+- Did: `packages/drt/src/compare.ts`: strict `parseLeanLine` (exactly the five §7.2 shapes, else `garbled`); a type-guided `compareValues` applying ONLY the EL-COMP-009 §2/§7.4 equivalences (-0 = int 0; Lean `{frac:""}` = any TS fraction; absent OPTIONAL field = `undefined`), strict everywhere else (NaN only NaN, exact bigint-digit integers, UTF-16 code-unit strings, ordered maps/sets, undeclared/duplicate/one-sided record fields, variant tags, unresolved refs); `classify` into four buckets — agree / outside (Lean fail, none, `div?`, crash; Node call-stack RangeError) / divergence (kinds ok/ok, throw/throw, ok/throw, throw/ok, error/*, timeout/*, unencodable/*, shape) / harness (oracle `error`, protocol violation, runner failure, ill-typed sample, ambiguous answer). A Node `Error` object never equals any Lean value; `undeclaredFields` (exact records). `packages/drt/src/run.ts`: per-declaration seeds (`functionSeed`), literal pools, pipelined `OracleProcess` (head-of-queue timeout → `div?`, crash → restart and re-send the rest; a self-identifying sync probe after every chunk proves answer pairing; unsolicited lines = harness), pipelined `ModuleWorker` per module (worker classifies Error/stack RangeError/class instances/functions/symbols/accessors/holes before the structured clone; fresh worker per call for a module with `mutatesCaptures`), post-state check of every argument not declared mutated, timeout/crash cases re-run once with 6× budget (report independent of load), each (declaration, kind) confirmed on fresh processes (else `flaky`) and shrunk by fast-check replay (`seed` + `path`) under "same divergence kind recurs", minimal re-run once more; deterministic `tsl-drt-report/0` (no timings), `mergeReports` for process shards. `packages/cli/src/commands/drt.ts`: `ts-lean drt --profile pr|nightly [--seed] [--cases] [--only] [--jobs N processes] [--timeout] [--oracle] [--no-build] [--out] [--bench] [--verbose]`, writes `<out>/<profile>.json`, `divergences.json`, `bench.json`. Check-step `80-drt-pr.mjs` (= DoD merge-gate 36, reports in a temp dir). `arbitrary.ts`: optional literal pools (`ArbitraryOptions.literals`, 25 % weight; unchanged without). Spec: EL-COMP-009 rev 1.2 §8, DoD rev 1.100 (row 36, reservations 36–41 → 37–42), README 1.174, CCR-EL-174.
+- T-P4-12 (coordinator heads-up): the comparator never decides agreement on the sentinel spelling. Lean answers are read type-directed (`retype`: "NaN" at a string-typed position incl. through `T | undefined`/containers/records is the string, at a number-typed one the number); at an unguided position a Lean sentinel matching Node under either reading is a harness failure (never agreement); Node values are encoded from JS types, never re-read from JSON; inputs spelled "NaN"/"+Inf"/"-Inf" are sent as `{utf16}` (the oracle accepts it). No codec was touched: T-P4-12 can proceed independently; once it lands, the untyped-ambiguity branch in `cmp` should be removed (it would then call a real divergence "ambiguous") and `unambiguousJson` becomes a no-op.
+- Acceptance: `pnpm ts-lean drt --profile pr` → exit 0: 86 functions, 16 603 cases, agree 13 311, outside 3 292 (fail:nonIntegral 1 750, fail:unsafeNumber 335, none:external 1 207), divergences 0, flaky 0, harness 0 (16 not run: not exported). `pnpm ts-lean drt --profile nightly --jobs 4` → exit 0: **1 000 070 cases, agree 801 000, outside 199 070 (nonIntegral 106 605, unsafeNumber 19 844, none:external 72 621), divergences 0, flaky 0, harness 0**, 55.9 s (seed 0x5eed4050; `.reports/tsl/drt/nightly.json`). An earlier nightly (pre-fix) found a comparator false positive (a `string | undefined` result "+Inf" read as a number: reported as a divergence, fixed in `retype`, test added) — no real Node/Lean mismatch was found on the corpus. `--bench` (TSL-P4, soft ≥ 10⁴/s/core): 4 986 cases/s per process on PR, 17 893 cases/s with 4 processes on nightly, measured at load average 70–240 (other agents); not met per process on this machine. `--jobs 1` vs `--jobs 4` reports byte-identical; two runs byte-identical.
+- Tests: `pnpm vitest run packages/drt/test/compare.test.ts packages/drt/test/run.test.ts packages/cli/test/drt.test.ts` → 28 + 23 + 4 passed. Seeded bugs via a mutating proxy in front of the real oracle (int+1, bool flip, dropped element → confirmed, shrunk, minimal re-run reproduces; any seed), outside (fail, hang-always, crash-always), retries (hang-once, crash-once), harness (garbled, error, double answer), flaky; fake-oracle fixture for Node-side kinds (extra field, class instance, arg mutation, TypeError, non-termination, wrong type, module state, missing module/export) and equivalences. Red checks: 15 comparator mutants and 10 engine mutants (shrink without re-check, no confirmation, no retry, no re-send, no post-state, pass ignoring harness, no exotic/undeclared detection, isolate ignored, no sync probe) each turn tests red.
+- Gates: `pnpm check` → exit 0 (14m32s, 159 files / 4284 tests, step 80-drt-pr PASS); `pnpm tsc -p packages/tsconfig.json` → 0; check-registries/links/ccr (170/170)/dod-table (36 rows, 23 steps) → OK; `check-plan` → valid (append-only overlap warning on spec/README.md with T-P2-12). No Lean changed (oracle built by lake in the step).
+- Touches extended (front matter): run.test.ts, cli drt.test.ts, arbitrary.ts (literal pools), drt index.ts/node-runtime.d.ts, spec 009/DoD/README.
+- Open: TSL-P4 per-process rate below 10⁴ on this loaded host (driver thread: generation + inhabits/encodingInhabits self-checks ≈ 27 %); record on an idle machine at P4-EXIT. Blind spots stated in every report (record key order, declared-mutated post-state, fraction magnitude, -0, optional absent=undefined, module state sharing, non-exported). `throw` agreements: 0 in the corpus (no corpus function throws a modeled value); covered by the fixture tests.
+
