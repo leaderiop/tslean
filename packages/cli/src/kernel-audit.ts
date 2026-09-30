@@ -22,6 +22,10 @@
  *
  * - `shadow`: a module outside the toolchain that carries a toolchain module's
  *   name (it would be loaded in place of the trusted one);
+ * - `redeclare`: a constant a module outside the toolchain declares in its own
+ *   `.olean` although the environment attributes the name to another module
+ *   (a re-declaration `importModules` accepted; see `Outside`). The
+ *   constants audited and replayed are read from each module's own data;
  * - `replay`: the declaration the kernel rejected on replay, with its module;
  * - `axiom`: an axiom declared outside the toolchain (any name);
  * - `uses-axiom`: a declaration outside the toolchain that depends,
@@ -35,7 +39,7 @@
  *   kernel definition, or user code the elaborator runs);
  *
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
- * time). An empty finding list with exactly one summary is a clean audit. */
+ * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit. */
 
 /** The axioms a proof may depend on (CONVENTIONS §3). */
 export const ALLOWED_AXIOMS: readonly string[] = ["propext", "Classical.choice", "Quot.sound"]
@@ -96,10 +100,94 @@ def shadowedModules (env : Environment) (trusted : NameSet) : IO (Array Name) :=
     if !trusted.contains m && (← (modToFilePath dir m "olean").pathExists) then out := out.push m
   return out
 
+/-- The fresh name under which a copy of theorem \`n\` is replayed. -/
+def auditCopyName (n : Name) : Name := \`_tslAuditCopy ++ n
+
+/-- A theorem renamed for the replay (its proof checked against its type). -/
+def renamedTheorem (fresh : Name) : ConstantInfo → Option ConstantInfo
+  | .thmInfo t => some (.thmInfo { t with name := fresh, all := [fresh] })
+  | _ => none
+
+/-- The constants the modules outside the toolchain declare, read from each
+module's OWN \`.olean\` data (\`ModuleData.constNames\` / \`constants\`), not
+from the merged environment. \`importModules\` (\`finalizeImport\`, v4.34.0)
+accepts a second declaration of a name when one "subsumes" the other (a
+theorem over an axiom of the same name, type and universe levels; a theorem
+over a theorem with the same \`all\`), keeps the FIRST module as the owner
+(\`const2ModIdx.insertIfNew\`) and may keep the LATER constant: a module that
+re-declares a toolchain axiom as a theorem would otherwise be shown by
+\`env.find?\` / \`getModuleIdxFor?\` as the toolchain's constant, trusted and
+never replayed.
+
+- A second copy of a theorem with the same type, universe levels and \`all\`
+  as the owner module's copy (Lean realizes an equation lemma such as
+  \`f.eq_1\` in every module that needs it) is accepted: every such copy is
+  in \`copies\` and is replayed under a fresh name, so its proof is checked
+  whichever copy the environment kept.
+- Every other re-declaration is in \`redeclared\`, and refused. -/
+structure Outside where
+  consts : Std.HashMap Name ConstantInfo := {}
+  /-- The module whose \`.olean\` declares the constant (the first one). -/
+  declModule : Std.HashMap Name Name := {}
+  /-- The accepted theorem copies of a name, renamed (see \`auditCopyName\`). -/
+  copies : Std.HashMap Name (Array ConstantInfo) := {}
+  /-- (constant, re-declaring module, module the environment attributes it to) -/
+  redeclared : Array (Name × Name × Name) := #[]
+
+def Outside.contains (o : Outside) (n : Name) : Bool := o.consts.contains n
+
+/-- The constant as the module outside the toolchain declares it, else as the
+environment has it. -/
+def Outside.find? (o : Outside) (env : Environment) (n : Name) : Option ConstantInfo :=
+  match o.consts[n]? with
+  | some ci => some ci
+  | none => env.find? n
+
+/-- The constant \`n\` as module \`j\`'s own \`.olean\` declares it. -/
+def ownCopy (env : Environment) (j : ModuleIdx) (n : Name) : Option ConstantInfo := do
+  let md ← env.header.moduleData[j.toNat]?
+  let k ← md.constNames.findIdx? (· == n)
+  md.constants[k]?
+
+def sameTheorem (a b : ConstantInfo) : Bool :=
+  match a, b with
+  | .thmInfo x, .thmInfo y => x.name == y.name && x.type == y.type && x.levelParams == y.levelParams && x.all == y.all
+  | _, _ => false
+
+def outsideDecls (env : Environment) (trusted : NameSet) : Outside := Id.run do
+  let mut out : Outside := {}
+  let mut copyIdx : Nat := 0
+  for m in env.header.moduleNames do
+    if trusted.contains m then continue
+    let some i := env.getModuleIdx? m | continue
+    let some md := env.header.moduleData[i.toNat]? | continue
+    for n in md.constNames, ci in md.constants do
+      let some j := env.getModuleIdxFor? n
+        | out := { out with redeclared := out.redeclared.push (n, m, \`«<none>») }
+      if j.toNat == i.toNat then
+        out := { out with consts := out.consts.insert n ci, declModule := out.declModule.insert n m }
+        continue
+      let owner := env.header.moduleNames[j.toNat]!
+      match ownCopy env j n with
+      | some orig =>
+        if sameTheorem ci orig then
+          copyIdx := copyIdx + 1
+          let fresh := auditCopyName (Name.mkNum (\`copy ++ m) copyIdx ++ n)
+          if let some c := renamedTheorem fresh ci then
+            out := { out with copies := out.copies.insert n ((out.copies.getD n #[]).push c),
+                              declModule := out.declModule.insert fresh m }
+        else
+          out := { out with redeclared := out.redeclared.push (n, m, owner) }
+      | none => out := { out with redeclared := out.redeclared.push (n, m, owner) }
+  return out
+
+def redeclaredMessage (r : Name × Name × Name) : String :=
+  s!"{r.1} (module {r.2.1}) redeclares a constant of module {r.2.2}"
+
 /-- Every constant outside the toolchain reached from \`roots\` (roots
 included), following used constants, mutual blocks, constructors and
 recursors: what the replay must re-check for the roots to be kernel-checked. -/
-def closureOutside (env : Environment) (untrusted : Name → Bool) (roots : List Name) : Std.HashMap Name ConstantInfo := Id.run do
+def closureOutside (out : Outside) (roots : List Name) : Std.HashMap Name ConstantInfo := Id.run do
   let mut consts : Std.HashMap Name ConstantInfo := {}
   let mut seen : NameSet := {}
   let mut work := roots
@@ -110,8 +198,11 @@ def closureOutside (env : Environment) (untrusted : Name → Bool) (roots : List
       work := rest
       if seen.contains n then continue
       seen := seen.insert n
-      if !untrusted n then continue
-      let some ci := env.find? n | continue
+      -- Every accepted copy of a theorem reached is replayed too.
+      for c in out.copies.getD n #[] do
+        consts := consts.insert c.name c
+        work := c.getUsedConstantsAsSet.toList ++ work
+      let some ci := out.consts[n]? | continue
       consts := consts.insert n ci
       let mut more := ci.getUsedConstantsAsSet.toList
       match ci with
@@ -137,7 +228,16 @@ def replay (trusted : NameSet) (consts : Std.HashMap Name ConstantInfo) : IO (Op
   for m in base.header.moduleNames do
     if !trusted.contains m then
       return some s!"the replay base imports {m}, which is not a toolchain module"
-  match ← (base.toKernelEnv.replay consts).toBaseIO with
+  -- A theorem whose name the toolchain also declares (an equation lemma both
+  -- realized) is replayed under a fresh name: \`replay\` skips a theorem that
+  -- is already in the environment with the same statement, unchecked. Any
+  -- other constant of a toolchain name is rejected by the kernel as declared.
+  let mut todo : Std.HashMap Name ConstantInfo := {}
+  for (n, ci) in consts.toList do
+    match (if base.contains n then renamedTheorem (auditCopyName n) ci else none) with
+    | some c => todo := todo.insert c.name c
+    | none => todo := todo.insert n ci
+  match ← (base.toKernelEnv.replay todo).toBaseIO with
   | .ok _ => return none
   | .error err => return some (toString err)
 
@@ -175,28 +275,29 @@ def audit (lib : Name) : IO Unit := do
   for m in ← shadowedModules env trusted do
     finding "shadow" none (some m) "a module outside the toolchain carries a toolchain module's name"
   let untrustedMods := env.header.moduleNames.filter (!trusted.contains ·)
-  let untrusted (n : Name) : Bool := match moduleOf env n with
-    | some m => !trusted.contains m
-    | none => false
-  let mut consts : Std.HashMap Name ConstantInfo := {}
-  for (n, ci) in env.constants.toList do
-    if untrusted n then consts := consts.insert n ci
+  -- Every constant as its own module declares it (see \`Outside\`).
+  let out := outsideDecls env trusted
+  for r in out.redeclared do
+    finding "redeclare" r.1 r.2.1 s!"redeclares a constant of module {r.2.2} (the environment attributes it to that module, so it would be neither audited nor replayed as this module's)"
+  let consts := out.copies.fold (init := out.consts) fun acc _ cs => cs.foldl (fun acc c => acc.insert c.name c) acc
+  let declModule (n : Name) : Option Name := out.declModule[n]?
+  let untrusted (n : Name) : Bool := consts.contains n
+  let lookup (n : Name) : Option ConstantInfo := match consts[n]? with
+    | some ci => some ci
+    | none => env.find? n
   let names := sortNames (consts.toList.map (·.1)).toArray
-  -- Axioms declared, and unsafe constants, outside the toolchain.
+  -- Axioms declared, and unsafe constants, outside the toolchain. A
+  -- \`partial def f\` adds \`f\` as a safe \`opaque\` and its body as the
+  -- \`partial\` (not \`unsafe\`) \`f._unsafe_rec\`, so no legitimate source of
+  -- an \`unsafe\` constant is exempt.
   let mut skipped := 0
   for n in names do
     let ci := consts[n]!
     if let .axiomInfo _ := ci then
-      finding "axiom" n (moduleOf env n) "an axiom declared outside the Lean toolchain"
+      finding "axiom" n (declModule n) "an axiom declared outside the Lean toolchain"
     if ci.isUnsafe || ci.isPartial then skipped := skipped + 1
     if ci.isUnsafe then
-      -- The one legitimate source: the auxiliary of a \`partial def f\`.
-      let partialAux := match n with
-        | .str p "_unsafe_rec" => match consts[p]? with
-          | some (.defnInfo d) => d.safety == .partial
-          | _ => false
-        | _ => false
-      if !partialAux then finding "unsafe" n (moduleOf env n) "an unsafe constant outside the Lean toolchain"
+      finding "unsafe" n (declModule n) "an unsafe constant outside the Lean toolchain"
   -- Environment extensions that let code other than the kernel definitions run.
   for m in untrustedMods do
     let some i := env.getModuleIdx? m | continue
@@ -217,7 +318,7 @@ def audit (lib : Name) : IO Unit := do
       work := rest
       if seen.contains n then continue
       seen := seen.insert n
-      let some ci := env.find? n | continue
+      let some ci := lookup n | continue
       if let .axiomInfo _ := ci then
         if !allowedAxioms.contains n then bad := bad.insert n
       work := edges ci ++ work
@@ -225,7 +326,7 @@ def audit (lib : Name) : IO Unit := do
     -- Attribution: walk the reversed edges back from each disallowed axiom.
     let mut rev : Std.HashMap Name (Array Name) := {}
     for n in seen do
-      let some ci := env.find? n | continue
+      let some ci := lookup n | continue
       for d in edges ci do
         rev := rev.insert d ((rev.getD d #[]).push n)
     for ax in sortNames bad.toList.toArray do
@@ -241,7 +342,7 @@ def audit (lib : Name) : IO Unit := do
               reached := reached.insert p
               queue := p :: queue
       for n in sortNames reached.toList.toArray do
-        if untrusted n then finding "uses-axiom" n (moduleOf env n) ax.toString
+        if untrusted n then finding "uses-axiom" n (declModule n) ax.toString
   -- The kernel replay of everything outside the toolchain.
   let t0 ← IO.monoMsNow
   let err? ← replay trusted consts
@@ -250,9 +351,10 @@ def audit (lib : Name) : IO Unit := do
     let culprit := rejectedName err
     let decl? := names.find? (·.toString == culprit)
     let detail := String.intercalate " | " ((err.splitOn "\\n").filter (!·.trimAscii.isEmpty) |>.map (·.trimAscii.toString))
-    finding "replay" (decl?.getD culprit.toName) (decl?.bind (moduleOf env ·)) (String.ofList (detail.toList.take 2000))
+    finding "replay" (decl?.getD culprit.toName) (decl?.bind declModule) (String.ofList (detail.toList.take 2000))
   IO.println s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson untrustedMods.size), ("declarations", toJson names.size),
-    ("replayed", toJson (names.size - skipped)), ("skipped", toJson skipped), ("replayMs", toJson ms)]).compress}"
+    ("replayed", toJson (names.size - skipped)), ("skipped", toJson skipped), ("replayMs", toJson ms),
+    ("moduleNames", toJson (sortNames untrustedMods |>.map (·.toString)))]).compress}"
 
 end TslKernelAudit
 
@@ -261,7 +363,7 @@ end TslKernelAudit
 }
 
 export interface AuditFinding {
-  readonly kind: "shadow" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
+  readonly kind: "shadow" | "redeclare" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
   readonly decl: string | null
   readonly module: string | null
   readonly detail: string
@@ -273,6 +375,9 @@ export interface AuditSummary {
   readonly replayed: number
   readonly skipped: number
   readonly replayMs: number
+  /** The modules outside the toolchain the library imports (itself
+   * included): the source scan reads every one of them. */
+  readonly moduleNames: readonly string[]
 }
 
 export interface KernelAudit {

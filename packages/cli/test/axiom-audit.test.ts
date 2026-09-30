@@ -39,6 +39,15 @@ const LIBS: Readonly<Record<string, string>> = {
     "partial def loop (n : Nat) : Nat := if n = 0 then 0 else loop (n - 1)",
     "opaque ext : Nat → Nat",
     "@[simp] theorem double_zero : double 0 = 0 := rfl",
+    // A theorem about a partial def replays: `loop` is a safe opaque, only
+    // `loop._unsafe_rec` is partial.
+    "theorem loop_self : loop 0 = loop 0 := rfl",
+    // Interpolated strings, braces in plain strings, `!` before a char literal.
+    "def interp : String := s!\"{double 2} {'\"'} {s!\"{1}\"}\"",
+    "def braces : String := \"{\" ++ \"request must be {\\\"fn\\\": 1}\" ++ \"}\"",
+    "def notQuote : Bool := !'\"'.isWhitespace",
+    "set_option «maxHeartbeats» 400000 in",
+    "theorem t3 (n : Nat) : n + 0 = n := by omega",
     "end Clean",
   ].join("\n"),
   SkipKernel: [
@@ -108,7 +117,52 @@ const LIBS: Readonly<Record<string, string>> = {
     "run_cmd pure ()",
     "def HiddenByLiterals.s : String := \"end\"",
   ].join("\n"),
+  // Code inside interpolated strings is code, recursively; an interpolation
+  // whose plain reading would end the string early does not hide what follows.
+  Interp: [
+    "import Lean",
+    "def Interp.a : String := s!\"x {(sorry : Nat)} y\"",
+    "def Interp.b : String := s!\"{s!\"{(sorry : Nat)}\"}\"",
+    "def Interp.c : String := s!\"{'\"'}\"",
+    "run_cmd pure ()",
+    "def Interp.d : String := \"q\"",
+    "open Lean in",
+    "def Interp.e : MetaM Unit := throwError \"no {(sorry : Nat)}\"",
+  ].join("\n"),
+  // `!` before a character literal is the operator, not part of an identifier.
+  CharBang: [
+    "import Lean",
+    "def CharBang.y : Bool := (!'\"'.isWhitespace)",
+    "run_cmd pure ()",
+    "def CharBang.z : String := \"q\"",
+  ].join("\n"),
+  // Option names spelled with «…» and without a space after set_option.
+  SetOpt: [
+    "set_option«debug».skipKernelTC true in",
+    "theorem SetOpt.t : True := trivial",
+    "set_option debug.«skipKernelTC» true in",
+    "theorem SetOpt.u : True := trivial",
+  ].join("\n"),
+  // A module that re-declares a toolchain axiom as a theorem (same name, type
+  // and levels): the import keeps the toolchain module as its owner.
+  RedeclareBase: ["prelude", "import Init.Prelude", "namespace Lean", "theorem «trustCompiler» : True := True.intro", "end Lean"].join("\n"),
+  Redeclare: ["import RedeclareBase", "theorem Redeclare.t : True := trivial"].join("\n"),
+  // Two copies of one theorem (accepted by the import: same statement); the
+  // environment keeps the later, legitimate one, owned by the module of the
+  // earlier copy, whose proof the kernel never checked.
+  DupB: "theorem Dup.t : True := trivial",
+  DupC: [
+    "import Lean",
+    "open Lean Elab Command in",
+    "set_option debug.skipKernelTC true in",
+    "run_cmd liftCoreM do",
+    "  addDecl (.thmDecl { name := `Dup.t, levelParams := [], type := mkConst ``True, value := mkConst ``Nat.zero, all := [`Dup.t] })",
+  ].join("\n"),
+  DupUser: ["import DupC", "import DupB", "theorem DupUser.u : True := Dup.t"].join("\n"),
 }
+
+/** Libraries built only as dependencies of an audited one. */
+const HELPERS: ReadonlySet<string> = new Set(["RedeclareBase", "DupB", "DupC"])
 
 type Audit = { readonly code: number; readonly stdout: string; readonly stderr: string }
 
@@ -148,7 +202,7 @@ async function auditAll(libraries: readonly string[], cwd: string, parallel = 4)
 let results = new Map<string, Audit>()
 beforeAll(async () => {
   const dir = lakePackage("tsl-axiom-audit-", LIBS)
-  results = await auditAll(Object.keys(LIBS), dir)
+  results = await auditAll(Object.keys(LIBS).filter((l) => !HELPERS.has(l)), dir)
 }, 900000)
 
 function red(library: string, ...patterns: readonly RegExp[]): void {
@@ -222,7 +276,49 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
 
   it("a character literal or a raw string does not hide the code after it from the scan", () => {
     red("HiddenByLiterals", /HiddenByLiterals\.lean:3: forbidden Lean token "run_cmd"/, /HiddenByLiterals\.lean:5: forbidden Lean token "run_cmd"/)
+    red("CharBang", /CharBang\.lean:3: forbidden Lean token "run_cmd"/)
   })
+
+  it("code inside interpolated strings is scanned, recursively, and they hide nothing after them", () => {
+    red("Interp", /Interp\.lean:2: forbidden Lean token "sorry"/, /Interp\.lean:3: forbidden Lean token "sorry"/,
+      /Interp\.lean:5: forbidden Lean token "run_cmd"/, /Interp\.lean:8: forbidden Lean token "sorry"/)
+  })
+
+  it("set_option with «escaped» name parts and no space", () => {
+    red("SetOpt", /SetOpt\.lean:1: forbidden Lean option "debug\.skipKernelTC"/, /SetOpt\.lean:3: forbidden Lean option "debug\.skipKernelTC"/)
+  })
+
+  it("a module that re-declares a toolchain axiom as a theorem is refused, though the environment calls it the toolchain's", () => {
+    red("Redeclare", /Lean\.trustCompiler \(module RedeclareBase\): redeclares a constant of module Init\.Core/)
+    expect(results.get("Redeclare")!.stderr).not.toMatch(/forbidden Lean token/)
+  })
+
+  it("every copy of a theorem two modules declare is replayed, not only the one the environment kept", () => {
+    red("DupUser", /kernel replay rejected Dup\.t \(module DupC\): .*declaration type mismatch/)
+  })
+})
+
+describe("check-lean-axioms: the source scan follows Lean's lexer (T-P2-45)", () => {
+  it("a character literal after a numeral or an «escaped» identifier (lexed, not built: Lean refuses the juxtaposition)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-axiom-audit-lex-"))
+    scratch.push(dir)
+    writeFileSync(join(dir, "lakefile.toml"), 'name = "lex"\n\n[[lean_lib]]\nname = "Lex"\n')
+    writeFileSync(join(dir, "Lex.lean"), ["def Lex.x := f 1'\"'", "run_cmd pure ()", "def Lex.y := f «a»'\"'", "run_cmd pure ()", "def Lex.z := \"q\""].join("\n") + "\n")
+    const r = await audit("Lex", dir)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toMatch(/Lex\.lean:2: forbidden Lean token "run_cmd"/)
+    expect(r.stderr).toMatch(/Lex\.lean:4: forbidden Lean token "run_cmd"/)
+  }, 300000)
+
+  it("a file whose string literals cannot be delimited without the grammar is refused, not scanned partially", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-axiom-audit-amb-"))
+    scratch.push(dir)
+    writeFileSync(join(dir, "lakefile.toml"), 'name = "amb"\n\n[[lean_lib]]\nname = "Amb"\n')
+    writeFileSync(join(dir, "Amb.lean"), "def Amb.x : String := s!\"{ \"{'\"'}\" }\"\nrun_cmd pure ()\n")
+    const r = await audit("Amb", dir)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toMatch(/Amb\.lean:1: the scan cannot lex this file: a string literal inside an interpolation can be read two ways/)
+  }, 300000)
 })
 
 describe("check-lean-axioms: build configuration and repository libraries (T-P2-45)", () => {
@@ -231,6 +327,43 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
     const r = await audit("Opts", dir)
     expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
     expect(r.stderr).toMatch(/lakefile\.toml: moreLeanArgs is not allowed/)
+  }, 900000)
+
+  it("a refused lakefile key is found however it is spelled, and only where it is a key", async () => {
+    const lib = '[[lean_lib]]\nname = "L"\n'
+    const cases: ReadonlyArray<readonly [string, string, RegExp | null]> = [
+      ["subtable", `${lib}\n[lean_lib.leanOptions]\nmaxHeartbeats = 0\n`, /leanOptions is not allowed/],
+      ["dotted", `${lib}leanOptions.maxHeartbeats = 0\n`, /leanOptions is not allowed/],
+      ["quoted", `${lib}"moreLeanArgs" = ["-DmaxHeartbeats=0"]\n`, /moreLeanArgs is not allowed/],
+      ["literal", `${lib}'weakLeanArgs' = []\n`, /weakLeanArgs is not allowed/],
+      ["escape-u", `${lib}"more\\u004CeanArgs" = []\n`, /moreLeanArgs is not allowed/],
+      ["escape-U", `${lib}"plu\\U00000067ins" = []\n`, /plugins is not allowed/],
+      ["inline", `${lib}x = { dynlibs = [] }\n`, /dynlibs is not allowed/],
+      ["package", `leanOptions = { maxHeartbeats = 0 }\n${lib}`, /leanOptions is not allowed/],
+      ["precompile", `${lib}precompileModules = true\n`, /precompileModules is not allowed/],
+      ["extra-deps", `${lib}extraDepTargets = ["x"]\n`, /extraDepTargets is not allowed/],
+      ["server-args", `${lib}moreServerArgs = []\n`, /moreServerArgs is not allowed/],
+      ["needs", `${lib}needs = ["x"]\n`, /needs is not allowed/],
+      ["globs", `${lib}globs = ["L.+"]\n`, /globs is not allowed/],
+      ["require", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /require is not allowed/],
+      // Values and comments that mention the keys are not keys.
+      ["values", `description = "no leanOptions, no [[require]]"\n# moreLeanArgs = []\n${lib}`, null],
+    ]
+    const runs = await Promise.all(cases.map(async ([name, lakefile]) => {
+      const dir = mkdtempSync(join(tmpdir(), `tsl-axiom-audit-toml-${name}-`))
+      scratch.push(dir)
+      writeFileSync(join(dir, "lakefile.toml"), `name = "toml"\n\n${lakefile}`)
+      writeFileSync(join(dir, "L.lean"), "theorem L.t : True := trivial\n")
+      return audit("L", dir)
+    }))
+    cases.forEach(([name, , expected], i) => {
+      const r = runs[i]!
+      if (expected === null) expect(r.stderr, name).not.toMatch(/lakefile\.toml/)
+      else {
+        expect(r.code, name).toBe(1)
+        expect(r.stderr, name).toMatch(expected)
+      }
+    })
   }, 900000)
 
   it("a module outside the toolchain that carries a toolchain module's name voids the trusted base and fails", async () => {

@@ -121,9 +121,10 @@ def dedup (xs : Array Name) : Array Name := sortNames (xs.foldl (·.insert ·) (
 def run : CommandElabM Unit := do
   let env ← getEnv
   let trusted ← TslKernelAudit.toolchainModules env
-  let untrusted (n : Name) : Bool := match moduleOf env n with
-    | some m => !trusted.contains m
-    | none => false
+  -- Constants outside the toolchain as their own modules declare them (a
+  -- re-declaration of a toolchain constant is refused below: kernel-audit.ts).
+  let out := TslKernelAudit.outsideDecls env trusted
+  let untrusted (n : Name) : Bool := out.contains n
   let mut names : Array Name := #[]
   for (n, ci) in env.constants.toList do
     if inProofLib env n && !n.isInternalDetail then
@@ -133,10 +134,13 @@ def run : CommandElabM Unit := do
   -- Kernel replay of the theorems and of everything they depend on outside
   -- the toolchain, into an environment holding only the toolchain (the one
   -- implementation shared with check-lean-axioms: kernel-audit.ts).
-  let consts := TslKernelAudit.closureOutside env untrusted names.toList
+  let consts := TslKernelAudit.closureOutside out names.toList
   let shadowed ← TslKernelAudit.shadowedModules env trusted
-  let err? ← if shadowed.isEmpty then TslKernelAudit.replay trusted consts
-    else pure (some s!"modules outside the toolchain carry toolchain module names: {shadowed}")
+  let err? ← if !shadowed.isEmpty then
+      pure (some s!"modules outside the toolchain carry toolchain module names: {shadowed}")
+    else if !out.redeclared.isEmpty then
+      pure (some (String.intercalate "; " (out.redeclared.toList.map TslKernelAudit.redeclaredMessage)))
+    else TslKernelAudit.replay trusted consts
   let kernel := match err? with
     | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
     | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
