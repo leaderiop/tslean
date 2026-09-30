@@ -3,16 +3,18 @@ id: T-P2-38
 title: "A call of a zero-parameter local lambda is emitted without its unit argument"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-40
+claimed_at: 2026-09-30T17:00Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/test/zero-arg-call.test.ts"
+  - "packages/translate/test/fixtures/zero-arg-call/**"
 kpis: []
 adrs: []
 evidence: []
