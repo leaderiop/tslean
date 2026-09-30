@@ -10,11 +10,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, TypeId, ValueTypeContext } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
+import { argumentDecoder, oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
-import { moduleText } from "./support/lean-probe.ts"
-import { arbitraryFor, inhabits } from "../../drt/src/arbitrary.ts"
+import { lean, moduleText } from "./support/lean-probe.ts"
+import { arbitraryFor, encodingInhabits, inhabits } from "../../drt/src/arbitrary.ts"
 import { runTs } from "../../drt/src/tsrunner.ts"
 import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
 
@@ -588,4 +588,58 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     console.log(`T-P0-52 oracle verdicts: ${JSON.stringify([...verdicts].sort())}`)
     expect(verdicts.get("agree")).toBeGreaterThan(100)
   }, 300000)
+})
+
+describe("oracle Set/Map key decoders agree with encodingInhabits (T-P4-11)", () => {
+  it("20 well-typed and 20 ill-typed set/map encodings get the same verdict from both", async () => {
+    const modules = corpusModules()
+    const mod = modules.find((m) => m.types.some((d) => d.k === "enum" && d.members.length >= 2))!
+    const en = mod.types.find((d) => d.k === "enum" && d.members.length >= 2) as Extract<TsirTypeDecl, { k: "enum" }>
+    const [a, b] = en.members as readonly [string, string]
+    const E: TsirType = { k: "ref", decl: en.id }
+    const num: TsirType = { k: "num" }
+    const setE: TsirType = { k: "set", elem: E }
+    const mapE: TsirType = { k: "map", key: E, value: num }
+    const setX: TsirType = { k: "set", elem: { k: "lit", value: "x" } }
+    const set3: TsirType = { k: "set", elem: { k: "lit", value: 3 } }
+    const setT: TsirType = { k: "set", elem: { k: "lit", value: true } }
+    const map3: TsirType = { k: "map", key: { k: "lit", value: 3 }, value: { k: "str" } }
+    const str = (value: string): TslValue => ({ k: "str", value })
+    const int = (n: number): TslValue => ({ k: "int", digits: String(n) })
+    const units = (value: string): TslValue => ({ k: "utf16", units: [...value].map((c) => c.charCodeAt(0)) })
+    const cases: readonly (readonly [TsirType, TslValue])[] = [
+      // Well-typed.
+      [setE, { k: "set", values: [] }], [setE, { k: "set", values: [str(a)] }], [setE, { k: "set", values: [str(a), str(b)] }],
+      [setE, { k: "set", values: [units(b)] }], [setE, { k: "set", values: [str(b), units(a)] }],
+      [mapE, { k: "map", entries: [] }], [mapE, { k: "map", entries: [[str(a), int(1)]] }], [mapE, { k: "map", entries: [[str(a), int(1)], [str(b), { k: "nan" }]] }],
+      [mapE, { k: "map", entries: [[units(b), int(-4)]] }], [setX, { k: "set", values: [str("x")] }], [setX, { k: "set", values: [] }],
+      [setX, { k: "set", values: [units("x")] }], [set3, { k: "set", values: [int(3)] }], [set3, { k: "set", values: [] }],
+      [setT, { k: "set", values: [{ k: "bool", value: true }] }], [setT, { k: "set", values: [] }],
+      [map3, { k: "map", entries: [[int(3), str("v")]] }], [map3, { k: "map", entries: [] }],
+      [{ k: "set", elem: { k: "str" } }, { k: "set", values: [str("zz"), str(a)] }], [{ k: "set", elem: num }, { k: "set", values: [int(9), { k: "negZero" }] }],
+      // Ill-typed.
+      [setE, { k: "set", values: [str("zz")] }], [setE, { k: "set", values: [str(a), str("zz")] }], [setE, { k: "set", values: [str(`${a}!`)] }],
+      [setE, { k: "set", values: [int(1)] }], [setE, { k: "set", values: [str(a), str(a)] }], [setE, { k: "set", values: [units("zz")] }],
+      [mapE, { k: "map", entries: [[str("zz"), int(1)]] }], [mapE, { k: "map", entries: [[str(a), int(1)], [str("zz"), int(2)]] }],
+      [mapE, { k: "map", entries: [[int(0), int(1)]] }], [mapE, { k: "map", entries: [[str(a), str("not a number")]] }],
+      [setX, { k: "set", values: [str("y")] }], [setX, { k: "set", values: [str("X")] }], [set3, { k: "set", values: [int(4)] }],
+      [set3, { k: "set", values: [str("3")] }], [set3, { k: "set", values: [{ k: "nan" }] }], [setT, { k: "set", values: [{ k: "bool", value: false }] }],
+      [map3, { k: "map", entries: [[int(2), str("v")]] }], [map3, { k: "map", entries: [[int(3), str("v")], [{ k: "negZero" }, str("w")]] }],
+      [setE, { k: "arr", items: [str(a)] }], [{ k: "set", elem: num }, { k: "set", values: [int(0), { k: "negZero" }] }],
+    ]
+    const ctx = contextOf(modules)
+    const expected = cases.map(([t, v]) => encodingInhabits(v, t, ctx))
+    expect(expected.filter((x) => x).length).toBe(20)
+    expect(expected.filter((x) => !x).length).toBe(20)
+    const program = ["import TsLean.Oracle", "open TsLean", ""]
+    cases.forEach(([t, v], k) => {
+      program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, mod, modules)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)
+    })
+    const r = await lean(`${program.join("\n")}\n`)
+    expect(r.status, r.output).toBe(0)
+    const verdicts = new Map([...r.output.matchAll(/KEYCASE (\d+) (\w+)/g)].map((m) => [Number(m[1]), m[2]!]))
+    const disagreements = cases.flatMap(([t, v], k) => (verdicts.get(k) === "ok") === expected[k] ? [] : [`${k}: ${JSON.stringify(t)} ${JSON.stringify(toJson(v))} oracle=${verdicts.get(k)} encodingInhabits=${expected[k]}`])
+    expect(verdicts.size).toBe(40)
+    expect(disagreements).toEqual([])
+  }, 600000)
 })

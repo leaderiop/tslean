@@ -87,6 +87,35 @@ def lookup : String → Option Entry
   some [.num .frac, .num (.int 1)]
 #guard (runDecoded (do let _ ← (decSet .num) (.setV [.num .frac, .num .frac]); pure (.ok .undef))) matches .fail "input:nonIntegral"
 
+-- Enum / literal key types admit their members only (T-P4-11): a non-member
+-- key is malformed, as the same value is in any other position.
+#guard ((decSet (.strIn ["a", "b"])) (.setV [.str (JsString.ofString "a"), .str (JsString.ofString "b")])).toOption.isSome
+#guard match (decSet (.strIn ["a", "b"])) (.setV [.str (JsString.ofString "zz")]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard match (decSet (.strIn ["a", "b"])) (.setV [.num (.int 1)]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard ((decMap (.strIn ["a"]) decNum) (.mapV [(.str (JsString.ofString "a"), .int 1)])).toOption.isSome
+#guard match (decMap (.strIn ["a"]) decNum) (.mapV [(.str (JsString.ofString "zz"), .int 1)]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard ((decSet (.numIn [.int 1, .int 2])) (.setV [.num (.int 2)])).toOption.isSome
+#guard match (decSet (.numIn [.int 1, .int 2])) (.setV [.num (.int 3)]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard ((decSet (.boolIn [true])) (.setV [.bool true])).toOption.isSome
+#guard match (decSet (.boolIn [true])) (.setV [.bool false]) with
+  | .error (.malformed _) => true
+  | _ => false
+-- The membership check keeps SameValueZero distinctness and `outside` for two fractions.
+#guard match (decSet (.strIn ["a"])) (.setV [.str (JsString.ofString "a"), .str (JsString.ofString "a")]) with
+  | .error (.malformed _) => true
+  | _ => false
+#guard match (decSet (.numIn [.frac])) (.setV [.num .frac, .num .frac]) with
+  | .error (.outside "nonIntegral") => true
+  | _ => false
+
 -- Records: declared fields only, each at most once; optional fields absent or `undefined` are `none`.
 #guard ((recFields ["a"]) (.recV [("a", .undef), ("b", .undef)])).toOption.isNone
 #guard ((recFields ["a"]) (.recV [("a", .undef), ("a", .undef)])).toOption.isNone

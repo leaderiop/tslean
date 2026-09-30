@@ -371,6 +371,9 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
     { k: "alias", id: "t:r#X", name: "X", target: ref("t:r#Y") } as unknown as TsirTypeDecl,
     { k: "alias", id: "t:r#Y", name: "Y", target: ref("t:r#X") } as unknown as TsirTypeDecl,
     { k: "alias", id: "t:r#Tree", name: "Tree", target: arr(ref("t:r#Tree")) } as unknown as TsirTypeDecl,
+    // An alias cycle through `T | undefined` (no component consumed).
+    { k: "alias", id: "t:r#OptA", name: "OptA", target: { k: "option", some: ref("t:r#OptB"), none: "undef" } } as unknown as TsirTypeDecl,
+    { k: "alias", id: "t:r#OptB", name: "OptB", target: ref("t:r#OptA") } as unknown as TsirTypeDecl,
     // Finite only through an optional field of the mutual partner.
     rec("t:r#P", [["child", ref("t:r#Q"), true], ["v", { k: "num" }, false]]),
     rec("t:r#Q", [["parent", ref("t:r#P"), false]]),
@@ -406,9 +409,26 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
     expect(encodingInhabits({ k: "map", entries: [[s("a"), i(1)], [{ k: "utf16", units: [97] }, i(2)]] }, strMap, g)).toBe(false)
   })
 
-  it("is stricter than the oracle where its decoder is lossy (follow-up T-P4-11)", () => {
-    expect(encodingInhabits({ k: "frac", decimal: "0.25" }, { k: "lit", value: 0.5 }, g)).toBe(false)
+  it("agrees with the oracle's key decoders on enum/literal keys (T-P4-11); stricter only on fractional literals", () => {
+    // `decSet (.strIn …)` / `decMap (.strIn …)` refuse a non-member key, as this does.
     expect(encodingInhabits({ k: "set", values: [s("zz")] }, { k: "set", elem: E }, g)).toBe(false)
     expect(encodingInhabits({ k: "map", entries: [[s("zz"), i(1)]] }, { k: "map", key: E, value: { k: "num" } }, g)).toBe(false)
+    expect(encodingInhabits({ k: "set", values: [s("a")] }, { k: "set", elem: E }, g)).toBe(true)
+    // Lossy by design (the model has one `frac`): the oracle admits any fraction here.
+    expect(encodingInhabits({ k: "frac", decimal: "0.25" }, { k: "lit", value: 0.5 }, g)).toBe(false)
+  })
+
+  it("terminates on an alias-only cycle: nothing inhabits it (T-P4-11)", () => {
+    for (const t of [ref("t:r#X"), ref("t:r#OptA"), { k: "array", elem: ref("t:r#X"), readonly: false } as TsirType]) {
+      expect(inhabits(1, t, g)).toBe(false)
+      expect(encodingInhabits(i(1), t, g)).toBe(false)
+      expect(encodingInhabits({ k: "shared", slots: [], root: i(1) }, t, g)).toBe(false)
+    }
+    // `undefined` inhabits the option cycle without entering it; recursion through a container still terminates.
+    expect(inhabits(undefined, ref("t:r#OptA"), g)).toBe(true)
+    expect(encodingInhabits({ k: "undef" }, ref("t:r#OptA"), g)).toBe(true)
+    expect(inhabits([[], [[]]], ref("t:r#Tree"), g)).toBe(true)
+    expect(encodingInhabits({ k: "arr", items: [{ k: "arr", items: [] }] }, ref("t:r#Tree"), g)).toBe(true)
+    expect(inhabits([], { k: "array", elem: ref("t:r#X"), readonly: false }, g)).toBe(true)
   })
 })

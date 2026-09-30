@@ -145,19 +145,33 @@ def decOption {α : Type} (dec : Dec α) : Dec (Option α)
   | .undef => .ok none
   | v => some <$> dec v
 
-/-- Which primitive keys a TSIR `Map`/`Set` key type admits. -/
+/-- Which primitive keys a TSIR `Map`/`Set` key type admits: every key of a
+kind (`number`, `string`, `boolean`), or only the members of an enum or a
+literal type (T-P4-11) — a key outside them does not inhabit the declared
+type and is malformed, exactly as `decEnum`/`decLitStr`/`decLitNum` reject
+it in every other position. -/
 inductive KeyKind where
   | num
   | str
   | bool
   | any
-  deriving Repr, DecidableEq
+  /-- An enum (`Enum_*`) or string literal key type: its members. -/
+  | strIn (members : List String)
+  /-- A number literal key type: the literal's model image. A fractional
+  literal admits every `frac` (the model has one `frac`), as `decLitNum`. -/
+  | numIn (members : List JsNum)
+  /-- A boolean literal key type. -/
+  | boolIn (members : List Bool)
+  deriving Repr
 
 def keyAdmits : KeyKind → JsKey → Bool
   | .any, _ => true
   | .num, .num _ => true
   | .str, .str _ => true
   | .bool, .bool _ => true
+  | .strIn ms, .str s => ms.any (fun m => JsString.ofString m == s)
+  | .numIn ms, .num n => ms.any (· == n)
+  | .boolIn ms, .bool b => ms.any (· == b)
   | _, _ => false
 
 /-- Distinctness of decoded map/set keys, decided the way `new Map`/`new Set`

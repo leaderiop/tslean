@@ -465,6 +465,19 @@ export function withSmtInputs<T>(
  * declared member. Function, library-model and opaque types are never
  * generated, so nothing inhabits them here. */
 export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boolean {
+  return inhabitsVia(x, ty, ctx, NO_ALIASES)
+}
+
+const NO_ALIASES: ReadonlySet<string> = new Set()
+
+/** `aliases`: the aliases expanded since the last structural step. Meeting
+ * one again means an alias-only cycle (`type A = B; type B = A`), which no
+ * value inhabits (the translator and `arbitraryFor` refuse such a type). A
+ * step into a component of the value (element, field, entry) resets it, so
+ * recursion through a container still terminates on the value; `option`
+ * consumes nothing and keeps it. */
+function inhabitsVia(x: unknown, ty: TsirType, ctx: ValueTypeContext, aliases: ReadonlySet<string>): boolean {
+  const inhabits = (y: unknown, t: TsirType, c: ValueTypeContext): boolean => inhabitsVia(y, t, c, NO_ALIASES)
   switch (ty.k) {
     case "num": return typeof x === "number"
     case "str": return typeof x === "string"
@@ -478,7 +491,8 @@ export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boole
     case "option":
       if (x === undefined) return ty.none !== "null"
       if (x === null) return ty.none !== "undef"
-      return inhabits(x, ty.some, ctx)
+      // No component consumed: an alias cycle through `T | undefined` is still a cycle.
+      return inhabitsVia(x, ty.some, ctx, aliases)
     case "set": return x instanceof Set && [...x].every((e) => inhabits(e, ty.elem, ctx))
     case "map": return x instanceof Map && [...x].every(([k, v]) => inhabits(k, ty.key, ctx) && inhabits(v, ty.value, ctx))
     case "ref": {
@@ -486,7 +500,7 @@ export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boole
       if (decl === undefined) return false
       switch (decl.k) {
         case "enum": return typeof x === "string" && decl.members.includes(x)
-        case "alias": return inhabits(x, decl.target, ctx)
+        case "alias": return !aliases.has(decl.id) && inhabitsVia(x, decl.target, ctx, new Set([...aliases, decl.id]))
         case "record": {
           if (x === null || typeof x !== "object" || Array.isArray(x)) return false
           const o = x as Record<string, unknown>
@@ -565,13 +579,19 @@ function distinctKeys(keys: readonly TslValue[]): boolean {
  * has no encoding, so a type whose none is `null` accepts only its `some`
  * side (the oracle refuses such a function outright).
  *
- * Deliberately STRICTER than the oracle where its decoder is lossy (T-P4-10
- * review): a fractional number literal needs that exact fraction (the model
- * has one `frac`), and a map key / set element must inhabit its declared type
- * (the oracle checks only the key's kind — `KeyKind.str` admits any string
- * for an enum-typed key; follow-up T-P4-11). */
+ * A map key / set element must inhabit its declared type, as the oracle's
+ * key decoders check (`KeyKind.strIn`/`numIn`/`boolIn` for enum and literal
+ * key types, T-P4-11). Deliberately STRICTER than the oracle only where its
+ * decoder is lossy by design: a fractional number literal needs that exact
+ * fraction (the model has one `frac`, so `decLitNum` admits any). An
+ * alias-only cycle is inhabited by nothing. */
 export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContext): boolean {
-  if (v.k === "shared") return encodingInhabits(v.root, ty, ctx)
+  return encodingInhabitsVia(v, ty, ctx, NO_ALIASES)
+}
+
+function encodingInhabitsVia(v: TslValue, ty: TsirType, ctx: ValueTypeContext, aliases: ReadonlySet<string>): boolean {
+  const encodingInhabits = (w: TslValue, t: TsirType, c: ValueTypeContext): boolean => encodingInhabitsVia(w, t, c, NO_ALIASES)
+  if (v.k === "shared") return encodingInhabitsVia(v.root, ty, ctx, aliases)
   switch (ty.k) {
     case "num": return NUMBER_KINDS.has(v.k)
     case "str": return v.k === "str" || v.k === "utf16"
@@ -586,7 +606,7 @@ export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContex
     case "tuple": return v.k === "arr" && v.items.length === ty.elems.length && ty.elems.every((t, i) => encodingInhabits(v.items[i]!, t, ctx))
     case "option":
       if (v.k === "undef") return ty.none !== "null"
-      return encodingInhabits(v, ty.some, ctx)
+      return encodingInhabitsVia(v, ty.some, ctx, aliases)
     case "set": return v.k === "set" && distinctKeys(v.values) && v.values.every((e) => encodingInhabits(e, ty.elem, ctx))
     case "map": return v.k === "map" && distinctKeys(v.entries.map(([k]) => k)) && v.entries.every(([k, x]) => encodingInhabits(k, ty.key, ctx) && encodingInhabits(x, ty.value, ctx))
     case "ref": {
@@ -594,7 +614,7 @@ export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContex
       if (decl === undefined) return false
       switch (decl.k) {
         case "enum": return stringMember(v, decl.members)
-        case "alias": return encodingInhabits(v, decl.target, ctx)
+        case "alias": return !aliases.has(decl.id) && encodingInhabitsVia(v, decl.target, ctx, new Set([...aliases, decl.id]))
         case "union": {
           if (v.k !== "variant") return false
           const variant = decl.variants.find((c) => c.tag === v.tag)

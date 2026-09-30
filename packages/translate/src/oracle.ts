@@ -130,16 +130,22 @@ function codecName(decl: TsirTypeDecl, dir: "enc" | "dec", from: string): string
 
 const O = "TsLean.Oracle"
 
+/** The `KeyKind` of a `Map`/`Set` key type. An enum or literal key type
+ * admits its members only (T-P4-11): the kind alone would let a non-member
+ * key (`"zz"` for `Set<"a" | "b">`) decode to a model value outside the type. */
 function keyKind(type: TsirType, ctx: CodecContext): string {
   const t = resolveAlias(type, ctx)
   switch (t.k) {
     case "num": return `${O}.KeyKind.num`
     case "str": return `${O}.KeyKind.str`
     case "bool": return `${O}.KeyKind.bool`
-    case "lit": return typeof t.value === "string" ? `${O}.KeyKind.str` : typeof t.value === "number" ? `${O}.KeyKind.num` : `${O}.KeyKind.bool`
+    case "lit":
+      if (typeof t.value === "string") return `(${O}.KeyKind.strIn [${leanStr(t.value)}])`
+      if (typeof t.value === "number") return `(${O}.KeyKind.numIn [${numLiteral(t.value)}])`
+      return `(${O}.KeyKind.boolIn [${t.value ? "true" : "false"}])`
     case "ref": {
       const decl = ctx.decls.get(t.decl)
-      if (decl?.k === "enum") return `${O}.KeyKind.str`
+      if (decl?.k === "enum") return `(${O}.KeyKind.strIn [${decl.members.map(leanStr).join(", ")}])`
       return `${O}.KeyKind.any`
     }
     default: return `${O}.KeyKind.any`
@@ -505,6 +511,13 @@ function foreignCodecOwners(type: TsirType, ctx: CodecContext, out: Set<string>,
     }
     return v
   })
+}
+
+/** The Lean decoder term (`TsLean.Oracle.Dec α`) the oracle of `mod` uses for
+ * an argument of `type`: exposed so the decoders can be compared with
+ * `encodingInhabits` (T-P4-11) without generating a whole module. */
+export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readonly TsirModule[]): string {
+  return codec(type, { module: mod, decls: programDecls(modules), aliases: [], refused: refusedDeclarations(modules) }).dec
 }
 
 /** The oracle of one module: its codecs and dispatch entries. */
