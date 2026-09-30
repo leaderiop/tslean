@@ -3,7 +3,7 @@ id: T-PS-17
 title: "SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity"
 phase: PS
 lane: smt
-status: claimed
+status: review
 owner: claude-impl-ps17
 claimed_at: 2026-09-30T15:06:13Z
 size: M
@@ -14,6 +14,7 @@ touches:
   - "packages/smt/src/encode.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/solve.ts"
+  - "packages/smt/src/names.ts"
   - "packages/smt/test/**"
   - "packages/cli/test/smt-differential.test.ts"
   - "spec/components/010-smt-analyzer.md"
@@ -26,7 +27,7 @@ ccr: CCR-EL-178
 
 # T-PS-17 — Fraction magnitudes in re-solve, order transitivity
 
-> **Status:** `todo` · **Size:** M · **Lane:** smt · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** smt · **Priority:** normal
 > **Found by:** the T-PS-15 review (omp-reviewer-2, 2026-09-30). Precision only: every shape below ends `unconfirmed`, never a wrong BOUNDED or REFUTED (pinned in the differential harness).
 
 ## Goal
@@ -41,11 +42,25 @@ Fewer unconfirmed havoc answers on fraction-heavy properties, with BOUNDED and R
 
 ## Acceptance criteria
 
-- [ ] each item has a harness shape pinning the sharper verdict against Node
-- [ ] no BOUNDED contradicted by the harness grids; every exact counterexample still confirms
-- [ ] spec 010 updated with a CCR if the encoding rules change
-- [ ] `pnpm check` exits 0
+- [x] each item has a harness shape pinning the sharper verdict against Node
+- [x] no BOUNDED contradicted by the harness grids; every exact counterexample still confirms
+- [x] spec 010 updated with a CCR if the encoding rules change
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T16:10Z · claude-impl-ps17 · claimed → review
+- Did (one change closes all three items): a fraction carries its exact value, `(jsFrac (fint Int) (fpart Real))` = floor + part in (0, 1) (`packages/smt/src/encode.ts`). The uninterpreted order havoc `hv_le` is gone: the `cmpFail` rows (both operands finite, non-NaN, one a fraction, not the same one) compare exact values (`ordLt`/`ordLe`: ints by payload, fraction vs int by its floor, two fractions lexicographically) — total and transitive for free. Fraction literals are their exact binary64 value (`fractionTerm`, part computed over the rationals); negation is exact ((−k−1) + (1−f)); a non-divisible safe quotient gets the floor of a/b with a havoc part `hv_fdiv` in (0, 1); `Math.floor/ceil/trunc/round` of a fraction are exact (`numFloor/numCeil/numTrunc/numRound`, round = k+1 iff f ≥ 1/2). `wf` (part in (0,1), floor in [−2^52, 2^52)) is asserted on every havoc JsNum result and on each input at its first read (numbers, first N array elements, record fields; lazily, so an unread parameter stays unbound and defaulted as before). Model-fail conditions unchanged (fraction comparisons and roundings stay non-exact: the solver's reals need not be doubles).
+- Why the split representation: a single Real value made Z3 (native 5.1 and the wasm 5.2 pin) diverge on trivial mixed constraints — `k < p < k + 1` over `to_real` of two Ints does not terminate in 60 s (scratch probes t8/t12); `eqLe` timed out at 60 s. With floor + part, ints and reals never share a constraint and those queries are instant.
+- Replay (`packages/smt/src/reify.ts`): `(jsFrac k f)` decodes first to the binary64 number nearest k + f (`fractionValue`, `parseReal`, `rationalToNumber`; refused when that number is an integer), then to the representative sets (`FRACTION_DECODINGS = ["model", …FRACTION_SETS]`); every decoding is tried for a model with fractions. `inputClass` fixes every bound value exactly (fractions by value): the excluded models are exactly those whose every decoding was replayed, so re-solving may keep a position fractional at another magnitude. REFUTED only on a confirming replay (unchanged); an unsat/unknown re-solve leaves the first answer unconfirmed (never BOUNDED); solve.ts's tiers/timeouts untouched.
+- Soundness argument (no new axiom is asserted; the new facts are true of every concrete execution): take any JS execution, map each fraction to its floor and exact part, each havoc to its JS value. Then (a) `wf` holds of every JS number; (b) on `cmpFail` rows both operands are finite non-NaN and JS `<`/`<=`/`===` compare exact values, which `ordLt`/`ordLe`/structural equality compute; NaN and ±Infinity rows are decided by the unchanged spec 006 tables, so no order fact ever applies to NaN (`!(a < b)` is not `b <= a`), transitivity is that of the reals restricted to finite non-NaN values; (c) −(k+f) is exact in binary64; (d) for safe a, |b| ≥ 2 non-divisible, fl(a/b) keeps floor(a/b) (distance ≥ 1/|b| > half-ulp of |a/b| < 2^53/|b|; rounding monotone); (e) Math.round(x) = floor(x + 1/2) mathematically (ES spec), floor/ceil/trunc exact; −0 folds as before and zero divisors keep their per-occurrence havoc. So every execution is a model: unsat ⇒ no violating execution (BOUNDED sound). Strings: `<` on strings is still unsupported (unknown), mixed types are never `===` and relational mixes are unsupported, so no order fact covers them.
+- Found while implementing: computing a negative literal's part in binary64 (`-0.1 - Math.floor(-0.1)` = 0.9 rounds) misorders `-0.1` against the next double — a false BOUNDED. Fixed (BigInt dyadic arithmetic) and pinned: harness `negLit(x: -0.1)` is red with the binary64 part (grid contradicts BOUNDED), green now; the front end lowers source `-0.1` as `neg(0.1)`, so only literal types reach it; `fraction-value.test.ts` round-trips 400 seeded doubles (subnormals, ±(2^52 − 0.5)) through the literal term and Z3's model text.
+- Harness (`packages/cli/test/smt-differential.test.ts`, +10 shapes, grid-checked vs Node): item 1 `roundQuarter` (0.25 < x < 0.5, REFUTED via the model's magnitude), `negZeroBand` (1/Math.round(x) on (−0.5, 0), REFUTED), `fracTenth` (x === 0.1, REFUTED), `fracArr` (fractions in an array element and a record field, REFUTED); item 2 `ltCycle` and `rvTrans` havoc → **BOUNDED** (grids incl. NaN), `mixedCycle` BOUNDED, `leChainNaN` BOUNDED, `transNaN` (only cex has b = NaN; REFUTED — an order axiom over NaN would make it a false BOUNDED); item 3 `roundSmall` and `fracLitInt` BOUNDED (unsafe ints no longer satisfy `x > -0.5`); `unitInterval`, `fracLit` now pinned REFUTED; `negLit` as above. Red on main: 11 of the new/changed cases fail (transNaN and unitInterval pass on both: control and rep-set hit).
+- Unit tests: `packages/smt/test/fraction-order.test.ts` (14: transitivity/totality BOUNDED; NaN controls transNaN/totalNaN/leSelfNaN REFUTED; literal vs integer; a model real strictly between two adjacent doubles stays unconfirmed; exact round/floor/ceil/negation/quotient floor; `1/3 > 0.3333333333333333` never BOUNDED — a/b is not the rounded quotient), `fraction-value.test.ts` (exact literals, round-trips, rational parsing, decoding), `precision.test.ts` re-solve block rewritten (exact-value class; new "second fraction magnitude at the same position" test: forced model a = 3.5 on `0.25 < a < 0.5` → REFUTED after 1 round, was unsat), `replay-inputs.test.ts` (model magnitude first; set fallback now forced deterministically). Red check against main's `src/` (encode/reify/names): fraction-order + precision → 10 failed, all precision gains; the NaN/soundness controls pass on both.
+- Acceptance: `pnpm vitest run packages/smt` → 13 files, 138 passed (3 runs); `pnpm vitest run packages/cli/test/smt-differential.test.ts packages/cli/test/analyze.test.ts` → 128 passed; `pnpm ts-lean analyze --bench` → 4 confirmed seeded bugs (median 181 ms, load ≈ 60); `pnpm tsc -p packages/tsconfig.json` → 0; spec `check-registries` / `check-links` (176) / `check-ccr` (171/171) → OK; `node scripts/check-plan.mjs` → OK; `pnpm check` → see below.
+- Spec: EL-COMP-010 revision 1.4 (§2 datatype, well-formedness, exact fraction rows, havoc list; §6 model-fail wording; §7 decoding order and block class), spec/README 1.175, CCR-EL-178.
+- Touches: added `packages/smt/src/names.ts` (doc comment only: its list of internal symbols named `fid_<n>`/`fid_div`, now gone; no in-flight task holds it). `packages/smt/src/index.ts` not touched (new reify exports are used by tests via the module path). solve.ts unchanged.
+- Residual (precision, not soundness): fraction arithmetic (`+ − × %` with a fraction, and a quotient's part) is still havoc; a model real that is not a binary64 value can produce unconfirmable havoc models (`gap` test); record-nested arrays beyond N elements are not asserted well-formed (an ill-formed value only fails the model-magnitude decoding; the representative sets still run).
+
