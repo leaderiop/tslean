@@ -3,9 +3,9 @@ id: T-PS-13
 title: "The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted"
 phase: PS
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt-2
+claimed_at: 2026-09-30T02:36:00Z
 size: S
 priority: normal
 depends_on: [T-PS-12]
