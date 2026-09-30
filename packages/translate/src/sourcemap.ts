@@ -2,6 +2,7 @@ import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { toCanonicalJson } from "@ts-lean/tsir"
 import { namespacePrefix } from "./layout.ts"
 import { declName, leanName } from "./types.ts"
+import { declLeanName } from "./fresh-names.ts"
 
 /** Source maps: Lean declaration <-> TypeScript span (T-P2-08, EL-COMP-004).
  *
@@ -141,7 +142,7 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
       refused.push({ tsirId: fn.id as string, reporter: "translator", codes: [hit.code], ts: fn.span, message: hit.message, leanLine: hit.line })
       continue
     }
-    const name = leanName(fn.name)
+    const name = declLeanName(fn.name)
     push({ lean: `${prefix}.${name}`, kind: "function", tsirId: fn.id as string, leanLine: findDeclLine(lines, name, `function ${fn.id}`), ts: fn.span, spanSource: "tsir" })
   }
   for (const constant of mod.constants) {
@@ -150,7 +151,7 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
       refused.push({ tsirId: constant.id as string, reporter: "translator", codes: [hit.code], ts: constant.span, message: hit.message, leanLine: hit.line })
       continue
     }
-    const name = leanName(constant.name)
+    const name = declLeanName(constant.name)
     push({ lean: `${prefix}.${name}`, kind: "constant", tsirId: constant.id as string, leanLine: findDeclLine(lines, name, `constant ${constant.id}`), ts: constant.span, spanSource: "tsir" })
   }
   for (const decl of mod.types) {

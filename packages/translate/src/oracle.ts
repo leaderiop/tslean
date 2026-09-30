@@ -4,6 +4,7 @@ import type { DeclRefusal } from "./funs.ts"
 import { moduleNamespace, namespacePrefix } from "./layout.ts"
 import { declName, leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
+import { declLeanName } from "./fresh-names.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean DRT oracles (T-P4-02, ADR-EL-014, EL-COMP-009 §7).
@@ -436,7 +437,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
           lines: [
             `/-- \`${item.id}\` (a module constant). -/`,
             `def ${name} : ${O}.Entry`,
-            `  | [] => .ok (${r.enc} ${prefix}.${leanName(c.name)})`,
+            `  | [] => .ok (${r.enc} ${prefix}.${declLeanName(c.name)})`,
             `  | args => ${O}.arity 0 args`,
           ],
         })
@@ -458,7 +459,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       const result = codec(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codec(thrown, ctx).enc
       const args = params.map((_, i) => `a${i}`)
-      const call = `${prefix}.${leanName(fn.name)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
+      const call = `${prefix}.${declLeanName(fn.name)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
       out.push({
         entry: base,
         lines: [

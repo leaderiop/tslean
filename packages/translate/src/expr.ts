@@ -10,6 +10,7 @@ import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { refLeanName } from "./fresh-names.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -412,7 +413,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "var": {
       const name = localName(String(expr.ref))
       if (name === "__result") return pure(ident(ctx.resultName ?? "__result"))
-      return narrow(name, expr.type, ctx) ?? pure(raw(leanName(name)))
+      return narrow(name, expr.type, ctx) ?? pure(raw(refLeanName(String(expr.ref))))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -452,7 +453,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
-          ? pure(raw(leanName(localName(String(side.ref)))))
+          ? pure(raw(refLeanName(String(side.ref))))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
@@ -1067,7 +1068,7 @@ function calleeIsLocal(id: string, ctx: EmitContext): boolean {
 /** A callee in another corpus module is namespace-qualified
  * (`TsLeanCorpus.Apps.Other.callee`; the generator adds the import). */
 function qualifiedCallee(id: string, ctx: EmitContext): string {
-  const name = leanName(localName(id))
+  const name = refLeanName(id)
   const path = declModule(id)
   return calleeIsLocal(id, ctx) || path === null ? name : `${namespacePrefix(path)}.${name}`
 }

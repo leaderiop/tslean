@@ -9,7 +9,7 @@ import { leanName, leanType, localName } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
-import { declarationNames, generatedFor, reservingFresh } from "./fresh-names.ts"
+import { declLeanName, declarationNames, generatedFor, reservingFresh } from "./fresh-names.ts"
 import { refuse, refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
 
@@ -171,7 +171,7 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   })
   const binder = errorType === null ? "{ε : Type} " : ""
   const resultType = tyOf(fn.result, inner)
-  const signature = `def ${leanName(fn.name)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
+  const signature = `def ${declLeanName(fn.name)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
   const lines: string[] = [...throwUnionDecl(fn), signature.replace(/ +:/, " :")]
   if (fn.body.length === 0) {
     lines.push("  pure ()")
@@ -334,7 +334,7 @@ function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContex
   const fresh = reservingFresh(ctx.fresh, declarationNames(value, module), generatedFor(ctx.generated, `c:${constant.name}`))
   const emitted = emitExpr(value, { ...ctx, fresh, locals: new Map() })
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
-  return [`def ${leanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`]
+  return [`def ${declLeanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`]
 }
 
 /** Module constants (their `def`s or refusal lines). */

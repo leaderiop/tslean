@@ -7,7 +7,7 @@ import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { emitTypeDecls } from "../src/emit.ts"
 import { emitFunctions, errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { EMITTER_VOCABULARY, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/fresh-names.ts"
+import { EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/fresh-names.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -33,6 +33,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/name-capture"
 const INPUT = `${DIR}/input.ts`
 const PROBE = `${DIR}/task-probe.ts`
+const MODULE_NAMES = `${DIR}/module-names.ts`
 
 /** A JS value as a Lean term of the model, by the TS type of its slot:
  * `n` number, `o` number | undefined, `b` boolean, `s` string, `l` number
@@ -117,6 +118,11 @@ const ROWS: readonly Row[] = [
   r("throwJsLocal", [4], "n", "n", 5, "no elaboration: `throwJs (…)` applied the local"),
   r("throwJsLocal", [-1], "n", "n", "throws", "no elaboration"),
   r("epsilonLocal", [3], "n", "n", 6, "no elaboration: `(ε := ε)` named the local"),
+  r("useNone", [3], "n", "o", undefined, "some 5 (silent): `return none` named the module constant `none`", MODULE_NAMES),
+  r("useNone", [-2], "n", "o", -2, "no elaboration: `(some a)` named the module function `some`", MODULE_NAMES),
+  r("optOf", [4], "n", "o", 5, "no elaboration", MODULE_NAMES),
+  r("optOf", [0], "n", "o", undefined, "no elaboration", MODULE_NAMES),
+  r("readNone", [], "", "o", 5, "no elaboration", MODULE_NAMES),
 ]
 
 async function fixture(): Promise<{ readonly program: TsirProgram; readonly generic: ReadonlySet<string> }> {
@@ -181,6 +187,9 @@ describe("a source local spelled like an invented name, in the real Lean compile
     expect(input).toContain("let «none#0» :=")
     expect(input).toContain("let «ε#0» :=")
     expect(input).not.toMatch(/let loop_46_st\) ←|\(_, loop_46_st\)/)
+    const names = moduleText(program.modules.find((m) => m.path === MODULE_NAMES)!).join("\n")
+    expect(names).toContain("def none' : (Option TsLean.JsNum) := inner")
+    expect(names).toContain("def some' {ε : Type}")
   })
 })
 
@@ -262,8 +271,8 @@ function checkModule(mod: TsirModule, problems: string[], label: string): Checke
     const head = /^\s*def ([^\s]+)/.exec(chunk)
     if (head === null) continue
     const name = head[1]!
-    const fn = mod.functions.find((f) => f.name === name || `«${f.name}»` === name)
-    const constant = mod.constants.find((c) => c.name === name || `«${c.name}»` === name)
+    const fn = mod.functions.find((f) => declLeanName(f.name) === name)
+    const constant = mod.constants.find((c) => declLeanName(c.name) === name)
     const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn)) : constant !== undefined ? sourceLeanNames(constant.value) : new Set<string>()
     // Every LOCAL name the renaming kept: never vocabulary.
     const renamed = fn !== undefined ? withEmissionNames(fn) : constant?.value

@@ -68,6 +68,22 @@ export function isEmitterVocabulary(name: string): boolean {
   return EMITTER_VOCABULARY.has(name) || TYPE_NAME.test(name)
 }
 
+/** The Lean name of a module function or constant. A declaration spelled
+ * like the emitter's vocabulary (`export const none = …`, `function some`)
+ * would shadow it in its module's namespace — Lean prefers the namespace's
+ * `none` to the root one, so `return undefined`, emitted `return none`,
+ * returned the constant (measured, T-P2-40) — so it is named with a trailing
+ * `'`, which no JavaScript identifier contains and no invented name carries. */
+export function declLeanName(name: string): string {
+  return isEmitterVocabulary(name) ? leanName(`${name}'`) : leanName(name)
+}
+
+/** The Lean name a TSIR reference emits: a module declaration (`v:`) by
+ * {@link declLeanName}, a local by its (already scoped) name. */
+export function refLeanName(id: string): string {
+  return id.startsWith("v:") ? declLeanName(localName(id)) : leanName(localName(id))
+}
+
 /** Every Lean name an id under `value` spells: the `l:` and `v:` strings
  * anywhere in a TSIR declaration (a superset of the names its body can
  * mention; an over-approximation only skips a counter value). */
@@ -76,7 +92,7 @@ export function sourceLeanNames(value: unknown, out: Set<string> = new Set()): S
     if (value.startsWith("l:") || value.startsWith("v:")) {
       const name = localName(value)
       out.add(name)
-      out.add(leanName(name))
+      out.add(refLeanName(value))
     }
     return out
   }
@@ -93,8 +109,8 @@ export function sourceLeanNames(value: unknown, out: Set<string> = new Set()): S
  * and the module's function, constant and type declaration names. */
 export function declarationNames(declaration: unknown, module: TsirModule | undefined): ReadonlySet<string> {
   const out = sourceLeanNames(declaration)
-  for (const fn of module?.functions ?? []) out.add(leanName(fn.name))
-  for (const c of module?.constants ?? []) out.add(leanName(c.name))
+  for (const fn of module?.functions ?? []) out.add(declLeanName(fn.name))
+  for (const c of module?.constants ?? []) out.add(declLeanName(c.name))
   for (const t of module?.types ?? []) out.add(declName(t.id, t.k))
   return out
 }

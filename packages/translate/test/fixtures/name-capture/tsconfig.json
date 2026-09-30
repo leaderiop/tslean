@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "task-probe.ts"]
+  "files": ["input.ts", "task-probe.ts", "module-names.ts"]
 }
