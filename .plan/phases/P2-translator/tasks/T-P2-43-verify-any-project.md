@@ -3,9 +3,9 @@ id: T-P2-43
 title: "`ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out`"
 phase: P2
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p243
+claimed_at: 2026-09-30T00:00:00Z
 size: M
 priority: normal
 depends_on: [T-P2-10]
@@ -22,11 +22,12 @@ touches:
 kpis: [TSL-S4, TSL-C3]
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-170
 ---
 
 # T-P2-43 — `verify` / `translate` beyond the repository corpus
 
-> **Status:** `todo` · **Size:** M · **Lane:** evidence · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** evidence · **Priority:** normal
 > **Found by:** T-P2-10 (omp-drt-cli), 2026-09-30.
 
 ## Goal

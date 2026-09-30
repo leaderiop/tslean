@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 81 |
-| `claimed` | 2 |
+| `todo` | 80 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -204,7 +204,7 @@ Sizes: S = 92, M = 127, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-40](phases/P2-translator/tasks/T-P2-40-fresh-name-capture.md) | A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation | translate | S | ★ | — |  | `done` | omp-translate-40 |
 | [T-P2-41](phases/P2-translator/tasks/T-P2-41-non-boolean-logic-and-literal-concat.md) | Extracted `&&`/`\|\|`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate | translate | S |  | — |  | `done` | omp-translate-40 |
 | [T-P2-42](phases/P2-translator/tasks/T-P2-42-unused-monadic-binders.md) | Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code | translate | S |  | — |  | `todo` | — |
-| [T-P2-43](phases/P2-translator/tasks/T-P2-43-verify-any-project.md) | `ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out` | evidence | M |  | T-P2-10 |  | `todo` | — |
+| [T-P2-43](phases/P2-translator/tasks/T-P2-43-verify-any-project.md) | `ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out` | evidence | M |  | T-P2-10 |  | `claimed` | claude-impl-p243 |
 | [T-P2-44](phases/P2-translator/tasks/T-P2-44-loop-body-vc-automation.md) | `tsl_vcgen` closes an emitted loop body without manual unfolding: JsNum leaf specs and a let-transparent `tsl_finish` | lean | M |  | T-P2-35 |  | `todo` | — |
 | [T-P2-45](phases/P2-translator/tasks/T-P2-45-axiom-audit-kernel-replay.md) | `check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today | lean | S |  | T-P2-10 |  | `done` | omp-lean-245b |
 | [T-P2-46](phases/P2-translator/tasks/T-P2-46-lean-reserved-spellings.md) | A TypeScript name spelled like a Lean token (`mut`, `unless`, `Type`, `local`, `using`, `sorry`, `λ`…) or holding a letter Lean does not accept (Cyrillic, fullwidth) emits Lean that does not parse | translate | S |  | T-P2-40, T-P2-47 |  | `done` | omp-translate-47 |
