@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -180,3 +180,93 @@ The comparator applies these equivalences, and only these, when it compares an
 - An engine limit on the TS side (a `RangeError` for an exhausted call stack)
   is not ECMAScript semantics and is classified outside the model, like `div?`.
 
+## 8. The comparator and the DRT gate
+
+`ts-lean drt` (`packages/cli/src/commands/drt.ts`; engine
+`packages/drt/src/run.ts`, comparator `packages/drt/src/compare.ts`) runs
+every exported declaration that has an oracle entry on seeded inputs, in
+Node (the real TypeScript module) and in the `tsl-oracle`, and puts each case
+in exactly one bucket. A declaration that is not exported, has no oracle
+entry (§7.3) or no generator is listed as not run, with the reason; it is
+never counted.
+
+### 8.1 Buckets
+
+| Bucket | When | Gate |
+| --- | --- | --- |
+| `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2, and Node showed nothing §8.3 lists | counted |
+| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass |
+| `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result or thrown value with no `tsl-value/0` form at its declared type; equal values with a §8.3 observation | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an answer whose meaning the encoding leaves open (§8.4) | fails |
+
+### 8.2 Value comparison
+
+Values are compared at the declared type (result, declared thrown record, or
+none for an opaque thrown value). The only equivalences are those of §2 and
+§7.4: `negZero` equals `int 0`; a Lean `{"frac": ""}` equals any TS
+fraction (a Lean fraction with digits equals only the same double); an
+absent optional field equals one holding `{"undef": true}`. Everything else
+is strict: NaN equals only NaN and each infinity only itself; integers are
+exact; strings are compared by UTF-16 code unit (the plain and `{utf16}`
+forms of one string are equal; a lone surrogate equals nothing else); map
+entries and set members are compared in insertion order; record fields are
+compared by name (both encoders emit declaration order, §4), an undeclared,
+duplicated or one-sided field is a mismatch, and without a declared record
+an absent field never equals `{"undef": true}`; a `{shared}` envelope is
+compared by its resolved root and an unresolved `{ref}` never agrees.
+
+### 8.3 Node-side observations
+
+The model's records are exact and its values plain. A Node value (result,
+thrown value, or argument after the call) that holds an own field its
+declared record does not declare, an instance of a class, a function, a
+symbol key, an accessor or an array hole is a `divergence` even when the
+encoded values agree. An argument that the effect summary does not declare
+mutated must be unchanged by the call (compared kind-exactly); the post-state
+of a declared-mutated parameter is not compared (the protocol answers none)
+and is reported as a blind spot. A module whose function mutates captured
+state runs every call in a fresh worker; other modules share one worker per
+module.
+
+### 8.4 The sentinel spellings
+
+The canonical encoding spells the strings `"NaN"`, `"+Inf"` and `"-Inf"`
+like the number sentinels (§1). Until the encoding separates them, the
+harness sends such a string input in its `{utf16}` form (which every decoder
+reads as the exact string, §3); it reads a Lean sentinel at a string-typed
+position as the string and at a number-typed position as the number (the
+oracle codecs are type-directed, §7.3); and at a position with no type
+guidance a Lean sentinel that matches the Node value under either reading is
+a `harness` failure, never agreement. Node values are encoded from their
+JavaScript types, never re-read from JSON.
+
+### 8.5 Timeouts, confirmation and shrinking
+
+A case whose first verdict involves a timeout or a crash on either side is
+re-run once, on fresh processes, with six times the per-call budget, and
+that verdict is the case's: machine load does not change a report, and a
+program that does not terminate times out again. Each `(declaration,
+divergence kind)` is confirmed by re-running its first case on a fresh
+worker and oracle process; a divergence that does not reproduce is `flaky`
+and fails the gate. A confirmed divergence is shrunk by fast-check replay of
+its case (the declaration's seed and the case index as the replay path)
+under a property that fails exactly when the same divergence kind recurs, so
+every accepted shrink step is itself a re-run divergence; the minimal input
+is re-run once more before it is reported.
+
+### 8.6 Seeds, report and verdict
+
+Each declaration's inputs are drawn from its own seed, derived from the run
+seed and the declaration id, so they do not depend on which declarations ran,
+in which order or on how many lanes. The report `<profile>.json`
+(`tsl-drt-report/0`) states the seed, cases per declaration, the per-
+declaration counts (cases, distinct inputs, agreeing `ok` and `throw`,
+outside by reason, the out-of-model ratio, divergences, harness failures),
+the declarations not run, warnings (an out-of-model ratio above 50 %, or no
+agreement at all) and the blind spots; `divergences.json` lists each
+divergence with its kind, status, occurrences, first input, minimal input,
+both sides' outcomes and a replay command. Neither file holds a timing, so
+both are byte-identical for one seed and corpus (`--bench` writes timings to
+`bench.json`). The gate passes only with zero divergences, zero flaky
+divergences and zero harness failures; the nightly profile also requires at
+least 10⁶ cases.

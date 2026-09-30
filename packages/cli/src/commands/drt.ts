@@ -102,6 +102,7 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       if (v === undefined) return "--tsir needs a directory"
       args.tsir = v
     } else if (a === "--bench") args.bench = true
+    else if (a === "--verbose") args.verbose = true
     else if (a === "--help" || a === "-h") args.help = true
     else return `unknown option ${a}`
   }

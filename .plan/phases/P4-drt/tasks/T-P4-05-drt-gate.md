@@ -3,7 +3,7 @@ id: T-P4-05
 title: "Comparator, classification, shrinking and the `ts-lean drt` gate"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: claude-impl-p405
 claimed_at: 2026-09-30T13:11:12Z
 size: L
@@ -17,6 +17,14 @@ touches:
   - "scripts/check-steps/80-drt-pr.mjs"
   - ".reports/tsl/drt/**"
   - "packages/drt/test/compare.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/cli/test/drt.test.ts"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: [TSL-S3, TSL-P4]
 adrs: [ADR-EL-014]
 evidence: []
