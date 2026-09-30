@@ -65,6 +65,12 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     expect(named(input, "union", "Shape").variants.map((v) => v.tag)).toEqual(["\uD801", "\uDC01", "\uFFFD", "\uFEFFk"])
     expect(named(input, "union", "Tagged").variants.map((v) => v.tag)).toEqual(["\uDC02", "plain"])
     expect(named(input, "record", "Keys").fields.map((f) => f.name)).toEqual(["\uD800", "\uDC00", "\uFFFD", "\uFFFD\uFFFD\uFFFD", "\uDBFF", "z"])
+    // A quoted name typed by its property's literal (same checker image) does
+    // not stand for that literal: the field is "\uDC04", its type "\uD804".
+    expect(named(input, "record", "Crossed").fields).toEqual([
+      { name: "\uDC04", type: { k: "lit", value: "\uD804" }, optional: false },
+      { name: "n", type: { k: "num" }, optional: false },
+    ])
     const inline = input.find((t) => t.k === "record" && t.fields.some((f) => f.name === "y"))
     expect(inline?.k === "record" ? inline.fields.map((f) => f.name) : []).toEqual(["\uDFFF", "\uD83D", "y"])
     // The Schema text path: `Schema.Literal("\uD800")` is one unit, `"a\"b,c"`

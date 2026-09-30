@@ -83,3 +83,12 @@ export type Spliced = `a${"\uD800"}`
 export const splicedLen = (s: Spliced): number => s.length
 export type Mapped = { readonly [P in "\uD803" | "ok"]: number }
 export const mappedOk = (m: Mapped): number => m.ok
+
+// A quoted NAME is not an expression: the checker types it as its property
+// (here the literal "\uD804"), whose image equals the name's; it must not
+// stand for that literal type.
+export interface Crossed { readonly "\uDC04": "\uD804"; readonly n: number }
+export const crossedN = (n: number): number => {
+  const c: Crossed = { "\uDC04": "\uD804", n }
+  return c.n
+}

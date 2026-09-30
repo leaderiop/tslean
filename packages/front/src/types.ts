@@ -293,7 +293,7 @@ interface LiteralHandle {
   getRegularType?: () => { readonly id: number } | undefined
 }
 
-/** Per checker: string literal type id \u2192 the exact value of the source
+/** Per checker: string literal type id → the exact value of the source
  * literals of that type, `null` when two literals of one type disagree. */
 const exactLiteralIndexes = new WeakMap<object, Map<number, string | null>>()
 
@@ -370,7 +370,7 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
 /** The exact value of a string literal type: the checker's value when it is
  * exact, else the cooked text of the source literals of that type
  * (`exactLiteralIndex`); `undefined` when no source literal determines it
- * (T-P2-48). Not a string literal type \u2192 `undefined`. */
+ * (T-P2-48). Not a string literal type → `undefined`. */
 export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): string | undefined {
   if (!type.isLiteralType()) return undefined
   const value = (type as unknown as LiteralHandle).value

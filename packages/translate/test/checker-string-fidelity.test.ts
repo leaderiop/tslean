@@ -62,6 +62,7 @@ const ROWS: readonly Row[] = [
   ...input.n("taggedTag", 2, "s"),
   // records whose field names hold lone surrogates / U+FFFD
   ...input.n("keysZ", 3, "n"), ...input.n("inlineY", 3, "n"),
+  ...input.n("crossedN", 2, "n"),
   // a generic call inferred through lone-surrogate-named properties
   ...["\uD800", "\uFFFD", "x"].map((s): Row => ({ module: INPUT, fn: "secondOf", args: [s], slots: ["s"], result: "s" })),
   // Schema initializer text
@@ -99,7 +100,7 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
       const c = `(${fn}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
       return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    expect(guards.length).toBe(292)
+    expect(guards.length).toBe(294)
     const emitted = modules.flatMap((m) => moduleText(m)).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
     // No lone surrogate reaches Lean CODE as U+FFFD (names are ⟪XXXX⟫-quoted,
