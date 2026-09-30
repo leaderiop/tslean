@@ -457,6 +457,124 @@ export function band(a: number, b: number): number {
   if ((a > 1 && a < 2 && b === 6) || (a > 0 && a < 1 && b === 5)) return -1
   return 1
 }
+// --- reviewer shapes (omp-reviewer-2, T-PS-15) -------------------------------
+// x <= x is false for NaN only: without a requires the bug is real.
+//@ ensures __result > 0
+export function rvLeSelfNaN(x: number): number {
+  if (!(x <= x)) return -1
+  return 1
+}
+// x < x never holds, fraction or NaN.
+//@ ensures __result > 0
+export function rvLtSelf(x: number): number {
+  if (x < x) return -1
+  return 1
+}
+// The same fraction compared with itself is exact (identity).
+//@ requires x > 0 && x < 1
+//@ ensures __result > 0
+export function rvFracSelf(x: number): number {
+  if (!(x <= x) || x < x || x !== x) return -1
+  return 1
+}
+// a < b && b < a without a requires: NaN makes both false; still true.
+//@ ensures __result > 0
+export function rvLtAsym(a: number, b: number): number {
+  if (a < b && b < a) return -1
+  return 1
+}
+// Totality holds for non-NaN operands only: NaN is a real bug.
+//@ ensures __result > 0
+export function rvTotalNaN(a: number, b: number): number {
+  if (!(a <= b || b <= a)) return -1
+  return 1
+}
+// Transitivity-dependent true claim: without a transitivity axiom the
+// analyzer may only answer an unconfirmed havoc model, never BOUNDED wrongly
+// (the grid re-checks a BOUNDED) and never REFUTED (the evaluator re-checks).
+//@ ensures __result > 0
+export function rvTrans(a: number, b: number, c: number): number {
+  if (a < b && b < c && c <= a) return -1
+  return 1
+}
+// Transitivity-dependent false claim with integers: an exact bug.
+//@ ensures __result > 0
+export function rvTransBug(a: number, b: number, c: number): number {
+  if (a < b && b < c && a < c) return -1
+  return 1
+}
+// Math.round(0.5) is 1: a real bug the fraction representatives reach.
+//@ requires x > 0 && x < 1
+//@ ensures __result !== 1
+export function rvRoundHalf(x: number): number {
+  return Math.round(x)
+}
+// Math.round(-0.25) is −0, so 1 / it is −Infinity: a TRUE property the
+// −0 fold must not refute.
+//@ requires x > -0.5 && x < 0
+//@ ensures __result < 0
+export function rvRoundNegZero(x: number): number {
+  return 1 / Math.round(x)
+}
+// Math.trunc(-0.5) is −0: 1 / it is −Infinity (true property).
+//@ requires x > -1 && x < 0
+//@ ensures __result < 0
+export function rvTruncNegZero(x: number): number {
+  return 1 / Math.trunc(x)
+}
+// Math.floor(-0) is −0: 1 / it is −Infinity, a real bug that replay cannot
+// reach (inputs decode +0), so never BOUNDED (the grid holds −0).
+//@ ensures __result > 0
+export function rvFloorNegZero(x: number): number {
+  return 1 / Math.floor(x)
+}
+// floor(x) < x < ceil(x) for a fraction: floor and ceil never meet.
+//@ requires x > 0 && x < 1
+//@ ensures __result > 0
+export function rvFloorCeil(x: number): number {
+  if (Math.floor(x) === Math.ceil(x)) return -1
+  return 1
+}
+// floor(x) >= x never holds for a fraction in (0, 1).
+//@ requires x > 0 && x < 1
+//@ ensures __result > 0
+export function rvFloorBelow(x: number): number {
+  if (Math.floor(x) >= x) return -1
+  return 1
+}
+// Math.floor(x) === x for an integer: a real bug.
+//@ ensures __result > 0
+export function rvFloorFix(x: number): number {
+  if (Math.floor(x) === x) return -1
+  return 1
+}
+// Only 0.5 + 0.5 === 1 in (0, 1), and it is excluded: re-solving exhausts
+// its rounds without a confirmed model (true property).
+//@ requires x > 0 && x < 1 && x !== 0.5
+//@ ensures __result > 0
+export function rvExhaust(x: number): number {
+  if (x + x === 1) return -1
+  return 1
+}
+// Records: nested records and arrays in replay.
+interface RvN { readonly p: P; readonly xs: readonly number[] }
+//@ ensures __result > 0
+export function rvNested(n: RvN): number {
+  if (n.p.x === 2 && n.xs.length === 1 && n.xs[0]! === 7) return -1
+  return 1
+}
+//@ ensures __result > 0
+export function rvRecArr(ps: readonly P[]): number {
+  if (ps.length === 2 && ps[1]!.x === 5) return -1
+  return 1
+}
+// A record with an optional field: never a wrong verdict.
+interface RvO { readonly a?: number; readonly b: number }
+//@ ensures __result > 0
+export function rvOpt(o: RvO): number {
+  if (o.b === 3) return -1
+  return 1
+}
 `
 
 /** JavaScript evaluation of a spec expression (the real semantics the
@@ -605,6 +723,24 @@ const CASES: Readonly<Record<string, Case>> = {
   ltBoth: { pinned: { spec: "bounded", "no-fail": "bounded" } },
   ltCycle: { grid: { c: [0, 1, 0.5, -0.5, 2] }, pinned: { spec: "havoc", "no-fail": "bounded" } },
   roundNear: { pinned: { spec: "havoc" } },
+  rvLeSelfNaN: { pinned: {}, refuted: ["spec"] },
+  rvLtSelf: { pinned: {} },
+  rvFracSelf: { pinned: {} },
+  rvLtAsym: { pinned: {} },
+  rvTotalNaN: { pinned: {}, refuted: ["spec"] },
+  rvTrans: { grid: { a: [0, 1, 0.5, -0.5, NaN], b: [0, 1, 0.5, -0.5, NaN], c: [0, 1, 0.5, -0.5, 2, NaN] }, pinned: {} },
+  rvTransBug: { pinned: {}, refuted: ["spec"] },
+  rvRoundHalf: { grid: { x: [0.5, 0.25, 0.75, 0.49999999999999994] }, pinned: {} },
+  rvRoundNegZero: { grid: { x: [-0.25, -0.49999999999999994, -1e-300] }, pinned: {} },
+  rvTruncNegZero: { grid: { x: [-0.5, -0.25, -0.999] }, pinned: {} },
+  rvFloorNegZero: { pinned: {} },
+  rvFloorCeil: { grid: { x: [0.5, 0.25, 0.999, 1e-300] }, pinned: {} },
+  rvFloorBelow: { grid: { x: [0.5, 0.25, 0.999, 1e-300] }, pinned: {} },
+  rvFloorFix: { pinned: {}, refuted: ["spec"] },
+  rvExhaust: { grid: { x: [0.25, 0.5, 0.75, 0.1, 0.3] }, pinned: {} },
+  rvNested: { grid: { n: [{ p: { x: 2 }, xs: [7] }, { p: { x: 2 }, xs: [] }, { p: { x: 0 }, xs: [7] }] }, pinned: {}, refuted: ["spec"] },
+  rvRecArr: { grid: { ps: [[], [{ x: 5 }], [{ x: 0 }, { x: 5 }], [{ x: 5 }, { x: 0 }]] }, pinned: {}, refuted: ["spec"] },
+  rvOpt: { grid: { o: [{ b: 3 }, { a: 1, b: 3 }, { b: 0 }] }, pinned: {} },
 }
 
 // --- grid ----------------------------------------------------------------------
