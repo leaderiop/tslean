@@ -3,7 +3,7 @@ id: T-PS-21
 title: "`analyze --bench` labels an entry BOUNDED only when every query of it is bounded"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: claude-impl-ps21
 claimed_at: 2026-09-30T10:59:46Z
 size: S
@@ -61,3 +61,12 @@ A bench entry of `ts-lean analyze --bench` is `BOUNDED` only when every query th
 - Deviations: `touches` narrowed from `packages/cli/test/**` to `packages/cli/test/analyze.test.ts` (check-plan flagged overlap with T-P2-43's verify/extract tests). The summary fix goes beyond the bench label; it is the same false-aggregation defect (task brief: audit and fix every such site).
 - Open: none.
 - Next: reviewer re-runs the red check by restoring the old bench rule in `benchEntryVerdict` and row-based summary counts.
+
+### 2026-09-30T13:45Z · claude-reviewer-ps21 · review → done
+- Review: approved with one reviewer fix. Main had not moved past the claim (59625f98); no rebase needed.
+- Semantics checked against spec 010 §6/§7, ADR-EL-015 and KPI-GATES: BOUNDED is universal ("no input … violates the property" within N), so a function or entry is BOUNDED only when every query is. Both queries are planned at the same `depth` (plan.ts `common`), so every bound means the same N and the min is exact (and safe if they ever differ). REFUTED is existential and comes only from replay (§7). A `no-fail` REFUTED is the implicit property the planner checks for every num-typed result (the result left the safe-integer domain, or it threw on real TypeScript). The rows already reported it as REFUTED before this task, so treating it as a function-level refutation is consistent. `confirmedCount`/`medianMs` still count only the `spec` refutations of the seeded bugs, the same set as before (all 4 entries REFUTED via `spec`, asserted). Timeout/unknown safety: `aggregateVerdict` returns BOUNDED only when no part is REFUTED/unconfirmed/unknown (closed `Verdict` union) and at least one part exists. REFUTED only from `replay`. Thrown solves and no-query functions give `unknown`.
+- Defect found and fixed (7652930c): the per-function summary hid TSL-S8 evidence. A function with a REFUTED `spec` and an unconfirmed `no-fail` (an encoder bug) is REFUTED, so `summary.unconfirmed` went from 1 (per row) to 0, while TSL-S8 (hard: "0 unconfirmed counterexamples in reports") counts every one. `summary.queries` (was the row count, which also counted the synthetic `unknown` row of a no-query function as a "query") is now `{ total, refuted, unconfirmed, bounded, unknown }` over answered queries, via the exported pure `summarizeQueries`. stdout prints `TSL-S8 unconfirmed counterexamples: U of Q answered queries`, and the help text documents it. Tests: `summarizeQueries` unit test (REFUTED + unconfirmed + no-query row → unconfirmed 1, total 2) and CLI assertions on `summary.queries` and the new stdout line. Red against the implementer's analyze.ts: 3 of 20 fail. Green now: 20/20.
+- KPI accounting: no recorded TSL-C6 baseline exists (`.plan/reports`, task handoffs, T-PS-EXIT not yet run), and `scripts/check-report-claims.mjs` (TSL-S8) does not exist yet. So no recorded number changes silently. For T-PS-EXIT: TSL-C6 is now per function, and a no-query function counts as `unknown` in the denominator (KPI row: "≥ 80 % of corpus functions"). Take TSL-S8 from `summary.queries.unconfirmed` or the rows, not from `summary.unconfirmed`. No other consumer of the report shape (`query` on bench entries, `summary.queries`): no schema, script or doc keys on it. T-PS-20 (todo) extends `smt-analyze/1` rows and builds on this shape.
+- Red check reproduced: the old bench rule (spec cex, else ANY bounded → BOUNDED) inside `benchEntryVerdict` → the three key bench tests fail (spec unknown + no-fail bounded, spec bounded + no-fail unknown, spec bounded + no-fail cex) plus the all-bounded depth test.
+- Acceptance: `pnpm vitest run packages/cli/test/analyze.test.ts` → 20/20. `pnpm tsc -p packages/tsconfig.json` → 0. `pnpm check` in the worktree → exit 0 (155 files / 4183 tests + 7). `node scripts/check-plan.mjs` → OK.
+- Open: none.
