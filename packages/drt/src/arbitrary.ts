@@ -1,5 +1,6 @@
 import * as fc from "fast-check"
-import type { TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { decodeNumber } from "@ts-lean/tsir"
+import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
  * are expanded (P4-03: recursive types via `fc.letrec` with a depth bound);
@@ -108,72 +109,121 @@ function collectDecls(
   visit(ty)
 }
 
-function fromType(
-  ty: TsirType,
-  tie: (id: string) => fc.Arbitrary<unknown>,
-  ctx: ValueTypeContext,
-  depth: number,
-  maxLength: number,
-): fc.Arbitrary<unknown> {
-  switch (ty.k) {
-    case "num": return numberArb()
-    case "str": return stringArb()
-    case "bool": return fc.boolean()
-    case "undef": return fc.constant(undefined)
-    case "null": return fc.constant(null)
-    case "void": return fc.constant(undefined)
-    case "lit": return fc.constant(ty.value)
-    case "bigint":
-      // tsl-value/0 carries no bigint form today; the merged encoder refuses
-      // it, so generating one would only produce cases the oracle rejects.
-      throw new Error("tsl-value: bigint values are outside DRT generation (EL-COMP-009)")
-    case "array":
-      return fc.array(fromType(ty.elem, tie, ctx, depth, maxLength), {
-        minLength: 0,
-        maxLength,
-      })
-    case "tuple":
-      return fc.tuple(...ty.elems.map((elem) => fromType(elem, tie, ctx, depth, maxLength)))
-    case "option": {
-      const some = fromType(ty.some, tie, ctx, depth, maxLength)
-      const none =
-        ty.none === "undef"
-          ? fc.constant(undefined)
-          : ty.none === "null"
-            ? fc.constant(null)
-            : fc.constantFrom(undefined, null)
-      return fc.oneof(none, some)
-    }
-    case "map": {
-      const key = fromType(ty.key, tie, ctx, depth, maxLength)
-      const value = fromType(ty.value, tie, ctx, depth, maxLength)
-      return fc
-        .array(fc.tuple(key, value), { minLength: 0, maxLength })
-        .map((entries) => new Map(entries))
-    }
-    case "set":
-      return fc
-        .array(fromType(ty.elem, tie, ctx, depth, maxLength), { minLength: 0, maxLength })
-        .map((values) => new Set(values))
-    case "ref":
-      if (depth <= 0) return fc.constant(undefined)
-      return tie(ty.decl)
-    case "fn":
-    case "lib":
-    case "opaque":
-      throw new Error(`tsl-value: type kind "${ty.k}" is outside DRT generation`)
-  }
-}
-
 const refKey = (id: string, level: number): string => `${id}#${level}`
 
-function buildTypeAt(
-  ty: TsirType,
-  level: number,
-  tie: (id: string) => fc.Arbitrary<unknown>,
-  ctx: ValueTypeContext,
-  maxLength: number,
-): fc.Arbitrary<unknown> {
+/** Finite-inhabitant ranks (T-P4-10). A declaration's rank is the height of
+ * its smallest finite value, counted in declaration hops: a record is one more
+ * than its highest-ranked REQUIRED field (optional fields can be absent), a
+ * union one more than its lowest-ranked variant, an alias one more than its
+ * target, an enum 1 when it has a member. Primitives, literals, options (none)
+ * and arrays/sets/maps (empty) have rank 0; a tuple has the rank of its
+ * highest element. A declaration without a rank has NO finite value: every
+ * value of it contains another value of a recursive declaration through
+ * required fields (`interface R { next: R }`).
+ *
+ * The ranks are the least fixpoint of those equations over the whole
+ * declaration graph (mutual recursion such as `Policy` ↔ `Rule` included),
+ * reached by Kleene iteration from "no rank" (∞): the equations are monotone
+ * and ranks are naturals, so the iteration decreases and terminates. At the
+ * fixpoint every required field and every smallest variant of a ranked
+ * declaration has a strictly lower rank, so the smallest-value construction
+ * (`smallestDecl`) descends and terminates. Function, library-model, opaque
+ * and bigint types count as rank 0 here: the builders refuse them with their
+ * own reason. */
+function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, number> {
+  let ranks = new Map<TypeId, number>()
+  const declRank = (decl: TsirTypeDecl, at: ReadonlyMap<TypeId, number>): number | undefined => {
+    switch (decl.k) {
+      case "enum":
+        return decl.members.length > 0 ? 1 : undefined
+      case "alias": {
+        const target = typeRank(decl.target, at)
+        return target === undefined ? undefined : target + 1
+      }
+      case "union": {
+        const variants = decl.variants
+          .map((variant) => at.get(variant.record))
+          .filter((rank): rank is number => rank !== undefined)
+        return variants.length === 0 ? undefined : Math.min(...variants) + 1
+      }
+      case "record": {
+        let highest = 0
+        for (const field of decl.fields) {
+          if (field.optional) continue
+          const rank = typeRank(field.type, at)
+          if (rank === undefined) return undefined
+          highest = Math.max(highest, rank)
+        }
+        return highest + 1
+      }
+    }
+  }
+  for (let changed = true; changed; ) {
+    changed = false
+    const next = new Map<TypeId, number>()
+    for (const [id, decl] of decls) {
+      const rank = declRank(decl, ranks)
+      if (rank !== undefined) next.set(id, rank)
+      if (rank !== ranks.get(id)) changed = true
+    }
+    ranks = next
+  }
+  return ranks
+}
+
+/** The rank of a type under `ranks` (see `finiteRanks`); `undefined` when the
+ * type has no finite value. */
+function typeRank(ty: TsirType, ranks: ReadonlyMap<TypeId, number>): number | undefined {
+  switch (ty.k) {
+    case "ref": return ranks.get(ty.decl)
+    case "tuple": {
+      let highest = 0
+      for (const elem of ty.elems) {
+        const rank = typeRank(elem, ranks)
+        if (rank === undefined) return undefined
+        highest = Math.max(highest, rank)
+      }
+      return highest
+    }
+    default: return 0
+  }
+}
+
+/** Everything the builders share: the tie of `fc.letrec`, the finiteness
+ * ranks, and the memoized smallest-value arbitraries. */
+interface Builder {
+  readonly tie: (id: string) => fc.Arbitrary<unknown>
+  readonly decls: ReadonlyMap<TypeId, TsirTypeDecl>
+  readonly ranks: ReadonlyMap<TypeId, number>
+  readonly smallest: Map<TypeId, fc.Arbitrary<unknown>>
+  readonly maxLength: number
+}
+
+const finite = (ty: TsirType, b: Builder): boolean => typeRank(ty, b.ranks) !== undefined
+
+/** The refusal for a type with no finite value (never an ill-typed sample). */
+function noFiniteValue(ty: TsirType, decls: ReadonlyMap<TypeId, TsirTypeDecl>): Error {
+  const name = ty.k === "ref" ? (decls.get(ty.decl)?.name ?? ty.decl) : ty.k
+  return new Error(
+    `tsl-value: type ${name} has no finite value (every value of it contains another value of a recursive declaration through required fields); DRT refuses to generate it`,
+  )
+}
+
+/** A fresh empty collection per sample: a shared constant would leak one
+ * run's mutations (`push`, `set`) into the next sample. */
+const emptyArray = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => [])
+const emptySet = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Set())
+const emptyMap = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Map())
+
+function noneOf(ty: Extract<TsirType, { k: "option" }>): fc.Arbitrary<unknown> {
+  return ty.none === "undef"
+    ? fc.constant(undefined)
+    : ty.none === "null"
+      ? fc.constant(null)
+      : fc.constantFrom(undefined, null)
+}
+
+function leafArb(ty: TsirType): fc.Arbitrary<unknown> | undefined {
   switch (ty.k) {
     case "num": return numberArb()
     case "str": return stringArb()
@@ -186,75 +236,135 @@ function buildTypeAt(
       // tsl-value/0 carries no bigint form today; the merged encoder refuses
       // it, so generating one would only produce cases the oracle rejects.
       throw new Error("tsl-value: bigint values are outside DRT generation (EL-COMP-009)")
-    case "array":
-      return fc.array(buildTypeAt(ty.elem, level, tie, ctx, maxLength), {
-        minLength: 0,
-        maxLength,
-      })
-    case "tuple":
-      return fc.tuple(...ty.elems.map((elem) => buildTypeAt(elem, level, tie, ctx, maxLength)))
-    case "option": {
-      const some = buildTypeAt(ty.some, level, tie, ctx, maxLength)
-      const none =
-        ty.none === "undef"
-          ? fc.constant(undefined)
-          : ty.none === "null"
-            ? fc.constant(null)
-            : fc.constantFrom(undefined, null)
-      return fc.oneof(none, some)
-    }
-    case "map": {
-      const key = buildTypeAt(ty.key, level, tie, ctx, maxLength)
-      const value = buildTypeAt(ty.value, level, tie, ctx, maxLength)
-      return fc
-        .array(fc.tuple(key, value), { minLength: 0, maxLength })
-        .map((entries) => new Map(entries))
-    }
-    case "set":
-      return fc
-        .array(buildTypeAt(ty.elem, level, tie, ctx, maxLength), { minLength: 0, maxLength })
-        .map((values) => new Set(values))
-    case "ref":
-      if (level <= 0) return fc.constant(undefined)
-      return tie(refKey(ty.decl, level - 1))
     case "fn":
     case "lib":
     case "opaque":
       throw new Error(`tsl-value: type kind "${ty.k}" is outside DRT generation`)
+    default:
+      return undefined
   }
 }
 
-function buildDeclAt(
-  decl: TsirTypeDecl,
-  level: number,
-  tie: (id: string) => fc.Arbitrary<unknown>,
-  ctx: ValueTypeContext,
-  maxLength: number,
-): fc.Arbitrary<unknown> {
+/** The smallest values of a type: what a `{ref}` at the depth bound yields.
+ * Collections are empty, options are none, and a declaration is built by
+ * `smallestDecl`. Primitives stay random (they add no nesting). */
+function smallestType(ty: TsirType, b: Builder): fc.Arbitrary<unknown> {
+  const leaf = leafArb(ty)
+  if (leaf !== undefined) return leaf
+  switch (ty.k) {
+    case "array": return emptyArray()
+    case "set": return emptySet()
+    case "map": return emptyMap()
+    case "option": return noneOf(ty)
+    case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
+    case "ref": return smallestDecl(ty.decl, b)
+    default: throw new Error(`ts-lean internal error: no smallest value for ${ty.k}`)
+  }
+}
+
+/** The smallest values of a declaration: a record with only its required
+ * fields (each smallest), a union over its lowest-ranked variants, an enum's
+ * members, an alias's target. Every declaration visited has a strictly lower
+ * rank than its parent, so this terminates (see `finiteRanks`). */
+function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
+  const cached = b.smallest.get(id)
+  if (cached !== undefined) return cached
+  const decl = b.decls.get(id)
+  const rank = b.ranks.get(id)
+  if (decl === undefined || rank === undefined) throw noFiniteValue({ k: "ref", decl: id }, b.decls)
+  let arb: fc.Arbitrary<unknown>
+  switch (decl.k) {
+    case "enum":
+      arb = fc.constantFrom(...decl.members)
+      break
+    case "alias":
+      arb = smallestType(decl.target, b)
+      break
+    case "union": {
+      const lowest = decl.variants.filter((variant) => b.ranks.get(variant.record) === rank - 1)
+      arb = fc.oneof(...lowest.map((variant) =>
+        smallestDecl(variant.record, b).map(
+          (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
+        )))
+      break
+    }
+    case "record": {
+      const model: Record<string, fc.Arbitrary<unknown>> = {}
+      for (const field of decl.fields) {
+        if (!field.optional) model[field.name] = smallestType(field.type, b)
+      }
+      arb = fc.record(model)
+      break
+    }
+  }
+  b.smallest.set(id, arb)
+  return arb
+}
+
+/** Values of `ty` whose `{ref}` hops are bounded by `level`: a ref below
+ * the bound ties the declaration one level down; at the bound it yields the
+ * declaration's smallest values (never `undefined`, T-P4-10). A part whose
+ * type has no finite value is never generated: its array/set/map stays
+ * empty, its option none. */
+function buildTypeAt(ty: TsirType, level: number, b: Builder): fc.Arbitrary<unknown> {
+  const leaf = leafArb(ty)
+  if (leaf !== undefined) return leaf
+  switch (ty.k) {
+    case "array":
+      if (!finite(ty.elem, b)) return emptyArray()
+      return fc.array(buildTypeAt(ty.elem, level, b), { minLength: 0, maxLength: b.maxLength })
+    case "tuple":
+      return fc.tuple(...ty.elems.map((elem) => buildTypeAt(elem, level, b)))
+    case "option":
+      if (!finite(ty.some, b)) return noneOf(ty)
+      return fc.oneof(noneOf(ty), buildTypeAt(ty.some, level, b))
+    case "map":
+      if (!finite(ty.key, b) || !finite(ty.value, b)) return emptyMap()
+      return fc
+        .array(fc.tuple(buildTypeAt(ty.key, level, b), buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
+        .map((entries) => new Map(entries))
+    case "set":
+      if (!finite(ty.elem, b)) return emptySet()
+      return fc
+        .array(buildTypeAt(ty.elem, level, b), { minLength: 0, maxLength: b.maxLength })
+        .map((values) => new Set(values))
+    case "ref":
+      if (!finite(ty, b)) throw noFiniteValue(ty, b.decls)
+      if (level <= 0) return smallestDecl(ty.decl, b)
+      return b.tie(refKey(ty.decl, level - 1))
+    default:
+      throw new Error(`ts-lean internal error: no arbitrary for ${ty.k}`)
+  }
+}
+
+function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrary<unknown> {
   if (decl.k === "alias") {
-    return buildTypeAt(decl.target, level, tie, ctx, maxLength)
+    return buildTypeAt(decl.target, level, b)
   }
   if (decl.k === "enum") {
     return fc.constantFrom(...decl.members)
   }
   if (decl.k === "union") {
-    const tagged = decl.variants.map((variant) =>
-      tie(refKey(variant.record, level)).map(
-        (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
-      ),
-    )
+    // A variant whose record has no finite value is never generated.
+    const tagged = decl.variants
+      .filter((variant) => b.ranks.has(variant.record))
+      .map((variant) =>
+        b.tie(refKey(variant.record, level)).map(
+          (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
+        ))
     return fc.oneof(...tagged)
   }
   const model: Record<string, fc.Arbitrary<unknown>> = {}
   const required: string[] = []
   for (const field of decl.fields) {
-    const fieldArb = buildTypeAt(field.type, level, tie, ctx, maxLength)
     if (field.optional) {
+      // An optional field with no finite value is always absent.
+      if (!finite(field.type, b)) continue
       // Non-required record keys may be omitted entirely (absent) and the
       // oneof may yield `undefined`, so both EL-COMP-009 §2 corners fire.
-      model[field.name] = fc.oneof(fc.constant(undefined), fieldArb)
+      model[field.name] = fc.oneof(fc.constant(undefined), buildTypeAt(field.type, level, b))
     } else {
-      model[field.name] = fieldArb
+      model[field.name] = buildTypeAt(field.type, level, b)
       required.push(field.name)
     }
   }
@@ -267,10 +377,16 @@ function buildDeclAt(
  * astral characters and lone surrogates, records keep declaration order with
  * absent-vs-undefined optional corners, unions dispatch by tag, collections
  * are size-bounded, and `{ref}` types recurse through `fc.letrec` under
- * `maxDepth` — each ref hop consumes one level, so generated nesting never
- * exceeds the bound. Function, library-model, opaque and bigint types are
- * refused: DRT does not generate them (bigints have no tsl-value/0 form yet).
- * For identity aliasing use `heapShapedFor`. */
+ * `maxDepth`: each ref hop consumes one level, and a ref at the bound yields
+ * the smallest values of its declaration (required fields only, empty
+ * collections, none, the lowest-ranked variants; T-P4-10), so every sample
+ * inhabits `ty`. Random expansion never exceeds `maxDepth` hops; the
+ * smallest-value tail adds at most the declaration's finite rank.
+ *
+ * Refused (thrown `tsl-value:` errors, never an ill-typed sample): function,
+ * library-model, opaque and bigint types (bigints have no tsl-value/0 form
+ * yet), and a type with no finite value (a declaration recursive through
+ * required fields only). For identity aliasing use `heapShapedFor`. */
 export function arbitraryFor(
   ty: TsirType,
   ctx: ValueTypeContext,
@@ -280,20 +396,23 @@ export function arbitraryFor(
   const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH
   const decls = new Map<TypeId, TsirTypeDecl>()
   collectDecls(ty, ctx, decls)
+  const ranks = finiteRanks(decls)
+  if (typeRank(ty, ranks) === undefined) throw noFiniteValue(ty, decls)
   return fc
     .letrec(
       (tie) => {
+        const b: Builder = { tie, decls, ranks, smallest: new Map(), maxLength }
         const nodes: Record<string, fc.Arbitrary<unknown>> & {
           __root: fc.Arbitrary<unknown>
         } = { __root: fc.constant(undefined) }
-        // Register every referenced declaration at every level, so a ref at
-        // level `n` ties the declaration built with level `n - 1`.
+        // Register every declaration that has a finite value at every level,
+        // so a ref at level `n` ties the declaration built with level `n - 1`.
         for (let level = maxDepth - 1; level >= 0; level -= 1) {
           for (const [id, decl] of decls) {
-            nodes[refKey(id, level)] = buildDeclAt(decl, level, tie, ctx, maxLength)
+            if (ranks.has(id)) nodes[refKey(id, level)] = buildDeclAt(decl, level, b)
           }
         }
-        nodes.__root = buildTypeAt(ty, maxDepth, tie, ctx, maxLength)
+        nodes.__root = buildTypeAt(ty, maxDepth, b)
         return nodes
       },
     )
@@ -336,4 +455,109 @@ export function withSmtInputs<T>(
   // stateful cursor inside a map would break fast-check's determinism).
   const smt = fc.nat(smtInputs.length - 1).map((i) => smtInputs[i]!)
   return fc.oneof({ weight: share, arbitrary: smt }, { weight: 100 - share, arbitrary: random })
+}
+
+/** Does the JS value `x` inhabit the TSIR type, in the TypeScript meaning
+ * (T-P4-10; moved here from the T-P4-02 oracle test)? Records need every
+ * required field present and well-typed (an optional one may be absent or
+ * `undefined`), unions a declared tag and that variant's record, enums a
+ * declared member. Function, library-model and opaque types are never
+ * generated, so nothing inhabits them here. */
+export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boolean {
+  switch (ty.k) {
+    case "num": return typeof x === "number"
+    case "str": return typeof x === "string"
+    case "bool": return typeof x === "boolean"
+    case "undef": case "void": return x === undefined
+    case "null": return x === null
+    case "bigint": return typeof x === "bigint"
+    case "lit": return Object.is(x, ty.value) || x === ty.value
+    case "array": return Array.isArray(x) && x.every((e) => inhabits(e, ty.elem, ctx))
+    case "tuple": return Array.isArray(x) && x.length === ty.elems.length && ty.elems.every((t, i) => inhabits(x[i], t, ctx))
+    case "option":
+      if (x === undefined) return ty.none !== "null"
+      if (x === null) return ty.none !== "undef"
+      return inhabits(x, ty.some, ctx)
+    case "set": return x instanceof Set && [...x].every((e) => inhabits(e, ty.elem, ctx))
+    case "map": return x instanceof Map && [...x].every(([k, v]) => inhabits(k, ty.key, ctx) && inhabits(v, ty.value, ctx))
+    case "ref": {
+      const decl = ctx.resolve(ty.decl)
+      if (decl === undefined) return false
+      switch (decl.k) {
+        case "enum": return typeof x === "string" && decl.members.includes(x)
+        case "alias": return inhabits(x, decl.target, ctx)
+        case "record": {
+          if (x === null || typeof x !== "object" || Array.isArray(x)) return false
+          const o = x as Record<string, unknown>
+          return decl.fields.every((f) =>
+            (f.optional && (!(f.name in o) || o[f.name] === undefined)) || (f.name in o && inhabits(o[f.name], f.type, ctx)))
+        }
+        case "union": {
+          if (x === null || typeof x !== "object") return false
+          const variant = decl.variants.find((c) => c.tag === (x as Record<string, unknown>)[decl.tagField])
+          return variant !== undefined && inhabits(x, { k: "ref", decl: variant.record }, ctx)
+        }
+      }
+      return false
+    }
+    case "fn": case "lib": case "opaque": return false
+  }
+}
+
+const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])
+
+/** Does the tsl-value/0 encoding `v` decode, strictly, as a value of `ty`
+ * (T-P4-10)? It mirrors the Lean oracle's decoders (EL-COMP-009 §1–§4,
+ * `packages/translate/src/oracle.ts`): numbers are number encodings,
+ * strings plain or `{utf16}`, a record `{rec}` carries declared fields
+ * only, each once, every required one present and an optional one possibly
+ * `{undef}`; a union is `{variant}` with a declared tag; an enum is one of
+ * its members; `undefined` is `{undef}`. `null` has no encoding, so a type
+ * whose none is `null` accepts only its `some` side. A `{shared}` envelope
+ * or `{ref}` is not a plain value and is rejected. */
+export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContext): boolean {
+  switch (ty.k) {
+    case "num": return NUMBER_KINDS.has(v.k)
+    case "str": return v.k === "str" || v.k === "utf16"
+    case "bool": return v.k === "bool"
+    case "undef": case "void": return v.k === "undef"
+    case "null": case "bigint": case "fn": case "lib": case "opaque": return false
+    case "lit":
+      if (typeof ty.value === "number") return NUMBER_KINDS.has(v.k) && Object.is(decodeNumber(v), ty.value)
+      if (typeof ty.value === "boolean") return v.k === "bool" && v.value === ty.value
+      return v.k === "str" && v.value === ty.value
+    case "array": return v.k === "arr" && v.items.every((e) => encodingInhabits(e, ty.elem, ctx))
+    case "tuple": return v.k === "arr" && v.items.length === ty.elems.length && ty.elems.every((t, i) => encodingInhabits(v.items[i]!, t, ctx))
+    case "option":
+      if (v.k === "undef") return ty.none !== "null"
+      return encodingInhabits(v, ty.some, ctx)
+    case "set": return v.k === "set" && v.values.every((e) => encodingInhabits(e, ty.elem, ctx))
+    case "map": return v.k === "map" && v.entries.every(([k, x]) => encodingInhabits(k, ty.key, ctx) && encodingInhabits(x, ty.value, ctx))
+    case "ref": {
+      const decl = ctx.resolve(ty.decl)
+      if (decl === undefined) return false
+      switch (decl.k) {
+        case "enum": return v.k === "str" && decl.members.includes(v.value)
+        case "alias": return encodingInhabits(v, decl.target, ctx)
+        case "union": {
+          if (v.k !== "variant") return false
+          const variant = decl.variants.find((c) => c.tag === v.tag)
+          return variant !== undefined && encodingInhabits(v.value, { k: "ref", decl: variant.record }, ctx)
+        }
+        case "record": {
+          if (v.k !== "rec") return false
+          const names = v.fields.map(([name]) => name)
+          if (new Set(names).size !== names.length) return false
+          if (!names.every((name) => decl.fields.some((f) => f.name === name))) return false
+          return decl.fields.every((f) => {
+            const hit = v.fields.find(([name]) => name === f.name)
+            if (hit === undefined) return f.optional
+            if (f.optional && hit[1].k === "undef") return true
+            return encodingInhabits(hit[1], f.type, ctx)
+          })
+        }
+      }
+      return false
+    }
+  }
 }

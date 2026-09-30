@@ -14,7 +14,7 @@ import { oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "
 import type { OracleEntry } from "../src/oracle.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
 import { moduleText } from "./support/lean-probe.ts"
-import { arbitraryFor } from "../../drt/src/arbitrary.ts"
+import { arbitraryFor, inhabits } from "../../drt/src/arbitrary.ts"
 import { runTs } from "../../drt/src/tsrunner.ts"
 import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
 
@@ -254,50 +254,6 @@ function generator(rand: () => number, decls: ReadonlyMap<string, TsirTypeDecl>,
   return gen
 }
 
-/** Does the JS value `x` inhabit the TSIR type (the TypeScript meaning, not
- * the Lean one)? Used to keep ill-typed generated samples out of the
- * comparison: the oracle rejects them (`malformed`) and Node runs them on
- * values its own types exclude. */
-function inhabits(x: unknown, type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
-  switch (type.k) {
-    case "num": return typeof x === "number"
-    case "str": return typeof x === "string"
-    case "bool": return typeof x === "boolean"
-    case "undef": case "void": return x === undefined
-    case "null": return x === null
-    case "bigint": return typeof x === "bigint"
-    case "lit": return x === type.value
-    case "array": return Array.isArray(x) && x.every((e) => inhabits(e, type.elem, decls))
-    case "tuple": return Array.isArray(x) && x.length === type.elems.length && type.elems.every((t, i) => inhabits(x[i], t, decls))
-    case "option":
-      if (x === undefined) return type.none !== "null"
-      if (x === null) return type.none !== "undef"
-      return inhabits(x, type.some, decls)
-    case "set": return x instanceof Set && [...x].every((e) => inhabits(e, type.elem, decls))
-    case "map": return x instanceof Map && [...x].every(([k, v]) => inhabits(k, type.key, decls) && inhabits(v, type.value, decls))
-    case "ref": {
-      const d = decls.get(type.decl)
-      if (d === undefined) return false
-      switch (d.k) {
-        case "enum": return typeof x === "string" && d.members.includes(x)
-        case "alias": return inhabits(x, d.target, decls)
-        case "record": {
-          if (x === null || typeof x !== "object" || Array.isArray(x)) return false
-          const o = x as Record<string, unknown>
-          return d.fields.every((f) => (f.optional && (!(f.name in o) || o[f.name] === undefined)) || (f.name in o && inhabits(o[f.name], f.type, decls)))
-        }
-        case "union": {
-          if (x === null || typeof x !== "object") return false
-          const v = d.variants.find((c) => c.tag === (x as Record<string, unknown>)[d.tagField])
-          return v !== undefined && inhabits(x, { k: "ref", decl: v.record } as TsirType, decls)
-        }
-      }
-      return false
-    }
-    default: return true
-  }
-}
-
 /* ---------------- 1. generation ---------------- */
 
 describe("oracle generation (T-P4-02)", () => {
@@ -400,13 +356,11 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
           : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, ctx))), { seed: SEED, numRuns: cases / 2 })
         for (let c = 0; c < cases; c += 1) {
           const raw = c < derived.length ? derived[c]! : entry.params.map((p) => gen(p, 3))
-          if (!entry.params.every((p, i) => inhabits(raw[i], p, decls))) {
-            // T-P4-10: the deriver emits `undefined` for a ref at its depth
-            // bound. Such a sample is outside the declared type; it is
-            // counted, never compared.
-            illTyped.push(entry.key)
-            continue
-          }
+          // T-P4-10: every generated sample inhabits its declared types (the
+          // deriver yields a ref's smallest values at its depth bound). A
+          // sample that did not would be a generator bug; it is recorded,
+          // asserted empty below, and still compared, never skipped.
+          if (!entry.params.every((p, i) => inhabits(raw[i], p, ctx))) illTyped.push(`${entry.key} ${c < derived.length ? "derived" : "pool"} #${c}`)
           const values = entry.params.map((p, i) => encodeValue(raw[i], p, ctx))
           const args = values.map(toJson)
           const line = await oracle.ask({ fn: entry.key, args }, 20000)
@@ -436,11 +390,10 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     if (reportPath !== undefined && reportPath !== "") {
       const rows = [...summary].sort().map(([key, row]) => `${key}\t${[...row].sort().map(([k, n]) => `${k}=${n}`).join(" ")}`)
       const odd = verdicts.filter((v) => v.verdict !== "agree").map((v) => JSON.stringify(v))
-      writeFileSync(reportPath, `seed ${SEED}\nill-typed derived samples skipped (T-P4-10): ${illTyped.length}\n${rows.join("\n")}\n\n${odd.join("\n")}\n`)
+      writeFileSync(reportPath, `seed ${SEED}\ncases ${verdicts.length}, ill-typed samples: ${illTyped.length}\n${rows.join("\n")}\n\n${odd.join("\n")}\n`)
     }
-    // Every generated case is type-checked first; the deriver's ill-typed
-    // samples (T-P4-10) are the only skips, and they stay a minority.
-    expect(illTyped.length).toBeLessThan(verdicts.length / 4)
+    // Every generated case is well-typed and compared: none is skipped (T-P4-10).
+    expect(illTyped).toEqual([])
     // The oracle never rejects a well-typed input, and never disagrees with Node.
     expect(verdicts.filter((v) => v.lean.k === "error")).toEqual([])
     expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])

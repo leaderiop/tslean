@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
-import { decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
-import type { TsirType, ValueTypeContext } from "@ts-lean/tsir"
-import { arbitraryFor, heapShapedFor, SPECIAL_NUMBERS } from "../src/index.ts"
+import { decodeTsirModule, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { arbitraryFor, encodingInhabits, heapShapedFor, inhabits, SPECIAL_NUMBERS } from "../src/index.ts"
 
 // Recorded per PROTOCOL §11.5: every run uses this fixed seed and logs it
 // with its case count, so any failure is reproducible.
@@ -212,5 +214,149 @@ describe("arbitraryFor refusals", () => {
 
   it("refuses unresolved declarations", () => {
     expect(() => arbitraryFor({ k: "ref", decl: "t:demo#Missing" }, ctx)).toThrow(/unresolved/)
+  })
+})
+
+/* ---------------- T-P4-10: every sample inhabits its type ---------------- */
+
+/** Each sample must inhabit `ty` as a JS value, encode to tsl-value/0, pass
+ * the strict JSON decoder (`fromJson`), inhabit `ty` as an ENCODING (what
+ * the Lean oracle's decoders accept), and decode back to a JS value that
+ * still inhabits `ty`. Returns the failures (empty when all hold). */
+function illTyped(samples: readonly unknown[], ty: TsirType, context: ValueTypeContext): string[] {
+  const bad: string[] = []
+  for (const x of samples) {
+    const shown = (): string => { try { return JSON.stringify(toJson(encodeValue(x, ty, context))) } catch { return String(x) } }
+    if (!inhabits(x, ty, context)) { bad.push(`value ${shown()}`); continue }
+    const wire = fromJson(JSON.parse(JSON.stringify(toJson(encodeValue(x, ty, context)))))
+    if (!encodingInhabits(wire, ty, context)) { bad.push(`encoding ${shown()}`); continue }
+    if (!inhabits(decodeValue(wire, ty, context), ty, context)) bad.push(`decoded ${shown()}`)
+  }
+  return bad
+}
+
+const REPO = resolve(import.meta.dirname, "../../..")
+
+function corpus(): { readonly modules: readonly TsirModule[]; readonly ctx: ValueTypeContext } {
+  const dir = join(REPO, "fixtures/golden/tsir")
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion: string; modules: string[] }
+  // The strict decoder (EL-COMP-005 §8): an unknown key or version is refused.
+  const modules = manifest.modules.map((path) =>
+    decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, `${path.replace(/\//g, "__").replace(/\.ts$/, "")}.tsir.json`), "utf8"))))
+  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
+  return { modules, ctx: { resolve: (id: TypeId) => decls.get(id) } }
+}
+
+/** A hand-built declaration graph for the depth-bound corners. */
+function graph(decls: readonly TsirTypeDecl[]): ValueTypeContext {
+  const byId = new Map<string, TsirTypeDecl>(decls.map((d) => [d.id as string, d]))
+  return { resolve: (id) => byId.get(id) }
+}
+const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as TypeId })
+const rec = (id: string, fields: readonly (readonly [string, TsirType, boolean])[]): TsirTypeDecl =>
+  ({ k: "record", id, name: id.split("#")[1], fields: fields.map(([name, type, optional]) => ({ name, type, optional })), exact: true }) as unknown as TsirTypeDecl
+const union = (id: string, variants: readonly (readonly [string, string])[]): TsirTypeDecl =>
+  ({ k: "union", id, name: id.split("#")[1], tagField: "tag", variants: variants.map(([tag, record]) => ({ tag, record })) }) as unknown as TsirTypeDecl
+const enumDecl = (id: string, members: readonly string[]): TsirTypeDecl =>
+  ({ k: "enum", id, name: id.split("#")[1], members }) as unknown as TsirTypeDecl
+const arr = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
+
+describe("arbitraryFor at the depth bound (T-P4-10)", () => {
+  // `PNode { children: PNode[] ; op: Op ; rule: Rule }` with `Rule` a union
+  // whose `Nest` variant needs another `Rule`: every ref kind at the bound.
+  const decls = [
+    rec("t:m#PNode", [["children", arr(ref("t:m#PNode")), false], ["op", ref("t:m#Op"), false], ["rule", ref("t:m#Rule"), false], ["parent", ref("t:m#PNode"), true]]),
+    enumDecl("t:m#Op", ["Lt", "Gte"]),
+    union("t:m#Rule", [["nest", "t:m#Nest"], ["leaf", "t:m#Leaf"]]),
+    rec("t:m#Nest", [["inner", ref("t:m#Rule"), false]]),
+    rec("t:m#Leaf", [["n", { k: "num" }, false]]),
+    // Mutual recursion: `Policy` ↔ `Rule2`, finite only through `Deny`.
+    union("t:m#Policy", [["allOf", "t:m#AllOf"], ["deny", "t:m#Deny"]]),
+    rec("t:m#AllOf", [["rule", ref("t:m#Rule2"), false]]),
+    rec("t:m#Rule2", [["policy", ref("t:m#Policy"), false], ["label", { k: "str" }, false]]),
+    rec("t:m#Deny", []),
+    // No finite value: `Loop.next` is required.
+    rec("t:m#Loop", [["next", ref("t:m#Loop"), false]]),
+    rec("t:m#Holder", [["loop", ref("t:m#Loop"), true], ["loops", arr(ref("t:m#Loop")), false], ["n", { k: "num" }, false]]),
+    union("t:m#Mixed", [["loop", "t:m#Loop"], ["leaf", "t:m#Leaf"]]),
+  ]
+  const g = graph(decls)
+
+  for (const [label, ty] of [
+    ["a record with recursive required fields", ref("t:m#PNode")],
+    ["a union with a recursive variant", ref("t:m#Rule")],
+    ["mutually recursive unions and records", ref("t:m#Policy")],
+    ["an enum", ref("t:m#Op")],
+    ["an array of records", arr(ref("t:m#PNode"))],
+    ["a record whose optional/array fields have no finite value", ref("t:m#Holder")],
+    ["a union with a variant that has no finite value", ref("t:m#Mixed")],
+  ] as const) {
+    it(`every sample of ${label} is well-typed at depths 0..3 (seed ${SEED})`, () => {
+      for (const maxDepth of [0, 1, 2, 3]) {
+        const samples = fc.sample(arbitraryFor(ty, g, { maxDepth }), { numRuns: 300, seed: SEED })
+        expect(illTyped(samples, ty, g), `maxDepth ${maxDepth}`).toEqual([])
+      }
+    })
+  }
+
+  it("at the bound picks the smallest variant and cuts optional fields", () => {
+    const samples = fc.sample(arbitraryFor(ref("t:m#Rule"), g, { maxDepth: 0 }), { numRuns: 100, seed: SEED })
+    expect(new Set(samples.map((s) => (s as { tag: string }).tag))).toEqual(new Set(["leaf"]))
+    const nodes = fc.sample(arbitraryFor(ref("t:m#PNode"), g, { maxDepth: 0 }), { numRuns: 100, seed: SEED }) as Record<string, unknown>[]
+    for (const node of nodes) {
+      expect(node.children).toEqual([])
+      expect("parent" in node).toBe(false)
+    }
+    const policies = fc.sample(arbitraryFor(ref("t:m#Policy"), g, { maxDepth: 0 }), { numRuns: 50, seed: SEED })
+    expect(new Set(policies.map((s) => (s as { tag: string }).tag))).toEqual(new Set(["deny"]))
+  })
+
+  it("never generates a part that has no finite value", () => {
+    const holders = fc.sample(arbitraryFor(ref("t:m#Holder"), g), { numRuns: 200, seed: SEED }) as Record<string, unknown>[]
+    for (const h of holders) {
+      expect("loop" in h).toBe(false)
+      expect(h.loops).toEqual([])
+    }
+    const mixed = fc.sample(arbitraryFor(ref("t:m#Mixed"), g), { numRuns: 100, seed: SEED })
+    expect(mixed.every((m) => (m as { tag: string }).tag === "leaf")).toBe(true)
+  })
+
+  it("gives each sample a fresh empty collection (no state shared between runs)", () => {
+    const [a, b] = fc.sample(arbitraryFor(ref("t:m#PNode"), g, { maxDepth: 0 }), { numRuns: 2, seed: SEED }) as { children: unknown[] }[]
+    expect(a!.children).not.toBe(b!.children)
+  })
+
+  it("refuses, with a reason, a type with no finite value (never an ill-typed sample)", () => {
+    expect(() => arbitraryFor(ref("t:m#Loop"), g)).toThrow(/tsl-value: type Loop has no finite value/)
+    expect(() => arbitraryFor({ k: "tuple", elems: [{ k: "num" }, ref("t:m#Loop")], readonly: true }, g)).toThrow(/no finite value/)
+  })
+})
+
+describe("arbitraryFor over the corpus (T-P4-10)", () => {
+  it(`every sample of every corpus parameter type decodes strictly and inhabits its type (seed ${SEED})`, () => {
+    const { modules, ctx: corpusCtx } = corpus()
+    const params = modules.flatMap((m) => m.functions.flatMap((f) => f.params.map((p, i) => ({ where: `${f.id}#${i}`, type: p.type }))))
+    let checked = 0
+    const refused: string[] = []
+    const failures: string[] = []
+    for (const { where, type } of params) {
+      let arb: fc.Arbitrary<unknown>
+      try {
+        arb = arbitraryFor(type, corpusCtx)
+      } catch (error) {
+        // Only the kinds DRT never generates (functions, library models,
+        // opaque, bigint) may refuse; a corpus type with no finite value
+        // would be a finding, and this assertion names it.
+        expect(String(error), where).toMatch(/outside DRT generation|bigint values/)
+        refused.push(where)
+        continue
+      }
+      const samples = fc.sample(arb, { numRuns: 40, seed: SEED })
+      for (const bad of illTyped(samples, type, corpusCtx)) failures.push(`${where}: ${bad}`)
+      checked += samples.length
+    }
+    console.log(`[drt] corpus params seed=${SEED} params=${params.length} samples=${checked} refused=${refused.length}`)
+    expect(failures).toEqual([])
+    expect(checked).toBeGreaterThan(1000)
   })
 })

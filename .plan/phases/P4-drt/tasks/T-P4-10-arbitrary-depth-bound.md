@@ -3,7 +3,7 @@ id: T-P4-10
 title: "Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound)"
 phase: P4
 lane: drt
-status: claimed
+status: review
 owner: omp-drt-cli
 claimed_at: 2026-09-30T15:00Z
 size: S
@@ -41,8 +41,8 @@ Probe: `packages/translate/test/oracle.test.ts` ("agrees with Node on every expo
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` passes, with the ill-typed-sample count asserted `0`
-- [ ] `pnpm check` exits 0
+- [x] `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` passes, with the ill-typed-sample count asserted `0`
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -55,3 +55,13 @@ Probe: `packages/translate/test/oracle.test.ts` ("agrees with Node on every expo
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T16:10Z · omp-drt-cli · in-progress → review
+- Did: `packages/drt/src/arbitrary.ts`: a least-fixpoint **finite-inhabitant rank** per declaration (record = 1 + max over REQUIRED fields, union = 1 + min over variants, alias = 1 + target, enum = 1; primitives/options/collections 0; Kleene iteration from ∞, so mutual recursion such as `Policy` ↔ `Rule` is a fixpoint, not a one-step look). A `ref` at the depth bound yields the declaration's **smallest values** (`smallestDecl`: required fields only, each smallest; empty arrays/sets/maps, fresh per sample; options none; the lowest-ranked variants; an enum's members), which descends strictly in rank and terminates. A part whose type has no finite value is never generated (array/set/map empty, option none, optional field absent, variant excluded); a type with no finite value at all is **refused** (`tsl-value: type <T> has no finite value …`), never sampled. The dead `fromType` duplicate removed. `inhabits` (JS value vs TSIR type, moved from the oracle test) and `encodingInhabits` (tsl-value/0 encoding vs TSIR type, mirroring the Lean oracle decoders: declared fields only, each once, required present, declared variant tag, enum member) exported from `@ts-lean/drt`.
+- Tests: `packages/drt/test/arbitrary.test.ts` +12: every sample at depths 0..3 of a record with recursive required fields, a recursive union, mutually recursive unions/records, an enum, an array of records, a record whose optional/array fields have no finite value, a union with a non-finite variant inhabits its type as a value, passes the strict JSON decoder (`fromJson`), inhabits it as an encoding, and decodes back well-typed; smallest variant at the bound; fresh empty collections; refusals with a reason; and a property over **every corpus TSIR parameter type** (modules strictly decoded with `decodeTsirModule`, seed 20260927, 40 samples each). 12 of these fail on the old deriver (checked by swapping `main`'s arbitrary.ts back in).
+- `packages/translate/test/oracle.test.ts`: the skip-and-count workaround is gone: every sample is compared; ill-typed samples are recorded and asserted `[]` (was `< verdicts/4`, 92 skipped).
+- Acceptance: `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` → 2 files, 41 passed (ill-typed count asserted 0); `pnpm check` → exit 0 (140 files / 4000 tests + 7); `pnpm tsc -p packages/tsconfig.json` → 0; `node scripts/check-plan.mjs` → 0. No Lean, spec or generated output changed.
+- Differential (seed 0x5eed4020 = 1592606752, 24 cases per function, `TSL_ORACLE_REPORT`): 1995 cases over 86 exported corpus functions/constants, 0 ill-typed, **0 disagreements**, 0 oracle `error`s: agree 1628 · outside:fail:nonIntegral 188 · outside:fail:unsafeNumber 25 · outside:none:external 154 (all documented model boundaries, EL-COMP-009 §7.4: fractional/unsafe inputs where the model fails instead of guessing; opaque externals of number-guard-erasure, field-path-shape, visible-fields answer `none`). The formerly skipped `PNode`/`AllOf.policies`/`Rule.condition`/`RNode.inherits`/`SimplifyPolicy.fieldStrategy` samples are now compared and agree.
+- Touches: the three listed paths only. Overlap note: T-P0-52 (in progress) appends one test at the END of `oracle.test.ts`; this task edits the section-2 differential and the removed helper: disjoint hunks, a rebase merges them.
+- Open: none.
+
