@@ -527,3 +527,20 @@ export const nrExtStructuredClone = (xs: ReadonlyArray<number>): Len => structur
 export const extRecordsFrom = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => Array.from(rs, (r: Rule) => ({ ...r }))
 export const extRecordMapSet = (r: Rule): ReadonlyMap<string, Rule> => new Map<string, Rule>().set("a", r)
 export const extNumberSet = (xs: ReadonlyArray<number>): ReadonlySet<number> => new Set(xs)
+// T-P3-15 second review: the elements a string, a Map or an array-like record
+// supplies to an iterable-like parameter, and an index-signature parameter.
+export interface LenArrayLike { readonly length: number; readonly 0: ReadonlyArray<number> }
+export const nrExtFromString = (s: string): ReadonlyArray<Len> => Array.from<Len>(s)
+export const nrExtFromStringCallback = (s: string): ReadonlyArray<Len> => Array.from(s, (l: Len) => l)
+export const nrExtFromMap = (m: ReadonlyMap<string, number>): ReadonlyArray<Len> => Array.from<Len>(m)
+export const nrExtFromMapCallback = (m: ReadonlyMap<string, number>): ReadonlyArray<Len> => Array.from(m, (l: Len) => l)
+export const nrExtMapFromMap = (m: ReadonlyMap<string, ReadonlyArray<number>>): ReadonlyMap<string, Len> => new Map<string, Len>(m)
+export const nrExtFromArrayLike = (a: LenArrayLike): ReadonlyArray<Len> => Array.from<Len>(a)
+export const nrExtValues = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Object.values<Len>({ nrValuesField: xs })
+/** Records and strings through the same shapes: unchanged. */
+export const extStringFrom = (s: string): ReadonlyArray<string> => Array.from<string>(s)
+export const extRecordValues = (r: Rule): ReadonlyArray<Rule> => Object.values<Rule>({ extValuesField: r })
+export const extRecordMapFromMap = (m: ReadonlyMap<string, Rule>): ReadonlyMap<string, Rule> => new Map<string, Rule>(m)
+/** A function parameter type the mapper does not take whole (`any` rest). */
+export const nrExtReplaceCallback = (s: string): string => s.replace("a", (m: Len) => `${({ ...m }).length}`)
+export const extStringReplace = (s: string): string => s.replace("a", (m: string) => `${m}!`)

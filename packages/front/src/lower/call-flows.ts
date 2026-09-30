@@ -1,5 +1,5 @@
-import type { Diagnostic, TsirType } from "@ts-lean/tsir"
-import type { Node } from "../tsapi.ts"
+import type { Diagnostic, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { TypeFlags, type Node } from "../tsapi.ts"
 import { mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context.ts"
@@ -26,8 +26,11 @@ import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context
  * contravariantly). A parameter type the mapper cannot represent is taken
  * apart: a union by the constituents the argument is assignable to (a flow
  * only when every one of them is), an iterable-like library type
- * (`ArrayLike<T>`, `Iterable<T>`, …) by its element. A finding refuses the
- * call with a located `TSL-E305` at the argument. */
+ * (`ArrayLike<T>`, `Iterable<T>`, …) by its element against the elements the
+ * argument supplies (a string's characters, a Map's entries, an array-like
+ * record's index fields included), a function type by its call signature, an
+ * index-signature type by its value type (second review). A finding refuses
+ * the call with a located `TSL-E305` at the argument. */
 
 /** Library types whose single type argument is the element a collection
  * argument supplies. */
@@ -75,7 +78,9 @@ function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, para
   const mapped = scratchMap(ctx.types, param, at)
   if (mapped !== undefined) {
     const found = nonRecordFlow(argMapped, mapped, ctx.types.decls)
-    return found === undefined ? undefined : { to: mapped, ...found }
+    // An index signature the mapper takes as a `Map` (`{ [s: string]: T }`)
+    // receives a record argument's fields, which a Map-to-Map relation skips.
+    return found === undefined ? indexFlow(ctx, argMapped, param, at) : { to: mapped, ...found }
   }
   const p = view(param)
   if (p.isUnionType()) {
@@ -104,16 +109,167 @@ function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, para
     } catch {
       element = undefined
     }
-    const elements = argMapped.k === "array" || argMapped.k === "set" ? [argMapped.elem] : argMapped.k === "tuple" ? argMapped.elems : argMapped.k === "str" || argMapped.k === "lit" ? [] : undefined
+    const elements = suppliedElements(argMapped, ctx.types.decls)
     if (element === undefined || elements === undefined) return undefined
-    const into = scratchMap(ctx.types, element, at)
-    if (into === undefined) return undefined
     for (const e of elements) {
-      const found = nonRecordFlow(e, into, ctx.types.decls)
-      if (found !== undefined) return { to: into, path: found.path === "" ? "[]" : `[].${found.path}`, kind: found.kind }
+      const found = elementFlow(ctx, e, element, at)
+      if (found !== undefined) return { ...found, path: found.path === "" ? "[]" : `[].${found.path}` }
+    }
+    return undefined
+  }
+  return signatureFlow(ctx, argMapped, param, at) ?? indexFlow(ctx, argMapped, param, at)
+}
+
+/** A function type the mapper does not take as a whole (`String#replace`'s
+ * `(substring: string, ...args: any[]) => string`): its call signature, each
+ * parameter the callee passes related to the function argument's own
+ * parameter (contravariantly), and the argument's result to the signature's
+ * result. A part the mapper does not take is skipped. */
+function signatureFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+  if (argMapped.k !== "fn") return undefined
+  const checker = ctx.checker as unknown as { readonly getSignaturesOfType?: (t: CheckerType, kind: number) => readonly unknown[] }
+  let signatures: readonly unknown[]
+  try {
+    signatures = checker.getSignaturesOfType?.(param, 0) ?? []
+  } catch {
+    return undefined
+  }
+  for (const signature of signatures) {
+    for (let i = 0; i < argMapped.params.length; i++) {
+      let passed: CheckerType | undefined
+      try {
+        passed = ctx.checker.getParameterType(signature as never, i)
+      } catch {
+        passed = undefined
+      }
+      const from = passed === undefined ? undefined : scratchMap(ctx.types, passed, at)
+      if (from === undefined) continue
+      const found = nonRecordFlow(from, argMapped.params[i] as TsirType, ctx.types.decls)
+      if (found !== undefined) return { to: argMapped.params[i] as TsirType, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
+    }
+    let returned: CheckerType | undefined
+    try {
+      returned = ctx.checker.getReturnTypeOfSignature(signature as never)
+    } catch {
+      returned = undefined
+    }
+    const into = returned === undefined ? undefined : scratchMap(ctx.types, returned, at)
+    const found = into === undefined ? undefined : nonRecordFlow(argMapped.result, into, ctx.types.decls)
+    if (found !== undefined && into !== undefined) return { to: into, path: found.path === "" ? "(result)" : `(result).${found.path}`, kind: found.kind }
+  }
+  return undefined
+}
+
+/** An index-signature object type (`Object.values<T>`'s `{ [s: string]: T }`):
+ * the argument's property values against the index's value type. */
+function indexFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+  for (const info of indexInfos(ctx, param)) {
+    const values = indexedValues(argMapped, ctx.types.decls, info.isString)
+    if (values.length === 0) continue
+    const into = scratchMap(ctx.types, info.value, at)
+    if (into === undefined) continue
+    for (const [label, value] of values) {
+      const found = nonRecordFlow(value, into, ctx.types.decls)
+      if (found !== undefined) return { to: into, path: found.path === "" ? label : `${label}.${found.path}`, kind: found.kind }
     }
   }
   return undefined
+}
+
+/** A supplied element (TSIR) against an element type of the callee: mapped
+ * and related, or, for a tuple type the mapper does not take (the `Map`
+ * constructor's `Iterable<readonly [K, V]>`), element by element. */
+function elementFlow(ctx: LowerContext, supplied: TsirType, element: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+  if (depth > 8) return undefined
+  const into = scratchMap(ctx.types, element, at)
+  if (into !== undefined) {
+    const found = nonRecordFlow(supplied, into, ctx.types.decls)
+    return found === undefined ? undefined : { to: into, ...found }
+  }
+  let parts: readonly CheckerType[] | undefined
+  try {
+    parts = ctx.checker.isTupleType(element) ? ctx.checker.getTypeArguments(element as never) : undefined
+  } catch {
+    parts = undefined
+  }
+  const items = supplied.k === "tuple" ? supplied.elems : supplied.k === "array" && parts !== undefined ? parts.map(() => supplied.elem) : undefined
+  if (parts === undefined || items === undefined) return undefined
+  for (let i = 0; i < Math.min(parts.length, items.length); i++) {
+    const found = elementFlow(ctx, items[i] as TsirType, parts[i] as CheckerType, at, depth + 1)
+    if (found !== undefined) return { ...found, path: found.path === "" ? "[]" : `[].${found.path}` }
+  }
+  return undefined
+}
+
+const resolveDecl = (type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): TsirTypeDecl | undefined => {
+  if (type.k !== "ref" || depth > 16) return undefined
+  const decl = decls.get(type.decl)
+  return decl?.k === "alias" ? resolveDecl(decl.target, decls, depth + 1) : decl
+}
+
+/** A record field as the value it holds: an optional field is an option. */
+const fieldValue = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
+  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
+
+/** A canonical array index (`"0"`, `"12"`): the keys `ArrayLike`'s and a
+ * numeric index signature's values are read from. */
+const isIndexKey = (name: string): boolean => /^(0|[1-9][0-9]*)$/.test(name)
+
+/** The records a record type or a union of records stands for. */
+function recordsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Extract<TsirTypeDecl, { readonly k: "record" }>[] {
+  const decl = resolveDecl(type, decls)
+  if (decl?.k === "record") return [decl]
+  if (decl?.k === "union") return decl.variants.flatMap((v) => recordsOf({ k: "ref", decl: v.record } as TsirType, decls))
+  return []
+}
+
+/** The elements an argument supplies to an iterable-like or array-like
+ * parameter: an array's, a Set's or a tuple's elements, a string's characters
+ * (strings), a Map's `[key, value]` entries (arrays), an array-like record's
+ * index fields; undefined when its elements are unknown. */
+function suppliedElements(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly TsirType[] | undefined {
+  switch (arg.k) {
+    case "array":
+    case "set":
+      return [arg.elem]
+    case "tuple":
+      return arg.elems
+    case "str":
+      return [{ k: "str" }]
+    case "lit":
+      return typeof arg.value === "string" ? [{ k: "str" }] : undefined
+    case "map":
+      return [{ k: "tuple", elems: [arg.key, arg.value], readonly: false }]
+    case "ref": {
+      const records = recordsOf(arg, decls)
+      return records.length === 0 ? undefined : records.flatMap((r) => r.fields.filter((f) => isIndexKey(f.name)).map(fieldValue))
+    }
+    default:
+      return undefined
+  }
+}
+
+/** The values an argument holds under an index signature's keys: a record's
+ * fields (a numeric index: its index fields only), an array's or a tuple's
+ * elements. */
+function indexedValues(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, isString: boolean): readonly (readonly [string, TsirType])[] {
+  if (arg.k === "array") return [["[]", arg.elem]]
+  if (arg.k === "tuple") return arg.elems.map((e) => ["[]", e] as const)
+  return recordsOf(arg, decls).flatMap((r) => r.fields.filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValue(f)] as const))
+}
+
+/** The index signatures of a checker type (`{ [s: string]: T }`). */
+function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly isString: boolean; readonly value: CheckerType }[] {
+  const checker = ctx.checker as unknown as {
+    readonly getIndexInfosOfType?: (t: CheckerType) => readonly { readonly keyType: CheckerType; readonly valueType: CheckerType }[]
+  }
+  let infos: readonly { readonly keyType: CheckerType; readonly valueType: CheckerType }[]
+  try {
+    infos = checker.getIndexInfosOfType?.(type) ?? []
+  } catch {
+    return []
+  }
+  return infos.map((info) => ({ isString: (info.keyType.flags & TypeFlags.Number) === 0, value: info.valueType }))
 }
 
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
