@@ -9,7 +9,7 @@ import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
-import { extractProgram as extractProgramInternal, refuseAfterLowering, type DeclarationOutcome as LoweredOutcome } from "./lower/module.ts"
+import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome } from "./lower/module.ts"
 import { REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { realmAssumptions } from "./ownership/realm.ts"
@@ -131,12 +131,23 @@ export async function extractProgram(
       // assumption 6 are the last round's, i.e. the final program's.
       const exactness = new Map<string, ExactnessViolation>()
       let reliances: readonly RealmReliance[] = []
+      // Then (T-P2-56) what code the model does not run can write: every
+      // refused initializer and function is such code, so this runs once the
+      // lowering, thrown-type and ownership refusals are in, and the
+      // ownership passes run again over what is left.
+      let moduleStateChecked = false
       for (;;) {
         const findings = ownershipFindings(program, { registry, exactParamNames: boundaries.paramNames })
         for (const f of findings.exactness) exactness.set(`${f.decl}\u0000${f.message}`, f)
         reliances = findings.reliances
-        if (findings.refusals.length === 0 || options.reportOwnershipOnly === true) break
-        refuseAfterLowering(program, outcomes, findings.refusals)
+        if (options.reportOwnershipOnly === true) break
+        if (findings.refusals.length > 0) {
+          refuseAfterLowering(program, outcomes, findings.refusals)
+          continue
+        }
+        if (moduleStateChecked) break
+        moduleStateChecked = true
+        if (refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot) === 0) break
       }
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
       attachOwnershipFacts(program)

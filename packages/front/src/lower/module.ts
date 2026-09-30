@@ -31,6 +31,7 @@ import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
+import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
 
@@ -136,6 +137,10 @@ export async function extractProgram(
   return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
     options?.onLoaded?.(project)
     const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
+    // What code the model does not run can write is refused (T-P2-56). The
+    // production wrapper does it inside `annotate`, after the ownership
+    // refusals (a refused initializer is unmodelled code too).
+    if (options?.annotate === undefined) refuseUnmodelledModuleState(result.program, project, result.outcomes as DeclarationOutcome[], repoRoot)
     options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
     // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
     // a violation is a front-end bug and fails the extraction, never an
@@ -383,6 +388,17 @@ function closeOverRefusedDependencies(
       return { ...module, functions, constants, externals: module.externals.filter((e) => used.has(e.id)) }
     })
   }
+}
+
+/** Refuse every declaration that holds module state code the model does not
+ * run can write, and every reader of one (T-P2-56, `module-init.ts`), from
+ * the outcomes as they stand: the unmodelled code is fixed by them. Returns
+ * the number of refusals. */
+export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
+  const lowered = new Set(program.modules.map((m) => m.path))
+  const refusals = moduleInitRefusals({ checker: project.checker, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
+  refuseAfterLowering(program, outcomes, refusals)
+  return refusals.length
 }
 
 /** A declaration the post-lowering analyses refuse (the thrown-type rules,
@@ -642,8 +658,15 @@ function lowerTopLevel(
   constants: TsirConst[],
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
+  // An ambient declaration (`declare …`, `declare module "m"`, `declare
+  // global`) has no run-time code: the host provides its value, the program
+  // does not (T-P2-56). Its types stay types; a value it declares is refused,
+  // and every reader with it (TSL-E217).
+  if (isAmbientStatement(statement)) return lowerAmbient(ctx, statement, rel)
   switch (statement.kind) {
     case SyntaxKind.ImportDeclaration:
+    case SyntaxKind.ImportEqualsDeclaration:
+    case SyntaxKind.EmptyStatement:
       return []
     case SyntaxKind.ExportDeclaration:
       return [{ decl: `v:${rel}#reexport`, status: "reexport", codes: [] }]
@@ -657,8 +680,93 @@ function lowerTopLevel(
       return lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
     case SyntaxKind.VariableStatement:
       return lowerModuleConst(ctx, statement, rel, functions, constants, externals)
+    case SyntaxKind.ModuleDeclaration: {
+      // A namespace of types only emits nothing; one with values runs its body.
+      const name = declarationName(statement) ?? "<namespace>"
+      if (!isInstantiatedNamespace(statement)) return [{ decl: `t:${rel}#${name}`, status: "typeOnly", codes: [] }]
+      const diagnostic = refuseStmt(ctx, "TSL-E242", statement, `the namespace ${name} runs its body when the module loads, and the model does not run it`)
+      return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+    case SyntaxKind.ExportAssignment: {
+      const expression = (statement as unknown as { readonly expression: Node }).expression
+      // `export default name` re-exports a declaration; any other expression is
+      // a value the model does not have (and runs when the module loads).
+      if (expression.kind === SyntaxKind.Identifier) return [{ decl: `v:${rel}#reexport`, status: "reexport", codes: [] }]
+      const form = statement.getText().trimStart().startsWith("export =") ? "`export =`" : "`export default`"
+      const diagnostic = refuseStmt(ctx, "TSL-E242", statement, `${form} of an expression evaluates it when the module loads, and the model has no declaration for it`)
+      return [{ decl: `v:${rel}#default`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+    case SyntaxKind.ExpressionStatement:
+      // A directive prologue (`"use strict"`) is not code.
+      if ((statement as unknown as { readonly expression: Node }).expression.kind === SyntaxKind.StringLiteral) return []
+      return refuseModuleStatement(ctx, statement, rel)
     default:
-      return [{ decl: `v:${rel}#unknown-${statement.kind}`, status: "refused", codes: ["TSL-E230"] }]
+      return refuseModuleStatement(ctx, statement, rel)
+  }
+}
+
+/** A top-level statement that is not a declaration runs when the module
+ * loads: the model does not run it, so it is refused, located (T-P2-56). What
+ * its code can write is refused with it (`module-init.ts`, TSL-E244). */
+function refuseModuleStatement(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
+  const at = span(ctx, statement)
+  const diagnostic = refuseStmt(ctx, "TSL-E242", statement, `${statementForm(statement)} at module level runs when the module loads, and the model does not run it`)
+  return [{ decl: `v:${rel}#top-level@${at.line}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+}
+
+function statementForm(statement: Node): string {
+  switch (statement.kind) {
+    case SyntaxKind.ExpressionStatement:
+      return "an expression statement"
+    case SyntaxKind.IfStatement:
+      return "an `if` statement"
+    case SyntaxKind.ForStatement:
+    case SyntaxKind.ForInStatement:
+    case SyntaxKind.ForOfStatement:
+    case SyntaxKind.WhileStatement:
+    case SyntaxKind.DoStatement:
+      return "a loop"
+    case SyntaxKind.Block:
+      return "a block"
+    case SyntaxKind.TryStatement:
+      return "a `try` statement"
+    case SyntaxKind.SwitchStatement:
+      return "a `switch` statement"
+    case SyntaxKind.ThrowStatement:
+      return "a `throw` statement"
+    case SyntaxKind.LabeledStatement:
+      return "a labeled statement"
+    default:
+      return `a statement (SyntaxKind ${statement.kind})`
+  }
+}
+
+/** An ambient declaration's outcomes: a value (`declare const`, `declare
+ * function`, `declare let`) is refused TSL-E243 at the statement, its readers
+ * TSL-E217; a class, enum or namespace declares types only (its value reads
+ * do not resolve, TSL-E213). */
+function lowerAmbient(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
+  switch (statement.kind) {
+    case SyntaxKind.VariableStatement: {
+      const list = (statement as unknown as { declarationList: { declarations: readonly Node[] } }).declarationList
+      return list.declarations.map((declaration) => {
+        const name = identifierText((declaration as unknown as { name: Node }).name) ?? "anonymous"
+        const diagnostic = refuseStmt(ctx, "TSL-E243", statement, `\`declare\` ${name}: an ambient declaration has no value in the program (the host provides it, or nothing does)`)
+        return { decl: `v:${rel}#${name}`, status: "refused" as const, codes: [diagnostic.code as DiagnosticCode] }
+      })
+    }
+    case SyntaxKind.FunctionDeclaration: {
+      const name = declarationName(statement) ?? "<anonymous>"
+      const diagnostic = refuseStmt(ctx, "TSL-E243", statement, `\`declare function\` ${name}: an ambient declaration has no value in the program (the host provides it, or nothing does)`)
+      return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+    case SyntaxKind.InterfaceDeclaration:
+    case SyntaxKind.TypeAliasDeclaration:
+      return lowerTypeOnly(ctx, statement, rel)
+    default: {
+      const name = declarationName(statement) ?? (statement.kind === SyntaxKind.ModuleDeclaration ? "global" : "<anonymous>")
+      return [{ decl: `t:${rel}#${name}`, status: "typeOnly", codes: [] }]
+    }
   }
 }
 
@@ -955,6 +1063,17 @@ function lowerModuleConst(
       })
       continue
     }
+    // `using` / `await using` (flags `Using` = 4; `await using` also carries
+    // the `Const` bit): the value is disposed when the module body ends —
+    // code the model does not run (T-P2-56; it lowered as a constant).
+    if ((list.flags & 4) !== 0) {
+      outcomes.push({
+        decl: id,
+        status: "refused",
+        codes: [refuseStmt(ctx, "TSL-E242", statement, `module-level \`using ${name}\` disposes its value when the module body ends, and the model does not run that`).code as DiagnosticCode],
+      })
+      continue
+    }
     if (!isConstKeyword || isLet) {
       const keyword = isLet ? "let" : "var"
       outcomes.push({
@@ -1086,6 +1205,13 @@ function lowerClass(
   // class-form Context.Service is a port whose static accessors are functions
   // (§5). Both extend a LIBRARY class, which the adapter owns (E121 is for
   // user class inheritance).
+  // A decorator runs when the module loads and may replace the class or the
+  // member it decorates: the model would describe the undecorated one (T-P2-56).
+  const decorator = [statement, ...view.members].flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
+  if (decorator !== undefined) {
+    const diagnostic = refuseStmt(ctx, "TSL-E242", decorator, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
+    return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
   const data = dataClassOf(ctx.checker, statement)
   if (data !== undefined) {
     if (data.hasMembers) {

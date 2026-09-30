@@ -3,7 +3,7 @@ id: T-P2-56
 title: "A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = \"q\"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws)"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-p256
 claimed_at: 2026-09-30T12:00:00Z
 size: M
@@ -13,8 +13,17 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/diagnostics.ts"
   - "packages/translate/test/module-statements.test.ts"
+  - "packages/translate/test/literal-node-text.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/test/fixtures/module-statements/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
 kpis: [TSL-S1, TSL-S2]
 adrs: []
 evidence: []

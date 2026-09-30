@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-09-30): CCR-EL-176 — T-P2-56 adds §2.1, module initialization: a constant is the value of its initializer only if no code the TSIR does not carry can write it. Unmodelled code (a top-level statement that is not a declaration, a namespace body, `export default <expr>`, a top-level `using`, a decorator, a refused initializer, a refused function or class) whose reach writes taints the state it reaches (`TSL-E244`, readers `TSL-E217`, compile-time key reads included); an ambient value has no value (`TSL-E243`). Found by the T-P2-50 review: `W.A = 5` through an alias left `aliasTopVal` extracted (Lean 1, Node 5). |
 > | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1) and moves the spelling to `tsir/0.2` (§8.1, §8.2): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A `tsir/0.2` producer binds no id twice in a declaration (the front-end checks it on every extraction). The key set and node kinds are unchanged, but the spelling of a later binding's id is new, and a consumer that derived a name from the text after the last `#` (the translator did) would misread it, so it is a new spelling, not a format-neutral rule; `tsir/0.1` and `tsir/0` documents read losslessly under it: a repeated id there keeps its shadowing meaning.
 > | Change History | 1.9 (2026-09-30): CCR-EL-162 — T-P3-11 (EL-COMP-007 revision 1.5): §8.1 records that the sixth `realm` assumption `a:realm.6`, the per-declaration reliances on it (`a:realm.6.<name>.<n>`, kind `realm`) and the declared exact boundaries (`a:exact.<fn>.<param>`, kind `cast`) are facts in the existing `assumptions` field with existing kinds: no key, node or kind is added, so the spelling stays `tsir/0.1` (§8.2). |
 > | Change History | 1.8 (2026-09-30): CCR-EL-161 — T-P0-59 follows §8's own rule, as the human owner decided (2026-09-30): the additive changes made since `tsir/0` take the minor spelling `tsir/0.1`, and the three paragraphs that kept the `tsir/0` spelling for them (`extCall.receiver`, `spreadMerge`, the populated `ownership` facts) are withdrawn. §8 now records the version history (what `tsir/0.1` adds) and the accepted-range rule: producers write `tsir/0.1`; every decoder accepts exactly `tsir/0.1` and `tsir/0` (reading `tsir/0` as `tsir/0.1` is lossless, argued in §8), refuses any other version before decoding, and refuses every key the schema does not declare, at any depth, instead of dropping it, so a future additive key fails loudly in an older consumer. §1's `schemaVersion` row states the range. The versions are spelled only in `packages/tsir/src/version.ts`; module documents stored without their envelope (the corpus goldens) take their version from their container (the golden manifest's `schemaVersion`). |
@@ -80,6 +81,57 @@ checker-resolved parameters and result/throw types, an effect summary,
 ownership facts or `null`, structured statements, a span, and optional
 requires/ensures expressions. A constant has a value expression. An external
 has a stable origin and signature. Every data field and collection is readonly.
+
+### 2.1 Module initialization (T-P2-56)
+
+A constant denotes the value its initializer computes, and a function reads a
+constant as that value. Extraction guarantees that no other code of the
+program writes what a constant holds: every declaration that holds state such
+code can reach is refused.
+
+*Unmodelled code* is every part of the program whose effect the TSIR does not
+carry: a top-level statement that is not a declaration, the body of a namespace
+with values, `export default <expression>` / `export =`, a top-level `using`, a
+decorator, the initializer of a module variable that is not extracted (a `let`,
+a destructuring, a refused or withheld `const`), and the whole of every function
+or class that is not extracted (a client of the module may call it). The code
+the TSIR carries — an extracted constant's initializer, an extracted function —
+writes no module state (`TSL-E313`, `TSL-E314`, `TSL-E215` refuse such writes).
+
+The *reach* of a unit of unmodelled code is the set of module-level declarations
+its code names (through imports, re-exports and `ns.name`), closed under the
+code of every declaration it reaches; a namespace import used as a value, a
+dynamic `import("./m")` or an `export * from "./m"` reaches every declaration of
+the module; `eval`, `new Function` and a dynamic import of a computed specifier
+reach every declaration of the program. The reach *writes* when its code holds
+an assignment, `++`/`--` or compound assignment whose target is not a local
+binding, a `delete`, or a call (or a use as a value) of a built-in member that
+mutates an operand (EL-COMP-007 §4a's table, by member name), except a write one
+level into an object the same code allocated and bound to a local `const` (a
+literal, a `new`, a built-in result that is a new container, or an element of
+such a local container into which only such objects are stored and which never
+escapes), or into `this` in a constructor.
+
+When the reach of a unit writes, every declaration in it that holds state is
+*tainted*: a module variable whose type is not primitive (or which is a `let`,
+`var` or `using`), a class, a non-`const` enum, a namespace, a default-exported
+value. A tainted declaration is refused `TSL-E244`, located at its statement,
+and every declaration whose SOURCE names a tainted one or such a reader —
+including a computed key that reads it at compile time and leaves no reference
+in the TSIR — is refused `TSL-E217`. The rule does not depend on which module
+loads first: every write that can run at any time is counted.
+
+The statement itself is refused `TSL-E242`, located. An ambient declaration
+(`declare …`, `declare module "m"`, `declare global`) has no run-time code; a
+value it declares has no value in the program and is refused `TSL-E243`, its
+readers `TSL-E217`.
+
+Trusted, as in extracted code: a package function neither writes nor retains a
+user value handed to it (the external-contract model of EL-COMP-007 §9,
+`TSL-E309`), the realm's built-ins are unmodified (EL-COMP-007 §10), and code
+outside the program is not program code. When the extraction lowers one module
+(the census), the other modules' top-level code is unmodelled and their
+functions are taken as extracted.
 
 ## 3. Type declarations
 

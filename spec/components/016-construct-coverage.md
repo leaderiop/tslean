@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-30): CCR-EL-176 — T-P2-56 adds the module-level statements section: a top-level statement that is not a declaration, a namespace with values, `export default <expr>` and a decorator are refused `TSL-E242`, an ambient value `TSL-E243`, and the state their code can write `TSL-E244` (EL-COMP-005 §2.1). |
 > | Change History | 1.2 (2026-09-29): CCR-EL-148 — T-P0-37: the `UnionType` row states that a union holding both `null` and `undefined` with a non-nullish member is refused (`TSL-E123`); `null` and `undefined` are different values and the option carries one. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30: `ArrowFunction`/`FunctionExpression` lower with an expression body or a block body; a block-bodied lambda lowers through the statement lowering in its own scope and refuses a write through a capture (`TSL-E302`) or through its own parameter (`TSL-E230`). |
 > | Change History | 1.0 (2026-09-27): CCR-EL-124 — T-P0-21 establishes the construct coverage table: every TypeScript statement, expression and type construct the lowering can meet, with its v0 status (modelled to a TSIR node, refused with a TSL-E code, or not applicable). The table replaces the idiom-level subset rules with one row per construct (09 G-C); the coverage test pins every listed SyntaxKind to the runtime enumeration and every lowering-dispatched kind to a row. |
@@ -128,6 +129,27 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `JSDocNonNullableType` | n/a | JSDoc syntax only |
 | `JSDocOptionalType` | n/a | JSDoc syntax only |
 | `JSDocVariadicType` | n/a | JSDoc syntax only |
+
+## Module-level statements (EL-COMP-005 §2.1)
+
+At the top level of a module a statement is either a declaration or code that
+runs when the module loads. The rows above describe statements inside a
+function body; at module level every statement kind that is not listed here —
+an expression statement, `if`, a loop, a block, `try`, `switch`, `throw`, a
+labeled statement — is refused `TSL-E242` (the model does not run it), and what
+its code can write is refused `TSL-E244`. A declaration under `declare` (or in
+`declare module "m"` / `declare global`) is ambient: a value it declares is
+refused `TSL-E243`, its types stay types.
+
+| Construct | Status | v0 lowering |
+| --- | --- | --- |
+| `ImportDeclaration` | modelled | bindings resolved by symbol; no code of its own |
+| `ImportEqualsDeclaration` | modelled | an alias; no code of its own |
+| `ExportDeclaration` | modelled | a re-export outcome |
+| `ExportAssignment` | modelled or refused (TSL-E242) | `export default name` re-exports; any other expression is refused TSL-E242 |
+| `ModuleDeclaration` | modelled or refused (TSL-E242) | a namespace of types only (or an ambient one) declares types; one with values runs its body at load: TSL-E242 |
+| `ClassStaticBlockDeclaration` | refused (TSL-E121) | the class is refused TSL-E121; the block is unmodelled code (TSL-E244 on what it writes) |
+| `Decorator` | refused (TSL-E242) | runs at load and may replace the class or member: the class is refused TSL-E242 |
 
 ## Coverage test
 

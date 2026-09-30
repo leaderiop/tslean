@@ -169,6 +169,21 @@ export const CODES = {
     title: "The lowering failed on this declaration",
     hint: "A construct reached a lowering path that does not handle it; the declaration is refused and the others still lower. Rewrite it with supported forms and report the message.",
   },
+  "TSL-E242": {
+    block: "module",
+    title: "Module-level code the model does not run",
+    hint: "Move the statement into a function the program calls, or delete it: a statement, a namespace body, `export default <expression>` or a top-level `using` runs when the module loads, outside every extracted declaration.",
+  },
+  "TSL-E243": {
+    block: "module",
+    title: "An ambient declaration has no value in the program",
+    hint: "Define the value in the program (a `const` with an initializer, a function with a body), or pass it in as a parameter: a `declare` value is the host's, if anyone's.",
+  },
+  "TSL-E244": {
+    block: "module",
+    title: "Module state that code the model does not run can change",
+    hint: "Keep the state out of reach of the unmodelled code (the message names it), or make that code extractable: its writes are invisible to the model.",
+  },
   "TSL-E239": {
     block: "stmt",
     title: "catch binds an unknown-thrown value without rethrowing",
