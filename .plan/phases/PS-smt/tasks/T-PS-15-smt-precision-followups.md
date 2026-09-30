@@ -3,7 +3,7 @@ id: T-PS-15
 title: "SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: omp-smt-2
 claimed_at: 2026-09-30T01:16:00Z
 size: M
@@ -42,11 +42,25 @@ Fewer `unconfirmed`/`unknown` answers on true properties and on real bugs, with 
 
 ## Acceptance criteria
 
-- [ ] each item above has a harness or unit test pinning the sharper verdict, checked against Node
-- [ ] no BOUNDED contradicted by the harness grids; every exact counterexample still confirms
-- [ ] spec 010 updated with a CCR if the encoding rules change
-- [ ] `pnpm check` exits 0
+- [x] each item above has a harness or unit test pinning the sharper verdict, checked against Node
+- [x] no BOUNDED contradicted by the harness grids; every exact counterexample still confirms
+- [x] spec 010 updated with a CCR if the encoding rules change
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T03:50Z · omp-smt-2 · claimed → review
+- Did (all four items, `packages/smt/src/{encode,reify,solve}.ts`):
+  1. **Order duality.** `hv_lt`/`hv_eq` are gone: every order question on a failing row derives from one uninterpreted `hv_le` — `a < b` is `(not (hv_le b a))`, a fractional `a === b` is `(and (hv_le a b) (hv_le b a))`; each application asserts totality `(or (hv_le a b) (hv_le b a))` and, only on `cmpFail` rows with exactly one fraction, antisymmetry (never both). Restricting antisymmetry to `cmpFail` matters: unrestricted, `hv_le x x` for an int `x` would be forced false and true at once (unsat → false BOUNDED); `leSelf` pins it. Soundness argument (in the code and spec 010 §2): on failing rows both operands are finite non-NaN reals, which JS orders totally; an interpretation `hv_le(u,v) := den(u) <= den(v)` (true on NaN/infinite arguments) satisfies every fact for every concrete execution.
+  2. **Record inputs.** `reifyInputs(model, fn, set, tsir?)` decodes `(|mk:R| v1 … vn)` into a plain object with R's declared fields (through aliases, nested records, arrays, strings), wrong constructor/arity → EncoderBug; unbound record parameters default to the record of their fields' defaults. A record's number field read joins `model-fail` when it is an unsafe integer (as for input numbers and array elements), so exact stays exact.
+  3. **Block and re-solve.** `replayCounterexample(…, options?: { refine, timeoutMs })`: a non-exact counterexample that no representative set confirms gets up to `REFINE_ROUNDS = 3` rounds; each blocks `inputClass(model)` (every non-fraction value fixed; fractions by position and identity pattern — exactly the models that decode to the same replay inputs; unbound parameters left free) and re-solves the query's havoc tier at the counterexample's depth (`solveBlocked` in solve.ts). REFUTED only on a confirming replay; the evidence then carries the confirming model and `refinements`. Unsat after blocking stays unconfirmed (never BOUNDED); exact counterexamples are never re-solved (encoder bugs stay visible). analyze and the harness get it without code change (default on).
+  4. **`Math.floor/ceil/trunc/round(x)`** (receiver null, one number argument): `numRound` — exact on integers (unsafe included), NaN, ±Infinity; a fraction's result is a havoc `hv_<member>` that is a safe integer, strictly below it (floor), above it (ceil), towards zero (trunc), unconstrained side (round); `−0` results fold into `jsInt 0` (division by it keeps its per-occurrence havoc: `ceilNegZero` control). Other arities / `Math.abs` etc. stay unsupported.
+- Harness (`packages/cli/test/smt-differential.test.ts`, every BOUNDED re-checked on the Node grid, every REFUTED re-checked by the harness evaluator, every exact cex must confirm): records get a field-product grid; new `refuted` list pins havoc counterexamples that must end REFUTED. +18 shapes: eqLe (bounded), eqLeBug (exact), leSelf (bounded), recField (exact, REFUTED at `({x:0},{y:0})`), recFieldOk (bounded), recMixed (exact: string/bool/array fields), floorOk/ceilOk/truncOk (bounded; no-fail exact at ±Infinity), floorBug (havoc, REFUTED at 0.5), truncBug/roundBug (exact), band (havoc, REFUTED), floorZero (havoc, REFUTED), ceilNegZero (cex, REFUTED: `1 / Math.ceil(-0.5)` = −Infinity), ltBoth (bounded), ltCycle (havoc, no transitivity claimed, never REFUTED/BOUNDED), roundNear (havoc, true property left unconfirmed). Changed pins: notLtControl havoc → **bounded**, floorX unknown → **exact** (`x = NaN`: `NaN <= NaN` is false). 71/71 pass.
+- Unit tests `packages/smt/test/precision.test.ts` (23): 15 fail on the pre-task sources (checked by stashing `src/`), the other 8 are controls (NaN rows stay exact, unsat-after-block stays unconfirmed, exact never re-solved, `refine: 0`, unsupported arity/`Math.abs`). The refinement test forces the first model into the non-confirming class `{a frac, b = 6}` → REFUTED `(0.5, 5)` after 1 round.
+- Acceptance: `pnpm vitest run packages/smt/test/precision.test.ts packages/smt/test/plan.test.ts` → 31 passed · `pnpm vitest run packages/cli/test/smt-differential.test.ts` → 71 passed · `pnpm vitest run packages/cli/test/analyze.test.ts` → 8 passed · `pnpm ts-lean analyze --bench` → 4/4 REFUTED (median 1711 ms at load ≈ 28; T-PS-14 measures) · `pnpm tsc -p packages/tsconfig.json` → 0 · `check-registries` / `check-links` / `check-ccr` (161/161) → OK · `check-plan` → OK · `pnpm check` → **exit 0** (141 files / 4029 tests; load 3.6 → 28.7, ≈ 7 min).
+- Spec: EL-COMP-010 revision 1.3 (§2 one order havoc + rounding members, §5 unsupported list, §6 record field reads in model-fail, §7 record decoding + block and re-solve), spec/README 1.165, CCR-EL-165.
+- **Found (not this task's scope, filed on main as T-P0-60, critical-path):** `packages/front/src/lower/expr.ts` lowers `a ** b` to `floorDiv` (the op chain ends `PercentToken ? "mod" : "floorDiv"` with `AsteriskAsteriskToken` in the branch). The translator emits `TsLean.JsNum.floorDiv` (a miscompilation: `2 ** 3` → 0) and the SMT answers **BOUNDED** for `ensures __result === 0` over `return 2 ** 3` (Node: 8). The SMT encoding of TSIR `floorDiv` is correct for the TSIR meaning; the fix belongs to the front-end.
+- Overlap note: T-P0-58's `touches` lists `packages/smt/encode.ts`; its branch has no smt change yet. This diff to encode.ts is local (prelude line, `leHavoc`/`numCompare`, `numRound`, the `libCall` and `field` cases), nothing in `execBlock`/scoping.
+- Residual (precision, not soundness): no transitivity between order havocs (`ltCycle`); `Math.abs/min/max/sign/pow` remain unsupported; refinement re-solves at the localized depth only.
