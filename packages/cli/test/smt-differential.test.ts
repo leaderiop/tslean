@@ -353,6 +353,79 @@ export function dateUse(a: number): number {
 export function floorX(x: number): number {
   return Math.floor(x)
 }
+// --- T-PS-15 precision shapes ------------------------------------------------
+// Order duality: a <= b && b <= a is a === b for non-NaN operands.
+//@ ensures __result > 0
+export function eqLe(a: number, b: number): number {
+  if (a <= b && b <= a && a !== b) return -1
+  return 1
+}
+//@ ensures __result > 0
+export function eqLeBug(a: number, b: number): number {
+  if (a <= b && b <= a) return -1
+  return 1
+}
+//@ requires x === x
+//@ ensures __result > 0
+export function leSelf(x: number): number {
+  if (!(x <= x)) return -1
+  return 1
+}
+// Record inputs decode for replay.
+interface P { readonly x: number }
+interface Q { readonly y: number }
+//@ ensures __result > 0
+export function recField(p: P, q: Q): number {
+  if (p.x === q.y) return -1
+  return 1
+}
+//@ ensures __result > 0
+export function recFieldOk(p: P, q: Q): number {
+  if (p.x === q.y && p.x !== q.y) return -1
+  return 1
+}
+interface R { readonly a: number; readonly s: string; readonly f: boolean; readonly xs: readonly number[] }
+//@ ensures __result > 0
+export function recMixed(r: R): number {
+  if (r.f && r.s === "hi" && r.xs.length === 2 && r.a > 3) return -1
+  return 1
+}
+// Math.floor/ceil/trunc/round of one number.
+//@ requires x === x
+//@ ensures __result <= x
+export function floorOk(x: number): number {
+  return Math.floor(x)
+}
+//@ requires x === x
+//@ ensures __result >= x
+export function ceilOk(x: number): number {
+  return Math.ceil(x)
+}
+//@ requires x === x
+//@ ensures (x >= 0 && __result <= x) || (x < 0 && __result >= x)
+export function truncOk(x: number): number {
+  return Math.trunc(x)
+}
+//@ requires x === x
+//@ ensures __result >= x
+export function floorBug(x: number): number {
+  return Math.floor(x)
+}
+//@ ensures __result === x
+export function truncBug(x: number): number {
+  return Math.trunc(x)
+}
+//@ ensures __result !== 3
+export function roundBug(x: number): number {
+  return Math.round(x)
+}
+// Block and re-solve: {a fraction, b = 6} decodes to inputs Node does not
+// confirm, {a fraction, b = 5} to (0.5, 5), which it does.
+//@ ensures __result > 0
+export function band(a: number, b: number): number {
+  if ((a > 1 && a < 2 && b === 6) || (a > 0 && a < 1 && b === 5)) return -1
+  return 1
+}
 `
 
 /** JavaScript evaluation of a spec expression (the real semantics the
@@ -410,6 +483,9 @@ interface Case {
   /** Per-parameter grid override (keeps loop trip counts within DEPTH). */
   readonly grid?: Readonly<Record<string, readonly unknown[]>>
   readonly pinned: Readonly<Record<string, Pinned>>
+  /** Queries whose counterexample must end REFUTED by the production
+   * replay (havoc ones included: pins a precision gain, T-PS-15). */
+  readonly refuted?: readonly string[]
 }
 
 // −0 and 2^55 (reviewer): −0 separates 1 / a from 1 / b for a === b === 0,
@@ -466,8 +542,8 @@ const CASES: Readonly<Record<string, Case>> = {
   negZeroLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
   negZeroCmp: { pinned: { spec: "exact", "no-fail": "bounded" } },
   notLt: { pinned: { spec: "exact", "no-fail": "bounded" } },
-  // Sound but imprecise: hv_lt and hv_le are unrelated over fractions (T-PS-15).
-  notLtControl: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  // T-PS-15: `<`, `>=` and `===` derive from one order havoc (hv_le).
+  notLtControl: { pinned: { spec: "bounded", "no-fail": "bounded" } },
   strLen: { pinned: { spec: "exact", "no-fail": "bounded" } },
   unsafeAdd: { pinned: { spec: "exact", "no-fail": "bounded" } },
   shadow: { pinned: { spec: "exact", "no-fail": "bounded" } },
@@ -478,23 +554,49 @@ const CASES: Readonly<Record<string, Case>> = {
   tryFinally: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   randomUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   dateUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
-  floorX: { pinned: { spec: "unknown", "no-fail": "unknown" } },
+  // T-PS-15: Math.floor(x) is encoded; x = NaN violates __result <= x.
+  floorX: { pinned: { spec: "exact", "no-fail": "exact" } },
+  eqLe: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  eqLeBug: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  leSelf: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  recField: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  recFieldOk: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  recMixed: { pinned: { spec: "exact", "no-fail": "bounded" } },
+  floorOk: { pinned: { spec: "bounded", "no-fail": "exact" } },
+  ceilOk: { pinned: { spec: "bounded", "no-fail": "exact" } },
+  truncOk: { pinned: { spec: "bounded", "no-fail": "exact" } },
+  floorBug: { pinned: { spec: "havoc", "no-fail": "exact" }, refuted: ["spec"] },
+  truncBug: { pinned: { spec: "exact", "no-fail": "exact" } },
+  roundBug: { pinned: { spec: "exact", "no-fail": "exact" } },
+  band: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
 }
 
 // --- grid ----------------------------------------------------------------------
 
-function gridFor(fn: TsirFunction, override: Case["grid"]): readonly (readonly unknown[])[] {
-  const axes = fn.params.map((p) => {
-    const custom = override?.[p.name]
-    if (custom !== undefined) return custom
-    if (p.type.k === "num") return NUM_GRID
-    if (p.type.k === "str") return STR_GRID
-    if (p.type.k === "array") return ARR_GRID
-    throw new Error(`no grid for ${p.type.k}`)
-  })
+function product(axes: readonly (readonly unknown[])[]): unknown[][] {
   let rows: unknown[][] = [[]]
   for (const axis of axes) rows = rows.flatMap((row) => axis.map((value) => [...row, value]))
   return rows
+}
+
+/** The grid values of one type; a record input is the product of its
+ * fields' grids (T-PS-15). */
+function axisOf(type: TsirType): readonly unknown[] {
+  if (type.k === "num") return NUM_GRID
+  if (type.k === "str") return STR_GRID
+  if (type.k === "bool") return [false, true]
+  if (type.k === "array") return ARR_GRID
+  if (type.k === "ref") {
+    const record = mod.types.find((t) => t.id === type.decl)
+    if (record?.k === "record") {
+      return product(record.fields.map((f) => axisOf(f.type))).map((values) => Object.fromEntries(record.fields.map((f, i) => [f.name, values[i]])))
+    }
+  }
+  throw new Error(`no grid for ${type.k}`)
+}
+
+function gridFor(fn: TsirFunction, override: Case["grid"]): readonly (readonly unknown[])[] {
+  return product(fn.params.map((p) => override?.[p.name] ?? axisOf(p.type)))
 }
 
 // --- harness ---------------------------------------------------------------
@@ -580,10 +682,13 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
         // Independent re-check of the confirmation with the harness evaluator.
         expect(requiresHold(target, args) && !goalHolds(result.name, target, args, out), `${label}/${result.name}: replay confirmed what the harness evaluator does not`).toBe(true)
       }
+      if (c.refuted?.includes(result.name)) {
+        expect(confirmed, `${label}/${result.name}: must be REFUTED by replay (${evidence.reason ?? ""})`).toBe(true)
+      }
       if (result.exact) {
         expect(confirmed, `${label}/${result.name}: exact counterexample ${fnName}(${args.map(String).join(", ")}) = ${String(out)} not confirmed by execution (${evidence.reason ?? ""})\n${result.model}`).toBe(true)
       }
-      rows.push({ name: label, query: result.name, verdict: result.exact ? "exact" : "havoc", note: `${fnName}(${args.map(String).join(", ")}) = ${String(out)}${confirmed ? " confirmed" : " not confirmed"}` })
+      rows.push({ name: label, query: result.name, verdict: result.exact ? "exact" : "havoc", note: `${fnName}(${args.map((a) => JSON.stringify(a) ?? String(a)).join(", ")}) = ${String(out)}${confirmed ? " confirmed" : " not confirmed"}${evidence.refinements === undefined ? "" : ` after ${evidence.refinements} re-solve(s)`}` })
     } else {
       rows.push({ name: label, query: result.name, verdict: "unknown", note: result.reason })
     }

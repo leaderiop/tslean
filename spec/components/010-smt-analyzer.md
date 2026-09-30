@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-09-30): CCR-EL-165 — T-PS-15 sharpens answers that were sound but unconfirmed or unknown. The order havoc is one function, `hv_le`: on the failing rows `a < b` is `!(b <= a)` and a fractional `a === b` is `a <= b && b <= a`, with totality and (a fraction against a non-fraction) antisymmetry asserted per application (§2); independent `hv_lt`/`hv_le` values let `!(a < b) && !(a >= b)` hold for a fraction and a number, a counterexample replay never confirmed. `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round` of one number are encoded (§2; they were unsupported, so `unknown`). Record inputs are decoded for replay and have defaults (§7; they were an "encoder bug"), and a record's number field read is a model failure when it is an unsafe integer (§6). An unconfirmed havoc counterexample is blocked and its query re-solved, a bounded number of rounds (§7). |
 > | Change History | 1.2 (2026-09-29): CCR-EL-158 — T-PS-11 adds §7 (replay). Unbound parameters get their type's default instead of failing reification; every JsNum constructor decodes (negative `(- n)` payloads, NaN, ±Infinity, fractions through representative sets — the model's magnitude is never invented); the decoded inputs must satisfy the requires; `no-fail` counterexamples are confirmed by a non-safe-integer result. A module that fails to load is a runner error: the TS runner reported it as a throw, so `ts-lean analyze --bench`, which replayed against a module that did not exist, "confirmed" its seeded bugs without running them. Reviewer amendment (omp-reviewer): the worker posted the call's outcome inside the call's own `try`, so a result the structured clone rejects (an accessor that throws, a function) was reported as a throw, which replay confirms; posting is now outside it and such an outcome is a runner error. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-155 — T-PS-10 makes BOUNDED sound. The 1.0 encoder asserted a fall-through `return` unconditionally after an early return (so `if (a === 6546435456) return -1; return 1` with `ensures __result > 0` was BOUNDED), lost the unsupported forms and the result assertions of `if`/loop branches in its forks, ran `for…of` bodies for elements past the array's length, ignored the `negate` flag of `!==`, answered `false` for every comparison with a non-integer operand (`NaN !== NaN`, `Infinity > 0`, `0.5 > 0`), computed unsafe integer arithmetic exactly (`2^54 + 1 === 2^54` is true in JavaScript), and negated each ensures separately. The encoder is now a guarded symbolic executor (§5); `jsFrac` carries an identity witness instead of a magnitude and every operator follows EL-COMP-006, returning a havoc value (an uninterpreted function of the operand values) on its failure rows (§2); an out-of-bounds read is a model escape (§5); the driver solves in exact/havoc/escape tiers (§6). A differential harness (`packages/cli/test/smt-differential.test.ts`) re-checks every verdict against Node. Reviewer amendment (omp-reviewer): three more false BOUNDED closed — a `let` that shadows an outer local leaked out of its block (TSIR ids are source names), and the congruent division havoc identified `1 / 0` with `1 / -0` (`jsInt 0` folds both zeros), so a zero divisor now takes a per-occurrence value; comparisons of two fractions and unsafe-integer inputs are no longer exact (replay cannot reproduce the solver's identity choices or an integer no binary64 value represents); the havoc tier is solved first; array inputs are dense by definition of the domain. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-128 — T-PS-01 establishes the SMT-LIB encoding rules for the bounded analysis: the JsNum algebraic datatype with total NaN-propagating operators, Seq(BitVec 16) strings, record and array datatypes, loop unrolling to depth N with the bound-exceeded flag, and honest unsupported-form reporting. The z3-solver@5.2.0 pin is the solver dependency. |
@@ -47,16 +48,17 @@ unbounded.
 
 Every numeric operator is a total `define-fun` that implements the matching
 EL-COMP-006 table row by row (`numAdd`, `numMul`, `numDiv`, `numMod`,
-`numFloorDiv`, `numNeg`, `numLt`, `numLe`, `numEq`; `>`/`>=` swap the
-operands, `!==` negates `numEq`). NaN is unordered and unequal to itself,
+`numFloorDiv`, `numNeg`, `numLt`, `numLe`, `numEq`, and `numRound` for
+`Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round` of one number;
+`>`/`>=` swap the operands, `!==` negates `numEq`). NaN is unordered and unequal to itself,
 infinities are ordered, and `x % 0` is NaN. On the table's `fail` rows
 (unsafe integer operand or result, a fraction whose magnitude decides the
 answer, a zero whose sign decides the answer) the operator returns a
 **havoc** argument instead of guessing:
 
 - the havoc value is an uninterpreted function of the operand values, one
-  per operator (`hv_add`, `hv_lt`, …; the identities of produced fractions
-  likewise, `fid_neg`, `fid_div`). Congruence is sound because equal JsNum
+  per operator (`hv_add`, `hv_mul`, `hv_floor`, …; the identities of produced
+  fractions likewise, `fid_neg`, `fid_div`). Congruence is sound because equal JsNum
   values — fraction identities included — denote equal JavaScript values,
   and it keeps `x + x === x + x`, or a result bound to `x` against `x`,
   exact. The one exception is a zero divisor (`/` and recognized
@@ -64,7 +66,17 @@ answer, a zero whose sign decides the answer) the operator returns a
   `1 / -0` are opposite infinities, so each such occurrence takes its own
   unconstrained value instead of the function's;
 - it is constrained only by facts that hold for every JavaScript outcome of
-  the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN);
+  the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN; the rounding
+  of a fraction is a safe integer, strictly below it for `floor`, above it
+  for `ceil`, towards zero for `trunc`);
+- the three order questions share one function, `hv_le`: on the failing
+  rows both operands are finite and not NaN, which JavaScript orders
+  totally, so `a < b` is `!(b <= a)` and `a === b` (two fractions of
+  distinct identities) is `a <= b && b <= a`. Each application asserts
+  `(or (hv_le a b) (hv_le b a))`, and, when exactly one operand is a
+  fraction (never equal to a non-fraction), not both. Equal operands are
+  never made inconsistent: antisymmetry is asserted only on the failing
+  rows, which exclude them;
 - the occurrence's failure condition, conjoined with its evaluation guard,
   is recorded in the `model-fail` flag.
 
@@ -121,7 +133,8 @@ A state the sorts cannot represent is a **model escape**, recorded in the
 `model-escape` flag rather than dropped: today an array read out of bounds
 (JavaScript yields `undefined`).
 
-Unsupported statement or expression forms (calls, heap writes through a
+Unsupported statement or expression forms (calls other than the four
+`Math` rounding members of one number, heap writes through a
 field or index place, `throw`, `try`, `??`, type tests, object and array
 literals, reference equality on objects, values of unencoded types) are
 collected from every branch and iteration into `EncodeResult.unsupported`.
@@ -135,9 +148,9 @@ The driver solves each query in tiers on the same script:
    EL-COMP-006 tables, so replay on the real TypeScript must confirm it; a
    non-confirming exact counterexample is an encoder bug. `model-fail` also
    covers what replay cannot reproduce: a comparison of two fractions
-   (which identities coincide is the solver's choice) and a number input or
-   input array element that is an unsafe integer (the Int payload may be one
-   no binary64 value represents).
+   (which identities coincide is the solver's choice) and a number input,
+   input array element or record field read that is an unsafe integer (the
+   Int payload may be one no binary64 value represents).
 2. **havoc** (when some operator can fail) — `(not model-escape)`: a model
    is a non-exact counterexample that only replay can confirm. This tier
    contains the exact one, so the driver asks it first: unsat settles the
@@ -168,7 +181,9 @@ A counterexample becomes evidence only after replay on the real TypeScript
   value represents) is an encoder bug, never defaulted. `jsInt n` (also
   `(- n)`) decodes to the number `n`, `jsNaN`/`jsPosInf`/`jsNegInf` to
   `NaN`/`Infinity`/`-Infinity`, strings from their UTF-16 unit sequences,
-  arrays element by element.
+  arrays element by element, and a record `(mk:R v1 … vn)` to a plain
+  object with R's declared fields (an unbound record parameter gets the
+  record of its fields' defaults).
 - **Fractions.** `jsFrac id` carries no magnitude, so replay does not
   invent one from the model: each distinct identity gets a distinct value
   of a fixed representative set, equal identities the same value. The sets
@@ -182,6 +197,16 @@ A counterexample becomes evidence only after replay on the real TypeScript
   safe integer. A module that does not load, and an outcome the worker
   cannot transfer back (a result the structured clone rejects), are runner
   errors, never a throw.
+- **Block and re-solve.** A havoc counterexample that no representative
+  set confirms is not given up at once: the class of models that decode
+  to the same inputs (every non-fraction value, and for the fractions
+  their positions and which ones share an identity) is excluded, and the
+  query's havoc tier is solved again at the counterexample's depth, for a
+  bounded number of rounds (3 by default). Each new model is replayed as
+  above; only a confirming execution makes REFUTED, and the evidence then
+  carries the model that confirmed and the number of rounds. An unsat
+  re-solve means only that no other class exists: the answer stays
+  unconfirmed, never BOUNDED. An exact counterexample is never re-solved.
 - **Unconfirmed** answers carry their reason: an exact counterexample
   (§6) that execution does not confirm is an encoder bug; a havoc one may
   be an over-approximation artifact.

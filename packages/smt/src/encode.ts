@@ -819,7 +819,8 @@ class Encoder {
   /** The havoc of `a <= b` on its failing rows: one uninterpreted function
    * for every order question (T-PS-15). On those rows both operands are
    * finite, non-NaN numbers, which JavaScript orders totally: `a < b` is
-   * `!(b <= a)`, `a === b` is `a <= b && b <= a`, and `a <= b || b <= a`.
+   * `!(b <= a)`, `a === b` is `a <= b && b <= a`, `a <= b || b <= a`, and
+   * a fraction and a non-fraction (never equal) are strictly ordered.
    * Deriving `<` and `===` from `<=` keeps those identities in the model
    * (independent `hv_lt`/`hv_le` let `!(a < b) && !(a >= b)` hold for a
    * fraction `a` and a number `b`: an unconfirmable counterexample). */
