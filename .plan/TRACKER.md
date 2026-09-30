@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 5 |
+| `todo` | 79 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 174 |
+| `done` | 175 |
 | `dropped` | 3 |
-| **total** | **260** |
+| **total** | **261** |
 
-Sizes: S = 93, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 94, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -190,7 +190,7 @@ Sizes: S = 93, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `todo` | — |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
 | [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31 |  | `todo` | — |
-| [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `claimed` | claude-impl-p229 |
+| [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `done` | claude-impl-p229 |
 | [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `todo` | — |
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `todo` | — |
 | [T-P2-32](phases/P2-translator/tasks/T-P2-32-while-loop-emission.md) | Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today | translate | M | ★ | — |  | `done` | omp-translate-32 |
@@ -214,6 +214,7 @@ Sizes: S = 93, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-50](phases/P2-translator/tasks/T-P2-50-literal-node-text-residuals.md) | An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = "q"`, `q = "p"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw | front | M | ★ | T-P2-47, T-P2-46, T-P2-48 |  | `claimed` | claude-impl-p250 |
 | [T-P2-51](phases/P2-translator/tasks/T-P2-51-synthesized-name-collisions.md) | Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR | front | M |  | T-P2-48 |  | `todo` | — |
 | [T-P2-52](phases/P2-translator/tasks/T-P2-52-schema-tagged-struct-text-path.md) | The Schema initializer text path never reads a `Schema.TaggedStruct("Tag", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias | front | S |  | T-P2-48 |  | `todo` | — |
+| [T-P2-53](phases/P2-translator/tasks/T-P2-53-array-to-sorted.md) | `Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows | translate | S |  | T-P2-29 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
