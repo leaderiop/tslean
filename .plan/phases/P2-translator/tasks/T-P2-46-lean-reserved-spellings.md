@@ -3,9 +3,9 @@ id: T-P2-46
 title: "A TypeScript name spelled like a Lean token (`mut`, `unless`, `Type`, `local`, `using`, `sorry`, `λ`…) or holding a letter Lean does not accept (Cyrillic, fullwidth) emits Lean that does not parse"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-47
+claimed_at: "2026-09-30T15:10:00Z"
 size: S
 priority: normal
 depends_on: [T-P2-40]
