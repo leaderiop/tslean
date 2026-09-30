@@ -748,8 +748,13 @@ export async function attachSpecAnnotations(
 //   itself, in the same loop turn — inherent to removing a Node signal
 //   listener, and the reason the release waits for no more than that.
 // - SIGKILL and crashes cannot be caught. A directory's name records its
-//   owner — `.ts-lean-specs-<host>-<pid>-<thread>-XXXXXX` (<host>: the first
-//   12 hex digits of the SHA-256 of the hostname) — so the owner is known
+//   owner — `.ts-lean-specs-<host>-<pid>-<thread>-XXXXXX` (<host>: the full
+//   SHA-256, 64 hex digits, of the hostname and, where the OS exposes it
+//   (`/proc/self/ns/pid`), the pid namespace: a truncated tag would let two
+//   hosts sharing a filesystem collide and judge each other's live pids dead,
+//   and two containers with one hostname but separate pid namespaces see
+//   each other's live pids as dead — reviewer amendment,
+//   claude-reviewer-ps18) — so the owner is known
 //   from the syscall that creates the directory on: there is no instant at
 //   which a SIGKILL leaves a directory whose owner is unknown (T-PS-22: the
 //   owner used to be written to `owner.json` right after `mkdtemp`, and a
@@ -771,7 +776,7 @@ export async function attachSpecAnnotations(
 //   amendment, omp-reviewer-2).
 
 const SPEC_DIR_PREFIX = ".ts-lean-specs-"
-const SPEC_DIR_NAME = /^\.ts-lean-specs-([0-9a-f]{12})-([1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})-[A-Za-z0-9]{6}$/
+const SPEC_DIR_NAME = /^\.ts-lean-specs-([0-9a-f]{64})-([1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})-[A-Za-z0-9]{6}$/
 const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json"])
 const LEGACY_SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
 const LEGACY_OWNER_FILE = "owner.json"
@@ -791,11 +796,19 @@ interface NodeProcess {
 }
 const nodeProcess = (globalThis as unknown as { readonly process: NodeProcess }).process
 const setImmediate = (globalThis as unknown as { setImmediate(callback: () => void): unknown }).setImmediate
-const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number } }
+const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number }; readlinkSync(path: string): string }
 const { isMainThread, threadId } = workerThreads as unknown as { readonly isMainThread: boolean; readonly threadId: number }
 const host = (os as unknown as { hostname(): string }).hostname()
+/** The pid namespace (Linux), empty where the OS does not expose it. */
+const pidNamespace = ((): string => {
+  try {
+    return nodeFs.readlinkSync("/proc/self/ns/pid")
+  } catch {
+    return ""
+  }
+})()
 const hostTag = (crypto as unknown as { createHash(algorithm: "sha256"): { update(data: string): { digest(encoding: "hex"): string } } })
-  .createHash("sha256").update(host).digest("hex").slice(0, 12)
+  .createHash("sha256").update(`${host}\0${pidNamespace}`).digest("hex")
 
 const liveSpecDirs = new Set<string>()
 /** Passes of this thread whose listener release is not done yet. */

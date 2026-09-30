@@ -199,9 +199,17 @@ const nodeProcess = (globalThis as unknown as { readonly process: { readonly exe
 const DEAD_PID = 2 ** 22 + 12345
 const hostname = (os as unknown as { hostname(): string }).hostname
 const { threadId } = workerThreads as unknown as { readonly threadId: number }
-/** The host tag of spec directory names: 12 hex digits of SHA-256(hostname). */
+/** The host tag of spec directory names: the full SHA-256 (64 hex digits) of
+ * the hostname and, where the OS exposes it, the pid namespace. */
+const pidNamespace = ((): string => {
+  try {
+    return (fs as unknown as { readlinkSync(path: string): string }).readlinkSync("/proc/self/ns/pid")
+  } catch {
+    return ""
+  }
+})()
 const hostTag = (crypto as unknown as { createHash(algorithm: "sha256"): { update(data: string): { digest(encoding: "hex"): string } } })
-  .createHash("sha256").update(hostname()).digest("hex").slice(0, 12)
+  .createHash("sha256").update(`${hostname()}\0${pidNamespace}`).digest("hex")
 
 const EXTRACT_URL = pathToFileURL(decodeURIComponent(new URL("../src/extract.ts", import.meta.url).pathname)).href
 
@@ -320,7 +328,7 @@ process.exit(9)
     expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
     expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
     // Its owner was known from the moment it existed: the name records it.
-    expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-[0-9a-f]{12}-${String(child.pid)}-0-[A-Za-z0-9]{6}$`))
+    expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-[0-9a-f]{64}-${String(child.pid)}-0-[A-Za-z0-9]{6}$`))
   }, 300_000)
 
   it("the sweep removes only spec directories whose owner is gone, never anything else", () => {
@@ -392,7 +400,12 @@ process.exit(9)
       // another host (a shared filesystem).
       make(named({ pid: nodeProcess.ppid }, "alive1"), {}),
       make(named({ pid: nodeProcess.pid, thread: threadId + 1 }, "thrd01"), {}),
-      make(named({ tag: hostTag === "000000000000" ? "111111111111" : "000000000000" }, "host01"), {}),
+      make(named({ tag: hostTag === "0".repeat(64) ? "1".repeat(64) : "0".repeat(64) }, "host01"), {}),
+      // Another host whose tag shares a prefix with ours: the whole tag must
+      // match (a truncated tag would let colliding hosts on a shared
+      // filesystem sweep each other's live directories).
+      make(named({ tag: hostTag.slice(0, 12) }, "trunc1"), {}),
+      make(named({ tag: `${hostTag.slice(0, 63)}${hostTag.endsWith("0") ? "1" : "0"}` }, "near01"), {}),
       // Anything the pass does not write: a user file, or an owner file (a
       // directory of this layout never has one).
       make(named({}, "extra1"), { "notes.txt": "user file" }),
