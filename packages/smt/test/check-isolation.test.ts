@@ -57,4 +57,70 @@ describe("runCheck isolation under a shared solver instance", () => {
     const burst = await Promise.all(Array.from({ length: 110 }, (_, i) => runCheck(script(i))))
     expect(burst.map((r) => r.status)).toEqual(Array.from({ length: 110 }, (_, i) => expected(i)))
   }, 300_000)
+
+})
+
+// Reviewer probes (omp-reviewer-2, T-PS-14): a script's `set-option` sets a
+// Z3 global parameter; without the per-check reset and the per-instance
+// queue, `:pp.decimal` changed the next model's text and `:rlimit 1` made
+// every later check of the instance `unknown` (5 of these 6 failed).
+const HARD = "(declare-const x (_ BitVec 32))\n(declare-const y (_ BitVec 32))\n(assert (bvugt x #x00000001))\n(assert (bvugt y #x00000001))\n(assert (= (bvmul ((_ zero_extend 32) x) ((_ zero_extend 32) y)) #x000000e8d6ca6163))"
+const valueOf = (model: string | undefined, name: string): string => new RegExp(`define-fun ${name} \\(\\) \\w+\\s+([^\\n]+)\\)`).exec(model ?? "")?.[1]?.trim() ?? ""
+
+describe("runCheck isolation of global parameters and interrupted checks", () => {
+  it("a script's pp option does not reach the next model", async () => {
+    const b = "(declare-const r Real)\n(assert (= (* 3.0 r) 1.0))"
+    const base = await runCheck(b)
+    const a = await runCheck(`(set-option :pp.decimal true)\n${b}`)
+    const again = await runCheck(b)
+    expect(a.model).not.toBe(base.model)
+    expect(again.model).toBe(base.model)
+  })
+
+  it("an rlimit set by one script does not starve the next", async () => {
+    const a = await runCheck(`(set-option :rlimit 1)\n${HARD}`)
+    const b = await runCheck(HARD, 120_000)
+    expect(a.status).toBe("unknown")
+    expect(b.status).toBe("sat")
+  }, 200_000)
+
+  it("a timed-out check leaves the next check able to answer (sequential and concurrent)", async () => {
+    const a = await runCheck(HARD, 1)
+    const b = await runCheck("(declare-const z Int)\n(assert (= z 41))")
+    expect(a.status).toBe("unknown")
+    expect(b.status).toBe("sat")
+    expect(valueOf(b.model, "z")).toBe("41")
+    const c = await runCheck(HARD, 120_000)
+    expect(c.status).toBe("sat")
+    const [d, e] = await Promise.all([runCheck(HARD, 1), runCheck("(declare-const z Int)\n(assert (= z 42))")])
+    expect(d.status).toBe("unknown")
+    expect(e.status).toBe("sat")
+    expect(valueOf(e.model, "z")).toBe("42")
+  }, 300_000)
+
+  it("a script that sets a short timeout at its end does not bind the next check", async () => {
+    const a = await runCheck(`${HARD}\n(set-option :timeout 1)`)
+    const b = await runCheck(HARD, 120_000)
+    expect(a.status).not.toBe("sat")
+    expect(b.status).toBe("sat")
+  }, 300_000)
+
+  it("retirement mid-batch keeps every model's values", async () => {
+    const script = (i: number): string => `(declare-const y Int)\n(assert (= y ${i}))${i % 5 === 0 ? `\n(assert (= y ${i + 1}))` : ""}`
+    const burst = await Promise.all(Array.from({ length: 150 }, (_, i) => runCheck(script(i))))
+    burst.forEach((r, i) => {
+      expect(r.status).toBe(i % 5 === 0 ? "unsat" : "sat")
+      if (i % 5 !== 0) expect(valueOf(r.model, "y")).toBe(String(i))
+    })
+  }, 300_000)
+
+  it("a check after the idle shutdown starts a fresh instance", async () => {
+    expect((await runCheck("(declare-const z Int)\n(assert (= z 7))")).status).toBe("sat")
+    await new Promise((r) => setTimeout(r, 400))
+    const b = await runCheck("(declare-const z Int)\n(assert (= z 8))")
+    expect(valueOf(b.model, "z")).toBe("8")
+    await new Promise((r) => setTimeout(r, 240))
+    const c = await runCheck("(declare-const z Int)\n(assert (= z 9))")
+    expect(valueOf(c.model, "z")).toBe("9")
+  })
 })

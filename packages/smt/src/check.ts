@@ -27,6 +27,9 @@ const RETIRE_USES = 48
 
 interface Instance {
   readonly api: Promise<Z3Api>
+  /** The tail of this instance's check queue: checks run one at a time,
+   * each from a clean global-parameter state (see runCheck). */
+  queue: Promise<void>
   inFlight: number
   uses: number
   retired: boolean
@@ -54,7 +57,7 @@ function acquire(): Instance {
     idleTimer = undefined
   }
   if (current === undefined) {
-    const instance: Instance = { api: init(), inFlight: 0, uses: 0, retired: false, terminated: false }
+    const instance: Instance = { api: init(), queue: Promise.resolve(), inFlight: 0, uses: 0, retired: false, terminated: false }
     // A failed initialization is not kept: the next call starts again.
     instance.api.catch(() => {
       if (current === instance) current = undefined
@@ -96,8 +99,21 @@ function release(instance: Instance, api: Z3Api | undefined): void {
 export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckResult> {
   const instance = acquire()
   let api: Z3Api | undefined
+  // One check at a time per instance, start to finish (reviewer amendment,
+  // omp-reviewer-2): a `set-option` in a script sets a Z3 GLOBAL parameter
+  // (measured: `:pp.decimal` changed the next check's model text, `:rlimit`
+  // made every later check of the instance `unknown`), and global parameters
+  // are read when a context/solver is created and checked. Each check resets
+  // them first, and nothing of another check runs in between.
+  const previous = instance.queue
+  let done: () => void = () => undefined
+  instance.queue = new Promise<void>((resolve) => {
+    done = resolve
+  })
   try {
+    await previous
     api = await instance.api
+    api.Z3.global_param_reset_all()
     const { Solver } = new api.Context("main")
     const solver = new Solver()
     // The parameter is now applied: Z3's :timeout is milliseconds, and a
@@ -110,6 +126,7 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
     solver.reset()
     return { status, model }
   } finally {
+    done()
     release(instance, api)
   }
 }
