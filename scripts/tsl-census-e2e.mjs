@@ -60,7 +60,8 @@ function run(command, args, cwd) {
   return { status: r.error !== undefined ? 1 : (r.status ?? 1), stdout: r.stdout ?? "", stderr: `${r.stderr ?? ""}${r.error !== undefined ? String(r.error) : ""}` }
 }
 
-const cli = (args) => run(process.execPath, ["--experimental-strip-types", CLI, ...args], REPO_ROOT)
+/** The real `ts-lean` CLI (`{ status, stdout, stderr }`). */
+export const cliRun = (args) => run(process.execPath, ["--experimental-strip-types", CLI, ...args], REPO_ROOT)
 
 /** Every declaration id a TSIR declaration's JSON mentions (callees, constant
  * references, record/type references), other than its own. */
@@ -156,6 +157,9 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
   for (const [lean, errs] of ownErrors) {
     if (moduleStatus.get(lean)?.status === "built") problems.push(`${lean}: lake reports it built, verify reports ${errs.length} error(s) in it`)
   }
+  // So would a failed build of a library whose every module is built: its
+  // failure is nowhere, and no declaration could be given a status.
+  if (buildStep?.status === "fail" && leanModules.every((m) => m.built)) problems.push(`verify reports the build failed (${buildStep.detail}), lake reports every module built`)
 
   // Declaration-level Lean status.
   const leanOfModule = new Map(leanModules.map((m) => [m.module, m.lean]))
@@ -350,13 +354,14 @@ function leanImports(file, root) {
 /**
  * Run the end-to-end census on a project (the real CLI) and return the census
  * document. `cacheDir` holds the extract output, the generated workspace (its
- * `.lake` is the build cache) and the verify report.
+ * `.lake` is the build cache) and the verify report. `runCli` runs the CLI
+ * (the real one; a test substitutes a failing run).
  */
-export async function measureE2e({ tsconfig, cacheDir, namespace, header }) {
+export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun }) {
   const { leanModuleSuffix } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/cli/src/corpus.ts")).href)
   fs.mkdirSync(cacheDir, { recursive: true })
   const log = []
-  const extract = cli(["extract", "--project", tsconfig, "--json", "--out", path.join(cacheDir, "extract")])
+  const extract = runCli(["extract", "--project", tsconfig, "--json", "--out", path.join(cacheDir, "extract")])
   if (extract.status === 2) return { census: null, problems: [`extract refused the project (exit 2): ${extract.stderr.trim()}`], log }
   // The JSON document precedes the summary line.
   const jsonEnd = extract.stdout.lastIndexOf("\nextract: ")
@@ -364,9 +369,13 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header }) {
   log.push(extract.stdout.slice(jsonEnd + 1).trim())
   const workspace = path.join(cacheDir, "workspace")
   const reportFile = path.join(cacheDir, "report.json")
-  const verify = cli(["verify", "--gate", "--project", tsconfig, "--workspace", workspace, "--namespace", namespace, "--report", reportFile])
+  // The cache keeps the previous run's report: never read it as this run's
+  // (verify writes no report on an internal error or a crash, and exits 1).
+  fs.rmSync(reportFile, { force: true })
+  const verify = runCli(["verify", "--gate", "--project", tsconfig, "--workspace", workspace, "--namespace", namespace, "--report", reportFile])
   log.push(...verify.stdout.trim().split("\n"))
   if (verify.status === 2) return { census: null, problems: [`verify refused the project (exit 2): ${verify.stdout.trim()} ${verify.stderr.trim()}`], log }
+  if ((verify.status !== 0 && verify.status !== 1) || !fs.existsSync(reportFile)) return { census: null, problems: [`verify wrote no report (exit ${verify.status}): ${verify.stderr.trim()}`], log }
   const report = JSON.parse(fs.readFileSync(reportFile, "utf8"))
   const tsirDir = path.join(workspace, "tsir")
   const manifest = JSON.parse(fs.readFileSync(path.join(tsirDir, "manifest.json"), "utf8"))

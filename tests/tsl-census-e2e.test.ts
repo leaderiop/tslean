@@ -134,6 +134,9 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
     expect(disagree.problems).toEqual(["v:c.ts#ok: refused by extract, not by verify"])
     const contradiction = e2eCensus({ outcomes, report: report(rows, [failure("R/C.lean", 4, ["v:c.ts#ok"])]), tsirModules, leanModules, header: {} })
     expect(contradiction.problems).toEqual(["R.C: lake reports it built, verify reports 1 error(s) in it"])
+    const nowhere = report(rows, [{ message: "lake: build failed", lean: null, theorem: null, ts: [] }])
+    const failedButBuilt = e2eCensus({ outcomes, report: { ...nowhere, steps: nowhere.steps.map((s) => (s.step === "build" ? { ...s, detail: "lake build R: 1 error(s)" } : s)) }, tsirModules, leanModules: leanModules.map((m) => ({ ...m, built: true })), header: {} })
+    expect(failedButBuilt.problems).toEqual(["verify reports the build failed (lake build R: 1 error(s)), lake reports every module built"])
   })
 })
 
@@ -165,5 +168,12 @@ describe("measureE2e on a real project (T-P2-12)", () => {
     const second = await measure()
     expect(JSON.stringify(second.census)).toBe(text)
     expect(readFileSync(join(dir, "cache", "workspace", "lakefile.toml"), "utf8")).toContain("TsLeanCensusTest")
+    // A verify run that writes no report (an internal error, a crash: exit 1)
+    // must not be measured from the report an earlier run left in the cache.
+    const { cliRun } = await import("../scripts/tsl-census-e2e.mjs")
+    const crashing = (args: readonly string[]) => (args[0] === "verify" ? { status: 1, stdout: "", stderr: "ts-lean internal error: invalid tsl-report/0" } : cliRun(args))
+    const stale = await measureE2e({ tsconfig: join(dir, "tsconfig.json"), cacheDir: join(dir, "cache"), namespace: "TsLeanCensusTest", header: { corpus: "test" }, runCli: crashing })
+    expect(stale.census).toBeNull()
+    expect(stale.problems).toEqual(["verify wrote no report (exit 1): ts-lean internal error: invalid tsl-report/0"])
   }, 900000)
 })
