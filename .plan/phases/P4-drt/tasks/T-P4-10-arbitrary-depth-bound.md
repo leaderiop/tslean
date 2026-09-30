@@ -65,3 +65,4 @@ Probe: `packages/translate/test/oracle.test.ts` ("agrees with Node on every expo
 - Touches: the three listed paths only. Overlap note: T-P0-52 (in progress) appends one test at the END of `oracle.test.ts`; this task edits the section-2 differential and the removed helper: disjoint hunks, a rebase merges them.
 - Open: none.
 
+- Rebased onto main 9436f3d2 (after T-P0-58, tsir/0.2): `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` → 42 passed, differential unchanged (1995 cases, 0 ill-typed, 0 disagreements); `pnpm check` → exit 0 (142 files / 4028 tests + 7); `pnpm tsc -p packages/tsconfig.json` → 0.
