@@ -100,11 +100,13 @@ returns a **havoc** argument instead of guessing:
   the row (a failing `+`, `−`, `×`, `/` or `%` is never NaN; every result
   is well-formed);
 - the occurrence's failure condition, conjoined with its evaluation guard,
-  is recorded in the `model-fail` flag. So is every comparison with a
-  fraction and every rounding of one, although the model computes them
-  exactly: the solver's reals need not be binary64 values (a model may put
-  a fraction strictly between two adjacent doubles), and replay cannot
-  reproduce such a choice.
+  is recorded in the `model-fail` flag. So is every order comparison
+  (`<`, `<=`) with a fraction operand, every `===` of two fractions and
+  every rounding of a fraction, although the model computes them exactly:
+  the solver's reals need not be binary64 values (a model may put a
+  fraction strictly between two adjacent doubles), and replay cannot
+  reproduce such a choice. (`===` of a fraction and a non-fraction is
+  exactly `false`, whatever the magnitude: not a failure.)
 
 Havoc over-approximates the JavaScript result, so an unsat answer remains
 sound; a satisfying model that uses a havoc value may be an artifact and
@@ -175,8 +177,9 @@ The driver solves each query in tiers on the same script:
    *exact* counterexample. Every value on its path is determined by the
    EL-COMP-006 tables, so replay on the real TypeScript must confirm it; a
    non-confirming exact counterexample is an encoder bug. `model-fail` also
-   covers what replay cannot reproduce: a comparison with a fraction or
-   the rounding of one (the solver's real need not be a binary64 value)
+   covers what replay cannot reproduce: an order comparison with a
+   fraction, a `===` of two fractions or the rounding of a fraction (the
+   solver's real need not be a binary64 value)
    and a number input, input array element or record field read that is an
    unsafe integer (the Int payload may be one no binary64 value
    represents).

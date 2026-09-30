@@ -189,3 +189,59 @@ describe("exact rounding, negation and quotients", () => {
     expect(spec?.kind).toBe("counterexample")
   }, 120_000)
 })
+
+describe("edge values of the exact fraction facts (T-PS-17 review)", () => {
+  const MAX_SAFE = 9007199254740991
+
+  it("a quotient at the safe-integer edge keeps its floor: (2^53 − 1) / 3 lies in (3002399751580330, 3002399751580331), BOUNDED", async () => {
+    // Node: (2 ** 53 - 1) / 3 === 3002399751580330.5 (the exact quotient ends .333…, the ulp is 1/2).
+    const tsir = moduleOf("quotEdge", ["a"], [ret(op("div", v("a"), lit(3)))], [and(op("gt", R, lit(3002399751580330)), op("lt", R, lit(3002399751580331)))], [op("eq", v("a"), lit(MAX_SAFE))])
+    expect(await specOf(tsir)).toMatchObject({ kind: "bounded" })
+  }, 120_000)
+
+  it("a negative divisor floors towards −∞, not Euclidean: (2^53 − 1) / −3 lies in (−3002399751580331, −3002399751580330), BOUNDED", async () => {
+    // Node: (2 ** 53 - 1) / -3 === -3002399751580330.5. SMT-LIB `div` by a
+    // negative divisor would give −3002399751580330 as the floor.
+    const tsir = moduleOf("quotEdgeNeg", ["a"], [ret(op("div", v("a"), lit(-3)))], [and(op("gt", R, lit(-3002399751580331)), op("lt", R, lit(-3002399751580330)))], [op("eq", v("a"), lit(MAX_SAFE))])
+    expect(await specOf(tsir)).toMatchObject({ kind: "bounded" })
+  }, 120_000)
+
+  it("the same quotient above its ceiling is false: R > −3002399751580330 is REFUTED at a = 2^53 − 1", async () => {
+    const tsir = moduleOf("quotEdgeCtl", ["a"], [ret(op("div", v("a"), lit(-3)))], [op("gt", R, lit(-3002399751580330))], [op("eq", v("a"), lit(MAX_SAFE))])
+    const { evidence } = await refuted(tsir, "export function quotEdgeCtl(a: number): number {\n  return a / -3\n}\n")
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.args).toEqual([MAX_SAFE])
+  }, 120_000)
+
+  it("the fractions nearest ±2^52 are inputs too (wf's floor bound is [−2^52, 2^52)): each one is REFUTED, never BOUNDED", async () => {
+    // Node: -4503599627370495.5 and 4503599627370495.5 are doubles, the only
+    // ones strictly between their neighbouring integers here.
+    for (const [lo, hi, name] of [[-4503599627370496, -4503599627370495, "nearNeg"], [4503599627370495, 4503599627370496, "nearPos"]] as const) {
+      const tsir = moduleOf(name, ["x"], earlyMinusOne(and(op("gt", v("x"), lit(lo)), op("lt", v("x"), lit(hi)))), [op("gt", R, lit(0))])
+      const { evidence } = await refuted(tsir, `export function ${name}(x: number): number {\n  if (x > ${lo} && x < ${hi}) return -1\n  return 1\n}\n`)
+      expect(evidence.verdict).toBe("REFUTED")
+      expect(evidence.args).toEqual([lo + 0.5])
+    }
+  }, 240_000)
+
+  it("Math.round rounds half towards +∞ on the negative side and keeps the largest double below 1/2 at 0: BOUNDED", async () => {
+    // Node: Math.round(-2.5) === -2, Math.round(2.5) === 3, Math.round(0.49999999999999994) === 0.
+    for (const [x, rounded, name] of [[-2.5, -2, "roundNegTie"], [2.5, 3, "roundPosTie"], [0.49999999999999994, 0, "roundBelowHalf"]] as const) {
+      const tsir = moduleOf(name, ["x"], [ret(math("round", v("x")))], [op("eq", R, lit(rounded))], [op("eq", v("x"), lit(x))])
+      expect(await specOf(tsir), name).toMatchObject({ kind: "bounded" })
+    }
+  }, 240_000)
+
+  it("a negative subnormal is a fraction with floor −1: Math.floor(−5e−324) === −1 and Math.ceil(−5e−324) is ±0, BOUNDED", async () => {
+    const x = v("x")
+    const tsir = moduleOf("subnormal", ["x"], earlyMinusOne(not(and(op("eq", math("floor", x), lit(-1)), op("eq", math("ceil", x), lit(0))))), [op("gt", R, lit(0))], [op("eq", x, lit(-5e-324))])
+    expect(await specOf(tsir)).toMatchObject({ kind: "bounded" })
+  }, 120_000)
+
+  it("the negative subnormal literal is reachable: x === −5e−324 is REFUTED at x = −5e−324 (an ill-formed literal would make it a vacuous BOUNDED)", async () => {
+    const tsir = moduleOf("subnormalLit", ["x"], earlyMinusOne(op("eq", v("x"), lit(-5e-324))), [op("gt", R, lit(0))])
+    const { evidence } = await refuted(tsir, "export function subnormalLit(x: number): number {\n  if (x === -5e-324) return -1\n  return 1\n}\n")
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.args).toEqual([-5e-324])
+  }, 120_000)
+})
