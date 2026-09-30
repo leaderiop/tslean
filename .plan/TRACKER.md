@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 75 |
-| `claimed` | 8 |
+| `todo` | 76 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 184 |
+| `done` | 185 |
 | `dropped` | 3 |
-| **total** | **270** |
+| **total** | **271** |
 
-Sizes: S = 99, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 100, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -116,6 +116,7 @@ Sizes: S = 99, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-62](phases/P0-front-end/tasks/T-P0-62-exponentiation.md) | Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52) | front | M |  | — |  | `todo` | — |
 | [T-P0-63](phases/P0-front-end/tasks/T-P0-63-ownership-escape-precision-2.md) | Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes | front | M |  | T-P0-44 |  | `todo` | — |
 | [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `todo` | — |
+| [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -193,7 +194,7 @@ Sizes: S = 99, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |
 | [T-P2-28](phases/P2-translator/tasks/T-P2-28-proof-port-field-path-project.md) | Proof port follow-up: FieldPathProject project / projectRec once open records over unknown are extracted | translate | M |  | T-P2-11m, T-P2-25, T-P2-31 |  | `todo` | — |
 | [T-P2-29](phases/P2-translator/tasks/T-P2-29-array-sort-registry.md) | `Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external | translate | M |  | — |  | `done` | claude-impl-p229 |
-| [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `claimed` | claude-impl-p230 |
+| [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `done` | claude-impl-p230 |
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `todo` | — |
 | [T-P2-32](phases/P2-translator/tasks/T-P2-32-while-loop-emission.md) | Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today | translate | M | ★ | — |  | `done` | omp-translate-32 |
 | [T-P2-33](phases/P2-translator/tasks/T-P2-33-try-state-threading.md) | Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state | translate | M |  | T-P2-32 |  | `todo` | — |
