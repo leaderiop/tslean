@@ -3,7 +3,7 @@ id: T-P0-56
 title: "Shadowed bindings share one LocalId: the per-function analyses keyed by LocalId conflate an inner binding with the outer one"
 phase: P0
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: M
@@ -50,3 +50,7 @@ A `LocalId` is spelled from the source name (`l:<name>`, EL-COMP-005 §5.1), so 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T14:40Z · omp-front-58 · todo → dropped (absorbed by T-P0-58)
+- T-P0-58 gives every binding of a declaration its own `LocalId` (`l:x`, `l:x#2`…, EL-COMP-005 §5.1, CCR-EL-163) and the well-scopedness check rejects a second binding of an id on every extraction, so no analysis keyed by `LocalId` can merge two bindings (instruction 2, option "distinct ids"). Instruction 3: the lambda capture-write check is by the checker's symbol of each assignment target (`lower/expr.ts`), `scanCaptureMutations` is no longer used by the lowering.
+- Probes and verdicts are in the T-P0-58 handoff (`innerOwned`: owned+borrowed on one id on main → disjoint; `lambdaCaptureAndLocal`: TSL-E302 over-refusal on main → extracted, Node-checked). Regression tests: `packages/front/test/scope.test.ts` ("T-P0-56: facts keyed by id never merge…"), fails on main.
