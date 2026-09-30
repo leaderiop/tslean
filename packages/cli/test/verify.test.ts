@@ -227,24 +227,25 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
   }, 900000)
 
   it("a hypothesis constraining an opaque is external whatever its name or form; attribution follows the proof library's own declarations", () => {
-    const every = "TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_6b4deab0"
+    // T-P2-30 interpreted `every`/`slice`: the probe uses an external the corpus still calls.
+    const every = "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
     const lake = scratchProofs([
       `abbrev EV := ${every} (ε := TslValue)`,
-      "def Harmless : Prop := ∀ (xs : List JsString) p, EV xs p = pure true",
+      "def Harmless : Prop := ∀ (n : JsNum), EV n = pure true",
       "theorem via_def (h : Harmless) : True := trivial",
-      "private def Hidden : Prop := ∀ (xs : List JsString) p, EV xs p = pure true",
+      "private def Hidden : Prop := ∀ (n : JsNum), EV n = pure true",
       "theorem via_private_def (h : Hidden) : True := trivial",
-      "theorem via_corpus_function (h : ∀ a b, TsLeanCorpus.Apps.FieldPathShape.samePath a b = pure true) : True := trivial",
+      "theorem via_corpus_function (h : ∀ a, TsLeanCorpus.Apps.NumberGuardErasure.clampDepth a = pure a) : True := trivial",
       "opaque jsOracle : Nat → Nat",
       "theorem via_local_opaque (h : ∀ n, jsOracle n = n) : True := trivial",
       "structure Bundle : Prop where",
-      "  ev : ∀ (xs : List JsString) p, EV xs p = pure true",
+      "  ev : ∀ (n : JsNum), EV n = pure true",
       "theorem via_structure (h : Bundle) : True := trivial",
       "class JsEvery : Prop where",
-      "  ev : ∀ (xs : List JsString) p, EV xs p = pure true",
+      "  ev : ∀ (n : JsNum), EV n = pure true",
       "theorem via_class [JsEvery] : True := trivial",
       // An input precondition through the same function stays a premise.
-      "theorem input_premise (a b) (h : TsLeanCorpus.Apps.FieldPathShape.samePath a b = pure true) : True := trivial",
+      "theorem input_premise (a) (h : TsLeanCorpus.Apps.NumberGuardErasure.clampDepth a = pure a) : True := trivial",
       "private def pwrap (p : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : JsResult TslValue TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy :=",
       "  TsLeanCorpus.Apps.SimplifyPolicy.simplify p",
       "theorem about_private_wrapper (p) : pwrap p = pwrap p := rfl",
@@ -254,7 +255,7 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
       "inductive SimpInd : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Prop",
       "  | mk (p q) : TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := TslValue) p = pure q → SimpInd p",
       "theorem about_inductive (p) : SimpInd p → SimpInd p := id",
-    ].join("\n"), ["TsLeanCorpus.Apps.FieldPathShape", "TsLeanCorpus.Apps.SimplifyPolicy"])
+    ].join("\n"), ["TsLeanCorpus.Apps.NumberGuardErasure", "TsLeanCorpus.Apps.SimplifyPolicy"])
     const report = join(lake, "report.json")
     const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
     expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
