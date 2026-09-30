@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-09-30): CCR-EL-177 — T-P3-15 refuses the structural flow of a value whose runtime kind is not an object record into a declared record type. TypeScript lets an array, a string, a `Map`, a `Set`, a function or a number flow into a record type naming only properties it has (`const v: Len = xs` with `interface Len { readonly length: number }`); the T-P3-11 review's probes (`{ ...v }` after such a flow) were extracted and relied on realm assumption 6, although a spread copies none of those properties (`length` and `name` are own but non-enumerable, `size` and `toFixed` inherited; Node: `{ ...[1, 2] }.length` is `undefined`), and the translation had no conversion (ill-typed Lean). §6 now refuses such a flow with `TSL-E305` wherever a value lands in a declared type (the widening flows, a whole-local assignment, every field and item of a literal, a logical operand, a call of a local function value, and the flows inside an array, `Map` or `Set` method call), whatever the value's origin, also below a field, an element, an option, a `Map`/`Set` component or a function's parameter or result; condition 2 of the assumption-6 admission states that the spread value's runtime kind is then an object record, and §10 that assumption 6 excludes a non-record argument at the program's boundary. A test places an array probe at every place the translation converts a record (`packages/translate/test/widening-flows.test.ts`). No outcome of `fixtures/apps` changes. |
 > | Change History | 1.6 (2026-09-30): CCR-EL-173 — T-P3-14 ties §6's widening flow list to the translation's record conversions. A test places one non-exact probe record in every TSIR position (the shared position tables, under every block host and statement position, at the record type with an extra optional field and with the tables' own types) and requires an R-Exact widening finding wherever the translation rebuilds it with the field absent. It found three conversions the list missed, now refused with `TSL-E305` like the others: the operand of an `as` cast or non-null assertion (`(r as Noted).note` with `r: Rule` was extracted and read `none` where JavaScript reads the excess own key), a thrown value converted to the function's thrown type (lambda bodies included), and a `return` in a lambda whose type is not a function type (it inherits the enclosing result). Reviewer amendment: an exact origin was wrong for a spread construction narrowed to a record without one of its own type's fields (`const r: Rule = { ...noted }` keeps `note`: TypeScript does not check a spread's keys for excess); the widening of such a value back to a record with `note` was extracted and read `none` where Node reads the copied key. Such a spread is now exact only at a type whose record names every field of its own type (nested values at the slot of the type the literal flows into), so the widening and reflection over it are refused with `TSL-E305`. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-162 — T-P3-11 carries out human gate H-12, option (b). §10 states a SIXTH realm assumption verbatim, "declared properties are own, enumerable data properties", and records the `Object.create` witness as the input it excludes. §6 admits under it a spread in FIRST position (nothing before it in the literal) over a non-exact value whose type is a declared record, when every field of the literal's type is a declared field of that record or set by an explicit property after the spread; the declaration carries a located reliance `a:realm.6.<name>.<n>` (and every declaration that uses it one naming it), its result is still not exact, and every other R-Exact finding refuses its declaration (`TSL-E305` is enforced; the `enforceExactness` option is removed). §6 also refuses a widening conversion of a non-exact value to a record type that names a field the value's type does not declare (an excess own key supplies it in JavaScript; the translation rebuilt the record with the field absent), R-Exact now also checks module constants, and `//@ exact <param>` is scanned (an ASSUMED boundary, `a:exact.<fn>.<param>`). §13 moves R-Exact to enforced. On `fixtures/apps` no outcome changes: `simplify-policy#simplify` and `payment-service#withStoredReceipt` stay extracted and are the only declarations relying on assumption 6 (the 25 theorems about `simplify` hold under it). Reviewer amendment: §6 condition 3 also refuses a spread that would copy `message`, `cause` or `stack`, which an instance of the Effect adapter's Error-derived data classes (`Data.TaggedError`, `Schema.TaggedError`) holds as own NON-enumerable properties and which flows structurally into any record declaring them (§10, Node witness); the assumption is never credited for those names. |
 > | Change History | 1.4 (2026-09-29): CCR-EL-152 — T-P3-08 runs the ownership passes in extraction (§13). R-Escape, R-LiveIteration (`TSL-E300`, `TSL-E306`), R-UniqueParam, R-ThrowPath (`TSL-E301`, `TSL-E307`) and the collection half of R-Identity (`TSL-E304`, now enforced) refuse their declaration after lowering, with a located diagnostic, a `refused` outcome and the `TSL-E217` closure over its users; every surviving function carries its §2 facts in TSIR and every module the §10 realm assumptions. §6 is sharpened: exactness is a property of the reflected VALUE (a same-program function whose every return is exact is an exact origin, a greatest fixpoint; a conditional or logical choice between exact values is exact; a value that is not a fresh literal is exact only at its own declared type), `JSON.stringify` requires every nested value exact, and `Object.getOwnPropertyNames`, `getOwnPropertyDescriptors` and the sources of `Object.assign` are reflective reads. R-Exact is computed on every extraction but NOT yet enforced: on `fixtures/apps` it refuses `simplify-policy#simplify` (25 merged theorems) and `payment-service#withStoredReceipt`, which is human gate H-12 (T-P3-11). Two escape-rule gaps the lowering's `TSL-E313`/`TSL-E314` masked are closed (a non-primitive field read aliases its root; a module-level value written in place has escaped), a whole-parameter rebinding is no longer a parameter mutation, and `TSL-E313` does not narrow here (T-P2-31). |
@@ -262,7 +263,11 @@ value is not exact is ADMITTED, with no finding, when all three hold:
    no explicit field's source position precedes the base; for a `spreadMerge`, it is the first
    source, or the first source of a `when` branch that is itself first);
 2. the value's static type is a **declared record** (a TSIR `record` declaration, through
-   aliases): not a union, a library type or any other type;
+   aliases): not a union, a library type or any other type. Its RUNTIME kind is then an object
+   record: a value whose runtime kind is not one never reaches a record type in verified code
+   (*Non-record values* below), and at the program's boundary realm assumption 6 excludes it (an
+   array's or a string's `length` and a function's `name` are own but not enumerable, a `Map`'s or
+   `Set`'s `size` is inherited);
 3. every field of the **literal's** record type is either a declared field of the value's record
    type or set by an explicit property that follows the spread on every path (a top-level
    property group after it; a property inside a `when` branch does not count), and none of
@@ -310,6 +315,31 @@ an excess own key of the value under that name is read instead (`const n: Noted 
 refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is below the
 value). This is independent of the realm assumptions, and it covers the admitted spread's result
 flowing into a wider shape (`const n: Noted = { ...r }`).
+
+*Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
+object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a
+`Map`, a `Set`, a function, a library or opaque value — flow into a declared record type (or a
+union of records) naming only properties it has: `const v: Len = xs` with
+`interface Len { readonly length: number }` and `xs: number[]`, likewise a string (`length`), a
+`Map` or `Set` (`size`), a function (`name`, `length`), a number (`toFixed`). The record's fields
+are not own enumerable data properties of such a value, so a spread of it copies none of them
+(Node: `{ ...[1, 2] }.length`, `{ ..."ab" }.length` and `{ ...new Map([["a", 1]]) }.size` are
+`undefined`), and the translation has no conversion from it to the record. Such a flow is refused
+with `TSL-E305`, whatever the value's origin (a fresh literal too), wherever a value lands in a
+declared type: every widening flow above, a whole-local assignment, every field of an object
+literal (optional ones and the explicit fields of a spread construction too), every item and
+spread item of an array literal, the operand of `||` and `??` and the right operand of `&&`, an
+argument of a call to a local function value, and the flows inside an array, `Map` or `Set`
+method call (an element callback's `(element, index, array)`, a fold's accumulator, seed and
+callback result, `map`'s callback result, `concat`'s arguments, `sort`'s comparator, a `forEach`
+callback's `(value, key, collection)`). The check follows the static types below the value: record
+fields (each variant of a union), array and tuple elements, options (a nil into an option is not a
+flow), `Map` and `Set` components, a library type's arguments, and a function type's parameters
+(contravariantly) and result. A flow inside any other library or external call is not visited;
+there the translation performs no conversion either, so a non-record value where the model
+expects a record does not type-check (a loud `lake build` failure, never a silent wrong value).
+The test of the widening flows also places an array probe at every place the translation converts
+a record and requires this finding there.
 
 *Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
@@ -440,7 +470,10 @@ module carries the six as `realm` assumptions `a:realm.1`…`a:realm.6` (T-P3-08
 structural refusals are T-P3-12 (`TSL-E310`) and P5-05 (`TSL-E308`).
 
 The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
-keys exist: a value may still carry excess own keys (§6). It is what a first-position spread over
+keys exist: a value may still carry excess own keys (§6). It also excludes, at the program's
+boundary, a value of a record type whose runtime kind is not an object record (an array, a string,
+a `Map`, a function passed where a record is declared: their `length`, `size`, `name` are not own
+enumerable data properties); inside verified code such a flow is refused (§6, T-P3-15). It is what a first-position spread over
 a non-exact value relies on (§6), and each declaration that does names it in its own located
 `a:realm.6.<name>.<n>` assumption. The input it excludes, and the only kind on which such a spread
 and its model differ, is a value whose declared field is inherited or non-enumerable. In Node:
@@ -481,7 +514,7 @@ allocation, all in the `ownership` block:
 | `TSL-E302` | R-Capture | a closure mutates a captured local, or is observed through another path |
 | `TSL-E303` | R-Identity | `===`/`!==` on non-primitive-typed operands |
 | `TSL-E304` | R-Identity | object-valued `Map`/`Set` keys or `includes`/`indexOf` membership |
-| `TSL-E305` | R-Exact | a reflective operation on a type that is not exact |
+| `TSL-E305` | R-Exact | a reflective operation on a type that is not exact, or a non-record value flowing into a record type |
 | `TSL-E306` | R-LiveIteration | the iterated array is mutated inside its own loop |
 | `TSL-E307` | R-ThrowPath | post-state on the throw path cannot be carried to a rebinding owner |
 | `TSL-E308` | realm | shared mutable state live across an `await` boundary |

@@ -54,7 +54,21 @@ import { REALM_ASSUMPTIONS } from "./realm.ts"
  * no later explicit field sets (an excess own key would supply it) stay
  * findings. `Object.create({ effect })` (an inherited declared field) is
  * outside the assumption: the one input on which the model and JavaScript
- * then differ. */
+ * then differ.
+ *
+ * Non-record values (T-P3-15, spec 007 §6): structural typing lets a value
+ * whose runtime kind is not an object record (an array, a string, a Map, a
+ * Set, a function, a number…) flow into a declared record type naming only
+ * properties it has (`const v: Len = xs`, `interface Len { length: number }`).
+ * Such a flow is refused (TSL-E305) wherever a value lands in a declared type
+ * (`structuralFlows`: the widening flows, a whole-local assignment, every
+ * literal field and item, a logical operand, a call of a local function value,
+ * the flows inside an array / Map / Set method call), whatever the value's
+ * origin: the record's fields are not own enumerable data properties of it
+ * (`length`, `name` own but non-enumerable; `size`, `toFixed` inherited), so
+ * a spread copies none of them, and the translation has no conversion. With
+ * it, a value of a record type in verified code is an object record, which
+ * condition 2 of the assumption-6 admission (`realmSixGap`) relies on. */
 
 export interface ExactnessViolation {
   readonly decl: DeclId
@@ -282,7 +296,10 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
       return !ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx))
     }
     case "array": {
-      const into = landing(target, expr.type)
+      const into = unaliased(landing(target, expr.type), ctx.decls)
+      // An array viewed as a record (`const v: Len = [1, 2]`) has no exact
+      // key set at that type (T-P3-15; refused as a non-record flow).
+      if (into.k !== "array" && into.k !== "tuple") return false
       const elem = into.k === "array" ? into.elem : undefined
       return !ctx.deep || expr.items.every((item) => (item.k === "spread" ? flowExact(item.value, undefined, ctx) && keysWithin(typeOf(item.value), into, ctx.decls, true) : nestedExact(item.value, elem, ctx)))
     }
@@ -484,6 +501,10 @@ const ERROR_OWN_NON_ENUMERABLE: ReadonlySet<string> = new Set(["message", "cause
  * does. */
 function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
   if (!site.first) return "the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
+  // A value of a declared record type is an object record at runtime: a
+  // non-record value never reaches a record type in verified code (T-P3-15,
+  // `nonRecordFlow`), and at the program's boundary assumption 6 excludes one
+  // (an array's `length`, a Map's `size` is not an own enumerable property).
   const source = recordOf(site.value.type, decls)
   if (source === undefined) return "the spread value's type is not a declared record"
   const result = recordOf(site.result, decls)
@@ -626,6 +647,304 @@ function wideningFlows(
   } else walkExpr(body as TsirExpr, visitor)
 }
 
+/** A type with its alias references resolved (a ref naming an alias is its
+ * target). */
+function unaliased(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): TsirType {
+  if (type.k !== "ref" || depth > 16) return type
+  const decl = decls.get(type.decl)
+  return decl?.k === "alias" ? unaliased(decl.target, decls, depth + 1) : type
+}
+
+const NIL_KINDS: ReadonlySet<string> = new Set(["undef", "null", "void"])
+
+/** What a value of `type` is at runtime when that is NOT an object record
+ * (T-P3-15), or undefined when its values are object records (a record or a
+ * union of records) or the type is not known here. */
+function nonRecordKind(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  switch (type.k) {
+    case "array":
+    case "tuple":
+      return "an array"
+    case "str":
+      return "a string"
+    case "num":
+      return "a number"
+    case "bool":
+      return "a boolean"
+    case "bigint":
+      return "a bigint"
+    case "undef":
+    case "null":
+    case "void":
+      return `\`${type.k === "null" ? "null" : "undefined"}\``
+    case "lit":
+      return typeof type.value === "string" ? "a string" : typeof type.value === "number" ? "a number" : "a boolean"
+    case "map":
+      return "a Map"
+    case "set":
+      return "a Set"
+    case "fn":
+      return "a function"
+    case "lib":
+      return `a library value (${type.model})`
+    case "opaque":
+      return "an opaque value (a type outside the verified subset)"
+    case "option":
+      return undefined
+    case "ref":
+      return decls.get(type.decl)?.k === "enum" ? "an enum member (a string or a number)" : undefined
+  }
+}
+
+/** Where a value of type `from` flowing into a place of type `to` holds a value
+ * whose runtime kind is not an object record at a type naming a declared
+ * record (T-P3-15): `const v: Len = xs` with `interface Len { length: number }`
+ * and `xs: number[]` (also `string`, `Map`, `Set`, a function, a number:
+ * structural typing only asks for the properties the record names). `path`
+ * locates it below the value (a field, `[]` an element, `(param n)` /
+ * `(result)` a function's); `kind` names the runtime kind. Visits what the
+ * static types relate: records field by field (union variants each), arrays
+ * and tuples element-wise, options, Map / Set components, functions
+ * (parameters contravariantly, the result covariantly), library type
+ * arguments. */
+function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly kind: string } | undefined {
+  if (depth > 16 || typeKey(from) === typeKey(to)) return undefined
+  const src = unaliased(from, decls)
+  const dst = unaliased(to, decls)
+  const inner = (a: TsirType, b: TsirType, step: string): { readonly path: string; readonly kind: string } | undefined => {
+    const found = nonRecordFlow(a, b, decls, depth + 1)
+    return found === undefined ? undefined : { path: found.path === "" ? step : `${step}.${found.path}`, kind: found.kind }
+  }
+  if (dst.k === "option") {
+    if (NIL_KINDS.has(src.k)) return undefined
+    return nonRecordFlow(src.k === "option" ? src.some : src, dst.some, decls, depth + 1)
+  }
+  // An option narrowed away (`r!`, a checked `r !== undefined`): its payload.
+  if (src.k === "option") return nonRecordFlow(src.some, dst, decls, depth + 1)
+  const targetDecl = dst.k === "ref" ? decls.get(dst.decl) : undefined
+  if (targetDecl?.k === "record" || targetDecl?.k === "union") {
+    const kind = nonRecordKind(src, decls)
+    if (kind !== undefined) return { path: "", kind }
+    if (targetDecl.k !== "record" || src.k !== "ref") return undefined
+    const sourceDecl = decls.get(src.decl)
+    if (sourceDecl?.k === "union") {
+      for (const variant of sourceDecl.variants) {
+        const found = nonRecordFlow({ k: "ref", decl: variant.record }, dst, decls, depth + 1)
+        if (found !== undefined) return found
+      }
+      return undefined
+    }
+    if (sourceDecl?.k !== "record") return undefined
+    for (const slot of targetDecl.fields) {
+      const own = sourceDecl.fields.find((f) => f.name === slot.name)
+      const found = own === undefined ? undefined : inner(fieldValueType(own), fieldValueType(slot), slot.name)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  const elems = (t: TsirType, count: number): readonly TsirType[] | undefined =>
+    t.k === "array" ? Array.from({ length: count }, () => t.elem) : t.k === "tuple" ? t.elems : undefined
+  if ((src.k === "array" || src.k === "tuple") && (dst.k === "array" || dst.k === "tuple")) {
+    const count = Math.max(src.k === "tuple" ? src.elems.length : 1, dst.k === "tuple" ? dst.elems.length : 1)
+    const a = elems(src, count) ?? []
+    const b = elems(dst, count) ?? []
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      const found = inner(a[i] as TsirType, b[i] as TsirType, "[]")
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (src.k === "map" && dst.k === "map") return inner(src.key, dst.key, "(key)") ?? inner(src.value, dst.value, "(value)")
+  if (src.k === "set" && dst.k === "set") return inner(src.elem, dst.elem, "(element)")
+  if (src.k === "fn" && dst.k === "fn") {
+    // The place's caller passes its arguments to the value's parameters.
+    for (let i = 0; i < Math.min(src.params.length, dst.params.length); i++) {
+      const found = inner(dst.params[i] as TsirType, src.params[i] as TsirType, `(param ${i + 1})`)
+      if (found !== undefined) return found
+    }
+    return inner(src.result, dst.result, "(result)")
+  }
+  if (src.k === "lib" && dst.k === "lib" && src.model === dst.model) {
+    for (let i = 0; i < Math.min(src.args.length, dst.args.length); i++) {
+      const found = inner(src.args[i] as TsirType, dst.args[i] as TsirType, `(type argument ${i + 1})`)
+      if (found !== undefined) return found
+    }
+  }
+  return undefined
+}
+
+/** A short rendering of a type for a finding. */
+function describeType(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): string {
+  if (depth > 4) return "…"
+  switch (type.k) {
+    case "ref":
+      return decls.get(type.decl)?.name ?? type.decl
+    case "array":
+      return `${describeType(type.elem, decls, depth + 1)}[]`
+    case "option":
+      return `${describeType(type.some, decls, depth + 1)} | ${type.none === "null" ? "null" : "undefined"}`
+    case "fn":
+      return `(${type.params.map((p) => describeType(p, decls, depth + 1)).join(", ")}) => ${describeType(type.result, decls, depth + 1)}`
+    case "lit":
+      return JSON.stringify(type.value)
+    case "num":
+      return "number"
+    case "str":
+      return "string"
+    case "bool":
+      return "boolean"
+    case "map":
+      return `Map<${describeType(type.key, decls, depth + 1)}, ${describeType(type.value, decls, depth + 1)}>`
+    case "set":
+      return `Set<${describeType(type.elem, decls, depth + 1)}>`
+    default:
+      return type.k
+  }
+}
+
+/** One structural flow for the non-record check (T-P3-15): a value of type
+ * `from` lands in a place of type `to`; `what` describes the value. */
+interface StructuralFlow {
+  readonly from: TsirType
+  readonly to: TsirType
+  readonly what: string
+}
+
+/** The array methods whose callback receives `(element, index, array)`, and
+ * those whose callback receives `(accumulator, element, index, array)`. */
+const ELEMENT_CALLBACKS: ReadonlySet<string> = new Set(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"])
+const FOLD_CALLBACKS: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
+
+/** The flows inside a library call the static types relate (T-P3-15): an
+ * array method's callback receives the receiver's elements (`sort`: two of
+ * them), a fold's accumulator is the call's result, its seed and the callback's
+ * result flow into it, `map`'s callback result is an element of the result,
+ * `concat`'s arguments are arrays of the result; a `Map` / `Set` `forEach`
+ * callback receives its values and keys. The callback may be a lambda or any
+ * function value (its function type). */
+function libraryFlows(expr: Extract<TsirExpr, { k: "libCall" | "extCall" }>, out: StructuralFlow[]): void {
+  const id = expr.k === "libCall" ? expr.model : expr.ext
+  const cut = Math.max(id.lastIndexOf("#"), id.lastIndexOf("."))
+  const member = id.slice(cut + 1)
+  const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? null
+  if (receiver === null) return
+  const self = typeOf(receiver)
+  if (self === undefined) return
+  const fnArg = (i: number): Extract<TsirType, { k: "fn" }> | undefined => {
+    const arg = expr.args[i]
+    const t = arg === undefined ? undefined : typeOf(arg)
+    return t?.k === "fn" ? t : undefined
+  }
+  const into = (from: TsirType | undefined, to: TsirType | undefined, what: string): void => {
+    if (from !== undefined && to !== undefined) out.push({ from, to, what })
+  }
+  const callback = (fn: Extract<TsirType, { k: "fn" }> | undefined, incoming: readonly TsirType[]): void => {
+    if (fn === undefined) return
+    incoming.forEach((t, i) => into(t, fn.params[i], `the value ${member} passes to its callback's parameter ${i + 1}`))
+  }
+  if (self.k === "array" || self.k === "tuple") {
+    const elements: readonly TsirType[] = self.k === "array" ? [self.elem] : self.elems
+    for (const e of elements) {
+      if (ELEMENT_CALLBACKS.has(member)) callback(fnArg(0), [e, { k: "num" }, self])
+      if (member === "sort" || member === "toSorted") callback(fnArg(0), [e, e])
+      if (FOLD_CALLBACKS.has(member)) callback(fnArg(0), [expr.type, e, { k: "num" }, self])
+    }
+    if (FOLD_CALLBACKS.has(member)) {
+      into(fnArg(0)?.result, expr.type, `the result of ${member}'s callback`)
+      if (expr.args[1] !== undefined) into(typeOf(expr.args[1]), expr.type, `the seed of ${member}`)
+    }
+    if (member === "map" && expr.type.k === "array") into(fnArg(0)?.result, expr.type.elem, "the result of map's callback")
+    if (member === "concat") {
+      // `concat` flattens an array argument one level and appends any other.
+      for (const arg of expr.args) {
+        const t = typeOf(arg)
+        into(t === undefined || t.k === "array" || t.k === "tuple" ? t : { k: "array", elem: t, readonly: true }, expr.type, "an argument of concat")
+      }
+    }
+  }
+  if (self.k === "map" && member === "forEach") callback(fnArg(0), [self.value, self.key, self])
+  if (self.k === "set" && member === "forEach") callback(fnArg(0), [self.elem, self.elem, self])
+}
+
+/** Every place a value lands in a declared type (T-P3-15): the widening flows
+ * (`wideningFlows`, the translator's conversion sites) and the places the
+ * translator does not convert at but where TypeScript relates two types just
+ * the same: a whole-local assignment, every field of an object literal
+ * (optional ones too, and the explicit fields of a spread construction), an
+ * array literal's items and spread items, a logical operand, the arguments of
+ * a call to a local function value, and the library flows (`libraryFlows`). */
+function structuralFlows(
+  body: readonly TsirStmt[] | TsirExpr,
+  widenings: readonly { readonly value: TsirExpr; readonly to: TsirType }[],
+  localTypes: ReadonlyMap<string, TsirType>,
+  decls: ReadonlyMap<string, TsirTypeDecl>,
+): readonly StructuralFlow[] {
+  const out: StructuralFlow[] = widenings.map((w) => ({ from: w.value.type, to: w.to, what: describeValue(w.value) }))
+  const types = new Map(localTypes)
+  const value = (expr: TsirExpr, to: TsirType | undefined): void => {
+    if (to !== undefined) out.push({ from: expr.type, to, what: describeValue(expr) })
+  }
+  const fields = (list: ReadonlyArray<{ readonly name: string; readonly value: TsirExpr }>, record: TsirType): void => {
+    for (const f of list) value(f.value, slotType(record, f.name, decls))
+  }
+  const sources = (list: ReadonlyArray<ObjectSource>, record: TsirType): void => {
+    for (const source of list) {
+      if (source.k === "props") fields(source.fields, record)
+      else if (source.k === "when") {
+        sources(source.then, record)
+        sources(source.else, record)
+      }
+    }
+  }
+  const visitor: TsirVisitor = {
+    stmt: (statement) => {
+      if (statement.k === "assign" && statement.target.k === "local") value(statement.value, types.get(statement.target.local))
+    },
+    expr: (expr) => {
+      if (expr.k === "object") fields(expr.fields, { k: "ref", decl: expr.decl })
+      if (expr.k === "spreadUpdate") fields(expr.fields, expr.type)
+      if (expr.k === "spreadMerge") sources(expr.sources, expr.type)
+      if (expr.k === "array") {
+        const into = unaliased(expr.type, decls)
+        expr.items.forEach((item, i) => {
+          if (item.k === "spread") value(item.value, into)
+          else value(item.value, into.k === "array" ? into.elem : into.k === "tuple" ? into.elems[i] : undefined)
+        })
+      }
+      // `a || b` and `a ?? b` yield `a` itself (when truthy / not nullish) and
+      // TypeScript reduces the result type by subtype (`xs || l` with
+      // `l: Len` is a `Len`); `a && b` yields `a` only when it is falsy, a
+      // primitive.
+      if (expr.k === "logic") {
+        if (expr.op !== "and") value(expr.l, expr.type)
+        value(expr.r, expr.type)
+      }
+      if (expr.k === "call" && String(expr.callee).startsWith("l:")) {
+        const callee = types.get(String(expr.callee))
+        if (callee?.k === "fn") expr.args.forEach((a, i) => value(a, callee.params[i]))
+      }
+      if (expr.k === "libCall" || expr.k === "extCall") libraryFlows(expr, out)
+    },
+  }
+  // Local types first (a `let` may follow the use in a loop), then the flows.
+  const collect: TsirVisitor = {
+    stmt: (statement) => {
+      if (statement.k === "let") types.set(statement.id, statement.type)
+    },
+    expr: (expr) => {
+      if (expr.k === "lambda") for (const p of expr.params) types.set(p.id, p.type)
+    },
+  }
+  if (Array.isArray(body)) {
+    walkStmts(body as readonly TsirStmt[], collect)
+    walkStmts(body as readonly TsirStmt[], visitor)
+  } else {
+    walkExpr(body as TsirExpr, collect)
+    walkExpr(body as TsirExpr, visitor)
+  }
+  return out
+}
+
 /** The declaration ids a body references: calls and function values. */
 function referencedDecls(visit: (visitor: TsirVisitor) => void): { readonly id: DeclId; readonly span: SourceSpan }[] {
   const out: { id: DeclId; span: SourceSpan }[] = []
@@ -657,7 +976,15 @@ export function analyzeExactness(
 
   /** Check every reflective read and every spread in one body. */
   const paramTypes = new Map<string, readonly TsirType[]>(functions.map((fn) => [fn.id as string, fn.params.map((p) => p.type)] as const))
-  const checkBody = (decl: DeclId, visit: (visitor: TsirVisitor) => void, shallowCtx: Exactness, deepCtx: Exactness, declaredExact: ReadonlySet<LocalId>, flowsOf: () => readonly { readonly value: TsirExpr; readonly to: TsirType }[]): void => {
+  const checkBody = (
+    decl: DeclId,
+    visit: (visitor: TsirVisitor) => void,
+    shallowCtx: Exactness,
+    deepCtx: Exactness,
+    declaredExact: ReadonlySet<LocalId>,
+    flowsOf: () => readonly { readonly value: TsirExpr; readonly to: TsirType }[],
+    structuralOf: (widenings: readonly { readonly value: TsirExpr; readonly to: TsirType }[]) => readonly StructuralFlow[],
+  ): void => {
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
       if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
@@ -684,9 +1011,26 @@ export function analyzeExactness(
         message: `${what} on ${describeValue(value)}, whose runtime key set${deep ? " (nested values included)" : ""} is not provably the static type (spec 007 R-Exact)${gap === undefined ? "" : `; realm assumption 6 does not admit it: ${gap}`}`,
       })
     }
+    // A value whose runtime kind is not an object record, in a place typed at
+    // a declared record (T-P3-15): refused whatever its origin. JavaScript's
+    // spread of it copies none of the record's fields (an array's and a
+    // string's `length`, a function's `name` are own but NON-enumerable, a
+    // Map's or Set's `size` is inherited), so realm assumption 6 would be
+    // credited for a false premise, and the translation has no conversion.
+    const widenings = flowsOf()
+    const reported = new Set<string>()
+    for (const flow of structuralOf(widenings)) {
+      const found = nonRecordFlow(flow.from, flow.to, decls)
+      if (found === undefined) continue
+      const at = found.path === "" ? "" : ` at \`${found.path}\``
+      const message = `structural flow of ${flow.what} into ${describeType(flow.to, decls)}${at}: the value there is ${found.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`
+      if (reported.has(message)) continue
+      reported.add(message)
+      violations.push({ decl, code: "TSL-E305", message })
+    }
     // A widening conversion reads the target's extra fields off the value
     // (T-P3-11): refused unless the value's key set is exactly its type's.
-    for (const flow of flowsOf()) {
+    for (const flow of widenings) {
       const missing = missingOnWidening(flow.value.type, flow.to, decls)
       if (missing === undefined) continue
       if (flowExact(flow.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
@@ -722,7 +1066,7 @@ export function analyzeExactness(
       const flows: { value: TsirExpr; to: TsirType }[] = []
       wideningFlows(fn.body, fn.result, fn.throws ?? undefined, decls, paramTypes, flows)
       return flows
-    })
+    }, (widenings) => structuralFlows(fn.body, widenings, new Map(fn.params.map((p) => [p.id as string, p.type] as const)), decls))
     exactLocalsByFn.set(fn.id, shallow)
   }
   // A module constant's initializer reflects too (`const K = Object.keys(X)`):
@@ -733,7 +1077,7 @@ export function analyzeExactness(
       const flows: { value: TsirExpr; to: TsirType }[] = [{ value: constant.value, to: constant.type }]
       wideningFlows(constant.value, undefined, undefined, decls, paramTypes, flows)
       return flows
-    })
+    }, (widenings) => structuralFlows(constant.value, widenings, new Map(), decls))
   }
 
   // Transitively: a declaration that calls (or passes as a value) a relying

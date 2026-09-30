@@ -414,3 +414,93 @@ export const a6ForIn = (r: Rule): number => {
 }
 /** The `in` operator: TSL-E201. */
 export const a6In = (r: Rule): boolean => "note" in { ...r, condition: "c" }
+
+// T-P3-15: a value whose runtime kind is not an object record (an array, a
+// string, a Map, a Set, a function, a number) flows structurally into a
+// declared record type naming only properties it has (`length`, `size`,
+// `name`, `toFixed`). JavaScript's spread copies none of them (`length` and
+// `name` are own but NON-enumerable, `size` and `toFixed` are inherited), and
+// the translation has no conversion to the record: refused with TSL-E305.
+
+export interface Len { readonly length: number }
+export interface Sized { readonly size: number }
+export interface Named { readonly name: string }
+export interface LenBox { readonly v: Len }
+export interface OptLenBox { readonly v?: Len }
+export interface ArrBox { readonly v: ReadonlyArray<number> }
+export interface Fixable { readonly toFixed: (digits: number) => string }
+
+/** The four probes of the T-P3-11 review (e01–e04): viewed as a record, then spread. */
+export const nrArraySpread = (xs: ReadonlyArray<number>): Len => {
+  const v: Len = xs
+  return { ...v }
+}
+export const nrStringSpread = (s: string): Len => {
+  const v: Len = s
+  return { ...v }
+}
+export const nrMapSpread = (m: ReadonlyMap<string, number>): Sized => {
+  const v: Sized = m
+  return { ...v }
+}
+export const nrFunctionSpread = (f: (x: number) => number): Named => {
+  const v: Named = f
+  return { ...v }
+}
+export const nrSetSpread = (s: ReadonlySet<number>): Sized => {
+  const v: Sized = s
+  return { ...v }
+}
+export const nrNumberSpread = (n: number): Fixable => {
+  const v: Fixable = n
+  return { ...v }
+}
+export const nrStringLiteral = (): Len => {
+  const v: Len = "ab"
+  return { ...v }
+}
+export const nrArrayLiteral = (): Len => {
+  const v: Len = [1, 2]
+  return { ...v }
+}
+/** The other flow positions, without a spread. */
+export const lenOf = (l: Len): number => l.length
+export const nrReadField = (xs: ReadonlyArray<number>): number => {
+  const v: Len = xs
+  return v.length
+}
+export const nrReturn = (xs: ReadonlyArray<number>): Len => xs
+export const nrArgument = (xs: ReadonlyArray<number>): number => lenOf(xs)
+export const nrAssign = (xs: ReadonlyArray<number>, l: Len): number => {
+  let v: Len = l
+  v = xs
+  return v.length
+}
+export const nrCond = (c: boolean, xs: ReadonlyArray<number>, l: Len): Len => (c ? xs : l)
+export const nrField = (xs: ReadonlyArray<number>): LenBox => ({ v: xs })
+export const nrOptionalField = (xs: ReadonlyArray<number>): OptLenBox => ({ v: xs })
+export const nrSpreadField = (b: LenBox, xs: ReadonlyArray<number>): LenBox => ({ ...b, v: xs })
+export const nrArrayItem = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => [xs]
+export const nrCast = (xs: ReadonlyArray<number>): number => (xs as Len).length
+export const nrOption = (xs: ReadonlyArray<number>): Len | undefined => xs
+export const nrLambdaReturn = (xss: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<Len> => xss.map((xs): Len => xs)
+export const nrCallback = (xss: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<number> => xss.map((l: Len) => l.length)
+export const nrReduce = (xss: ReadonlyArray<ReadonlyArray<number>>, l0: Len): Len => xss.reduce<Len>((acc, xs) => xs, l0)
+export const nrLocalCall = (xs: ReadonlyArray<number>): number => {
+  const h = (l: Len): number => l.length
+  return h(xs)
+}
+export const nrFunctionValue = (): ((xs: ReadonlyArray<number>) => number) => {
+  const h = (l: Len): number => l.length
+  return h
+}
+export const nrNested = (a: ArrBox): LenBox => {
+  const b: LenBox = a
+  return { v: { ...b.v } }
+}
+export const NR_CONSTANT: Len = [1, 2, 3]
+/** A record flowing into a record: unchanged (a realm-6 reliance for the spread). */
+export const nrRecordToRecord = (l: Len): Len => {
+  const v: Len = l
+  return { ...v }
+}

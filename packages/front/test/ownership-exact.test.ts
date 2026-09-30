@@ -595,3 +595,142 @@ describe("widening flows the translator converts (T-P3-14)", () => {
     expect((rule as NotedRule).note).toBe("excess")
   })
 })
+
+/** T-P3-15: a value whose runtime kind is not an object record, in a place
+ * typed at a declared record (structural typing only asks for the properties
+ * the record names). The T-P3-11 review's probes e01–e04 were extracted and
+ * relied on realm assumption 6 for a spread that copies none of the record's
+ * fields; the translation had no conversion (ill-typed Lean). Refused with
+ * TSL-E305 at every flow position. */
+describe("a non-record value flowing into a declared record type (T-P3-15)", () => {
+  const REL = "packages/front/test/fixtures/ownership-exact/input.ts"
+  const outcomeOf = (result: ExtractResult, name: string) => {
+    const found = result.outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+    return { status: found?.status, codes: found?.codes.map(String) }
+  }
+
+  it.each([
+    // The four review probes (e01–e04), then the other runtime kinds.
+    ["nrArraySpread", "structural flow of l:xs into Len: the value there is an array, not an object record"],
+    ["nrStringSpread", "structural flow of l:s into Len: the value there is a string"],
+    ["nrMapSpread", "structural flow of l:m into Sized: the value there is a Map"],
+    ["nrFunctionSpread", "structural flow of l:f into Named: the value there is a function"],
+    ["nrSetSpread", "structural flow of l:s into Sized: the value there is a Set"],
+    ["nrNumberSpread", "structural flow of l:n into Fixable: the value there is a number"],
+    ["nrStringLiteral", "into Len: the value there is a string"],
+    ["nrArrayLiteral", "structural flow of an array expression into Len: the value there is an array"],
+    // Every flow position, without a spread.
+    ["nrReadField", "structural flow of l:xs into Len"],
+    ["nrReturn", "structural flow of l:xs into Len"],
+    ["nrArgument", "structural flow of l:xs into Len"],
+    ["nrAssign", "structural flow of l:xs into Len"],
+    ["nrCond", "structural flow of l:xs into Len"],
+    ["nrField", "into LenBox at `v`: the value there is an array"],
+    ["nrOptionalField", "into OptLenBox at `v`: the value there is an array"],
+    ["nrSpreadField", "into LenBox at `v`: the value there is an array"],
+    ["nrArrayItem", "into Len[] at `[]`: the value there is an array"],
+    ["nrCast", "structural flow of l:xs into Len"],
+    ["nrOption", "structural flow of l:xs into Len | undefined"],
+    ["nrLambdaReturn", "structural flow of l:xs into Len"],
+    ["nrCallback", "structural flow of the value map passes to its callback's parameter 1 into Len"],
+    ["nrReduce", "structural flow of the result of reduce's callback into Len"],
+    ["nrLocalCall", "structural flow of l:xs into Len"],
+    ["nrFunctionValue", "structural flow of l:h into (number[]) => number at `(param 1)`: the value there is an array"],
+    ["nrNested", "structural flow of l:a into LenBox at `v`: the value there is an array"],
+    ["NR_CONSTANT", "structural flow of an array expression into Len"],
+  ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const messages = result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message)
+    expect(messages.join("\n")).toContain(why)
+    // The spread no longer credits realm assumption 6 for a false premise.
+    expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
+    // Located: the refusal diagnostic sits at the declaration.
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.message.includes(why) && d.span.file === REL)
+    expect(diagnostic?.span.line).toBeGreaterThan(416)
+  })
+
+  it("a record flowing into a record is unchanged: extracted, the spread relying on realm assumption 6", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "lenOf")).toEqual({ status: "extracted", codes: [] })
+    expect(outcomeOf(result, "nrRecordToRecord")).toEqual({ status: "extracted", codes: [] })
+    expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#nrRecordToRecord`).map((r) => r.id)).toEqual(["a:realm.6.nrRecordToRecord.1"])
+    expect(result.exactnessFindings.filter((f) => f.decl.endsWith("#lenOf") || f.decl.endsWith("#nrRecordToRecord"))).toEqual([])
+  })
+
+  it("Node: the spread of an array, a string, a Map, a Set, a function or a number has none of the record's fields", () => {
+    const len = (v: { readonly length: number }): unknown => ({ ...v }).length
+    const size = (v: { readonly size: number }): unknown => ({ ...v }).size
+    expect([1, 2].length).toBe(2)
+    expect(len([1, 2])).toBeUndefined()
+    expect("ab".length).toBe(2)
+    expect(len("ab")).toBeUndefined()
+    expect(size(new Map([["a", 1]]))).toBeUndefined()
+    expect(size(new Set([1]))).toBeUndefined()
+    const f = function named(x: number): number {
+      return x
+    }
+    expect(f.name).toBe("named")
+    expect(({ ...(f as { readonly name: string }) }).name).toBeUndefined()
+    const fixable: { readonly toFixed: (d: number) => string } = 1.5
+    expect(({ ...fixable }).toFixed).toBeUndefined()
+    // Realm assumption 6 is false for each of these values on those fields:
+    // not own (`size`, `toFixed`), or own but not enumerable (`length`, `name`).
+    expect(Object.getOwnPropertyDescriptor([1, 2], "length")?.enumerable).toBe(false)
+    expect(Object.getOwnPropertyDescriptor(f, "name")?.enumerable).toBe(false)
+    expect(Object.getOwnPropertyDescriptor(new Map(), "size")).toBeUndefined()
+  })
+
+  /** Synthetic TSIR: the kinds and positions the fixture cannot reach. */
+  const LEN = { k: "ref", decl: "t:input.ts#Len" } as const
+  const lenDecl = { k: "record", id: "t:input.ts#Len", name: "Len", fields: [{ name: "length", type: { k: "num" }, optional: false }], exact: false }
+  const structural = (paramType: unknown, body: (p: TsirExpr) => readonly unknown[]): string[] => {
+    const probe = { k: "var", ref: "l:f_p", type: paramType, span: meta.span } as unknown as TsirExpr
+    const program = syntheticProgram([{ name: "f", params: [{ name: "p", type: paramType as never }], body: body(probe) as never }])
+    ;(program.modules[0]!.types as unknown as object[]).push(lenDecl)
+    return analyzeExactness(program).violations.filter((v) => v.message.startsWith("structural flow of ")).map((v) => v.message)
+  }
+  const letLen = (init: TsirExpr, type: unknown = LEN) => [{ k: "let", id: "l:v", name: "v", type, mutable: false, init }]
+
+  it.each([
+    ["a tuple", { k: "tuple", elems: [{ k: "num" }], readonly: true }, "an array"],
+    ["a library value", { k: "lib", model: "lib:es/Date#Date", args: [] }, "a library value (lib:es/Date#Date)"],
+    ["an opaque value", { k: "opaque", origin: { k: "lib", name: "Date" } }, "an opaque value"],
+    ["a bigint", { k: "bigint" }, "a bigint"],
+    ["a boolean", { k: "bool" }, "a boolean"],
+    ["a string literal", { k: "lit", value: "ab" }, "a string"],
+  ])("%s into a record is refused", (_name, type, kind) => {
+    expect(structural(type, (p) => letLen(p))).toEqual([expect.stringContaining(`the value there is ${kind}`)])
+  })
+
+  it("an option, a nil into an option of the record, and a record are not non-record flows", () => {
+    expect(structural(LEN, (p) => letLen(p))).toEqual([])
+    expect(structural({ k: "undef" }, (p) => letLen(p, { k: "option", some: LEN, none: "undef" }))).toEqual([])
+    expect(structural({ k: "option", some: LEN, none: "undef" }, (p) => letLen(p, { k: "option", some: LEN, none: "undef" }))).toEqual([])
+    // An option of an array into an option of the record is one.
+    expect(structural({ k: "option", some: { k: "array", elem: { k: "num" }, readonly: true }, none: "undef" }, (p) => letLen(p, { k: "option", some: LEN, none: "undef" }))).toHaveLength(1)
+  })
+
+  it("`a || b` and `a ?? b` yield their left operand, `a && b` only a falsy one", () => {
+    const arr = { k: "array", elem: { k: "num" }, readonly: true }
+    const other = { k: "var", ref: "l:f_q", type: LEN, span: meta.span }
+    const logic = (op: string) => (p: TsirExpr) => letLen({ k: "logic", op, l: p, r: other, type: LEN, span: meta.span } as unknown as TsirExpr)
+    expect(structural(arr, logic("or"))).toHaveLength(1)
+    expect(structural(arr, logic("nullish"))).toHaveLength(1)
+    expect(structural(arr, logic("and"))).toEqual([])
+  })
+
+  it("a Map / Set forEach callback and a sort comparator receive the collection's values", () => {
+    const fn = (params: readonly unknown[]) => ({ k: "fn", params, result: { k: "num" }, throws: null })
+    const callback = (params: readonly unknown[]) => ({ k: "var", ref: "l:f_cb", type: fn(params), span: meta.span })
+    const call = (model: string, receiverType: unknown, params: readonly unknown[]) => (p: TsirExpr) => [
+      { k: "expr", expr: { k: "extCall", ext: model, receiver: { ...p, type: receiverType }, args: [callback(params)], type: { k: "void" }, span: meta.span } },
+    ]
+    const arr = { k: "array", elem: { k: "num" }, readonly: true }
+    expect(structural(arr, call("x:es/Map#prototype.forEach", { k: "map", key: { k: "str" }, value: arr }, [LEN]))).toHaveLength(1)
+    expect(structural(arr, call("x:es/Set#prototype.forEach", { k: "set", elem: arr }, [LEN]))).toHaveLength(1)
+    expect(structural(arr, call("x:es/Array#prototype.sort", { k: "array", elem: arr, readonly: false }, [LEN, LEN]))).toHaveLength(2)
+    // The index parameter of an element callback is a number: a record there is a flow too.
+    expect(structural(arr, call("x:es/Array#prototype.forEach", { k: "array", elem: LEN, readonly: true }, [LEN, LEN]))).toEqual([expect.stringContaining("parameter 2 into Len: the value there is a number")])
+  })
+})

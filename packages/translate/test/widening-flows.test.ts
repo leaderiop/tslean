@@ -148,6 +148,8 @@ function probeProgram(shape: Shape, body: readonly TsirStmt[], constant?: TsirEx
 }
 
 const LET_V: TsirStmt = { k: "let", id: "l:v", name: "v", type: NUM, mutable: true, init: null } as unknown as TsirStmt
+/** `let v: to = d`: the local the position tables assign. */
+const letVOf = (shape: Shape): TsirStmt => ({ ...LET_V, type: shape.to, init: { k: "var", ref: "l:host_d", type: shape.to, span } }) as unknown as TsirStmt
 
 /** Whether the translation rebuilds the probe with the missing field absent.
  * A translator exception or refusal emits no Lean for the position: nothing
@@ -176,7 +178,7 @@ function sweep(variant: Variant, shape: Shape): Outcome {
   const done = sweeps.get(key)
   if (done !== undefined) return done
   const out: Outcome = { converted: [], unguarded: [] }
-  const letV: TsirStmt = { ...LET_V, type: shape.to, init: { k: "var", ref: "l:host_d", type: shape.to, span } } as unknown as TsirStmt
+  const letV = letVOf(shape)
   for (const [name, place] of placements(variant, shape)) {
     const program = probeProgram(shape, [letV, place(probeVar(shape, PROBE_LOCAL))])
     if (!rebuilds(program)) continue
@@ -229,5 +231,65 @@ describe("every record conversion the translator emits is a flow the R-Exact wid
     const typed = sweep("typed", SHAPES[0]!).converted
     expect(typed).not.toContain("assign.value")
     expect(typed).not.toContain("let.init/spreadMerge.props")
+  })
+})
+
+/** T-P3-15: a value whose runtime kind is not an object record (here an
+ * array) in a place typed at a declared record is refused by the front-end's
+ * structural-flow check (`exact.ts#structuralFlows`, spec 007 §6). The same
+ * probe placement as the sweep above, with the probe an array and the slot
+ * the record `Dst`: wherever the translator converts a RECORD probe (every
+ * conversion site), the non-record probe must be refused — and at the two
+ * flows the translator does not convert (a whole-local assignment, a
+ * `spreadMerge` `props` field) too. */
+describe("a non-record value at every record conversion site is refused (T-P3-15)", () => {
+  const NON_RECORD: Shape = { name: "non-record", from: { k: "array", elem: NUM, readonly: true } as TsirType, to: ref(DST_ID) }
+  const nonRecordRefused = (program: TsirProgram, decl: string): boolean =>
+    analyzeExactness(program).violations.some((v) => v.decl === decl && v.code === "TSL-E305" && v.message.startsWith("structural flow of "))
+
+  it.each(["typed", "bare"] as const)("%s positions: every placement the record probe converts at refuses the array probe", (variant) => {
+    const converted = new Set(sweep(variant, SHAPES[0]!).converted)
+    const reached: string[] = []
+    const missed: string[] = []
+    for (const [name, place] of placements(variant, NON_RECORD)) {
+      if (!converted.has(name)) continue
+      reached.push(name)
+      if (!nonRecordRefused(probeProgram(NON_RECORD, [letVOf(NON_RECORD), place(probeVar(NON_RECORD, PROBE_LOCAL))]), HOST)) missed.push(name)
+    }
+    for (const [name, mk] of exprBuilders(variant, NON_RECORD.to)) {
+      if (!converted.has(`const:${name}`)) continue
+      reached.push(`const:${name}`)
+      if (!nonRecordRefused(probeProgram(NON_RECORD, [], mk(probeVar(NON_RECORD, SOURCE_CONST))), HOST_CONST)) missed.push(`const:${name}`)
+    }
+    if (converted.has("const")) {
+      reached.push("const")
+      if (!nonRecordRefused(probeProgram(NON_RECORD, [], probeVar(NON_RECORD, SOURCE_CONST)), HOST_CONST)) missed.push("const")
+    }
+    expect(missed).toEqual([])
+    expect(reached.length).toBe(converted.size)
+  })
+
+  it("the flows the translator does not convert are refused too: a whole-local assignment, a spreadMerge `props` field", () => {
+    const at = new Map(placements("typed", NON_RECORD))
+    for (const name of ["assign.value", "let.init/spreadMerge.props"]) {
+      const place = at.get(name)
+      expect(place, name).toBeDefined()
+      expect(nonRecordRefused(probeProgram(NON_RECORD, [letVOf(NON_RECORD), place!(probeVar(NON_RECORD, PROBE_LOCAL))]), HOST), name).toBe(true)
+    }
+  })
+
+  it("a record probe is not a non-record flow anywhere", () => {
+    // The tables' sibling operands keep their own types (a number literal next
+    // to a retyped `logic`), which the check may flag: the probe must add no
+    // finding over the same placement holding `d`, a value of the slot's type.
+    const findings = (program: TsirProgram): string[] =>
+      analyzeExactness(program).violations.filter((v) => v.message.startsWith("structural flow of ")).map((v) => v.message.replaceAll(PROBE_LOCAL, "l:host_d"))
+    for (const shape of SHAPES) {
+      for (const [name, place] of placements("typed", shape)) {
+        const probe = findings(probeProgram(shape, [letVOf(shape), place(probeVar(shape, PROBE_LOCAL))]))
+        const baseline = findings(probeProgram(shape, [letVOf(shape), place({ k: "var", ref: "l:host_d", type: shape.to, span } as unknown as TsirExpr)]))
+        expect(probe.filter((m) => !baseline.includes(m)), `${shape.name}:${name}`).toEqual([])
+      }
+    }
   })
 })
