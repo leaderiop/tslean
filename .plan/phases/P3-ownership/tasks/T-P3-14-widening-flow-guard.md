@@ -3,9 +3,9 @@ id: T-P3-14
 title: "Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites)"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p314
+claimed_at: 2026-09-30T18:00Z
 size: S
 priority: normal
 depends_on: [T-P3-11]
