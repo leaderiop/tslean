@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 6 |
+| `todo` | 80 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 161 |
+| `done` | 162 |
 | `dropped` | 3 |
-| **total** | **248** |
+| **total** | **250** |
 
-Sizes: S = 85, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 86, M = 126, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -160,7 +160,7 @@ Sizes: S = 85, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-09-F2](phases/P2-translator/tasks/T-P2-09-F2-externals.md) | Corpus externals: declarations for the unmodelled library callees | translate | S | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |
 | [T-P2-09-F3](phases/P2-translator/tasks/T-P2-09-F3-field-projection.md) | F3 well-formed emission: typed binders, field projection, plain operators | translate | M | ★ | T-P2-09 |  | `done` | omp-lean-p1-04 |
 | [T-P2-09-F4](phases/P2-translator/tasks/T-P2-09-F4-structural-records.md) | F4 corpus build gate live (step 75, whole-library axiom audit) and cross-module structural record identity | translate | S | ★ | T-P2-09-F3, T-P2-09-F2, T-P0-24, T-P0-23 |  | `done` | omp-lean-p1-04 |
-| [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `claimed` | omp-drt-cli |
+| [T-P2-10](phases/P2-translator/tasks/T-P2-10-cli-verify-report.md) | `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton | evidence | M |  | T-P2-09, T-P2-08 |  | `done` | omp-drt-cli |
 | [T-P2-11a](phases/P2-translator/tasks/T-P2-11a-proof-port-a.md) | Proof port: LabelLattice | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11a |
 | [T-P2-11b](phases/P2-translator/tasks/T-P2-11b-proof-port-b.md) | Proof port: SecurityLabel, CombiningAlgorithms, EvaluatorKernels | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11b |
 | [T-P2-11c](phases/P2-translator/tasks/T-P2-11c-proof-port-c.md) | Proof port: DecisionFold, PredicateAgreement | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-11c |
@@ -204,7 +204,9 @@ Sizes: S = 85, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-40](phases/P2-translator/tasks/T-P2-40-fresh-name-capture.md) | A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation | translate | S | ★ | — |  | `claimed` | omp-translate-40 |
 | [T-P2-41](phases/P2-translator/tasks/T-P2-41-non-boolean-logic-and-literal-concat.md) | Extracted `&&`/`\|\|`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate | translate | S |  | — |  | `claimed` | omp-translate-40 |
 | [T-P2-42](phases/P2-translator/tasks/T-P2-42-unused-monadic-binders.md) | Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code | translate | S |  | — |  | `todo` | — |
+| [T-P2-43](phases/P2-translator/tasks/T-P2-43-verify-any-project.md) | `ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out` | evidence | M |  | T-P2-10 |  | `todo` | — |
 | [T-P2-44](phases/P2-translator/tasks/T-P2-44-loop-body-vc-automation.md) | `tsl_vcgen` closes an emitted loop body without manual unfolding: JsNum leaf specs and a let-transparent `tsl_finish` | lean | M |  | T-P2-35 |  | `todo` | — |
+| [T-P2-45](phases/P2-translator/tasks/T-P2-45-axiom-audit-kernel-replay.md) | `check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today | lean | S |  | T-P2-10 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
