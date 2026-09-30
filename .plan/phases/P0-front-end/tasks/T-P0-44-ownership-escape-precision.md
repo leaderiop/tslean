@@ -3,9 +3,9 @@ id: T-P0-44
 title: "Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p044
+claimed_at: 2026-09-30T00:00Z
 size: M
 priority: normal
 depends_on: [T-P0-39]
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P0-44 — Order-sensitive escape (loud over-refusal, precision only)
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-39
 
 ## Goal
