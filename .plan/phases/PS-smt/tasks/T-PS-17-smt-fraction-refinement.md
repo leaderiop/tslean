@@ -3,7 +3,7 @@ id: T-PS-17
 title: "SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: claude-impl-ps17
 claimed_at: 2026-09-30T15:06:13Z
 size: M
@@ -27,7 +27,7 @@ ccr: CCR-EL-178
 
 # T-PS-17 — Fraction magnitudes in re-solve, order transitivity
 
-> **Status:** `review` · **Size:** M · **Lane:** smt · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** smt · **Priority:** normal
 > **Found by:** the T-PS-15 review (omp-reviewer-2, 2026-09-30). Precision only: every shape below ends `unconfirmed`, never a wrong BOUNDED or REFUTED (pinned in the differential harness).
 
 ## Goal
@@ -64,3 +64,11 @@ Fewer unconfirmed havoc answers on fraction-heavy properties, with BOUNDED and R
 - Touches: added `packages/smt/src/names.ts` (doc comment only: its list of internal symbols named `fid_<n>`/`fid_div`, now gone; no in-flight task holds it). `packages/smt/src/index.ts` not touched (new reify exports are used by tests via the module path). solve.ts unchanged.
 - Residual (precision, not soundness): fraction arithmetic (`+ − × %` with a fraction, and a quotient's part) is still havoc; a model real that is not a binary64 value can produce unconfirmable havoc models (`gap` test); record-nested arrays beyond N elements are not asserted well-formed (an ill-formed value only fails the model-magnitude decoding; the representative sets still run).
 
+
+### 2026-09-30T21:10Z · claude-reviewer-ps17 · review → done
+- Verdict: **approved** (soundness-critical review; no false fact found). Rebased twice onto main (T-P2-30, then T-P4-05): spec/README Change History renumbered **1.178** (the handoff's "1.175" is superseded; append-only rule).
+- Facts checked independently against binary64/ECMA-262 (Node, BigInt): (1) quotient floor — 9,026,331 non-divisible safe pairs (exhaustive |a| ≤ 3000, |b| ≤ 300; edges a ∈ {2^53−1, 2^53−2, 2^52±k, …} × b ∈ {±2…±11, ±(2^53−1), ±2^52, 2^26+1, …}; 3M seeded random pairs over 4 magnitude modes, quotients near 1 included): `fl(a/b)` never integral and `floor(fl(a/b)) = floor(a/b)` every time, the negated quotient likewise; the handoff's half-ulp argument is correct (|a/b| < 2^53/|b| ⇒ half ulp < 1/|b| ≤ distance to an integer). (2) literals — 342k seeded doubles (uniform bit patterns: subnormals and ±(2^52 − 0.5) included) plus −0.1, 0.1, ±5e−324, ±(2^52 − 0.5), ±(1 − 2^−53), ±2.2250738585072014e−308, 0.49999999999999994: floor = Math.floor, part in (0, 1), exact round-trip. (3) `rationalToNumber`: 199,980 rationals at 1/4 and 3/4 between adjacent doubles (subnormal to 2^30) decode to the nearest double (only a candidate anyway). (4) `wf`: strict part bounds, floor ∈ [−2^52, 2^52) matches −(2^52 − 0.5) ↦ floor −2^52; lower bound tightness pinned below. (5) rounding: `numRound` is k+1 iff f ≥ 1/2 over exact reals (−2.5 → −2, 2.5 → 3, 0.49999999999999994 → 0, −0.4 → jsInt 0 = folded −0, spec 006 §2; `1 / Math.round(x)` keeps the per-occurrence zero-divisor havoc). (6) order: `ordLt/ordLe` read only under `cmpFail` (both finite non-NaN); ±Infinity and NaN rows are the unchanged tables; `===` of a fraction and a non-fraction is `false` structurally; loose `==` is refused by the front end (TSL-E200). (7) replay: REFUTED still only through a confirming run; an unsat block-and-re-solve returns the first answer unconfirmed, and BOUNDED is decided only by `solveOne`'s havoc tier (untouched). (8) lazy `wf`: every fact is true of every execution, and a missing one (unread parameter, `let` without initializer, record-nested array elements past N) only admits more models — spurious unconfirmed answers, never a false BOUNDED; no encoding row relies on `wf` to compute a value.
+- Added (red-then-green by mutation, `packages/smt/test/fraction-order.test.ts`, 7 tests): quotient at (2^53−1)/3 and /−3 BOUNDED plus the false control REFUTED (red with Euclidean `div` for a negative divisor: 2 fail); the fractions nearest ±2^52 REFUTED (red with a strict lower `wf` floor bound: a false BOUNDED); Math.round ties/0.49999999999999994 BOUNDED (red with `>` for `>=`); −5e−324 floor −1 / ceil ±0 BOUNDED, and `x === −5e−324` REFUTED at −5e−324 (red with a truncating literal floor: the ill-formed literal made it a vacuous BOUNDED).
+- Spec 010 wording: the model-fail list now says which fraction comparisons fail (order comparisons with a fraction, `===` of two fractions, rounding); `===` of a fraction and a non-fraction is exact.
+- Acceptance: `pnpm vitest run packages/smt` → 13 files, 145 passed (×4); `smt-differential` + `analyze` → 128 passed; `pnpm ts-lean analyze --bench` → 4 confirmed seeded bugs (median 196 ms, load ≈ 25–100); `pnpm tsc -p packages/tsconfig.json` → 0; check-registries/links (176)/ccr (173/173)/dod-table → OK; `node scripts/check-plan.mjs` → OK (warnings only). `pnpm check`: first run 2/4331 failed on the documented 5 s timeouts in `packages/cli/test/extract.test.ts` (load ≈ 90; 9/9 pass in isolation), re-run **exit 0** (165 files / 4331 tests); re-run after the second rebase recorded in the merge commit.
+- Open: none filed. Residuals are the handoff's (fraction arithmetic havoc, non-double model reals, record-nested arrays past N) — precision only.
