@@ -3,9 +3,9 @@ id: T-PS-17
 title: "SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps17
+claimed_at: 2026-09-30T15:06:13Z
 size: M
 priority: normal
 depends_on: [T-PS-15]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C6]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-178
 ---
 
 # T-PS-17 — Fraction magnitudes in re-solve, order transitivity
