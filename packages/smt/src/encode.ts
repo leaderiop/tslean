@@ -63,6 +63,16 @@ const STR = "(Seq (_ BitVec 16))"
 const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
+type RoundKind = "floor" | "ceil" | "trunc" | "round"
+/** The one-argument rounding members of `Math` the encoder models (the
+ * registry ids of packages/front/src/registry/es.ts). */
+const ROUNDING: ReadonlyMap<string, RoundKind> = new Map([
+  ["lib:es/Math#floor", "floor"],
+  ["lib:es/Math#ceil", "ceil"],
+  ["lib:es/Math#trunc", "trunc"],
+  ["lib:es/Math#round", "round"],
+])
+
 /** The reserved spec binding for the function's result (T-PS-02). */
 const RESULT_BINDINGS: readonly string[] = ["__result", "l:__result"]
 
@@ -112,6 +122,11 @@ export const PRELUDE = [
   // for safe ints with a nonzero divisor; every other case is havoc.
   `(define-fun floorDivFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (not (and ${INT_BOTH} (safeInt ${PA}) (safeInt ${PB}) (not (= ${PB} 0)))))`,
   `(define-fun numFloorDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (floorDivFail a b) h (jsInt (ite (> ${PB} 0) (div ${PA} ${PB}) (div (- ${PA}) (- ${PB}))))))`,
+  // Math.floor/ceil/trunc/round of one number (spec 006 §3.1): an integer
+  // (unsafe ones included: every binary64 value that large is integral),
+  // NaN and the infinities are fixpoints; a fraction's result depends on its
+  // erased magnitude (nonIntegral) and is the havoc h (T-PS-15).
+  `(define-fun numRound ((a ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) h a))`,
   // Ordering (spec 006 §4): NaN is unordered, infinities are ordered, a
   // fraction against an int or a different fraction is nonIntegral.
   `(define-fun cmpFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isInf a)) (not (isInf b)) (or (is-jsFrac a) (is-jsFrac b)) (not ${SAME_FRAC})))`,
@@ -801,11 +816,29 @@ class Encoder {
     return "false"
   }
 
+  /** The havoc of `a <= b` on its failing rows: one uninterpreted function
+   * for every order question (T-PS-15). On those rows both operands are
+   * finite, non-NaN numbers, which JavaScript orders totally: `a < b` is
+   * `!(b <= a)`, `a === b` is `a <= b && b <= a`, and `a <= b || b <= a`.
+   * Deriving `<` and `===` from `<=` keeps those identities in the model
+   * (independent `hv_lt`/`hv_le` let `!(a < b) && !(a >= b)` hold for a
+   * fraction `a` and a number `b`: an unconfirmable counterexample). */
+  private leHavoc(a: string, b: string): string {
+    return this.havoc("hv_le", [a, b], BOOL, (h) => [
+      `(or ${h} (hv_le ${b} ${a}))`,
+      // A fraction and a non-fraction are never equal, so they are strictly
+      // ordered. Only on the failing rows: equal values (hv_le x x) must
+      // stay consistent with totality.
+      `(=> (and (cmpFail ${a} ${b}) (not (and (is-jsFrac ${a}) (is-jsFrac ${b})))) (not (and ${h} (hv_le ${b} ${a}))))`,
+    ])
+  }
+
   private numCompare(op: "lt" | "le" | "eq", a: string, b: string, guard: string): string {
     if (op === "eq" && a === b) return `(not (is-jsNaN ${a}))`
-    // Strict equality is symmetric in JavaScript: one application per pair.
-    const [x, y] = op === "eq" && b < a ? [b, a] : [a, b]
-    const h = this.havoc(`hv_${op}`, [x, y], BOOL)
+    const h =
+      op === "le" ? this.leHavoc(a, b)
+      : op === "lt" ? not(this.leHavoc(b, a))
+      : `(and ${this.leHavoc(a, b)} ${this.leHavoc(b, a)})`
     // Two fractions compare exactly in the model only through equal
     // identities, and the solver chooses which identities coincide (a
     // quotient's `fid_div` with a literal's, an input's with a literal's),
@@ -829,6 +862,30 @@ class Encoder {
     const own = this.fresh("hv_div0", JS_NUM)
     if (notNaN) this.assertions.push(`(assert (not (is-jsNaN ${own})))`)
     return `(ite (isZero ${divisor}) ${own} ${congruent})`
+  }
+
+  /** `Math.floor/ceil/trunc/round(a)` (T-PS-15). Exact on integers, NaN and
+   * the infinities; on a fraction the result is the havoc of the member,
+   * constrained by what holds for every fraction: the result is a safe
+   * integer (a non-integral binary64 value is below 2^52 in magnitude), and
+   * for floor/ceil/trunc it lies strictly on the matching side of `a`
+   * (`Math.floor(0.5) < 0.5`, `Math.trunc(-0.5) > -0.5`); `round` goes
+   * either way. `−0` results (`Math.ceil(-0.5)`) fold into `jsInt 0` like
+   * every zero (spec 010 §2). */
+  private numRound(kind: RoundKind, a: string, guard: string): string {
+    const below = (h: string): string => and(this.leHavoc(h, a), not(this.leHavoc(a, h)))
+    const above = (h: string): string => and(this.leHavoc(a, h), not(this.leHavoc(h, a)))
+    const side = (h: string): string => {
+      switch (kind) {
+        case "floor": return below(h)
+        case "ceil": return above(h)
+        case "trunc": return `(ite ${this.leHavoc(a, "(jsInt 0)")} ${above(h)} ${below(h)})`
+        case "round": return "true"
+      }
+    }
+    const h = this.havoc(`hv_${kind}`, [a], JS_NUM, (h) => [`(=> (is-jsFrac ${a}) ${and(`(is-jsInt ${h})`, `(safeInt (payload ${h}))`, side(h))})`])
+    this.fail(guard, `(is-jsFrac ${a})`)
+    return `(numRound ${a} ${h})`
   }
 
   /** Arithmetic with the spec 006 failure rows as havoc. Every failing row
@@ -920,7 +977,13 @@ class Encoder {
           if (obj.s !== "") this.reportUnsupported(`field read .${expr.name} on a value that is not an encoded record`)
           return OPAQUE
         }
-        return { t: `(${selectorOf(record, expr.name)} ${obj.t})`, s: field.sort }
+        const read = `(${selectorOf(record, expr.name)} ${obj.t})`
+        // Record values come from the inputs (literals are unsupported): a
+        // number field may hold an integer no binary64 value represents, as
+        // an input number may (see case "var"); replay decodes records
+        // (T-PS-15), so such a model is not exact.
+        if (field.sort === JS_NUM) this.fail(path.g, unrepresentable(read))
+        return { t: read, s: field.sort }
       }
       case "index": {
         const arr = this.expr(expr.arr, path)
@@ -1027,9 +1090,17 @@ class Encoder {
         for (const arg of expr.args) this.expr(arg, path)
         this.reportUnsupported(`call to ${String(expr.callee)}`)
         return OPAQUE
-      case "libCall":
+      case "libCall": {
+        const rounding = ROUNDING.get(String(expr.model))
+        if (rounding !== undefined && expr.receiver === null && expr.args.length === 1) {
+          const arg = this.expr(expr.args[0]!, path)
+          if (arg.s === JS_NUM) return { t: this.numRound(rounding, arg.t, path.g), s: JS_NUM }
+          if (arg.s !== "") this.reportUnsupported(`library call ${String(expr.model)} on a non-number operand`)
+          return OPAQUE
+        }
         this.reportUnsupported(`library call ${String(expr.model)}`)
         return OPAQUE
+      }
       case "extCall":
         this.reportUnsupported(`external call ${String(expr.ext)}`)
         return OPAQUE

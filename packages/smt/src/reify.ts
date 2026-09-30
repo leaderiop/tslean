@@ -8,10 +8,12 @@
 // Evidence contract: `ReplayEvidence` records BOTH the SMT model and the
 // replay results, so an auditor can re-derive the verdict.
 
-import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TslValue } from "@ts-lean/tsir"
 import { runTs } from "@ts-lean/drt"
 import { resolve } from "node:path"
+import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
+import { solveBlocked } from "./solve.ts"
 
 /** A Z3 model could not be turned into real TypeScript inputs. This is an
  * encoder/reifier bug by construction (TSL-S8): the model left the encoded
@@ -89,6 +91,60 @@ interface DecodeState {
   /** Fraction id → representative, in first-seen order. */
   readonly fractions: Map<string, number>
   readonly set: readonly number[]
+  /** The module's type declarations, for record inputs (T-PS-15). */
+  readonly types: TypeContext
+}
+
+type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+
+/** The record and alias declarations a model value's type may name. */
+interface TypeContext {
+  readonly records: ReadonlyMap<string, RecordTypeDecl>
+  readonly aliases: ReadonlyMap<string, TsirType>
+}
+
+function typeContextOf(tsir: TsirModule | undefined): TypeContext {
+  const records = new Map<string, RecordTypeDecl>()
+  const aliases = new Map<string, TsirType>()
+  for (const decl of tsir?.types ?? []) {
+    if (decl.k === "record") records.set(decl.id, decl)
+    else if (decl.k === "alias") aliases.set(decl.id, decl.target)
+  }
+  return { records, aliases }
+}
+
+/** The record declaration a `ref` type denotes, through aliases. */
+function recordOf(type: TsirType, types: TypeContext, seen: ReadonlySet<string> = new Set()): RecordTypeDecl | undefined {
+  if (type.k !== "ref" || seen.has(type.decl)) return undefined
+  const record = types.records.get(type.decl)
+  if (record !== undefined) return record
+  const target = types.aliases.get(type.decl)
+  return target === undefined ? undefined : recordOf(target, types, new Set([...seen, type.decl]))
+}
+
+/** The field values of a model record value `(|mk:Name| v1 … vn)` (the
+ * bare constructor for a record without fields), in declaration order. */
+function recordItems(value: string, record: RecordTypeDecl, what: string): readonly string[] {
+  const t = value.trim()
+  const isCtor = (atom: string): boolean => atom === `|mk:${record.name}|` || atom === `mk:${record.name}`
+  if (!t.startsWith("(")) {
+    if (record.fields.length === 0 && isCtor(t)) return []
+    throw new EncoderBug(`${what}: model value ${value} is not a ${record.name} record`)
+  }
+  const head = readSexpr(t, 1)
+  if (!isCtor(head.text)) throw new EncoderBug(`${what}: model value ${value} is not a ${record.name} record`)
+  const items: string[] = []
+  let i = head.end
+  while (true) {
+    const part = readSexpr(t, i)
+    if (part.text === "") break
+    items.push(part.text)
+    i = part.end
+  }
+  if (items.length !== record.fields.length) {
+    throw new EncoderBug(`${what}: model record ${value} has ${items.length} fields, ${record.name} declares ${record.fields.length}`)
+  }
+  return items
 }
 
 function stripInt(raw: string): string | undefined {
@@ -187,7 +243,7 @@ export interface ReifiedInputs {
 }
 
 /** The deterministic default of an unconstrained parameter's type. */
-function defaultOf(type: TsirType, what: string): unknown {
+function defaultOf(type: TsirType, what: string, types: TypeContext): unknown {
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
@@ -195,8 +251,13 @@ function defaultOf(type: TsirType, what: string): unknown {
     case "str": return ""
     case "lit": return type.value
     case "array": return []
-    default:
+    default: {
+      const record = recordOf(type, types)
+      if (record !== undefined) {
+        return Object.fromEntries(record.fields.map((field) => [field.name, defaultOf(field.type, `${what}.${field.name}`, types)]))
+      }
       throw new EncoderBug(`${what}: no default for an unbound ${type.k} input`)
+    }
   }
 }
 
@@ -204,10 +265,10 @@ function defaultOf(type: TsirType, what: string): unknown {
  * order (T-PS-11). A parameter ABSENT from the model is unconstrained and
  * gets its type's default (recorded in `defaulted`); a parameter PRESENT
  * with a value its type cannot hold is an encoder bug — never defaulted. */
-export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readonly number[] = FRACTION_SETS[0]!): ReifiedInputs {
+export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readonly number[] = FRACTION_SETS[0]!, tsir?: TsirModule): ReifiedInputs {
   const entries = parseModel(model)
   const byName = new Map(entries.map((e) => [e.name, e]))
-  const state: DecodeState = { fractions: new Map(), set: fractionSet }
+  const state: DecodeState = { fractions: new Map(), set: fractionSet, types: typeContextOf(tsir) }
   const defaulted: string[] = []
   const fractions: string[] = []
   const args = fn.params.map((param) => {
@@ -215,7 +276,7 @@ export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readon
     const entry = byName.get(symbolForParam(param)) ?? byName.get(param.name)
     if (entry === undefined) {
       defaulted.push(param.name)
-      return defaultOf(param.type, what)
+      return defaultOf(param.type, what, state.types)
     }
     const before = state.fractions.size
     const value = decodeValue(entry.value, param.type, what, state)
@@ -228,8 +289,8 @@ export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readon
 }
 
 /** The decoded argument values (see `reifyInputs`). */
-export function reifyArgs(model: string, fn: TsirFunction): readonly unknown[] {
-  return reifyInputs(model, fn).args
+export function reifyArgs(model: string, fn: TsirFunction, tsir?: TsirModule): readonly unknown[] {
+  return reifyInputs(model, fn, FRACTION_SETS[0]!, tsir).args
 }
 
 function decodeValue(value: string, type: TsirType, what: string, state: DecodeState): unknown {
@@ -253,8 +314,14 @@ function decodeValue(value: string, type: TsirType, what: string, state: DecodeS
     }
     case "array":
       return sequenceItems(value, what).map((item) => decodeValue(item, type.elem, what, state))
-    default:
-      throw new EncoderBug(`${what}: model sort for ${type.k} is not decodable`)
+    default: {
+      // A record input (T-PS-15): the datatype value `(|mk:R| v1 … vn)`
+      // becomes a plain object with the declared fields, in order.
+      const record = recordOf(type, state.types)
+      if (record === undefined) throw new EncoderBug(`${what}: model sort for ${type.k} is not decodable`)
+      const items = recordItems(value, record, what)
+      return Object.fromEntries(record.fields.map((field, i) => [field.name, decodeValue(items[i]!, field.type, `${what}.${field.name}`, state)]))
+    }
   }
 }
 
@@ -357,6 +424,9 @@ export interface ReplayEvidence {
   readonly verdict: ReplayVerdict
   /** Why a counterexample is unconfirmed, or what confirmed it. */
   readonly reason?: string
+  /** Block-and-re-solve rounds run after the first model did not confirm
+   * (T-PS-15); a REFUTED with rounds carries the model that confirmed. */
+  readonly refinements?: number
 }
 
 export interface ReplayCounterexample {
@@ -389,6 +459,7 @@ export async function replayCounterexample(
   tsir: TsirModule,
   fnName: string,
   cex: ReplayCounterexample,
+  options: ReplayOptions = {},
 ): Promise<ReplayEvidence> {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) {
@@ -399,9 +470,61 @@ export async function replayCounterexample(
   if (query === undefined) {
     return unconfirmed(cex, "no ensures to violate — the counterexample cannot be confirmed against a spec")
   }
+  const first = await replayModel(modulePath, tsir, fn, cex, query)
+  // An exact counterexample must confirm as it is: re-solving would hide an
+  // encoder bug behind another model.
+  if (first.verdict === "REFUTED" || cex.exact !== false) return first
+  // Block and re-solve (T-PS-15): a havoc model may be an artifact of the
+  // over-approximation while another model of the same query is a real bug.
+  // Each round excludes the class of models that decode to inputs already
+  // replayed (inputClass) and asks the query again at the counterexample's
+  // depth; only a replay that confirms makes REFUTED. Unsat, unknown or an
+  // exhausted budget leaves the first answer, unconfirmed.
+  const budget = options.refine ?? REFINE_ROUNDS
+  const timeoutMs = options.timeoutMs ?? 5000
+  const blocks: string[] = []
+  let model = cex.model
+  let rounds = 0
+  while (rounds < budget) {
+    const cls = inputClass(model, fn, tsir)
+    if (cls === undefined) break
+    blocks.push(`(assert (not ${cls}))`)
+    const next = await solveBlocked(tsir, fnName, cex.depth, query, blocks, timeoutMs)
+    if (next === undefined) break
+    rounds += 1
+    model = next
+    const evidence = await replayModel(modulePath, tsir, fn, { ...cex, model }, query)
+    if (evidence.verdict === "REFUTED") return { ...evidence, refinements: rounds }
+  }
+  if (rounds === 0) return first
+  return { ...first, refinements: rounds, reason: `${first.reason ?? "unconfirmed"} (${rounds} further model(s) re-solved with the replayed inputs blocked, none confirmed)` }
+}
+
+/** How many block-and-re-solve rounds an unconfirmed havoc counterexample
+ * gets by default (each is one solver call and at most one replay per
+ * fraction representative set). */
+export const REFINE_ROUNDS = 3
+
+export interface ReplayOptions {
+  /** Block-and-re-solve rounds for an unconfirmed havoc counterexample
+   * (default REFINE_ROUNDS; 0 disables). */
+  readonly refine?: number
+  /** Solver timeout of each re-solve, in milliseconds (default 5000). */
+  readonly timeoutMs?: number
+}
+
+/** Replay one model with each fraction representative set until one
+ * confirms. */
+async function replayModel(
+  modulePath: string,
+  tsir: TsirModule,
+  fn: TsirFunction,
+  cex: ReplayCounterexample,
+  query: "spec" | "no-fail",
+): Promise<ReplayEvidence> {
   let last: ReplayEvidence | undefined
   for (const set of FRACTION_SETS) {
-    const attempt = await replayOnce(modulePath, fn, cex, query, set)
+    const attempt = await replayOnce(modulePath, tsir, fn, cex, query, set)
     if (attempt.kind === "confirmed") return attempt.evidence
     last = attempt.evidence
     // Without fractions every set decodes the same inputs: one attempt.
@@ -410,8 +533,67 @@ export async function replayCounterexample(
   return last!
 }
 
+/** The class of models that decode to the same replay inputs as `model`,
+ * as an SMT Bool term over the parameter constants (T-PS-15), or undefined
+ * when the model binds no parameter (every model then decodes alike).
+ *
+ * Replay decodes a number exactly except a fraction, which only keeps its
+ * identity pattern: equal ids get equal representatives, distinct ids
+ * distinct ones. So the class fixes every non-fraction value, and for the
+ * fraction positions only "is a fraction" plus which positions share an
+ * identity. A parameter the model leaves unbound is unread by the query
+ * (replay defaults it): it is left free, so the next model differs in what
+ * the query reads. */
+export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): string | undefined {
+  const entries = new Map(parseModel(model).map((e) => [e.name, e]))
+  const types = typeContextOf(tsir)
+  const decls = recordDeclsOf(tsir)
+  const parts: string[] = []
+  const fracGroups = new Map<string, string[]>()
+  const visit = (term: string, value: string, type: TsirType, what: string): void => {
+    const record = recordOf(type, types)
+    if (type.k === "num" || (type.k === "lit" && typeof type.value === "number")) {
+      const frac = /^\(jsFrac\s+(.+)\)$/.exec(value.trim())
+      if (frac === null) {
+        parts.push(`(= ${term} ${value})`)
+        return
+      }
+      parts.push(`(is-jsFrac ${term})`)
+      const id = frac[1]!.trim()
+      fracGroups.set(id, [...(fracGroups.get(id) ?? []), term])
+    } else if (type.k === "array") {
+      const items = sequenceItems(value, what)
+      parts.push(`(= (seq.len ${term}) ${items.length})`)
+      items.forEach((item, i) => visit(`(seq.nth ${term} ${i})`, item, type.elem, what))
+    } else if (record !== undefined) {
+      const decl = decls.get(record.id)
+      if (decl === undefined) throw new EncoderBug(`${what}: record ${record.name} is not encoded`)
+      const items = recordItems(value, record, what)
+      record.fields.forEach((field, i) => visit(`(${selectorOf(decl, field.name)} ${term})`, items[i]!, field.type, `${what}.${field.name}`))
+    } else {
+      parts.push(`(= ${term} ${value})`)
+    }
+  }
+  try {
+    for (const param of fn.params) {
+      const entry = entries.get(symbolForParam(param)) ?? entries.get(param.name)
+      if (entry !== undefined) visit(smtName(param.id), entry.value, param.type, `block ${fn.name}/${param.name}`)
+    }
+  } catch {
+    return undefined
+  }
+  const groups = [...fracGroups.values()]
+  for (const group of groups) {
+    for (const other of group.slice(1)) parts.push(`(= (fid ${group[0]!}) (fid ${other}))`)
+  }
+  if (groups.length > 1) parts.push(`(distinct ${groups.map((g) => `(fid ${g[0]!})`).join(" ")})`)
+  if (parts.length === 0) return undefined
+  return parts.length === 1 ? parts[0]! : `(and ${parts.join(" ")})`
+}
+
 async function replayOnce(
   modulePath: string,
+  tsir: TsirModule,
   fn: TsirFunction,
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
@@ -419,7 +601,7 @@ async function replayOnce(
 ): Promise<Attempt> {
   let inputs: ReifiedInputs
   try {
-    inputs = reifyInputs(cex.model, fn, fractionSet)
+    inputs = reifyInputs(cex.model, fn, fractionSet, tsir)
   } catch (error) {
     return { kind: "unconfirmed", evidence: unconfirmed(cex, error instanceof Error ? error.message : String(error)) }
   }
