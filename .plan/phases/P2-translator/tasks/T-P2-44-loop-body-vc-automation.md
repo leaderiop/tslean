@@ -3,9 +3,9 @@ id: T-P2-44
 title: "`tsl_vcgen` closes an emitted loop body without manual unfolding: JsNum leaf specs and a let-transparent `tsl_finish`"
 phase: P2
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p244
+claimed_at: 2026-09-30T12:03Z
 size: M
 priority: normal
 depends_on: [T-P2-35]
