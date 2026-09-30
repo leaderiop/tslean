@@ -1,8 +1,10 @@
-import { spawnSync } from "node:child_process"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { spawn, spawnSync } from "node:child_process"
+import type { DrtSpawn } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import type { TsirModule, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { literalPools, runDrt } from "@ts-lean/drt"
+import { literalPools, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import type { LiteralPools } from "@ts-lean/drt"
 import { oracleTable } from "../../../translate/src/oracle.ts"
@@ -36,6 +38,7 @@ export interface DrtArgs {
   tsir: string
   bench: boolean
   verbose: boolean
+  shard: { index: number; count: number } | null
   help: boolean
 }
 
@@ -55,7 +58,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: "fixtures/golden/tsir", bench: false, verbose: false, help: false,
+    out: ".reports/tsl/drt", root: ".", tsir: "fixtures/golden/tsir", bench: false, verbose: false, shard: null, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -103,6 +106,11 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       args.tsir = v
     } else if (a === "--bench") args.bench = true
     else if (a === "--verbose") args.verbose = true
+    else if (a === "--shard") {
+      const m = /^(\d+)\/(\d+)$/.exec(value() ?? "")
+      if (m === null || Number(m[1]) >= Number(m[2]) || Number(m[2]) > 64) return "--shard needs i/n with 0 <= i < n <= 64"
+      args.shard = { index: Number(m[1]), count: Number(m[2]) }
+    }
     else if (a === "--help" || a === "-h") args.help = true
     else return `unknown option ${a}`
   }
@@ -119,7 +127,7 @@ Options:
   --seed <n>            run seed, decimal or 0x hex (default 0x${DEFAULT_SEED.toString(16)})
   --cases <n>           cases per function (overrides the profile)
   --only <id>           run one declaration (v:<path>#<name>) or module (v:<path>); repeatable
-  --jobs <n>            parallel lanes (oracle process + workers); results do not depend on it
+  --jobs <n>            parallel processes (each with its oracle and workers); results do not depend on it
   --timeout <ms>        per-call timeout on each side (default 5000)
   --oracle <exe>        oracle executable (default: lake build tsl-oracle, then .lake/build/bin/tsl-oracle)
   --no-build            do not run lake build first
@@ -127,6 +135,7 @@ Options:
   --root <dir>          repository root (default .)
   --tsir <dir>          TSIR goldens (default fixtures/golden/tsir)
   --verbose             per-function progress on stderr
+  --shard <i>/<n>       run shard i of n and write its raw report (used by --jobs)
   --bench               also measure throughput (cases/s per lane, TSL-P4) into <out>/bench.json
   --help, -h            Show this help
 
@@ -208,9 +217,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
   const nullary = runnable.length - withParams
   const casesPerFunction = args.cases ?? (args.profile === "pr" ? PR_CASES : Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams)))
-  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${casesPerFunction} cases per function, ${runnable.length} functions, ${args.jobs} lane(s), timeout ${args.timeoutMs} ms`)
-  const started = performance.now()
-  const report = await runDrt({
+  const options = {
     functions,
     ctx: corpus.ctx,
     literals: corpus.literals,
@@ -218,10 +225,29 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     seed: args.seed,
     casesPerFunction,
     timeoutMs: args.timeoutMs,
-    jobs: args.jobs,
     profile: args.profile,
     ...(args.verbose ? { log: (line: string) => console.error(`drt: ${line}`) } : {}),
-  })
+  }
+  if (args.shard !== null) {
+    // A `--jobs` child: run one shard, write its report, print nothing.
+    const part = await runDrt({ ...options, shard: args.shard })
+    const out = resolve(root, args.out)
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(part)}\n`)
+    return 0
+  }
+  console.log(`drt: profile ${args.profile}, seed ${args.seed} (0x${args.seed.toString(16)}), ${casesPerFunction} cases per function, ${runnable.length} functions, ${args.jobs} process(es), timeout ${args.timeoutMs} ms`)
+  const started = performance.now()
+  let report: DrtReport
+  if (args.jobs === 1) report = await runDrt(options)
+  else {
+    const merged = await runShards(args, argv, root, oracle)
+    if (typeof merged === "string") {
+      console.error(`drt: ${merged}`)
+      return 2
+    }
+    report = merged
+  }
   const seconds = (performance.now() - started) / 1000
   const floorMet = args.profile !== "nightly" || args.cases !== null || args.only.length > 0 || report.totals.cases >= NIGHTLY_MIN_TOTAL
   const out = resolve(root, args.out)
@@ -230,23 +256,59 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   writeFileSync(join(out, "divergences.json"), `${JSON.stringify({ format: "tsl-drt-divergences/0", profile: report.profile, seed: report.seed, divergences: report.divergences, harness: report.harness }, null, 2)}\n`)
   printSummary(report, floorMet)
   const rate = report.totals.cases / Math.max(seconds, 1e-9)
-  console.log(`drt: ${report.totals.cases} cases in ${seconds.toFixed(1)} s (${Math.round(rate)} cases/s, ${Math.round(rate / args.jobs)} per lane)`)
+  console.log(`drt: ${report.totals.cases} cases in ${seconds.toFixed(1)} s (${Math.round(rate)} cases/s, ${Math.round(rate / args.jobs)} per process)`)
   if (args.bench) {
     const bench = {
       format: "tsl-drt-bench/0",
       profile: args.profile,
       seed: args.seed,
-      lanes: args.jobs,
+      processes: args.jobs,
       cases: report.totals.cases,
       seconds: Math.round(seconds * 100) / 100,
       casesPerSecond: Math.round(rate),
-      casesPerSecondPerLane: Math.round(rate / args.jobs),
-      note: "one lane = one Node worker thread per module plus one tsl-oracle process, driven by the main thread; timings are machine- and load-dependent",
+      casesPerSecondPerProcess: Math.round(rate / args.jobs),
+      note: "one process = one driver thread (generation, encoding, comparison), one Node worker thread per module and one tsl-oracle process; timings are machine- and load-dependent",
     }
     writeFileSync(join(out, "bench.json"), `${JSON.stringify(bench, null, 2)}\n`)
-    console.log(`drt bench: ${bench.casesPerSecondPerLane} cases/s per lane (${bench.lanes} lane(s))`)
+    console.log(`drt bench: ${bench.casesPerSecondPerProcess} cases/s per process (${bench.processes} process(es))`)
   }
   return report.verdict === "pass" && floorMet ? 0 : 1
+}
+
+/** `--jobs N`: N child processes of this command, one shard of the modules
+ * each (`--shard i/N`), their reports merged into the report one process
+ * would have written (the per-declaration seeds make the partition
+ * irrelevant to the result). */
+async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string): Promise<DrtReport | string> {
+  const tmp = mkdtempSync(join(tmpdir(), "tsl-drt-shards-"))
+  try {
+    const forwarded: string[] = []
+    for (let i = 0; i < argv.length; i += 1) {
+      const a = argv[i]!
+      if (a === "--jobs" || a === "--out" || a === "--oracle" || a === "--root" || a === "--shard") i += 1
+      else if (a !== "--bench" && a !== "--no-build") forwarded.push(a)
+    }
+    const main = join(import.meta.dirname, "..", "main.ts")
+    const children = Array.from({ length: args.jobs }, (_, i) => new Promise<string | null>((done) => {
+      const out = join(tmp, String(i))
+      const child = (spawn as unknown as DrtSpawn)(process.execPath, ["--experimental-strip-types", main, "drt", ...forwarded, "--root", root, "--oracle", oracle, "--no-build", "--out", out, "--shard", `${i}/${args.jobs}`], { cwd: root, stdio: ["pipe", "pipe", "pipe"] })
+      child.stdin.end()
+      child.stdout.setEncoding("utf8")
+      child.stdout.on("data", () => {})
+      child.stderr.setEncoding("utf8")
+      let errors = ""
+      child.stderr.on("data", (chunk: string) => {
+        errors += chunk
+        if (args.verbose) console.error(chunk.trimEnd())
+      })
+      child.on("exit", (code: number | null) => done(code === 0 ? null : `shard ${i}/${args.jobs} exited with ${code}: ${errors.slice(-2000)}`))
+    }))
+    const failures = (await Promise.all(children)).filter((f): f is string => f !== null)
+    if (failures.length > 0) return failures.join("\n")
+    return mergeReports(Array.from({ length: args.jobs }, (_, i) => JSON.parse(readFileSync(join(tmp, String(i), `${args.profile}.json`), "utf8")) as DrtReport))
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
 }
 
 function printSummary(report: DrtReport, floorMet: boolean): void {

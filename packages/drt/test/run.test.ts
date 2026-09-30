@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
 import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
-import { ModuleWorker, OracleProcess, argsFromJson, makeCase, runDrt, runSingle } from "../src/run.ts"
+import { ModuleWorker, OracleProcess, argsFromJson, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
 /* T-P4-05: the DRT gate end to end.
@@ -283,6 +283,10 @@ describe("determinism", () => {
     expect(JSON.stringify(b)).toBe(JSON.stringify(a))
     expect(a.verdict).toBe("pass")
     expect(a.totals.cases).toBe(240)
+    // Process shards (`--jobs`): disjoint, covering, and merged into the same bytes.
+    const parts = await Promise.all([0, 1, 2].map((index) => runDrt({ ...baseOptions(fns, { command: ORACLE, args: [], cwd: REPO }, 40), shard: { index, count: 3 } })))
+    expect(parts.reduce((n, p) => n + p.functions.length, 0)).toBe(a.functions.length)
+    expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(a))
   }, 300000)
 })
 

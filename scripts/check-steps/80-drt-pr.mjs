@@ -18,7 +18,7 @@ export function run() {
   try {
     const result = spawnSync(
       process.execPath,
-      ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--jobs", "2", "--out", out],
+      ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--out", out],
       { stdio: ["ignore", "inherit", "inherit"] },
     )
     if (result.error !== undefined) throw result.error

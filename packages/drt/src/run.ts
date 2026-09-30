@@ -83,6 +83,8 @@ export interface DrtOptions {
   /** Parallel lanes (an oracle process and module workers each). Results do
    * not depend on it. */
   readonly jobs?: number
+  /** Run only this shard of the modules (a `--jobs` child process). */
+  readonly shard?: { readonly index: number; readonly count: number }
   /** Upper bound on fast-check shrink steps per divergence. */
   readonly maxShrinks?: number
   readonly profile: string
@@ -942,6 +944,22 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   }
 }
 
+/** Partition whole modules into `n` parts, largest first onto the least
+ * loaded part (ties by name): deterministic, and the result of a run does
+ * not depend on it (per-declaration seeds). */
+export function partitionModules(functions: readonly DrtFunction[], n: number): Map<number, Set<string>> {
+  const size = new Map<string, number>()
+  for (const f of functions) size.set(f.module, (size.get(f.module) ?? 0) + 1)
+  const load = Array.from({ length: Math.max(1, n) }, () => 0)
+  const parts = new Map<number, Set<string>>()
+  for (const m of [...size.keys()].sort((a, b) => size.get(b)! - size.get(a)! || (a < b ? -1 : 1))) {
+    const part = load.indexOf(Math.min(...load))
+    load[part] = load[part]! + size.get(m)!
+    parts.set(part, (parts.get(part) ?? new Set<string>()).add(m))
+  }
+  return parts
+}
+
 /** Run the DRT gate over `functions`. The report is deterministic for a
  * given seed, corpus and oracle: it holds no timings. */
 export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
@@ -961,20 +979,19 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
       }
     }
   }
+  if (opts.shard !== undefined) {
+    // A process shard (`--jobs`): whole modules, partitioned over the FULL
+    // runnable set, so the shards are disjoint and cover it.
+    const mine = partitionModules(runnable, opts.shard.count).get(opts.shard.index) ?? new Set<string>()
+    runnable.splice(0, runnable.length, ...runnable.filter((f) => mine.has(f.module)))
+  }
   const isolateModules = new Set(runnable.filter((f) => f.mutatesCaptures).map((f) => f.module))
   const jobs = Math.max(1, Math.min(opts.jobs ?? 1, runnable.length))
   const byModule = new Map<string, DrtFunction[]>()
   for (const fn of runnable) byModule.set(fn.module, [...(byModule.get(fn.module) ?? []), fn])
-  // Lanes take whole modules (one worker per module per lane), round-robin
-  // by descending size: the result does not depend on the partition.
   const modules = [...byModule.keys()].sort()
   const laneOf = new Map<string, number>()
-  const load = Array.from({ length: jobs }, () => 0)
-  for (const m of [...modules].sort((a, b) => byModule.get(b)!.length - byModule.get(a)!.length || (a < b ? -1 : 1))) {
-    const lane = load.indexOf(Math.min(...load))
-    laneOf.set(m, lane)
-    load[lane] = load[lane]! + byModule.get(m)!.length
-  }
+  for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
   const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map() }))
   try {
@@ -1019,6 +1036,20 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   }
   const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
   if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
+  return finalizeReport(opts, functions, notRun, divergenceRecords, harness)
+}
+
+const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+
+/** The report from its parts: totals, warnings and the verdict are derived,
+ * never carried, so a merged report equals the single-process one. */
+function finalizeReport(
+  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs">,
+  functions: readonly FunctionReport[],
+  notRun: readonly { readonly key: string; readonly reason: string }[],
+  divergences: readonly DivergenceRecord[],
+  harness: readonly HarnessRecord[],
+): DrtReport {
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
@@ -1027,7 +1058,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
     if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }
-  const flaky = divergenceRecords.filter((d) => d.status === "flaky").length
+  const flaky = divergences.filter((d) => d.status === "flaky").length
   const totals = {
     functions: functions.length,
     cases: sum((f) => f.cases),
@@ -1040,7 +1071,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     flaky,
     harness: harness.length,
   }
-  const pass = totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + totals.harness
+  const pass = totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
   return {
     format: "tsl-drt-report/0",
     profile: opts.profile,
@@ -1053,9 +1084,27 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     notRun,
     warnings,
     blindSpots: BLIND_SPOTS,
-    divergences: divergenceRecords,
+    divergences,
     harness,
   }
+}
+
+/** Merge the reports of disjoint shards of one run (`--jobs` processes)
+ * into the report one process would have written. */
+export function mergeReports(parts: readonly DrtReport[]): DrtReport {
+  const first = parts[0]
+  if (first === undefined) throw new Error("drt: no shard reports to merge")
+  for (const p of parts) {
+    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs) throw new Error("drt: shard reports of different runs")
+  }
+  const functions = parts.flatMap((p) => p.functions).sort(byKey)
+  if (new Set(functions.map((f) => f.key)).size !== functions.length) throw new Error("drt: shards overlap")
+  const notRun = [...new Map(parts.flatMap((p) => p.notRun).map((n) => [n.key, n] as const)).values()].sort(byKey)
+  const divergences = parts.flatMap((p) => p.divergences).sort((a, b) => byKey(a, b) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0))
+  const order = new Map(functions.map((f, i) => [f.key, i] as const))
+  const harness = parts.flatMap((p) => p.harness).map((h, i) => [h, i] as const)
+    .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
+  return finalizeReport(first, functions, notRun, divergences, harness)
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */
