@@ -167,7 +167,8 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   const errorType = errorTypeName(fn, ctx.decls, ctx.throwers)
   // Invented names avoid every name of the declaration (T-P2-40).
   const fresh = reservingFresh(ctx.fresh, declarationNames(fn, module), generatedFor(ctx.generated, `f:${fn.name}`))
-  const inner: EmitContext = { ...ctx, fresh, locals, resultType: fn.result, errName: errorType ?? "ε" }
+  const thrownType = fn.throws?.k === "ref" && errorType !== "TsLean.TslValue" ? fn.throws : undefined
+  const inner: EmitContext = { ...ctx, fresh, locals, resultType: fn.result, errName: errorType ?? "ε", ...(thrownType === undefined ? {} : { thrownType }) }
   const params = fn.params.map((p) => {
     const name = localName(String(p.id)) || p.name
     locals.set(String(p.id), p.type)

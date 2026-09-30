@@ -21,6 +21,7 @@ export const TRANSLATOR_CODES = {
   "TSL-E506": "A `break` leaves a `switch` case from a position the translator cannot restructure.",
   "TSL-E507": "The declaration uses a function or constant the translator refused.",
   "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",
+  "TSL-E509": "A thrown value has no exact `TslValue` encoding under the opaque error carrier.",
 } as const
 
 export type TranslatorCode = keyof typeof TRANSLATOR_CODES

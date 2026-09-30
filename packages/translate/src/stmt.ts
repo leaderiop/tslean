@@ -348,7 +348,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
       return [...e.bindings, ...jumpLines({ k: "ret", value: renderDoc(e.doc), arg: renderDoc(paren(e.doc)) }, flow)]
     }
     case "throw": {
-      const e = emitExpr(stmt.value, ctx)
+      const e = thrownValue(emitExpr(stmt.value, ctx), stmt.value.type, ctx)
       return [...e.bindings, `throwJs ${renderDoc(e.doc).startsWith("(") ? renderDoc(e.doc) : `(${renderDoc(e.doc)})`}`]
     }
     case "try":
@@ -357,6 +357,76 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
       return refuse("TSL-E500", `a generator block (\`${stmt.lib}\`) has no emission (library adapters, P5)`)
     default:
       return assertNever(stmt, "TSIR statement")
+  }
+}
+
+/** The thrown value at the function's error type (T-P2-39, ADR-EL-007).
+ *
+ *  - Under the opaque carrier `TsLean.TslValue` (the thrown type is not a
+ *    declared record/union): the value's `tsl-value/0` encoding, by the
+ *    encoders the DRT oracle decodes and observes a throw with
+ *    (`TsLean.Oracle.enc*`, EL-COMP-009), so the Lean throw is the JS one:
+ *    `throw 7` is `throwJs (TsLean.Oracle.encNum (JsNum.int 7))`, i.e. `.int 7`.
+ *    A value already of the carrier (a rethrown catch binding, an opaque
+ *    library value) is thrown as it is. A value with no encoding in the
+ *    library — a record or union (their codecs live in the oracle modules,
+ *    not in the corpus), `null`, a `bigint`, a function, a tuple — is
+ *    `TSL-E509`, never an ill-typed `throwJs`.
+ *  - Under a declared record or union: the value coerced to it (a variant
+ *    record thrown where the union is declared takes its constructor). */
+function thrownValue(e: Emission, type: TsirType, ctx: EmitContext): Emission {
+  if (ctx.errName === "TsLean.TslValue") {
+    const enc = tslValueEncoder(type, ctx, new Set())
+    if (enc === undefined) return refuse("TSL-E509", `a thrown \`${type.k}\` value has no exact \`tsl-value/0\` encoding under the opaque error carrier \`TsLean.TslValue\``)
+    if (enc === null) return e
+    return { bindings: e.bindings, doc: raw(`(${enc} ${renderDoc(paren(e.doc))})`) }
+  }
+  return ctx.thrownType === undefined ? e : coerceTo(e, type, ctx.thrownType, ctx)
+}
+
+const ORACLE = "TsLean.Oracle"
+
+/** The `TsLean.Oracle` encoder of a value of `type` into `TslValue` (`null`:
+ * the value is a `TslValue` already; `undefined`: no encoder). */
+function tslValueEncoder(type: TsirType, ctx: EmitContext, aliases: Set<string>): string | null | undefined {
+  switch (type.k) {
+    case "opaque":
+    case "lib":
+      return null
+    case "num":
+      return `${ORACLE}.encNum`
+    case "str":
+      return `${ORACLE}.encStr`
+    case "bool":
+      return `${ORACLE}.encBool`
+    case "undef":
+    case "void":
+      return `${ORACLE}.encUnit`
+    case "lit":
+      return typeof type.value === "number" ? `${ORACLE}.encNum` : typeof type.value === "string" ? `${ORACLE}.encStr` : `${ORACLE}.encBool`
+    case "array": {
+      const elem = tslValueEncoder(type.elem, ctx, aliases)
+      return elem === undefined ? undefined : `(${ORACLE}.encList ${elem ?? `${ORACLE}.encRaw`})`
+    }
+    case "option": {
+      if (type.none !== "undef") return undefined
+      const some = tslValueEncoder(type.some, ctx, aliases)
+      return some === undefined ? undefined : `(${ORACLE}.encOption ${some ?? `${ORACLE}.encRaw`})`
+    }
+    case "map": {
+      const value = tslValueEncoder(type.value, ctx, aliases)
+      return value === undefined ? undefined : `(${ORACLE}.encMap ${value ?? `${ORACLE}.encRaw`})`
+    }
+    case "set":
+      return `${ORACLE}.encSet`
+    case "ref": {
+      const decl = ctx.decls?.get(type.decl)
+      if (decl?.k === "enum") return `${ORACLE}.encStr`
+      if (decl?.k === "alias" && !aliases.has(type.decl)) return tslValueEncoder(decl.target, ctx, new Set([...aliases, type.decl]))
+      return undefined
+    }
+    default:
+      return undefined
   }
 }
 

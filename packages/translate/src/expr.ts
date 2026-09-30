@@ -206,6 +206,9 @@ export interface EmitContext {
   readonly throwers?: ReadonlySet<string>
   /** The error type in scope: `ε`, or `TsLean.TslValue` inside a thrower. */
   readonly errName?: string
+  /** The declared thrown type when the error type is a declared record or
+   * union (`errName` is its Lean name): a thrown value is coerced to it. */
+  readonly thrownType?: TsirType
 }
 
 /** Lean type text under the enclosing function's error type. */
@@ -825,7 +828,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "assumeCast": {
       // The cast is an ASSUMED input-domain fact: emit the value unchanged
       // and carry the assumption id as a comment marker on the binding.
-      const a = emitExpr(expr.arg, ctx)
+      // The value keeps its meaning at the cast's type: a variant record cast
+      // to its union takes the union's constructor (T-P2-39: `throw { _tag:
+      // "A", … } as AB` threw the bare record at the union's error type).
+      const a = coerceTo(emitExpr(expr.arg, ctx), expr.arg.type, expr.type, ctx)
       return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
     }
     default:
