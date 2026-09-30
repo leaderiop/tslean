@@ -45,20 +45,20 @@ def isStrictPrefix {ε : Type} (shorter : (List TsLean.JsString)) (longer : (Lis
       else do
         pure false
     return and_10
-def compareShapes {ε : Type} (a : Record_SpecShape) (b : Record_SpecShape) : TsLean.JsResult ε Enum_EnumALessBBLessAEqualIncomparable :=
+def compareShapes {ε : Type} (a : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape) (b : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape) : TsLean.JsResult ε TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessAEqualIncomparable :=
   do
-    let samePath_11 ← samePath a.path b.path
+    let samePath_11 ← TsLeanCorpus.Apps.FieldPathShape.samePath a.path b.path
     if samePath_11 then
       let eq_12 ← TsLean.JsNum.strictEq a.reach b.reach
       if eq_12 then
         return (TsLean.JsString.ofUtf16 "Equal")
       let lt_13 ← TsLean.JsNum.lt a.reach b.reach
       return (if lt_13 then (TsLean.JsString.ofUtf16 "ALessB") else (TsLean.JsString.ofUtf16 "BLessA"))
-    let isStrictPrefix_14 ← isStrictPrefix a.path b.path
+    let isStrictPrefix_14 ← TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix a.path b.path
     if isStrictPrefix_14 then
       let eq_15 ← TsLean.JsNum.strictEq a.reach TsLean.JsNum.posInf
       return (if eq_15 then (TsLean.JsString.ofUtf16 "BLessA") else (TsLean.JsString.ofUtf16 "Incomparable"))
-    let isStrictPrefix_16 ← isStrictPrefix b.path a.path
+    let isStrictPrefix_16 ← TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix b.path a.path
     if isStrictPrefix_16 then
       let eq_17 ← TsLean.JsNum.strictEq b.reach TsLean.JsNum.posInf
       return (if eq_17 then (TsLean.JsString.ofUtf16 "ALessB") else (TsLean.JsString.ofUtf16 "Incomparable"))
@@ -67,9 +67,9 @@ def parseFieldPath {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε (Li
   do
     let split_18 ← TsLean.JsString.split spec (some (TsLean.JsString.ofUtf16 ".")) none
     return split_18
-def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε Record_SpecShape :=
+def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape :=
   do
-    let parseFieldPath_19 ← parseFieldPath spec
+    let parseFieldPath_19 ← TsLeanCorpus.Apps.FieldPathShape.parseFieldPath spec
     let segments := parseFieldPath_19
     let sub_20 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 1)
     let idx_21 ← TsLean.Array.atIndex segments sub_20
@@ -78,18 +78,18 @@ def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε Record_Spe
     if (terminal_some_22 == (TsLean.JsString.ofUtf16 "*")) then
       let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
       let slice_24 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_23
-      return ({ path := slice_24, reach := (TsLean.JsNum.int 1) } : Record_SpecShape)
+      return ({ path := slice_24, reach := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
     let terminal_some_25 ← terminal.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     if (terminal_some_25 == (TsLean.JsString.ofUtf16 "**")) then
       let neg_26 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
       let slice_27 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_26
-      return ({ path := slice_27, reach := TsLean.JsNum.posInf } : Record_SpecShape)
-    return ({ path := segments, reach := TsLean.JsNum.posInf } : Record_SpecShape)
-def compareFieldPaths {ε : Type} (specA : TsLean.JsString) (specB : TsLean.JsString) : TsLean.JsResult ε Enum_EnumALessBBLessAEqualIncomparable :=
+      return ({ path := slice_27, reach := TsLean.JsNum.posInf } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+    return ({ path := segments, reach := TsLean.JsNum.posInf } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+def compareFieldPaths {ε : Type} (specA : TsLean.JsString) (specB : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessAEqualIncomparable :=
   do
-    let shapeOf_28 ← shapeOf specA
-    let shapeOf_29 ← shapeOf specB
-    let compareShapes_30 ← compareShapes shapeOf_28 shapeOf_29
+    let shapeOf_28 ← TsLeanCorpus.Apps.FieldPathShape.shapeOf specA
+    let shapeOf_29 ← TsLeanCorpus.Apps.FieldPathShape.shapeOf specB
+    let compareShapes_30 ← TsLeanCorpus.Apps.FieldPathShape.compareShapes shapeOf_28 shapeOf_29
     return compareShapes_30
 end TsLeanCorpus.Apps.FieldPathShape
 
