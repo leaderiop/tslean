@@ -8,14 +8,14 @@
   "totals": {
     "functions": 86,
     "cases": 16603,
-    "agree": 13311,
-    "ok": 13311,
+    "agree": 13714,
+    "ok": 13714,
     "throw": 0,
-    "outOfModel": 3292,
+    "outOfModel": 2889,
     "outside": {
-      "fail:nonIntegral": 1750,
+      "fail:nonIntegral": 1754,
       "fail:unsafeNumber": 335,
-      "none:external": 1207
+      "none:external": 800
     },
     "divergences": 0,
     "flaky": 0,
@@ -222,13 +222,11 @@
       "seed": 1657870798,
       "cases": 200,
       "distinctInputs": 200,
-      "ok": 0,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 200,
-      "outside": {
-        "none:external": 200
-      },
-      "outOfModelRatio": 1,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -237,13 +235,13 @@
       "seed": 969875519,
       "cases": 200,
       "distinctInputs": 200,
-      "ok": 0,
+      "ok": 196,
       "throw": 0,
-      "outOfModel": 200,
+      "outOfModel": 4,
       "outside": {
-        "none:external": 200
+        "fail:nonIntegral": 4
       },
-      "outOfModelRatio": 1,
+      "outOfModelRatio": 0.02,
       "divergences": 0,
       "harness": 0
     },
@@ -265,13 +263,11 @@
       "seed": 638806219,
       "cases": 200,
       "distinctInputs": 155,
-      "ok": 193,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 7,
-      "outside": {
-        "none:external": 7
-      },
-      "outOfModelRatio": 0.035,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -1277,10 +1273,6 @@
     }
   ],
   "warnings": [
-    "v:apps/field-path-shape.ts#compareFieldPaths: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/field-path-shape.ts#compareFieldPaths: no case agreed on a value (nothing was compared)",
-    "v:apps/field-path-shape.ts#compareShapes: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/field-path-shape.ts#compareShapes: no case agreed on a value (nothing was compared)",
     "v:apps/label-lattice.ts#compareLabels: 56 % of the cases are outside the model (fail:nonIntegral 113): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/label-lattice.ts#labelDominates: 53 % of the cases are outside the model (fail:nonIntegral 106): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/label-lattice.ts#meetLabel: 51 % of the cases are outside the model (fail:nonIntegral 102): add preconditions or SMT inputs (T-PS-05)",

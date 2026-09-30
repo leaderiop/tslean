@@ -8,14 +8,14 @@
   "totals": {
     "functions": 86,
     "cases": 1000070,
-    "agree": 801000,
-    "ok": 801000,
+    "agree": 825174,
+    "ok": 825174,
     "throw": 0,
-    "outOfModel": 199070,
+    "outOfModel": 174896,
     "outside": {
-      "fail:nonIntegral": 106605,
+      "fail:nonIntegral": 106856,
       "fail:unsafeNumber": 19844,
-      "none:external": 72621
+      "none:external": 48196
     },
     "divergences": 0,
     "flaky": 0,
@@ -224,13 +224,11 @@
       "seed": 1657870798,
       "cases": 12049,
       "distinctInputs": 10914,
-      "ok": 0,
+      "ok": 12049,
       "throw": 0,
-      "outOfModel": 12049,
-      "outside": {
-        "none:external": 12049
-      },
-      "outOfModelRatio": 1,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -239,13 +237,13 @@
       "seed": 969875519,
       "cases": 12049,
       "distinctInputs": 12027,
-      "ok": 0,
+      "ok": 11798,
       "throw": 0,
-      "outOfModel": 12049,
+      "outOfModel": 251,
       "outside": {
-        "none:external": 12049
+        "fail:nonIntegral": 251
       },
-      "outOfModelRatio": 1,
+      "outOfModelRatio": 0.0208,
       "divergences": 0,
       "harness": 0
     },
@@ -267,13 +265,11 @@
       "seed": 638806219,
       "cases": 12049,
       "distinctInputs": 6013,
-      "ok": 11722,
+      "ok": 12049,
       "throw": 0,
-      "outOfModel": 327,
-      "outside": {
-        "none:external": 327
-      },
-      "outOfModelRatio": 0.0271,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -1282,10 +1278,6 @@
     }
   ],
   "warnings": [
-    "v:apps/field-path-shape.ts#compareFieldPaths: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/field-path-shape.ts#compareFieldPaths: no case agreed on a value (nothing was compared)",
-    "v:apps/field-path-shape.ts#compareShapes: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/field-path-shape.ts#compareShapes: no case agreed on a value (nothing was compared)",
     "v:apps/number-guard-erasure.ts#clampDepth: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/number-guard-erasure.ts#clampDepth: no case agreed on a value (nothing was compared)",
     "v:apps/number-guard-erasure.ts#isBoundedValue: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
