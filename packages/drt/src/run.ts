@@ -53,8 +53,9 @@ export interface DrtFunction {
   /** The TypeScript file Node imports (absolute). */
   readonly modulePath: string
   /** Parameter indices the effect summary says the function mutates. The
-   * oracle protocol answers no post-state, so these are a reported blind
-   * spot; every OTHER argument must be unchanged by the call. */
+   * oracle protocol answers no post-state, so a declaration with any is not
+   * run and is a harness failure; every argument of a run declaration must
+   * be unchanged by the call. */
   readonly mutatesParams: readonly number[]
   /** The function writes module-level state: its module runs every call in
    * a fresh worker. */
@@ -595,11 +596,10 @@ export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, ctx
     return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
   }
   violations.push(...undeclaredFields(r.value, ty, ctx, thrown ? "$<thrown>" : "$"))
-  // Post-state (ADR-EL-014): an argument the effect summary does not declare
-  // mutated must be unchanged; a declared one is a reported blind spot (the
-  // oracle protocol answers no post-state).
+  // Post-state (ADR-EL-014): every argument must be unchanged (a declaration
+  // that declares a mutated parameter is never run: the oracle protocol
+  // answers no post-state to compare it with).
   fn.params.forEach((p, i) => {
-    if (fn.mutatesParams.includes(i)) return
     const after = r.args?.[i]
     let changed: string | null = null
     try {
@@ -608,7 +608,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, ctx
       changed = `it no longer encodes (${failure instanceof Error ? failure.message : String(failure)})`
     }
     const extra = undeclaredFields(after, p, ctx, `$arg${i}`)
-    if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the effect summary declares no mutation`)
+    if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the model has no post-state for it`)
     violations.push(...extra)
   })
   return thrown ? { k: "throw", value, violations } : { k: "ok", value, violations }
@@ -696,7 +696,7 @@ const sortedRecord = (m: ReadonlyMap<string, number>): Record<string, number> =>
  * blind spots"). */
 export const BLIND_SPOTS: readonly string[] = [
   "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
-  "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7); undeclared mutation of any other argument IS detected",
+  "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7), so such a declaration is not run and is a harness failure (the translator refuses it today, TSL-E501); a mutation of any argument of a declaration that is run IS detected",
   "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
   "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): canonical tsl-value/0 spells them like the numbers (T-P4-12); inputs are sent in their {utf16} form, a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
@@ -880,7 +880,7 @@ const describeLean = (a: LeanAnswer): string => {
  * that fails exactly when the same divergence kind recurs. */
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
-  const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --only ${fn.key}`
+  const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
   const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(unambiguousJson), detail, replay }
   const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, true) })
   const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
@@ -898,7 +898,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   // Shrink: fast-check replays run `caseIndex` (`path`) under the function
   // seed and shrinks while the property fails, i.e. while the same kind of
   // divergence recurs, so every accepted step is a re-run divergence.
-  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, false) }
+  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, fn.mutatesCaptures) }
   const last: { v: { verdict: Verdict; node: NodeCapture; lean: LeanAnswer } | null } = { v: null }
   try {
     const arb = fc.limitShrink(caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
@@ -967,10 +967,20 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const sorted = [...opts.functions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   const notRun: { key: string; reason: string }[] = []
   const runnable: DrtFunction[] = []
+  // A declaration that writes one of its parameters: the caller observes the
+  // update (ADR-EL-014: post-state is compared), but the oracle protocol
+  // answers no post-state (EL-COMP-009 §7.2), so comparing the result alone
+  // would pass it silently. It is a harness failure until the protocol
+  // carries the post-state; reported once (by shard 0 of a `--jobs` run).
+  const postState: HarnessRecord[] = []
   for (const fn of sorted) {
     if (!fn.exported) notRun.push({ key: fn.key, reason: "not exported: Node cannot call it (reached through the exported functions)" })
     else if (fn.refused !== null) notRun.push({ key: fn.key, reason: `no oracle: ${fn.refused}` })
-    else {
+    else if (fn.mutatesParams.length > 0) {
+      const reason = `declares mutated parameter(s) ${fn.mutatesParams.map((i) => `#${i}`).join(", ")}: the oracle protocol answers no post-state, so the update the caller observes cannot be compared (EL-COMP-009 §8.3, ADR-EL-014)`
+      notRun.push({ key: fn.key, reason })
+      if (opts.shard === undefined || opts.shard.index === 0) postState.push({ key: fn.key, caseIndex: -1, input: [], detail: `not run: ${reason}` })
+    } else {
       try {
         if (fn.params.length > 0) caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module))
         runnable.push(fn)
@@ -1034,7 +1044,8 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
       divergenceRecords.push(await investigate(fn, kind, d.first, d.firstVerdict.bucket === "divergence" ? d.firstVerdict.detail : "", d.count, opts))
     }
   }
-  const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
+  // Records with no run of their own follow the runs' (the order `mergeReports` restores).
+  const harness = [...runnable.flatMap((f) => runs.get(f.key)!.harness), ...postState]
   if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
   return finalizeReport(opts, functions, notRun, divergenceRecords, harness)
 }

@@ -197,7 +197,7 @@ never counted.
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2, and Node showed nothing §8.3 lists | counted |
 | `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result or thrown value with no `tsl-value/0` form at its declared type; equal values with a §8.3 observation | fails |
-| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an answer whose meaning the encoding leaves open (§8.4) | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an answer whose meaning the encoding leaves open (§8.4); a declaration that declares a mutated parameter (§8.3) | fails |
 
 ### 8.2 Value comparison
 
@@ -221,10 +221,12 @@ The model's records are exact and its values plain. A Node value (result,
 thrown value, or argument after the call) that holds an own field its
 declared record does not declare, an instance of a class, a function, a
 symbol key, an accessor or an array hole is a `divergence` even when the
-encoded values agree. An argument that the effect summary does not declare
-mutated must be unchanged by the call (compared kind-exactly); the post-state
-of a declared-mutated parameter is not compared (the protocol answers none)
-and is reported as a blind spot. A module whose function mutates captured
+encoded values agree. Every argument must be unchanged by the call (compared
+kind-exactly). A declaration whose effect summary declares a mutated
+parameter is not run and is a `harness` failure: the caller observes the
+update (ADR-EL-014 compares post-state), but the protocol answers no
+post-state (§7.2), so a result-only comparison would pass it silently (the
+translator refuses such a declaration today, `TSL-E501`). A module whose function mutates captured
 state runs every call in a fresh worker; other modules share one worker per
 module.
 
@@ -265,7 +267,9 @@ outside by reason, the out-of-model ratio, divergences, harness failures),
 the declarations not run, warnings (an out-of-model ratio above 50 %, or no
 agreement at all) and the blind spots; `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
-both sides' outcomes and a replay command. Neither file holds a timing, so
+both sides' outcomes and a replay command (the run seed, the cases per
+declaration and the declaration: a declaration's cases per profile are
+computed over the whole corpus, so `--only` re-runs exactly them). Neither file holds a timing, so
 both are byte-identical for one seed and corpus (`--bench` writes timings to
 `bench.json`). The gate passes only with zero divergences, zero flaky
 divergences and zero harness failures; the nightly profile also requires at

@@ -1304,7 +1304,7 @@
   ],
   "blindSpots": [
     "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
-    "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7); undeclared mutation of any other argument IS detected",
+    "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7), so such a declaration is not run and is a harness failure (the translator refuses it today, TSL-E501); a mutation of any argument of a declaration that is run IS detected",
     "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
     "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): canonical tsl-value/0 spells them like the numbers (T-P4-12); inputs are sent in their {utf16} form, a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
     "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",

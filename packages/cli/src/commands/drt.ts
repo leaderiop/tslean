@@ -173,6 +173,19 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   return { functions, ctx, literals }
 }
 
+/** Cases per function with parameters: `--cases`, else the profile's (PR:
+ * `PR_CASES`; nightly: the `NIGHTLY_MIN_TOTAL` floor spread over the WHOLE
+ * corpus's runnable declarations, one case per constant or nullary one), so
+ * a declaration's cases never depend on which others `--only` selects. */
+export function profileCases(profile: "pr" | "nightly", cases: number | null, corpus: readonly DrtFunction[]): number {
+  if (cases !== null) return cases
+  if (profile === "pr") return PR_CASES
+  const runnable = corpus.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
+  const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
+  const nullary = runnable.length - withParams
+  return Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams))
+}
+
 const lakePath = (): string => join(process.env.HOME ?? "", ".elan/bin/lake")
 
 export async function runDrtCommand(argv: readonly string[]): Promise<number> {
@@ -213,10 +226,10 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     console.error(`drt: --only matches no declaration`)
     return 2
   }
-  const runnable = functions.filter((f) => f.exported && f.refused === null)
-  const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
-  const nullary = runnable.length - withParams
-  const casesPerFunction = args.cases ?? (args.profile === "pr" ? PR_CASES : Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams)))
+  const runnable = functions.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
+  // From the whole corpus, not the `--only` selection: a replay runs exactly
+  // the cases the full run gave that declaration.
+  const casesPerFunction = profileCases(args.profile, args.cases, corpus.functions)
   const options = {
     functions,
     ctx: corpus.ctx,

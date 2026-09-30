@@ -426,7 +426,25 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     const n = Number((minimal.input[0] as { int?: string; frac?: string }).int ?? (minimal.input[0] as { frac: string }).frac)
     expect(n).toBeGreaterThan(5)
     expect(minimal.node).toContain("TypeError")
+    // The replay command reproduces the run: same seed AND same case count.
+    expect(detail("typeError").replay).toContain("--seed ")
+    expect(detail("typeError").replay).toContain("--cases 40")
   }, 300000)
+
+  it("a declaration whose effect summary declares a mutated parameter is a harness failure, never run: its post-state cannot be compared", async () => {
+    // The oracle protocol answers no post-state (EL-COMP-009 §7.2), so comparing
+    // only the result would silently skip the update the caller observes.
+    const report = await run([fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], 5)
+    expect(report.verdict).toBe("fail")
+    expect(report.totals.agree).toBe(0)
+    expect(report.totals.cases).toBe(0)
+    expect(report.totals.harness).toBe(1)
+    expect(report.harness[0]!.detail).toContain("post-state")
+    expect(report.notRun.map((n) => n.key)).toEqual(["v:fx.ts#mutateArg"])
+    // A process shard reports it once (shard 0), so merged shards equal one process.
+    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], ctx, oracle, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
+    expect(JSON.stringify(mergeReports(shards))).toBe(JSON.stringify(report))
+  }, 120000)
 
   it("a call that does not terminate while the model answers is a divergence (timeout/ok), not a pass", async () => {
     const report = await run([fn("spin", [NUM], NUM)], 8, 300)

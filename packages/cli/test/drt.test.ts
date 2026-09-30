@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_SEED, PR_CASES, corpusFunctions, parseDrtArgs } from "../src/commands/drt.ts"
+import { DEFAULT_SEED, NIGHTLY_MIN_TOTAL, PR_CASES, corpusFunctions, parseDrtArgs, profileCases } from "../src/commands/drt.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 
 /* T-P4-05: `ts-lean drt` argument parsing and the corpus it runs. The gate
@@ -38,5 +38,18 @@ describe("the corpus as the DRT run sees it", () => {
     expect(evalTree).toMatchObject({ exported: true, refused: null, mutatesParams: [], mutatesCaptures: false, async: false, modulePath: join(REPO, "fixtures/apps/predicate-tree.ts") })
     // Literal pools reach string-keyed branches (`tag === "compare"`) and the sentinel spellings.
     expect(literals.get("apps/predicate-tree.ts")!.strings).toEqual(expect.arrayContaining(["compare", "NaN", "+Inf", "-Inf"]))
+  })
+
+  it("cases per function come from the profile over the WHOLE corpus, so `--only` (a divergence's replay command) re-runs exactly the cases of the full run", () => {
+    const modules = readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules.filter((m) => m.path.startsWith("apps/"))
+    const { functions } = corpusFunctions(modules, join(REPO, "fixtures"))
+    const runnable = functions.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
+    const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
+    const nightly = profileCases("nightly", null, functions)
+    expect(nightly).toBe(Math.ceil((NIGHTLY_MIN_TOTAL - (runnable.length - withParams)) / withParams))
+    // Before: `--only f` divided the nightly floor by ONE function (10⁶ cases for it: out of memory).
+    expect(nightly).toBeLessThan(NIGHTLY_MIN_TOTAL / 10)
+    expect(profileCases("pr", null, functions)).toBe(PR_CASES)
+    expect(profileCases("nightly", 7, functions)).toBe(7)
   })
 })
