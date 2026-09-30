@@ -601,11 +601,16 @@ function unmodelledCallShape(ctx: LowerContext, model: string, args: readonly No
   }
 }
 
+/** The callback arity the facade forms model: the value (`reduce`: the
+ * accumulator and the value) and, optionally, the index, which the `…IdxM`
+ * forms pass as `JsNum.int k` (T-P2-30). The array argument is never passed:
+ * a callback declaring it (or a rest parameter) is not modelled. The index
+ * parameter's TYPE is checked on the lowered callback (`typedShapeRejection`). */
 function callbackShapeRejection(ctx: LowerContext, method: string, callback: Node, expected: number): string | undefined {
   const shape = callbackShape(ctx, callback)
   if (shape === undefined) return `the \`${method}\` callback has no single call signature`
-  if (shape.rest || shape.parameters !== expected) {
-    return `the \`${method}\` callback declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: JavaScript passes (value, index, array), the facade form passes ${expected === 2 ? "(accumulator, value)" : "the value"} only`
+  if (shape.rest || (shape.parameters !== expected && shape.parameters !== expected + 1)) {
+    return `the \`${method}\` callback declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: JavaScript passes (value, index, array), the facade form passes ${expected === 2 ? "(accumulator, value[, index])" : "(value[, index])"} only`
   }
   return undefined
 }
@@ -644,6 +649,28 @@ function typedShapeRejection(ctx: LowerContext, model: string, receiver: TsirExp
     const kind = receiver.type.elem.k
     if (kind !== "str" && kind !== "num" && kind !== "bool") return "a `Set.prototype.has` over an element type that is not string, number or boolean"
     return args.length === 1 && args[0]!.type.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
+  }
+  const cb = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce)$/.exec(model)
+  if (cb !== null) {
+    // A callback that declares the index (`(x, i)`, `reduce`'s `(acc, x, i)`)
+    // receives the Number index, `JsNum.int k` in the `…IdxM` rows: the
+    // parameter must be typed `number` exactly (an optional `i?: number` is
+    // `number | undefined`, which the row does not pass).
+    const indexAt = cb[1] === "reduce" ? 2 : 1
+    const callback = args[0]?.type
+    if (callback === undefined || callback.k !== "fn") return `the \`${cb[1]}\` callback is not a function value`
+    if (callback.params.length === indexAt + 1 && callback.params[indexAt]!.k !== "num") {
+      return `the \`${cb[1]}\` callback's index parameter is not typed \`number\``
+    }
+    // A predicate's result is tested for TRUTHINESS in JavaScript (`some((x, i)
+    // => i)` is legal: the callback type returns `unknown`); the facade rows
+    // take a Boolean predicate, so any other result type is not modelled.
+    const predicate = cb[1] === "filter" || cb[1] === "find" || cb[1] === "some" || cb[1] === "every"
+    const result = callback.result
+    if (predicate && result.k !== "bool" && !(result.k === "lit" && typeof result.value === "boolean")) {
+      return `the \`${cb[1]}\` callback does not return a boolean (JavaScript tests its truthiness)`
+    }
+    return undefined
   }
   const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf|sort)$/.exec(model)
   if (m === null) return undefined

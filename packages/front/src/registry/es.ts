@@ -57,6 +57,13 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   method("Array", "concat", 0),
   method("Array", "includes", 1),
   method("Array", "indexOf", 1),
+  // The read-only forms of the same rows (T-P2-30): `ReadonlyArray<T>` declares
+  // its own `slice`/`concat`/`includes`/`indexOf`, so a call on a read-only
+  // receiver resolves to this owner.
+  method("ReadonlyArray", "slice", 0),
+  method("ReadonlyArray", "concat", 0),
+  method("ReadonlyArray", "includes", 1),
+  method("ReadonlyArray", "indexOf", 1),
   method("Array", "join", 0, undefined, "opaque"),
   // `Array.prototype.sort` (ECMA-262 §23.1.3.30, T-P2-29): `sort()` over
   // strings (`sortDefaultStr`, UTF-16 code-unit order) or numbers

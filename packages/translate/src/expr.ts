@@ -97,8 +97,10 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   // absent end is `xs.length`, filled in by the emission below), fallible on a
   // `frac` bound.
   "lib:es/Array#prototype.slice": { fn: "TsLean.Array.slice", monadic: true, receiver: "first" },
+  "lib:es/ReadonlyArray#prototype.slice": { fn: "TsLean.Array.slice", monadic: true, receiver: "first" },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "lib:es/Array#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
+  "lib:es/ReadonlyArray#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
   // `includes` (SameValueZero) and `indexOf` (strict equality) over NUMBER
   // elements; the equality function is the row's first argument. Both are
   // FALLIBLE: two erased `frac` operands cannot be compared (`0.5` and `0.7`
@@ -106,6 +108,8 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   // there exactly like `JsNum.strictEq` (T-P1-21).
   "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
   "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
+  "lib:es/ReadonlyArray#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
+  "lib:es/ReadonlyArray#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
   // `xs.sort(cmp)` (EL-COMP-014 §7): the comparator is called on every
   // ordered pair and the sort is exact on a consistent comparator; an
   // inconsistent, throwing or frac-valued one fails the model. The
@@ -134,6 +138,26 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
 }
 
+/** The index-passing callback rows (T-P2-30, EL-COMP-014 §6): a callback that
+ * declares the index parameter (`(x, i)`; `reduce`: `(acc, x, i)`) receives
+ * `JsNum.int k`. The front-end admits only a callback whose type is a function
+ * type declaring the value (and accumulator) and, optionally, a `number` index
+ * (`typedShapeRejection`), so the arity read here is the callback's own. */
+const INDEX_CALLBACK_ROWS: ReadonlyMap<string, { readonly arity: number; readonly row: LibCallRow }> = new Map(
+  (
+    [
+      ["map", 2, "TsLean.Array.mapIdxM"],
+      ["filter", 2, "TsLean.Array.filterIdxM"],
+      ["find", 2, "TsLean.Array.findIdxM"],
+      ["some", 2, "TsLean.Array.someIdxM"],
+      ["every", 2, "TsLean.Array.everyIdxM"],
+      ["reduce", 3, "TsLean.Array.reduceIdxM"],
+    ] as const
+  ).flatMap(([method, arity, fn]) =>
+    ["Array", "ReadonlyArray"].map((owner) => [`lib:es/${owner}#prototype.${method}`, { arity, row: { fn, monadic: true, receiver: "last" as const } }] as const),
+  ),
+)
+
 /** The library models the translator can emit; any other `libCall` model would
  * be emitted as a name that does not exist in the facade (T-P0-29: a test
  * checks the corpus against this list). */
@@ -144,6 +168,7 @@ export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
 export const LIB_CALL_FACADE_NAMES: readonly string[] = [
   ...new Set([
     ...Object.values(LIB_CALL_TABLE).map((row) => row.fn),
+    ...[...INDEX_CALLBACK_ROWS.values()].map((entry) => entry.row.fn),
     "TsLean.Array.sameValueZeroNumM",
     "TsLean.Array.strictNumM",
     "TsLean.JsSet.hasM",
@@ -170,6 +195,11 @@ const DEFAULT_SORT_ROWS: ReadonlyMap<string, LibCallRow> = new Map<string, LibCa
 function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow | undefined {
   if (expr.model === "lib:es/Array#prototype.sort" && expr.args.length === 0) {
     return expr.receiver !== null && expr.receiver.type.k === "array" ? DEFAULT_SORT_ROWS.get(expr.receiver.type.elem.k) : undefined
+  }
+  const indexed = INDEX_CALLBACK_ROWS.get(expr.model)
+  if (indexed !== undefined) {
+    const callback = expr.args[0]?.type
+    if (callback !== undefined && callback.k === "fn" && callback.params.length === indexed.arity) return indexed.row
   }
   if (expr.model === "lib:es/Set#constructor" && expr.type.k === "set" && setKey(expr.type.elem) === "TsLean.JsKey.num") {
     return { fn: "TsLean.JsSet.ofValuesM", monadic: true, receiver: "first" }
@@ -702,16 +732,16 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         args = args.map((a) => `(${key} ${a})`)
       }
       const recv = receiver === null ? [] : [arg(receiver.doc)]
-      if (expr.model === "lib:es/Array#prototype.slice") {
+      if (expr.model === "lib:es/Array#prototype.slice" || expr.model === "lib:es/ReadonlyArray#prototype.slice") {
         // slice (xs) (b) (e): both bounds explicit. `slice()` is `slice(0, length)`
         // and `slice(b)` is `slice(b, length)` (ECMA-262 §23.1.3.27 steps 3-9: an
         // absent `end` is the length, an absent `start` is 0).
         args = [args[0] ?? "(TsLean.JsNum.int 0)", args[1] ?? `(TsLean.Array.length ${recv[0]})`]
       }
       // includes/indexOf (eq) (xs) (x): SameValueZero vs strict equality (§7.2.11 vs §7.2.14).
-      const leading = expr.model === "lib:es/Array#prototype.includes"
+      const leading = expr.model === "lib:es/Array#prototype.includes" || expr.model === "lib:es/ReadonlyArray#prototype.includes"
         ? ["TsLean.Array.sameValueZeroNumM"]
-        : expr.model === "lib:es/Array#prototype.indexOf" ? ["TsLean.Array.strictNumM"] : []
+        : expr.model === "lib:es/Array#prototype.indexOf" || expr.model === "lib:es/ReadonlyArray#prototype.indexOf" ? ["TsLean.Array.strictNumM"] : []
       const all = row.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
