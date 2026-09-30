@@ -3,7 +3,7 @@ id: T-PS-18
 title: "The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn"
 phase: PS
 lane: smt
-status: claimed
+status: review
 owner: claude-impl-ps18
 claimed_at: 2026-09-30T15:03:17Z
 size: S
@@ -38,9 +38,36 @@ T-PS-13 installs one listener per signal on the first pass and keeps it (removin
 
 ## Acceptance criteria
 
-- [ ] both real-kill tests above, plus the T-PS-13 ones, pass
-- [ ] `pnpm check` exits 0
+- [x] both real-kill tests above, plus the T-PS-13 ones, pass
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T17:06Z · claude-impl-ps18 · claimed → review
+- **Delivered together with T-PS-22** (one branch `tsl/T-PS-18-spec-signal-listener-atomic-dir`, worktree `../tsl-T-PS-18`, commit 3e8e4a2b; both touch `specs.ts` and `specs-wiring.test.ts`). Review and merge them together.
+- Did (`packages/front/src/specs.ts`): the listener (SIGINT/SIGTERM/SIGHUP, main thread only) is now **held per pass** (a counter, so concurrent extractions in one process work): installed when a pass starts, released when it ends, **also when it throws** (`withSpecDir`: sweep, create, body, remove in `finally`, then release, then rethrow). The release is not immediate. A synchronous pass leaves a signal that arrived during it undelivered, and removing the last listener then drops it (Node discards it). So the release runs in the **second of two chained immediates**. A poll phase always starts and finishes between them: an immediate queued while immediates run waits for the next loop iteration, whose poll phase comes before its check phase. By then every signal caught during the pass has reached the listener. The listener still cleans up and re-raises when it is the only listener, and leaves the decision to the host otherwise (unchanged). `attachSpecAnnotations` is now `async` and settles only after the release. A host that awaits `extractProgram` gets its own signal dispositions back when it resumes: without a listener of its own, a signal kills it at once, even in synchronous code. `extract.ts` is unchanged: its `return attachSpecAnnotations(...)` inside an async function adopts the promise.
+- Tests (`packages/front/test/specs-wiring.test.ts`, new describe "T-PS-18"; each host runs in a child process because the vitest thread pool never installs the listener). `fs` is hooked in the child with `syncBuiltinESMExports`, so each injection is deterministic.
+  - Listener counts: `0,0,0` before, `1,1,1` while the directory exists, `0,0,0` after the promise resolves.
+  - Released when the pass throws (injected throw in `mkdtempSync`): `0,0,0` after the rejection.
+  - **Signal during the pass is not dropped.** SIGINT is raised at the pass's last step (the `rmSync` of its directory), and the host ends by SIGINT without running its next line. This is tested twice: called from the main module, and called from an I/O callback (the poll phase).
+  - **Signal right after the pass:** `process.kill(self, SIGINT)` right after the await, then a 2 s busy loop. The host dies by SIGINT at once.
+  - **External SIGINT to a host busy in a synchronous loop after the pass:** killed by SIGINT without yielding.
+  - Three concurrent extractions in one process: `1,1,1` during each, `0,0,0` after all, 300/300 specs each, no directory left.
+  - A host's own SIGTERM listener stays (`0,1,0` after the pass) and still receives the signal.
+- Red before: on main, all T-PS-18 tests fail (7 of 7 at the time; the I/O-callback variant was added later). Counts `1,1,1` after the pass. The during-pass signal gave exit 9: the host's continuation ran before the event loop delivered the signal. The after-pass and busy-loop hosts gave exit 9.
+- Mutation checks, each restored after:
+  - Release synchronously in `finally`: "signal during the pass" fails (exit 9).
+  - Release after **one** immediate: the I/O-callback variant fails 3 of 3, because the check phase runs before any new poll. The main-module variant passes, which is why both entry points are tested.
+- Acceptance:
+  - Both real-kill tests plus the T-PS-13 ones → `pnpm vitest run packages/front/test/specs-wiring.test.ts` → 25 passed; **50 of 50 consecutive runs green** (alone, 3810 s); **20 of 20 green while a parallel `pnpm check` ran** (load average 65 to 216).
+  - `pnpm check` → exit 0 (159 files, 4287 tests; Lean builds and axiom checks clean; 48 TSIR goldens byte-identical, so extraction output is unchanged). This run was the concurrent one above.
+  - `pnpm tsc -p packages/tsconfig.json` → 0.
+  - `node scripts/check-plan.mjs` → OK (268 tasks; the warnings are the existing spec/README overlaps and the T-PS-18/T-PS-22 self-overlap).
+  - No `spec/` change, so no CCR.
+- Deviations:
+  - The instructions suggested releasing "from a setImmediate". A single immediate is not enough: it drops a signal when the pass runs in the poll phase (shown by the mutation check), so the release uses two chained immediates.
+  - `attachSpecAnnotations` now returns a Promise. Its only caller is `extractProgram`, which was already async.
+- Residual (inherent to Node, documented in the lifetime comment): a signal that lands between the release's poll phase and the `removeListener` call itself, in the same loop turn, can still be dropped. Every removal of a Node signal listener has this window. It is microseconds long, and it comes after the pass, not during it.
+- Open: none.
