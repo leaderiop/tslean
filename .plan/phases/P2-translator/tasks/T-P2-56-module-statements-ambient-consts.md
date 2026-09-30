@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/context.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/origin.ts"
   - "packages/front/src/diagnostics.ts"
   - "packages/translate/test/module-statements.test.ts"
   - "packages/translate/test/literal-node-text.test.ts"

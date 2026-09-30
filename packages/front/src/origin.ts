@@ -77,7 +77,8 @@ export function isEsLibraryPath(value: string): boolean {
   return /\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)
 }
 
-function isEsDeclaration(symbol: TypeScriptSymbol): boolean {
+/** A symbol the TypeScript ES library declares (a built-in). */
+export function isEsDeclaration(symbol: TypeScriptSymbol): boolean {
   return symbol.declarations.some((declaration) => isEsLibraryPath(declaration.path))
 }
 

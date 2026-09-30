@@ -1,14 +1,14 @@
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Checker, Node, Program, SourceFile } from "../tsapi.ts"
-import { resolveOrigin, unalias } from "../origin.ts"
+import { isEsDeclaration, resolveOrigin, unalias } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { MUTATING_MEMBERS } from "../mutating-members.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import type { CheckerType } from "../types.ts"
 
 /**
- * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.4).
+ * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
  *
  * The model of a module is its extracted declarations: a constant is the value
  * its initializer computes, a function reads constants as those values. That
@@ -26,16 +26,20 @@ import type { CheckerType } from "../types.ts"
  * value it uses, a class it constructs, a module it imports as a namespace or
  * dynamically). If the code of the reach writes anything (a property or element
  * assignment, `++`/`--`, `delete`, a mutating built-in member of the table in
- * `mutating-members.ts`, a write to a module-level binding) other than one
- * level into an object it just allocated in a local `const` (or `this` in a
- * constructor), every module-level declaration in the reach that holds state
+ * `mutating-members.ts`, also through a computed key, a write to a
+ * module-level binding) other than one level into an object it just allocated
+ * in a local `const` (or `this` in a constructor whose base allocates) — never
+ * a `new` that can return an existing object (`Proxy`, `Object`, a
+ * constructor with `return`), nor an element of a container built from values
+ * it did not allocate — every module-level declaration in the reach that holds state
  * (a non-primitive variable, a class, a non-`const` enum, a namespace, a
  * default-exported value) is TAINTED: refused `TSL-E244`, located at the
  * declaration, and every declaration of the program whose source names a
  * tainted one (a reader — through its code, or at compile time, as a
  * computed key does) is refused `TSL-E217`, transitively. `eval`, `with`,
- * `new Function` and a dynamic `import()`/`require` of a computed specifier
- * reach everything.
+ * the Function constructor by any route (`Function`, a `constructor` member,
+ * the global object under a computed key) and a dynamic `import()`/`require`
+ * of a computed specifier reach everything.
  *
  * What is trusted, as in extracted code: a package function neither writes
  * nor retains a user value handed to it (the external-contract model, spec 007
@@ -310,15 +314,12 @@ class ModuleInitAnalysis {
       if (outcomes.length > 0 && outcomes.every((o) => o.status === "extracted" || o.status === "reexport")) return undefined
       return unit.node
     }
-    // A module the extraction did not lower (the census lowers one): its
-    // top-level code is taken as unmodelled, its functions as modelled.
-    if (statement.kind === SyntaxKind.FunctionDeclaration) return undefined
-    if (statement.kind === SyntaxKind.VariableStatement) {
-      const init = (unit.node as unknown as { readonly initializer?: Node }).initializer
-      if (init === undefined) return undefined
-      const bare = strip(init)
-      if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return undefined
-    }
+    // A module the extraction did not lower (the census lowers one): all its
+    // code is scanned as unmodelled. A full extraction scans a function only
+    // when it refuses it, and it refuses every function whose code writes
+    // what this pass counts (TSL-E215, TSL-E313/E314): scanning them all
+    // finds the same writers, where taking them as modelled missed one that
+    // nothing calls (a client may).
     return unit.node
   }
 
@@ -345,7 +346,7 @@ class ModuleInitAnalysis {
     if (kind === SyntaxKind.InterfaceDeclaration || kind === SyntaxKind.TypeAliasDeclaration) return
     if (kind === SyntaxKind.HeritageClause && (node as unknown as { token: SyntaxKind }).token === SyntaxKind.ImplementsKeyword) return
     // `this` of a constructor is the object it is allocating.
-    const constructorBody = kind === SyntaxKind.Constructor ? true : isFunctionLike(node) && kind !== SyntaxKind.ArrowFunction ? false : inConstructor
+    const constructorBody = kind === SyntaxKind.Constructor ? this.thisIsFresh(node) : isFunctionLike(node) && kind !== SyntaxKind.ArrowFunction ? false : inConstructor
     switch (kind) {
       case SyntaxKind.Identifier:
         this.reference(node, out)
@@ -358,6 +359,7 @@ class ModuleInitAnalysis {
       case SyntaxKind.PropertyAccessExpression: {
         const view = node as unknown as { readonly expression: Node; readonly name: Node }
         if (MUTATING_NAMES.has(textOf(view.name) ?? "") && !this.freshCall(node, inConstructor)) out.writes = true
+        if (buildsCode(textOf(view.name) ?? "", node)) out.universal = true
         const base = strip(view.expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) {
           // `ns.name`: the one export it names.
@@ -372,7 +374,12 @@ class ModuleInitAnalysis {
       case SyntaxKind.ElementAccessExpression: {
         const argument = (node as unknown as { readonly argumentExpression?: Node }).argumentExpression
         const literal = argument === undefined ? undefined : strip(argument)
-        if (literal !== undefined && (literal.kind === SyntaxKind.StringLiteral || literal.kind === SyntaxKind.NoSubstitutionTemplateLiteral) && MUTATING_NAMES.has(textOf(literal) ?? "")) out.writes = true
+        if (literal !== undefined && (literal.kind === SyntaxKind.StringLiteral || literal.kind === SyntaxKind.NoSubstitutionTemplateLiteral)) {
+          if (MUTATING_NAMES.has(textOf(literal) ?? "")) out.writes = true
+          if (buildsCode(textOf(literal) ?? "", node)) out.universal = true
+        } else if (literal !== undefined && literal.kind !== SyntaxKind.NumericLiteral) {
+          this.computedKey(node, literal, out)
+        }
         const base = strip((node as unknown as { readonly expression: Node }).expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) this.moduleReference(base, out)
         break
@@ -486,8 +493,9 @@ class ModuleInitAnalysis {
     switch (bare.kind) {
       case SyntaxKind.ObjectLiteralExpression:
       case SyntaxKind.ArrayLiteralExpression:
-      case SyntaxKind.NewExpression:
         return true
+      case SyntaxKind.NewExpression:
+        return this.newAllocates(bare)
       case SyntaxKind.ConditionalExpression: {
         const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
         return this.freshOwned(view.whenTrue, visiting) && this.freshOwned(view.whenFalse, visiting)
@@ -533,7 +541,7 @@ class ModuleInitAnalysis {
     if (visiting.has(key)) return true // assumed while its own stores are checked
     visiting.add(key)
     const init = (declaration as unknown as { readonly initializer?: Node }).initializer
-    if (init === undefined || !this.freshOwned(init, visiting)) return false
+    if (init === undefined || !this.freshContainer(init, visiting)) return false
     const name = textOf(container)
     // The binding's scope: the function (or block) that declares it.
     let scope: Node | undefined = declaration.parent
@@ -595,6 +603,128 @@ class ModuleInitAnalysis {
     }
   }
 
+  /** A container this code allocates whose initial elements are objects this
+   * code allocates too: a literal of such objects, or an empty built-in
+   * collection (`new Map()`). A built-in member's new container (`concat`,
+   * `slice`, `Array.from`) or a collection built from arguments holds the
+   * elements it was given, which may be module state. */
+  private freshContainer(expression: Node, visiting: Set<string>): boolean {
+    const bare = strip(expression)
+    switch (bare.kind) {
+      case SyntaxKind.ArrayLiteralExpression:
+        return children(bare).every((element) => element.kind === SyntaxKind.OmittedExpression || (element.kind !== SyntaxKind.SpreadElement && this.freshOwned(element, visiting)))
+      case SyntaxKind.ObjectLiteralExpression:
+        return children(bare).every((property) => {
+          if (property.kind === SyntaxKind.PropertyAssignment) return this.freshOwned((property as unknown as { readonly initializer: Node }).initializer, visiting)
+          // A method is a function this code allocates; an accessor computes its
+          // element, a spread copies another object's, a shorthand names a binding.
+          return property.kind === SyntaxKind.MethodDeclaration
+        })
+      case SyntaxKind.NewExpression: {
+        const args = (bare as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
+        return args.length === 0 && this.newAllocates(bare)
+      }
+      case SyntaxKind.ConditionalExpression: {
+        const view = bare as unknown as { readonly whenTrue: Node; readonly whenFalse: Node }
+        return this.freshContainer(view.whenTrue, visiting) && this.freshContainer(view.whenFalse, visiting)
+      }
+      default:
+        return false
+    }
+  }
+
+  /** `new C(…)` evaluates to the object it allocates: `C` is a built-in
+   * constructor other than `Proxy` and `Object` (which return the object they
+   * are given), or a program class no constructor of whose chain returns a
+   * value. Anything else (a package class, a computed constructor) may return
+   * an object that already exists. */
+  private newAllocates(expression: Node): boolean {
+    const callee = strip((expression as unknown as { readonly expression: Node }).expression)
+    if (callee.kind === SyntaxKind.ClassExpression) return this.classAllocates(callee, new Set())
+    if (callee.kind !== SyntaxKind.Identifier) return false
+    const declaration = this.classDeclarationOf(callee)
+    if (declaration !== undefined) return this.classAllocates(declaration, new Set())
+    return this.builtinAllocator(callee)
+  }
+
+  /** A built-in constructor whose `new` (or `super()`) allocates. */
+  private builtinAllocator(identifier: Node): boolean {
+    const name = textOf(identifier) ?? ""
+    if (name === "Proxy" || name === "Object" || name === "Function") return false
+    const symbol = this.checker.getSymbolAtLocation(identifier)
+    return symbol !== undefined && isEsDeclaration((symbol.flags & SymbolFlags.Alias) !== 0 ? unalias(this.checker, symbol) : symbol)
+  }
+
+  /** The program class declaration an identifier names, if any. */
+  private classDeclarationOf(identifier: Node): Node | undefined {
+    const symbol = this.checker.getSymbolAtLocation(identifier)
+    if (symbol === undefined) return undefined
+    const target = (symbol.flags & SymbolFlags.Alias) !== 0 ? unalias(this.checker, symbol) : symbol
+    for (const handle of target.declarations) {
+      if (this.files.get(handle.path.toLowerCase()) === undefined) continue
+      const declaration = handle.resolve()
+      if (declaration !== undefined && (declaration.kind === SyntaxKind.ClassDeclaration || declaration.kind === SyntaxKind.ClassExpression)) return declaration
+    }
+    return undefined
+  }
+
+  /** `new` of this class evaluates to the object it allocates: its
+   * constructor returns no value and its base (if any) allocates too. */
+  private classAllocates(declaration: Node, seen: Set<Node>): boolean {
+    if (seen.has(declaration)) return false
+    seen.add(declaration)
+    const members = (declaration as unknown as { readonly members?: readonly Node[] }).members ?? []
+    for (const member of members) if (member.kind === SyntaxKind.Constructor && returnsValue(member)) return false
+    return this.baseAllocates(declaration, seen)
+  }
+
+  /** `this` in a constructor of this class is the object `new` allocated: the
+   * class has no base, or its base allocates (a base constructor that returns
+   * an object makes that object the derived constructor's `this`). */
+  private baseAllocates(declaration: Node, seen: Set<Node>): boolean {
+    const clauses = (declaration as unknown as { readonly heritageClauses?: readonly Node[] }).heritageClauses ?? []
+    const extendsClause = clauses.find((c) => (c as unknown as { readonly token: SyntaxKind }).token === SyntaxKind.ExtendsKeyword)
+    if (extendsClause === undefined) return true
+    const base = (extendsClause as unknown as { readonly types: readonly Node[] }).types[0]
+    const expression = base === undefined ? undefined : strip((base as unknown as { readonly expression: Node }).expression)
+    if (expression === undefined) return false
+    if (expression.kind === SyntaxKind.ClassExpression) return this.classAllocates(expression, seen)
+    if (expression.kind !== SyntaxKind.Identifier) return false
+    const parent = this.classDeclarationOf(expression)
+    if (parent !== undefined) return this.classAllocates(parent, seen)
+    return this.builtinAllocator(expression)
+  }
+
+  /** Whether `this` is the fresh object in a constructor. */
+  private thisIsFresh(constructor: Node): boolean {
+    const declaration = constructor.parent
+    return declaration !== undefined && this.baseAllocates(declaration, new Set())
+  }
+
+  /** `o[k]` with a key that is not a literal: a string key can name any member,
+   * a mutating one (`XS[PUSH](4)`), or `constructor` of a function (the
+   * Function constructor). Numeric and symbol keys name elements. */
+  private computedKey(access: Node, key: Node, out: Summary): void {
+    const keyType = this.checker.getTypeAtLocation([key])[0] as CheckerType | undefined
+    const parts = keyType === undefined ? [] : keyType.isUnionType() ? keyType.getTypes() : [keyType]
+    if (keyType !== undefined && parts.every((p) => (p.flags & (TypeFlags.NumberLike | TypeFlags.ESSymbolLike)) !== 0)) return
+    const literals = parts.length > 0 && parts.every((p) => p.isLiteralType() && typeof (p as unknown as { readonly value?: unknown }).value === "string")
+      ? parts.map((p) => (p as unknown as { readonly value: string }).value)
+      : undefined
+    if (literals !== undefined) {
+      if (literals.some((name) => MUTATING_NAMES.has(name))) out.writes = true
+      if (literals.some((name) => buildsCode(name, access))) out.universal = true
+      return
+    }
+    // Any string: the base's own members, or its prototype's.
+    const base = strip((access as unknown as { readonly expression: Node }).expression)
+    const baseType = this.checker.getTypeAtLocation([base])[0] as CheckerType | undefined
+    const checker = this.checker as unknown as { readonly getSignaturesOfType?: (t: unknown, kind: number) => readonly unknown[] }
+    const callable = baseType === undefined || (baseType.flags & (TypeFlags.Any | TypeFlags.Unknown)) !== 0 || (checker.getSignaturesOfType?.(baseType, 0) ?? []).length > 0 || (checker.getSignaturesOfType?.(baseType, 1) ?? []).length > 0
+    if (callable) out.universal = true
+    else if (invokedThrough(access)) out.writes = true
+  }
+
   /** A local `const` (not `let`, `var`, `using`) declaration a reference names. */
   private constLocal(identifier: Node): Node | undefined {
     const declaration = this.localDeclaration(identifier)
@@ -650,7 +780,12 @@ class ModuleInitAnalysis {
     if (parent !== undefined && parent.kind === SyntaxKind.QualifiedName) return
     if (parent !== undefined && parent.kind === SyntaxKind.PropertyAssignment && same((parent as unknown as { name: Node }).name, identifier)) return
     const name = textOf(identifier)
-    if ((name === "eval" || (name === "Function" && invoked(identifier))) && this.isGlobal(identifier)) {
+    if (name !== undefined && GLOBAL_OBJECTS.has(name) && this.isGlobal(identifier) && !staticMember(identifier)) {
+      // The global object used as a value: a computed key can read `eval`.
+      out.universal = true
+      return
+    }
+    if ((name === "eval" || (name === "Function" && !instanceOfOperand(identifier))) && this.isGlobal(identifier)) {
       // Code built at run time can name, import and write anything — unless it
       // is a direct `eval` of a string literal that can neither assign nor call.
       if (!(name === "eval" && inertEvalCall(identifier))) out.universal = true
@@ -922,10 +1057,84 @@ class ModuleInitAnalysis {
   }
 }
 
-/** `f(…)` or `new f(…)` for the identifier `f`. */
-function invoked(identifier: Node): boolean {
+/** The global object's names. */
+const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["globalThis", "window", "self", "global"])
+
+/** `x.name` or `x["name"]` for the identifier `x` (the member's own rules apply). */
+function staticMember(identifier: Node): boolean {
   const parent = identifier.parent
-  return parent !== undefined && (parent.kind === SyntaxKind.CallExpression || parent.kind === SyntaxKind.NewExpression) && same(strip((parent as unknown as { readonly expression: Node }).expression), identifier)
+  if (parent === undefined || !same((parent as unknown as { readonly expression?: Node }).expression, identifier)) return false
+  if (parent.kind === SyntaxKind.PropertyAccessExpression) return true
+  if (parent.kind !== SyntaxKind.ElementAccessExpression) return false
+  const key = (parent as unknown as { readonly argumentExpression?: Node }).argumentExpression
+  const literal = key === undefined ? undefined : strip(key)
+  return literal !== undefined && (literal.kind === SyntaxKind.StringLiteral || literal.kind === SyntaxKind.NoSubstitutionTemplateLiteral || literal.kind === SyntaxKind.NumericLiteral)
+}
+
+/** `x instanceof Function`: a test, not a use of the constructor. */
+function instanceOfOperand(identifier: Node): boolean {
+  const parent = identifier.parent
+  return parent !== undefined && parent.kind === SyntaxKind.BinaryExpression && (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind === SyntaxKind.InstanceOfKeyword && same((parent as unknown as { readonly right: Node }).right, identifier)
+}
+
+/** A member access that can yield code built at run time: `eval` or `Function`
+ * (of the global object), or `constructor` (of a function, the Function
+ * constructor) unless only its `name` is read or it is compared. */
+function buildsCode(member: string, access: Node): boolean {
+  if (member === "eval" || member === "Function") return true
+  if (member !== "constructor") return false
+  let at = access
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  const parent = at.parent
+  if (parent === undefined) return true
+  if (parent.kind === SyntaxKind.PropertyAccessExpression && same((parent as unknown as { readonly expression: Node }).expression, at)) return textOf((parent as unknown as { readonly name: Node }).name) !== "name"
+  if (parent.kind === SyntaxKind.BinaryExpression) {
+    const op = (parent as unknown as { readonly operatorToken: Node }).operatorToken.kind
+    return !(op === SyntaxKind.EqualsEqualsEqualsToken || op === SyntaxKind.ExclamationEqualsEqualsToken || op === SyntaxKind.EqualsEqualsToken || op === SyntaxKind.ExclamationEqualsToken)
+  }
+  return true
+}
+
+function isWrapper(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.AsExpression:
+    case SyntaxKind.SatisfiesExpression:
+    case SyntaxKind.TypeAssertionExpression:
+    case SyntaxKind.NonNullExpression:
+      return true
+    default:
+      return false
+  }
+}
+
+/** The value of `expression` (through parentheses and assertions) is called,
+ * constructed or used as a template tag. */
+function invokedThrough(expression: Node): boolean {
+  let at = expression
+  while (at.parent !== undefined && isWrapper(at.parent)) at = at.parent
+  const parent = at.parent
+  if (parent === undefined) return false
+  if (parent.kind === SyntaxKind.CallExpression || parent.kind === SyntaxKind.NewExpression) return same((parent as unknown as { readonly expression: Node }).expression, at)
+  if (parent.kind === SyntaxKind.TaggedTemplateExpression) return same((parent as unknown as { readonly tag: Node }).tag, at)
+  return false
+}
+
+/** A constructor body with `return <value>` (not inside a nested function). */
+function returnsValue(constructor: Node): boolean {
+  const body = (constructor as unknown as { readonly body?: Node }).body
+  if (body === undefined) return false
+  let found = false
+  const visit = (node: Node): void => {
+    if (found || isFunctionLike(node) || node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression) return
+    if (node.kind === SyntaxKind.ReturnStatement && (node as unknown as { readonly expression?: Node }).expression !== undefined) {
+      found = true
+      return
+    }
+    for (const child of children(node)) visit(child)
+  }
+  for (const child of children(body)) visit(child)
+  return found
 }
 
 /** `eval("…")` whose literal code has no assignment, update, call, `new`,

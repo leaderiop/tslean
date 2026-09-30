@@ -119,6 +119,12 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["disposal.ts#res", ["TSL-E242"]],
       ["dyn.ts#mod", ["TSL-E214"]],
       ["dyn.ts#top-level@3", ["TSL-E242"]],
+      ["dynkey.ts#XS", ["TSL-E244"]],
+      ["dynkey.ts#YS", ["TSL-E244"]],
+      ["dynkey.ts#top-level@4", ["TSL-E242"]],
+      ["dynkey.ts#top-level@8", ["TSL-E242"]],
+      ["dynkey.ts#xsVal", ["TSL-E217"]],
+      ["dynkey.ts#ysVal", ["TSL-E217"]],
       ["dynvictim.ts#DV", ["TSL-E244"]],
       ["dynvictim.ts#readDV", ["TSL-E217"]],
       ["enums.ts#NM", ["TSL-E244"]],
@@ -127,6 +133,37 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["enums.ts#enumVal", ["TSL-E213"]],
       ["enums.ts#nmVal", ["TSL-E217"]],
       ["enums.ts#top-level@5", ["TSL-E242"]],
+      ["fresh.ts#B7", ["TSL-E121"]],
+      ["fresh.ts#D7", ["TSL-E121"]],
+      ["fresh.ts#F1", ["TSL-E244"]],
+      ["fresh.ts#F2", ["TSL-E244"]],
+      ["fresh.ts#F3", ["TSL-E244"]],
+      ["fresh.ts#F4", ["TSL-E244"]],
+      ["fresh.ts#F5", ["TSL-E244"]],
+      ["fresh.ts#F6", ["TSL-E244"]],
+      ["fresh.ts#F7", ["TSL-E244"]],
+      ["fresh.ts#F8", ["TSL-E244"]],
+      ["fresh.ts#F9", ["TSL-E244"]],
+      ["fresh.ts#K6", ["TSL-E121"]],
+      ["fresh.ts#f1Val", ["TSL-E217"]],
+      ["fresh.ts#f2Val", ["TSL-E217"]],
+      ["fresh.ts#f3Val", ["TSL-E217"]],
+      ["fresh.ts#f4Val", ["TSL-E217"]],
+      ["fresh.ts#f5Val", ["TSL-E217"]],
+      ["fresh.ts#f6Val", ["TSL-E217"]],
+      ["fresh.ts#f7Val", ["TSL-E217"]],
+      ["fresh.ts#f8Val", ["TSL-E217"]],
+      ["fresh.ts#f9Val", ["TSL-E217"]],
+      ["fresh.ts#top-level@10", ["TSL-E242"]],
+      ["fresh.ts#top-level@13", ["TSL-E242"]],
+      ["fresh.ts#top-level@16", ["TSL-E242"]],
+      ["fresh.ts#top-level@19", ["TSL-E242"]],
+      ["fresh.ts#top-level@23", ["TSL-E242"]],
+      ["fresh.ts#top-level@28", ["TSL-E242"]],
+      ["fresh.ts#top-level@31", ["TSL-E242"]],
+      ["fresh.ts#top-level@34", ["TSL-E242"]],
+      ["fresh.ts#top-level@38", ["TSL-E242"]],
+      ["fresh.ts#top-level@7", ["TSL-E242"]],
       ["helper.ts#poke", ["TSL-E314"]],
       ["init.ts#L", ["TSL-E244"]],
       ["init.ts#R", ["TSL-E244"]],
@@ -157,6 +194,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["paraminit.ts#setItVal", ["TSL-E217"]],
       ["paraminit.ts#z", ["TSL-E217"]],
       ["paraminit.ts#zVal", ["TSL-E217"]],
+      ["resetter.ts#resetV5", ["TSL-E215"]],
       // `reset` is never called here: a client of the module may call it
       ["runtime.ts#RS", ["TSL-E244"]],
       ["runtime.ts#reset", ["TSL-E215"]],
@@ -169,10 +207,12 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["victim.ts#V2", ["TSL-E244"]],
       ["victim.ts#V3", ["TSL-E244"]],
       ["victim.ts#V4", ["TSL-E244"]],
+      ["victim.ts#V5", ["TSL-E244"]],
       ["victim.ts#readV", ["TSL-E217"]],
       ["victim.ts#readV2", ["TSL-E217"]],
       ["victim.ts#readV3", ["TSL-E217"]],
       ["victim.ts#readV4", ["TSL-E217"]],
+      ["victim.ts#readV5", ["TSL-E217"]],
     ])
     // Every refusal of the rule carries its location: the statement (E242),
     // the ambient declaration (E243), the written state (E244) and each
@@ -208,6 +248,12 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["disposal.ts", "TSL-E242", 4, 1],
       ["disposal.ts", "TSL-E217", 5, 23],
       ["dyn.ts", "TSL-E242", 3, 2],
+      ["dynkey.ts", "TSL-E244", 2, 1],
+      ["dynkey.ts", "TSL-E242", 4, 1],
+      ["dynkey.ts", "TSL-E217", 5, 22],
+      ["dynkey.ts", "TSL-E244", 6, 1],
+      ["dynkey.ts", "TSL-E242", 8, 2],
+      ["dynkey.ts", "TSL-E217", 9, 22],
       ["dynvictim.ts", "TSL-E244", 1, 1],
       ["dynvictim.ts", "TSL-E217", 2, 23],
       ["enums.ts", "TSL-E242", 5, 2],
@@ -215,6 +261,34 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["enums.ts", "TSL-E244", 12, 1],
       ["enums.ts", "TSL-E242", 13, 1],
       ["enums.ts", "TSL-E217", 16, 22],
+      ["fresh.ts", "TSL-E244", 6, 1],
+      ["fresh.ts", "TSL-E242", 7, 1],
+      ["fresh.ts", "TSL-E217", 8, 22],
+      ["fresh.ts", "TSL-E244", 9, 1],
+      ["fresh.ts", "TSL-E242", 10, 1],
+      ["fresh.ts", "TSL-E217", 11, 22],
+      ["fresh.ts", "TSL-E244", 12, 1],
+      ["fresh.ts", "TSL-E242", 13, 1],
+      ["fresh.ts", "TSL-E217", 14, 22],
+      ["fresh.ts", "TSL-E244", 15, 1],
+      ["fresh.ts", "TSL-E242", 16, 1],
+      ["fresh.ts", "TSL-E217", 17, 22],
+      ["fresh.ts", "TSL-E244", 18, 1],
+      ["fresh.ts", "TSL-E242", 19, 1],
+      ["fresh.ts", "TSL-E217", 20, 22],
+      ["fresh.ts", "TSL-E244", 21, 1],
+      ["fresh.ts", "TSL-E242", 23, 1],
+      ["fresh.ts", "TSL-E217", 24, 22],
+      ["fresh.ts", "TSL-E244", 25, 1],
+      ["fresh.ts", "TSL-E242", 28, 1],
+      ["fresh.ts", "TSL-E217", 29, 22],
+      ["fresh.ts", "TSL-E244", 30, 1],
+      ["fresh.ts", "TSL-E242", 31, 1],
+      ["fresh.ts", "TSL-E217", 32, 22],
+      ["fresh.ts", "TSL-E244", 33, 1],
+      ["fresh.ts", "TSL-E242", 34, 1],
+      ["fresh.ts", "TSL-E217", 35, 22],
+      ["fresh.ts", "TSL-E242", 38, 1],
       ["init.ts", "TSL-E244", 2, 1],
       ["init.ts", "TSL-E242", 6, 1],
       ["init.ts", "TSL-E217", 7, 24],
@@ -252,6 +326,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["victim.ts", "TSL-E217", 8, 23],
       ["victim.ts", "TSL-E244", 9, 1],
       ["victim.ts", "TSL-E217", 10, 23],
+      ["victim.ts", "TSL-E244", 16, 1],
+      ["victim.ts", "TSL-E217", 17, 23],
     ])
   })
 
@@ -275,7 +351,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
 
   it("keeps what no unmodelled code reaches, and it agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {
     const { moduleOf, status } = await fixture(DIR)
-    const rows = [["clean.ts", "cleanVal"], ["victim.ts", "readU"], ["enums.ts", "nsVal"]] as const
+    const rows = [["clean.ts", "cleanVal"], ["victim.ts", "readU"], ["enums.ts", "nsVal"], ["fresh.ts", "f10Val"]] as const
     for (const [file, fn] of rows) expect(status.get(`${file}#${fn}`), fn).toEqual({ status: "extracted", codes: [] })
     for (const writer of ["attacker.ts", "dyn.ts"]) await node(writer)
     const guards: string[] = []
@@ -297,6 +373,61 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     expect(status.get("victim.ts#readV")).toEqual({ status: "refused", codes: ["TSL-E217"] })
     expect(status.get("victim.ts#V4")).toEqual({ status: "refused", codes: ["TSL-E244"] })
     expect(status.get("victim.ts#readU")).toEqual({ status: "extracted", codes: [] })
+  })
+
+  it("counts a write through an object that only looks fresh, through a computed mutating key, and by a function of another module (review of T-P2-56)", { timeout: 600000 }, async () => {
+    // Found by the T-P2-56 review (real Lean vs fresh Node, every row wrong
+    // before): the exemption for "one level into an object the code
+    // allocates" trusted an element of a container built from module state
+    // (`[F1]`, `new Map([["k", F2]])`, `concat`, `find`, `Array.from`), a
+    // `new` that returns an existing object (`Proxy`, `Object`, a constructor
+    // with `return`) and `this` of a derived constructor whose base returns
+    // one; `XS[PUSH](4)` wrote through a computed key unseen.
+    const rows: readonly (readonly [file: string, fn: string, nodeAt0: number, modelAt0: number])[] = [
+      ["fresh.ts", "f1Val", 2, 1],
+      ["fresh.ts", "f2Val", 3, 1],
+      ["fresh.ts", "f3Val", 4, 1],
+      ["fresh.ts", "f4Val", 5, 1],
+      ["fresh.ts", "f5Val", 6, 1],
+      ["fresh.ts", "f6Val", 7, 1],
+      ["fresh.ts", "f7Val", 8, 1],
+      ["fresh.ts", "f8Val", 9, 1],
+      ["fresh.ts", "f9Val", 10, 1],
+      ["dynkey.ts", "xsVal", 2, 1],
+      ["dynkey.ts", "ysVal", 2, 1],
+    ]
+    const { status } = await fixture(DIR)
+    for (const [file, fn, nodeAt0, modelAt0] of rows) {
+      const value = ((await node(file))[fn] as (n: number) => number)(0)
+      expect([value, value === modelAt0], `${file}#${fn}`).toEqual([nodeAt0, false])
+      expect(status.get(`${file}#${fn}`), `${file}#${fn}`).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    }
+    // Writes one level into objects the code allocates change no module state.
+    expect(status.get("fresh.ts#F10")).toEqual({ status: "extracted", codes: [] })
+    expect(status.get("fresh.ts#f10Val")).toEqual({ status: "extracted", codes: [] })
+    // A client calling `resetV5` (another module's refused function) changes `readV5`.
+    const victim = await node("victim.ts")
+    expect((victim["readV5"] as (n: number) => number)(0)).toBe(1)
+    ;((await node("resetter.ts"))["resetV5"] as () => void)()
+    expect((victim["readV5"] as (n: number) => number)(0)).toBe(0)
+    expect(status.get("victim.ts#readV5")).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    // The census of victim.ts alone agrees: the other modules' functions are
+    // code it does not lower, scanned as unmodelled.
+    const census = await fixture(DIR, "victim.ts")
+    expect(census.status.get("victim.ts#readV5")).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    expect(census.status.get("victim.ts#V5")).toEqual({ status: "refused", codes: ["TSL-E244"] })
+    expect(census.status.get("victim.ts#readU")).toEqual({ status: "extracted", codes: [] })
+  })
+
+  it("lets code built at run time through any route reach every declaration (review of T-P2-56)", async () => {
+    // `Reflect.construct(Function, …)`, `globalThis.eval(…)`, a function's
+    // `constructor`, and a computed key of the global object: none names the
+    // state, each can import and write it.
+    for (const route of ["reflect", "global", "ctor", "dynkey"]) {
+      const { status } = await fixture(`${DIR}/codegen/${route}`)
+      expect(status.get("code.ts#S"), route).toEqual({ status: "refused", codes: ["TSL-E244"] })
+      expect(status.get("code.ts#readS"), route).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    }
   })
 
   it("lets `eval` reach every declaration, while a primitive constant cannot be written", async () => {
