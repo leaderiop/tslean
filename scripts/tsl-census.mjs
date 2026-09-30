@@ -202,6 +202,7 @@ if (args.includes("--translate")) {
       corpus: "qadi",
       qadi: { project, sha: qadiSha },
       namespace,
+      extraction: "the whole core as one project through the CLI (ts-lean extract --json and verify --project), as a user runs it; the front census (qadi.json) extracts each file in its own worker, so its per-module counts can differ",
       leanToolchain: fs.readFileSync(path.join(REPO_ROOT, "lean-toolchain"), "utf8").trim(),
     },
   })

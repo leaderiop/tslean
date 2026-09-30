@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-FEAT |
-> | Revision       | 1.2 |
+> | Revision       | 1.3 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Acceptance Specification |
-> | Change History | 1.2 (2026-09-24): CCR-EL-050 — divergence #2 CLOSED: S03-S05, S07, S09 drop `@skip` and execute against the real `effect-lean check` proof gate (authorization.feature's S10-S13 were already executing this way; this brings idempotent_payment/transfer_invariants to the same state). Suite: 72/72 green, 0 skipped.<br>1.1 (2026-09-22): Suite executes in the merge gate (DoD 5) — S01, S02, S06, S08 green against the reference fixture apps; S03–S05, S07, S09 deferred via `@skip` (divergence #2, CCR-EL-002); cucumber-grammar conventions recorded.<br>1.0 (2026-09-22): Migrated from `.reports/bdd/features/` (BDD-F01..F10) with `@REQ-EL-001..010` feature-level tags added; executor model ratified (CCR-EL-001, OP-1). |
+> | Change History | 1.3 (2026-09-30): CCR-EL-172 — T-P2-12 adds BDD-F13 `ts_lean_verify.feature` (REQ-EL-012, BDD-S41..S45: the `ts-lean verify --project` contract — a kernel-checked theorem PROVEN about its TS declaration, a broken proof located at the TS line, a `sorry` UNPROVEN and failing the audit, an ill-typed project refused with a located TSL-E001, nothing claimed without a proof library), executed against the real CLI and Lake; the execution-state table now also lists BDD-F12 (`ts_lean_extract.feature`, REQ-EL-011, T-P0-16).<br>1.2 (2026-09-24): CCR-EL-050 — divergence #2 CLOSED: S03-S05, S07, S09 drop `@skip` and execute against the real `effect-lean check` proof gate (authorization.feature's S10-S13 were already executing this way; this brings idempotent_payment/transfer_invariants to the same state). Suite: 72/72 green, 0 skipped.<br>1.1 (2026-09-22): Suite executes in the merge gate (DoD 5) — S01, S02, S06, S08 green against the reference fixture apps; S03–S05, S07, S09 deferred via `@skip` (divergence #2, CCR-EL-002); cucumber-grammar conventions recorded.<br>1.0 (2026-09-22): Migrated from `.reports/bdd/features/` (BDD-F01..F10) with `@REQ-EL-001..010` feature-level tags added; executor model ratified (CCR-EL-001, OP-1). |
 
 This directory is the automation source of record for acceptance scenarios. Conventions (five-anchor binding, verdict vocabulary, `Rule:`/`Scenario Outline` rules, anti-patterns) are owned by `EL-COUNCIL-04-BDD` §3/§7 and are not restated here. The markdown mirrors in artifact 04 §4 reflect the pre-migration files; the added `@REQ-EL` tags are a recorded divergence (CCR-EL-001); the `@skip` divergence (CCR-EL-002) is closed (CCR-EL-050) — this tree wins per SPD-A4.
 
@@ -47,5 +47,7 @@ The toolchain layer's runner lands with the extractor (DP-1); the use-case layer
 | [determinism.feature](./determinism.feature) | REQ-EL-008 | — | whole file (toolchain layer) |
 | [diagnostics.feature](./diagnostics.feature) | REQ-EL-009 | — | whole file (toolchain layer) |
 | [ci_proof_gate.feature](./ci_proof_gate.feature) | REQ-EL-010 | — | whole file (toolchain layer) |
+| [ts_lean_extract.feature](./ts_lean_extract.feature) | REQ-EL-011 | S37, S38, S39, S40 | — |
+| [ts_lean_verify.feature](./ts_lean_verify.feature) | REQ-EL-012 | S41, S42, S43, S44, S45 | — |
 
-Runner files exist only where scenarios execute (`idempotent_payment.steps.test.ts`, `transfer_invariants.steps.test.ts`). A whole-file-deferred feature gets its runner when its reference app and world exist — never a runner of failing stubs.
+Runner files exist only where scenarios execute (`idempotent_payment.steps.test.ts`, `transfer_invariants.steps.test.ts`, `authorization.steps.test.ts`, `ts_lean_extract.steps.test.ts`, `ts_lean_verify.steps.test.ts`). A whole-file-deferred feature gets its runner when its reference app and world exist — never a runner of failing stubs.

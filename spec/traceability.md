@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.2 |
+> | Revision       | 1.3 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.3 (2026-09-30): §4/§5 gain REQ-EL-012 — `features/ts_lean_verify.feature` (BDD-F13, BDD-S41..S45, the `ts-lean verify --project` contract) and the end-to-end census test; INV-EL-010's test column cites BDD-S44 (CCR-EL-172). |
 > | Change History | 1.2 (2026-09-28): §1–§4 populate for the P0 extract pipeline: EL-BEH-002's five behaviors map to their package source modules, INV-EL-006..010 to their enforcing gates and tests, and ADR-EL-002/003/004/005/006 to their affected invariants (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): §1–§4 populate for the TsLean foundation behaviors: EL-BEH-001's four behaviors map to their `lean/TsLean` source modules, INV-EL-001..005 to their enforcing gates and tests, ADR-EL-007/008/009/011 to their affected invariants, and the TsLean test files to their coverage (CCR-EL-108). |
 > | Change History | 1.0 (2026-09-22): Initial scaffold — REQ-EL-001..010 seeded with the migrated feature files (CCR-EL-001); URS/BEH/INV/ADR/KPI/Evidence columns populate as those artifacts land. |
@@ -45,7 +46,7 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | INV-EL-007 | One TypeScript API import surface | `pnpm check` steps 70 + 60 | `scripts/check-front-hygiene.mjs`, `packages/front/src/tsapi.ts` |
 | INV-EL-008 | TSIR artifacts validate and are deterministic | `pnpm check` steps 71 + 72 | `scripts/check-determinism.mjs --tsir`, `scripts/gen-tsir-goldens.mjs --check` |
 | INV-EL-009 | Recognition flows only through origin | `pnpm check` step 70 | `scripts/check-front-hygiene.mjs`, `packages/front/test/origin.test.ts`, REQ-EL-011 BDD-S40 |
-| INV-EL-010 | Extracted input is type-valid | `pnpm check` steps 12 + 72 | `scripts/check-fixture-types.mjs`, `fixtures/golden/tsir/manifest.json` |
+| INV-EL-010 | Extracted input is type-valid | `pnpm check` steps 12 + 72 | `scripts/check-fixture-types.mjs`, `fixtures/golden/tsir/manifest.json`, REQ-EL-011 BDD-S38/S39, REQ-EL-012 BDD-S44 |
 
 ## §3 Decision traceability
 
@@ -78,6 +79,8 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `packages/front/test/write.test.ts` | BEH-EL-007 (INV-EL-008) |
 | `packages/translate/test/load.test.ts` | BEH-EL-007 (INV-EL-008) |
 | `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011) |
+| `features/ts_lean_verify.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/0` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45) |
+| `tests/tsl-census-e2e.test.ts` | TSL-C1 end to end: `scripts/tsl-census.mjs --translate` (lean-checked / lean-failed / lean-blocked attribution through the source maps) |
 
 ## §5 Acceptance scenario traceability
 
@@ -96,6 +99,7 @@ Seeded with the migrated feature files (CCR-EL-001). The Behavior column is inte
 | REQ-EL-009 | `features/diagnostics.feature` (UC-TOOL) | — |
 | REQ-EL-010 | `features/ci_proof_gate.feature` (UC-TOOL) | — |
 | REQ-EL-011 | `features/ts_lean_extract.feature` (UC-TOOL) | — |
+| REQ-EL-012 | `features/ts_lean_verify.feature` (UC-TOOL) | — |
 
 Scenario-level identity remains `BDD-Snn` per BDD-T1 (EL-COUNCIL-04-BDD §3); the 36-row scenario skeleton lives in artifact 04 §6 and migrates into §6 here as obligations land.
 
