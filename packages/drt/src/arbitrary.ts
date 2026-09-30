@@ -506,16 +506,71 @@ export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boole
 
 const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])
 
+/** The UTF-16 code units of a string encoding (`{str}` or `{utf16}`), the
+ * way `decStr` sees it (`JsString` is its unit sequence). */
+function stringUnits(v: TslValue): readonly number[] | undefined {
+  if (v.k === "utf16") return v.units
+  if (v.k !== "str") return undefined
+  const units: number[] = []
+  for (let i = 0; i < v.value.length; i += 1) units.push(v.value.charCodeAt(i))
+  return units
+}
+
+/** `decEnum`/`decLitStr`: a plain or `{utf16}` string whose units are one
+ * of the members'. */
+function stringMember(v: TslValue, members: readonly string[]): boolean {
+  const units = stringUnits(v)
+  if (units === undefined) return false
+  const text = String.fromCharCode(...units)
+  return members.includes(text)
+}
+
+/** `checkDistinct` (lean/TsLean/Oracle.lean): map/set keys arrived distinct
+ * under SameValueZero (ECMA-262 §7.2.11; `-0` is `0`, NaN is NaN, a string
+ * is its units); an equal pair is malformed. Two `frac` keys cannot be told
+ * apart by the model: the oracle answers `outside` (not malformed), so they
+ * count as distinct here. */
+function distinctKeys(keys: readonly TslValue[]): boolean {
+  const id = (k: TslValue): string | undefined => {
+    if (k.k === "frac") return undefined
+    // Integers compare exactly (the model's `JsNum.int`), not as doubles.
+    if (k.k === "int") return `n:${BigInt(k.digits).toString()}`
+    if (k.k === "negZero") return "n:0"
+    if (NUMBER_KINDS.has(k.k)) return `n:${k.k}`
+    if (k.k === "bool") return `b:${k.value}`
+    const units = stringUnits(k)
+    return units === undefined ? undefined : `s:${units.join(",")}`
+  }
+  const seen = new Set<string>()
+  for (const key of keys) {
+    const k = id(key)
+    if (k === undefined) continue
+    if (seen.has(k)) return false
+    seen.add(k)
+  }
+  return true
+}
+
 /** Does the tsl-value/0 encoding `v` decode, strictly, as a value of `ty`
- * (T-P4-10)? It mirrors the Lean oracle's decoders (EL-COMP-009 §1–§4,
- * `packages/translate/src/oracle.ts`): numbers are number encodings,
- * strings plain or `{utf16}`, a record `{rec}` carries declared fields
+ * (T-P4-10)? It follows the Lean oracle's decoders (EL-COMP-009 §1–§5,
+ * `lean/TsLean/Oracle.lean` and the per-declaration codecs of
+ * `packages/translate/src/oracle.ts`): numbers are number encodings (`-0`
+ * inhabits the literal `0`), strings plain or `{utf16}` (an enum member or
+ * string literal in either form), a record `{rec}` carries declared fields
  * only, each once, every required one present and an optional one possibly
- * `{undef}`; a union is `{variant}` with a declared tag; an enum is one of
- * its members; `undefined` is `{undef}`. `null` has no encoding, so a type
- * whose none is `null` accepts only its `some` side. A `{shared}` envelope
- * or `{ref}` is not a plain value and is rejected. */
+ * `{undef}`; a union is `{variant}` with a declared tag; map/set keys are
+ * distinct under SameValueZero; `undefined` is `{undef}`; a `{shared}`
+ * envelope is its resolved root (`fromJson` resolves the slots). `null`
+ * has no encoding, so a type whose none is `null` accepts only its `some`
+ * side (the oracle refuses such a function outright).
+ *
+ * Deliberately STRICTER than the oracle where its decoder is lossy (T-P4-10
+ * review): a fractional number literal needs that exact fraction (the model
+ * has one `frac`), and a map key / set element must inhabit its declared type
+ * (the oracle checks only the key's kind — `KeyKind.str` admits any string
+ * for an enum-typed key; follow-up T-P4-11). */
 export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContext): boolean {
+  if (v.k === "shared") return encodingInhabits(v.root, ty, ctx)
   switch (ty.k) {
     case "num": return NUMBER_KINDS.has(v.k)
     case "str": return v.k === "str" || v.k === "utf16"
@@ -523,21 +578,21 @@ export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContex
     case "undef": case "void": return v.k === "undef"
     case "null": case "bigint": case "fn": case "lib": case "opaque": return false
     case "lit":
-      if (typeof ty.value === "number") return NUMBER_KINDS.has(v.k) && Object.is(decodeNumber(v), ty.value)
+      if (typeof ty.value === "number") return NUMBER_KINDS.has(v.k) && decodeNumber(v) === ty.value
       if (typeof ty.value === "boolean") return v.k === "bool" && v.value === ty.value
-      return v.k === "str" && v.value === ty.value
+      return stringMember(v, [ty.value])
     case "array": return v.k === "arr" && v.items.every((e) => encodingInhabits(e, ty.elem, ctx))
     case "tuple": return v.k === "arr" && v.items.length === ty.elems.length && ty.elems.every((t, i) => encodingInhabits(v.items[i]!, t, ctx))
     case "option":
       if (v.k === "undef") return ty.none !== "null"
       return encodingInhabits(v, ty.some, ctx)
-    case "set": return v.k === "set" && v.values.every((e) => encodingInhabits(e, ty.elem, ctx))
-    case "map": return v.k === "map" && v.entries.every(([k, x]) => encodingInhabits(k, ty.key, ctx) && encodingInhabits(x, ty.value, ctx))
+    case "set": return v.k === "set" && distinctKeys(v.values) && v.values.every((e) => encodingInhabits(e, ty.elem, ctx))
+    case "map": return v.k === "map" && distinctKeys(v.entries.map(([k]) => k)) && v.entries.every(([k, x]) => encodingInhabits(k, ty.key, ctx) && encodingInhabits(x, ty.value, ctx))
     case "ref": {
       const decl = ctx.resolve(ty.decl)
       if (decl === undefined) return false
       switch (decl.k) {
-        case "enum": return v.k === "str" && decl.members.includes(v.value)
+        case "enum": return stringMember(v, decl.members)
         case "alias": return encodingInhabits(v, decl.target, ctx)
         case "union": {
           if (v.k !== "variant") return false

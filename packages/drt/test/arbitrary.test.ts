@@ -360,3 +360,55 @@ describe("arbitraryFor over the corpus (T-P4-10)", () => {
     expect(checked).toBeGreaterThan(1000)
   })
 })
+
+describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)", () => {
+  const g = graph([
+    // Every variant recurses through a required field: no finite value.
+    union("t:r#U", [["a", "t:r#A"], ["b", "t:r#B"]]),
+    rec("t:r#A", [["u", ref("t:r#U"), false]]),
+    rec("t:r#B", [["u", ref("t:r#U"), false], ["n", { k: "num" }, false]]),
+    // Alias-only cycle, and an alias whose only finite value is `[]`.
+    { k: "alias", id: "t:r#X", name: "X", target: ref("t:r#Y") } as unknown as TsirTypeDecl,
+    { k: "alias", id: "t:r#Y", name: "Y", target: ref("t:r#X") } as unknown as TsirTypeDecl,
+    { k: "alias", id: "t:r#Tree", name: "Tree", target: arr(ref("t:r#Tree")) } as unknown as TsirTypeDecl,
+    // Finite only through an optional field of the mutual partner.
+    rec("t:r#P", [["child", ref("t:r#Q"), true], ["v", { k: "num" }, false]]),
+    rec("t:r#Q", [["parent", ref("t:r#P"), false]]),
+    enumDecl("t:r#E", ["a", "b"]),
+  ])
+
+  it("refuses an all-recursive union and an alias cycle; builds the finite ones", () => {
+    expect(() => arbitraryFor(ref("t:r#U"), g)).toThrow(/type U has no finite value/)
+    expect(() => arbitraryFor(ref("t:r#X"), g)).toThrow(/type X has no finite value/)
+    expect(fc.sample(arbitraryFor(ref("t:r#Tree"), g, { maxDepth: 0 }), { numRuns: 5, seed: SEED })).toEqual([[], [], [], [], []])
+    const qs = fc.sample(arbitraryFor(ref("t:r#Q"), g, { maxDepth: 0 }), { numRuns: 50, seed: SEED }) as { parent: Record<string, unknown> }[]
+    expect(qs.every((q) => !("child" in q.parent) && typeof q.parent.v === "number")).toBe(true)
+  })
+
+  // Each verdict was checked against the Lean decoders (`TsLean.Oracle`).
+  const E = ref("t:r#E")
+  const i = (n: number) => ({ k: "int", digits: String(n) }) as const
+  const s = (value: string) => ({ k: "str", value }) as const
+  it("follows the oracle decoders on literals, strings, keys and envelopes", () => {
+    expect(encodingInhabits({ k: "negZero" }, { k: "lit", value: 0 }, g)).toBe(true)
+    expect(encodingInhabits({ k: "utf16", units: [97] }, E, g)).toBe(true)
+    expect(encodingInhabits({ k: "utf16", units: [120] }, { k: "lit", value: "x" }, g)).toBe(true)
+    expect(encodingInhabits({ k: "shared", slots: [], root: s("a") }, E, g)).toBe(true)
+    const numSet: TsirType = { k: "set", elem: { k: "num" } }
+    expect(encodingInhabits({ k: "set", values: [i(1), i(2)] }, numSet, g)).toBe(true)
+    expect(encodingInhabits({ k: "set", values: [i(1), i(1)] }, numSet, g)).toBe(false)
+    expect(encodingInhabits({ k: "set", values: [i(0), { k: "negZero" }] }, numSet, g)).toBe(false)
+    expect(encodingInhabits({ k: "set", values: [{ k: "nan" }, { k: "nan" }] }, numSet, g)).toBe(false)
+    expect(encodingInhabits({ k: "set", values: [i(2 ** 53), { k: "int", digits: "9007199254740993" }] }, numSet, g)).toBe(true)
+    // Two fractions: the oracle answers `outside`, not malformed.
+    expect(encodingInhabits({ k: "set", values: [{ k: "frac", decimal: "0.5" }, { k: "frac", decimal: "0.25" }] }, numSet, g)).toBe(true)
+    const strMap: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" } }
+    expect(encodingInhabits({ k: "map", entries: [[s("a"), i(1)], [{ k: "utf16", units: [97] }, i(2)]] }, strMap, g)).toBe(false)
+  })
+
+  it("is stricter than the oracle where its decoder is lossy (follow-up T-P4-11)", () => {
+    expect(encodingInhabits({ k: "frac", decimal: "0.25" }, { k: "lit", value: 0.5 }, g)).toBe(false)
+    expect(encodingInhabits({ k: "set", values: [s("zz")] }, { k: "set", elem: E }, g)).toBe(false)
+    expect(encodingInhabits({ k: "map", entries: [[s("zz"), i(1)]] }, { k: "map", key: E, value: { k: "num" } }, g)).toBe(false)
+  })
+})
