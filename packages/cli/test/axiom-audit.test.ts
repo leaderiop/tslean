@@ -331,7 +331,8 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
 
   it("a refused lakefile key is found however it is spelled, and only where it is a key", async () => {
     const lib = '[[lean_lib]]\nname = "L"\n'
-    const cases: ReadonlyArray<readonly [string, string, RegExp | null]> = [
+    const dep = (lakefile: string): Readonly<Record<string, string>> => ({ "dep/lakefile.toml": lakefile })
+    const cases: ReadonlyArray<readonly [string, string, RegExp | null, Readonly<Record<string, string>>?]> = [
       ["subtable", `${lib}\n[lean_lib.leanOptions]\nmaxHeartbeats = 0\n`, /leanOptions is not allowed/],
       ["dotted", `${lib}leanOptions.maxHeartbeats = 0\n`, /leanOptions is not allowed/],
       ["quoted", `${lib}"moreLeanArgs" = ["-DmaxHeartbeats=0"]\n`, /moreLeanArgs is not allowed/],
@@ -345,14 +346,23 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
       ["server-args", `${lib}moreServerArgs = []\n`, /moreServerArgs is not allowed/],
       ["needs", `${lib}needs = ["x"]\n`, /needs is not allowed/],
       ["globs", `${lib}globs = ["L.+"]\n`, /globs is not allowed/],
-      ["require", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /require is not allowed/],
+      // A dependency is followed: located, configured by lakefile.toml, and
+      // checked like the package itself (its modules are then audited).
+      ["require-missing", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /the dependency dep cannot be located/],
+      ["require-lean", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /dep\/lakefile\.lean: a Lean lakefile runs arbitrary code/, { "dep/lakefile.lean": "import Lake\n" }],
+      ["require-key", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /dep\/lakefile\.toml: moreLeanArgs is not allowed/, dep('name = "dep"\nmoreLeanArgs = []\n')],
+      ["require-inline", `require = [{ name = "dep", path = "dep" }]\n${lib}`, /require is not allowed as "require"/, dep('name = "dep"\n')],
       // Values and comments that mention the keys are not keys.
       ["values", `description = "no leanOptions, no [[require]]"\n# moreLeanArgs = []\n${lib}`, null],
     ]
-    const runs = await Promise.all(cases.map(async ([name, lakefile]) => {
+    const runs = await Promise.all(cases.map(async ([name, lakefile, , files]) => {
       const dir = mkdtempSync(join(tmpdir(), `tsl-axiom-audit-toml-${name}-`))
       scratch.push(dir)
       writeFileSync(join(dir, "lakefile.toml"), `name = "toml"\n\n${lakefile}`)
+      for (const [file, text] of Object.entries(files ?? {})) {
+        mkdirSync(join(dir, file, ".."), { recursive: true })
+        writeFileSync(join(dir, file), text)
+      }
       writeFileSync(join(dir, "L.lean"), "theorem L.t : True := trivial\n")
       return audit("L", dir)
     }))

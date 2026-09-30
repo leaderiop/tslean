@@ -49,7 +49,6 @@ const FORBIDDEN_LAKEFILE_KEYS = new Map([
   ...["extraDepTargets", "needs"].map((k) => [k, "other build targets would run before the libraries are built"]),
   ["bootstrap", "the package would be built as Lean itself (bootstrap mode)"],
   ...["roots", "globs"].map((k) => [k, "a library would build modules other than its root module and the modules it imports, which is what the kernel audit imports"]),
-  ["require", "a dependency is configured by its own lakefile (a `lakefile.lean` runs arbitrary code at configuration time) and built outside this audit; the audited package has no dependencies"],
 ])
 
 function fail(message) {
@@ -139,34 +138,71 @@ function tomlKeyPaths(text) {
   const paths = []
   for (let j = 0; j < tokens.length; j++) {
     if ((j === 0 || tokens[j - 1].k === "nl") && tokens[j].k === "[") {
-      paths.push(pathAt(tokens[j + 1]?.k === "[" ? j + 2 : j + 1).parts)
+      const array = tokens[j + 1]?.k === "["
+      paths.push({ parts: pathAt(array ? j + 2 : j + 1).parts, header: array ? "array" : "table" })
       continue
     }
     if (tokens[j].k === "word" && (j === 0 || tokens[j - 1].k !== ".")) {
       const { parts, next } = pathAt(j)
-      if (tokens[next]?.k === "=") paths.push(parts)
+      if (tokens[next]?.k === "=") paths.push({ parts, header: null })
     }
   }
   return paths
 }
 
-function checkLakefile() {
-  let clean = true
-  if (existsSync("lakefile.lean")) {
-    fail("lakefile.lean: a Lean lakefile runs arbitrary code at configuration time; the audited package uses lakefile.toml only")
-    clean = false
+/** The `[[require]]` tables of a lakefile: `{ name, path }` (the values as
+ * plain basic strings; anything else is not located and is refused). */
+function requireTables(text) {
+  return text.split(/^\s*\[\[\s*require\s*\]\]\s*(?:#.*)?$/m).slice(1).map((block) => {
+    const body = block.split(/^\s*\[/m)[0]
+    const value = (key) => new RegExp(`^\\s*${key}\\s*=\\s*"([^"\\\\]*)"\\s*(?:#.*)?$`, "m").exec(body)?.[1] ?? null
+    return { name: value("name"), path: value("path") }
+  })
+}
+
+/** Check the lakefile of the package at `dir` and, recursively, of every
+ * package it requires; return every package directory (the audited package
+ * first). A dependency is allowed only as a `[[require]]` table whose package
+ * is found (its `path`, else `.lake/packages/<name>`), is configured by a
+ * `lakefile.toml` (a `lakefile.lean` runs arbitrary code at configuration
+ * time) and passes this same check: its modules are then audited, replayed
+ * and scanned like the package's own. */
+function checkPackages(dir = ".", seen = new Map()) {
+  const real = path.resolve(dir)
+  if (seen.has(real)) return seen
+  seen.set(real, path.relative(".", real) || ".")
+  const where = (file) => path.relative(".", path.join(real, file)) || file
+  if (existsSync(path.join(real, "lakefile.lean"))) {
+    fail(`${where("lakefile.lean")}: a Lean lakefile runs arbitrary code at configuration time; the audited packages use lakefile.toml only`)
   }
+  const lakefile = path.join(real, "lakefile.toml")
+  if (!existsSync(lakefile)) {
+    fail(`${where("lakefile.toml")}: missing; the audited packages are configured by lakefile.toml`)
+    return seen
+  }
+  const text = readFileSync(lakefile, "utf8")
   const refused = new Set()
-  for (const path of tomlKeyPaths(readFileSync("lakefile.toml", "utf8"))) {
-    for (const part of path) {
+  for (const { parts, header } of tomlKeyPaths(text)) {
+    if (parts[0] === "require" && !(header === "array" && parts.length === 1)) {
+      fail(`${where("lakefile.toml")}: require is not allowed as ${JSON.stringify(parts.join("."))} (write dependencies as [[require]] tables, which this audit follows)`)
+      continue
+    }
+    for (const part of parts) {
       const why = FORBIDDEN_LAKEFILE_KEYS.get(part)
       if (why === undefined || refused.has(part)) continue
       refused.add(part)
-      fail(`lakefile.toml: ${part} is not allowed (${why}; key ${JSON.stringify(path.join("."))})`)
-      clean = false
+      fail(`${where("lakefile.toml")}: ${part} is not allowed (${why}; key ${JSON.stringify(parts.join("."))})`)
     }
   }
-  return clean
+  for (const { name, path: depPath } of requireTables(text)) {
+    const candidate = depPath !== null ? path.resolve(real, depPath) : name !== null ? path.join(real, ".lake", "packages", name) : null
+    if (candidate === null || !existsSync(candidate)) {
+      fail(`${where("lakefile.toml")}: the dependency ${name ?? "(unnamed)"} cannot be located (a plain \`path\`, or \`.lake/packages/<name>\`), so it cannot be audited`)
+      continue
+    }
+    checkPackages(candidate, seen)
+  }
+  return seen
 }
 
 function walkLeanFiles(target, files = []) {
@@ -603,18 +639,22 @@ function kernelAudit(library, tempDir) {
 }
 
 /** The source file of each module outside the toolchain the library imports:
- * `<srcDir>/<A/B>.lean` for a source directory of the package (a module is in
- * no other place: dependencies are refused, see `FORBIDDEN_LAKEFILE_KEYS`).
- * A module whose source cannot be found fails the audit (the scan must read
- * every module whose declarations it vouches for); a module found under two
- * source directories has both scanned. */
-function moduleSources(moduleNames) {
-  const lakefile = readFileSync("lakefile.toml", "utf8")
-  const dirs = [...new Set([".", ...[...lakefile.matchAll(/^\s*srcDir\s*=\s*"([^"]+)"\s*$/gm)].map((m) => m[1])])].sort()
+ * `<package>/<srcDir>/<A/B>.lean` for a source directory of an audited
+ * package (see \`checkPackages\`). A module whose source cannot be found fails
+ * the audit (the scan must read every module whose declarations it vouches
+ * for); a module found under two source directories has both scanned. */
+function moduleSources(moduleNames, packages) {
+  const dirs = []
+  for (const pkg of packages) {
+    const lakefile = path.join(pkg, "lakefile.toml")
+    if (!existsSync(lakefile)) continue
+    const srcDirs = new Set([".", ...[...readFileSync(lakefile, "utf8").matchAll(/^\s*srcDir\s*=\s*"([^"]+)"\s*$/gm)].map((m) => m[1])])
+    for (const d of [...srcDirs].sort()) dirs.push(path.join(pkg, d))
+  }
   const files = []
   for (const module of moduleNames) {
     const found = dirs.map((dir) => path.join(dir, ...module.split(".")) + ".lean").filter((file) => existsSync(file))
-    if (found.length === 0) fail(`module ${module}: no source file under the package's source directories (${dirs.join(", ")}); the scan cannot read it`)
+    if (found.length === 0) fail(`module ${module}: no source file under the audited packages' source directories (${dirs.join(", ")}); the scan cannot read it`)
     files.push(...found)
   }
   return files
@@ -631,7 +671,9 @@ function main() {
   const libraryFiles = sourceFiles(config)
   if (libraryFiles.length === 0) throw new Error(`no Lean sources found for ${library}`)
 
-  const lakefileClean = checkLakefile()
+  const failedBefore = process.exitCode === 1
+  const packages = [...checkPackages().values()]
+  const lakefileClean = !failedBefore && process.exitCode !== 1
   const tempDir = mkdtempSync(path.join(os.tmpdir(), "tslean-axioms-"))
   try {
     let audit
@@ -645,7 +687,7 @@ function main() {
     const { clean, summary } = audit
     // The library's own files and every module outside the toolchain it
     // imports (the environment says which; the scan reads their sources).
-    const files = [...new Set([...libraryFiles, ...moduleSources(summary.moduleNames)].map((f) => path.normalize(f)))].sort()
+    const files = [...new Set([...libraryFiles, ...moduleSources(summary.moduleNames, packages)].map((f) => path.normalize(f)))].sort()
     const sourceClean = scanSources(files)
     if (lakefileClean && sourceClean && clean && process.exitCode !== 1) {
       console.log(

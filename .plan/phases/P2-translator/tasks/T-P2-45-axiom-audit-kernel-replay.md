@@ -17,6 +17,7 @@ touches:
   - "packages/cli/src/kernel-audit.ts"
   - "packages/cli/src/node-cli.d.ts"
   - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "scripts/check-steps/76-lake-proofs.mjs"
   - "spec/README.md"
   - "spec/invariants.md"
