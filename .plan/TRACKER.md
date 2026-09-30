@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 5 |
+| `todo` | 80 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 171 |
+| `done` | 172 |
 | `dropped` | 3 |
-| **total** | **257** |
+| **total** | **259** |
 
-Sizes: S = 92, M = 127, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 92, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -209,10 +209,12 @@ Sizes: S = 92, M = 127, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-45](phases/P2-translator/tasks/T-P2-45-axiom-audit-kernel-replay.md) | `check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today | lean | S |  | T-P2-10 |  | `done` | omp-lean-245b |
 | [T-P2-46](phases/P2-translator/tasks/T-P2-46-lean-reserved-spellings.md) | A TypeScript name spelled like a Lean token (`mut`, `unless`, `Type`, `local`, `using`, `sorry`, `λ`…) or holding a letter Lean does not accept (Cyrillic, fullwidth) emits Lean that does not parse | translate | S |  | T-P2-40, T-P2-47 |  | `done` | omp-translate-47 |
 | [T-P2-47](phases/P2-translator/tasks/T-P2-47-lone-surrogate-literals.md) | A string literal holding a lone surrogate is emitted as a Lean string literal, where the surrogate becomes U+FFFD: a silent miscompilation | translate | S | ★ | — |  | `done` | omp-translate-47 |
-| [T-P2-48](phases/P2-translator/tasks/T-P2-48-checker-string-fidelity.md) | Literal-union members, tags and property names the checker reports with U+FFFD are refused (T-P2-47): recover their exact units from the declaring nodes | front | M |  | T-P2-47 |  | `claimed` | claude-impl-48 |
+| [T-P2-48](phases/P2-translator/tasks/T-P2-48-checker-string-fidelity.md) | Literal-union members, tags and property names the checker reports with U+FFFD are refused (T-P2-47): recover their exact units from the declaring nodes | front | M |  | T-P2-47 |  | `done` | — |
 | [T-P2-49](phases/P2-translator/tasks/T-P2-49-record-string-key-access.md) | A string-keyed element access on a record (`k["with space"]`) is emitted as `TsLean.Array.atIndex` over the record: Lean that does not elaborate | translate | S |  | T-P2-46 |  | `todo` | — |
-| [T-P2-50](phases/P2-translator/tasks/T-P2-50-literal-node-text-residuals.md) | String-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), plain-record property names reported with U+FFFD are not refused with a located code, and declaration names reach docstrings raw | front | S |  | T-P2-47, T-P2-46 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32 |  | `todo` | — |
+| [T-P2-50](phases/P2-translator/tasks/T-P2-50-literal-node-text-residuals.md) | An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = "q"`, `q = "p"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw | front | M | ★ | T-P2-47, T-P2-46, T-P2-48 |  | `todo` | — |
+| [T-P2-51](phases/P2-translator/tasks/T-P2-51-synthesized-name-collisions.md) | Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR | front | M |  | T-P2-48 |  | `todo` | — |
+| [T-P2-52](phases/P2-translator/tasks/T-P2-52-schema-tagged-struct-text-path.md) | The Schema initializer text path never reads a `Schema.TaggedStruct("Tag", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias | front | S |  | T-P2-48 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
