@@ -16,10 +16,29 @@ proof machinery moves (EV-12, EV-21, R-1).
   generation over the `JsResult` carrier: `mvcgen` on the named functions (or,
   with no list, everything registered `@[tsl_spec]`/`@[spec]`), optionally
   with one loop invariant.
-- `tsl_finish` — the facade closing stage `mleave <;> simp_all <;> try grind`
-  on every remaining goal. It never hides work: goals it cannot close stay
-  open and fail the theorem loudly, so users see exactly where manual help is
-  needed.
+- `tsl_finish` — the facade closing stage `mleave <;> simp_all +zetaDelta <;>
+  try grind` on every remaining goal. It is **let-transparent**: the local
+  definitions `tsl_vcgen` introduces for a program's `let`s (e.g. a loop
+  state's projections `i✝ : JsNum := st.fst`) are unfolded before
+  simplification, so a fact about `st` reaches a goal about `i✝` (T-P2-44).
+  It never hides work: goals it cannot close stay open and fail the theorem
+  loudly, so users see exactly where manual help is needed.
+- The JsNum leaf specs (`TsLean.JsNum.*_int_spec`, registered `@[tsl_spec]`,
+  T-P2-44): `tsl_vcgen` steps over `JsNum.lt/le/gt/ge/strictEq/neg/mod` on
+  `int` operands, and over `JsNum.add/sub/mul` on `int` operands under the
+  EL-COMP-006 §3 safety premises, which it leaves as named goals `hi`, `hj`,
+  `hij`. Operands the generator introduced as local definitions are matched
+  through them (`i✝ := (JsNum.int k, JsNum.int t).fst` matches `.int k`).
+  Every other row (NaN, the infinities, `frac`, an unsafe operand or result)
+  has no registered spec: the generator stops there and the goal shows the
+  operation. The exact triples `*_int_exact` state the unsafe row too (its
+  `unsafeNumber` model failure); use them with
+  `tsl_vcgen [-TsLean.JsNum.add_int_spec, TsLean.JsNum.add_int_exact]`.
+- Loop bodies: `run_spec` (`TsLean.Loop`) leaves one iteration as the goal
+  `hbody` *before* the invariant is known, so the loop state is abstract
+  there. Destructure the invariant (`obtain ⟨k, t, rfl, …⟩ := hst`), run
+  `tsl_vcgen` again — the leaf specs now match the concrete state — and
+  close with `tsl_finish` plus arithmetic (`EmittedLoopProofs.sumBelow_spec`).
 - The triple notation `⦃⌜P⌝⦄ f x ⦃⇓ r => ⌜Q r⌝⦄` comes from `Std.Do`; user
   files `open Std.Do` alongside `TsLean.Spec`. The notation is shared by both
   the current and the planned proof mode, so it is already migration-stable.
@@ -61,12 +80,14 @@ macro_rules
   | `(tactic| tsl_vcgen) =>
       `(tactic| mvcgen)
 
-/-- The facade closing stage: `mleave` every goal, then `simp_all`, then
+/-- The facade closing stage: `mleave` every goal, then `simp_all` with the
+local definitions unfolded (`+zetaDelta`: the `let`-bound locals `tsl_vcgen`
+introduces, such as a loop state's projections, are transparent), then
 `grind` where applicable. -/
 syntax (name := tsl_finish) "tsl_finish" : tactic
 
 macro_rules
-  | `(tactic| tsl_finish) => `(tactic| (all_goals (mleave <;> simp_all <;> try grind)))
+  | `(tactic| tsl_finish) => `(tactic| (all_goals (mleave <;> simp_all +zetaDelta <;> try grind)))
 
 end Lean.Parser.Tactic
 
@@ -164,3 +185,161 @@ theorem mapM_total (f : α → JsResult ε β) :
     exact ⟨y :: ys, by simp [TsLean.Array.mapM, hy, hys]⟩
 
 end TsLean.Spec
+
+/-! ## JsNum leaf specs (T-P2-44)
+
+Hoare triples for the `JsNum` operations (EL-COMP-006 §3, §4) in the shape
+`tsl_vcgen` consumes: each is stated for an arbitrary postcondition `Q`, like
+Std.Do's `Spec.pure` and `TsLean.Lib.Effect.succeed_spec`, over the
+`JsResult` post-shape (`Q.1` the value, `Q.2.1` the `JsFault` channel,
+`Q.2.2.1` divergence).
+
+Registered (`@[tsl_spec]`) are only rows that are exact on `int` operands:
+the comparisons, `neg` and `mod` (no premise — every `int` pair is covered),
+and `add`/`sub`/`mul` under the §1 safety premises, stated as the explicit
+hypotheses `hi`, `hj`, `hij` (the model fails `unsafeNumber` outside them;
+that row is never assumed away: it is simply not covered, and the exact
+triples `*_int_exact` state it). NaN, the infinities and `frac` operands have
+no registered spec, so a goal over them keeps the operation visible. The
+`failModel`/`throwJs` triples are exact for every argument. -/
+
+namespace TsLean.JsNum
+
+open Std.Do
+
+variable {ε : Type}
+
+/-- The post-shape of `JsResult ε`: the `JsFault ε` channel over `Option`'s
+divergence channel. -/
+abbrev ResultShape (ε : Type) : PostShape := .except (JsFault ε) (.except PUnit .pure)
+
+/-- A model failure goes to the fault channel. JS counterpart: none (leaving
+the model is not a JavaScript completion; EL-COMP-006 §1). -/
+@[tsl_spec] theorem failModel_spec {α : Type} {Q : PostCond α (ResultShape ε)} (e : ModelError) :
+    ⦃Q.2.1 (.model e)⦄ (failModel e : JsResult ε α) ⦃Q⦄ :=
+  Spec.throw_ExceptT (m := Option) (e := JsFault.model e)
+
+/-- A JavaScript `throw` goes to the fault channel as `thrown`. JS
+counterpart: `throw` (ECMA-262 §14.14). -/
+@[tsl_spec] theorem throwJs_spec {α : Type} {Q : PostCond α (ResultShape ε)} (error : ε) :
+    ⦃Q.2.1 (.thrown error)⦄ (throwJs error : JsResult ε α) ⦃Q⦄ :=
+  Spec.throw_ExceptT (m := Option) (e := JsFault.thrown error)
+
+/-- JS `i < j` on integral Numbers (ECMA-262 §13.10; EL-COMP-006 §4): the
+exact comparison, for every pair (no safety premise: comparing is exact at
+every magnitude). -/
+@[tsl_spec] theorem lt_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (decide (i < j))⦄ (lt (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i <= j` on integral Numbers (ECMA-262 §13.10; EL-COMP-006 §4). -/
+@[tsl_spec] theorem le_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (decide (i ≤ j))⦄ (le (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i > j` on integral Numbers (ECMA-262 §13.10; EL-COMP-006 §4). -/
+@[tsl_spec] theorem gt_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (decide (i > j))⦄ (gt (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i >= j` on integral Numbers (ECMA-262 §13.10; EL-COMP-006 §4). -/
+@[tsl_spec] theorem ge_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (decide (i ≥ j))⦄ (ge (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i === j` on integral Numbers (ECMA-262 §13.11; EL-COMP-006 §4):
+mathematical equality (the two zeros are one `int 0`, §2). -/
+@[tsl_spec] theorem strictEq_int_spec {Q : PostCond Bool (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (decide (i = j))⦄ (strictEq (.int i) (.int j) : JsResult ε Bool) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS unary `-i` on an integral Number (ECMA-262 §13.5.5; EL-COMP-006 §3):
+exact at every magnitude; `-0` folds to `int 0` (§2). -/
+@[tsl_spec] theorem neg_int_spec {Q : PostCond JsNum (ResultShape ε)} (i : Int) :
+    ⦃Q.1 (.int (-i))⦄ (neg (.int i) : JsResult ε JsNum) ⦃Q⦄ :=
+  Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i % j` on integral Numbers (ECMA-262 §13.7; EL-COMP-006 §3): the
+truncated remainder, exact at every magnitude; a zero divisor gives `NaN`. -/
+@[tsl_spec] theorem mod_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃Q.1 (if j = 0 then .nan else .int (Int.tmod i j))⦄
+      (mod (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  by_cases h : j = 0
+  · subst h
+    rw [ite_eq_left rfl]
+    exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+  · rw [ite_eq_right h, mod_int h]
+    exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i + j` on safe integers (ECMA-262 §13.8.1; EL-COMP-006 §1, §3): the
+exact sum, under the named safety premises `hi`, `hj`, `hij` (`tsl_vcgen`
+leaves them as goals). Outside them the model fails `unsafeNumber`; see
+`add_int_exact`. -/
+@[tsl_spec] theorem add_int_spec {Q : PostCond JsNum (ResultShape ε)} {i j : Int}
+    (hi : safeInt i) (hj : safeInt j) (hij : safeInt (i + j)) :
+    ⦃Q.1 (.int (i + j))⦄ (add (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  rw [add_int_safe hi hj hij]
+  exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i - j` on safe integers (ECMA-262 §13.8.2; EL-COMP-006 §1, §3), under
+the named safety premises; see `sub_int_exact` for the unsafe row. -/
+@[tsl_spec] theorem sub_int_spec {Q : PostCond JsNum (ResultShape ε)} {i j : Int}
+    (hi : safeInt i) (hj : safeInt j) (hij : safeInt (i - j)) :
+    ⦃Q.1 (.int (i - j))⦄ (sub (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  rw [sub_int_safe hi hj hij]
+  exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i * j` on safe integers (ECMA-262 §13.7; EL-COMP-006 §1, §3), under
+the named safety premises; see `mul_int_exact` for the unsafe row. -/
+@[tsl_spec] theorem mul_int_spec {Q : PostCond JsNum (ResultShape ε)} {i j : Int}
+    (hi : safeInt i) (hj : safeInt j) (hij : safeInt (i * j)) :
+    ⦃Q.1 (.int (i * j))⦄ (mul (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  rw [mul_int_safe hi hj hij]
+  exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+
+/-- JS `i + j` on integral Numbers, every row (ECMA-262 §13.8.1; EL-COMP-006
+§1, §3): the exact sum when the operands and the sum are safe, the model
+failure `unsafeNumber` otherwise (where JavaScript would round). Not
+registered: pass it to `tsl_vcgen` (erasing `add_int_spec`) to reason about
+the unsafe row. -/
+theorem add_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if safeInt i ∧ safeInt j ∧ safeInt (i + j) then Q.1 (.int (i + j))
+      else Q.2.1 (.model .unsafeNumber)⦄ (add (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  by_cases h : safeInt i ∧ safeInt j ∧ safeInt (i + j)
+  · rw [ite_eq_left h]
+    exact add_int_spec h.1 h.2.1 h.2.2
+  · rw [ite_eq_right h, show (add (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
+      simp only [add, ite_eq_right h]]
+    exact failModel_spec _
+
+/-- JS `i - j` on integral Numbers, every row (ECMA-262 §13.8.2; EL-COMP-006
+§1, §3): `i + (-j)`, so the premise is on `i`, `-j` and the difference —
+the same as on `i`, `j` and the difference (`safeInt` is symmetric). -/
+theorem sub_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if safeInt i ∧ safeInt j ∧ safeInt (i - j) then Q.1 (.int (i - j))
+      else Q.2.1 (.model .unsafeNumber)⦄ (sub (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  by_cases h : safeInt i ∧ safeInt j ∧ safeInt (i - j)
+  · rw [ite_eq_left h]
+    exact sub_int_spec h.1 h.2.1 h.2.2
+  · rw [ite_eq_right h, show (sub (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
+      have h' : ¬(safeInt i ∧ safeInt (-j) ∧ safeInt (i + -j)) := by
+        simp only [safeInt, MAX_SAFE] at h ⊢
+        omega
+      show add (.int i) (.int (-j)) = _
+      simp only [add, ite_eq_right h']]
+    exact failModel_spec _
+
+/-- JS `i * j` on integral Numbers, every row (ECMA-262 §13.7; EL-COMP-006
+§1, §3): the exact product when the operands and the product are safe, the
+model failure `unsafeNumber` otherwise. -/
+theorem mul_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if safeInt i ∧ safeInt j ∧ safeInt (i * j) then Q.1 (.int (i * j))
+      else Q.2.1 (.model .unsafeNumber)⦄ (mul (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  by_cases h : safeInt i ∧ safeInt j ∧ safeInt (i * j)
+  · rw [ite_eq_left h]
+    exact mul_int_spec h.1 h.2.1 h.2.2
+  · rw [ite_eq_right h, show (mul (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
+      simp only [mul, ite_eq_right h]]
+    exact failModel_spec _
+
+end TsLean.JsNum

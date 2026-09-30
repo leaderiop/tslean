@@ -27,15 +27,15 @@ def checkedAdd (a x : Int) : JsResult String Int := do
   | _ => throwJs "RangeError: addition result outside the safe range"
 
 /-- Under the safe-integer premise the checked addition never fails and
-returns the exact sum (EL-COMP-006 §3, §8). -/
+returns the exact sum (EL-COMP-006 §3, §8). The JsNum leaf spec
+`JsNum.add_int_spec` steps over the addition and leaves its three safety
+premises, which `tsl_finish` takes from `h` (T-P2-44). -/
 @[tsl_spec]
 theorem checkedAdd_spec (a x : Int)
     (h : JsNum.safeInt a ∧ JsNum.safeInt x ∧ JsNum.safeInt (a + x)) :
     ⦃⌜True⌝⦄ checkedAdd a x ⦃⇓ r => ⌜r = a + x⌝⦄ := by
   tsl_vcgen [checkedAdd]
-  simp only [JsNum.add]
-  rw [ite_eq_left h]
-  simp
+  tsl_finish
 
 /-- EV-22's checked summation loop. -/
 def checkedSum (xs : List Nat) : JsResult String Int := do

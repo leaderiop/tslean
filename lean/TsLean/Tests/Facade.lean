@@ -2,7 +2,9 @@ import TsLean
 
 /-!
 Facade functions the generated corpus references (T-P2-09-F1): `Logic.nullish`,
-`Record.update`, `List.ofArray`, `JsString.ofUtf16`, `Inhabited TslValue`.
+`Record.update`, `List.ofArray`, `JsString.ofUtf16`, `Inhabited TslValue`; and
+the verification facade's JsNum leaf specs and let-transparent `tsl_finish`
+(T-P2-44).
 -/
 
 namespace TsLean.Tests.Facade
@@ -53,5 +55,65 @@ inductive Thrown where
   deriving Inhabited
 
 #guard (default : Thrown) matches .boom .undef
+
+/-! ## JsNum leaf specs and `tsl_finish` (T-P2-44)
+
+Each theorem fails to build if a registered leaf spec stops applying (the
+generator would stop at the operation and `tsl_finish` could not close it),
+or if `tsl_finish` stops seeing through `let`-bound locals. -/
+
+open Std.Do
+
+/-- The comparison leaf specs on `int` operands: `lt`, `le`, `gt`, `ge`,
+`strictEq` step to the exact comparison. -/
+theorem cmp_int_specs (i j : Int) (h : i < j) :
+    ⦃⌜True⌝⦄ (do
+      let a ← JsNum.lt (.int i) (.int j)
+      let b ← JsNum.le (.int i) (.int j)
+      let c ← JsNum.gt (.int j) (.int i)
+      let d ← JsNum.ge (.int j) (.int i)
+      let e ← JsNum.strictEq (.int i) (.int j)
+      pure (a && b && c && d && !e) : JsResult Empty Bool) ⦃⇓ r => ⌜r = true⌝⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+/-- The arithmetic leaf specs: `sub` and `mul` leave their EL-COMP-006 §1
+safety premises as goals; `neg` and `mod` (a zero divisor gives `NaN`) need
+none. `7 - 10 = -3`, `-3 * 4 = -12`, `-(-12) = 12`, `12 % 5 = 2`. -/
+theorem arith_int_specs :
+    ⦃⌜True⌝⦄ (do
+      let a ← JsNum.sub (.int 7) (.int 10)
+      let b ← JsNum.mul a (.int 4)
+      let c ← JsNum.neg b
+      let d ← JsNum.mod c (.int 5)
+      let z ← JsNum.mod c (.int 0)
+      pure (d, z) : JsResult Empty (JsNum × JsNum)) ⦃⇓ r => ⌜r = (.int 2, .nan)⌝⦄ := by
+  tsl_vcgen
+  all_goals (try simp only [JsNum.safeInt, JsNum.MAX_SAFE])
+  all_goals (try decide)
+  tsl_finish
+
+/-- The unsafe row is never assumed away: with the exact triple in place of
+the registered one, `MAX_SAFE + 1` is the model failure `unsafeNumber` (where
+JavaScript would round). -/
+theorem add_unsafe_exact :
+    ⦃⌜True⌝⦄ (JsNum.add (.int JsNum.MAX_SAFE) (.int 1) : JsResult Empty JsNum)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .unsafeNumber⌝, fun _ => ⌜False⌝⟩⦄ := by
+  tsl_vcgen [-JsNum.add_int_spec, JsNum.add_int_exact]
+
+/-- A `frac` operand has no registered spec; the generator reduces the
+comparison to its model failure `nonIntegral` (`JsNum.failModel_spec`), never
+to a value. -/
+theorem lt_frac_fails :
+    ⦃⌜True⌝⦄ (JsNum.lt .frac (.int 0) : JsResult Empty Bool)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .nonIntegral⌝, fun _ => ⌜False⌝⟩⦄ := by
+  tsl_vcgen
+
+/-- `tsl_finish` is let-transparent: a goal about a loop state's projection,
+bound the way `tsl_vcgen` binds it, closes without unfolding by hand. -/
+theorem finish_sees_lets (k : Int) :
+    ∀ t : Int, let i : JsNum := (JsNum.int k, JsNum.int t).fst; i = JsNum.int k := by
+  intro t i
+  tsl_finish
 
 end TsLean.Tests.Facade

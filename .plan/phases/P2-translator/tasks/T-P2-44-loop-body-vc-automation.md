@@ -3,7 +3,7 @@ id: T-P2-44
 title: "`tsl_vcgen` closes an emitted loop body without manual unfolding: JsNum leaf specs and a let-transparent `tsl_finish`"
 phase: P2
 lane: lean
-status: claimed
+status: in-progress
 owner: claude-impl-p244
 claimed_at: 2026-09-30T12:03Z
 size: M
@@ -15,6 +15,7 @@ touches:
   - "lean/TsLean/Num.lean"
   - "lean/TsLean/Tests/Facade.lean"
   - "lean/TsLean/Examples/EmittedLoopProofs.lean"
+  - "lean/TsLean/Examples/Loop.lean"
 kpis: [TSL-C1, TSL-E4]
 adrs: [ADR-EL-011]
 evidence: []

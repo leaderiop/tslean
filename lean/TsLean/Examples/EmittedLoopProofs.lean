@@ -11,7 +11,7 @@ translator's output for `packages/translate/test/fixtures/loops/input.ts`
 | Principle | Lemma | Demonstrated by |
 |---|---|---|
 | value / invariant rule (total) | `run_bind_eq_of_measure` | `sumBelow_eq`, `breakContinue_of_lt`, `firstAbove_eq` |
-| the rule as a facade triple | `run_spec` (`@[tsl_spec]`) | `sumBelow_spec` |
+| the rule as a facade triple | `run_spec` (`@[tsl_spec]`), with the JsNum leaf specs (`TsLean.Spec`) | `sumBelow_spec` |
 | termination by a measure | `run_bind_run_ne_none` | `sumBelow_terminates` |
 | step-indexed unfolding | `run_eq_runSpec` | `sumBelow_four` |
 | partial correctness | `run_sat_partial` | `firstAbove_returns_above` |
@@ -124,9 +124,15 @@ theorem sumBelow_nan {ε : Type} : sumBelow (ε := ε) JsNum.nan = pure (JsNum.i
   rw [run_unfold]
   simp [JsNum.lt]
 
-/-- The same fact as a `TsLean.Spec` triple, proved with `tsl_vcgen`: the
-registered loop rule `run_spec` leaves the loop's `Variant` (invariant and
-measure), its establishment at entry, and one iteration. -/
+/-- The same fact as a `TsLean.Spec` triple, proved with the facade alone
+(T-P2-44): the registered loop rule `run_spec` leaves the loop's `Variant`
+(invariant and measure), its establishment at entry, and one iteration. In
+the iteration, destructuring the invariant makes the state concrete, a second
+`tsl_vcgen` steps over `i < n` and the two additions with the JsNum leaf specs
+(`JsNum.lt_int_spec`, `JsNum.add_int_spec`, whose §1 safety premises
+`tsl_finish` discharges from `hsafe`), and `tsl_finish` sees through the
+state's projections (`i✝ := (JsNum.int k, JsNum.int t).fst`). What is left is
+the invariant at `(k + 1, t + k)` and the decrease of the measure. -/
 theorem sumBelow_spec {ε : Type} (m : Int) (h0 : 0 ≤ m)
     (hsum : JsNum.safeInt (m * (m - 1) / 2)) :
     ⦃⌜True⌝⦄ sumBelow (ε := ε) (JsNum.int m) ⦃⇓ r => ⌜r = JsNum.int (m * (m - 1) / 2)⌝⦄ := by
@@ -138,24 +144,18 @@ theorem sumBelow_spec {ε : Type} (m : Int) (h0 : 0 ≤ m)
   case hinit => exact ⟨0, 0, rfl, Int.le_refl 0, h0, by simp⟩
   case hbody st hst =>
     obtain ⟨k, t, rfl, hk0, hkm, ht⟩ := hst
-    have htk : 2 * (t + k) = (k + 1) * (k + 1 - 1) := by grind
-    have ht0 := tri_nonneg k t hk0 ht
-    by_cases hlt : k < m
-    · have hle := tri_step_le k m hk0 hlt
-      simp only [JsNum.safeInt, JsNum.MAX_SAFE] at hm hsum
-      have hs1 : JsNum.safeInt t := by simp only [JsNum.safeInt, JsNum.MAX_SAFE]; omega
-      have hs2 : JsNum.safeInt k := by simp only [JsNum.safeInt, JsNum.MAX_SAFE]; omega
-      have hs3 : JsNum.safeInt (t + k) := by simp only [JsNum.safeInt, JsNum.MAX_SAFE]; omega
-      have hs4 : JsNum.safeInt 1 := by decide
-      have hs5 : JsNum.safeInt (k + 1) := by simp only [JsNum.safeInt, JsNum.MAX_SAFE]; omega
-      simp (config := { zetaDelta := true }) only [JsNum.lt, hlt, decide_true,
-        JsNum.add_int_safe hs1 hs2 hs3, JsNum.add_int_safe hs2 hs4 hs5]
-      tsl_finish
-      exact ⟨⟨k + 1, t + k, ⟨rfl, rfl⟩, by omega, by omega, by grind⟩, by omega⟩
-    · have hkm' : k = m := by omega
-      subst hkm'
-      simp (config := { zetaDelta := true }) only [JsNum.lt, hlt, decide_false]
-      tsl_finish
+    -- the arithmetic: while `k < m`, every operand and sum of the iteration is safe
+    have hsafe : k < m → JsNum.safeInt t ∧ JsNum.safeInt k ∧ JsNum.safeInt (t + k) ∧
+        JsNum.safeInt (k + 1) := by
+      intro hlt
+      have hle := tri_step_le k m hk0 hlt
+      have ht0 := tri_nonneg k t hk0 ht
+      have htk : 2 * (t + k) = (k + 1) * (k + 1 - 1) := by grind
+      simp only [JsNum.safeInt, JsNum.MAX_SAFE] at hm hsum ⊢
+      omega
+    tsl_vcgen
+    tsl_finish
+    exact ⟨⟨k + 1, t + k, ⟨rfl, rfl⟩, by omega, by omega, by grind⟩, by omega⟩
 
 /-! ## Termination and the step-indexed unfolding -/
 
