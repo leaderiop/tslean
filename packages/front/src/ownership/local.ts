@@ -297,7 +297,7 @@ function operandDepth(expr: TsirExpr): number {
  * unknown time after its creation (`at`), any number of times; a finalizer runs
  * after the `return`s of its `try` body and handler. Compared by identity. */
 interface Frame {
-  readonly kind: "repeat" | "lambda" | "finally"
+  readonly role: "repeat" | "lambda" | "finally"
   readonly at: number
 }
 
@@ -321,6 +321,9 @@ interface Timeline {
    * runs after the move. */
   readonly moves: ReadonlyArray<{ readonly local: LocalId; readonly finalizers: ReadonlySet<Frame> }>
 }
+
+/** Loop kinds whose body runs before the first test. */
+const BODY_FIRST_LOOPS: ReadonlySet<string> = new Set(["doWhile"])
 
 function timeline(fn: TsirFunction): Timeline {
   let clock = 0
@@ -356,21 +359,23 @@ function timeline(fn: TsirFunction): Timeline {
         // The iterable runs once; the binding is declared outside the body.
         expr(statement.iterable, frames, finals)
         declare(statement.binding, frames)
-        block(statement.body, [...frames, { kind: "repeat", at: clock }], finals)
+        block(statement.body, [...frames, { role: "repeat", at: clock }], finals)
         break
       }
       case "loop": {
         // `init` runs once; condition, body and update repeat.
         block(statement.init, frames, finals)
-        const inner: readonly Frame[] = [...frames, { kind: "repeat", at: clock }]
-        if (statement.kind === "doWhile") block(statement.body, inner, finals)
+        const inner: readonly Frame[] = [...frames, { role: "repeat", at: clock }]
+        // A `do...while` runs its body before the first test.
+        const bodyFirst = BODY_FIRST_LOOPS.has(statement.kind)
+        if (bodyFirst) block(statement.body, inner, finals)
         if (statement.cond !== null) expr(statement.cond, inner, finals)
-        if (statement.kind !== "doWhile") block(statement.body, inner, finals)
+        if (!bodyFirst) block(statement.body, inner, finals)
         block(statement.update, inner, finals)
         break
       }
       case "try": {
-        const finalizer: Frame | undefined = statement.finalizer === null ? undefined : { kind: "finally", at: clock }
+        const finalizer: Frame | undefined = statement.finalizer === null ? undefined : { role: "finally", at: clock }
         const guarded = finalizer === undefined ? finals : [...finals, finalizer]
         block(statement.body, frames, guarded)
         if (statement.catchBinding !== null) declare(statement.catchBinding, frames)
@@ -394,7 +399,7 @@ function timeline(fn: TsirFunction): Timeline {
     if (node.k === "lambda") {
       // Created here; its body runs later, possibly many times, and a `return`
       // in it leaves the function value, not the enclosing `try`.
-      const inner: readonly Frame[] = [...frames, { kind: "lambda", at: note(node, frames) }]
+      const inner: readonly Frame[] = [...frames, { role: "lambda", at: note(node, frames) }]
       for (const param of node.params) declare(param.id, inner)
       part(node.body as TsirPart, inner, [])
       return
@@ -860,11 +865,11 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
  * after its creation: an event in it counts from the creation, a write in it
  * from +infinity. */
 function canPrecede(before: Occurrence, write: Occurrence, declared: readonly Frame[]): boolean {
-  const later = (frame: Frame): boolean => frame.kind === "lambda" && !declared.includes(frame)
+  const later = (frame: Frame): boolean => frame.role === "lambda" && !declared.includes(frame)
   const since = before.frames.find(later)?.at ?? before.at
   const until = write.frames.some(later) ? Number.POSITIVE_INFINITY : write.at
   if (since < until) return true
-  return before.frames.some((frame) => frame.kind !== "finally" && !declared.includes(frame) && write.frames.includes(frame))
+  return before.frames.some((frame) => frame.role !== "finally" && !declared.includes(frame) && write.frames.includes(frame))
 }
 
 /** The module-level declaration a place-shaped operand is rooted at
