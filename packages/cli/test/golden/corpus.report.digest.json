@@ -38,13 +38,12 @@
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
     "h:TsLeanProofs.FieldPathShape.ExtEvery": "external-hypothesis",
     "h:TsLeanProofs.FieldPathShape.ExtSlice": "external-hypothesis",
-    "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis",
-    "h:TsLeanProofs.VisibleFields.SortSpec": "external-hypothesis"
+    "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1113532,
+    "bytes": 1104183,
     "format": "tsl-report/0",
-    "sha256": "092aeed8efb784b9244a4be8b44644db16c22409564cac464d2a3ece6c07ca49"
+    "sha256": "d86c050eb8c7772f558113e7c471b54d62adc236a29315a8357625dd40dbcb6d"
   },
   "steps": {
     "audit": "pass",
@@ -59,10 +58,10 @@
     "declarationsWithProvenTheorems": 155,
     "extracted": 248,
     "extractionRefused": 75,
-    "proven": 595,
-    "theorems": 595,
-    "theoremsAboutNoDeclaration": 125,
-    "theoremsWithExternalHypotheses": 49,
+    "proven": 589,
+    "theorems": 589,
+    "theoremsAboutNoDeclaration": 119,
+    "theoremsWithExternalHypotheses": 41,
     "translated": 248,
     "translationRefused": 0,
     "unproven": 0
@@ -637,14 +636,8 @@
     "TsLeanProofs.VisibleFields.dedupStrings_eq": "PROVEN",
     "TsLeanProofs.VisibleFields.dedupStrings_nodup": "PROVEN",
     "TsLeanProofs.VisibleFields.foldl_add": "PROVEN",
-    "TsLeanProofs.VisibleFields.le_antisymm'": "PROVEN",
-    "TsLeanProofs.VisibleFields.le_trans'": "PROVEN",
-    "TsLeanProofs.VisibleFields.lex_trans": "PROVEN",
-    "TsLeanProofs.VisibleFields.lt_mk": "PROVEN",
-    "TsLeanProofs.VisibleFields.lt_trans'": "PROVEN",
     "TsLeanProofs.VisibleFields.mem_dd": "PROVEN",
     "TsLeanProofs.VisibleFields.mem_dedupStrings": "PROVEN",
-    "TsLeanProofs.VisibleFields.sortSpec_model": "PROVEN",
     "TsLeanProofs.VisibleFields.str_svz": "PROVEN",
     "TsLeanProofs.VisibleFields.unionFields_comm": "PROVEN",
     "TsLeanProofs.VisibleFields.unionFields_comm_witness": "PROVEN",

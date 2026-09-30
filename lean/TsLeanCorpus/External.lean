@@ -15,9 +15,6 @@ Types local to a module are generalised to the variables `α0 α1 …`.
 
 namespace TsLeanCorpus.External
 
-/-- `x:es/Array#prototype.sort` -/
-opaque ext_es_Array_prototype_sort_c2bfd8c6 {ε : Type} (p0 : (List TsLean.JsString)) : TsLean.JsResult ε (List TsLean.JsString)
-
 /-- `x:es/NumberConstructor#isFinite` -/
 opaque ext_es_NumberConstructor_isFinite_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
 

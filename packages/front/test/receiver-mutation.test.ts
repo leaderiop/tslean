@@ -177,8 +177,9 @@ describe("T-P0-47 the corpus", async () => {
       }
     }
     expect(census.filter((line) => !line.endsWith(" fresh"))).toEqual([])
-    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields.
-    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields x:es/Array#prototype.sort fresh"])
+    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields,
+    // a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`).
+    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh"])
   })
 })
 

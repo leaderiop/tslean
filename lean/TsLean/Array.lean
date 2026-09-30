@@ -1,5 +1,6 @@
 import TsLean.Num
 import TsLean.Result
+import TsLean.String
 /-!
 The v0 model of ECMAScript `Array` objects (EL-COMP-014, ADR-EL-009/012).
 
@@ -307,8 +308,8 @@ def join (sep : String) (xs : List JsNum) : JsResult ε String := do
 
 /-! ## Sorting -/
 
-/-- The sign of an `Array` comparator result (ECMA-262 §23.1.3.29 SortCompare
-step 5; §7): `nan` and `int 0` mean equal, a negative int means less, a
+/-- The sign of an `Array` comparator result (ECMA-262 §23.1.3.30.2
+CompareArrayElements; §7): `nan` and `int 0` mean equal, a negative int means less, a
 positive int means greater, and the infinities carry their sign. A `frac`
 result has no sign in the model, so it fails `nonIntegral` (the task's
 instruction 2). -/
@@ -365,20 +366,88 @@ decreasing_by
   · simp only [List.length_take, List.length_cons]; omega
   · simp only [List.length_drop, List.length_cons]; omega
 
+/-- One comparator call of a sort, sign-normalized by `cmpSign` (§7). A
+JavaScript exception the comparator throws becomes the model failure
+`unsupported`: which pairs an engine compares, and in which order, is
+implementation-defined (ECMA-262 §23.1.3.30.1 SortIndexedProperties), so
+whether `sort` throws is not a property of the specification the model could
+reproduce. -/
+def cmpSignM (cmp : α → α → JsResult ε JsNum) (a b : α) : JsResult ε Int :=
+  ExceptT.mk <| (bind (cmp a b) cmpSign : JsResult ε Int).run.bind fun result =>
+    match result with
+    | .ok s => some (.ok s)
+    | .error (.thrown _) => some (.error (.model .unsupported))
+    | .error (.model m) => some (.error (.model m))
+
+/-- The comparator's sign on every ordered pair of elements, the diagonal
+included (§7): row `i` holds `cmp xs[i] xs[j]` for every `j`. -/
+def signMatrix (cmp : α → α → JsResult ε JsNum) (xs : List α) :
+    JsResult ε (List (List Int)) :=
+  mapM (fun a => mapM (fun b => cmpSignM cmp a b) xs) xs
+
+/-- The dense rank of each index along `order` (§7): the first index has rank
+0, and the rank grows by one exactly where `sign` orders an index strictly
+before its successor. -/
+def denseRanks (sign : Nat → Nat → Int) (n : Nat) (order : List Nat) : Array Nat :=
+  (order.foldl (fun (acc : Option Nat × Nat × Array Nat) i =>
+    match acc with
+    | (none, _, ranks) => (some i, 0, ranks.set! i 0)
+    | (some p, r, ranks) =>
+        let r' := if sign p i < 0 then r + 1 else r
+        (some i, r', ranks.set! i r')) (none, 0, Array.replicate n 0)).2.2
+
+/-- The stable sort of `xs` under a sign matrix (§7), or `none` when the signs
+are not those of a consistent comparator.
+
+The indices are merge-sorted (stable, so equal elements keep their index
+order) by "sign ≤ 0", and the matrix is then checked to be exactly the one a
+rank function induces: `sign i j` is the sign of `rank i - rank j` for EVERY
+pair, the diagonal included. That holds iff the comparator is consistent on
+these elements (ECMA-262 §23.1.3.30: a total preorder, `cmp(a, a) = 0`,
+antisymmetric signs), and then the stable sorted order is unique, so every
+conforming engine — V8's TimSort included — returns this list. Any other
+matrix is an inconsistent comparator, whose result the specification leaves
+implementation-defined: `none`, never a guess. -/
+def sortBySigns (m : List (List Int)) (xs : List α) : Option (List α) :=
+  let rows := (m.map List.toArray).toArray
+  let sign : Nat → Nat → Int := fun i j => ((rows[i]?).bind (·[j]?)).getD 0
+  let n := xs.length
+  let order := (List.range n).mergeSort (fun i j => decide (sign i j ≤ 0))
+  let ranks := denseRanks sign n order
+  let rank : Nat → Nat := fun i => ranks[i]?.getD 0
+  let induced : Nat → Nat → Int := fun i j =>
+    if rank i < rank j then -1 else if rank j < rank i then 1 else 0
+  if (List.range n).all fun i => (List.range n).all fun j => sign i j == induced i j then
+    some (order.filterMap fun i => xs[i]?)
+  else none
+
 /-- JS `a.toSorted(cmp)` (ECMA-262 §23.1.3.34; §7): the stable sort under a
-comparator whose result is sign-normalized by `cmpSign`. -/
+comparator whose result is sign-normalized by `cmpSign`. An array of at most
+one element is returned without calling the comparator, like every engine;
+otherwise the comparator is called on every ordered pair of elements
+(`signMatrix`) and the sort is `sortBySigns`, which fails `unsupported` on an
+inconsistent comparator. A failing or throwing comparator call fails the
+model (`cmpSignM`): the model never answers where JavaScript's answer depends
+on the engine. -/
 def toSorted (cmp : α → α → JsResult ε JsNum) (xs : List α) :
     JsResult ε (List α) :=
-  mergeSortWith (fun a b => cmpSign =<< cmp a b) xs
+  match xs with
+  | [] => pure []
+  | [x] => pure [x]
+  | x :: y :: rest =>
+      bind (signMatrix cmp (x :: y :: rest)) fun m =>
+        match sortBySigns m (x :: y :: rest) with
+        | some ys => pure ys
+        | none => failModel .unsupported
 
-/-- JS `a.sort(cmp)` (ECMA-262 §23.1.3.29; §7) as a functional update: the
+/-- JS `a.sort(cmp)` (ECMA-262 §23.1.3.30; §7) as a functional update: the
 sorted sequence equals `toSorted`, and whether the (JS-mutating) call is legal
 on a given array is the front-end's ownership decision (ADR-EL-012). -/
 def sort (cmp : α → α → JsResult ε JsNum) (xs : List α) :
     JsResult ε (List α) :=
   toSorted cmp xs
 
-/-- JS `a.sort()` with no comparator (ECMA-262 §23.1.3.29 SortCompare; §7)
+/-- JS `a.sort()` with no comparator (ECMA-262 §23.1.3.30.2 CompareArrayElements; §7)
 over number elements: every element is converted by the `String()` row and
 the resulting keys compare in code-unit order. All `String()` outputs of the
 v0 numeric model are ASCII, where code-unit order and Lean `String` order
@@ -391,6 +460,16 @@ def sortDefault (xs : List JsNum) : JsResult ε (List JsNum) :=
     let keyA ← JsNum.toJsString a
     let keyB ← JsNum.toJsString b
     pure (if keyA < keyB then -1 else if keyB < keyA then 1 else 0)) xs
+
+/-- JS `a.sort()` with no comparator (ECMA-262 §23.1.3.30.2 CompareArrayElements; §7)
+over STRING elements: the keys are the strings themselves (`ToString` is the
+identity) and compare by `JsString.lt`, the UTF-16 code-unit order (EV-11:
+`"😀"` sorts before `"～"`). The order is a strict total order
+(`JsString.lt_trans`, `lt_total`), so the stable sort is unique and total: it
+never calls user code and never fails. The `undefined`-last row is vacuous
+over `string[]` (§1). -/
+def sortDefaultStr (xs : List JsString) : List JsString :=
+  xs.mergeSort (fun a b => a.le b)
 
 /-! ## Monotonicity for `partial_fixpoint`
 
@@ -563,6 +642,57 @@ theorem monotone_flatMapM [PartialOrder γ]
         · exact ih h
         · exact monotone_const (fun rest => pure (ys ++ rest))
 
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_cmpSignM [PartialOrder γ] (cmp : γ → α → α → JsResult ε JsNum)
+    (a b : α) (h : monotone cmp) :
+    monotone (fun g => cmpSignM (cmp g) a b) := by
+  intro g₁ g₂ hg
+  let k := fun (result : Except (JsFault ε) Int) =>
+    match result with
+    | .ok s => (some (.ok s) : Option (Except (JsFault ε) Int))
+    | .error (.thrown _) => some (.error (.model .unsupported))
+    | .error (.model m) => some (.error (.model m))
+  show ExceptT.mk ((bind (cmp g₁ a b) cmpSign : JsResult ε Int).run >>= k) ⊑
+    ExceptT.mk ((bind (cmp g₂ a b) cmpSign : JsResult ε Int).run >>= k)
+  apply MonoBind.bind_mono_left
+  exact monotone_bind (JsResult ε) (fun g => cmp g a b) (fun _ => cmpSign)
+    (monotone_apply b (fun g => cmp g a) (monotone_apply a cmp h))
+    (monotone_const _) g₁ g₂ hg
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_signMatrix [PartialOrder γ] (cmp : γ → α → α → JsResult ε JsNum)
+    (xs : List α) (h : monotone cmp) :
+    monotone (fun g => signMatrix (cmp g) xs) := by
+  apply monotone_mapM (fun g a => mapM (fun b => cmpSignM (cmp g) a b) xs) xs
+  apply monotone_of_monotone_apply
+  intro a
+  apply monotone_mapM (fun g b => cmpSignM (cmp g) a b) xs
+  apply monotone_of_monotone_apply
+  intro b
+  exact monotone_cmpSignM cmp a b h
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_toSorted [PartialOrder γ] (cmp : γ → α → α → JsResult ε JsNum)
+    (xs : List α) (h : monotone cmp) :
+    monotone (fun g => toSorted (cmp g) xs) := by
+  match xs with
+  | [] => exact monotone_const (pure [] : JsResult ε (List α))
+  | [x] => exact monotone_const (pure [x] : JsResult ε (List α))
+  | x :: y :: rest =>
+      apply monotone_bind
+      · exact monotone_signMatrix cmp (x :: y :: rest) h
+      · exact monotone_const _
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem monotone_sort [PartialOrder γ] (cmp : γ → α → α → JsResult ε JsNum)
+    (xs : List α) (h : monotone cmp) :
+    monotone (fun g => sort (cmp g) xs) :=
+  monotone_toSorted cmp xs h
+
 /-! ## Spec lemmas for proofs
 
 Conditional rewrite rules for the `TsLean.Spec` facade (T-P1-09): under a
@@ -612,6 +742,43 @@ theorem reduceM_pure_total (f : β → α → JsResult ε β) (f' : β → α �
       intro init
       simp only [reduceM, run_bind, h init x, ih]
       simp
+
+/-! ### The comparator-less string sort (§7)
+
+`sortDefaultStr` is a permutation of its input sorted by `JsString.le`, and
+those two facts determine it: any sorted permutation IS the result. -/
+
+theorem sortDefaultStr_perm (xs : List JsString) : (sortDefaultStr xs).Perm xs :=
+  List.mergeSort_perm xs _
+
+theorem sortDefaultStr_sorted (xs : List JsString) :
+    (sortDefaultStr xs).Pairwise (fun a b => a.le b = true) :=
+  List.pairwise_mergeSort (fun a b c => JsString.le_trans a b c)
+    (fun a b => by simpa using JsString.le_total a b) xs
+
+theorem mem_sortDefaultStr (xs : List JsString) (x : JsString) :
+    x ∈ sortDefaultStr xs ↔ x ∈ xs :=
+  (sortDefaultStr_perm xs).mem_iff
+
+/-- Uniqueness: a permutation of `xs` sorted by `JsString.le` is the sort. -/
+theorem sortDefaultStr_eq_of_perm_sorted {xs ys : List JsString} (hp : ys.Perm xs)
+    (hs : ys.Pairwise (fun a b => a.le b = true)) : sortDefaultStr xs = ys :=
+  List.Perm.eq_of_pairwise (fun a b _ _ h h' => JsString.le_antisymm a b h h')
+    (sortDefaultStr_sorted xs) hs ((sortDefaultStr_perm xs).trans hp.symm)
+
+/-- The sort only depends on the multiset of its input. -/
+theorem sortDefaultStr_perm_eq {xs ys : List JsString} (h : xs.Perm ys) :
+    sortDefaultStr xs = sortDefaultStr ys :=
+  sortDefaultStr_eq_of_perm_sorted ((sortDefaultStr_perm ys).trans h.symm)
+    (sortDefaultStr_sorted ys)
+
+/-! ### Comparator sorts (§7) -/
+
+@[simp] theorem toSorted_nil (cmp : α → α → JsResult ε JsNum) :
+    toSorted cmp [] = pure [] := rfl
+
+@[simp] theorem toSorted_singleton (cmp : α → α → JsResult ε JsNum) (x : α) :
+    toSorted cmp [x] = pure [x] := rfl
 
 end Array
 end TsLean

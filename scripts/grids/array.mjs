@@ -333,17 +333,86 @@ function encFlatMapMString(xs) {
 
 // --- sorting ---
 
+// A comparator row: the Lean comparator (`JsNum → JsNum → JsResult Unit
+// JsNum`) and the SAME function in JavaScript. `frac` marks a comparator whose
+// results may be finite non-integers (the model erased their value).
 const subCmp = `(fun a b => JsNum.sub a b)`
-const nanCmp = `(fun (_ _ : JsNum) => pure JsNum.nan)`
-const fracCmp = `(fun (_ _ : JsNum) => pure JsNum.frac)`
-// Inconsistent by construction: it claims "less" for one order and, on the
-// merge's reorders, "greater" for the reversed pair too.
-const incoherentCmp = `(fun _ _ => pure (.int 1))`
+const CMP = {
+  sub: { lean: subCmp, js: (a, b) => a - b },
+  nan: { lean: `(fun (_ _ : JsNum) => pure JsNum.nan)`, js: () => NaN },
+  zero: { lean: `(fun (_ _ : JsNum) => pure (JsNum.int 0))`, js: () => 0 },
+  frac: { lean: `(fun (_ _ : JsNum) => pure JsNum.frac)`, js: () => 1.5 },
+  // Inconsistent by construction: "greater" for both orders of every pair.
+  incoherent: { lean: `(fun (_ _ : JsNum) => pure (.int 1))`, js: () => 1 },
+  // Every call throws; JavaScript throws only if it calls the comparator.
+  throwing: { lean: `(fun (_ _ : JsNum) => (throwJs () : JsResult Unit JsNum))`, js: () => { throw new Error("cmp") } },
+  // Descending with infinite results: the infinities carry their sign.
+  infDesc: {
+    lean: `(fun a b => do if (← JsNum.lt a b) then pure JsNum.posInf else if (← JsNum.lt b a) then pure JsNum.negInf else pure (JsNum.int 0))`,
+    js: (a, b) => (a < b ? Infinity : b < a ? -Infinity : 0),
+  },
+  // A tie-heavy key (x % 3): stability decides the order inside each class.
+  mod3: {
+    lean: `(fun a b => do let x ← JsNum.mod a (.int 3); let y ← JsNum.mod b (.int 3); JsNum.sub x y)`,
+    js: (a, b) => (a % 3) - (b % 3),
+  },
+  // Rock-paper-scissors on 0/1/2: antisymmetric but cyclic (not transitive).
+  cyclic: {
+    lean: `(fun a b => do let d ← JsNum.sub b a; let m ← JsNum.mod (← JsNum.add d (.int 3)) (.int 3); if m == .int 0 then pure (.int 0) else if m == .int 1 then pure (.int (-1)) else pure (.int 1))`,
+    js: (a, b) => { const m = ((b - a) + 3) % 3; return m === 0 ? 0 : m === 1 ? -1 : 1 },
+  },
+}
 
-function encToSorted(xs, cmpLean, cmpJs, modelExpectOverride) {
-  const op = `toSorted ${cmpLean} ${listLit(xs)}`
-  if (modelExpectOverride !== undefined) return `#guard (TsLean.Array.${op} : JsResult Unit (List JsNum)).run = ${modelExpectOverride}`
-  return `#guard (TsLean.Array.${op} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(xs.toSorted(cmpJs))})`
+// What the model computes for a comparator sort (EL-COMP-014 §7), simulated
+// on the JS comparator: at most one element returns the input without a call;
+// otherwise every ordered pair is compared row by row, a throw is the failure
+// `unsupported`, a frac result `nonIntegral`, and the sign matrix must be
+// exactly one a rank function induces (a consistent comparator), else
+// `unsupported`. Returns { fault } or { ok: true }.
+function modelSortOutcome(xs, js) {
+  if (xs.length <= 1) return { ok: true }
+  const n = xs.length
+  const sign = []
+  for (let i = 0; i < n; i += 1) {
+    sign.push([])
+    for (let j = 0; j < n; j += 1) {
+      let v
+      try {
+        v = js(xs[i], xs[j])
+      } catch {
+        return { fault: "unsupported", why: "throws" }
+      }
+      if (isFrac(v)) return { fault: "nonIntegral", why: "frac" }
+      sign[i].push(Number.isNaN(v) || v === 0 ? 0 : v < 0 ? -1 : 1)
+    }
+  }
+  // Consistent iff the signs are a total preorder: sign(i,j) = -sign(j,i)
+  // (diagonal 0) and "sign <= 0" transitive.
+  for (let i = 0; i < n; i += 1) {
+    for (let j = 0; j < n; j += 1) {
+      if (sign[i][j] !== -sign[j][i]) return { fault: "unsupported", why: "inconsistent" }
+      for (let k = 0; k < n; k += 1) {
+        if (sign[i][j] <= 0 && sign[j][k] <= 0 && sign[i][k] > 0) return { fault: "unsupported", why: "inconsistent" }
+      }
+    }
+  }
+  return { ok: true }
+}
+
+function encToSorted(xs, cmpName, op = "toSorted") {
+  const cmp = CMP[cmpName]
+  const call = `TsLean.Array.${op} ${cmp.lean} ${listLit(xs)}`
+  const outcome = modelSortOutcome(xs, cmp.js)
+  if (outcome.fault !== undefined) {
+    // The JS side of a failure row: the comparator throws (whether Node throws
+    // depends on which pairs the engine compares), returns an erased frac, or
+    // is inconsistent (the specification leaves the order implementation-
+    // defined).
+    check(xs.length >= 2, `sort failure row ${xs} needs two elements`)
+    return `#guard (${call} : JsResult Unit (List JsNum)).run = ${failModel(outcome.fault)}`
+  }
+  // A consistent comparator has a unique stable result: Node's.
+  return `#guard (${call} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(xs.toSorted(cmp.js))})`
 }
 
 function encSortDefault(xs) {
@@ -363,12 +432,25 @@ function encSortDefault(xs) {
     const kb = String(b)
     return ka < kb ? -1 : kb < ka ? 1 : 0
   })
+  // The explicit key comparator above IS the default sort: cross-check.
+  check(JSON.stringify(js.map(String)) === JSON.stringify(xs.toSorted().map(String)), `sortDefault row ${xs}`)
   return `#guard (TsLean.Array.${op} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(js)})`
 }
 
-function encSortWithCmp(xs) {
-  const op = `sort ${subCmp} ${listLit(xs)}`
-  return `#guard (TsLean.Array.${op} : JsResult Unit (List JsNum)).run = some (.ok ${listLit(xs.toSorted((a, b) => a - b))})`
+// Lean literal for a JS string: its UTF-16 code units (lone surrogates
+// included, which no Lean `String` literal can carry).
+function strLit(s) {
+  const units = []
+  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
+  return `(JsString.ofUnits #[${units.join(", ")}])`
+}
+
+const strListLit = (xs) => `([${xs.map(strLit).join(", ")}] : List JsString)`
+
+// The comparator-less sort of a string array: Node's own `sort()`.
+function encSortDefaultStr(xs) {
+  const js = xs.toSorted()
+  return `#guard TsLean.Array.sortDefaultStr ${strListLit(xs)} = ${strListLit(js)}`
 }
 
 // --- grid assembly ---
@@ -473,6 +555,50 @@ const CMP_SORTED_ROWS = [
   [5, -3, 0],
   [3, 1, 2],
   [],
+  [7],
+  [2, 1],
+  [1, 1, 1],
+  [3, NaN, 1],
+  [Infinity, -Infinity, 0, -1],
+]
+
+// Deterministic longer rows (a seeded LCG, seed 29): long enough that V8's
+// TimSort merges runs and gallops rather than only insertion-sorting, and
+// tie-heavy under `mod3`, so stability is exercised against Node.
+function lcgRows() {
+  let state = 29
+  const next = () => {
+    state = (state * 1103515245 + 12345) % 2147483648
+    return state
+  }
+  const rows = []
+  for (const n of [8, 33, 70]) {
+    const xs = []
+    for (let k = 0; k < n; k += 1) xs.push(next() % 50)
+    rows.push(xs)
+  }
+  return rows
+}
+const LCG_ROWS = lcgRows()
+
+// Comparator-less string sort: the EV-11 witness ("😀" U+1F600, units
+// D83D DE00, sorts BEFORE "～" U+FF5E although its code point is larger),
+// lone surrogates, the empty string, prefixes, case, NUL, precomposed versus
+// decomposed accents, and duplicates.
+const STR_SORT_ROWS = [
+  ["～", "😀"],
+  ["😀", "～"],
+  ["b", "a", "c", "a"],
+  [],
+  ["x"],
+  ["ab", "a", "", "abc"],
+  ["B", "a", "A", "b"],
+  ["a\u0000", "a", "a\u0001"],
+  ["\u00e9", "e\u0301", "e", "f"],
+  ["\ud800", "\udc00", "\uffff", "\ud83d\ude00", "\ud7ff"],
+  ["\ud83d\ude00", "\ud83d", "\ud83d\ude01", "\ud83c\udfff"],
+  ["10", "9", "1", "-1", "Infinity", "NaN"],
+  ["z", "y", "x", "w", "v", "u", "t", "s", "r", "q", "p", "o", "n", "m", "l", "k", "j", "i", "h", "g", "f", "e", "d", "c", "b", "a", "z", "a", "m", "n", "\uff5e", "\ud83d\ude00", "A"],
 ]
 
 function sectionComment(text) {
@@ -573,27 +699,41 @@ function generate() {
   }
   guards.push(encFlatMapMString([1, 1.5]))
 
-  // Sorting (§7): comparator sorts, the default ToString sort, and the two
-  // deliberate failures (frac comparator result, inconsistent comparator).
-  guards.push(sectionComment("toSorted/sort — stable comparator sorts, EL-COMP-014 §7"))
-  for (const xs of CMP_SORTED_ROWS) guards.push(encToSorted(xs, subCmp, (a, b) => a - b))
-  guards.push(encSortWithCmp([10, 9, 1]))
-
-  guards.push(sectionComment("toSorted with a NaN comparator result (equal), EL-COMP-014 §7"))
-  guards.push(encToSorted([2, 1], nanCmp, () => NaN))
-  guards.push(encToSorted([1, 2], nanCmp, () => NaN))
-
-  guards.push(sectionComment("toSorted with a frac comparator result — Node reorders, the model refuses (§7)", ))
-  guards.push(encToSorted([1, 2], fracCmp, () => 1.5, failModel("nonIntegral")))
-
-  guards.push(sectionComment("toSorted with an inconsistent comparator — Node reorders freely, the model fails unsupported (§7)"))
-  guards.push(encToSorted([1, 2], incoherentCmp, () => 1, failModel("unsupported")))
-  guards.push(encToSorted([1, 1], incoherentCmp, () => 1, failModel("unsupported")))
+  // Sorting (§7): comparator sorts (every comparator on every row; the model
+  // answers Node's unique stable result for a consistent comparator and fails
+  // on a throwing, frac-valued or inconsistent one), the default ToString sort
+  // of numbers, and the comparator-less string sort.
+  guards.push(sectionComment("toSorted/sort — stable comparator sorts; failures on throwing, frac-valued or inconsistent comparators, EL-COMP-014 §7"))
+  let cmpRows = 0
+  for (const name of Object.keys(CMP)) {
+    for (const xs of CMP_SORTED_ROWS) {
+      guards.push(encToSorted(xs, name))
+      cmpRows += 1
+    }
+  }
+  for (const name of ["sub", "mod3", "zero", "infDesc"]) {
+    for (const xs of LCG_ROWS) {
+      guards.push(encToSorted(xs, name))
+      cmpRows += 1
+    }
+  }
+  for (const xs of [[0, 1, 2], [2, 1, 0], [1, 2, 0, 1]]) {
+    guards.push(encToSorted(xs, "cyclic"))
+    cmpRows += 1
+  }
+  for (const xs of [[10, 9, 1], [4, 1, 1, 7, 4], [3, NaN, 1]]) {
+    guards.push(encToSorted(xs, "mod3", "sort"))
+    guards.push(encToSorted(xs, "sub", "sort"))
+    cmpRows += 2
+  }
 
   guards.push(sectionComment("sortDefault — ToString keys, code-unit order ([10, 9, 1] sorts to [1, 10, 9]), EL-COMP-014 §7"))
   for (const xs of SORTED_ROWS) guards.push(encSortDefault(xs))
 
-  const counts = `Grid: ${INDEX_ARRAYS.length * 6} getIndex rows, ${INDEX_ARRAYS.length * 8} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${CMP_SORTED_ROWS.length + 1 + 2 + 2 + SORTED_ROWS.length} sorting rows.`
+  guards.push(sectionComment("sortDefaultStr — comparator-less string sort, UTF-16 code-unit order (EV-11: \"😀\" < \"～\"), EL-COMP-014 §7"))
+  for (const xs of STR_SORT_ROWS) guards.push(encSortDefaultStr(xs))
+
+  const counts = `Grid: ${INDEX_ARRAYS.length * 6} getIndex rows, ${INDEX_ARRAYS.length * 8} atIndex rows, ${SLICE_ROWS.length} slice rows, ${JOIN_ROWS.length} join rows, ${SEARCH_ARRAYS.length * SEARCH_KEYS.length * 3} search rows, ${CALLBACK_ARRAYS.length * 8} pure callback rows, ${MONADIC_ARRAYS.length * 6 + 1} monadic callback rows, ${CALLBACK_ARRAYS.length * 2 + 3 + REDUCE1M_ARRAYS.length} reduce rows, ${FLAT_ROWS.length + FLATMAP_ARRAYS.length * 2 + 1} flattening rows, and ${cmpRows + SORTED_ROWS.length + STR_SORT_ROWS.length} sorting rows.`
   return {
     title: "GridArray",
     intro: [
@@ -602,10 +742,10 @@ function generate() {
       "asserted against the normative rows of EL-COMP-014; a guard here is a",
       "build-time differential test of `TsLean.Array` against JavaScript.",
       "Rows asserting a model failure are justified by the JS side of the",
-      "row (an erased frac, an unsafe integer, or an inconsistent",
-      "comparator), the same convention as GridNum.",
+      "row (an erased frac, an unsafe integer, or a throwing, frac-valued",
+      "or inconsistent comparator), the same convention as GridNum.",
     ],
-    imports: ["import TsLean.Num", "import TsLean.Result", "import TsLean.Array"],
+    imports: ["import TsLean.Num", "import TsLean.Result", "import TsLean.String", "import TsLean.Array"],
     component: "EL-COMP-014",
     guards,
   }

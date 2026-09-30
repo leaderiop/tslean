@@ -74,24 +74,7 @@
     }
   ],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/Array#prototype.sort",
-      "origin": {
-        "k": "lib",
-        "name": "es/Array#prototype.sort"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "k": "str"
-        },
-        "k": "array",
-        "readonly": false
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -238,8 +221,8 @@
           "k": "return",
           "value": {
             "args": [],
-            "ext": "x:es/Array#prototype.sort",
-            "k": "extCall",
+            "k": "libCall",
+            "model": "lib:es/Array#prototype.sort",
             "receiver": {
               "items": [
                 {
@@ -363,11 +346,12 @@
       "effects": {
         "async": false,
         "libEffects": [
+          "lib:es/Array#prototype.sort",
           "lib:es/Set#constructor"
         ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/visible-fields.ts#unionFields",
@@ -431,13 +415,7 @@
         "start": 951
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],

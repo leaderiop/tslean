@@ -58,6 +58,14 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
   method("Array", "includes", 1),
   method("Array", "indexOf", 1),
   method("Array", "join", 0, undefined, "opaque"),
+  // `Array.prototype.sort` (ECMA-262 §23.1.3.30, T-P2-29): `sort()` over
+  // strings (`sortDefaultStr`, UTF-16 code-unit order) or numbers
+  // (`sortDefault`, `String(x)` keys), and `sort(cmp)` (`TsLean.Array.sort`,
+  // exact on a consistent comparator, a model failure otherwise). The in-place
+  // update is legal only on a fresh receiver (receiver-mutation.ts, TSL-E313),
+  // so the functional result is the whole effect. No `throws`: a comparator's
+  // exception is a model failure, not a JS throw (EL-COMP-014 §7).
+  method("Array", "sort", 0),
   method("String", "slice", 0, undefined, "opaque"),
   method("String", "indexOf", 1, undefined, "opaque"),
   method("String", "startsWith", 1, undefined, "opaque"),

@@ -442,7 +442,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         if (isDiagnostic(lowered)) return lowered
         receiver = lowered
       }
-      if (typedShapeRejection(model!, receiver, args) === undefined) {
+      if (typedShapeRejection(ctx, model!, receiver, args) === undefined) {
         const type = typeAt(ctx, node)
         return { k: "libCall", model: model!, receiver, args, type, span: ctxSpan(ctx, node) }
       }
@@ -522,10 +522,22 @@ function callbackShape(ctx: LowerContext, node: Node): { readonly parameters: nu
  * reason. The receiver and argument TYPES are checked afterwards
  * (`typedShapeRejection`). */
 function unmodelledCallShape(ctx: LowerContext, model: string, args: readonly Node[]): string | undefined {
-  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce|flat|slice|concat|includes|indexOf)$/.exec(model)
+  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce|flat|slice|concat|includes|indexOf|sort)$/.exec(model)
   if (m === null) return undefined
   const method = m[1]!
   switch (method) {
+    case "sort": {
+      // `sort()` (the default string-key order) or `sort(cmp)`; JavaScript
+      // calls the comparator with exactly `(x, y)` (ECMA-262 §23.1.3.30.2).
+      if (args.length === 0) return undefined
+      if (args.length !== 1) return "`sort` with more than one argument"
+      const shape = callbackShape(ctx, args[0]!)
+      if (shape === undefined) return "the `sort` comparator has no single call signature (an `undefined` comparator included)"
+      if (shape.rest || shape.parameters !== 2) {
+        return `the \`sort\` comparator declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: the facade form passes exactly the two compared elements`
+      }
+      return undefined
+    }
     case "flat":
       return args.length === 0 ? undefined : "`flat` with a depth argument is not modelled (only the default depth 1)"
     case "slice":
@@ -559,9 +571,30 @@ function callbackShapeRejection(ctx: LowerContext, method: string, callback: Nod
 
 const sameType = (a: TsirType, b: TsirType): boolean => JSON.stringify(a) === JSON.stringify(b)
 
-/** The type-level part of the row shapes: which element types the equality and
- * concatenation rows model. Undefined when the call is modelled. */
-function typedShapeRejection(model: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): string | undefined {
+/** Whether a value of `type` may be `undefined` at run time (an alias is
+ * followed; anything the IR does not describe precisely may). */
+function mayHoldUndefined(ctx: LowerContext, type: TsirType, seen: ReadonlySet<string> = new Set()): boolean {
+  switch (type.k) {
+    case "undef":
+    case "void":
+    case "opaque":
+    case "lib":
+      return true
+    case "option":
+      return type.none !== "null"
+    case "ref": {
+      const decl = ctx.types.decls.get(type.decl)
+      if (decl === undefined || seen.has(type.decl)) return true
+      return decl.k === "alias" ? mayHoldUndefined(ctx, decl.target, new Set([...seen, type.decl])) : false
+    }
+    default:
+      return false
+  }
+}
+
+/** The type-level part of the row shapes: which element types the equality,
+ * concatenation and sort rows model. Undefined when the call is modelled. */
+function typedShapeRejection(ctx: LowerContext, model: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): string | undefined {
   if (model === "lib:es/Set#prototype.has" || model === "lib:es/ReadonlySet#prototype.has") {
     // The row wraps the argument in the key the ELEMENT type names, so the set
     // must hold strings, numbers or booleans and the argument must be of that
@@ -571,11 +604,20 @@ function typedShapeRejection(model: string, receiver: TsirExpr | null, args: rea
     if (kind !== "str" && kind !== "num" && kind !== "bool") return "a `Set.prototype.has` over an element type that is not string, number or boolean"
     return args.length === 1 && args[0]!.type.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
   }
-  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf)$/.exec(model)
+  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf|sort)$/.exec(model)
   if (m === null) return undefined
   if (receiver === null || receiver.type.k !== "array") return "the receiver is not an array value"
   const elem = receiver.type.elem
   switch (m[1]) {
+    case "sort":
+      // `undefined` elements sort last WITHOUT a comparison (ECMA-262
+      // §23.1.3.30.1 SortIndexedProperties), which no facade row models; the
+      // comparator-less order is modelled over the element types whose
+      // `ToString` key the facade computes exactly: strings (the string
+      // itself, `sortDefaultStr`) and numbers (`String(x)`, `sortDefault`).
+      if (mayHoldUndefined(ctx, elem)) return "a `sort` over elements that may be `undefined`"
+      if (args.length === 0) return elem.k === "str" || elem.k === "num" ? undefined : "a comparator-less `sort` over an element type that is not string or number"
+      return args[0]!.type.k === "fn" ? undefined : "a `sort` comparator that is not a function value"
     case "slice":
       // `slice(undefined, 2)` or an optional bound is `number | undefined`, not `num`.
       return args.every((a) => isNumType(a.type)) ? undefined : "a `slice` bound that is not a plain number"

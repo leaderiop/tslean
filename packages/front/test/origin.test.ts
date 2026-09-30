@@ -134,6 +134,7 @@ describe("library model registry", () => {
       "lib:es/Array#prototype.includes",
       "lib:es/Array#prototype.indexOf",
       "lib:es/Array#prototype.join",
+      "lib:es/Array#prototype.sort",
       "lib:es/String#prototype.slice",
       "lib:es/String#prototype.indexOf",
       "lib:es/String#prototype.startsWith",

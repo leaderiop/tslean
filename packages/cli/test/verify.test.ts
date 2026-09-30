@@ -91,7 +91,7 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     const provenance = report.theorems.filter((t) => t.name.startsWith("TsLeanProofs.PermissionProvenance.") && t.about.length > 0)
     expect(provenance.length).toBeGreaterThan(0)
     for (const t of provenance) expect(t.assumptions).toContain("d:fixture.apps/permission-provenance.ts")
-    for (const [constant, n] of [["ExtEvery", 1], ["ExtSlice", 1], ["SortSpec", 1], ["Specs", 1]] as const) {
+    for (const [constant, n] of [["ExtEvery", 1], ["ExtSlice", 1], ["Specs", 1]] as const) {
       const using = report.theorems.filter((t) => t.hypotheses.some((h) => h.register?.endsWith(`.${constant}`) === true))
       expect(using.length, constant).toBeGreaterThanOrEqual(n)
       for (const t of using) expect(t.assumptions.some((a) => a.endsWith(`.${constant}`))).toBe(true)

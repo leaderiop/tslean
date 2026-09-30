@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-30): CCR-EL-171 — T-P2-29 completes the order laws of §2 in the library: `lt_trans`, `le_trans` and `le_antisymm` join `lt_irrefl`, `lt_asym`, `lt_total` and `le_iff_lt_or_eq`, so the code-unit order is a strict total order by theorem, and the comparator-less `sort()` of a string array (EL-COMP-014 §7, `TsLean.Array.sortDefaultStr`) is proved a unique sorted permutation. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-103 — The `JsString` domain, UTF-16 code-unit representation, scalar-value construction boundary, code-unit total order, the `ToIntegerOrInfinity` index model with its `frac` failure policy, indexing and slicing, string search with the empty-pattern rows, `split` with the code-unit separator, the `trim` whitespace set, `repeat`/padding with the engine-length boundary, GetSubstitution for string-pattern replacement, and the ASCII-only case-mapping model are established. |
 
 This document is the normative string contract shared by the TypeScript
@@ -53,9 +54,11 @@ representation.
 | `s < t`, `s <= t`, `s > t`, `s >= t` | lexicographic comparison over code units with a proper prefix ordered first (`lt`/`le`, §2.1; ECMA-262 §22.1.3.10); `>` and `>=` lower to the swapped `lt`/`le` |
 
 The code-unit order is a strict total order. `lt_total` proves every pair is
-ordered one way or equal, `lt_asym` its asymmetry, and `le_iff_lt_or_eq`
-relates `le` to `lt` and equality. This is what makes JS `sort()` on strings
-deterministic, and it fixes EV-11: JavaScript orders `"😀"` before `"！"`
+ordered one way or equal, `lt_irrefl` and `lt_asym` its irreflexivity and
+asymmetry, `lt_trans`/`le_trans` its transitivity, `le_antisymm` the
+antisymmetry of `le`, and `le_iff_lt_or_eq` relates `le` to `lt` and equality.
+This is what makes JS `sort()` on strings deterministic (the stable sort of a
+string array is its unique `le`-sorted permutation, EL-COMP-014 §7), and it fixes EV-11: JavaScript orders `"😀"` before `"！"`
 because the comparison sees the leading surrogate `0xD83D < 0xFF01`, while
 Lean's code-point `String` order says the opposite. Proofs about sorted string
 lists MUST use `JsString.lt`/`le`, never Lean's `String` order.

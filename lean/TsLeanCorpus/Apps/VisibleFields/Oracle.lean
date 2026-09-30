@@ -11,7 +11,7 @@ def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
       let x1 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a1
-      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption (TsLean.Oracle.encList TsLean.Oracle.encStr)) TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.VisibleFields.unionFields x0 x1))
+      pure (TsLean.Oracle.observe (TsLean.Oracle.encOption (TsLean.Oracle.encList TsLean.Oracle.encStr)) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.VisibleFields.unionFields (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

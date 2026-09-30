@@ -20,6 +20,15 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "fixtures/golden/tsir/**"
   - "proof/TsLeanProofs/VisibleFields.lean"
+  - "lean/TsLean/String.lean"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/origin.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/components/012-jsstring-semantics.md"
+  - "spec/README.md"
 kpis: [TSL-E3]
 adrs: []
 evidence: [EV-11]

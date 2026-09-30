@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-09-30): CCR-EL-171 — T-P2-29 routes `Array#sort` to the facade (§6.3) and makes every sort row exact (§7): `sort()` on `string[]` is `sortDefaultStr` (UTF-16 code-unit order, total, pure), `sort()` on `number[]` stays `sortDefault`, and `sort(cmp)`/`toSorted(cmp)` call the comparator on every ordered pair and answer only for a consistent comparator, whose stable result is unique; a throwing, frac-valued or inconsistent comparator fails the model. The former documented divergence (a cyclic comparator that never contradicted itself on an evaluated pair got a deterministic, engine-independent answer that Node need not agree with) is removed, and the §8 refusal of the string default sort is lifted. |
 > | Change History | 1.3 (2026-09-29): CCR-EL-150 — T-P2-22 lifts the structural recursion gate of §6.3: the `ReadonlyArray` callback rows are interpreted in every function, so mutual recursion through a callback works and the proofs over generated code drop their hypotheses about the former opaque externals. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-149 — T-P1-21 makes the number element equalities fallible (§5): two erased `frac` operands fail `nonIntegral` instead of comparing equal, so `[0.5].includes(0.7)` no longer answers `true`; the search rows of §6.3 use `includesM`/`indexOfM` and the pure number equalities are removed. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30 adds §6.3, the translator rows and the exact call shapes each models (registry status contract; `reduce(f, init)`, `slice`, `concat`, `includes`, `indexOf`), and states which shapes stay the opaque external. |
@@ -154,6 +155,7 @@ checker's signature and the operand types, never guessed:
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
+| `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, aliases); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
 The `ReadonlyArray` forms of the callback rows (`map`, `filter`, `find`,
@@ -175,7 +177,8 @@ A recursive translated call may sit inside a monadic callback
 is monotone in the callback argument, so `TsLean.Array` registers
 `@[partial_fixpoint_monotone]` lemmas for **every** monadic variant:
 `mapM`, `filterM`, `findM`, `findIdxAuxM`, `findLastIndexM`, `someM`,
-`everyM`, `reduceM`, `reduce1M`, and `flatMapM`. The translator MUST emit
+`everyM`, `reduceM`, `reduce1M`, `flatMapM`, and the comparator sorts
+`cmpSignM`, `signMatrix`, `toSorted` and `sort` (§7). The translator MUST emit
 calls only against these combinators (or core combinators already registered
 in `Init.Internal.Order.Lemmas`) when a recursive callback is in scope; any
 new monadic combinator lands together with its lemma, or the translated
@@ -191,43 +194,65 @@ hypotheses and rewrite.
 
 ## 7. Sorting
 
-`toSorted(cmp)` sorts stably (merge sort; ES2019 requires stability) under the
-sign-normalized comparator:
+A comparator result is sign-normalized:
 
 | Comparator result | Meaning |
 | --- | --- |
-| `int 0` or `nan` | equal (SortCompare maps NaN to `+0`) |
+| `int 0` or `nan` | equal (CompareArrayElements maps NaN to `+0`) |
 | negative `int` | less |
 | positive `int` | greater |
 | `posInf` / `negInf` | greater / less |
 | `frac` | `fail nonIntegral` — a `frac` result has no sign in the model |
 
-**Inconsistency rule.** When the merge reorders a pair (the right head `y`
-sorts strictly before the left head `x`) it also evaluates the reversed
-comparison; if that too orders `x` before `y`, the comparator contradicted
-itself and the model fails `unsupported`. This is the model's precise,
-decidable notion of an inconsistent comparator: a cyclic or
-transitivity-violating comparator that never contradicts itself on an
-evaluated pair is NOT detected, and the stable merge still yields a
-deterministic result. Node's behavior for inconsistent comparators is
-engine-specific (V8 may reorder or throw), so the model's refusal is a
-documented divergence on already-undefined behavior.
+**Comparator sorts** (`toSorted(cmp)`, and `sort(cmp)` as the same functional
+update; mutating legality is ADR-EL-012's). An array of at most one element is
+returned unchanged without calling the comparator, like every engine. Otherwise
+the model calls the comparator on **every ordered pair** of elements, the
+diagonal included (`signMatrix`), because which pairs an engine compares is
+implementation-defined (ECMA-262 §23.1.3.30.1 SortIndexedProperties). The
+answer is then exact or a failure, never a guess:
 
-`sort(cmp)` models the JS-mutating method as the same functional update;
-mutating legality is ADR-EL-012's.
+- a call that throws a JavaScript exception fails the model `unsupported`
+  (`cmpSignM`): whether Node throws depends on whether its algorithm reaches
+  that pair; a call that fails the model propagates its failure;
+- the indices are merge-sorted stably by "sign ≤ 0" and the sign matrix is
+  checked to be **exactly** the one induced by the resulting dense ranks
+  (`sortBySigns`): `sign i j` is the sign of `rank i − rank j` for every pair.
+  This holds iff the comparator is consistent on these elements (a total
+  preorder with `cmp(a, a) = 0` and antisymmetric signs, ECMA-262
+  §23.1.3.30). Then the stable sorted order is unique and equals the result of
+  every conforming engine (ES2019 requires stability; V8's TimSort only reads
+  comparator signs). Any other matrix — a contradiction on a pair, a cycle, a
+  broken transitivity, an element unequal to itself — is an inconsistent
+  comparator whose order the specification leaves implementation-defined, and
+  the model fails `unsupported`.
 
-**Default sort** (`a.sort()`, no comparator, over number elements): every
-element is converted by the `String()` row of EL-COMP-006 and the resulting
-keys compare in code-unit order — `[10, 9, 1]` sorts to `[1, 10, 9]`. The
-`String()` outputs of the v0 numeric model are ASCII, where code-unit order
-and Lean `String` order coincide; the `undefined`-elements-last row is
-vacuous over number arrays. The conversion happens **lazily inside
-comparisons**, like SortCompare: an array whose comparisons never involve a
-nondisplayable element (any length-1 array, and arrays the merge never
-compares against the bad element) sorts without failing. The default sort
-over string elements (UTF-16 code-unit keys) lands with the `JsString`
-instantiation of EL-COMP-012; until then the front-end admits the default
-sort only on number arrays.
+The cost is `n²` comparator calls; the combinators `cmpSignM`, `signMatrix`,
+`toSorted` and `sort` carry `@[partial_fixpoint_monotone]` lemmas (§6.1), so a
+recursive call may sit inside a comparator.
+
+**Default sort over numbers** (`a.sort()` on number elements, `sortDefault`):
+every element is converted by the `String()` row of EL-COMP-006 and the
+resulting keys compare in code-unit order — `[10, 9, 1]` sorts to
+`[1, 10, 9]`. The `String()` outputs of the v0 numeric model are ASCII, where
+code-unit order and Lean `String` order coincide; the `undefined`-elements-last
+row is vacuous over number arrays. The conversion happens **lazily inside
+comparisons**, like CompareArrayElements: an array whose comparisons never
+involve a nondisplayable element (any length-1 array) sorts without failing.
+With at least two elements every element takes part in some comparison of the
+merge, so a successful result used every key and is the unique stable sort by
+those (totally ordered) keys.
+
+**Default sort over strings** (`a.sort()` on string elements,
+`sortDefaultStr`): the keys are the strings themselves, compared by
+`JsString.lt`, the UTF-16 code-unit order of EL-COMP-012 §2 (`"😀"` sorts
+before `"～"`, EV-11). The order is a strict total order, so the result is the
+unique `le`-sorted permutation of the input; it never calls user code and
+never fails, and the translator emits it as a pure term. The spec lemmas
+`sortDefaultStr_perm`, `sortDefaultStr_sorted`, `mem_sortDefaultStr`,
+`sortDefaultStr_eq_of_perm_sorted` (any sorted permutation IS the result) and
+`sortDefaultStr_perm_eq` (the result depends only on the multiset) are what
+proofs use.
 
 ## 8. Explicitly refused operations
 
@@ -242,8 +267,8 @@ silently approximated:
   arguments (§5);
 - `Array.from` with iterables, typed arrays, array subclasses, and
   `Array.isArray` (static, type-directed);
-- `sort`'s default form on non-number element types until the `JsString`
-  instantiation (§7);
+- `sort`'s default form on element types other than `string` and `number`,
+  and `sort` over elements that may be `undefined` (§6.3, §7);
 - element arguments to `concat`, and `flat` at depths other than 1.
 
 ## 9. Justification and validation obligations

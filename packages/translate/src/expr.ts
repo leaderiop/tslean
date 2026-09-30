@@ -106,6 +106,11 @@ const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
   // there exactly like `JsNum.strictEq` (T-P1-21).
   "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
   "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
+  // `xs.sort(cmp)` (EL-COMP-014 §7): the comparator is called on every
+  // ordered pair and the sort is exact on a consistent comparator; an
+  // inconsistent, throwing or frac-valued one fails the model. The
+  // comparator-less forms are chosen by the element type (`libRow`).
+  "lib:es/Array#prototype.sort": { fn: "TsLean.Array.sort", monadic: true, receiver: "last" },
   // `xs.flat()` (depth 1): pure.
   "lib:es/Array#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
   "lib:es/ReadonlyArray#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
@@ -137,13 +142,35 @@ export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
 /** The facade functions the rows name (and the equality functions
  * `includes`/`indexOf` pass): a test checks each one exists in `TsLean`. */
 export const LIB_CALL_FACADE_NAMES: readonly string[] = [
-  ...new Set([...Object.values(LIB_CALL_TABLE).map((row) => row.fn), "TsLean.Array.sameValueZeroNumM", "TsLean.Array.strictNumM", "TsLean.JsSet.hasM", "TsLean.JsSet.ofValuesM"]),
+  ...new Set([
+    ...Object.values(LIB_CALL_TABLE).map((row) => row.fn),
+    "TsLean.Array.sameValueZeroNumM",
+    "TsLean.Array.strictNumM",
+    "TsLean.JsSet.hasM",
+    "TsLean.JsSet.ofValuesM",
+    "TsLean.Array.sortDefaultStr",
+    "TsLean.Array.sortDefault",
+  ]),
 ].sort()
+
+/** The comparator-less `sort()` rows, by element type (ECMA-262 §23.1.3.30.2:
+ * the keys are `ToString` of the elements, compared by code units). Strings
+ * are their own keys and the order is total, so the string sort is pure;
+ * numbers are displayed by the fallible `String()` row. Any other element type
+ * has no row: the front-end keeps that call the opaque external. */
+const DEFAULT_SORT_ROWS: ReadonlyMap<string, LibCallRow> = new Map<string, LibCallRow>([
+  ["str", { fn: "TsLean.Array.sortDefaultStr", monadic: false, receiver: "first" }],
+  ["num", { fn: "TsLean.Array.sortDefault", monadic: true, receiver: "first" }],
+])
 
 /** The row of a `libCall`: the table row, except that a `Set` of numbers is
  * built by the fallible `ofValuesM` (two `frac` elements cannot be told apart,
- * T-P1-21), while string and boolean sets keep the pure `ofValues`. */
+ * T-P1-21), while string and boolean sets keep the pure `ofValues`, and a
+ * comparator-less `sort()` takes the row of its element type. */
 function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow | undefined {
+  if (expr.model === "lib:es/Array#prototype.sort" && expr.args.length === 0) {
+    return expr.receiver !== null && expr.receiver.type.k === "array" ? DEFAULT_SORT_ROWS.get(expr.receiver.type.elem.k) : undefined
+  }
   if (expr.model === "lib:es/Set#constructor" && expr.type.k === "set" && setKey(expr.type.elem) === "TsLean.JsKey.num") {
     return { fn: "TsLean.JsSet.ofValuesM", monadic: true, receiver: "first" }
   }

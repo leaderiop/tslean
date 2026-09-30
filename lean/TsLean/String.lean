@@ -262,6 +262,33 @@ private theorem lexLt_total : ∀ xs ys : List UInt16,
           show (if (y : UInt16) = x then lexLt ys xs else decide (y < x)) = true
           rw [ite_eq_right (show ¬ (y = x) from fun hxy => he hxy.symm)]; exact h
 
+private theorem lexLt_trans : ∀ xs ys zs : List UInt16,
+    lexLt xs ys = true → lexLt ys zs = true → lexLt xs zs = true
+  | [], [], _, h1, _ => Bool.noConfusion h1
+  | [], _ :: _, [], _, h2 => Bool.noConfusion h2
+  | [], _ :: _, _ :: _, _, _ => rfl
+  | _ :: _, [], _, h1, _ => Bool.noConfusion h1
+  | _ :: _, _ :: _, [], _, h2 => Bool.noConfusion h2
+  | x :: xs, y :: ys, z :: zs, h1, h2 => by
+      simp only [lexLt] at h1 h2 ⊢
+      by_cases hxy : x = y
+      · subst hxy
+        by_cases hxz : x = z
+        · subst hxz
+          simp only [ite_true] at h1 h2 ⊢
+          exact lexLt_trans xs ys zs h1 h2
+        · simp only [hxz, ite_false] at h2 ⊢
+          exact h2
+      · by_cases hyz : y = z
+        · subst hyz
+          simp only [hxy, ite_false] at h1 ⊢
+          exact h1
+        · simp only [hxy, hyz, ite_false, decide_eq_true_eq] at h1 h2
+          have hlt : x.toNat < z.toNat := Nat.lt_trans h1 h2
+          have hxz : x ≠ z := fun h => by subst h; exact Nat.lt_irrefl _ hlt
+          simp only [hxz, ite_false, decide_eq_true_eq]
+          exact hlt
+
 /-- `<` is irreflexive (§2.1). -/
 theorem lt_irrefl (a : JsString) : a.lt a = false := lexLt_irrefl a.units.toList
 
@@ -301,6 +328,34 @@ theorem le_iff_lt_or_eq (a b : JsString) : a.le b = true ↔ (a.lt b = true ∨ 
     rcases h with h | h
     · exact (by simp only [le, lt_asym a b h, Bool.not_false])
     · exact (by simp only [le, h, lt_irrefl b, Bool.not_false])
+
+/-- `<` is transitive (§2.1): with irreflexivity it is a strict total order,
+which is what makes the comparator-less `sort()` of a string array a unique
+answer (`TsLean.Array.sortDefaultStr`, EL-COMP-014 §7). -/
+theorem lt_trans (a b c : JsString) (h1 : a.lt b = true) (h2 : b.lt c = true) :
+    a.lt c = true :=
+  lexLt_trans a.units.toList b.units.toList c.units.toList h1 h2
+
+/-- `<=` is transitive (§2.1). -/
+theorem le_trans (a b c : JsString) (h1 : a.le b = true) (h2 : b.le c = true) :
+    a.le c = true := by
+  simp only [le, Bool.not_eq_true'] at h1 h2 ⊢
+  cases hca : c.lt a
+  · rfl
+  · exfalso
+    rcases lt_total b c with h | h | h
+    · have := lt_trans b c a h hca
+      rw [h1] at this; exact Bool.noConfusion this
+    · subst h; rw [h1] at hca; exact Bool.noConfusion hca
+    · rw [h2] at h; exact Bool.noConfusion h
+
+/-- `<=` is antisymmetric (§2.1): distinct strings are strictly ordered. -/
+theorem le_antisymm (a b : JsString) (h1 : a.le b = true) (h2 : b.le a = true) : a = b := by
+  rcases (le_iff_lt_or_eq a b).1 h1 with h | h
+  · rcases (le_iff_lt_or_eq b a).1 h2 with h' | h'
+    · rw [lt_asym a b h] at h'; exact Bool.noConfusion h'
+    · exact h'.symm
+  · exact h
 
 /-- Strict equality is unit equality, so the derived `DecidableEq` decides
 JS `===` on strings (§2). -/
