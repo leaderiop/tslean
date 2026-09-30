@@ -330,6 +330,12 @@ describe("the sentinel spellings \"NaN\"/\"+Inf\"/\"-Inf\" (T-P4-12): typed read
     expect(compareValues(nanNode, leanJson('"NaN"').value, NUM, ctx)).toBeNull()
     expect(compareValues(nanStringNode, leanJson('"NaN"').value, NUM, ctx)).not.toBeNull()
     expect(compareValues({ k: "str", value: "+Inf" }, leanJson('"+Inf"').value, { k: "ref", decl: "t:m#E" as TypeId }, ctx)).toBeNull()
+    // Through `T | undefined` (the nightly profile's find: `findReceipt(): string | undefined`).
+    const optStr: TsirType = { k: "option", some: STR, none: "undef" }
+    expect(compareValues({ k: "str", value: "+Inf" }, leanJson('"+Inf"').value, optStr, ctx)).toBeNull()
+    expect(compareValues({ k: "posInf" }, leanJson('"+Inf"').value, optStr, ctx)).not.toBeNull()
+    expect(compareValues({ k: "undef" }, leanJson('{"undef":true}').value, optStr, ctx)).toBeNull()
+    expect(compareValues({ k: "rec", fields: [["a", { k: "int", digits: "1" }], ["opt", { k: "str", value: "NaN" }], ["u", { k: "undef" }]] }, leanJson('{"rec":[["a",{"int":"1"}],["opt","NaN"],["u",{"undef":true}]]}').value, R, ctx)).toBeNull()
     // Inside containers and records, by the element / field type.
     expect(compareValues({ k: "arr", items: [nanStringNode, { k: "str", value: "-Inf" }] }, leanJson('{"arr":["NaN","-Inf"]}').value, { k: "array", elem: STR, readonly: true }, ctx)).toBeNull()
     expect(compareValues({ k: "map", entries: [[nanStringNode, nanNode]] }, leanJson('{"map":[["NaN","NaN"]]}').value, { k: "map", key: STR, value: NUM }, ctx)).toBeNull()

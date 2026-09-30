@@ -225,32 +225,30 @@ function stringTyped(ty: TsirType | null, decl: TsirTypeDecl | undefined): boole
 export function retype(v: TslValue, declared: TsirType | null, ctx: ValueTypeContext): TslValue {
   const { ty, decl } = resolveType(declared, { ctx, ambiguous: null })
   if (ty === null || structural(ty)) return v
+  // `T | undefined`: a present value is read at `T` (found by the nightly
+  // profile: `findReceipt(): string | undefined` answering "+Inf").
+  if (ty.k === "option") return v.k === "undef" ? v : retype(v, ty.some, ctx)
   const text = sentinelText(v)
   if (text !== undefined) return stringTyped(ty, decl) ? { k: "str", value: text } : v
   switch (v.k) {
     case "arr":
-      if (ty.k === "option") return retype(v, ty.some, ctx)
       if (ty.k === "array") return { k: "arr", items: v.items.map((x) => retype(x, ty.elem, ctx)) }
       if (ty.k === "tuple") return { k: "arr", items: v.items.map((x, i) => retype(x, ty.elems[i] ?? null, ctx)) }
       return v
     case "set":
-      if (ty.k === "option") return retype(v, ty.some, ctx)
       return ty.k === "set" ? { k: "set", values: v.values.map((x) => retype(x, ty.elem, ctx)) } : v
     case "map":
-      if (ty.k === "option") return retype(v, ty.some, ctx)
       return ty.k === "map" ? { k: "map", entries: v.entries.map(([a, b]) => [retype(a, ty.key, ctx), retype(b, ty.value, ctx)] as const) } : v
     case "rec": {
-      if (ty.k === "option") return retype(v, ty.some, ctx)
       if (decl?.k !== "record") return v
       return { k: "rec", fields: v.fields.map(([n, x]) => [n, retype(x, decl.fields.find((f) => f.name === n)?.type ?? null, ctx)] as const) }
     }
     case "variant": {
-      if (ty.k === "option") return retype(v, ty.some, ctx)
       const variant = decl?.k === "union" ? decl.variants.find((c) => c.tag === v.tag) : undefined
       return variant === undefined ? v : { k: "variant", tag: v.tag, value: retype(v.value, { k: "ref", decl: variant.record }, ctx) }
     }
     default:
-      return ty.k === "option" ? retype(v, ty.some, ctx) : v
+      return v
   }
 }
 
