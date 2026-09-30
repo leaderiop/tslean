@@ -3,7 +3,7 @@ id: T-PS-18
 title: "The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: claude-impl-ps18
 claimed_at: 2026-09-30T15:03:17Z
 size: S
@@ -71,3 +71,21 @@ T-PS-13 installs one listener per signal on the first pass and keeps it (removin
   - `attachSpecAnnotations` now returns a Promise. Its only caller is `extractProgram`, which was already async.
 - Residual (inherent to Node, documented in the lifetime comment): a signal that lands between the release's poll phase and the `removeListener` call itself, in the same loop turn, can still be dropped. Every removal of a Node signal listener has this window. It is microseconds long, and it comes after the pass, not during it.
 - Open: none.
+
+### 2026-09-30T20:25Z · claude-reviewer-ps18 · review → done
+- Reviewed together with T-PS-22 (one branch). Rebased onto main twice: first cade7604, then 31104f4a after T-P4-05 landed.
+- Checked:
+  - Owner judgement: `process.kill(pid, 0)` EPERM counts as alive; ESRCH and invalid pids count as dead. A pid reused by a live unrelated process keeps the directory (safe). Our pid with another thread id is kept, because worker_threads share the pid; our pid with this thread is removed only when not live, since the pass is synchronous and per-thread `liveSpecDirs` is checked first. A negative pid cannot reach `kill` because the regex has no sign.
+  - Name parse: the regexes are anchored, have no separators, have no leading-zero pids, and cannot collide with the legacy `[A-Za-z0-9]{6}`. `lstat` must report a directory, so a symlink is never followed. `rmSync` on a symlink swapped in after `lstat` unlinks the link, not its target.
+  - Signals: re-raise happens only when ours is the only listener. After uninstall, Node restores SIG_DFL, so the process dies by the signal (exit 128+n); Node resets inherited SIG_IGN at startup (checked: `trap "" HUP; exec node …` → exit 129), so there is no nohup regression. A host listener added mid-pass makes the count >1: nothing is re-raised and the host decides. The concurrent-hold counter is sound. Windows is not a supported platform.
+  - `attachSpecAnnotations` is now async. Its only caller is `extractProgram` (`return` inside an async function), and it is not exported from the package index. Rejections propagate to the awaited promise. A `createSpecDir` failure already escaped as a throw before this change; it is now a rejection after release (tested).
+  - Two-immediate release: an independent mutation to one immediate makes the I/O-callback "not dropped" test fail (reproduced).
+  - Tests: fs hooks live only in child-process prelude strings, and nothing in production reads them. No timeout or assertion was loosened. The old SIGKILL test's `owner.json` read became a name-records-the-pid assertion, which is equivalent.
+- Reviewer fix (b6287038, red then green): the host tag in the directory name was a 12-hex-digit prefix of SHA-256(hostname). The sweep now requires the **full** SHA-256 (64 hex) over `hostname \0 pid-namespace` (`/proc/self/ns/pid`, empty where absent). This closes two cases: (a) hosts sharing a filesystem whose prefixes collide, each judging the other's live pid dead, and (b) the stronger real-world case of containers with one hostname (e.g. `--network host`) but separate pid namespaces, which see each other's live pids as dead (also present in T-PS-13's exact-hostname rule). A victim of either case would not crash: its pass would get TSL-E262 on every spec. New sweep cases: a tag equal to our 12-digit prefix, and a tag differing only in the last digit, are both kept. Red: with the 12-digit code, the updated sweep test fails. Green after the fix. The pid-namespace input cannot be exercised on darwin (there is no /proc).
+- Residuals (no task filed): two copies of `@ts-lean/front` in one process would each see listenerCount 2, so neither re-raises a signal that lands during a pass. The microsecond window before `removeListener` remains, as documented.
+- Commands:
+  - `pnpm vitest run packages/front/test/specs-wiring.test.ts` → 20 of 20 runs, 25/25 each (load average 15–100).
+  - `pnpm vitest run packages/front` → 43 files, 3245 passed.
+  - `pnpm tsc -p packages/tsconfig.json` → 0.
+  - `pnpm check` → exit 0 (163 files, 4301 tests).
+  - `node scripts/check-plan.mjs` → OK.
