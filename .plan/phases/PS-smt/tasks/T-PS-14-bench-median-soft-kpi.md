@@ -3,9 +3,9 @@ id: T-PS-14
 title: "TSL-E5 soft-KPI miss: the seeded-bug bench median is 1.35 s against the < 1 s target"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt-2
+claimed_at: 2026-09-30T01:41:00Z
 size: S
 priority: normal
 depends_on: [T-PS-11]
