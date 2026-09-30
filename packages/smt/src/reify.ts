@@ -332,7 +332,8 @@ function decodeValue(value: string, type: TsirType, what: string, state: DecodeS
     case "array":
       return sequenceItems(value, what).map((item) => decodeValue(item, type.elem, what, state))
     default: {
-      // A record input (T-PS-15): the datatype value `(|mk:R| v1 … vn)`
+      // A record input (T-PS-15): the datatype value `(<ctor> v1 … vn)`,
+      // `<ctor>` the record's `recordCtorSymbol` (names.ts),
       // becomes a plain object with the declared fields, in order.
       const record = recordOf(type, state.types)
       if (record === undefined) throw new EncoderBug(`${what}: model sort for ${type.k} is not decodable`)

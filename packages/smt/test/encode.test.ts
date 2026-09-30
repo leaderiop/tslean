@@ -150,7 +150,7 @@ describe("encodeFunction", () => {
     expect(script).toContain("(seq.nth |v:l:accounts| 2)")
     // Iteration k only runs on paths where the array has more than k items.
     expect(script).toContain("(< 2 (seq.len |v:l:accounts|))")
-    expect(script).toMatch(/\(assert \(=> \(and \S+ \(< 3 \(seq\.len |v:l:accounts|\)\)\) bound-exceeded\)\)/)
+    expect(script).toMatch(/\(assert \(=> \(and \S+ \(< 3 \(seq\.len \|v:l:accounts\|\)\)\) bound-exceeded\)\)/)
   })
 
   it("reports the EV-13 element write as unsupported instead of dropping the branch (T-PS-10)", () => {
