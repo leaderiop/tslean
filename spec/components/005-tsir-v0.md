@@ -301,7 +301,13 @@ drifting fails the merge gate.
 The rules stated since `tsir/0` without a new key, node or kind (the front-end never
 produces `option.none = "both"`, CCR-EL-148; cyclic declaration groups and variant
 records, CCR-EL-145; the scoping rule of §5.1, CCR-EL-160) hold for every accepted
-version: they describe what a well-formed document of the family is.
+version: they describe what a well-formed document of the family is. So do the
+front-end changes that write existing shapes where it used to refuse or write `null`:
+block-bodied lambdas in expression position (CCR-EL-146), the Effect adapter's `lib`
+types, `libCall`s and `genBlock`s (CCR-EL-156), and `specs` filled on extraction
+(CCR-EL-157; the field and its meaning are `tsir/0`'s, CCR-EL-125). The golden
+manifest's declaration spans (CCR-EL-143) and the refusal codes added since belong to
+the extraction report and EL-COMP-008, not to the TSIR shape.
 
 ### 8.2 Accepted range
 

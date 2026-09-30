@@ -65,14 +65,19 @@ export function buildCorpus({ reverse = false } = {}) {
     const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
     // The goldens' version is the manifest's (T-P0-59): the envelope carries
     // it, so a golden set outside the accepted range is refused here.
-    const program = decodeTsirProgram({
-      schemaVersion: manifest.schemaVersion,
-      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-      dependencies: {},
-      modules: [rawModule],
-      diagnostics: [],
-      contentHash: HASH,
-    })
+    let program
+    try {
+      program = decodeTsirProgram({
+        schemaVersion: manifest.schemaVersion,
+        project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+        dependencies: {},
+        modules: [rawModule],
+        diagnostics: [],
+        contentHash: HASH,
+      })
+    } catch (e) {
+      throw new Error(`gen-corpus-lean: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
+    }
     const modulePath = program.modules[0]?.path ?? ""
     if (!modulePath.startsWith("apps/")) continue
     const segments = modulePath

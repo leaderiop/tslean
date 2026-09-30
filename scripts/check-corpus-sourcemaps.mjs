@@ -37,7 +37,11 @@ export function checkCorpusSourceMaps() {
     // Validate against the version the manifest states (EL-COMP-005 §8): an
     // unknown version or key is refused. The raw JSON is what is compared
     // below (the decoded value orders keys by schema, not canonically).
-    decodeTsirModule(manifest.schemaVersion, mod)
+    try {
+      decodeTsirModule(manifest.schemaVersion, mod)
+    } catch (e) {
+      throw new Error(`check-corpus-sourcemaps: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
+    }
     if (!mod.path.startsWith("apps/")) continue
     const base = `${CORPUS_DIR}/${leanBase(mod.path)}`
     const mapPath = `${base}.sourcemap.json`
