@@ -72,7 +72,9 @@ TypeScript), unconfirmed (encoder bug, TSL-S8), BOUNDED(N), or unknown —
 plus per-function and summary times. The summary and the bench label one
 verdict per function, the weakest claim its queries support: REFUTED when
 one query is replay-confirmed, BOUNDED only when every query is bounded,
-otherwise unconfirmed or unknown with that query's reason.
+otherwise unconfirmed or unknown with that query's reason. The summary's
+\`queries\` counts the answered queries by verdict (every unconfirmed
+counterexample, TSL-S8).
 No timestamps: the report content is a pure function of the corpus.`
 
 const NUM: TsirType = { k: "num" }
@@ -227,6 +229,32 @@ export async function benchEntryVerdict(
   return aggregateVerdict(parts)
 }
 
+/**
+ * Per-query counts of report rows (T-PS-21 review). Only rows of an answered
+ * query (with a `query` name) count: a function with no planned query, or
+ * whose solve threw, has one function-level `unknown` row that answers no
+ * query. The per-function summary cannot carry these counts: a function
+ * REFUTED by one query hides an unconfirmed counterexample of another, and
+ * TSL-S8 counts every unconfirmed counterexample.
+ */
+export function summarizeQueries(rows: readonly QueryVerdict[]): {
+  readonly total: number
+  readonly refuted: number
+  readonly unconfirmed: number
+  readonly bounded: number
+  readonly unknown: number
+} {
+  const answered = rows.filter((r) => r.query !== undefined)
+  const count = (v: Verdict) => answered.filter((r) => r.verdict === v).length
+  return {
+    total: answered.length,
+    refuted: count("REFUTED"),
+    unconfirmed: count("unconfirmed"),
+    bounded: count("BOUNDED"),
+    unknown: count("unknown"),
+  }
+}
+
 async function analyzeModule(
   mod: TsirModule,
   repoRoot: string,
@@ -372,14 +400,16 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
 
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all
   // its queries are (aggregateVerdict), and its time is counted once — the
-  // rows repeat it for every query.
+  // rows repeat it for every query. `queries` counts the answered queries by
+  // verdict: a function's REFUTED hides an unconfirmed query beside it, and
+  // every unconfirmed counterexample counts for TSL-S8.
   const summary = {
     functions: perFunction.length,
     refuted: perFunction.filter((f) => f.verdict === "REFUTED").length,
     unconfirmed: perFunction.filter((f) => f.verdict === "unconfirmed").length,
     bounded: perFunction.filter((f) => f.verdict === "BOUNDED").length,
     unknown: perFunction.filter((f) => f.verdict === "unknown").length,
-    queries: functions.length,
+    queries: summarizeQueries(functions),
     totalMs: Math.round(perFunction.reduce((n, f) => n + f.ms, 0)),
   }
   const report = {
@@ -396,6 +426,7 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
   const stdout = [
     `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${summary.totalMs} ms)`,
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
+    `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
     ...(bench === undefined ? [] : [`TSL-E5 bench median: ${String((bench as { medianMs: number | null }).medianMs)} ms over ${(bench as { confirmedCount: number }).confirmedCount} confirmed seeded bug(s)`]),
   ].join("\n")

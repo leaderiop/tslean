@@ -8,6 +8,7 @@ import {
   benchEntryVerdict,
   benchSet,
   NO_QUERY_REASON,
+  summarizeQueries,
   type QueryVerdict,
   type SolvedQuery,
 } from "../src/commands/analyze.ts"
@@ -83,8 +84,8 @@ describe("ts-lean analyze CLI", () => {
     expect(["REFUTED", "unconfirmed", "BOUNDED", "unknown"]).toContain(functions[0]?.verdict)
     // The summary agrees with the rows: one row per query, one summary
     // count per function (T-PS-21).
-    const summary = report["summary"] as Record<string, number>
-    expect(summary["queries"]).toBe(functions.length)
+    const summary = report["summary"] as Record<string, number> & { queries: Record<string, number> }
+    expect(summary.queries["total"]).toBe(functions.length)
     expect(summary["functions"]).toBe(1)
     const verdict = functions[0]?.verdict
     expect(summary["refuted"]).toBe(verdict === "REFUTED" ? 1 : 0)
@@ -120,7 +121,7 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as {
-      summary: Record<string, number>
+      summary: Record<string, number> & { queries: Record<string, number> }
       functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string; ms: number }>
     }
     const rows = (fn: string) => report.functions.filter((f) => f.fn === fn)
@@ -130,13 +131,16 @@ describe("ts-lean analyze CLI", () => {
       ["no-fail", "REFUTED"],
     ])
     expect(rows("greet").map((f) => [f.query ?? null, f.verdict, f.reason])).toEqual([[null, "unknown", NO_QUERY_REASON]])
-    expect(report.summary).toMatchObject({ functions: 2, queries: 3, refuted: 1, unconfirmed: 0, bounded: 0, unknown: 1 })
+    expect(report.summary).toMatchObject({ functions: 2, refuted: 1, unconfirmed: 0, bounded: 0, unknown: 1 })
+    // Per answered query: greet's row answers none (T-PS-21 review).
+    expect(report.summary.queries).toEqual({ total: 2, refuted: 1, unconfirmed: 0, bounded: 1, unknown: 0 })
     // Each function's time once, not once per row.
     const [spec, noFail] = rows("succ")
     expect(noFail!.ms).toBe(spec!.ms)
     expect(report.summary["totalMs"]).toBe(Math.round(spec!.ms + rows("greet")[0]!.ms))
     expect(r.stdout).toContain("analyze: 2 functions — 1 REFUTED, 0 BOUNDED, 0 unconfirmed, 1 unknown")
     expect(r.stdout).toContain("TSL-C6 bounded share: 0% of analyzed functions")
+    expect(r.stdout).toContain("TSL-S8 unconfirmed counterexamples: 0 of 2 answered queries")
   })
 
   // T-M0-21: each CLI test spawns a process that loads the front end and
@@ -346,5 +350,21 @@ describe("aggregateVerdict", () => {
   })
   it("is unknown over no query", () => {
     expect(aggregateVerdict([])).toEqual({ verdict: "unknown", reason: NO_QUERY_REASON })
+  })
+})
+
+// T-PS-21 review: the per-function summary hides an unconfirmed
+// counterexample beside a REFUTED query of the same function (the function
+// is REFUTED), yet TSL-S8 counts every unconfirmed counterexample. The
+// summary's `queries` keeps the per-query counts.
+describe("summarizeQueries", () => {
+  it("counts every answered query, including an unconfirmed one a REFUTED function hides", () => {
+    const rows: QueryVerdict[] = [
+      { verdict: "REFUTED", query: "spec" },
+      { verdict: "unconfirmed", query: "no-fail", reason: "encoder bug" },
+      { verdict: "unknown", reason: NO_QUERY_REASON },
+    ]
+    expect(aggregateVerdict(rows.slice(0, 2)).verdict).toBe("REFUTED")
+    expect(summarizeQueries(rows)).toEqual({ total: 2, refuted: 1, unconfirmed: 1, bounded: 0, unknown: 0 })
   })
 })
