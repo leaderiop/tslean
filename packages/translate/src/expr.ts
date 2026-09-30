@@ -186,7 +186,11 @@ export interface EmitContext {
   readonly resultName?: string
   /** Type declarations of the module (to name refs and complete records). */
   readonly decls?: TypeDecls
-  /** Declared types of the locals in scope, by TSIR local name (for narrowing). */
+  /** Declared types of the locals in scope, by their emitted TSIR id (`l:x`,
+   * `l:x#2`; `scoped-names.ts`), for narrowing. Scoped: `stmt.ts` restores it
+   * when a block ends, so it holds exactly the bindings visible at the point
+   * of emission, whose ids are pairwise distinct (T-P2-37). A module
+   * declaration (`v:`) is never in it. */
   readonly locals?: Map<string, TsirType>
   /** The enclosing function's (or lambda's) result type, for `return` coercion. */
   readonly resultType?: TsirType
@@ -349,7 +353,7 @@ function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContex
 function leanIsOption(expr: TsirExpr, ctx: EmitContext): boolean {
   if (isOptionType(expr.type)) return true
   if (expr.k !== "var") return false
-  const declared = ctx.locals?.get(localName(String(expr.ref)))
+  const declared = localType(String(expr.ref), ctx)
   return declared !== undefined && isOptionType(declared)
 }
 
@@ -363,9 +367,16 @@ function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { r
   return decl?.k === "record" ? decl : undefined
 }
 
+/** The declared type of the local `id` refers to, when it is a local in
+ * scope (a module declaration, `v:`, never is). */
+function localType(id: string, ctx: EmitContext): TsirType | undefined {
+  return id.startsWith("l:") ? ctx.locals?.get(id) : undefined
+}
+
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
-function narrow(name: string, useType: TsirType, ctx: EmitContext): Emission | null {
-  const declared = ctx.locals?.get(name)
+function narrow(id: string, useType: TsirType, ctx: EmitContext): Emission | null {
+  const declared = localType(id, ctx)
+  const name = localName(id)
   // A union local read at one of its variants (`p` inside `if (p._tag ===
   // "Rules")`): the checker proved the narrowing, Lean's inductive does not
   // know it, so the variant record is extracted like a narrowed option — a
@@ -413,7 +424,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "var": {
       const name = localName(String(expr.ref))
       if (name === "__result") return pure(ident(ctx.resultName ?? "__result"))
-      return narrow(name, expr.type, ctx) ?? pure(raw(refLeanName(String(expr.ref))))
+      return narrow(String(expr.ref), expr.type, ctx) ?? pure(raw(refLeanName(String(expr.ref))))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -739,7 +750,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const names = expr.params.map((p) => localName(String(p.id)) || p.name)
       const params = expr.params.map((p, i) => `(${leanName(names[i]!)} : ${tyOf(p.type, ctx)})`)
       const locals = new Map(ctx.locals ?? [])
-      expr.params.forEach((p, i) => locals.set(names[i]!, p.type))
+      expr.params.forEach((p) => locals.set(String(p.id), p.type))
       const result = expr.type.k === "fn" ? expr.type.result : undefined
       const inner: EmitContext = { ...ctx, locals, ...(result === undefined ? {} : { resultType: result }) }
       const lines: string[] = []
@@ -969,7 +980,7 @@ function nilConstKind(expr: TsirExpr): NilKind | undefined {
 function optionNone(expr: TsirExpr, ctx: EmitContext): "undef" | "null" | "both" | undefined {
   if (expr.type.k === "option") return expr.type.none
   if (expr.k !== "var") return undefined
-  const declared = ctx.locals?.get(localName(String(expr.ref)))
+  const declared = localType(String(expr.ref), ctx)
   return declared !== undefined && declared.k === "option" ? declared.none : undefined
 }
 

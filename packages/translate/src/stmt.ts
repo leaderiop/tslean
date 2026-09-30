@@ -186,6 +186,26 @@ function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtE
   return { lines }
 }
 
+/** Run `emit` in a nested scope of the declared-type table (`ctx.locals`):
+ * the bindings it declares are forgotten when it ends, so a later read never
+ * finds the type of a binding whose block is over (T-P2-37; the ids of the
+ * visible bindings are pairwise distinct, `scoped-names.ts`, but a binding in
+ * a sibling scope reuses its id). */
+function scoped<T>(ctx: EmitContext, emit: () => T): T {
+  const locals = ctx.locals
+  if (locals === undefined) return emit()
+  const saved = new Map(locals)
+  try {
+    return emit()
+  } finally {
+    locals.clear()
+    for (const [id, type] of saved) locals.set(id, type)
+  }
+}
+
+/** A nested statement list (a block of its own scope). */
+const emitBlock = (stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtEmission => scoped(ctx, () => emitIn(stmts, ctx, flow))
+
 /** `value` is the returned term as written after `return`; `arg` is the same
  * term as an application argument. */
 type Jump = { readonly k: "ret"; readonly value: string; readonly arg: string } | { readonly k: "brk" | "cont"; readonly target: Target }
@@ -283,14 +303,14 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
         if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
           return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from`)
         }
-        ctx.locals?.set(name, stmt.type)
+        ctx.locals?.set(String(stmt.id), stmt.type)
         return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
       const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
       const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type, ctx)
-      ctx.locals?.set(name, keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
+      ctx.locals?.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
     }
     case "assign": {
@@ -303,8 +323,8 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
     }
     case "if": {
       const cond = emitExpr(stmt.cond, ctx)
-      const thenLines = emitIn(stmt.then, ctx, flow).lines
-      const elseLines = stmt.else.length === 0 ? [] : emitIn(stmt.else, ctx, flow).lines
+      const thenLines = emitBlock(stmt.then, ctx, flow).lines
+      const elseLines = stmt.else.length === 0 ? [] : emitBlock(stmt.else, ctx, flow).lines
       return [
         ...cond.bindings,
         `if ${renderDoc(cond.doc)} then`,
@@ -315,9 +335,9 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
     case "switch":
       return emitSwitch(stmt, ctx, flow)
     case "forOf":
-      return emitForOf(stmt, ctx, flow)
+      return scoped(ctx, () => emitForOf(stmt, ctx, flow))
     case "loop":
-      return emitLoop(stmt, ctx, flow)
+      return scoped(ctx, () => emitLoop(stmt, ctx, flow))
     case "break":
       return jumpLines({ k: "brk", target: targetOf("break", stmt.label, flow) }, flow)
     case "continue":
@@ -358,7 +378,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Emit
       // `else` of the previous arm.
       bindings: tests.flatMap((t) => t.bindings),
       joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
-      body: block(emitIn(stripSwitchBreaks(c.body), ctx, inner).lines),
+      body: block(emitBlock(stripSwitchBreaks(c.body), ctx, inner).lines),
     }
   })
   // The first arm's bindings go before the chain; a later arm with bindings
@@ -377,7 +397,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Emit
   })
   if (stmt.default !== null) {
     lines.push(...pad(["else"]))
-    lines.push(...pad(block(emitIn(stripSwitchBreaks(stmt.default), ctx, inner).lines)))
+    lines.push(...pad(block(emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines)))
   }
   return lines
 }
@@ -503,7 +523,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: EmitCont
     const c = cond()
     if (c !== null) iteration.push(...c.bindings, `if !${renderDoc(paren(c.doc))} then`, `  return (TsLean.Loop.Step.done .normal ${state})`)
   }
-  iteration.push(...emitIn(stmt.body, ctx, inner).lines)
+  iteration.push(...emitBlock(stmt.body, ctx, inner).lines)
   if (completesNormally(stmt.body)) iteration.push(...tail("pure"))
   return [...lines, ...runLoop({ base }, state0, stateVars, carriedOuter, iteration, frame, ctx, flow)]
 }
@@ -538,7 +558,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   const iterable = iterableList(stmt.iterable, ctx)
   const name = localName(String(stmt.binding))
   const elem = stmt.iterable.type.k === "array" || stmt.iterable.type.k === "set" ? stmt.iterable.type.elem : undefined
-  if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(name, elem)
+  if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
   const copy = assignedOuterLocals(stmt.body).includes(name) ? [`let mut ${leanName(name)} := ${leanName(name)}`] : []
@@ -550,7 +570,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
     return [
       ...iterable.bindings,
       `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
-      ...block([...copy, ...emitIn(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines]),
+      ...block([...copy, ...emitBlock(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines]),
     ]
   }
   // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
@@ -567,7 +587,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   const iteration = [
     `let ${leanName(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
     ...copy,
-    ...emitIn(stmt.body, ctx, inner).lines,
+    ...emitBlock(stmt.body, ctx, inner).lines,
     ...(completesNormally(stmt.body) ? tail("pure") : []),
   ]
   const state0 = tuple([...carriedOuter, iterable.text.startsWith("(") || /^[\w.«»']+$/.test(iterable.text) ? iterable.text : `(${iterable.text})`])
@@ -586,11 +606,16 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
   if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
   const frame = newFrame("try")
   const inner: Flow = { ...flow, frame }
-  const bodyLines = emitIn(stmt.body, ctx, inner).lines
-  const handlerLines = stmt.handler === null ? null : emitIn(stmt.handler, ctx, inner).lines
+  const bodyLines = emitBlock(stmt.body, ctx, inner).lines
+  // The catch binding is a local of the handler's scope; its type is the
+  // thrown value's, which no narrowing reads.
+  const handlerLines = stmt.handler === null ? null : scoped(ctx, () => {
+    if (stmt.catchBinding !== null) ctx.locals?.delete(String(stmt.catchBinding))
+    return emitIn(stmt.handler ?? [], ctx, inner).lines
+  })
   // A block that always leaves (`return`/`throw`/jump) needs no closing term.
   const closed = (lines: readonly string[], stmts: readonly TsirStmt[], end: string): readonly string[] => (completesNormally(stmts) ? [...lines, end] : lines)
-  const finalizerLines = stmt.finalizer === null ? null : emitIn(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally") }).lines
+  const finalizerLines = stmt.finalizer === null ? null : emitBlock(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally") }).lines
   const withCtl = frame.escapes.size > 0
   const end = withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"
   // `catch { … }` binds nothing: a named binder (`e`) would shadow a user

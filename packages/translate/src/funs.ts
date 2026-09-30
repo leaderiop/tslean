@@ -166,7 +166,7 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   const inner: EmitContext = { ...ctx, fresh, locals, resultType: fn.result, errName: errorType ?? "ε" }
   const params = fn.params.map((p) => {
     const name = localName(String(p.id)) || p.name
-    locals.set(name, p.type)
+    locals.set(String(p.id), p.type)
     return { name, text: `(${leanName(name)} : ${tyOf(p.type, inner)})` }
   })
   const binder = errorType === null ? "{ε : Type} " : ""
