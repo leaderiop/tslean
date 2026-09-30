@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { expectedSide, replayCounterexample } from "../src/reify.ts"
+import { expectedOf, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -127,15 +127,19 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
   const eqNeg = (l: TsirExpr, r: TsirExpr, negate: boolean): TsirExpr =>
     ({ k: "eq", strict: true, negate, l, r, type: BOOL, span: SP }) as unknown as TsirExpr
 
-  it("is the other side of `__result === e`, on either side, when e does not mention the result", () => {
+  it("is the other side of `__result === e`, on either side, evaluated without reading the result", () => {
     const e = op("add", v("a"), v("a"))
-    expect(expectedSide(op("eq", R, e))).toBe(e)
-    expect(expectedSide(op("eq", e, R))).toBe(e)
-    expect(expectedSide(eqNeg(R, e, false))).toBe(e)
-    expect(expectedSide(eqNeg(R, e, true))).toBeUndefined()
-    expect(expectedSide(op("eq", R, op("add", R, n(1))))).toBeUndefined()
-    expect(expectedSide(op("gt", R, e))).toBeUndefined()
-    expect(expectedSide(op("eq", v("a"), e))).toBeUndefined()
+    const inputs = new Map<string, unknown>([["l:a", 3], ["a", 3], ["__result", 9]])
+    expect(expectedOf(op("eq", R, e), inputs)).toEqual({ value: 6 })
+    expect(expectedOf(op("eq", e, R), inputs)).toEqual({ value: 6 })
+    expect(expectedOf(eqNeg(R, e, false), inputs)).toEqual({ value: 6 })
+    expect(expectedOf(eqNeg(R, e, true), inputs)).toBeUndefined()
+    // The other side reads the result: no single demanded value.
+    expect(expectedOf(op("eq", R, op("add", R, n(1))), inputs)).toBeUndefined()
+    expect(expectedOf(op("gt", R, e), inputs)).toBeUndefined()
+    expect(expectedOf(op("eq", v("a"), e), inputs)).toBeUndefined()
+    // Real JavaScript: a NaN demand is reported as NaN.
+    expect(expectedOf(op("eq", R, op("div", n(0), n(0))), inputs)).toEqual({ value: Number.NaN })
   })
 
   it("is evaluated over the replayed inputs with real JavaScript semantics", async () => {

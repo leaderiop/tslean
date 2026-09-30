@@ -484,7 +484,8 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
   })
 
   it("reports a throw as the result", () => {
-    const v = replayedVerdict(evidence({ replay: { status: "thrown", detail: "RangeError: boom" }, reason: undefined }), fn, mod)
+    const { reason: _reason, ...thrown } = evidence({ replay: { status: "thrown", detail: "RangeError: boom" } })
+    const v = replayedVerdict(thrown, fn, mod)
     expect(v.reason).toBe("replay-confirmed on real TypeScript")
     expect(counterexampleJson(v.counterexample!).result).toEqual({ threw: "RangeError: boom" })
     expect(counterexampleLine({ module: "m.ts", fn: "f", ...v })).toContain("threw RangeError: boom")
