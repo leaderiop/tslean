@@ -3,7 +3,7 @@ id: T-P2-40
 title: "A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-translate-40
 claimed_at: 2026-09-30T12:00Z
 size: S
@@ -85,3 +85,10 @@ Node: `tempClash(1) === 102`; the emitted Lean returns `4` (real compiler, `#eva
 - Deviations: touches narrowed at claim to `packages/translate/test/{name-capture.test.ts,fixtures/name-capture/**,support/**}` (T-P4-10 holds `packages/translate/test/oracle.test.ts`), then `packages/translate/test/funs.test.ts` added (its function named `pure` is now `pure'`). The task file asked for the byte-identical option; both the reserving supply and the module/local vocabulary escapes keep it.
 - Open: none filed (the one loud neighbour found, an optional module constant read at its narrowed type, is fixed in T-P2-37).
 - Next: T-P2-37 is stacked on this branch (`tsl/T-P2-37-local-types-scope`). Emitted loop Lean is unchanged (no `EmittedLoops.lean` regeneration needed).
+
+### 2026-09-30 · omp-reviewer · review → done
+- Rebased onto main 9b9a21e (no conflict; main had moved by one T-P2-45 plan commit). Re-verified from a clean detached checkout (`../tsl-review-T-P2-40`).
+- Gates: `pnpm check` → 4126/4127 vitest, the one failure `packages/smt/test/check-isolation.test.ts` ("a script that sets a short timeout…", 120 s timeout at load ~50, SMT lane, untouched here) passes alone (12/12); every check-step before it passed. `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → 129 corpus files, 48 goldens, grids, EmittedLoops byte-identical; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 241 jobs ok; `check-lean-axioms` TsLean 1465 / TsLeanCorpus 2398 / TsLeanCorpus.Oracle 495 / TsLeanProofs 900 declarations clean; `pnpm ts-lean verify --gate --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, 595/595 PROVEN, kernel replay 1697, digest unchanged; check-registries/links/ccr/dod-table → 0; check-plan → 0.
+- Adversarial probes (reviewer harness: extract → emit → real Lean `#guard` vs FRESH Node, EL-COMP-009 comparator): 33 rows, all agree — locals `Option`/`List`/`Bool`/`Unit`/`Int`/`TsLean`, a parameter `TsLeanCorpus` next to a cross-module call, `v`/`o`/`k`/`x` next to the closed binders (nullish, `?.`, `map`), module functions `add`/`JsNum`/`Logic`/`failModel`/`TsLean`/`add_1`/`loop_2_st`, a module constant `pure`, a parameter `none`, a local `some`, a block-local shadowing a module function called after the block, `fact_1` in a recursive function, `$`/`a$b`, a `_` parameter, `abc`, `ϵ`, `α`/`β`. Control on main's translator: 12 of the 33 fail (the module constant `pure` breaks every `pure`; `noneParam(5)` returns the parameter: silent).
+- Keyword spellings (148 rows: 65 spellings as local and parameter, 18 as module functions): 34 of the listed Lean keywords are escaped and agree; 31 spellings produce Lean that does not parse (`mut unless Type Prop Sort nomatch nofun λ Σ Π termination_by decreasing_by partial_fixpoint local opaque noncomputable using sorry omit include scoped initialize builtin_initialize meta nat_lit show_term dbg_trace haveI letI`, and Cyrillic/fullwidth letters, which `needsEscaping` passes bare): LOUD, never silent (every such name has a binding site that fails), pre-existing in `names.ts` (not in this diff). Filed T-P2-46 (derive the reserved set from the pinned toolchain's token table with `open TsLean` active).
+- Decision: approved, merged.
