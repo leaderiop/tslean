@@ -33,7 +33,11 @@ export function checkCorpusSourceMaps() {
   const maps = []
   const seenMapFiles = new Set()
   for (const name of readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()) {
-    const mod = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8")))
+    const mod = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+    // Validate against the version the manifest states (EL-COMP-005 §8): an
+    // unknown version or key is refused. The raw JSON is what is compared
+    // below (the decoded value orders keys by schema, not canonically).
+    decodeTsirModule(manifest.schemaVersion, mod)
     if (!mod.path.startsWith("apps/")) continue
     const base = `${CORPUS_DIR}/${leanBase(mod.path)}`
     const mapPath = `${base}.sourcemap.json`
