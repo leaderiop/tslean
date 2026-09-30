@@ -87,7 +87,9 @@ describe("pure-vs-monadic discipline", () => {
     const pure = m.functions[0]!
     expect(isPureBody(pure)).toBe(true)
     const lines = emitFunction(pure, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("def pure {ε : Type} (pure_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=")
+    // A function spelled like the emitter's `pure` is named `pure'` (T-P2-40:
+    // a `def pure` would capture every `pure v` of its module's namespace).
+    expect(lines.join("\n")).toContain("def pure' {ε : Type} (pure_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=")
     expect(lines.join("\n")).not.toContain("termination_by")
     expect(lines.join("\n")).not.toContain("decreasing_by")
   })

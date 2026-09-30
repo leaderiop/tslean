@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/name-capture.test.ts"
   - "packages/translate/test/fixtures/name-capture/**"
   - "packages/translate/test/support/**"
+  - "packages/translate/test/funs.test.ts"
   - "lean/TsLeanCorpus/**"
 kpis: [TSL-S1]
 adrs: []
