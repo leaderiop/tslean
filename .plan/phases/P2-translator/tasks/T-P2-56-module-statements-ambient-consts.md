@@ -3,9 +3,9 @@ id: T-P2-56
 title: "A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = \"q\"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws)"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p256
+claimed_at: 2026-09-30T12:00:00Z
 size: M
 priority: critical-path
 depends_on: [T-P2-50]
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-S1, TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-176
 ---
 
 # T-P2-56 — Module-level statements and ambient constants
