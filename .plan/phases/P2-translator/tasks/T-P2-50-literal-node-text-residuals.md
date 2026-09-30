@@ -3,7 +3,7 @@ id: T-P2-50
 title: "An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = \"q\"`, `q = \"p\"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-p250
 claimed_at: 2026-09-30T10:48:02Z
 size: M
@@ -35,7 +35,7 @@ ccr: null
 
 # T-P2-50 — Literal node texts and checker property names: the T-P2-47 residuals
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
 > **Found by:** the T-P2-47/T-P2-46 review (omp-reviewer-3, 2026-09-30), reviewer probe on the T-P2-46 stack (extract → emit → real Lean vs fresh Node). Step 0 found by T-P2-48 (claude-impl-48) and shown silent by its review (claude-reviewer-48, 2026-09-30).
 
 ## Goal
@@ -77,9 +77,9 @@ Plain record property names (`{ readonly "\uD800": number }`) arrive from the ch
 
 ## Acceptance criteria
 
-- [ ] every row agrees with Node in the real Lean compiler, or is refused with a located code
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0
+- [x] every row agrees with Node in the real Lean compiler, or is refused with a located code
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -91,3 +91,15 @@ Plain record property names (`{ readonly "\uD800": number }`) arrive from the ch
 ### 2026-09-30 · claude-reviewer-48 · todo → todo (extended)
 - Step 0 added: an object-literal computed key read as its identifier's text is a SILENT wrong-meaning bug (reviewer probe `swapP`/`swapQ` on the T-P2-48 branch: the Lean elaborates and disagrees with Node on 6/6 rows). Priority raised to critical-path, and T-P2-EXIT now depends on this task. `depends_on` gains T-P2-48 (`exactStringLiteralOf`, `exactPropertyName`).
 - Step 2 superseded by T-P2-48 (names recovered, or refused TSL-E100 located).
+
+### 2026-09-30 · claude-impl-p250 · claimed → review
+- Did (step 0, SILENT): `propertyNameText` is gone. An object-literal key is `objectKey` (`lower/expr.ts`): a static name through `staticPropertyKey` (`lower/literal-text.ts`: identifier; quoted name via `exactLiteralText`; numeric name = `Number::toString`, refused when that is not the checker's name), a computed name through `literalKeyOf`: the key expression must be a pure read (literal, identifier, member read that is not an accessor, template of such reads, under parentheses / `satisfies` / a value-preserving assertion — decided on types: the operand's type is already the asserted literal, so `"p" as const` and `` `${q}` as const `` pass and a lying `k as "q"` is refused) and its checker type ONE string/number literal (`exactStringLiteralOf` for strings, T-P2-48; `String(n)` for numbers). Anything else is TSL-E214, located. Review probe `swapP`/`swapQ` now agrees with Node (was 6/6 wrong, elaborating).
+- Did (audit — every other name-from-text site): (a) element access `o[e]` on a record/union (`recordElementKey`) reads the FIELD its key denotes (was `TsLean.Array.atIndex o "q"`, which did not elaborate) or is refused E214 (key not fixed, key not declared, enum value); also for assignment targets (`o[p] = v` is `o.q = v`, refused TSL-E314 like it). This subsumes **T-P2-49** (its probes `"with space"`, `"a»b"`, `mut`, a lone-surrogate key are rows here) — the merger can close T-P2-49 as done by T-P2-50. (b) `plainObject` refuses a key the record does not declare (the translator's constructor drops such a key and would fill an optional slot with `none`); a union variant's tag field is exempt (the constructor carries it). (c) lambda parameter binding patterns and catch binding patterns are refused TSL-E230, located (were bound under their text / E213). (d) class member names (`lower/module.ts`) through `staticPropertyKey` (a `"\uFEFFm"` method no longer collides with `m`; a computed method name is refused E121). (e) enum member names (`propertyNameOf`, `types.ts`) read a computed `["X"]` as `X`. (f) Effect adapter: `stringLiteral` (service keys, `Data.TaggedError`/`TaggedClass`/`Schema.TaggedError` tags, `catchTag` tags), service-class member names and `Schema.TaggedError` field names are exact (a `"\uFEFFBoom"` tag was `Boom`). Unchanged, checked: property-access names (identifiers; escapes cooked, row `escKey`), shorthand keys, destructuring declarations / for-of / module destructuring (already E230), Schema struct keys (T-P2-48), spreads (keys from record types).
+- Did (step 1): every string-literal node read in the front-end goes through `exactLiteralText` (swept `SyntaxKind.StringLiteral` readers).
+- Did (step 3): every name written into an emitted comment is escaped: `docCommentText` for docstrings (`emit.ts` records/enums, `unions.ts`, `oracle.ts` codecs/entries, `externals.ts`), new `lineCommentText` for line comments (lone surrogate → `\u{D800}`, line break → `\n`: a synthesized record name holds field names verbatim and a raw newline would end the comment) in `emit.ts`, `oracle.ts` (`-- no codec for`), `refusal.ts`. `checker-string-fidelity.test.ts`: 0 ill-formed lines (was 18); it now pins the 20 docstrings that write `\u{D…}`.
+- Tests: `packages/translate/test/literal-node-text.test.ts` (fixture `packages/front/test/fixtures/literal-node-text/{input,effect,classes}.ts`): 78 Node-vs-Lean `#guard` rows (22 functions × n ∈ {0,1,2} + 12 data-class rows over `Boom`/`\uFEFFBoom`), keep-mode Effect encoding (exact union tags, `catchTag` handler typed `Bommed`, services field `\uFEFFapp/Clock`), 8 located refusals (E214 ×5, E230, E314, E121), enum/class member names, comment escaping. Red on main (src stashed): 5/5 tests fail (with the fidelity test); green on the branch.
+- Acceptance: `pnpm vitest run packages/translate/test/literal-node-text.test.ts packages/translate/test/checker-string-fidelity.test.ts` → 6 passed; `pnpm check` → exit 0 (157 files, 4190 tests); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean --check` → 129 byte-identical; `gen-tsir-goldens --check` → 48 byte-identical; `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens --check` → 0; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → success; `check-lean-axioms` TsLean / TsLean.Examples / TsLeanCorpus / TsLeanProofs → clean; `pnpm ts-lean verify --gate --report <scratch> --digest packages/cli/test/golden/corpus.report.digest.json` → pass, digest unchanged (corpus Lean unchanged, so no proof statement changed); `check-registries`, `check-links`, `check-ccr`, `check-dod-table` → 0; `node scripts/check-plan.mjs` → 262 valid.
+- No spec change, no CCR (refusals reuse TSL-E214/E230/E121/E314).
+- Filed: **T-P2-54** (two pre-existing Lean elaboration errors standing in for refusals, independent of names: methods of a class refused TSL-E107 are extracted against the missing `Record_<Class>`; a `switch`/ternary on a data-class union's `_tag` projects the narrowed field from the union). Not added to T-P2-EXIT's depends_on (reviewer's call).
+- Open: none.
+
