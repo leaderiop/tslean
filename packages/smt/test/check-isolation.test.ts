@@ -121,6 +121,20 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
     expect(b.status).toBe("sat")
   }, 300_000)
 
+  it("a script that sets a limit and then fails to parse does not bind the next check", async () => {
+    // Reviewer probe (T-PS-19): the set-option runs before the parse error,
+    // so the limit is set on the instance and the failing check never gets
+    // to a normal return. Red when the reset only runs on the success path.
+    await expect(runCheck(`(set-option :rlimit 1)\n(assert (undeclared-symbol))`)).rejects.toThrow()
+    expect((await runCheck(MEDIUM, 120_000)).status).toBe("sat")
+    await expect(runCheck(`${MEDIUM}\n(set-option :rlimit 1)\n(assert (undeclared-symbol))`)).rejects.toThrow()
+    expect((await runCheck(MEDIUM, 120_000)).status).toBe("sat")
+    const r = "(declare-const r Real)\n(assert (= (* 3.0 r) 1.0))"
+    const base = await runCheck(r)
+    await expect(runCheck(`(set-option :pp.decimal true)\n(assert (undeclared-symbol))`)).rejects.toThrow()
+    expect((await runCheck(r)).model).toBe(base.model)
+  }, 300_000)
+
   it("retirement mid-batch keeps every model's values", async () => {
     const script = (i: number): string => `(declare-const y Int)\n(assert (= y ${i}))${i % 5 === 0 ? `\n(assert (= y ${i + 1}))` : ""}`
     const burst = await Promise.all(Array.from({ length: 150 }, (_, i) => runCheck(script(i))))
