@@ -3,9 +3,9 @@ id: T-P3-15
 title: "Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p315
+claimed_at: 2026-09-30T22:00Z
 size: S
 priority: normal
 depends_on: [T-P3-11]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-177
 ---
 
 # T-P3-15 — A non-record value flowing into a record type

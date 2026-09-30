@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 5 |
+| `todo` | 77 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -240,7 +240,7 @@ Sizes: S = 97, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P3-12](phases/P3-ownership/tasks/T-P3-12-realm-refusals.md) | Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations | front | M |  | T-P3-08 |  | `todo` | — |
 | [T-P3-13](phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md) | A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast` | front | S |  | T-P3-11, T-P0-59 |  | `todo` | — |
 | [T-P3-14](phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md) | Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites) | front | S |  | T-P3-11 |  | `done` | claude-impl-p314 |
-| [T-P3-15](phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md) | Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type | front | S |  | T-P3-11 |  | `todo` | — |
+| [T-P3-15](phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md) | Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type | front | S |  | T-P3-11 |  | `claimed` | claude-impl-p315 |
 | [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT |  | `todo` | — |
 
 ## P4 — Differential random testing (translation validation)
