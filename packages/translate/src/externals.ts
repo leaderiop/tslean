@@ -3,6 +3,7 @@ import type { TsirExternal, TsirModule, TsirType } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { withHeader } from "./guard.ts"
 import { currentLeanRoot } from "./layout.ts"
+import { docCommentText } from "./print.ts"
 
 /** Render a TSIR type as the Lean type syntax used by external templates.
  * v0 surface: JsNum, String, Bool, record references, arrays. The full type
@@ -205,7 +206,7 @@ export function renderExternalsFile(signatures: readonly ExternalSignature[]): s
     "",
   ]
   for (const sig of signatures) {
-    lines.push(`/-- \`${sig.id}\` -/`, sig.decl, "")
+    lines.push(`/-- \`${docCommentText(sig.id)}\` -/`, sig.decl, "")
   }
   lines.push(`end ${externalNamespace()}`)
   return `${lines.join("\n")}\n`

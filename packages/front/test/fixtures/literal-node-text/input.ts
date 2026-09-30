@@ -1,0 +1,148 @@
+// T-P2-50: an object-literal key is the key JavaScript uses. A computed key
+// `[e]` is the VALUE of `e` (never its text), a quoted key is its exact value
+// (never the API's text, which drops a leading U+FEFF), and an element access
+// `o[e]` on a record reads the field `e` denotes. Every exported function
+// either agrees with Node in the real Lean compiler or is refused, located.
+
+const p = "q"
+const q = "p"
+export interface PQ { readonly p: number; readonly q: number }
+
+// The review probe (claude-reviewer-48): the key texts `p`, `q` swap the fields.
+export const swapP = (n: number): number => {
+  const o: PQ = { [p]: n, [q]: n + 1 }
+  return o.p
+}
+export const swapQ = (n: number): number => {
+  const o: PQ = { [p]: n, [q]: n + 1 }
+  return o.q
+}
+
+// A computed key whose text is no field (was `Fields missing: a`).
+const KEY = "a"
+export const keyA = (n: number): number => {
+  const o = { [KEY]: n }
+  return o.a
+}
+
+export const litKey = (n: number): number => {
+  const o: PQ = { ["q"]: n, ["p"]: n + 1 }
+  return o.p
+}
+
+export const tplKey = (n: number): number => {
+  const o: PQ = { [`q`]: n, [`${q}` as const]: n + 1 }
+  return o.p
+}
+
+export enum K { A = "q", B = "p" }
+export const enumKey = (n: number): number => {
+  const o: PQ = { [K.A]: n, [K.B]: n + 1 }
+  return o.p
+}
+
+const r = "q" as const
+export const asConstKey = (n: number): number => {
+  const o: PQ = { [r]: n, [("p" as const)]: n + 1 }
+  return o.p
+}
+
+const KEYS = { first: "q", second: "p" } as const
+export const memberKey = (n: number): number => {
+  const o: PQ = { [KEYS.first]: n, [KEYS.second]: n + 1 }
+  return o.p
+}
+
+export const satisfiesKey = (n: number): number => {
+  const o: PQ = { [p satisfies string]: n, [q]: n + 1 }
+  return o.q
+}
+
+export interface Num { readonly 1: number; readonly 2: number }
+export const numKey = (n: number): number => {
+  const o: Num = { 1.0: n, [2]: n + 1 }
+  return o[1] * 10 + o[2]
+}
+
+export interface Neg { readonly "-1": number; readonly "1e+21": number }
+export const negKey = (n: number): number => {
+  const o: Neg = { [-1]: n, [1e21]: n + 1 }
+  return o["-1"] * 10 + o["1e+21"]
+}
+
+const b = "\uFEFFq"
+export interface BomQ { readonly "\uFEFFq": number; readonly q: number }
+export const bomComputed = (n: number): number => {
+  const o: BomQ = { [b]: n, q: n + 1 }
+  return o["\uFEFFq"] * 10 + o.q
+}
+
+export const shorthandKey = (n: number): number => {
+  const q = n
+  const p = n + 1
+  const o: PQ = { q, p }
+  return o.q
+}
+
+export const spreadKey = (n: number): number => {
+  const base: PQ = { p: 7, q: 8 }
+  const o: PQ = { ...base, [p]: n }
+  return o.q * 10 + o.p
+}
+
+export const escKey = (n: number): number => {
+  const o: PQ = { p: n, q: n + 1 }
+  return o.q
+}
+
+// A quoted key keeps a leading U+FEFF (the API's text drops it).
+export const objBomA = (n: number): number => {
+  const o: { readonly "\uFEFFa": number; readonly a: number } = { a: n + 2, "\uFEFFa": n + 1 }
+  return o.a
+}
+export const objBomB = (n: number): number => {
+  const o: { readonly "\uFEFFa": number; readonly a: number } = { a: n + 2, "\uFEFFa": n + 1 }
+  return o["\uFEFFa"]
+}
+
+// An element access on a record reads the field its key denotes (it emitted
+// an array index before, which did not elaborate).
+export const elemLit = (n: number): number => {
+  const o: PQ = { p: n, q: n + 1 }
+  return o["q"]
+}
+export const elemComputed = (n: number): number => {
+  const o: PQ = { p: n, q: n + 1 }
+  return o[p]
+}
+export const elemOptional = (n: number): number => {
+  const o: PQ | undefined = n > 0 ? { p: n, q: n + 1 } : undefined
+  const v = o?.["q"]
+  return v === undefined ? -1 : v
+}
+
+// A numeric key is its value's Number::toString, as the checker names it.
+export const bigNumKey = (n: number): number => {
+  const o = { 123456789012345678901234567890: n }
+  return o[123456789012345678901234567890] === n ? 1 : 0
+}
+
+// Refused, located: the key's value is not one literal, or evaluating it can
+// run code; a binding pattern binds names, not one parameter.
+export const unionKey = (k: "p" | "q", n: number): number => {
+  const o = { p: 0, q: 0, [k]: n }
+  return o.p
+}
+const pick = (): "q" => "q"
+export const callKey = (n: number): number => {
+  const o: PQ = { [pick()]: n, p: 0 }
+  return o.q
+}
+export const elemUnion = (o: PQ, k: "p" | "q"): number => o[k]
+export const lamDestr = (n: number): number => {
+  const f = ({ p: a }: PQ): number => a
+  return f({ p: n, q: 0 })
+}
+
+// An enum member name is its key.
+export enum E { ["X"] = "x", "\uFEFFY" = "y" }

@@ -1,6 +1,6 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declName, leanName } from "./types.ts"
-import { jsStringTerm } from "./print.ts"
+import { docCommentText, jsStringTerm } from "./print.ts"
 import type { TypeDecls } from "./types.ts"
 
 /* Discriminated unions as Lean inductives (T-P0-29).
@@ -57,7 +57,7 @@ const jsString = jsStringTerm
  * every line, so the same text serves inside a `mutual` block. */
 export function unionInductiveLines(union: UnionDecl, indent = ""): readonly string[] {
   return [
-    `${indent}/-- \`${union.name}\`: tagged union (tag \`${union.tagField}\`), one constructor per variant (T-P0-29). -/`,
+    `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
     `${indent}inductive ${unionName(union)} where`,
     ...union.variants.map((v) => `${indent}  | ${leanName(v.tag)} (v : ${declName(v.record, "record")})`),
   ]

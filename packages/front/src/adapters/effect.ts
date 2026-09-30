@@ -36,6 +36,7 @@ import { declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapCont
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
+import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
 
@@ -142,10 +143,26 @@ const n = (node: Node): AnyNode => node as AnyNode
 const textOf = (node: Node | undefined): string | undefined =>
   node === undefined ? undefined : ((node as unknown as { text?: string }).text)
 
+/** The source file a node belongs to (the API serves it on every node). */
+const sourceFileOf = (node: Node): SourceFile | undefined => (node as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+
+/** A string literal's exact value, cooked from its source (T-P2-47): the
+ * API's `text` drops a leading U+FEFF, so a service key or a tag `"\uFEFFE"`
+ * would read as `"E"` while an expression literal compares the exact units
+ * (T-P2-50). No source file → not a literal the adapter reads. */
 function stringLiteral(node: Node | undefined): string | undefined {
   if (node === undefined) return undefined
-  if (node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral) return textOf(node)
-  return undefined
+  if (node.kind !== SyntaxKind.StringLiteral && node.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
+  const sf = sourceFileOf(node)
+  return sf === undefined ? undefined : exactLiteralText(sf, node)
+}
+
+/** A member or property name's JavaScript key (`staticPropertyKey`), or
+ * `undefined` for a computed name (T-P2-50). */
+function memberKey(name: Node | undefined): string | undefined {
+  if (name === undefined) return undefined
+  const sf = sourceFileOf(name)
+  return sf === undefined ? undefined : staticPropertyKey(sf, name)
 }
 
 function hasModifier(node: Node, kind: number): boolean {
@@ -287,7 +304,7 @@ function classFormPort(checker: Checker, file: SourceFile, declaration: Node): S
   const strayMembers: Node[] = []
   for (const member of (n(declaration)["members"] as readonly Node[] | undefined) ?? []) {
     const init = n(member)["initializer"] as Node | undefined
-    const memberName = textOf(n(member)["name"] as Node | undefined)
+    const memberName = memberKey(n(member)["name"] as Node | undefined)
     const isAccessor =
       member.kind === SyntaxKind.PropertyDeclaration &&
       hasModifier(member, SyntaxKind.StaticKeyword) &&
@@ -383,7 +400,7 @@ function computeDataClass(checker: Checker, declaration: Node): DataClass | unde
       const names: string[] = ["_tag"]
       for (const property of (n(object)["properties"] as readonly Node[] | undefined) ?? []) {
         if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return undefined
-        const key = textOf(n(property)["name"] as Node | undefined)
+        const key = memberKey(n(property)["name"] as Node | undefined)
         if (key === undefined) return undefined
         names.push(key)
       }

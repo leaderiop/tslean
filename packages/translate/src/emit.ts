@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { LeanDoc } from "./leandoc.ts"
 import { raw } from "./leandoc.ts"
-import { docCommentText } from "./print.ts"
+import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitFunctions } from "./funs.ts"
 import { declName, leanName, leanType } from "./types.ts"
@@ -31,7 +31,7 @@ function namespaceBlock(prefix: string, body: readonly string[]): readonly strin
 }
 
 function header(comment: string): readonly string[] {
-  return [`-- ${comment}`]
+  return [`-- ${lineCommentText(comment)}`]
 }
 
 export function translateProgram(program: TsirProgram): readonly TranslatedFile[] {
@@ -47,7 +47,7 @@ export function translateProgram(program: TsirProgram): readonly TranslatedFile[
     const funs: string[] = [...header(`generated from ${mod.path} — do not edit`), ...emitFunctions(mod, freshCtx(mod, decls))]
     const externals: string[] = [
       ...header(`extern signatures for ${mod.path} (T-P2-07 regeneration)`),
-      ...mod.externals.map((e) => `-- extern ${e.id}`),
+      ...mod.externals.map((e) => `-- extern ${lineCommentText(e.id)}`),
     ]
     files.push({ path: layout.types, content: `${namespaceBlock(prefix, body).join("\n")}\n` })
     files.push({ path: layout.funs, content: `${namespaceBlock(prefix, funs).join("\n")}\n` })
@@ -98,7 +98,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
       case "record": {
         const shape = shapeOfRecord(decl, decls)
         if (shape !== undefined) {
-          lines.push(`/-- \`${decl.name}\`: the canonical shape \`${shape.name}\` (structural identity, T-P2-09-F4). -/`)
+          lines.push(`/-- \`${docCommentText(decl.name)}\`: the canonical shape \`${shape.name}\` (structural identity, T-P2-09-F4). -/`)
           lines.push(`abbrev ${declName(decl.id, "record")} := ${shape.qualified}`)
           break
         }
@@ -106,7 +106,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
         break
       }
       case "enum":
-        lines.push(`/-- \`${decl.name}\`: a union of string literals (${decl.members.map(docCommentText).join(" | ")}). -/`)
+        lines.push(`/-- \`${docCommentText(decl.name)}\`: a union of string literals (${decl.members.map(docCommentText).join(" | ")}). -/`)
         lines.push(`abbrev ${declName(decl.id, "enum")} := TsLean.JsString`)
         break
       case "alias":
@@ -154,7 +154,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
     const cyclic = new Set([...aliases.values()].filter((a) => reachesAlias(a.target, a.id as string, aliases, new Set())).map((a) => a.id as string))
     for (const a of aliases.values()) {
       if (!cyclic.has(a.id as string)) continue
-      lines.push(`-- TSL-E503: type alias ${a.name} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
+      lines.push(`-- TSL-E503: type alias ${lineCommentText(a.name)} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
       lines.push(`opaque ${declName(a.id, "alias")} : Type`)
     }
     emitGroup(ordered.filter((d) => !cyclic.has(d.id as string)), new Map([...aliases].filter(([id]) => !cyclic.has(id))))

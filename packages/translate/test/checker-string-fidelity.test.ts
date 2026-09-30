@@ -114,12 +114,12 @@ describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
     expect(guards.length).toBe(570)
     const emitted = modules.flatMap((m) => moduleText(m)).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
-    // No lone surrogate reaches Lean CODE as U+FFFD (names are ⟪XXXX⟫-quoted,
-    // T-P2-46; strings are `ofUnits`, T-P2-47). The docstrings that write a
-    // synthesized `decl.name` raw are T-P2-50's (comments only).
+    // No lone surrogate reaches the file as U+FFFD: names are ⟪XXXX⟫-quoted
+    // (T-P2-46), strings are `ofUnits` (T-P2-47), and a synthesized
+    // `decl.name` in a docstring is written `\u{D800}` (T-P2-50).
     const lines = emitted.split("\n")
-    expect(lines.filter((l) => !isWellFormedUtf16(l) && !l.startsWith("/-- `"))).toEqual([])
-    expect(lines.filter((l) => !isWellFormedUtf16(l)).length).toBe(18)
+    expect(lines.filter((l) => !isWellFormedUtf16(l))).toEqual([])
+    expect(lines.filter((l) => l.startsWith("/-- `") && l.includes("\\u{D")).length).toBe(20)
     const result = await lean(`${HEADER(modules)}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

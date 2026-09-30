@@ -9,18 +9,19 @@ import type {
   TsirExpr,
   TsirStmt,
   TsirType,
+  TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin, unalias } from "../origin.ts"
-import { mapType, type CheckerType } from "../types.ts"
+import { exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
-import { exactLiteralText } from "./literal-text.ts"
+import { exactLiteralText, numericLiteralKey, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
@@ -324,13 +325,44 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
 }
 
 function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
-  const view = node as unknown as { expression: Node; argumentExpression: Node }
+  const view = node as unknown as { expression: Node; argumentExpression: Node; questionDotToken?: unknown }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
+  const holder = declaredHolder(ctx, arr.type.k === "option" ? arr.type.some : arr.type)
+  if (holder !== undefined) {
+    // A record (or a tagged union) is read by property KEY, never by
+    // position: `o["q"]`, `o[k]` with `const k = "q"` is the field `q`
+    // (T-P2-50; the array/string reads below would not elaborate on it).
+    if (holder.k === "enum") return refuseExpr(ctx, "TSL-E214", node, "element access on a string-enum value")
+    const name = literalKeyOf(ctx, view.argumentExpression, "element access key on a record")
+    if (typeof name !== "string") return name
+    if (holder.k === "record" && !holder.fields.some((field) => field.name === name)) {
+      return refuseExpr(ctx, "TSL-E214", view.argumentExpression, `element access reads the key ${JSON.stringify(name)}, which the record ${holder.name} does not declare`)
+    }
+    const dataMember = refuseDataClassMember(ctx, node, arr, name)
+    if (dataMember !== undefined) return dataMember
+    const optionalChain = view.questionDotToken !== undefined
+    return { k: "field", obj: arr, name, optionalChain, type: typeAt(ctx, node), span: ctxSpan(ctx, node) }
+  }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
   const type = typeAt(ctx, node)
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+/** The record, union or enum declaration a value of `type` is (through
+ * aliases), or `undefined` for anything else (an array, a string, a map…). */
+function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirTypeDecl, { readonly k: "alias" }> | undefined {
+  const seen = new Set<string>()
+  let current = type
+  while (current.k === "ref" && !seen.has(current.decl)) {
+    seen.add(current.decl)
+    const decl = ctx.types.decls.get(current.decl)
+    if (decl === undefined) return undefined
+    if (decl.k !== "alias") return decl
+    current = decl.target
+  }
+  return undefined
 }
 
 /** Array.isArray(x) lowers to a typeTest; every other call resolves through
@@ -904,7 +936,9 @@ function collectSources(
       const nameNode = kids[0]!
       const value = lowerExpr(ctx, nameNode)
       if (isDiagnostic(value)) return value
-      pending.push({ name: propertyNameText(nameNode), value })
+      const name = objectKey(ctx, nameNode)
+      if (typeof name !== "string") return name
+      pending.push({ name, value })
       continue
     }
     if (property.kind !== PROPERTY_ASSIGNMENT || kids.length < 2) {
@@ -914,9 +948,14 @@ function collectSources(
     }
     const nameNode = kids[0]!
     const init = kids[kids.length - 1]!
+    // JavaScript evaluates a computed key before the value (ECMA-262
+    // §13.2.5.5); a key `literalKeyOf` accepts is a pure read, so only the
+    // refusal order matters, and the key's comes first.
+    const name = objectKey(ctx, nameNode)
+    if (typeof name !== "string") return name
     const value = lowerExpr(ctx, init)
     if (isDiagnostic(value)) return value
-    pending.push({ name: propertyNameText(nameNode), value })
+    pending.push({ name, value })
   }
   flush()
   return sources
@@ -1141,11 +1180,119 @@ function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
   return isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
-function propertyNameText(nameNode: Node): string {
-  const direct = (nameNode as unknown as { text?: string }).text
-  if (direct !== undefined) return direct
-  const inner = (nameNode as unknown as { expression?: { text?: string } }).expression
-  return inner?.text ?? nameNode.getText()
+/** The key JavaScript gives an object-literal property name (T-P2-50): a
+ * static name's key (`staticPropertyKey`: an identifier, a string literal's
+ * exact value, a canonical numeric literal), and a COMPUTED name's key is its
+ * expression's VALUE (`literalKeyOf`), never its text — `{ [p]: 1 }` with
+ * `const p = "q"` has the key `q`. Anything else is refused, located. */
+function objectKey(ctx: LowerContext, nameNode: Node): string | Diagnostic {
+  if (nameNode.kind === SyntaxKind.ComputedPropertyName) {
+    return literalKeyOf(ctx, (nameNode as unknown as { readonly expression: Node }).expression, "computed property name")
+  }
+  const key = staticPropertyKey(ctx.sf, nameNode)
+  if (key !== undefined) return key
+  return refuseExpr(
+    ctx,
+    "TSL-E214",
+    nameNode,
+    nameNode.kind === SyntaxKind.NumericLiteral
+      ? "numeric property name whose JavaScript key (the value's Number::toString) is not the checker's name for it"
+      : `property name of SyntaxKind ${nameNode.kind}`,
+  )
+}
+
+/** The property key a key EXPRESSION (a computed name `[e]`, an element
+ * access `o[e]`) denotes, when the expression is a pure read whose checker
+ * type is ONE string or number literal: a string literal (its exact source
+ * value), a numeric literal, an identifier, a member read (`K.A`,
+ * `KEYS.first`), a template literal of such reads, each possibly under
+ * parentheses, `satisfies` or `as const`. The value is the literal type's
+ * (`exactStringLiteralOf` for a string, T-P2-48; `Number::toString` for a
+ * number, as ToPropertyKey does). A key the expression's type does not fix (a
+ * union, `string`), an expression that can run code (a call, a getter, an
+ * assertion other than `as const`) or a symbol key is refused, located —
+ * never read as the expression's text. */
+function literalKeyOf(ctx: LowerContext, expression: Node, what: string): string | Diagnostic {
+  const pure = pureKeyExpression(ctx, expression)
+  if (pure !== true) {
+    return refuseExpr(ctx, "TSL-E214", pure, `${what} whose key expression is not a literal, a constant or a member read (it could run code, and its value is not fixed by its type)`)
+  }
+  const bare = stripKeyWrappers(expression)
+  if (bare.kind === SyntaxKind.StringLiteral || bare.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    return exactLiteralText(ctx.sf, bare)
+  }
+  if (bare.kind === SyntaxKind.NumericLiteral) {
+    const key = numericLiteralKey(bare)
+    if (key !== undefined) return key
+  }
+  const type = ctx.checker.getTypeAtLocation([expression])[0]
+  const value = type !== undefined && type.isLiteralType() ? (type as unknown as { readonly value?: unknown }).value : undefined
+  if (typeof value === "number") return String(value)
+  if (typeof value === "string") {
+    const exact = exactStringLiteralOf(ctx.types, type!)
+    if (exact !== undefined) return exact
+    return refuseExpr(ctx, "TSL-E214", expression, `${what} whose string value holds U+FFFD, which the checker also reports for a lone surrogate, and no source literal spells it, so its exact code units are unknown`)
+  }
+  return refuseExpr(ctx, "TSL-E214", expression, `${what} whose value is not one string or number literal (its checker type does not fix the key)`)
+}
+
+/** A key expression without the wrappers that do not change its value:
+ * parentheses, `satisfies` and `as const`. */
+function stripKeyWrappers(node: Node): Node {
+  for (;;) {
+    if (node.kind === SyntaxKind.ParenthesizedExpression || node.kind === SyntaxKind.SatisfiesExpression) {
+      node = childOf(node, 0)
+      continue
+    }
+    if (node.kind === SyntaxKind.AsExpression && isConstAssertion(node)) {
+      node = (node as unknown as { readonly expression: Node }).expression
+      continue
+    }
+    return node
+  }
+}
+
+function isConstAssertion(node: Node): boolean {
+  const type = (node as unknown as { readonly type?: Node }).type
+  if (type === undefined || type.kind !== SyntaxKind.TypeReference) return false
+  const typeName = (type as unknown as { readonly typeName?: { readonly text?: string } }).typeName
+  return typeName?.text === "const"
+}
+
+/** `true` when evaluating the key expression cannot run code or observe
+ * state its type does not fix; else the offending node. A read of an
+ * accessor property can run code. */
+function pureKeyExpression(ctx: LowerContext, expression: Node): true | Node {
+  const node = stripKeyWrappers(expression)
+  switch (node.kind) {
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+    case SyntaxKind.NumericLiteral:
+    case SyntaxKind.Identifier:
+      return true
+    case SyntaxKind.PrefixUnaryExpression: {
+      const view = node as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
+      const signed = view.operator === SyntaxKind.MinusToken || view.operator === SyntaxKind.PlusToken
+      return signed && stripKeyWrappers(view.operand).kind === SyntaxKind.NumericLiteral ? true : node
+    }
+    case SyntaxKind.PropertyAccessExpression: {
+      const view = node as unknown as { readonly expression: Node; readonly questionDotToken?: unknown }
+      if (view.questionDotToken !== undefined) return node
+      const symbol = ctx.checker.getSymbolAtLocation(node)
+      if (symbol === undefined || (symbol.flags & (SymbolFlags.GetAccessor | SymbolFlags.SetAccessor)) !== 0) return node
+      return pureKeyExpression(ctx, view.expression)
+    }
+    case SyntaxKind.TemplateExpression: {
+      const spans = (node as unknown as { readonly templateSpans: readonly { readonly expression: Node }[] }).templateSpans
+      for (const span of spans) {
+        const inner = pureKeyExpression(ctx, span.expression)
+        if (inner !== true) return inner
+      }
+      return true
+    }
+    default:
+      return node
+  }
 }
 
 function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
@@ -1232,14 +1379,20 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (view.asteriskToken !== undefined) {
     return refuseExpr(ctx, "TSL-E251", node, "generator function outside a registered block owner")
   }
+  // A binding pattern binds the names inside it, not one parameter named by
+  // its text (T-P2-50): refused, as a declaration's pattern is (TSL-E230).
+  const patterned = view.parameters.find((parameter) => parameter.name.kind !== SyntaxKind.Identifier)
+  if (patterned !== undefined) {
+    return refuseExpr(ctx, "TSL-E230", patterned.name, "a destructuring lambda parameter binds several names — take the value, then read its fields")
+  }
   const defaulted = view.parameters.find((parameter) => parameter.initializer !== undefined)
-  if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, propertyNameText(defaulted.name))
+  if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, (defaulted.name as unknown as { readonly text: string }).text)
   const blockBody = view.body.kind === SyntaxKind.Block
   const params: { id: LocalId; name: string; type: TsirType }[] = []
   // The lambda's own scope: its parameters and locals end with it.
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
     for (const parameter of view.parameters) {
-      const name = propertyNameText(parameter.name)
+      const name = (parameter.name as unknown as { readonly text: string }).text
       const id = bindLocal(ctx, parameter.name, name)
       const declared = ctx.checker.getTypeAtLocation([parameter.name])[0]
       const paramType = (declared === undefined

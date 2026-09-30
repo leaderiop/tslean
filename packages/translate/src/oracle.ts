@@ -5,6 +5,7 @@ import { currentLeanRoot, moduleNamespace, namespacePrefix } from "./layout.ts"
 import { declName, leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { declLeanName } from "./fresh-names.ts"
+import { docCommentText, lineCommentText } from "./print.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean DRT oracles (T-P4-02, ADR-EL-014, EL-COMP-009 §7).
@@ -272,10 +273,10 @@ function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: 
     const encParts = fields.map(({ f, c, name, proj }) =>
       f.optional ? `${O}.optEnc ${name} ${c.enc} x.${proj}` : `[(${name}, ${c.enc} x.${proj})]`)
     return [
-      `  /-- \`${decl.name}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
+      `  /-- \`${docCommentText(decl.name)}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
       `  partial def ${enc} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
       `    TsLean.TslValue.recV (${encParts.length === 0 ? "[]" : encParts.join(" ++ ")})`,
-      `  /-- \`{rec}\` → \`${decl.name}\`: declared fields only, required fields present. -/`,
+      `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
       `  partial def ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
       `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
       ...fields.map(({ f, c, local, name }) => `    let ${local} ← ${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
@@ -290,10 +291,10 @@ function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: 
     return { tag: leanStr(v.tag), ctor: leanName(v.tag), enc: codecName(record, "enc", ctx.module.path), dec: codecName(record, "dec", ctx.module.path) }
   })
   return [
-    `  /-- \`${decl.name}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
+    `  /-- \`${docCommentText(decl.name)}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
     `  partial def ${enc} : ${lean} → TsLean.TslValue`,
     ...variants.map((v) => `    | .${v.ctor} r => TsLean.TslValue.variant ${v.tag} (${v.enc} r)`),
-    `  /-- \`{variant}\` → \`${decl.name}\`: an undeclared tag is malformed. -/`,
+    `  /-- \`{variant}\` → \`${docCommentText(decl.name)}\`: an undeclared tag is malformed. -/`,
     `  partial def ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} :=`,
     `    match v with`,
     ...variants.map((v) => `    | .variant ${v.tag} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
@@ -339,7 +340,7 @@ function declCodecLines(mod: TsirModule, ctx: CodecContext): readonly string[] {
     if (!hasCodec(decl)) continue
     const why = ctx.refused.get(decl.id)
     if (why !== undefined) {
-      notes.push(`-- no codec for ${decl.name}: ${why}`)
+      notes.push(`-- no codec for ${lineCommentText(decl.name)}: ${lineCommentText(why)}`)
       continue
     }
     defs.push(...declCodec(decl, ctx))
@@ -430,7 +431,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
   items.forEach((item, index) => {
     const name = `entry_${index}`
     const refusal = (reason: string): string[] => [
-      `/-- \`${item.id}\`: no oracle — ${reason.replaceAll("-/", "- /")} -/`,
+      `/-- \`${docCommentText(item.id)}\`: no oracle — ${docCommentText(reason)} -/`,
       `def ${name} : ${O}.Entry := fun _ => .error ${leanStr(`no oracle for ${item.id}: ${reason}`)}`,
     ]
     if (item.kind === "constant") {
@@ -442,7 +443,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
         out.push({
           entry: base,
           lines: [
-            `/-- \`${item.id}\` (a module constant). -/`,
+            `/-- \`${docCommentText(item.id)}\` (a module constant). -/`,
             `def ${name} : ${O}.Entry`,
             `  | [] => .ok (${r.enc} ${prefix}.${declLeanName(c.name)})`,
             `  | args => ${O}.arity 0 args`,
@@ -470,7 +471,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       out.push({
         entry: base,
         lines: [
-          `/-- \`${item.id}\`. -/`,
+          `/-- \`${docCommentText(item.id)}\`. -/`,
           `def ${name} : ${O}.Entry`,
           `  | [${args.join(", ")}] => ${O}.runDecoded do`,
           ...params.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),

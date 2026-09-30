@@ -29,6 +29,7 @@ import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
+import { staticPropertyKey } from "./literal-text.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
@@ -1108,9 +1109,12 @@ function lowerClass(
   const methods: { node: Node; name: string }[] = []
   for (const member of view.members) {
     if (member.kind === SyntaxKind.MethodDeclaration) {
-      const methodName = declarationName(member)
+      // A member's name is its JavaScript key: a quoted name's exact value
+      // (the API's text drops a leading U+FEFF), never a computed name's
+      // text (T-P2-50).
+      const methodName = staticPropertyKey(ctx.sf, (member as unknown as { name: Node }).name)
       if (methodName === undefined) {
-        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} has an anonymous method`)
+        const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} has a method whose name is not a static key (a computed or non-canonical numeric name)`)
         return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
       }
       methods.push({ node: member, name: methodName })
@@ -1118,7 +1122,7 @@ function lowerClass(
     }
     if (member.kind === SyntaxKind.PropertyDeclaration) {
       const memberView = member as unknown as { name: Node; initializer?: Node; questionToken?: Node }
-      const memberName = identifierText(memberView.name)
+      const memberName = staticPropertyKey(ctx.sf, memberView.name)
       const isReadonly = member.getText().trimStart().startsWith("readonly")
       if (memberName === undefined || !isReadonly || memberView.initializer !== undefined) {
         const diagnostic = refuseStmt(ctx, "TSL-E121", member, `class ${name} member must be a readonly field declaration or a method`)

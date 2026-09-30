@@ -11,6 +11,8 @@
  * (`oracle.ts`) report the refusal with its code. Every code has a row in
  * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */
 
+import { lineCommentText } from "./print.ts"
+
 export const TRANSLATOR_CODES = {
   "TSL-E500": "The translator has no emission for this TSIR construct.",
   "TSL-E501": "The function writes into a parameter's value; a forward definition would drop the update.",
@@ -54,5 +56,5 @@ export function assertNever(value: never, what: string): never {
 /** The refusal line placed instead of a declaration (`sourcemap.ts` reads it
  * back: `-- <code>: <kind> <name>: <detail>`). */
 export function refusalLine(code: TranslatorCode, kind: "function" | "constant", name: string, detail: string): string {
-  return `-- ${code}: ${kind} ${name}: ${detail.replaceAll("\n", " ")}`
+  return `-- ${code}: ${kind} ${lineCommentText(name)}: ${lineCommentText(detail.replaceAll("\n", " "))}`
 }

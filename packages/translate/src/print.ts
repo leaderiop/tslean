@@ -170,6 +170,32 @@ export function docCommentText(s: string): string {
   return out.replaceAll("/-", "/ -").replaceAll("-/", "- /")
 }
 
+/** Source text shown inside a Lean LINE comment (`-- …`): a lone surrogate
+ * is written `\u{D800}` (as in `docCommentText`), and a line break is
+ * written `\n` / `\r` — a raw one would end the comment and put the rest of
+ * the text (a synthesized record name holds its field names verbatim) into
+ * the file as Lean code (T-P2-50). */
+export function lineCommentText(s: string): string {
+  let out = ""
+  for (let i = 0; i < s.length; i++) {
+    const u = s.charCodeAt(i)
+    const pair = u >= 0xd800 && u <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff
+    if (pair) {
+      out += s.slice(i, i + 2)
+      i++
+    } else if (u >= 0xd800 && u <= 0xdfff) {
+      out += `\\u{${u.toString(16).toUpperCase()}}`
+    } else if (s[i] === "\n") {
+      out += "\\n"
+    } else if (s[i] === "\r") {
+      out += "\\r"
+    } else {
+      out += s[i]!
+    }
+  }
+  return out
+}
+
 /** Escape a string literal per Lean rules: double quotes and backslashes
  * are escaped; `\n`, `\t` and `\r` use their escape sequences, other C0
  * controls and DEL use `\xNN`. Well-formed input only (`printLit` checks). */

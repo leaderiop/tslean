@@ -705,6 +705,12 @@ function lowerTry(ctx: LowerContext, node: Node): LoweredStatements {
   const clause: Node | undefined = view.catchClause
   if (clause !== undefined) {
     const clauseView = clause as unknown as { variableDeclaration?: { name: Node }; block: Node }
+    const pattern = clauseView.variableDeclaration?.name
+    if (pattern !== undefined && pattern.kind !== SyntaxKind.Identifier) {
+      // A binding pattern binds the names inside it, not one local named by
+      // its text (T-P2-50).
+      return refuseStmt(ctx, "TSL-E230", pattern, "a destructuring catch binding binds several names — catch the value, then read its fields")
+    }
     // The catch binding scopes over the handler only.
     const scoped = withLocalScope(ctx, () => {
       const declaration = clauseView.variableDeclaration

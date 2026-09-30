@@ -593,9 +593,14 @@ function propertyNameOf(name: Node): string {
   // (schema-wrapped types) — the source text via getText is the stable
   // fallback (T-P1-17). A quoted name is cooked from its source: the API's
   // `text` drops a leading U+FEFF (T-P2-47, T-P2-48).
-  if (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const sf = (name as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
-    if (sf !== undefined) return exactLiteralText(sf, name)
+  // A computed name is its expression's value, never its text (T-P2-50):
+  // where one reaches here (an enum member `["X"]`, the only computed name an
+  // enum admits) the expression is a string literal.
+  const computed = name.kind === SyntaxKind.ComputedPropertyName ? (name as unknown as { readonly expression: Node }).expression : undefined
+  const quoted = computed ?? name
+  if (quoted.kind === SyntaxKind.StringLiteral || quoted.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const sf = (quoted as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+    if (sf !== undefined) return exactLiteralText(sf, quoted)
   }
   const text = (name as { text?: unknown }).text
   if (typeof text === "string") return text

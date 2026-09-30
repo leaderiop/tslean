@@ -22,6 +22,43 @@ export function exactLiteralText(sf: SourceFile, node: Node): string {
   return cook(body, node.kind !== SyntaxKind.StringLiteral) ?? reported
 }
 
+/** The key JavaScript gives a NON-computed property name (ECMA-262 §13.2.5.4
+ * PropName): an identifier's name (the API cooks its `\u` escapes; no
+ * identifier holds U+FEFF or a lone surrogate), a string literal's exact value
+ * (never the API's `text`, which drops a leading U+FEFF), a numeric literal's
+ * `Number::toString` — or `undefined`: a computed name (its key is its
+ * expression's VALUE, never its text; T-P2-50), a bigint name, or a numeric
+ * name whose JavaScript key is not the checker's property name for it (the
+ * checker names `123456789012345678901234567890` by its digits, JavaScript by
+ * `1.2345678901234568e+29`). */
+export function staticPropertyKey(sf: SourceFile, name: Node): string | undefined {
+  switch (name.kind) {
+    case SyntaxKind.Identifier:
+    case SyntaxKind.PrivateIdentifier: {
+      const text = (name as unknown as { readonly text?: unknown }).text
+      return typeof text === "string" && text !== "" ? text : undefined
+    }
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return exactLiteralText(sf, name)
+    case SyntaxKind.NumericLiteral:
+      return numericLiteralKey(name)
+    default:
+      return undefined
+  }
+}
+
+/** A numeric literal's property key, when JavaScript's key (the value's
+ * `Number::toString`) is the checker's name for it: the API's text of a
+ * numeric literal, which the scanner normalizes (a fraction, an exponent, a
+ * radix prefix, separators) except for a plain integer's digits. */
+export function numericLiteralKey(node: Node): string | undefined {
+  const text = (node as unknown as { readonly text?: unknown }).text
+  if (typeof text !== "string") return undefined
+  const key = String(Number(text))
+  return key === text ? key : undefined
+}
+
 /** The value of a string literal given as its SOURCE text (`"a\"b"`,
  * `'\uD800'`), cooked as `exactLiteralText` cooks a node; `undefined` when
  * `raw` is not one whole quoted literal, or holds a legacy octal escape. For
