@@ -3,9 +3,9 @@ id: T-PS-19
 title: "`check-isolation` \"short timeout at its end\" answers `unknown` under a loaded `pnpm check`"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps19
+claimed_at: 2026-09-30T12:00:00Z
 size: S
 priority: normal
 depends_on: []
