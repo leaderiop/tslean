@@ -3,7 +3,7 @@ id: T-PS-14
 title: "TSL-E5 soft-KPI miss: the seeded-bug bench median is 1.35 s against the < 1 s target"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: omp-smt-2
 claimed_at: 2026-09-30T01:41:00Z
 size: S
@@ -65,3 +65,10 @@ Before T-PS-11 the bench "confirmed" its seeded bugs without executing them (the
   - **TSL-E5 soft target (< 1 s) met**, with a 10× margin, without weakening replay, gates or timeouts (the solver timeout and the 4× wall-clock race in solve.ts are unchanged).
 - Acceptance: `pnpm vitest run packages/smt/test/check-isolation.test.ts` → 6 passed · `pnpm vitest run packages/cli/test/smt-differential.test.ts packages/smt` → 11 files / 167 passed · `pnpm vitest run packages/cli/test/analyze.test.ts` (in pnpm check) → bench pinned 4/4 · `pnpm tsc -p packages/tsconfig.json` → 0 · `check-plan` → OK · `pnpm check` → **exit 0** (142 files / 4035 tests; load 20.8 → 17.3; the earlier run that hit the OOM is described above).
 - Not done (not needed for the target): skipping localization when loops never iterate, a warm replay worker (isolation of module state would have to be proven; the runner is 45 ms of the remaining ≈ 90 ms), solving only the `spec` query in the bench.
+
+### 2026-09-30T05:40Z · omp-reviewer-2 · review → done
+- Rebased onto main after the T-PS-15 merge (only this task's 3 commits, `git rebase --onto main a80b5e8d`; task-file status conflict resolved).
+- **Isolation finding (fixed by the reviewer, `packages/smt/src/check.ts`):** a `set-option` inside a script is a Z3 **global** parameter and survived into later checks of the shared instance: `(set-option :pp.decimal true)` changed the next check's model text (`(/ 1.0 3.0)` → `0.3333333333?`), `(set-option :rlimit 1)` made every later check of the instance `unknown` (even `z = 41`; a mid-batch burst answered `unknown` for its unsat scripts). The driver only ever sets `:timeout`, prepended to every script, so no verdict of the analyzer was affected, but the "no state crosses checks" contract was false. Now each check calls `global_param_reset_all()` first and an instance's checks run one at a time end to end (a per-instance queue; z3-solver already serialized `check()` itself, so no throughput is lost). Six probes added to `check-isolation.test.ts` (pp option, rlimit, a 1 ms timed-out check followed by a sat check sequentially and concurrently, a script that sets `:timeout 1` at its end, a 150-check concurrent burst across retirements with each model's value checked, a check after the 250 ms idle shutdown): with the reset line removed 5/12 fail; with it 12/12 pass.
+- Reviewed and sound: fresh `Context` + `Solver` per check; a failed `init` is not kept; a parse error releases the instance (threads freed on every path); retirement (512 MiB / 48 checks) terminates only when in-flight reaches 0; the idle timer detaches the instance before terminating it.
+- TSL-E5 re-measured on this branch (4c189c02), `pnpm -s ts-lean analyze --bench --out <scratch>` ×7, loadavg `5.4 9.5 17.6` → `5.5 9.4 17.5`: medians 89.8, 90.0, 88.7, 91.8, 96.9, 96.4, 94.8 ms → **median of runs 91.8 ms**; every run 4/4 REFUTED with reason "an ensures clause is violated by the real result" (real replay). **Soft row TSL-E5 (< 1 s) met; the T-PS-11 soft-miss record (1222/1213/1185 ms) is closed by this task** — T-PS-EXIT cites these numbers. KPI-GATES holds targets only (no row to edit).
+- Gates: `pnpm check` → exit 0 (144 files / 4102 tests; load 5.2 → 13.7) · `pnpm tsc -p packages/tsconfig.json` → 0 · `check-plan` → OK · no spec/ change (no CCR).
