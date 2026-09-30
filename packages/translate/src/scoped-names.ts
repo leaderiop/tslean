@@ -1,5 +1,6 @@
 import type { ExprField, LocalId, ObjectSource, Place, TsirExpr, TsirFunction, TsirParam, TsirStmt } from "@ts-lean/tsir"
 import { assertNever } from "./refusal.ts"
+import { isEmitterVocabulary } from "./fresh-names.ts"
 
 /** Lean names of TSIR locals (T-P0-58, EL-COMP-005 §5.1).
  *
@@ -17,6 +18,13 @@ import { assertNever } from "./refusal.ts"
  *  - otherwise it keeps its unique id (`l:x#2`, emitted `«x#2»`; `#` is not a
  *    JavaScript identifier character, so no source name spells it, and a
  *    `localName` of it is never another binding's name).
+ *
+ * A source name that the emitted Lean uses unqualified (`none`, `some`,
+ * `pure`, `throwJs`, `ε`, a `Record_…` type head; `fresh-names.ts`) is never
+ * kept either: the binding is named by its unique id, `«none#0»` for a first
+ * binding (`l:none`; the front-end issues `#2` upward, never `#0`). Kept, it
+ * captured the emission's own uses: `const none = …; return undefined`
+ * returned the local (`return none`; T-P2-40).
  *
  * So at every point the visible bindings have pairwise distinct Lean names,
  * and a Lean identifier resolves to the binding its TSIR id names. Without
@@ -70,11 +78,13 @@ function sourceName(id: string): string {
 function bind(env: Env, id: string): [Env, LocalId] {
   const taken = new Set(env.values())
   const base = `l:${sourceName(id)}`
-  let emitted = !taken.has(base) ? base : id
+  const vocabulary = isEmitterVocabulary(sourceName(id))
+  let emitted = !taken.has(base) && !vocabulary ? base : id
   // `l:x` itself taken by a binding of another id (`l:x#2`, bound before it in
-  // the walk), or the id itself visible (an earlier spelling's repeated id): a
-  // spelling the front-end never issues.
-  if (taken.has(emitted)) emitted = `${base}#0`
+  // the walk), or the id itself visible (an earlier spelling's repeated id), or
+  // a vocabulary spelling's first binding (`l:none`): a spelling the front-end
+  // never issues.
+  if (taken.has(emitted) || (vocabulary && emitted === base)) emitted = `${base}#0`
   while (taken.has(emitted)) emitted = `${emitted}0`
   const next = new Map(env)
   // A repeated id (earlier spelling) hides its outer binding from TSIR, not

@@ -175,7 +175,12 @@ export interface Emission {
 }
 
 export interface EmitContext {
+  /** A name no other `fresh` result shares; inside a declaration it also
+   * avoids every name of the declaration (`fresh-names.ts`, T-P2-40). */
   fresh: (base: string) => string
+  /** Records the names each declaration's supply hands out, by `f:<name>` /
+   * `c:<name>` (the name-capture validator); absent in production. */
+  readonly generated?: Map<string, Set<string>>
   /** Name of the result binding inside specs (`__result`). */
   readonly resultName?: string
   /** Type declarations of the module (to name refs and complete records). */

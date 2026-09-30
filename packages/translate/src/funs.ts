@@ -9,6 +9,7 @@ import { leanName, leanType, localName } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
+import { declarationNames, generatedFor, reservingFresh } from "./fresh-names.ts"
 import { refuse, refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
 
@@ -160,7 +161,9 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   const reassigned = assignedOuterLocals(fn.body).filter((name) => paramNames.has(name))
   const locals = new Map<string, TsirType>()
   const errorType = errorTypeName(fn, ctx.decls, ctx.throwers)
-  const inner: EmitContext = { ...ctx, locals, resultType: fn.result, errName: errorType ?? "ε" }
+  // Invented names avoid every name of the declaration (T-P2-40).
+  const fresh = reservingFresh(ctx.fresh, declarationNames(fn, module), generatedFor(ctx.generated, `f:${fn.name}`))
+  const inner: EmitContext = { ...ctx, fresh, locals, resultType: fn.result, errName: errorType ?? "ε" }
   const params = fn.params.map((p) => {
     const name = localName(String(p.id)) || p.name
     locals.set(name, p.type)
@@ -180,7 +183,6 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
     for (const line of body.lines.length === 0 ? ["pure ()"] : [...copies, ...body.lines, ...closing]) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
-  void module
   return { name: fn.name, lines }
 }
 
@@ -238,7 +240,7 @@ function declUses(value: unknown, module: TsirModule, out: Set<string>): void {
 function emitModule(module: TsirModule, baseCtx: EmitContext): { readonly emission: ModuleEmission; readonly ctx: EmitContext } {
   const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module) }
   const constants = new Map<string, readonly string[] | DeclRefusal>()
-  for (const constant of module.constants) constants.set(constant.name, attempt(() => emitConstant(constant, ctx)))
+  for (const constant of module.constants) constants.set(constant.name, attempt(() => emitConstant(constant, ctx, module)))
   const functions = new Map<string, readonly string[] | DeclRefusal>()
   const byName = new Map(module.functions.map((f) => [f.name, f]))
   for (const group of mutualGroups(module)) {
@@ -327,8 +329,10 @@ export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonl
 
 /** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
  * (one that needs bindings) is refused. */
-function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext): readonly string[] {
-  const emitted = emitExpr(exprWithEmissionNames(constant.value), { ...ctx, locals: new Map() })
+function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext, module?: TsirModule): readonly string[] {
+  const value = exprWithEmissionNames(constant.value)
+  const fresh = reservingFresh(ctx.fresh, declarationNames(value, module), generatedFor(ctx.generated, `c:${constant.name}`))
+  const emitted = emitExpr(value, { ...ctx, fresh, locals: new Map() })
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return [`def ${leanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`]
 }
@@ -336,7 +340,7 @@ function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContex
 /** Module constants (their `def`s or refusal lines). */
 export function emitConstants(module: TsirModule, ctx: EmitContext): readonly string[] {
   return module.constants.map((constant) => {
-    const c = attempt(() => emitConstant(constant, ctx))
+    const c = attempt(() => emitConstant(constant, ctx, module))
     return isRefusal(c) ? refusalLine(c.code, "constant", constant.name, c.detail) : c.join("\n")
   })
 }

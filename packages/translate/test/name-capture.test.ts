@@ -1,0 +1,385 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
+import { decodeTsirProgram } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { emitTypeDecls } from "../src/emit.ts"
+import { emitFunctions, errorTypeName, throwingFunctions } from "../src/funs.ts"
+import { EMITTER_VOCABULARY, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/fresh-names.ts"
+import { namespacePrefix } from "../src/layout.ts"
+import { withEmissionNames } from "../src/scoped-names.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P2-40: a name the translator invents never equals a name of the source.
+ *
+ * Before T-P2-40 `ctx.fresh` (`add_1`, `loop_12`, `loop_12_st`, …) reserved no
+ * source name, so a local spelled like a temporary was captured by it: the
+ * task's `tempClash(1)` was 4 in Lean, 102 in Node, silently. And a local
+ * spelled like a name the emission uses unqualified (`none`, `pure`, `ε`…)
+ * captured the emission's own uses (`noneLocal(10)` returned the local).
+ *
+ * 1. Every generator of names, with a local spelled as the name it chose
+ *    before the fix, in the real Lean compiler against a FRESH Node run.
+ * 2. A validator over the whole corpus and every translator fixture: the
+ *    invented names of each declaration are disjoint from its source names
+ *    and the vocabulary; every binder of the emitted text is a source name, an
+ *    invented name (or one derived from it) or a closed-term binder; every
+ *    free identifier is a source name, an invented name or vocabulary; and
+ *    the same holds after renaming each source local to each invented name
+ *    of its declaration (adversarial spellings). */
+
+const DIR = "packages/translate/test/fixtures/name-capture"
+const INPUT = `${DIR}/input.ts`
+const PROBE = `${DIR}/task-probe.ts`
+
+/** A JS value as a Lean term of the model, by the TS type of its slot:
+ * `n` number, `o` number | undefined, `b` boolean, `s` string, `l` number
+ * array, `h` Holder. */
+type Slot = "n" | "o" | "b" | "s" | "l" | "h"
+
+function num(v: number): string {
+  if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
+  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+}
+
+function term(v: unknown, slot: Slot): string {
+  switch (slot) {
+    case "n": return num(v as number)
+    case "o": return v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
+    case "b": return v ? "true" : "false"
+    case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+    case "l": return `[${(v as number[]).map(num).join(", ")}]`
+    case "h": {
+      const inner = (v as { inner: { a: number; b: number } }).inner
+      const ns = namespacePrefix(INPUT)
+      return `({ inner := ({ a := ${num(inner.a)}, b := ${num(inner.b)} } : ${ns}.Record_Pair) } : ${ns}.Record_Holder)`
+    }
+  }
+}
+
+interface Row {
+  readonly module: string
+  readonly fn: string
+  readonly args: readonly unknown[]
+  readonly slots: readonly Slot[]
+  readonly result: Slot
+  /** Node's documented answer (checked against the fresh run); `"throws"`
+   * when the call throws. */
+  readonly node: unknown
+  /** What the emitted Lean did before T-P2-40 (documentation; measured). */
+  readonly before: string
+}
+
+const r = (fn: string, args: readonly unknown[], slots: string, result: Slot, node: unknown, before: string, module = INPUT): Row =>
+  ({ module, fn, args, slots: [...slots] as Slot[], result, node, before })
+
+const ROWS: readonly Row[] = [
+  r("tempClash", [1], "n", "n", 102, "4 (silent): `let add_1 ← add a 1` shadowed `const add_1`", PROBE),
+  r("tempClash", [1], "n", "n", 102, "4 (silent)"),
+  r("andClash", [1], "n", "b", false, "true (silent): `let and_4 ← …` shadowed the local"),
+  r("andClash", [5], "n", "b", true, "true"),
+  r("orClash", [5], "n", "b", false, "true (silent): `let or_70 ← …`"),
+  r("orClash", [-5], "n", "b", true, "true"),
+  r("condClash", [5], "n", "n", 16, "30 (silent): `let cond_13 ← …`"),
+  r("condClash", [-1], "n", "n", 1, "0 (silent)"),
+  r("calleeClash", [1], "n", "n", 16, "22 (silent): `let g_2_8 ← «g#2» a`"),
+  r("narrowClash", [4], "o", "n", 7, "8 (silent): `let x_some_60 ← x.getDM …`"),
+  r("narrowClash", [undefined], "o", "n", 0, "0"),
+  r("nullishClash", [undefined, 2], "on", "n", 9, "6 (silent): `let nullish_65 ← match x …`"),
+  r("nullishClash", [4, 2], "on", "n", 10, "8 (silent)"),
+  r("eqClash", [3, 3], "on", "b", false, "true (silent): `let eq_19 ← match …`"),
+  r("eqClash", [undefined, 3], "on", "b", true, "true"),
+  r("loopState", [3], "n", "n", 1003, "6 (silent): `let (_, loop_46_st) ← Loop.run …`"),
+  r("loopState", [0], "n", "n", 1000, "0 (silent)"),
+  r("loopParam", [3], "n", "n", 21, "no elaboration: the state tuple `loop_42` in the body"),
+  r("loopInit", [4], "n", "n", 54, "no elaboration: the initial state `loop_37_s0`"),
+  r("loopCtl", [3], "n", "n", 3, "no elaboration: the outcome `loop_32_ctl`"),
+  r("loopCtl", [10], "n", "n", 99, "no elaboration"),
+  r("forOfClash", [[1, 2], [3, 200]], "ll", "n", 15, "no elaboration: `loop_24_rest`/`loop_24_xs` in the body"),
+  r("retClash", [2], "n", "n", 10, "10 (a dispatch binder's scope holds no source code)"),
+  r("retClash", [9], "n", "n", 400, "400"),
+  r("tryClash", [1], "n", "n", 1, "no elaboration: `let try_93 ← tryCatch …`"),
+  r("tryClash", [0], "n", "n", 5, "no elaboration"),
+  r("idxClash", [[7], 1], "ln", "n", 17, "no elaboration: `let idx_30 ← atIndex …`"),
+  r("idxClash", [[], 1], "ln", "n", 11, "no elaboration"),
+  r("mapClash", [[1, 2]], "l", "n", 102, "no elaboration: `let mapM_51 ← mapM …`"),
+  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 3], "hn", "n", 1009, "no elaboration: `merge_57`, `let spread_53 := h.inner`"),
+  r("mergeClash", [{ inner: { a: 1, b: 2 } }, 0], "hn", "n", 1002, "no elaboration"),
+  r("strClash", [7], "n", "s", "v7k", "no elaboration: `let str_86 ← toJsString n`"),
+  r("noneLocal", [3], "n", "o", 3, "3"),
+  r("noneLocal", [10], "n", "o", undefined, "some 10 (silent): `return none` returned the local `none`"),
+  r("noneLocal", [-1], "n", "o", undefined, "none"),
+  r("someLocal", [4], "n", "o", 12, "no elaboration: `(some some)`"),
+  r("someLocal", [200], "n", "o", undefined, "no elaboration"),
+  r("pureLocal", [3], "n", "n", 14, "no elaboration: `pure add_…` applied the local"),
+  r("throwJsLocal", [4], "n", "n", 5, "no elaboration: `throwJs (…)` applied the local"),
+  r("throwJsLocal", [-1], "n", "n", "throws", "no elaboration"),
+  r("epsilonLocal", [3], "n", "n", 6, "no elaboration: `(ε := ε)` named the local"),
+]
+
+async function fixture(): Promise<{ readonly program: TsirProgram; readonly generic: ReadonlySet<string> }> {
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
+  const generic = new Set<string>()
+  for (const mod of program.modules) {
+    const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+    const throwers = throwingFunctions(mod)
+    for (const f of mod.functions) if (errorTypeName(f, decls, throwers) === null) generic.add(`${mod.path}#${f.name}`)
+  }
+  return { program, generic }
+}
+
+function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string {
+  const qualified = `${namespacePrefix(row.module)}.${row.fn}`
+  const call = `(${qualified}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => term(a, row.slots[i]!)).join(" ")})`
+  const expected = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v = ${term(node, row.result)})`
+  return `-- ${row.module.split("/").pop()} ${row.fn}(${row.args.map((a) => JSON.stringify(a) ?? "undefined").join(", ")}) — Node: ${JSON.stringify(node) ?? "undefined"}; before T-P2-40: ${row.before}\n#guard (match ${call}.run with ${expected} | _ => false)`
+}
+
+async function nodeAnswer(row: Row): Promise<unknown> {
+  const exports = (await import(pathToFileURL(join(REPO, row.module)).href)) as Record<string, unknown>
+  try {
+    return (exports[row.fn] as (...xs: unknown[]) => unknown)(...row.args)
+  } catch {
+    return "throws"
+  }
+}
+
+describe("a source local spelled like an invented name, in the real Lean compiler against fresh Node runs (T-P2-40)", () => {
+  it("every generator of names agrees with Node", { timeout: 600000 }, async () => {
+    const { program, generic } = await fixture()
+    const guards: string[] = []
+    for (const row of ROWS) {
+      const node = await nodeAnswer(row)
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      guards.push(guardFor(row, node, generic))
+    }
+    const modules = program.modules.filter((m) => m.path.startsWith(DIR))
+    const emitted = modules.map((m) => moduleText(m).join("\n")).join("\n")
+    expect(emitted).not.toMatch(/-- TSL-E5/)
+    const result = await lean(`${HEADER(modules)}\n${emitted}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the pre-fix answer tempClash(1) = 4 is rejected by the same probe", { timeout: 600000 }, async () => {
+    const { program } = await fixture()
+    const modules = program.modules.filter((m) => m.path.startsWith(DIR))
+    const wrong = `#guard (match (${namespacePrefix(PROBE)}.tempClash (ε := Empty) (TsLean.JsNum.int 1)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 4) | _ => false)`
+    const result = await lean(`${HEADER(modules)}\n${modules.map((m) => moduleText(m).join("\n")).join("\n")}\n${wrong}\n`)
+    expect(result.status).not.toBe(0)
+  })
+
+  it("the emitted names: each clashing local keeps its spelling, the invented one moves", async () => {
+    const { program } = await fixture()
+    const probe = moduleText(program.modules.find((m) => m.path === PROBE)!).join("\n")
+    expect(probe).toContain("let add_1 := (TsLean.JsNum.int 100)")
+    expect(probe).not.toMatch(/let add_1 ←/)
+    const input = moduleText(program.modules.find((m) => m.path === INPUT)!).join("\n")
+    expect(input).toContain("let «none#0» :=")
+    expect(input).toContain("let «ε#0» :=")
+    expect(input).not.toMatch(/let loop_46_st\) ←|\(_, loop_46_st\)/)
+  })
+})
+
+/* ------------------------------------------------------------------ *
+ * The validator
+ * ------------------------------------------------------------------ */
+
+/** Names bound only inside closed terms the emitter builds from invented
+ * names alone (`coerceValue`'s `x`, `setValues`' `k`/`x`, a projection's `o`,
+ * the `v` of a `some v` arm whose `none` arm holds the source term, the
+ * oracle-free `_`): no source term is ever in their scope. */
+const CLOSED_BINDERS: ReadonlySet<string> = new Set(["x", "o", "k", "v", "_"])
+
+const LEAN_KEYWORDS = new Set(["let", "mut", "fun", "do", "if", "then", "else", "match", "with", "return", "for", "in", "break", "continue", "def", "partial_fixpoint", "mutual", "end", "type_of", "true", "false", "structure", "where", "abbrev", "deriving", "inductive", "namespace", "open", "Type", "unit"])
+
+/** Tokens of emitted Lean with comments and string literals removed: each is
+ * an identifier (`«…»` kept whole) with whether it follows a `.` (a
+ * projection or a qualified name's tail, never a variable). */
+function tokens(text: string): { readonly name: string; readonly dotted: boolean; readonly field: boolean }[] {
+  const clean = text.replace(/--[^\n]*/g, "").replace(/\/-[\s\S]*?-\//g, "").replace(/"(?:[^"\\]|\\.)*"/g, '""')
+  const out: { name: string; dotted: boolean; field: boolean }[] = []
+  const re = /«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*(?:\.(?:«[^»]*»|[\p{L}_][\p{L}\p{N}_'!?]*))*/gu
+  for (let m = re.exec(clean); m !== null; m = re.exec(clean)) {
+    const before = clean[m.index - 1]
+    // A structure-instance field (`{ f := v }`, `{ b with f := v }`) is a
+    // field name, not a variable; a `let f :=` is a binder (checked apart).
+    const after = clean.slice(m.index + m[0].length)
+    const preceding = clean.slice(Math.max(0, m.index - 8), m.index)
+    const field = /^\s*:=/.test(after) && !/(?:let|mut) $/.test(preceding)
+    out.push({ name: m[0].startsWith("«") ? m[0] : m[0].split(".")[0]!, dotted: before === ".", field })
+  }
+  return out
+}
+
+/** The binders the emitted text introduces: `let x ←|:=`, `let mut x`,
+ * `let (a, b) ←`, `let x :: rest :=`, `fun (x : T)`, `fun x =>`, `fun () =>`,
+ * `for x in`, `| .ret x`, `| some x, some y`, `| some x =>`. */
+function binders(text: string): string[] {
+  const clean = text.replace(/--[^\n]*/g, "")
+  const out: string[] = []
+  const id = "(«[^»]*»|[\\p{L}_][\\p{L}\\p{N}_']*)"
+  const add = (source: RegExp): void => {
+    const re = new RegExp(source.source, "gu")
+    for (const m of clean.matchAll(re)) for (const g of m.slice(1)) if (g !== undefined) out.push(g)
+  }
+  add(new RegExp(`let (?:mut )?${id}(?: :[^=←]*)? (?:←|:=)`, "g"))
+  add(new RegExp(`let \\(${id}, ${id}\\) ←`, "g"))
+  add(new RegExp(`let ${id} :: ${id} :=`, "g"))
+  add(new RegExp(`fun \\(${id} :`, "g"))
+  add(new RegExp(`fun ${id} =>`, "g"))
+  add(new RegExp(`for ${id} in`, "g"))
+  add(new RegExp(`\\| \\.ret ${id} =>`, "g"))
+  add(new RegExp(`\\| some ${id}, some ${id} =>`, "g"))
+  add(new RegExp(`\\| some ${id} =>`, "g"))
+  add(new RegExp(`\\| \\.[A-Za-z_]+ ${id} =>`, "g"))
+  return out
+}
+
+interface Checked {
+  readonly declarations: number
+  readonly invented: number
+}
+
+/** Emit `mod` with a recording supply and check the invariants on every
+ * declaration; returns the counts. */
+function checkModule(mod: TsirModule, problems: string[], label: string): Checked {
+  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+  let counter = 0
+  const generated = new Map<string, Set<string>>()
+  const ctx = { fresh: (b: string) => `${b}_${++counter}`, generated, decls, modulePath: mod.path, fnSigs: new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) }
+  const lines = emitFunctions(mod, ctx)
+  const text = lines.join("\n")
+  // Per declaration: split the emitted block at each `def` (a mutual block's
+  // members are indented; each `def` starts one).
+  const chunks = text.split(/\n(?=\s*def )/)
+  const typeNames = new Set(emitTypeDecls(mod, decls).join("\n").match(/(?<=^|\n)\s*(?:structure|abbrev|inductive|opaque|def) ([^\s]+)/g)?.map((m) => m.trim().split(/\s+/)[1]!.split(".")[0]!) ?? [])
+  const moduleNames = declarationNames(null, mod)
+  for (const chunk of chunks) {
+    const head = /^\s*def ([^\s]+)/.exec(chunk)
+    if (head === null) continue
+    const name = head[1]!
+    const fn = mod.functions.find((f) => f.name === name || `«${f.name}»` === name)
+    const constant = mod.constants.find((c) => c.name === name || `«${c.name}»` === name)
+    const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn)) : constant !== undefined ? sourceLeanNames(constant.value) : new Set<string>()
+    // Every LOCAL name the renaming kept: never vocabulary.
+    const renamed = fn !== undefined ? withEmissionNames(fn) : constant?.value
+    for (const id of JSON.stringify(renamed ?? null).match(/"l:[^"]*"/g) ?? []) {
+      const local = id.slice(3, -1)
+      if (isEmitterVocabulary(local)) problems.push(`${label} ${name}: local \`${local}\` is emitter vocabulary`)
+    }
+    const invented = generated.get(fn !== undefined ? `f:${fn.name}` : `c:${constant?.name ?? ""}`) ?? new Set<string>()
+    for (const g of invented) {
+      if (source.has(g) || moduleNames.has(g) || EMITTER_VOCABULARY.has(g)) problems.push(`${label} ${name}: invented \`${g}\` is a source/module/vocabulary name`)
+      for (const s of [...source, ...moduleNames]) if (s.startsWith(`${g}_`)) problems.push(`${label} ${name}: source name \`${s}\` extends invented \`${g}\``)
+    }
+    const isInvented = (t: string): boolean => invented.has(t) || [...invented].some((g) => t.startsWith(`${g}_`))
+    const own = new Set([...binders(chunk)])
+    for (const b of own) {
+      if (source.has(b) || isInvented(b) || CLOSED_BINDERS.has(b) ) continue
+      problems.push(`${label} ${name}: binder \`${b}\` is neither a source name, an invented name nor a closed binder`)
+    }
+    for (const t of tokens(chunk)) {
+      if (t.dotted || LEAN_KEYWORDS.has(t.name) || t.field) continue
+      if (source.has(t.name) || moduleNames.has(t.name) || isInvented(t.name) || CLOSED_BINDERS.has(t.name) || EMITTER_VOCABULARY.has(t.name) || typeNames.has(t.name)) continue
+      if (/^(?:Record|Enum|Alias|Union)_/.test(t.name)) continue
+      problems.push(`${label} ${name}: free identifier \`${t.name}\` is not source, invented, closed or vocabulary`)
+    }
+  }
+  return { declarations: chunks.length, invented: [...generated.values()].reduce((n, g) => n + g.size, 0) }
+}
+
+/** `fn` with the local `id` (every binding of its spelling) respelled `to`. */
+function respell(fn: TsirFunction, from: string, to: string): TsirFunction {
+  const json = JSON.stringify(fn).replaceAll(`"l:${from}"`, `"l:${to}"`).replaceAll(new RegExp(`"l:${from.replace(/[$]/g, "\\$")}#(\\d+)"`, "g"), `"l:${to}#$1"`)
+  return JSON.parse(json) as TsirFunction
+}
+
+/** Every module of the committed TSIR goldens, decoded as the corpus
+ * generator decodes them (`scripts/gen-corpus-lean.mjs`). */
+function goldens(): TsirModule[] {
+  const root = join(REPO, "fixtures/golden/tsir")
+  const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")) as { readonly schemaVersion: string }
+  return readdirSync(root).filter((f) => f.endsWith(".tsir.json")).sort().flatMap((name) => decodeTsirProgram({
+    schemaVersion: manifest.schemaVersion,
+    project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
+    dependencies: {},
+    modules: [JSON.parse(readFileSync(join(root, name), "utf8"))],
+    diagnostics: [],
+    contentHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  }).modules)
+}
+
+/** Every translator fixture project (a directory with a `tsconfig.json`). */
+const FIXTURE_DIRS = readdirSync(join(REPO, "packages/translate/test/fixtures"))
+  .filter((d) => {
+    try {
+      readFileSync(join(REPO, "packages/translate/test/fixtures", d, "tsconfig.json"), "utf8")
+      return true
+    } catch {
+      return false
+    }
+  })
+  .sort()
+
+describe("validator: invented names never meet source names (T-P2-40)", () => {
+  it("the supply skips a name of the declaration, every name a declaration name extends, and the vocabulary", () => {
+    const supply = (reserved: readonly string[]): ((b: string) => string) => {
+      let counter = 0
+      return reservingFresh((b) => `${b}_${++counter}`, new Set(reserved))
+    }
+    expect(supply(["add_1"])("add")).toBe("add_2")
+    // `loop_1_st` names nothing invented, but `loop_1` would derive it.
+    expect(supply(["loop_1_st"])("loop")).toBe("loop_2")
+    expect(supply(["g_2_1", "g_2_2"])("g_2")).toBe("g_2_3")
+    // A declaration without a clash keeps the counter's names.
+    expect([supply(["x", "add"])("add"), supply([])("loop")]).toEqual(["add_1", "loop_1"])
+    // The vocabulary can only be hit by an exact spelling; `Record_X` bases
+    // (a function named so) still get names.
+    expect(supply([])("Record_X")).toBe("Record_X_1")
+  })
+
+  it("over every TSIR golden of the corpus, and adversarially respelled", { timeout: 600000 }, () => {
+    const problems: string[] = []
+    let declarations = 0
+    let invented = 0
+    let respelled = 0
+    for (const mod of goldens()) {
+      const c = checkModule(mod, problems, mod.path)
+      declarations += c.declarations
+      invented += c.invented
+      // Adversarial: each function's first source local respelled as each
+      // name the supply handed out in its module (bounded).
+      const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+      let counter = 0
+      const generated = new Map<string, Set<string>>()
+      emitFunctions(mod, { fresh: (b: string) => `${b}_${++counter}`, generated, decls, modulePath: mod.path, fnSigs: new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) })
+      const targets = [...new Set([...generated.values()].flatMap((g) => [...g]))].sort().slice(0, 12)
+      for (const fn of mod.functions) {
+        const local = [...new Set(JSON.stringify(fn.body).match(/"l:[A-Za-z_$][\w$]*"/g) ?? [])].map((m) => m.slice(3, -1))[0]
+        if (local === undefined) continue
+        for (const to of targets) {
+          const variant: TsirModule = { ...mod, functions: mod.functions.map((f) => (f === fn ? respell(f, local, to) : f)) }
+          checkModule(variant, problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
+          respelled++
+        }
+      }
+    }
+    expect(problems).toEqual([])
+    expect(declarations).toBeGreaterThan(100)
+    expect(invented).toBeGreaterThan(100)
+    expect(respelled).toBeGreaterThan(100)
+  })
+
+  it("over every translator fixture", { timeout: 600000 }, async () => {
+    const problems: string[] = []
+    for (const dir of FIXTURE_DIRS) {
+      const { program } = await extractProgram(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })
+      for (const mod of program.modules) checkModule(mod, problems, mod.path)
+    }
+    expect(problems).toEqual([])
+  })
+})
