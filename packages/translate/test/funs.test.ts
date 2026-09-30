@@ -173,9 +173,28 @@ describe("the acceptance grep", () => {
     // `lean-tokens.ts` is the generated table of the toolchain's tokens, which
     // lists `termination_by` and `decreasing_by` precisely so a source name so
     // spelled is quoted (T-P2-46). It is exempt only while it stays pure data:
-    // one `export const` of a set of string literals and nothing else.
+    // one `export const` of a set of string literals and nothing else (and
+    // `gen-lean-tokens.mjs --check`, lean-reserved-names.test.ts, pins its
+    // bytes to the toolchain's table).
+    // A line counts as a comment only when ALL of it is comment: a `//` line,
+    // or a line of a `/** … */` block (opened by a line starting `/**`,
+    // continued by lines starting ` *`) holding no `*/` before its end — so
+    // `/** x */ export const …` is code, and code cannot hide on a doc line.
     const tokens = readFileSync(join(srcDir, "lean-tokens.ts"), "utf8")
-    const code = tokens.split("\n").filter((l) => l !== "" && !l.startsWith("//") && !/^\s*(\/\*\*| \*)/.test(l))
+    const code: string[] = []
+    let inDoc = false
+    for (const l of tokens.split("\n")) {
+      if (inDoc || l.startsWith("/**")) {
+        if (inDoc) expect(l, "lean-tokens.ts: a doc-comment line starts with ` *`").toMatch(/^ \*/)
+        const close = l.indexOf("*/", inDoc ? 0 : 2)
+        expect(close === -1 || close === l.length - 2, `lean-tokens.ts: nothing follows */ in ${JSON.stringify(l)}`).toBe(true)
+        inDoc = close === -1
+        continue
+      }
+      if (l === "" || l.startsWith("//")) continue
+      code.push(l)
+    }
+    expect(inDoc, "lean-tokens.ts: every doc comment is closed").toBe(false)
     expect(code[0]).toBe("export const LEAN_IDENT_TOKENS: ReadonlySet<string> = new Set([")
     expect(code.at(-1)).toBe("])")
     for (const line of code.slice(1, -1)) expect(line, "lean-tokens.ts holds only string entries").toMatch(/^  "[^"\\]*",$/)
