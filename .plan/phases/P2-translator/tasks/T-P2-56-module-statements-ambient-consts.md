@@ -3,7 +3,7 @@ id: T-P2-56
 title: "A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = \"q\"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws)"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-p256
 claimed_at: 2026-09-30T12:00:00Z
 size: M
@@ -62,9 +62,9 @@ No extracted declaration reads a module value that a statement the pipeline does
 
 ## Acceptance criteria
 
-- [ ] every row agrees with Node in the real Lean compiler, or is refused with a located code
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0
+- [x] every row agrees with Node in the real Lean compiler, or is refused with a located code
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -72,3 +72,12 @@ No extracted declaration reads a module value that a statement the pipeline does
 
 ### 2026-09-30 · claude-reviewer-p250 · created
 - Probes (reviewer scratchpad fixture, T-P2-50 branch after the review fixes): `aliasTopVal` (3/3 wrong, elaborates), `definedGetter` (3/3 wrong), `ambientVal` (Lean returns, Node throws). A computed key reading such a constant is refused since the T-P2-50 review (keys follow `const` initializers and refuse ambient ones), but a plain value read is not. Added to T-P2-EXIT's depends_on (a silent divergence class, TSL-S2).
+
+### 2026-09-30 · claude-impl-p256 · claimed → review
+- Did: the rule of EL-COMP-005 §2.1 (new). `lowerTopLevel` (`packages/front/src/lower/module.ts`) refuses every module-level statement that is not a declaration, a namespace with values, `export default <expr>` / `export =` (not a name), a top-level `using`/`await using` (`await using` carried the `Const` bit and lowered as a constant) and a decorated class (class, member or parameter decorator) with a located `TSL-E242`; an ambient value (`declare const/let/var/function`, with or without initializer) is refused `TSL-E243` (`lowerAmbient`), an ambient class/enum/namespace/`declare module`/`declare global` is types only (value reads stay `TSL-E213`); empty statements and directives are no longer refused outcomes. New `packages/front/src/lower/module-init.ts`: every unit of UNMODELLED code (those statements, every non-extracted initializer, the body of every non-extracted function or class — a client may call it) whose reach (declarations its source names, through named/namespace/re-exported/dynamic imports, closed over their code; `eval`/`new Function`/computed dynamic import reach everything) WRITES (non-local assignment/update/`delete`, a mutating built-in member by name, except one level into an object the code allocated — literal, `new`, built-in fresh container, element of a non-escaping local container holding only such objects — or `this` in a constructor) taints every state-holding declaration it reaches (non-primitive variable, class, non-const enum, namespace, default export): `TSL-E244` located, and every declaration whose SOURCE names a tainted one `TSL-E217` (catches computed keys read at compile time, which leave no IR reference). Runs in `extract.ts` after the thrown-type and ownership refusals (ownership re-run after), and in the internal `extractProgram` when no `annotate`. Census (`onlyModule`): other modules' top-level code is scanned, their functions taken as extracted, only modules whose imports reach the lowered one. Codes registered (EL-COMP-008 rev 1.23), EL-COMP-016 rev 1.3 module-level section, spec/README 1.174, CCR-EL-176.
+- Red on main (real Lean vs fresh Node, scratch probe of the fixture on main's front end): 14 functions × 3 rows disagree — `aliasTopVal` Lean 1/Node 5, `initVal` 1/3, `loopVal` 1/4, `paramInitVal` 1/7, `staticBlockVal` 1/6, `defaultVal` 1/8, `nmVal` 1/3, `taVal` 1/4, `readV..readV4` 1/2,3,4,9, `readDV` 1/7, `constKeyVal` 0/1; `definedGetter` extracted (translator drops it); `ambientVal` extracted (Node throws). `module-statements.test.ts` fails 3 of 5 on main.
+- Tests: `packages/translate/test/module-statements.test.ts` (5: 89 outcomes pinned, every E242/E243/E244/E217 located; Node shows each guarded divergence and the `reset` client call; survivors `cleanVal`/`readU`/`nsVal` agree with Node in real Lean, 9 `#guard` rows; census mode; `eval` universal vs primitive `LIMIT` kept). Updated: `literal-node-text.test.ts` (`kd` E230 → E243), `receiver-mutation.test.ts` (`shared` is written at load by `pushedLength = shared.push(5)`: now E244, its reader `sortedTable` E217 — a real wrong-meaning instance: Node `[1,2,3,5]`, model `[1,2,3]`).
+- Corpus: `fixtures/apps` outcomes, diagnostics and TSIR/Lean byte-identical (gen-corpus-lean/gen-tsir-goldens --check), verify digest unchanged — no PROVEN change.
+- Acceptance: `pnpm vitest run packages/translate/test/module-statements.test.ts …` → 96 passed; `pnpm check` → exit 0; `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean --check` → 129 byte-identical; `gen-tsir-goldens --check` → 48 byte-identical; `pnpm ts-lean verify --gate --digest …` → pass, digest unchanged (589 PROVEN); check-registries/links/ccr → OK; `node scripts/check-plan.mjs` → valid (spec/README.md overlap warning with T-P2-30: append-only cell).
+- Residuals (stated in §2.1, trusted as in extracted code): package functions neither write nor retain user values (EL-COMP-007 §9, `TSL-E309`, T-P3-10) — state flowing through a package-held registry is not tracked; built-ins unmodified (realm assumption 1); client code outside the program. The write analysis is conservative (over-refusal): any write in a reach taints all state in it. Module-load throws (TDZ, a throwing statement) are not treated as divergences (no call can observe them). Enum reads are inlined by some transformers (esbuild/swc) and not by tsc — readers of a written enum are refused either way.
+- Noted, not changed: `lowerClass` returns only the failing method's outcome when a later method is refused, leaving earlier methods' functions in the module without outcomes (pre-existing).
