@@ -329,14 +329,23 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
       expect(find.args).toHaveLength(1)
       expect(find.args[0]).toMatchObject({ k: "var", ref: "l:f" })
 
-      const indexed = asExpr(lowerByName("everyWithIndex")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
-      expect(indexed.k).toBe("extCall")
-      expect(indexed.ext).toBe("x:es/ReadonlyArray#prototype.every")
+      // T-P2-30: an index callback is the index-passing facade form; a callback
+      // that reads the array argument stays the opaque external, receiver kept.
+      const indexed = asExpr(lowerByName("everyWithIndex")) as unknown as { k: string; model: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(indexed.k).toBe("libCall")
+      expect(indexed.model).toBe("lib:es/ReadonlyArray#prototype.every")
       expect(indexed.receiver).toMatchObject({ k: "var", ref: "l:xs" })
       expect(indexed.args).toHaveLength(1)
 
-      const chained = asExpr(lowerByName("chainedFind")) as unknown as { k: string; receiver?: { k: string; ext: string; receiver?: TsirExpr } }
-      expect(chained.receiver).toMatchObject({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice", receiver: { k: "var", ref: "l:xs" } })
+      const withArray = asExpr(lowerByName("everyWithArray")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(withArray.k).toBe("extCall")
+      expect(withArray.ext).toBe("x:es/ReadonlyArray#prototype.every")
+      expect(withArray.receiver).toMatchObject({ k: "var", ref: "l:xs" })
+      expect(withArray.args).toHaveLength(1)
+
+      // The read-only `slice` is a facade row too (T-P2-30); its receiver is kept.
+      const chained = asExpr(lowerByName("chainedFind")) as unknown as { k: string; receiver?: { k: string; model: string; receiver?: TsirExpr } }
+      expect(chained.receiver).toMatchObject({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.slice", receiver: { k: "var", ref: "l:xs" } })
 
       const isFinite = asExpr(lowerByName("staticIsFinite")) as unknown as { k: string; ext: string; receiver?: TsirExpr }
       expect(isFinite.k).toBe("extCall")

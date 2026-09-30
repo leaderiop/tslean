@@ -89,7 +89,20 @@ describe("T-P0-30 front-end", async () => {
       expect(calls("reducePair")).toEqual(["lib:es/Array#prototype.reduce"])
     })
 
-    it.each(["mapTwo", "mapOptional", "mapRest", "mapNone", "mapLiteralTwo"])(
+    // T-P2-30: a callback declaring `(value, index)` (`reduce`: `(acc, value,
+    // index)`) with the index typed `number` is the index-passing facade form
+    // (the translator picks `mapIdxM`/`reduceIdxM` by the callback's arity).
+    it.each(["mapTwo", "mapLiteralTwo"])("%s is the index-passing facade form", (name) => {
+      expect(status(name)?.status).toBe("extracted")
+      expect(calls(name)).toEqual(["lib:es/Array#prototype.map"])
+    })
+
+    it.each(["reduceTriple", "reduceLiteralTriple"])("%s is the index-passing facade form", (name) => {
+      expect(calls(name)).toEqual(["lib:es/Array#prototype.reduce"])
+    })
+
+    // An optional index is `number | undefined`, not the index the row passes.
+    it.each(["mapOptional", "mapRest", "mapNone"])(
       "%s is the opaque external, never the one-argument form",
       (name) => {
         expect(status(name)?.status).toBe("extracted")
@@ -101,8 +114,8 @@ describe("T-P0-30 front-end", async () => {
       expect(status("mapLiteralRest")?.status).toBe("refused")
     })
 
-    it.each(["reduceTriple", "reduceLiteralTriple", "reduceNoInit"])(
-      "%s (index/array callback or no initial value) is the opaque external",
+    it.each(["reduceNoInit"])(
+      "%s (no initial value) is the opaque external",
       (name) => {
         expect(calls(name)).toEqual(["x:es/Array#prototype.reduce"])
       },

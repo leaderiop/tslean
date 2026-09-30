@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-09-30): CCR-EL-175 — T-P2-30 models the index argument of the callback methods (§1, §6, §6.3): a callback that declares `(element, index)` (`reduce`: `(accumulator, element, index)`) lowers to the index-passing rows `mapIdxM`/`filterIdxM`/`findIdxM`/`someIdxM`/`everyIdxM`/`reduceIdxM`, which pass the position as `JsNum.int k` with the same order, short-circuiting, call count and fault propagation as the index-free rows (Node grid rows with a callback that throws at every position); the index parameter must be typed `number` and the array argument stays refused. A predicate (`filter`, `find`, `some`, `every`) must return a boolean: JavaScript tests any other result for truthiness, which no row models, so such a call is the opaque external (it previously reached the Boolean row and did not elaborate). The `ReadonlyArray` forms of `slice`, `concat`, `includes` and `indexOf` get the rows of the `Array` forms. |
 > | Change History | 1.4 (2026-09-30): CCR-EL-171 — T-P2-29 routes `Array#sort` to the facade (§6.3) and makes every sort row exact (§7): `sort()` on `string[]` is `sortDefaultStr` (UTF-16 code-unit order, total, pure), `sort()` on `number[]` stays `sortDefault`, and `sort(cmp)`/`toSorted(cmp)` call the comparator on every ordered pair and answer only for a consistent comparator, whose stable result is unique; a throwing, frac-valued or inconsistent comparator fails the model. The former documented divergence (a cyclic comparator that never contradicted itself on an evaluated pair got a deterministic, engine-independent answer that Node need not agree with) is removed, and the §8 refusal of the string default sort is lifted. |
 > | Change History | 1.3 (2026-09-29): CCR-EL-150 — T-P2-22 lifts the structural recursion gate of §6.3: the `ReadonlyArray` callback rows are interpreted in every function, so mutual recursion through a callback works and the proofs over generated code drop their hypotheses about the former opaque externals. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-149 — T-P1-21 makes the number element equalities fallible (§5): two erased `frac` operands fail `nonIntegral` instead of comparing equal, so `[0.5].includes(0.7)` no longer answers `true`; the search rows of §6.3 use `includesM`/`indexOfM` and the pure number equalities are removed. |
@@ -35,8 +36,11 @@ front-end**, not modeled. An element of an element type that cannot represent
 `undefined` therefore never observes a hole, and `a[i]` out of range is
 modeled as `none`, matching `noUncheckedIndexedAccess`.
 
-Callbacks in v0 are **unary**: the `(element, index, array)` argument shape of
-ECMA-262 is refused until an operation needs it. `for…of` iterates a snapshot;
+JavaScript calls an array callback with `(element, index, array)`. A callback
+declaring the element (for `reduce`: the accumulator and the element) and,
+optionally, the index is modeled: the index is the element's position `k`,
+passed as `JsNum.int k` (§6). A callback that declares the array argument is
+refused (the opaque external, §6.3). `for…of` iterates a snapshot;
 the live-iteration refusal is ADR-EL-010's.
 
 Mutation is modeled as **functional updates**; whether a call may mutate a
@@ -131,6 +135,19 @@ translated code with a failing callback uses.
 | `a.reduce(f)` | `reduce1` / `reduce1M` | empty array → `thrown .typeError`; single element returned without calling `f` |
 | `a.flat()` | `flat` | depth 1; over `List (List α)` |
 | `a.flatMap(f)` | `flatMap` / `flatMapM` | `map` then `flat` at depth 1 |
+| `a.map((x, i) => ..)` | `mapIdxM` | the callback receives `JsNum.int k` for the element at position `k` |
+| `a.filter((x, i) => ..)` | `filterIdxM` | as `filterM`, with the index |
+| `a.find((x, i) => ..)` | `findIdxM` | as `findM`, with the index |
+| `a.some((x, i) => ..)` | `someIdxM` | short-circuits at the first `true`; positions after it are never visited |
+| `a.every((x, i) => ..)` | `everyIdxM` | short-circuits at the first `false` |
+| `a.reduce((acc, x, i) => .., init)` | `reduceIdxM` | with an initial value the first call receives index `0` |
+
+The index-passing forms are defined by an explicit walk from a start position
+(`mapIdxFromM f k xs`, …; the `…IdxM` form starts at `0`), element by element
+from the left, exactly like the index-free forms: the callback is called once
+per visited element, in order, a callback fault ends the walk, and
+`some`/`every`/`find` stop at the deciding element. For a pure callback each
+is the list function over `xs.zipIdx` (`everyIdxFromM_pure`, …).
 
 `reduce` without an initial value on an empty array throws a TypeError
 ([ECMA-262 §23.1.3.23](https://tc39.es/ecma262/#sec-array.prototype.reduce));
@@ -149,14 +166,18 @@ checker's signature and the operand types, never guessed:
 
 | Row | Modelled shape | Everything else |
 | --- | --- | --- |
-| `map`, `filter`, `find`, `some`, `every` | exactly one argument, a callback with exactly one parameter | `thisArg`; a callback declaring an index or array parameter (optional and rest parameters included, function literal or identifier alike: JavaScript passes `(value, index, array)`); a callback with no single call signature |
-| `reduce` | `reduce(f, init)`, `f` with exactly two parameters `(accumulator, element)`; a left fold, the empty array yields `init` | no initial value (the empty-array TypeError is not representable at the facade's error type); a callback that declares `(acc, x, index, array)` |
+| `map`, `filter`, `find`, `some`, `every` | exactly one argument, a callback of a function type with one parameter `(value)` (the `…M` rows) or two `(value, index)` with the index typed `number` (the `…IdxM` rows, §6); for the predicates `filter`, `find`, `some`, `every` the callback returns `boolean` | `thisArg`; a callback declaring the array parameter or a rest parameter, an index typed otherwise (an optional `i?: number` is `number \| undefined`), a callback with no single call signature (function literal or identifier alike: JavaScript passes `(value, index, array)`); a predicate returning anything but a boolean (JavaScript tests the result for truthiness) |
+| `reduce` | `reduce(f, init)`, `f` with two parameters `(accumulator, element)` (`reduceM`) or three `(accumulator, element, index)` with the index typed `number` (`reduceIdxM`); a left fold, the empty array yields `init` | no initial value (the empty-array TypeError is not representable at the facade's error type); a callback that declares `(acc, x, index, array)` |
 | `flat` | no argument (depth 1) | a depth argument |
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
 | `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, literal unions, aliases the IR does not resolve to `string` or `number`); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
+
+The `slice`, `concat`, `includes` and `indexOf` rows cover the `ReadonlyArray`
+forms as well (a call on a `ReadonlyArray<T>` receiver resolves to that owner's
+declaration); the modelled shapes are the same.
 
 The `ReadonlyArray` forms of the callback rows (`map`, `filter`, `find`,
 `some`, `every`, `reduce`, `flat`) are interpreted in **every** function, exactly
@@ -168,7 +189,7 @@ shape the rows do not model (§6.3 table) is the opaque external whatever the
 function is. A callback method modelled by a row is no longer an uninterpreted
 constant, so a proof about generated code needs no hypothesis about it: the
 behaviour is the definition of `TsLean.Array.mapM`/`filterM`/`findM`/`someM`/
-`everyM`/`reduceM` (T-P2-22).
+`everyM`/`reduceM` (T-P2-22) and of their index-passing forms (T-P2-30).
 
 ### 6.1 Monotonicity obligations
 
@@ -177,7 +198,10 @@ A recursive translated call may sit inside a monadic callback
 is monotone in the callback argument, so `TsLean.Array` registers
 `@[partial_fixpoint_monotone]` lemmas for **every** monadic variant:
 `mapM`, `filterM`, `findM`, `findIdxAuxM`, `findLastIndexM`, `someM`,
-`everyM`, `reduceM`, `reduce1M`, `flatMapM`, and the comparator sorts
+`everyM`, `reduceM`, `reduce1M`, `flatMapM`, the index-passing walks
+`mapIdxFromM`/`mapIdxM`, `filterIdxFromM`/`filterIdxM`,
+`findIdxFromM`/`findIdxM`, `someIdxFromM`/`someIdxM`,
+`everyIdxFromM`/`everyIdxM` and `reduceIdxFromM`/`reduceIdxM`, and the comparator sorts
 `cmpSignM`, `signMatrix`, `toSorted` and `sort` (§7). The translator MUST emit
 calls only against these combinators (or core combinators already registered
 in `Init.Internal.Order.Lemmas`) when a recursive callback is in scope; any
@@ -268,8 +292,8 @@ silently approximated:
 - the mutating methods `push`, `pop`, `shift`, `unshift`, `splice`,
   `reverse`, `fill`, `copyWithin` — until ADR-EL-012's ownership analysis
   admits a functional update;
-- the `(element, index, array)` callback arity and comparator `fromIndex`
-  arguments (§5);
+- the array argument of a callback (`(element, index, array)`, §1) and the
+  `fromIndex` argument of the search methods (§5);
 - `Array.from` with iterables, typed arrays, array subclasses, and
   `Array.isArray` (static, type-directed);
 - `sort`'s default form on element types other than `string` and `number`,
@@ -290,6 +314,7 @@ boundary is governed by this section, EL-COMP-006, and ADR-EL-012.
 Reviews MUST include rows at: empty arrays, single-element arrays, negative
 and `nan`/`frac` indices, `slice` clamping and `e ≤ b`, the
 `includes`-versus-`indexOf` NaN divergence, the `frac`-versus-`frac` failure rows of `includes`/`indexOf`/`lastIndexOf` beside a hit-before-frac row, `reduce` on the empty array, the
-`[10, 9, 1]` default-sort row, a NaN comparator result, and both deliberate
-sort failures. Each monadic combinator's monotonicity lemma is exercised by a
+`[10, 9, 1]` default-sort row, a NaN comparator result, both deliberate
+sort failures, and for each index-passing row the index values and a callback
+that throws at every position (the positions the walk reaches are Node's). Each monadic combinator's monotonicity lemma is exercised by a
 compiled `partial_fixpoint` definition in `lean/TsLean/Tests/Array.lean`.
