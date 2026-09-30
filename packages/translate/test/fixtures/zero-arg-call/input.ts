@@ -45,3 +45,14 @@ export function thunks(xs: readonly number[]): number {
   for (const f of fs) s = s + f()
   return s
 }
+
+/** A module function read as a value by a declaration that sorts before it
+ * (reviewer, T-P2-38): its definition must be emitted first. */
+export function aliasLater(a: number): number {
+  const g = seven
+  return g() + a
+}
+
+export function seven(): number {
+  return 7
+}

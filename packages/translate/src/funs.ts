@@ -77,6 +77,10 @@ function collectCallees(value: unknown, out: string[]): void {
   }
   const view = value as Record<string, unknown>
   if (view.k === "call") out.push(localName(String(view.callee)))
+  // A module function read as a VALUE (`const g = seven`, `run(five)`,
+  // emitted `(fun () => seven)` or `seven`) is a use too: Lean needs its
+  // definition first (reviewer, T-P2-38).
+  else if (view.k === "var" && String(view.ref).startsWith("v:")) out.push(localName(String(view.ref)))
   for (const child of Object.values(view)) collectCallees(child, out)
 }
 

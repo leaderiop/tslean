@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/types.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
   - "packages/translate/test/fixtures/zero-arg-call/**"
 kpis: []

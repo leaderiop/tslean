@@ -38,6 +38,7 @@ const ROWS: readonly Row[] = [
   { fn: "lazyThrow", args: [2], lean: num(2), node: "throws" },
   { fn: "passModuleFn", args: [1], lean: num(1), node: 6 },
   { fn: "callTwice", args: [2], lean: num(2), node: 6 },
+  { fn: "aliasLater", args: [1], lean: num(1), node: 8 },
   { fn: "thunks", args: [[1, 2]], lean: `[${num(1)}, ${num(2)}]`, node: 9 },
   { fn: "thunks", args: [[]], lean: "[]", node: 0 },
 ]
@@ -77,7 +78,7 @@ describe("calls of functions of no parameter (T-P2-38)", () => {
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    expect(emitted).toContain("let f_10 ← f ()")
+    expect(emitted).toMatch(/let f_\d+ ← f \(\)/)
     expect(emitted).toContain("(g : (Unit → TsLean.JsResult ε TsLean.JsNum))")
     expect(emitted).toContain("run (fun () => five)")
   })
