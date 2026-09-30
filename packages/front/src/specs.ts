@@ -210,7 +210,7 @@ export interface SpecAnnotationLine {
 }
 
 /** One parsed `//@ exact <param>` line (T-P3-11): a declared exact boundary,
- * spec 007 §6. `span` covers the parameter name. */
+ * spec 007 §6. `span` is the parameter name's. */
 export interface ExactAnnotationLine {
   readonly param: string
   readonly span: SourceSpan
