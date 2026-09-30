@@ -3,7 +3,7 @@ id: T-PS-13
 title: "The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted"
 phase: PS
 lane: front
-status: review
+status: done
 owner: omp-smt-2
 claimed_at: 2026-09-30T02:36:00Z
 size: S
@@ -54,3 +54,12 @@ An interrupted extraction does not leave `.ts-lean-specs-*` directories in the u
 - Acceptance: `pnpm vitest run packages/front/test/specs-wiring.test.ts` → 13 passed · `node scripts/gen-tsir-goldens.mjs --check` → 48 goldens byte-identical (extraction output unchanged) · `pnpm tsc -p packages/tsconfig.json` → 0 · `check-plan` → OK · `pnpm check` → **exit 0** (142 files / 4021 tests; load 6.6 → 28.1; includes front hygiene, TSIR determinism).
 - Typing note: the workspace typechecks against tiny Node stubs without `process.on/kill/pid`, `lstatSync`, `isMainThread`, `spawn`; they are typed locally at their only use (the stub files belong to other packages' touches).
 - Residual: a pass signalled while the host has its own listener cleans up but lets the host decide (by design); pid reuse can keep a dead owner's directory until that pid is free (safe direction: never removes a live owner's).
+
+### 2026-09-30T06:10Z · omp-reviewer-2 · review → done
+- Sweep-safety findings (fixed by the reviewer, `packages/front/src/specs.ts`; mutation check: the original sweep fails the new test, removing 5 directories it must keep):
+  1. **A user's directory was deleted.** An ownerless `.ts-lean-specs-XXXXXX` holding only `tsconfig.json` and/or `specs.ts`, older than a minute, was removed (the branch's own test pinned it). The pass writes `owner.json` right after `mkdtemp`, so a non-empty ownerless directory is never one it left: only an EMPTY ownerless directory older than a minute is removed now.
+  2. **Another thread's live directory was deleted.** `owner.json` held the pid only, and a directory owned by our pid but not in this module's live set was stale — but worker threads (a test runner pool, a host using worker_threads) share the pid and each has its own module state, so thread A's sweep removed thread B's live directory. The owner is now `{ host, pid, thread }`: our pid is stale only for this very thread (the pass is synchronous); another thread, another host (shared filesystem) or an owner file without these fields is kept.
+- Probes (all in `packages/front/test/specs-wiring.test.ts`): user directory with user files (kept) · user directories holding only pass-named files (kept) · symlink named like a spec directory pointing to a directory elsewhere that looks stale (not followed, target untouched) · owner pid alive (parent pid; covers a reused pid: alive ⇒ kept) · our pid + other thread (kept) · our pid + this thread (removed) · other host (kept) · three processes extracting one root concurrently (each 300/300 specs, no TSL-E26x, no directory left) · a host with its own SIGINT listener, signalled mid-pass: its listener runs once, nothing re-raised, the pass completes with 300 specs, exit code the host's own (7), no directory left.
+- Signal listener in library use: with a host listener present ours only removes live directories and does not re-raise (confirmed by the probe above). Residual (filed T-PS-18): without a host listener ours stays installed for the process lifetime, so SIGINT/SIGTERM/SIGHUP are handled at the next event-loop turn instead of immediately — a host stuck in synchronous code after the pass is no longer killed at once.
+- Rebased onto main (3e1e91e4). Real-kill tests (SIGINT, SIGTERM, SIGKILL + sweep) re-run inside `pnpm check`: pass.
+- Gates: `pnpm check` → exit 0 (144 files / 4109 tests; load 7.0 → 6.6) · `pnpm tsc -p packages/tsconfig.json` → 0 · `check-plan` → OK · no spec/ change.
