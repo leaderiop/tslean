@@ -3,7 +3,7 @@ id: T-PS-20
 title: "`ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: claude-impl-ps20
 claimed_at: 2026-09-30T11:37:55Z
 size: S
@@ -22,7 +22,7 @@ evidence: []
 
 # T-PS-20 — `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result
 
-> **Status:** `review` · **Size:** S · **Lane:** smt · **Priority:** critical-path
+> **Status:** `done` · **Size:** S · **Lane:** smt · **Priority:** critical-path
 > **Depends on:** [T-PS-12](T-PS-12-wire-spec-annotations.md)
 > **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md)
 
@@ -94,3 +94,19 @@ It says the function is wrong and not how. The replay already has the answer: `r
 - Deviations: `touches` narrowed `packages/cli/test/**` → `packages/cli/test/analyze.test.ts` (overlap with T-P2-43 at claim) and added `packages/smt/test/replay-inputs.test.ts`. Timings split out of the report (required for the byte-identical criterion). No spec change (the report shape is not specified in spec/): no CCR.
 - Open/residuals: (a) byte-identity holds while the verdicts are; a solver timeout under load changes a verdict and so the report (inherent; no timeout path yields BOUNDED/REFUTED). (b) tsl-value/0's untyped `fromJson` reads a string `"NaN"`/`"+Inf"` as the number sentinel (spec 009 §1); the report is unambiguous only with the parameter types (the function signature). A self-describing report would need a spec 009 change. (c) Bench error reasons may name the bench's temp directory (error paths only). (d) For T-PS-EXIT/T-PS-07: TSL-E5 median is `bench.medianMs` in `<out>.timings.json` (stdout unchanged); TSL-C6 still from `analyze.json` summary.
 - Next: reviewer re-runs the red check (restore main's two src files) and the two-run `cmp`.
+
+### 2026-09-30T15:40Z · claude-reviewer-ps20 · review → done
+- Review: approved with reviewer fixes. Rebased onto main twice (0f48914c, then 60bc5e98). Main's changes were Lean-only (T-P2-44) and do not overlap this task's files.
+- Faithfulness checked. `input` is `evidence.args`, the exact array handed to `runTs`. The worker gets a structured clone, so a function that mutates its argument cannot change the recorded input. It is the confirming model's input after re-solve rounds, or the first model's input for an unconfirmed result, which matches the result shown. `result.actual` is the worker's structured-clone result, read through the tsl-value encoding (`tslToJs`), so -0, NaN and the infinities are kept. `expected` comes from the first violated clause only, and only when that clause is a strict `===` or a num `eq` with `__result` alone on one side. The other side is evaluated by `evalExpr` without `__result`. evalExpr has no calls, object literals or non-spec forms, so `__result === f(x)` throws and has no expected. Clause bindings are only parameters and the result (no mutable state). The encoder refuses object `===` (reference identity), so no record expected can come from a structural equality. The numeric semantics are real JS: `===` (0 === -0, NaN !== NaN), and strings stay strings (`"5"` shows as a JSON string, numbers as `{int}`).
+- Defects found and fixed (ee75f2bc):
+  1. The string "NaN" was ambiguous. Spec 009 §1 spells the strings "NaN"/"+Inf"/"-Inf" exactly like the number sentinels. A type does not tell them apart in a union position or in a structural fallback (for example a string returned where the signature says `number`). The report now writes such a string as `{utf16:[…]}` (`unambiguous`, recursive through arr/rec/map/set/variant/shared). Both existing decoders read that form back as the exact string (spec 009 §3), so every report value reads back with the untyped decoder, without the signature. stdout still prints `"NaN"`. The canonical encoding has the same collision, and it is a DRT defect in both directions: the oracle's `decStr` rejects a "NaN" argument, and a Lean string result "NaN" reads back as the number. Fixing it needs a spec 009 change and a CCR, so it is filed as T-P4-12. That task also removes this workaround.
+  2. `__result === NaN` showed an expected value. It holds for no result, but the report read "returned NaN, expected NaN". `expectedOf` now omits NaN. The infinities are still reported. -0 is reported as evaluated; the comparator in spec 009 already treats negZero as 0.
+  3. Bench error paths named the random scratch directory, so the report was not byte-identical across runs. `redactBenchLabel` now writes `<bench>` for the path, its real path or its `file://` URL, in both the reason and the thrown message.
+  - Red check: the 4 new or changed tests fail against the implementer's analyze.ts and reify.ts (sentinel string ×2, `<bench>`, NaN expected). Green: `pnpm vitest run packages/cli/test/analyze.test.ts packages/smt/test/replay-inputs.test.ts` → 34/34.
+- The implementer's red check was reproduced: main's analyze.ts and reify.ts give 13 failed / 19 passed.
+- Determinism: two runs of `analyze --bench` on a 4-function project (score, wrongOp, `__result === 0/0`, a no-query boolean) → `cmp` identical. The report has no `ms`/`totalMs`/`medianMs` (grep). `source` is the absolute tsconfig path, as it was under /1.
+- Report consumers: no script, check-step, schema or spec reads `smt-analyze/1`, `ms`, `totalMs` or `medianMs` (git grep). KPI-GATES TSL-E5 measures with `pnpm ts-lean analyze --bench`, and its stdout line is unchanged. A pitfall was added to T-PS-EXIT: TSL-E5 median from stdout or `<out>.timings.json`, TSL-C6 from the report summary, TSL-S8 from `summary.queries.unconfirmed`.
+- T-PS-21 semantics intact: `aggregateVerdict`/`benchEntryVerdict`/`summarizeQueries` are unchanged. REFUTED only comes from `replayedVerdict` over a replay whose verdict is REFUTED. Timeout, runner error and undecodable inputs give unconfirmed with no result, and solver unknown or timeout gives unknown. An unconfirmed row's stdout line reads "unconfirmed model — not a confirmed bug", never REFUTED. End to end, a string function refuted on "NaN" shows `{utf16:[78,97,78]}` in the report and `s: "NaN"` on stdout.
+- Filed: T-P4-12 (canonical tsl-value/0 sentinel-string collision, spec 009 + both codecs + goldens). T-PS-22: `specs-wiring` SIGKILL test, which kills between `mkdtemp` and `owner.json` under load. It failed once in the first `pnpm check` (1/4239) and passed 3/3 alone. The file is untouched by this task.
+- Acceptance: `pnpm tsc -p packages/tsconfig.json` → 0. `node scripts/check-plan.mjs` → OK (265 tasks). `pnpm check` → exit 0 (156 files / 4239 tests + 7; Lean build and axioms clean) on the reviewed tree. The first run had the unrelated T-PS-22 flake.
+- Open: none for this task (the residuals are T-P4-12 and T-PS-22).
