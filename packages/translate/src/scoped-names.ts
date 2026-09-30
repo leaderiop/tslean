@@ -77,6 +77,13 @@ function bind(env: Env, id: string): [Env, LocalId] {
   if (taken.has(emitted)) emitted = `${base}#0`
   while (taken.has(emitted)) emitted = `${emitted}0`
   const next = new Map(env)
+  // A repeated id (earlier spelling) hides its outer binding from TSIR, not
+  // from Lean: the outer Lean name stays in scope, so it stays taken (kept
+  // under a key no id spells). Otherwise a third binding of the id took the
+  // first one's name back, and a `let mut` of it failed to elaborate
+  // ("mutable variable cannot be shadowed"; reviewer, T-P0-58).
+  const hidden = env.get(id)
+  if (hidden !== undefined) next.set(`\u0000${hidden}`, hidden)
   next.set(id, emitted)
   return [next, emitted as LocalId]
 }

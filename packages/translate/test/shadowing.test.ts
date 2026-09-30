@@ -167,4 +167,12 @@ describe("emitted names of TSIR locals (T-P0-58)", () => {
     const nested = withEmissionNames(fn([letS("l:x", v("l:a")), iff([letS("l:x", v("l:x")), ret(v("l:x"))]), ret(v("l:x"))]))
     expect(ids(nested.body)).toEqual(["l:x", "l:a", "l:a", "l:x#0", "l:x", "l:x#0", "l:x"])
   })
+
+  it("a third binding of a repeated id never takes back a Lean name still in scope (reviewer, T-P0-58)", () => {
+    // tsir/0.1 `nestedBare`: `let l:s = 0; let l:s = 10; let l:s = 100; …`.
+    // Both earlier Lean bindings are still in scope, so the third needs a
+    // third name (it was `s` again: "mutable variable `s` cannot be shadowed").
+    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), letS("l:x", v("l:x")), ret(v("l:x"))]))
+    expect(ids(out.body)).toEqual(["l:x", "l:a", "l:x#0", "l:x", "l:x#00", "l:x#0", "l:x#00"])
+  })
 })

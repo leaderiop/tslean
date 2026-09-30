@@ -50,6 +50,23 @@ describe("backward-function emission (T-P3-05)", () => {
     expect(text).toContain("pure (n, n)")
   })
 
+  it("names numbered locals by the forward rule, never by the text after `#` (reviewer, T-P0-58)", () => {
+    // `l:x#2` and `l:y#2` both used to be emitted as `2`.
+    const lit = (value: number) => ({ ...meta, k: "lit", value }) as never
+    const fn: TsirFunction = {
+      ...bump(),
+      body: [
+        { k: "let", id: "l:x#2", name: "x", type: NUM, mutable: false, init: lit(1) } as never,
+        { k: "let", id: "l:y#2", name: "y", type: NUM, mutable: false, init: lit(2) } as never,
+        ...bump().body,
+      ],
+    }
+    const text = emitBackwardFunction(fn, ["l:n"]).lines.join("\n")
+    expect(text).toContain("x := (.int 1)")
+    expect(text).toContain("y := (.int 2)")
+    expect(text).not.toMatch(/^\s*2 :=/m)
+  })
+
   it("emits the caller's rebinding from the returned pair", () => {
     const lines = emitBackwardCall("bump (.int 41)", ["n"], (base) => `${base}_1`)
     expect(lines[0]).toBe("let (result_1, n_updated_1) ← bump (.int 41)")

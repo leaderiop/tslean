@@ -1,4 +1,6 @@
 import type { LocalId, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { withEmissionNames } from "./scoped-names.ts"
+import { leanName, localName } from "./types.ts"
 
 /** Backward-function emission (T-P3-05, spec 007 §4 R-UniqueParam).
  *
@@ -80,8 +82,12 @@ function scalarType(type: { readonly k: string; readonly decl?: string }): strin
   return scalar[type.k] ?? "TsLean.Value"
 }
 
+/** The Lean name of a local: the forward emission's rule (`localName`, on a
+ * function renamed by `withEmissionNames`), never a parse of the id's text:
+ * the text after the last `#` of `l:x#2` is `2`, which `l:y#2` shares
+ * (reviewer, T-P0-58). */
 function paramName(id: LocalId, fallback: string): string {
-  return String(id).replace(/^l:/, "").replace(/^.*[/#]/, "") || fallback
+  return leanName(localName(String(id)) || fallback)
 }
 
 function throwUnionDecl(fn: TsirFunction): readonly string[] {
@@ -98,7 +104,10 @@ function errorTypeName(fn: TsirFunction): string {
 
 /** Emit one backward function. `mutated` lists the parameter ids the
  * ownership analysis accepted. */
-export function emitBackwardFunction(fn: TsirFunction, mutated: readonly LocalId[]): BackwardEmission {
+export function emitBackwardFunction(source: TsirFunction, mutated: readonly LocalId[]): BackwardEmission {
+  // Parameters are bound first, so they keep their ids and `mutated` still
+  // names them; a shadowing local gets a name apart (T-P0-58).
+  const fn = withEmissionNames(source)
   const mutatedSet = new Set(mutated)
   const params = fn.params.map((p) => ({ name: paramName(p.id, p.name), type: scalarType(p.type as { k: string; decl?: string }), id: p.id }))
   const mutatedParams = params.filter((p) => mutatedSet.has(p.id))
@@ -135,7 +144,7 @@ function emitStmt(
 ): void {
   switch (statement.k) {
     case "let": {
-      const name = String(statement.id).replace(/^l:/, "").replace(/^.*[/#]/, "") || statement.name
+      const name = paramName(statement.id, statement.name)
       if (statement.init === null) {
         lines.push(`${indent}${name} := (.int 0)`)
         return
@@ -150,7 +159,7 @@ function emitStmt(
       if (statement.target.k !== "local") {
         throw new Error(`backward: field/index parameter writes are outside the v0 backward subset (${statement.target.k})`)
       }
-      const name = String(statement.target.local).replace(/^l:/, "").replace(/^.*[/#]/, "")
+      const name = paramName(statement.target.local, String(statement.target.local))
       const bind = statement.value.k === "num" ? "←" : ":="
       lines.push(`${indent}${name} ${bind} ${renderExpr(statement.value).term}`)
       return
