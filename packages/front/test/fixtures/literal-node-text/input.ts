@@ -121,6 +121,13 @@ export const elemOptional = (n: number): number => {
   return v === undefined ? -1 : v
 }
 
+// T-P2-49's probes: a field whose name is no identifier is read by its key.
+export type Knobs = { readonly "with space": number; readonly "a»b": number; readonly mut: number; readonly "\uD800": number }
+export const knobs = (n: number): number => {
+  const k: Knobs = { "with space": n, "a»b": n + 1, mut: n + 2, "\uD800": n + 3 }
+  return k["with space"] * 1000 + k["a»b"] * 100 + k["mut"] * 10 + k["\uD800"]
+}
+
 // A numeric key is its value's Number::toString, as the checker names it.
 export const bigNumKey = (n: number): number => {
   const o = { 123456789012345678901234567890: n }

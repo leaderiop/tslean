@@ -31,7 +31,7 @@ const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : 
 const NUMERIC = [
   "swapP", "swapQ", "keyA", "litKey", "tplKey", "enumKey", "asConstKey", "memberKey", "satisfiesKey",
   "numKey", "negKey", "bomComputed", "shorthandKey", "spreadKey", "escKey", "objBomA", "objBomB",
-  "elemLit", "elemComputed", "elemOptional", "bigNumKey",
+  "elemLit", "elemComputed", "elemOptional", "knobs", "bigNumKey",
 ] as const
 
 async function fixture(keepEffectComputations = false) {
@@ -121,10 +121,10 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // a method named `[p]`
       ["classes.ts", "TSL-E121", 17, 3],
       // `[k]` with `k: "p" | "q"`; `[pick()]` (a call); `o[k]`; `({ p: a }) =>`
-      ["input.ts", "TSL-E214", 133, 28],
-      ["input.ts", "TSL-E214", 138, 20],
-      ["input.ts", "TSL-E214", 141, 61],
-      ["input.ts", "TSL-E230", 143, 14],
+      ["input.ts", "TSL-E214", 140, 28],
+      ["input.ts", "TSL-E214", 145, 20],
+      ["input.ts", "TSL-E214", 148, 61],
+      ["input.ts", "TSL-E230", 150, 14],
     ])
     // An enum member and a class member are named by their keys.
     const e = moduleOf(INPUT).types.find((d) => d.id === `t:${INPUT}#E`)

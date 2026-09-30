@@ -1066,6 +1066,20 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   if (decl === undefined) {
     return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
   }
+  // Every key is a field of the record: the record constructor is written
+  // per declared field, so a key it does not declare would vanish (and an
+  // optional field it names would read absent) — T-P2-50. The one exception
+  // is the tag of a union the record is a variant of: the variant record
+  // leaves it out, the union's constructor carries it.
+  const record = ctx.types.decls.get(decl)
+  const tagFields = new Set<string>()
+  for (const other of ctx.types.decls.values()) {
+    if (other.k === "union" && other.variants.some((v) => v.record === decl)) tagFields.add(other.tagField)
+  }
+  const stray = record?.k === "record" ? fields.find((f) => !tagFields.has(f.name) && !record.fields.some((slot) => slot.name === f.name)) : undefined
+  if (stray !== undefined) {
+    return refuseExpr(ctx, "TSL-E214", node, `object literal key ${JSON.stringify(stray.name)} is not a field of the record ${record!.name}`)
+  }
   return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
 }
 
