@@ -3,9 +3,9 @@ id: T-PS-16
 title: "`smtName` is not injective: `l:x#2`, `l:x_2` and fresh `l:x` names can spell one SMT symbol"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps16
+claimed_at: 2026-09-30T13:36:01Z
 size: S
 priority: normal
 depends_on: []
