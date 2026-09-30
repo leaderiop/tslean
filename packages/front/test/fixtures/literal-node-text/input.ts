@@ -155,6 +155,10 @@ export const callKey = (n: number): number => {
   return o.q
 }
 export const elemUnion = (o: PQ, k: "p" | "q"): number => o[k]
+export const castKey = (k: string, n: number): number => {
+  const o: PQ = { [k as "q"]: n, p: 0 }
+  return o.q
+}
 export const lamDestr = (n: number): number => {
   const f = ({ p: a }: PQ): number => a
   return f({ p: n, q: 0 })

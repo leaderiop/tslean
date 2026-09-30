@@ -1233,14 +1233,15 @@ function objectKey(ctx: LowerContext, nameNode: Node): string | Diagnostic {
  * (`exactStringLiteralOf` for a string, T-P2-48; `Number::toString` for a
  * number, as ToPropertyKey does). A key the expression's type does not fix (a
  * union, `string`), an expression that can run code (a call, a getter, an
- * assertion other than `as const`) or a symbol key is refused, located —
+ * assertion that may claim a value the operand does not have) or a symbol
+ * key is refused, located —
  * never read as the expression's text. */
 function literalKeyOf(ctx: LowerContext, expression: Node, what: string): string | Diagnostic {
   const pure = pureKeyExpression(ctx, expression)
   if (pure !== true) {
     return refuseExpr(ctx, "TSL-E214", pure, `${what} whose key expression is not a literal, a constant or a member read (it could run code, and its value is not fixed by its type)`)
   }
-  const bare = stripKeyWrappers(expression)
+  const bare = stripKeyWrappers(ctx, expression)
   if (bare.kind === SyntaxKind.StringLiteral || bare.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
     return exactLiteralText(ctx.sf, bare)
   }
@@ -1260,14 +1261,14 @@ function literalKeyOf(ctx: LowerContext, expression: Node, what: string): string
 }
 
 /** A key expression without the wrappers that do not change its value:
- * parentheses, `satisfies` and `as const`. */
-function stripKeyWrappers(node: Node): Node {
+ * parentheses, `satisfies` and a value-preserving assertion (`as const`). */
+function stripKeyWrappers(ctx: LowerContext, node: Node): Node {
   for (;;) {
     if (node.kind === SyntaxKind.ParenthesizedExpression || node.kind === SyntaxKind.SatisfiesExpression) {
       node = childOf(node, 0)
       continue
     }
-    if (node.kind === SyntaxKind.AsExpression && isConstAssertion(node)) {
+    if (node.kind === SyntaxKind.AsExpression && isValuePreservingAssertion(ctx, node)) {
       node = (node as unknown as { readonly expression: Node }).expression
       continue
     }
@@ -1275,18 +1276,25 @@ function stripKeyWrappers(node: Node): Node {
   }
 }
 
-function isConstAssertion(node: Node): boolean {
-  const type = (node as unknown as { readonly type?: Node }).type
-  if (type === undefined || type.kind !== SyntaxKind.TypeReference) return false
-  const typeName = (type as unknown as { readonly typeName?: { readonly text?: string } }).typeName
-  return typeName?.text === "const"
+/** An assertion that cannot change the key: its operand's checker type is
+ * already the one literal the assertion's type is (`"p" as const`,
+ * `` `${q}` as const ``, a redundant `k as "q"`). Any other `as` may claim a
+ * value the operand does not have. Decided on the types, never on the
+ * spelling of the asserted type. */
+function isValuePreservingAssertion(ctx: LowerContext, node: Node): boolean {
+  const operand = (node as unknown as { readonly expression: Node }).expression
+  const [asserted, own] = ctx.checker.getTypeAtLocation([node, operand])
+  const valueOf = (type: CheckerType | undefined): unknown =>
+    type !== undefined && type.isLiteralType() ? (type as unknown as { readonly value?: unknown }).value : undefined
+  const value = valueOf(asserted)
+  return (typeof value === "string" || typeof value === "number") && valueOf(own) === value
 }
 
 /** `true` when evaluating the key expression cannot run code or observe
  * state its type does not fix; else the offending node. A read of an
  * accessor property can run code. */
 function pureKeyExpression(ctx: LowerContext, expression: Node): true | Node {
-  const node = stripKeyWrappers(expression)
+  const node = stripKeyWrappers(ctx, expression)
   switch (node.kind) {
     case SyntaxKind.StringLiteral:
     case SyntaxKind.NoSubstitutionTemplateLiteral:
@@ -1296,7 +1304,7 @@ function pureKeyExpression(ctx: LowerContext, expression: Node): true | Node {
     case SyntaxKind.PrefixUnaryExpression: {
       const view = node as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
       const signed = view.operator === SyntaxKind.MinusToken || view.operator === SyntaxKind.PlusToken
-      return signed && stripKeyWrappers(view.operand).kind === SyntaxKind.NumericLiteral ? true : node
+      return signed && stripKeyWrappers(ctx, view.operand).kind === SyntaxKind.NumericLiteral ? true : node
     }
     case SyntaxKind.PropertyAccessExpression: {
       const view = node as unknown as { readonly expression: Node; readonly questionDotToken?: unknown }

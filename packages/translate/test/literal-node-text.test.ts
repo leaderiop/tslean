@@ -115,6 +115,7 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // `o[p] = n` is the interior assignment `o.q = n` (TSL-E314, as `o.q = n` is).
       ["input.ts#assignElem", ["TSL-E314"]],
       ["input.ts#callKey", ["TSL-E214"]],
+      ["input.ts#castKey", ["TSL-E214"]],
       ["input.ts#elemUnion", ["TSL-E214"]],
       ["input.ts#lamDestr", ["TSL-E230"]],
       ["input.ts#unionKey", ["TSL-E214"]],
@@ -128,7 +129,9 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["input.ts", "TSL-E214", 149, 28],
       ["input.ts", "TSL-E214", 154, 20],
       ["input.ts", "TSL-E214", 157, 61],
-      ["input.ts", "TSL-E230", 159, 14],
+      // `[k as "q"]` with `k: string` (the assertion may lie)
+      ["input.ts", "TSL-E214", 159, 20],
+      ["input.ts", "TSL-E230", 163, 14],
     ])
     // The written place is the FIELD the key denotes (`o[p]` with `p = "q"`).
     const written = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).find((d) => d.code === "TSL-E314")
