@@ -777,11 +777,51 @@ class ModuleInitAnalysis {
     }
   }
 
+  /** The modules whose code can reach a lowered module: every lowered one,
+   * every module whose static imports (`import`, `export … from`, `import x =
+   * require`) lead to one, and every module that builds code or imports
+   * dynamically. With every module lowered, all of them. */
+  private relevantModules(): ReadonlySet<string> {
+    const all = [...this.unitsByFile.keys()]
+    if (all.every((rel) => this.lowered.has(rel))) return new Set(all)
+    const edges = new Map<string, string[]>()
+    const open = new Set<string>()
+    for (const [rel, units] of this.unitsByFile) {
+      const targets: string[] = []
+      for (const unit of units) {
+        const statement = unit.statement
+        let specifier: Node | undefined
+        if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration) specifier = (statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
+        else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) specifier = (statement as unknown as { readonly moduleReference?: { readonly expression?: Node } }).moduleReference?.expression
+        if (specifier === undefined) continue
+        const target = this.checker.getSymbolAtLocation(specifier)?.declarations[0]
+        const file = target === undefined ? undefined : this.files.get(target.path.toLowerCase())
+        if (file !== undefined) targets.push(relPath(this.repoRoot, file.fileName))
+      }
+      edges.set(rel, targets)
+      const text = (units[0]?.file as unknown as { readonly text?: string } | undefined)?.text ?? ""
+      if (/\b(?:import|require|eval|Function)\s*\(|\bnew\s+Function\b/.test(text)) open.add(rel)
+    }
+    const relevant = new Set<string>([...this.lowered, ...open])
+    for (;;) {
+      let grew = false
+      for (const [rel, targets] of edges) {
+        if (!relevant.has(rel) && targets.some((t) => relevant.has(t))) {
+          relevant.add(rel)
+          grew = true
+        }
+      }
+      if (!grew) return relevant
+    }
+  }
+
   refusals(present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
     // 1. Taint: the stateful units every writing unmodelled unit reaches.
     const tainted = new Map<string, Unit>() // key → the unmodelled unit that taints it
     let everything: Unit | undefined
-    for (const units of this.unitsByFile.values()) {
+    const relevant = this.relevantModules()
+    for (const [rel, units] of this.unitsByFile) {
+      if (!relevant.has(rel)) continue
       for (const unit of units) {
         if (this.unmodelledCode(unit) === undefined) continue
         const reach = this.reach(unit)
