@@ -32,6 +32,7 @@ const NUMERIC = [
   "swapP", "swapQ", "keyA", "litKey", "tplKey", "enumKey", "asConstKey", "memberKey", "satisfiesKey",
   "numKey", "negKey", "bomComputed", "shorthandKey", "spreadKey", "escKey", "objBomA", "objBomB",
   "elemLit", "elemComputed", "elemOptional", "knobs", "bigNumKey",
+  "importKey", "nsKey", "chainKey", "numForms", "protoComputed", "protoShorthand",
 ] as const
 
 async function fixture(keepEffectComputations = false) {
@@ -113,11 +114,22 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["effect.ts#catchBommed", ["TSL-E400"]],
       ["effect.ts#readClock", ["TSL-E400"]],
       // `o[p] = n` is the interior assignment `o.q = n` (TSL-E314, as `o.q = n` is).
+      ["input.ts#ambientElem", ["TSL-E214"]],
+      ["input.ts#anyKey", ["TSL-E214"]],
       ["input.ts#assignElem", ["TSL-E314"]],
       ["input.ts#callKey", ["TSL-E214"]],
       ["input.ts#castKey", ["TSL-E214"]],
+      ["input.ts#castUpKey", ["TSL-E214"]],
       ["input.ts#elemUnion", ["TSL-E214"]],
+      // `JSON.parse` is `any`; `declare const kd` has no value in the program
+      ["input.ts#ka", ["TSL-E100"]],
+      ["input.ts#kd", ["TSL-E230"]],
       ["input.ts#lamDestr", ["TSL-E230"]],
+      // `[k]` with `k` a parameter: its value is the caller's
+      ["input.ts#narrowed", ["TSL-E214"]],
+      ["input.ts#paramKey", ["TSL-E217"]],
+      ["input.ts#protoKey", ["TSL-E214"]],
+      ["input.ts#protoQuoted", ["TSL-E214"]],
       ["input.ts#unionKey", ["TSL-E214"]],
     ])
     expect(located.filter(([file, code]) => code !== "TSL-E400" && (file !== "classes.ts" || code !== "TSL-E107"))).toEqual([
@@ -132,6 +144,20 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // `[k as "q"]` with `k: string` (the assertion may lie)
       ["input.ts", "TSL-E214", 159, 20],
       ["input.ts", "TSL-E230", 163, 14],
+      // `[kc]` with `const kc = sp as "q"`, `sp = "p"`: the value is "p", the type claims "q"
+      ["input.ts", "TSL-E214", 211, 21],
+      // `const ka: "q" = JSON.parse(…)` (`any`), and `[ka]`: a call, no constant
+      ["input.ts", "TSL-E100", 214, 17],
+      ["input.ts", "TSL-E214", 216, 21],
+      // `declare const kd: "q"`, and `o[kd]`: ambient, its value is the host's
+      ["input.ts", "TSL-E230", 219, 1],
+      ["input.ts", "TSL-E214", 220, 49],
+      // `[k]` with `k` a parameter, and its caller
+      ["input.ts", "TSL-E214", 221, 50],
+      // `__proto__: n` and `"__proto__": n` set the prototype
+      ["input.ts", "TSL-E214", 225, 19],
+      ["input.ts", "TSL-E214", 229, 19],
+      ["input.ts", "TSL-E217", 222, 25],
     ])
     // The written place is the FIELD the key denotes (`o[p]` with `p = "q"`).
     const written = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).find((d) => d.code === "TSL-E314")

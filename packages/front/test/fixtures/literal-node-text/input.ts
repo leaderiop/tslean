@@ -166,3 +166,66 @@ export const lamDestr = (n: number): number => {
 
 // An enum member name is its key.
 export enum E { ["X"] = "x", "\uFEFFY" = "y" }
+
+// Review (T-P2-50): a key is the VALUE the key expression evaluates to, read
+// from the constants it names — never the checker's literal type alone, which
+// an assertion, an `any` or an ambient declaration upstream can make lie, and
+// which would drop the key's dependency on a refused declaration.
+export interface OPQ { readonly p?: number; readonly q?: number }
+import { IMPORTED, OBJ } from "./keys.ts"
+import * as KM from "./keys.ts"
+export const importKey = (n: number): number => {
+  const o: PQ = { [IMPORTED]: n, [OBJ.k]: n + 1 }
+  return o.p * 10 + o.q
+}
+export const nsKey = (n: number): number => {
+  const o: PQ = { [KM.OBJ.k]: n, [KM.IMPORTED]: n + 1 }
+  return o.p * 10 + o.q
+}
+const k1 = p
+const k2 = `${k1}`
+export const chainKey = (n: number): number => {
+  const local = q
+  const o: PQ = { [k2]: n, [local]: n + 1 }
+  return o.p * 10 + o.q
+}
+export interface N2 { readonly "16": number; readonly "1000": number; readonly "0": number; readonly "0.5": number; readonly "1e+21": number }
+export const numForms = (n: number): number => {
+  const o: N2 = { 0x10: n, 1_000: n + 1, [-0]: n + 2, [0.5]: n + 3, [`${1e21}`]: n + 4 }
+  return o["16"] * 10000 + o[1000] * 1000 + o[0] * 100 + o[0.5] * 10 + o["1e+21"]
+}
+export interface Pr { readonly __proto__: number; readonly x: number }
+export const protoComputed = (n: number): number => {
+  const o: Pr = { ["__proto__"]: n, x: 1 }
+  return o.__proto__ * 10 + o["__proto__"]
+}
+export const protoShorthand = (n: number): number => {
+  const __proto__ = n
+  const o: Pr = { __proto__, x: 1 }
+  return o.__proto__
+}
+// Refused, located: the key's value is not fixed by the constants it reads.
+const sp: string = "p"
+const kc = sp as "q"
+export const castUpKey = (n: number): number => {
+  const o: OPQ = { [kc]: n }
+  return o.q ?? -1
+}
+const ka: "q" = JSON.parse('"p"')
+export const anyKey = (n: number): number => {
+  const o: OPQ = { [ka]: n }
+  return o.q ?? -1
+}
+declare const kd: "q"
+export const ambientElem = (o: PQ): number => o[kd]
+const narrowed = (k: "q", n: number): OPQ => ({ [k]: n })
+export const paramKey = (n: number): number => narrowed("q", n).q ?? -1
+// `__proto__: v` sets the prototype; it defines no property.
+export const protoKey = (n: number): number => {
+  const o: Pr = { __proto__: n, x: 1 }
+  return o.__proto__
+}
+export const protoQuoted = (n: number): number => {
+  const o: Pr = { "__proto__": n, x: 1 }
+  return o.__proto__
+}

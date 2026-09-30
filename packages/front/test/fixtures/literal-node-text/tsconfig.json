@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "effect.ts", "classes.ts"]
+  "files": ["input.ts", "effect.ts", "classes.ts", "keys.ts"]
 }
