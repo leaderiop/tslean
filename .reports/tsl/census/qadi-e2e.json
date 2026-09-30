@@ -23,12 +23,12 @@
       {
         "step": "extract",
         "status": "pass",
-        "detail": "tsconfig.src.json: 42 modules, 564 declaration outcomes (352 refused); TSIR and manifest written to tsir/ in the workspace"
+        "detail": "tsconfig.src.json: 42 modules, 564 declaration outcomes (353 refused); TSIR and manifest written to tsir/ in the workspace"
       },
       {
         "step": "translate",
         "status": "pass",
-        "detail": "42 modules (TSIR tsir/0.2, strict decoder), 153 declarations translated, 6 refused by the translator; 104 files written under TsLeanQadi"
+        "detail": "42 modules (TSIR tsir/0.2, strict decoder), 152 declarations translated, 5 refused by the translator; 104 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -49,14 +49,14 @@
   },
   "summary": {
     "declarations": 564,
-    "extracted": 37,
+    "extracted": 36,
     "typeOnly": 136,
     "reexport": 39,
-    "refused": 352,
+    "refused": 353,
     "values": {
-      "total": 37,
+      "total": 36,
       "translated": 31,
-      "translationRefused": 6,
+      "translationRefused": 5,
       "translationAbsent": 0,
       "leanChecked": 29,
       "leanFailed": 1,
@@ -74,11 +74,11 @@
     "e2e": 29,
     "e2eRate": 0.0514,
     "synthesizedTypes": {
-      "total": 81,
-      "translated": 81,
+      "total": 80,
+      "translated": 80,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 81,
+      "leanChecked": 80,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -92,10 +92,6 @@
       {
         "code": "TSL-E502",
         "count": 5
-      },
-      {
-        "code": "TSL-E507",
-        "count": 1
       }
     ],
     "frontCodeRanking": [
@@ -172,6 +168,10 @@
         "count": 2
       },
       {
+        "code": "TSL-E214",
+        "count": 2
+      },
+      {
         "code": "TSL-E303",
         "count": 2
       },
@@ -185,10 +185,6 @@
       },
       {
         "code": "TSL-E208",
-        "count": 1
-      },
-      {
-        "code": "TSL-E214",
         "count": 1
       }
     ]
@@ -335,7 +331,7 @@
       "lean": "TsLeanQadi.Src.Errors",
       "leanStatus": "built",
       "declared": 22,
-      "extracted": 2,
+      "extracted": 1,
       "translated": 0,
       "leanChecked": 0
     },
@@ -2266,11 +2262,11 @@
     },
     {
       "decl": "v:src/Errors.ts#errorCode",
-      "extraction": "extracted",
-      "translation": "refused",
-      "translationCodes": [
-        "TSL-E507"
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E214"
       ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -5127,11 +5123,6 @@
     },
     {
       "decl": "t:src/DecisionSinkRing.ts#RecordCapacityEnvironment",
-      "translation": "translated",
-      "lean": "lean-checked"
-    },
-    {
-      "decl": "t:src/Errors.ts#EnumACL001ACL002ACL003ACL004ACL005ACL006ACL007ACL008ACL009ACL010ACL011ACL012ACL013ACL014ACL015ACL016ACL017",
       "translation": "translated",
       "lean": "lean-checked"
     },
