@@ -20,7 +20,7 @@ def makeStamp {ε : Type} (config : TsLeanCorpus.Apps.InlineObjectParam.Record_R
     return config.id
 def stampLabel {ε : Type} (options : (Option TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel)) : TsLean.JsResult ε TsLean.JsString :=
   do
-    return (TsLean.Logic.nullish (Option.map (fun o => o.label) options) (fun () => (TsLean.JsString.ofUtf16 "unlabeled")))
+    return (TsLean.Logic.nullish (_root_.Option.map (fun o => o.label) options) (fun () => (TsLean.JsString.ofUtf16 "unlabeled")))
 end TsLeanCorpus.Apps.InlineObjectParam
 
 namespace TsLeanCorpus.Apps.InlineObjectParam

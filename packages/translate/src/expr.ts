@@ -416,7 +416,7 @@ function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContex
   }
   if (to.k === "array" && from.k === "array") {
     const element = coerceValue("x", from.elem, to.elem, ctx)
-    return element === undefined ? undefined : `(List.map (fun x => ${element}) ${term})`
+    return element === undefined ? undefined : `(_root_.List.map (fun x => ${element}) ${term})`
   }
   if (to.k === "option" && isNilType(from)) return "none"
   if (to.k === "option" && from.k !== "option") {
@@ -425,7 +425,7 @@ function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContex
   }
   if (to.k === "option" && from.k === "option") {
     const inner = coerceValue("x", from.some, to.some, ctx)
-    return inner === undefined ? undefined : `(Option.map (fun x => ${inner}) ${term})`
+    return inner === undefined ? undefined : `(_root_.Option.map (fun x => ${inner}) ${term})`
   }
   return undefined
 }
@@ -691,9 +691,14 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
         const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
         // Lean core: `Option.map f o` but `Option.bind o f` (option first).
+        // Every Lean core name written with its namespace (`Option.map`,
+        // `List.map`, `List.filterMap`, `Int.repr`) is `_root_`-qualified:
+        // Lean resolves `Option.map` inside the enclosing namespaces first,
+        // so a module `option.ts` (`<Parent>.Option`) declaring `map` would
+        // capture it in every sibling module that imports it (T-P2-55 review).
         const projection = `(fun o => o.${projName(expr.name)})`
         const call = combinator === "bind" ? `${arg(obj.doc)} ${projection}` : `${projection} ${arg(obj.doc)}`
-        return { bindings: obj.bindings, doc: raw(`(Option.${combinator} ${call})`) }
+        return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
       if (expr.name === "length" && expr.obj.type.k === "array") {
         return { bindings: obj.bindings, doc: raw(`(TsLean.Array.length ${arg(obj.doc)})`) }
@@ -742,7 +747,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       }
       if (expr.model === "lib:es/Set#constructor") {
         const key = expr.type.k === "set" ? setKey(expr.type.elem) : "TsLean.JsKey.str"
-        args = [args[0] === undefined ? "[]" : `(List.map ${key} ${args[0]})`]
+        args = [args[0] === undefined ? "[]" : `(_root_.List.map ${key} ${args[0]})`]
       }
       if (SET_HAS_MODELS.has(expr.model)) {
         // The set holds `JsKey`s: the argument is wrapped in the key the element type names.
@@ -1130,7 +1135,7 @@ function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: Rea
     case "bool":
       return { pure: `(if ${term} then ${str("true")} else ${str("false")})` }
     case "bigint":
-      return { pure: `(TsLean.JsString.ofUtf16 (Int.repr ${term}))` }
+      return { pure: `(TsLean.JsString.ofUtf16 (_root_.Int.repr ${term}))` }
     case "lit":
       return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, aliases)
     case "undef":
@@ -1285,7 +1290,7 @@ export function iterableList(expr: TsirExpr, ctx: EmitContext): { readonly bindi
  * yields `JsKey`s, and a set of `T` only ever holds the key constructor
  * `setKey(T)` builds, so the other constructors cannot occur. */
 function setValues(set: string, elem: TsirType): string {
-  return `(List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
+  return `(_root_.List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
 }
 
 function setKey(elem: TsirType): string {

@@ -28,6 +28,7 @@ touches:
   - "packages/translate/test/array-sort.test.ts"
   - "packages/translate/test/array-index-callbacks.test.ts"
   - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/externals.test.ts"
   - "packages/translate/test/funs.test.ts"
   - "packages/translate/test/name-capture.test.ts"
   - "packages/translate/test/recursive.test.ts"

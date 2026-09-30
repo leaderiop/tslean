@@ -94,7 +94,7 @@ describe("member-call receivers (T-P0-23)", () => {
     const s = { k: "var", ref: "l:s", type: set, span: SPAN } as unknown as TsirExpr
     const arr = { k: "array", items: [{ k: "spread", value: s }], type: { k: "array", elem: STR, readonly: false }, span: SPAN } as unknown as TsirExpr
     const { doc } = emitExpr(arr, { fresh: (b) => `${b}_1` })
-    expect(print(doc)).toBe("(List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values s))")
+    expect(print(doc)).toBe("(_root_.List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values s))")
   })
 })
 

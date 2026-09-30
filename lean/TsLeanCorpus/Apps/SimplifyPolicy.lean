@@ -96,7 +96,7 @@ def flattenOneAllOf {ε : Type} (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_
         let child_AllOf_2 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
         return child_AllOf_2.policies
       let child_AllOf_3 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      return (List.map (fun x => (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf x)) (TsLean.List.ofArray [child_AllOf_3]))
+      return (_root_.List.map (fun x => (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf x)) (TsLean.List.ofArray [child_AllOf_3]))
     return (TsLean.List.ofArray [child])
 def flattenAllOf {ε : Type} (policies : (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy)) (fieldStrategy : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumFirstIntersectionUnion) : TsLean.JsResult ε (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) :=
   do
@@ -112,7 +112,7 @@ def flattenOneAnyOf {ε : Type} (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_
         let child_AnyOf_7 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
         return child_AnyOf_7.policies
       let child_AnyOf_8 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf child).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      return (List.map (fun x => (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf x)) (TsLean.List.ofArray [child_AnyOf_8]))
+      return (_root_.List.map (fun x => (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf x)) (TsLean.List.ofArray [child_AnyOf_8]))
     return (TsLean.List.ofArray [child])
 def flattenAnyOf {ε : Type} (policies : (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy)) (fieldStrategy : TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumFirstIntersectionUnion) : TsLean.JsResult ε (List TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) :=
   do

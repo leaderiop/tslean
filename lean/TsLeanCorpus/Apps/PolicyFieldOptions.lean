@@ -27,7 +27,7 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
     return cond_2
 def hasRole {ε : Type} (role : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy :=
   do
-    let fieldsKey_3 ← TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (Option.bind options (fun o => o.fields))
+    let fieldsKey_3 ← TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (_root_.Option.bind options (fun o => o.fields))
     return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasRole"), role := role } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy)
 end TsLeanCorpus.Apps.PolicyFieldOptions
 

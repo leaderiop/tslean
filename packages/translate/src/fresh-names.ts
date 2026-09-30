@@ -55,6 +55,10 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
   // to a module declaration, `TsLeanCorpus.Apps.M.f`, T-P2-55) and the
   // library's `throwJs`.
   "TsLean", "TsLeanCorpus", "throwJs",
+  // The head of the Lean core names written with their namespace
+  // (`_root_.Option.map`, `_root_.List.map`, `_root_.Int.repr`; T-P2-55
+  // review): a local `_root_` would make them projections of itself.
+  "_root_",
   // The error type of a generic `def` (`{ε : Type}`), named in lambda and
   // loop types and in `TsLean.Loop.run (ε := ε)`.
   "ε",

@@ -266,3 +266,57 @@ describe("type references across modules are qualified and imported (T-P2-55)", 
     expect(translateModules([ca, cb]).cycles).toEqual([["apps/ca.ts", "apps/cb.ts"]])
   })
 })
+
+/* ------------------------------------------------------------------ *
+ * The other direction (T-P2-55 review): Lean core names the translator
+ * writes qualified — `Option.map`, `Option.bind` (optional chaining),
+ * `List.map` (a set built from an array), `List.filterMap` (iterating a
+ * set), `Int.repr` (a bigint in a template string). Lean resolves a written
+ * `Option.map` inside the namespaces enclosing it FIRST, so a sibling module
+ * `option.ts` (`<Parent>.Option`) declaring `map` captured it: the module
+ * failed to build. They are written `_root_.`-qualified.
+ * ------------------------------------------------------------------ */
+
+const CORE = `${DIR}/core-heads`
+const USE = `${CORE}/use.ts`
+
+describe("Lean core names are never captured by a module named like their namespace (T-P2-55 review)", () => {
+  async function coreFixture(): Promise<readonly TsirModule[]> {
+    const { program, outcomes } = await extractProgram(`${CORE}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+    return program.modules
+  }
+
+  it("writes every Lean core head `_root_.`-qualified", async () => {
+    const modules = await coreFixture()
+    const text = translateModules(modules).modules.find((t) => t.module.path === USE)!.files[1]!.content
+    for (const head of ["Option.map", "Option.bind", "List.map", "List.filterMap", "Int.repr"]) {
+      expect(text, head).toContain(`_root_.${head} `)
+      expect(text.replaceAll(`_root_.${head} `, ""), head).not.toContain(`${head} `)
+    }
+  })
+
+  it("agrees with Node in the real Lean compiler next to sibling modules Option, List and Int", { timeout: 600000 }, async () => {
+    const modules = await coreFixture()
+    const exports = (await import(pathToFileURL(join(REPO, USE)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    const use = namespacePrefix(USE)
+    const rec = (x: number, y?: number): string => `(some ({ x := ${num(x)}, y := ${y === undefined ? "none" : `(some ${num(y)})`} } : ${use}.Record_P))`
+    const rows: readonly [string, string, unknown][] = [
+      [`${use}.getX (ε := Empty) ${rec(5)}`, "num", exports.getX!({ x: 5 })],
+      [`${use}.getX (ε := Empty) none`, "num", exports.getX!(undefined)],
+      [`${use}.getY (ε := Empty) ${rec(5, 7)}`, "num", exports.getY!({ x: 5, y: 7 })],
+      [`${use}.getY (ε := Empty) ${rec(5)}`, "num", exports.getY!({ x: 5 })],
+      [`${use}.setSum (ε := Empty) [${num(1)}, ${num(2)}, ${num(2)}]`, "num", exports.setSum!([1, 2, 2])],
+      [`${use}.big (ε := Empty) 12`, "str", exports.big!(12n)],
+      [`${use}.rootLocal (ε := Empty) ${rec(5)}`, "num", exports.rootLocal!({ x: 5 })],
+    ]
+    expect(rows.map(([, , v]) => v)).toEqual([6, 1, 8, 1, 103, "12!", 6])
+    const guards = rows.map(([call, kind, v]) => {
+      const expected = kind === "num" ? num(v as number) : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+      return `#guard (match (${call}).run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
+    })
+    const result = await lean(`${programText(modules)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+})

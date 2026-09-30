@@ -33,8 +33,8 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
     return cond_2
 def hasActed {ε : Type} (event : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryPolicy :=
   do
-    let fieldsKey_3 ← TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey (Option.bind options (fun o => o.fields))
-    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasActed"), event := event, scope := (TsLean.Logic.nullish (Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))) } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScope)
+    let fieldsKey_3 ← TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasActed"), event := event, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))) } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScope)
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

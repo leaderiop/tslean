@@ -155,7 +155,7 @@ describe("unions in expressions (T-P0-29)", () => {
     expect(text).toContain("return (TsLeanCorpus.M.Union_Cond.Leaf ({ ok := true } : TsLeanCorpus.M.Record_CondLeaf))")
     const many = [{ k: "return", value: e({ k: "array", items: [{ k: "item", value: e({ k: "var", ref: "l:v" }, ref(P, "CondLeaf")) }] }, { k: "array", elem: ref(P, "CondLeaf"), readonly: false }) }]
     const arrays = funText(mod(P, m.types, [fn(P, "many", [["v", ref(P, "CondLeaf")]], { k: "array", elem: COND, readonly: true } as TsirType, many)]))
-    expect(arrays).toContain("(List.map (fun x => (TsLeanCorpus.M.Union_Cond.Leaf x)) ")
+    expect(arrays).toContain("(_root_.List.map (fun x => (TsLeanCorpus.M.Union_Cond.Leaf x)) ")
   })
 
   it("a record built where a differently declared record of the same fields is expected is rebuilt field by field", () => {
