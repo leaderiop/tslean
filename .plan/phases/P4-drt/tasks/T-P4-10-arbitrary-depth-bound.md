@@ -3,9 +3,9 @@ id: T-P4-10
 title: "Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-drt-cli
+claimed_at: 2026-09-30T15:00Z
 size: S
 priority: critical-path
 depends_on: []
