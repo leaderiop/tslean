@@ -10,7 +10,7 @@ import type {
 } from "@ts-lean/tsir"
 import { mutatingCallOf, mutatingMemberOf, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
+import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "../tsir-walk.ts"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -26,21 +26,41 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * place whose root escaped is refused (TSL-E300, R-Escape); and a `for…of`
  * whose body can mutate the iterated array is refused (TSL-E306,
  * R-LiveIteration — JS iteration is live, the Lean `for` iterates a
- * snapshot). Parameter and loop-binding field mutation is out of scope
- * here: it is *marked* in `pendingParams` for T-P3-05's backward functions.
+ * snapshot). Parameter field mutation (directly, or through a `for...of`
+ * binding over the parameter) is out of scope here: it is *marked* in
+ * `pendingParams` for T-P3-05's backward functions.
  *
- * Escape is flow-insensitive in v0 (task instruction): a local that is
- * referenced in any non-move escape position — returned NOT as the root of
- * the return expression, stored into another value (an assignment into a
- * different root, or a `let` binding of another name), captured by an
- * escaping lambda, or passed to an external / unknown callee — loses local
- * mutability everywhere in the function. The one flow-shape the analysis
- * keeps is the root move: `return out` transfers ownership at the return
- * (nothing executes after it), so a builder may be filled right up to the
- * move — the accumulate-then-return shape the qadi local builders use
- * (see the test fixture's doc comment for the corpus provenance). Reads that
- * produce primitives (`out.length`, `role.length`) do not make a local
- * escape: a primitive cannot alias the storage.
+ * An escape has a position (T-P0-44; before, v0 was flow-insensitive): a
+ * local is referenced in an escape position — returned NOT as the root of the
+ * return expression, stored into another value (an assignment into a different
+ * root, or a `let` binding of another name), captured by a lambda, or passed to
+ * an external / unknown callee — and a mutation of it is refused when such an
+ * escape CAN PRECEDE the mutation (spec 007 R-Escape): it comes earlier in
+ * source (evaluation) order, or both sit in one repeated region (a loop's
+ * condition, body and update, a `for...of` body, a function value's body) that
+ * the local is not declared in: the back-edge runs the mutation again after the
+ * escape (the E307 rule of T-P0-39). A value declared (allocated) inside the
+ * region is a fresh value on every iteration: the back-edge does not reach it.
+ * A function value's body runs at an unknown time after its creation: an escape
+ * in it counts from the creation, a mutation in it from +infinity (whatever the
+ * capture list says). Order is source order over both arms of a branch, which
+ * over-approximates "some execution" (loud). The root move (`return out`)
+ * transfers ownership at the return (nothing executes after it) — except a
+ * `finally` block, which runs after the move: a mutation there is refused. A
+ * rebinding of the local to another value and a store of a shared value into
+ * it are ordered the same way. Reads that produce primitives (`out.length`,
+ * `role.length`) do not make a local escape: a primitive cannot alias the
+ * storage.
+ *
+ * A `for...of` binding over an iterable rooted at a local (`xs`, `p.items`,
+ * `grid[i]`) names an ELEMENT of that local's storage (T-P0-44): a write through
+ * it is a write below the root's slots, an escape of it is an escape of the
+ * root's interior (also for the parameter-retention summary), and the binding
+ * is never fresh — the same element may come round again. An element write
+ * whose root is a parameter is marked pending (the parameter's interior,
+ * T-P3-05's backward functions, `mutatesParams` of T-P0-40); one whose root is
+ * a local array, a function value's parameter, or a binding over an iterable
+ * with no local root (a call result, a copy) stays refused (TSL-E300).
  *
  * A call's RESULT type says nothing about what the call KEEPS (T-P0-39):
  * `arr.push(item)` returns a number and still stores the reference. Whether
@@ -90,8 +110,10 @@ export interface LocalMutationAnalysis {
    * allocated non-escaping locals are owned; parameters are borrowed
    * unless marked pending; non-move escapes are recorded. */
   readonly ownershipByFn: ReadonlyMap<DeclId, OwnershipFacts>
-  /** Parameters (and loop bindings) whose fields are mutated — marked for
-   * T-P3-05's backward-function translation, not refused here. */
+  /** Parameters whose interior is mutated (a field or element of theirs,
+   * directly or through a `for...of` binding over them) — marked for T-P3-05's
+   * backward-function translation, not refused here unless an escape of the
+   * parameter can precede the write. */
   readonly pendingParams: ReadonlyMap<DeclId, readonly LocalId[]>
   /** The TSL-E300 / TSL-E306 refusals. */
   readonly violations: readonly LocalMutationViolation[]
@@ -118,6 +140,13 @@ const isAllocation = (expr: TsirExpr): boolean => {
   if (expr.k === "libCall") return expr.model.endsWith("#constructor")
   return false
 }
+
+/** Writers that can leave one value in several slots of their operand
+ * (T-P0-44): `fill(v)` stores `v` everywhere, `copyWithin` copies slots onto
+ * slots. Names of members of the table in `mutating-members.ts`. */
+const SLOT_DUPLICATING: ReadonlySet<string> = new Set(["fill", "copyWithin"])
+
+const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
 
 /** ES built-in owners whose members never keep a reference to an argument,
  * except the members of the mutating-member table (`mutating-members.ts`). Callbacks they take run
@@ -262,31 +291,173 @@ function operandDepth(expr: TsirExpr): number {
   return 0
 }
 
+/** A region of the body that changes what "precedes" means (T-P0-44): a
+ * REPEATED region (a loop's condition, body and update; a `for...of` body) runs
+ * again after its own later statements; a function value's body runs at an
+ * unknown time after its creation (`at`), any number of times; a finalizer runs
+ * after the `return`s of its `try` body and handler. Compared by identity. */
+interface Frame {
+  readonly kind: "repeat" | "lambda" | "finally"
+  readonly at: number
+}
+
+/** One occurrence of a node in evaluation order: its position (operands before
+ * the node; a function value at its creation, before its body) and the frames
+ * around it, outermost first. A node shared by several positions has several. */
+interface Occurrence {
+  readonly at: number
+  readonly frames: readonly Frame[]
+}
+
+/** The evaluation-order map of a function body (T-P0-44). */
+interface Timeline {
+  readonly occurrences: ReadonlyMap<object, readonly Occurrence[]>
+  /** The frames around each local's declaration: a `let` inside a repeated
+   * region is a fresh binding on every pass; a `for...of` binding is declared
+   * OUTSIDE its body (its element may come round again), a parameter outside
+   * everything. */
+  readonly declared: ReadonlyMap<LocalId, readonly Frame[]>
+  /** `return x` of a bare local inside a `try` body or handler whose finalizer
+   * runs after the move. */
+  readonly moves: ReadonlyArray<{ readonly local: LocalId; readonly finalizers: ReadonlySet<Frame> }>
+}
+
+function timeline(fn: TsirFunction): Timeline {
+  let clock = 0
+  const occurrences = new Map<object, Occurrence[]>()
+  const declared = new Map<LocalId, readonly Frame[]>()
+  const moves: { local: LocalId; finalizers: ReadonlySet<Frame> }[] = []
+  const note = (node: object, frames: readonly Frame[]): number => {
+    const at = clock++
+    const list = occurrences.get(node) ?? []
+    list.push({ at, frames })
+    occurrences.set(node, list)
+    return at
+  }
+  const declare = (local: LocalId, frames: readonly Frame[]): void => {
+    // A local declared twice (a shared subtree) keeps its outermost frames.
+    const known = declared.get(local)
+    if (known === undefined || frames.length < known.length) declared.set(local, frames)
+  }
+  const block = (statements: readonly TsirStmt[], frames: readonly Frame[], finals: readonly Frame[]): void => {
+    for (const statement of statements) stmt(statement, frames, finals)
+  }
+  const part = (p: TsirPart, frames: readonly Frame[], finals: readonly Frame[]): void => {
+    if (Array.isArray(p)) block(p as readonly TsirStmt[], frames, finals)
+    else expr(p as TsirExpr, frames, finals)
+  }
+  const stmt = (statement: TsirStmt, frames: readonly Frame[], finals: readonly Frame[]): void => {
+    switch (statement.k) {
+      case "let":
+        if (statement.init !== null) expr(statement.init, frames, finals)
+        declare(statement.id, frames)
+        break
+      case "forOf": {
+        // The iterable runs once; the binding is declared outside the body.
+        expr(statement.iterable, frames, finals)
+        declare(statement.binding, frames)
+        block(statement.body, [...frames, { kind: "repeat", at: clock }], finals)
+        break
+      }
+      case "loop": {
+        // `init` runs once; condition, body and update repeat.
+        block(statement.init, frames, finals)
+        const inner: readonly Frame[] = [...frames, { kind: "repeat", at: clock }]
+        if (statement.kind === "doWhile") block(statement.body, inner, finals)
+        if (statement.cond !== null) expr(statement.cond, inner, finals)
+        if (statement.kind !== "doWhile") block(statement.body, inner, finals)
+        block(statement.update, inner, finals)
+        break
+      }
+      case "try": {
+        const finalizer: Frame | undefined = statement.finalizer === null ? undefined : { kind: "finally", at: clock }
+        const guarded = finalizer === undefined ? finals : [...finals, finalizer]
+        block(statement.body, frames, guarded)
+        if (statement.catchBinding !== null) declare(statement.catchBinding, frames)
+        if (statement.handler !== null) block(statement.handler, frames, guarded)
+        if (statement.finalizer !== null && finalizer !== undefined) block(statement.finalizer, [...frames, finalizer], finals)
+        break
+      }
+      case "return": {
+        if (statement.value === null) break
+        expr(statement.value, frames, finals)
+        const bare = statement.value.k === "var" ? exprRoot(statement.value) : undefined
+        if (bare !== undefined && finals.length > 0) moves.push({ local: bare, finalizers: new Set(finals) })
+        break
+      }
+      default:
+        for (const p of stmtParts(statement)) part(p, frames, finals)
+    }
+    note(statement, frames)
+  }
+  const expr = (node: TsirExpr, frames: readonly Frame[], finals: readonly Frame[]): void => {
+    if (node.k === "lambda") {
+      // Created here; its body runs later, possibly many times, and a `return`
+      // in it leaves the function value, not the enclosing `try`.
+      const inner: readonly Frame[] = [...frames, { kind: "lambda", at: note(node, frames) }]
+      for (const param of node.params) declare(param.id, inner)
+      part(node.body as TsirPart, inner, [])
+      return
+    }
+    for (const p of exprParts(node)) part(p, frames, finals)
+    note(node, frames)
+  }
+  for (const param of fn.params) declare(param.id, [])
+  block(fn.body, [], [])
+  return { occurrences, declared, moves }
+}
+
+/** The node an event happens at (T-P0-44). */
+interface Anchored {
+  readonly anchor: object
+}
+
 interface Facts {
-  /** Every local bound in the function: `let`s and `for…of` bindings. */
+  /** Every local bound in the function: `let`s, `for…of` bindings and catch
+   * bindings. */
   readonly locals: Set<LocalId>
-  /** Locals whose binding is an allocation in this function. */
+  /** Locals whose binding is an allocation in this function and whose every
+   * reassignment allocates (spec 007 §1): flow-insensitive, for the facts. */
   readonly allocated: Set<LocalId>
+  /** Locals whose `let` initializer allocates; their later rebindings to
+   * other values are `rebinds`, ordered (T-P0-44). */
+  readonly allocatedInit: ReadonlySet<LocalId>
   /** Parameters, for the pending classification. */
   readonly params: ReadonlyArray<LocalId>
-  /** Locals with at least one non-move escape. */
+  /** Locals with at least one non-move escape (flow-insensitive: the facts
+   * and the retention summary). */
   readonly escaped: Set<LocalId>
+  /** Every escape at the node it happens at. An escape of a `for...of`
+   * binding (or of a built-in's callback parameter) is an INTERIOR escape of
+   * the locals its values come from: only a write below their own slots
+   * reaches what escaped. */
+  readonly escapes: ReadonlyArray<{ readonly local: LocalId; readonly interior: boolean } & Anchored>
   /** Deep mutation sites: assign targets rooted at a local with a
    * field/index step, and calls of the mutating-member table whose operand is
    * rooted at a local (T-P0-49). */
-  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call"; readonly depth: number }>
+  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call"; readonly depth: number } & Anchored>
   /** What each local's storage can hold by reference (T-P0-42): the values
    * stored into it by its initializer, by stores into its places, by
-   * reassignments and by mutating calls. */
+   * reassignments and by mutating calls. Flow-insensitive. */
   readonly contents: ReadonlyMap<LocalId, Contents>
+  /** The same stores, each at its node (T-P0-44). */
+  readonly stores: ReadonlyArray<{ readonly root: LocalId; readonly value: Contents } & Anchored>
+  /** Whole-local reassignments to a value that is not an allocation. */
+  readonly rebinds: ReadonlyArray<{ readonly root: LocalId } & Anchored>
   /** Every for-of whose iterable is rooted at a local. */
   readonly forOfs: ReadonlyArray<{ readonly root: LocalId; readonly body: readonly TsirStmt[] }>
-  /** Field/index mutations rooted at a parameter or loop binding. */
-  readonly pendingRoots: Set<LocalId>
+  /** Each `for...of` binding over an iterable rooted at a local: that local and
+   * the field / index steps from it to the iterated value. */
+  readonly elementOf: ReadonlyMap<LocalId, { readonly root: LocalId; readonly depth: number }>
+  /** Every `for...of` binding, and the locals given a new value by a
+   * whole-local assignment (a rebound binding no longer names the element). */
+  readonly loopBindings: ReadonlySet<LocalId>
+  readonly reassigned: ReadonlySet<LocalId>
   /** The parameters of every function value (lambda) in the body (reviewer
    * amendment to T-P0-43): a write rooted at one writes the storage of whatever
    * the function value is called with. */
   readonly lambdaParams: ReadonlySet<LocalId>
+  readonly timeline: Timeline
 }
 
 /** A call site whose own argument reference to `local` is not an escape: the
@@ -301,33 +472,52 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
-  const deepMutations: { root: LocalId; via: "assign" | "call"; depth: number }[] = []
+  const escapes: { local: LocalId; anchor: object; interior: boolean }[] = []
+  /** `interior`: only values the local holds escape (an element, a copy's
+   * contents), not the local's own storage: a write into its own slots
+   * (`xs.push(y)`, `xs[0] = y`) is not seen by the other holder. */
+  const escape = (local: LocalId, anchor: object, interior = false): void => {
+    escaped.add(local)
+    escapes.push({ local, anchor, interior })
+  }
+  const deepMutations: { root: LocalId; via: "assign" | "call"; depth: number; anchor: object }[] = []
   const contents = new Map<LocalId, Contents>()
-  const store = (root: LocalId, value: Contents): void => {
+  const stores: { root: LocalId; value: Contents; anchor: object }[] = []
+  const store = (root: LocalId, value: Contents, anchor: object): void => {
     const own = new Set([...value.locals].filter((l) => l !== root))
-    if (own.size === 0 && !value.unknown) return
-    contents.set(root, joinContents([contents.get(root) ?? NO_CONTENTS, { locals: own, unknown: value.unknown }]))
+    // A value built from the root's own parts (`w.b = w.a`, `xs.push(xs[0])`,
+    // `out = [...out, x]`) may put one held value in two of its slots: a write
+    // through one is seen through the other (T-P0-44), like an outside value.
+    const self = value.locals.has(root)
+    if (own.size === 0 && !value.unknown && !self) return
+    const held: Contents = { locals: own, unknown: value.unknown || self }
+    contents.set(root, joinContents([contents.get(root) ?? NO_CONTENTS, held]))
+    stores.push({ root, value: held, anchor })
   }
   /** Locals reassigned (a whole-local assignment) to something that does not
    * allocate: not every reaching definition allocates (spec 007 §1). */
   const reboundElsewhere = new Set<LocalId>()
+  const rebinds: { root: LocalId; anchor: object }[] = []
+  const reassigned = new Set<LocalId>()
   const forOfs: { root: LocalId; body: readonly TsirStmt[] }[] = []
-  const pendingRoots = new Set<LocalId>()
+  const elementOf = new Map<LocalId, { root: LocalId; depth: number }>()
+  const elementSources = new Map<LocalId, readonly LocalId[]>()
   const params = fn.params.map((p) => p.id)
-  const paramSet = new Set(params)
   const loopBindings = new Set<LocalId>()
 
   const isCall = (expr: TsirExpr): expr is Extract<TsirExpr, { k: "call" | "extCall" | "libCall" }> =>
     expr.k === "call" || expr.k === "extCall" || expr.k === "libCall"
 
   /** One expression scan: records every local that flows by reference out
-   * of `expr` into `escaped` (skipping `except` — a store into a place's
+   * of `expr` as an escape (skipping `except` — a store into a place's
    * own root reads itself), and notes receiver-mutating method calls.
    * A primitive-typed READ (`out.length`, a `num`, an `eq`) cannot alias
    * storage, so it escapes nothing itself; the calls nested in it still run
    * and are examined by `scanCalls` / `scanCall` (T-P0-39: a call's result
-   * type does not say what the call keeps). */
-  const scanExpr = (expr: TsirExpr, except: LocalId | undefined, resultDiscarded = false): void => {
+   * type does not say what the call keeps). `anchor` overrides the node a
+   * rooted operand escapes at (a writer that returns its operand aliases it
+   * when it returns, T-P0-44). */
+  const scanExpr = (expr: TsirExpr, except: LocalId | undefined, resultDiscarded = false, anchor?: object): void => {
     if (isPrimitiveExpr(expr)) {
       if (isCall(expr)) scanCall(expr, except)
       else scanCalls(expr, except)
@@ -335,7 +525,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     }
     if (expr.k === "var") {
       const ref = String(expr.ref)
-      if (ref.startsWith("l:") && ref !== except) escaped.add(ref as LocalId)
+      if (ref.startsWith("l:") && ref !== except) escape(ref as LocalId, anchor ?? expr)
       return
     }
     if (expr.k === "field" || expr.k === "index") {
@@ -348,21 +538,40 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // index sub-expressions still run: a call in them is examined
       // (`store(item).inner`).
       const root = exprRoot(expr)
-      if (root !== undefined && root !== except) escaped.add(root)
-      scanCalls(expr, except)
+      if (root !== undefined) {
+        if (root !== except) escape(root, anchor ?? expr)
+        scanCalls(expr, except)
+        return
+      }
+      // A part of a value that is not a place of a local (`find(xs).inner`,
+      // `pick(o)[0]`): the part is kept, so whatever that value may alias is
+      // kept with it (T-P0-44).
+      if (expr.k === "field") scanExpr(expr.obj, except)
+      else {
+        scanExpr(expr.arr, except)
+        scanCalls(expr.index, except)
+      }
       return
     }
     if (expr.k === "extCall") {
-      // A receiver rooted at a local is a read of that local (no alias is
-      // created, exactly like `out.length`); any other receiver expression
-      // (a call result, a lambda-bearing chain) is scanned like an argument.
-      if (expr.receiver !== undefined && exprRoot(expr.receiver) === undefined) scanExpr(expr.receiver, except)
+      // A receiver rooted at a local is read, not stored: its own storage is
+      // not aliased (exactly like `out.length`). A kept non-primitive result
+      // may still hold what the receiver holds (`xs.find(p)`, `m.get(k)`,
+      // `xs.slice()`, `m.values()`): the receiver's interior escapes when the
+      // call returns (T-P0-44). Any other receiver expression (a call result, a
+      // lambda-bearing chain) is scanned like an argument.
+      const call = mutatingCallOf(expr)
+      if (expr.receiver !== undefined) {
+        const receiverRoot = exprRoot(expr.receiver)
+        if (receiverRoot === undefined) scanExpr(expr.receiver, except)
+        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, true)
+      }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
       // `mutating-members.ts` `returnsOperand`) hands the operand ITSELF to
-      // whoever holds the result: `const y = arr.sort()` aliases `arr` (T-P0-49).
+      // whoever holds the result: `const y = arr.sort()` aliases `arr` (T-P0-49),
+      // from the moment the call returns (after its own write).
       // Only a result the statement discards creates no alias.
-      const call = mutatingCallOf(expr)
-      if (!resultDiscarded && call?.member.returnsOperand === true && call.operand !== null) scanExpr(call.operand, except)
+      if (!resultDiscarded && call?.member.returnsOperand === true && call.operand !== null) scanExpr(call.operand, except, false, expr)
       for (const arg of expr.args) scanExpr(arg, except)
       return
     }
@@ -380,7 +589,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     }
     if (expr.k === "lambda") {
       for (const captured of expr.captures) {
-        if (captured !== except) escaped.add(captured)
+        if (captured !== except) escape(captured, expr)
       }
       if (Array.isArray(expr.body)) walk(expr.body as readonly TsirStmt[])
       else scanExpr(expr.body as TsirExpr, except)
@@ -454,13 +663,15 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     for (const statement of statements) visit(statement)
   }
 
+  const allocatedInit = new Set<LocalId>()
   const visit = (statement: TsirStmt): void => {
     if (statement.k === "let") {
       locals.add(statement.id)
       if (statement.init !== null) {
         if (isAllocation(statement.init)) {
           allocated.add(statement.id)
-          store(statement.id, contentsOf(statement.init))
+          allocatedInit.add(statement.id)
+          store(statement.id, contentsOf(statement.init), statement)
         }
         // A binding of another name aliases its initializer: whatever
         // flows by reference into the init is now stored in this
@@ -474,13 +685,16 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (root !== undefined) {
         const depth = placeDepth(statement.target)
         if (depth > 0) {
-          deepMutations.push({ root, via: "assign", depth })
-          if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
-          store(root, contentsOf(statement.value))
-        } else if (isAllocation(statement.value)) {
-          store(root, contentsOf(statement.value))
+          deepMutations.push({ root, via: "assign", depth, anchor: statement })
+          store(root, contentsOf(statement.value), statement)
         } else {
-          reboundElsewhere.add(root)
+          reassigned.add(root)
+          if (isAllocation(statement.value)) {
+            store(root, contentsOf(statement.value), statement)
+          } else {
+            reboundElsewhere.add(root)
+            rebinds.push({ root, anchor: statement })
+          }
         }
         // Storage into the local's OWN place reads itself (the except);
         // a store into another root makes the value's locals escape.
@@ -495,18 +709,29 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       locals.add(statement.binding)
       loopBindings.add(statement.binding)
       const root = exprRoot(statement.iterable)
-      if (root !== undefined) forOfs.push({ root, body: statement.body })
-      // Iterating a local reads it (no alias is created); any other
-      // iterable expression is scanned like an operand.
-      if (statement.iterable.k !== "var") scanExpr(statement.iterable, undefined)
+      if (root !== undefined) {
+        forOfs.push({ root, body: statement.body })
+        elementOf.set(statement.binding, { root, depth: operandDepth(statement.iterable) })
+        // Iterating a place of a local reads it: the only aliases the loop
+        // creates are its binding's, which name the root's elements (T-P0-44).
+        // An index expression in the place still runs.
+        scanCalls(statement.iterable, undefined)
+      } else {
+        // Any other iterable expression is scanned like an operand. Its
+        // elements may still be those of locals (`xs.slice()`, `m.values()`):
+        // an escape of the binding is one of theirs.
+        scanExpr(statement.iterable, undefined)
+        const sources = [...contentsOf(statement.iterable).locals]
+        if (sources.length > 0) elementSources.set(statement.binding, sources)
+      }
       walk(statement.body)
       return
     }
     if (statement.k === "return") {
       if (statement.value !== null) {
         // The root move: `return out` transfers ownership (nothing
-        // executes after the return), so a bare non-primitive local
-        // return is not an escape.
+        // executes after the return but a finalizer, see `timeline`), so a
+        // bare non-primitive local return is not an escape.
         const bare = statement.value.k === "var" ? exprRoot(statement.value) : undefined
         if (bare === undefined) scanExpr(statement.value, undefined)
       }
@@ -518,6 +743,8 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       scanExpr(statement.expr, undefined, true)
       return
     }
+    // A catch binding names the thrown value, allocated wherever it was thrown.
+    if (statement.k === "try" && statement.catchBinding !== null) locals.add(statement.catchBinding)
     // `throw`, and every compound statement: each expression
     // position (conditions, discriminants, values) is scanned, each block
     // walked, in evaluation order.
@@ -546,20 +773,60 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // what it was built from.
         if (call.member.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
         for (const reached of contentsOf(call.operand).locals) {
-          deepMutations.push({ root: reached, via: "call", depth: 2 })
-          if (paramSet.has(reached) || loopBindings.has(reached)) pendingRoots.add(reached)
+          deepMutations.push({ root: reached, via: "call", depth: 2, anchor: expr })
         }
         return
       }
       // Writing the operand's own storage is one step below its value: `xs.push(x)`
       // is like `xs[i] = x`, `w.inner.push(x)` like `w.inner[i] = x`.
-      deepMutations.push({ root, via: "call", depth: operandDepth(call.operand as TsirExpr) + 1 })
-      if (paramSet.has(root) || loopBindings.has(root)) pendingRoots.add(root)
-      // The call may store any other operand into the operand's storage.
-      store(root, joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => contentsOf(p as TsirExpr))))
+      deepMutations.push({ root, via: "call", depth: operandDepth(call.operand as TsirExpr) + 1, anchor: expr })
+      // The call may store any other operand into the operand's storage; a
+      // writer that puts one value in several slots (`fill`) or copies slots
+      // onto slots (`copyWithin`) makes the operand hold one value twice.
+      const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => contentsOf(p as TsirExpr)))
+      store(root, SLOT_DUPLICATING.has(call.member.member) ? { locals: stored.locals, unknown: true } : stored, expr)
     },
   })
   for (const local of reboundElsewhere) allocated.delete(local)
+
+  // A built-in's callback is handed the values of its receiver and arguments
+  // (`xs.forEach((x) => ...)`, `xs.reduce((acc, x) => ..., init)`): its
+  // parameters name them like a `for...of` binding does. A function value that
+  // is not a literal there (`xs.forEach(keep)`) may keep any of them: their
+  // interior escapes (T-P0-44).
+  walkStmts(fn.body, {
+    expr: (expr) => {
+      if (expr.k !== "extCall" && expr.k !== "libCall") return
+      const parts = exprParts(expr).filter((p): p is TsirExpr => !Array.isArray(p))
+      const values = parts.filter((p) => p.k !== "lambda" && !isFunctionValue(p))
+      const sources = [...joinContents(values.map(contentsOf)).locals]
+      if (sources.length === 0) return
+      for (const p of parts) {
+        if (p.k === "lambda") for (const param of p.params) elementSources.set(param.id, sources)
+        else if (isFunctionValue(p)) for (const source of sources) escape(source, expr, true)
+      }
+    },
+  })
+
+  // An escape of a `for...of` binding is an escape of the interior of the
+  // locals its elements come from (T-P0-44): `for (const it of xs)
+  // bag.push(it)` publishes `xs`'s elements, and so does iterating a copy
+  // (`xs.slice()`) or a view (`m.values()`), or a callback's parameter.
+  // Transitive over nested bindings.
+  for (const event of [...escapes]) {
+    const seen = new Set<LocalId>([event.local])
+    const work = [event.local]
+    for (let local = work.pop(); local !== undefined; local = work.pop()) {
+      const element = elementOf.get(local)
+      for (const source of element !== undefined ? [element.root] : (elementSources.get(local) ?? [])) {
+        if (seen.has(source)) continue
+        seen.add(source)
+        escape(source, event.anchor, true)
+        work.push(source)
+      }
+    }
+  }
+
   const lambdaParams = new Set<LocalId>()
   walkStmts(fn.body, {
     expr: (expr) => {
@@ -570,13 +837,34 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     lambdaParams,
     locals,
     allocated,
+    allocatedInit,
     params,
     escaped,
+    escapes,
     deepMutations,
     forOfs,
-    pendingRoots,
+    elementOf,
+    loopBindings,
+    reassigned,
     contents,
+    stores,
+    rebinds,
+    timeline: timeline(fn),
   }
+}
+
+/** Whether an event at `before` can precede one at `write` for a value of the
+ * local declared inside `declared` (T-P0-44): earlier in evaluation order, or
+ * sharing a repeated region the local is not declared in (the back-edge). A
+ * function value's body entered after the declaration runs at an unknown time
+ * after its creation: an event in it counts from the creation, a write in it
+ * from +infinity. */
+function canPrecede(before: Occurrence, write: Occurrence, declared: readonly Frame[]): boolean {
+  const later = (frame: Frame): boolean => frame.kind === "lambda" && !declared.includes(frame)
+  const since = before.frames.find(later)?.at ?? before.at
+  const until = write.frames.some(later) ? Number.POSITIVE_INFINITY : write.at
+  if (since < until) return true
+  return before.frames.some((frame) => frame.kind !== "finally" && !declared.includes(frame) && write.frames.includes(frame))
 }
 
 /** The module-level declaration a place-shaped operand is rooted at
@@ -676,6 +964,106 @@ function retentionFixpoint(functions: readonly TsirFunction[]): { readonly facts
   }
 }
 
+/** The TSL-E300 finding of one deep mutation, or `undefined` (T-P0-44: every
+ * rule is "can precede", see `canPrecede`). A write through a `for...of` binding
+ * over a place of a local is a write of that local's interior; a parameter
+ * reached that way (or directly) is added to `pending`. */
+function escapeFinding(
+  facts: Facts,
+  mutation: Facts["deepMutations"][number],
+  pending: Set<LocalId>,
+): string | undefined {
+  const { occurrences, declared, moves } = facts.timeline
+  // A node the timeline missed is taken at its most conservative position.
+  const writes = occurrences.get(mutation.anchor) ?? [{ at: Number.POSITIVE_INFINITY, frames: [] }]
+  const precedes = (local: LocalId, anchors: readonly object[]): boolean => {
+    const home = declared.get(local) ?? []
+    return anchors.some((anchor) =>
+      (occurrences.get(anchor) ?? [{ at: -1, frames: [] }]).some((before) => writes.some((write) => canPrecede(before, write, home))),
+    )
+  }
+  /** The escapes of `local` a write `depth` steps below it can reach. */
+  const escapesOf = (local: LocalId, below: number): object[] =>
+    facts.escapes.filter((e) => e.local === local && (!e.interior || below >= 2)).map((e) => e.anchor)
+
+  // Resolve element bindings to the local whose storage they name.
+  const chain: LocalId[] = []
+  const chainDepth: number[] = []
+  let root = mutation.root
+  let depth = mutation.depth
+  let attributed = true
+  while (facts.loopBindings.has(root) && !chain.includes(root)) {
+    chain.push(root)
+    chainDepth.push(depth)
+    const element = facts.elementOf.get(root)
+    if (element === undefined || facts.reassigned.has(root)) {
+      attributed = false
+      break
+    }
+    root = element.root
+    depth += element.depth + 1
+  }
+
+  // A parameter's interior is written: pending for T-P3-05 whatever the verdict.
+  const isParam = attributed && facts.params.includes(root)
+  if (isParam) pending.add(root)
+
+  // `return x` moved the value out; a finalizer still runs after it.
+  for (const name of attributed ? [...chain, root] : chain) {
+    const moved = moves.some((move) => move.local === name && writes.some((write) => write.frames.some((frame) => move.finalizers.has(frame))))
+    if (moved) return `mutation of ${name} in a finally block after \`return\` moved it out (spec 007 R-Escape)`
+  }
+  // An element binding is never fresh: the loop may reach the same element
+  // again, after its publication in an earlier pass.
+  for (const [index, binding] of chain.entries()) {
+    if (precedes(binding, escapesOf(binding, chainDepth[index] as number))) {
+      return `mutation through ${binding}, an element another holder may already reach: it escaped before the write, or in an earlier pass of its loop (spec 007 R-Escape)`
+    }
+  }
+  if (!attributed) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
+
+  if (isParam) {
+    // Uniqueness at the call sites is T-P3-05's; the escape rule is not
+    // (spec 007 §3 counterexample: `result.push(o); o.timeout = 0` with `o` a
+    // parameter): a write that a store / capture / retaining call of the
+    // parameter can precede is refused.
+    if (precedes(root, escapesOf(root, depth))) return `mutation of parameter ${root} after it escaped (spec 007 R-Escape)`
+    return undefined
+  }
+  // A write through a function value's own parameter (`aa.forEach((a) => {
+  // a.push(9) })`, `const f = (a) => { a.push(1) }; f(inner)`) writes the
+  // storage of the value the callback is CALLED with: an element of the
+  // host's receiver, the receiver itself (`forEach`'s third argument), or
+  // anything a function value is handed. JavaScript mutates the caller's
+  // value; the model passes the callback a value, so the write is lost to
+  // every other holder (reviewer amendment to T-P0-43; v0 refuses a lambda
+  // that mutates its parameter, T-P3-05 / T-P3-06, as TSL-E230 does at
+  // lowering for an assignment). Parameter mutation through callbacks is
+  // in `mutatesParams` (T-P0-40).
+  if (facts.lambdaParams.has(root)) {
+    return `mutation through ${root}, a parameter of a function value: it writes the value the function is called with, which the caller still holds (spec 007 R-Escape)`
+  }
+  // An element of a local array: the elements' own sharing (a value stored
+  // twice, `fill`, a copy's elements) is not tracked per element: loud.
+  if (chain.length > 0) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
+  if (!facts.locals.has(root)) return undefined // captures: T-P3-06
+  const rebound = facts.rebinds.filter((r) => r.root === root).map((r) => r.anchor)
+  if (!facts.allocatedInit.has(root) || precedes(root, rebound)) {
+    return `mutation of ${root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
+  }
+  if (precedes(root, escapesOf(root, depth))) return `mutation of ${root} after the value escaped (spec 007 R-Escape)`
+  // A write BELOW the root's own slots (`w.inner.n = 5`, `arr[0].n = 5`,
+  // `w.inner.push(x)`) reaches a value the root holds by reference; when
+  // that value came from another name or from outside the function before the
+  // write, the other holder observes it (spec 007 §2: no escape of the rooted
+  // value, "including the values it contains by reference", T-P0-42).
+  if (depth < 2) return undefined
+  const held = joinContents(facts.stores.filter((st) => st.root === root && precedes(root, [st.anchor])).map((st) => st.value))
+  if (held.locals.size === 0 && !held.unknown) return undefined
+  const from = held.locals.size > 0 ? [...held.locals].sort().join(", ") : "a value from outside the function"
+  return `mutation through ${root} reaches a value it holds by reference (${from}): the other holder observes the write (spec 007 R-Escape)`
+}
+
 /** Analyze every function of the program. Pure and order-stable. */
 export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysis {
   const ownershipByFn = new Map<DeclId, OwnershipFacts>()
@@ -705,93 +1093,30 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
         }
       }
 
-      // Escape rule (spec 007 §3): a deep mutation whose root escaped is
-      // refused; a mutation through a name bound to another value is
-      // refused (the storage belongs to that value's owner).
+      // Escape rule (spec 007 §3): a deep mutation that an escape of its root
+      // can precede is refused; a mutation through a name bound to another
+      // value is refused (the storage belongs to that value's owner).
+      const pending = new Set<LocalId>()
       for (const mutation of facts.deepMutations) {
-        const root = mutation.root
-        if (facts.params.includes(root)) {
-          // Uniqueness at the call sites is T-P3-05's; the escape rule is
-          // not (spec 007 §3 counterexample: `result.push(o); o.timeout = 0`
-          // with `o` a parameter). A parameter that is stored / captured /
-          // handed to a retaining call anywhere in the body and is also
-          // mutated there is refused, flow-insensitively like a local.
-          if (facts.escaped.has(root)) {
-            violations.push({
-              decl: fn.id,
-              code: "TSL-E300",
-              message: `mutation of parameter ${root} in a function that also lets it escape (spec 007 R-Escape)`,
-            })
-          }
-          continue
-        }
-        // A write through a function value's own parameter (`aa.forEach((a) => {
-        // a.push(9) })`, `const f = (a) => { a.push(1) }; f(inner)`) writes the
-        // storage of the value the callback is CALLED with: an element of the
-        // host's receiver, the receiver itself (`forEach`'s third argument), or
-        // anything a function value is handed. JavaScript mutates the caller's
-        // value; the model passes the callback a value, so the write is lost to
-        // every other holder (reviewer amendment to T-P0-43; v0 refuses a lambda
-        // that mutates its parameter, T-P3-05 / T-P3-06, as TSL-E230 does at
-        // lowering for an assignment). Parameter mutation through callbacks is
-        // in `mutatesParams` (T-P0-40).
-        if (facts.lambdaParams.has(root)) {
-          violations.push({
-            decl: fn.id,
-            code: "TSL-E300",
-            message: `mutation through ${root}, a parameter of a function value: it writes the value the function is called with, which the caller still holds (spec 007 R-Escape)`,
-          })
-          continue
-        }
-        if (!facts.locals.has(root)) continue // captures: T-P3-06
-        if (!facts.allocated.has(root)) {
-          violations.push({
-            decl: fn.id,
-            code: "TSL-E300",
-            message: `mutation of ${root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`,
-          })
-          continue
-        }
-        if (facts.escaped.has(root)) {
-          violations.push({
-            decl: fn.id,
-            code: "TSL-E300",
-            message: `mutation of ${root} after the value escaped (spec 007 R-Escape)`,
-          })
-          continue
-        }
-        // A write BELOW the root's own slots (`w.inner.n = 5`, `arr[0].n = 5`,
-        // `w.inner.push(x)`) reaches a value the root holds by reference; when
-        // that value came from another name or from outside the function, the
-        // other holder observes the write (spec 007 §2: no escape of the rooted
-        // value, "including the values it contains by reference", T-P0-42).
-        const held = facts.contents.get(root)
-        if (mutation.depth >= 2 && held !== undefined && (held.locals.size > 0 || held.unknown)) {
-          const from = held.locals.size > 0 ? [...held.locals].sort().join(", ") : "a value from outside the function"
-          violations.push({
-            decl: fn.id,
-            code: "TSL-E300",
-            message: `mutation through ${root} reaches a value it holds by reference (${from}): the other holder observes the write (spec 007 R-Escape)`,
-          })
-        }
+        const finding = escapeFinding(facts, mutation, pending)
+        if (finding !== undefined) violations.push({ decl: fn.id, code: "TSL-E300", message: finding })
       }
 
       const owned: LocalId[] = []
       for (const local of facts.locals) {
-        if (facts.allocated.has(local) && !facts.escaped.has(local) && !facts.pendingRoots.has(local)) {
+        if (facts.allocated.has(local) && !facts.escaped.has(local)) {
           owned.push(local)
         }
       }
       // Disjoint from `escapingLocals` (spec 007 §2): a parameter the body
       // stores or hands to a retaining call is escaping, not borrowed.
-      const borrowed: LocalId[] = facts.params.filter((p) => !facts.pendingRoots.has(p) && !facts.escaped.has(p))
+      const borrowed: LocalId[] = facts.params.filter((p) => !pending.has(p) && !facts.escaped.has(p))
       ownershipByFn.set(fn.id, {
         ownedLocals: owned,
         borrowedLocals: borrowed,
         escapingLocals: [...facts.escaped],
       })
-      const pending = [...facts.pendingRoots]
-      if (pending.length > 0) pendingParams.set(fn.id, pending)
+      if (pending.size > 0) pendingParams.set(fn.id, [...pending])
     }
   }
 

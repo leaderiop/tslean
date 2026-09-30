@@ -594,3 +594,258 @@ describe("mutation through a function value's parameter (reviewer amendment to T
     expect(codes([letInner, letAa, forEach(lambda([readA]))])).toEqual([])
   })
 })
+
+/** T-P0-44: an escape has a position. Spec 007 R-Escape refuses a mutation
+ * that some escape of the root can PRECEDE: source order, plus the back-edge of
+ * a repeated region (a loop's condition, body and update, a function value's
+ * body) for a value that is not allocated afresh inside that region. A function
+ * value's body runs at an unknown time after its creation. `return x` moves `x`
+ * out, and a finalizer still runs after the move. */
+describe("order-sensitive escape (T-P0-44)", () => {
+  it.each(["buildThenPush", "freshPerIteration", "writeThenRebind", "deepWriteThenShare"])("%s: the escape follows the write, accepted", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(fnResult(program, analysis, name).violations).toEqual([])
+  })
+
+  it("a parameter mutated THEN stored is pending, not TSL-E300", async () => {
+    const { program, analysis } = await analyzed()
+    const result = fnResult(program, analysis, "paramMutatedThenStored")
+    expect(result.violations).toEqual([])
+    expect(result.pending).toEqual(["l:o", "l:result"])
+  })
+
+  it.each([
+    ["bumpAll", ["l:xs"]],
+    ["bumpGrid", ["l:grid"]],
+  ] as const)("%s: an element write through a for-of binding is the parameter's interior, pending (decided with T-P3-05)", async (name, pending) => {
+    const { program, analysis } = await analyzed()
+    const result = fnResult(program, analysis, name)
+    expect(result.violations).toEqual([])
+    expect(result.pending).toEqual(pending)
+    expect(result.ownership?.borrowedLocals).not.toContain(pending[0])
+  })
+
+  it.each(["writeThenPushInLoop", "elementPushedThenBumped", "elementBumpedThenPushed", "elementsPublishedThenBumped"])(
+    "%s is TSL-E300",
+    async (name) => {
+      const { program, analysis } = await analyzed()
+      expect(fnResult(program, analysis, name).violations.map((v) => v.code)).toEqual(["TSL-E300"])
+    },
+  )
+
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const ARR: TsirType = { k: "array", elem: REF, readonly: false }
+  const FN: TsirType = { k: "fn", params: [], result: { k: "void" }, throws: null }
+  const v = (id: string, type: TsirType = REF): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const obj = (fields: ReadonlyArray<{ name: string; value: TsirExpr }> = []): TsirExpr => ({ k: "object", decl: "t:input.ts#Rec" as never, fields, type: REF, span })
+  const O = "l:f_o"
+  const BAG = "l:f_bag"
+  const letO: TsirStmt = { k: "let", id: O as never, name: "o", type: REF, mutable: false, init: obj() }
+  const letBag: TsirStmt = { k: "let", id: BAG as never, name: "bag", type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } }
+  const writeO: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: O as never }, name: "n" }, value: lit(1) }
+  const pushTo = (receiver: string, arg: TsirExpr): TsirStmt => ({ k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: v(receiver, ARR), args: [arg], ...meta } })
+  const pushO = pushTo(BAG, v(O))
+  const whileLoop = (body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "while", init: [], cond: lit(1), update: [], body, label: null })
+  const lambdaStmt = (body: readonly TsirStmt[], captures: readonly string[]): TsirStmt => ({ k: "expr", expr: { k: "lambda", params: [], body, captures: captures as never, type: FN, span } })
+  const codesOf = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string; type?: TsirType }> = []): readonly string[] =>
+    analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }])).violations.map((x) => x.code)
+
+  it("source order: the write before the publication is accepted, after it refused", () => {
+    expect(codesOf([letO, letBag, writeO, pushO, { k: "return", value: v(BAG, ARR) }])).toEqual([])
+    expect(codesOf([letO, letBag, pushO, writeO, { k: "return", value: v(BAG, ARR) }])).toEqual(["TSL-E300"])
+  })
+
+  it.each([
+    ["the body", (s: readonly TsirStmt[]): TsirStmt => whileLoop(s)],
+    ["a for-of body", (s: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_x" as never, iterable: v("l:f_xs", ARR), body: s, label: null })],
+    ["a do-while body", (s: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "doWhile", init: [], cond: lit(1), update: [], body: s, label: null })],
+  ] as const)("a loop back-edge in %s: the write runs after the previous iteration's publication", (_name, loop) => {
+    expect(codesOf([letO, letBag, loop([writeO, pushO])], [{ name: "xs", type: ARR }])).toEqual(["TSL-E300"])
+    // Allocation inside the body resets: every iteration writes a fresh value.
+    expect(codesOf([letBag, loop([letO, writeO, pushO])], [{ name: "xs", type: ARR }])).toEqual([])
+  })
+
+  it("the loop's update and condition are in the repeated region; its init is not", () => {
+    const forLoop = (init: readonly TsirStmt[], update: readonly TsirStmt[], body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "for", init, cond: lit(1), update, body, label: null })
+    expect(codesOf([letO, letBag, forLoop([], [pushO], [writeO])])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, letBag, forLoop([writeO], [], [pushO])])).toEqual([])
+    const condPush: TsirStmt = { k: "loop", kind: "while", init: [], cond: { k: "eq", strict: true, negate: false, l: lit(1), r: (pushO as { expr: TsirExpr }).expr, ...meta }, update: [], body: [writeO], label: null }
+    expect(codesOf([letO, letBag, condPush])).toEqual(["TSL-E300"])
+  })
+
+  it("a function value's body runs at an unknown time after its creation", () => {
+    // The write inside the body can follow an escape that comes later in source order.
+    expect(codesOf([letO, letBag, lambdaStmt([writeO], [O]), pushO])).toEqual(["TSL-E300"])
+    // Even with an incomplete capture list (defence in depth).
+    expect(codesOf([letO, letBag, lambdaStmt([writeO], []), pushO])).toEqual(["TSL-E300"])
+    // An escape inside the body can precede any write after the creation...
+    expect(codesOf([letO, letBag, lambdaStmt([pushO], []), writeO])).toEqual(["TSL-E300"])
+    // ... but not a write before the creation.
+    const track: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:pkg/Telemetry#track" as never, args: [v(O)], ...meta } }
+    expect(codesOf([letO, writeO, lambdaStmt([track], [O])])).toEqual([])
+    expect(codesOf([letO, lambdaStmt([track], [O]), writeO])).toEqual(["TSL-E300"])
+    // A value allocated inside the body is fresh on every call.
+    expect(codesOf([lambdaStmt([letO, writeO, track], [])])).toEqual([])
+    expect(codesOf([lambdaStmt([letO, track, writeO], [])])).toEqual(["TSL-E300"])
+    // A write to a captured container in the body follows the capture.
+    expect(codesOf([letBag, lambdaStmt([letO, pushO], [BAG])])).toEqual(["TSL-E300"])
+  })
+
+  it("a rebinding or a container store orders like an escape", () => {
+    const P = "l:f_p"
+    const rebind: TsirStmt = { k: "assign", target: { k: "local", local: O as never }, value: v(P) }
+    expect(codesOf([letO, writeO, rebind], [{ name: "p" }])).toEqual([])
+    expect(codesOf([letO, rebind, writeO], [{ name: "p" }])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, whileLoop([writeO, rebind])], [{ name: "p" }])).toEqual(["TSL-E300"])
+    const W = "l:f_w"
+    const letW: TsirStmt = { k: "let", id: W as never, name: "w", type: REF, mutable: false, init: obj([{ name: "inner", value: obj() }]) }
+    const deep: TsirStmt = { k: "assign", target: { k: "field", base: { k: "field", base: { k: "local", local: W as never }, name: "inner" }, name: "n" }, value: lit(5) }
+    const share: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: W as never }, name: "inner" }, value: v(P) }
+    expect(codesOf([letW, deep, share], [{ name: "p" }])).toEqual([])
+    expect(codesOf([letW, share, deep], [{ name: "p" }])).toEqual(["TSL-E300"])
+    expect(codesOf([letW, whileLoop([deep, share])], [{ name: "p" }])).toEqual(["TSL-E300"])
+  })
+
+  it("a writer that returns its operand aliases it when it returns, not before its own write", () => {
+    const XS = "l:f_xs"
+    const NUMS: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+    const letXs: TsirStmt = { k: "let", id: XS as never, name: "xs", type: NUMS, mutable: false, init: { k: "array", items: [], type: NUMS, span } }
+    const sort: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: v(XS, NUMS), args: [], type: NUMS, span }
+    const bindY: TsirStmt = { k: "let", id: "l:f_y" as never, name: "y", type: NUMS, mutable: false, init: sort }
+    expect(codesOf([letXs, bindY, { k: "return", value: v("l:f_y", NUMS) }])).toEqual([])
+    const writeXs: TsirStmt = { k: "assign", target: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, value: lit(9) }
+    expect(codesOf([letXs, bindY, writeXs, { k: "return", value: v("l:f_y", NUMS) }])).toEqual(["TSL-E300"])
+  })
+
+  it("an element published through a for-of binding is the iterated root's escape", () => {
+    const XS = "l:f_xs"
+    const letXs: TsirStmt = { k: "let", id: XS as never, name: "xs", type: ARR, mutable: false, init: { k: "array", items: [{ k: "item", value: obj() }], type: ARR, span } }
+    const publish: TsirStmt = { k: "forOf", binding: "l:f_it" as never, iterable: v(XS, ARR), body: [pushTo(BAG, v("l:f_it"))], label: null }
+    const deepXs: TsirStmt = { k: "assign", target: { k: "field", base: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, name: "n" }, value: lit(1) }
+    expect(codesOf([letBag, letXs, publish, deepXs])).toEqual(["TSL-E300"])
+    expect(codesOf([letBag, letXs, deepXs, publish, { k: "return", value: v(BAG, ARR) }])).toEqual([])
+    // Iterating a copy or a view publishes the same elements.
+    const copy: TsirExpr = { k: "extCall", ext: "x:es/Array#prototype.slice" as never, receiver: v(XS, ARR), args: [], type: ARR, span }
+    const viaCopy: TsirStmt = { k: "forOf", binding: "l:f_it" as never, iterable: copy, body: [pushTo(BAG, v("l:f_it"))], label: null }
+    expect(codesOf([letBag, letXs, viaCopy, deepXs])).toEqual(["TSL-E300"])
+    // A parameter whose element a callee publishes is retained by the callee.
+    const keeper = { name: "keep", params: [{ name: "xs", type: ARR }, { name: "bag", type: ARR }], body: [{ k: "forOf", binding: "l:keep_it" as never, iterable: v("l:keep_xs", ARR), body: [pushTo("l:keep_bag", v("l:keep_it"))], label: null }] as TsirStmt[] }
+    const caller = { name: "f", body: [letBag, letXs, { k: "expr", expr: { k: "call", callee: "v:input.ts#keep" as never, args: [v(XS, ARR), v(BAG, ARR)], ...meta } } as TsirStmt, deepXs] }
+    expect(analyzeLocalMutation(syntheticProgram([keeper, caller])).violations.filter((x) => x.decl === "v:input.ts#f").map((x) => x.code)).toEqual(["TSL-E300"])
+  })
+
+  it("an element write through a binding of a non-local iterable, or of a local array, stays TSL-E300", () => {
+    const write = (binding: string): TsirStmt => ({ k: "assign", target: { k: "field", base: { k: "local", local: binding as never }, name: "n" }, value: lit(1) })
+    const call: TsirExpr = { k: "call", callee: "v:input.ts#make" as never, args: [], type: ARR, span }
+    expect(codesOf([{ k: "forOf", binding: "l:f_it" as never, iterable: call, body: [write("l:f_it")], label: null }])).toEqual(["TSL-E300"])
+    const letXs: TsirStmt = { k: "let", id: "l:f_xs" as never, name: "xs", type: ARR, mutable: false, init: { k: "array", items: [{ k: "item", value: obj() }], type: ARR, span } }
+    expect(codesOf([letXs, { k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [write("l:f_it")], label: null }])).toEqual(["TSL-E300"])
+    // A binding rebound inside the body no longer names the element.
+    const rebound: TsirStmt = { k: "assign", target: { k: "local", local: "l:f_it" as never }, value: v("l:f_q") }
+    const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "xs", type: ARR }, { name: "q" }], body: [{ k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [rebound, write("l:f_it")], label: null }] }]))
+    expect(analysis.violations.map((x) => x.code)).toEqual(["TSL-E300"])
+  })
+
+  it("an element write through a binding of a parameter's field is the parameter's, pending", () => {
+    const P = "l:f_p"
+    const items: TsirExpr = { k: "field", obj: v(P), name: "items", optionalChain: false, type: ARR, span }
+    const write: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_it" as never }, name: "n" }, value: lit(1) }
+    const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "p" }], body: [{ k: "forOf", binding: "l:f_it" as never, iterable: items, body: [write], label: null }] }]))
+    expect(analysis.violations).toEqual([])
+    expect(analysis.pendingParams.get("v:input.ts#f" as never)).toEqual([P])
+  })
+
+  it("a finalizer runs after the move: TSL-E300 inside it, not after the try", () => {
+    const tryFinally = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[]): TsirStmt => ({ k: "try", body, catchBinding: null, handler: null, finalizer })
+    const ret: TsirStmt = { k: "return", value: v(O) }
+    expect(codesOf([letO, tryFinally([ret], [writeO])])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, { k: "try", body: [], catchBinding: null, handler: [ret], finalizer: [writeO] }])).toEqual(["TSL-E300"])
+    // A return inside a function value does not run the enclosing finalizer.
+    expect(codesOf([letO, tryFinally([{ k: "expr", expr: { k: "lambda", params: [], body: [{ k: "return", value: obj() }], captures: [], type: FN, span } }], [writeO]), ret])).toEqual([])
+    // A parameter moved out and written by the finalizer: refused, and pending (never borrowed).
+    const writeP: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:f_p" as never }, name: "n" }, value: lit(1) }
+    const moved = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "p" }], body: [tryFinally([{ k: "return", value: v("l:f_p") }], [writeP])] }]))
+    expect(moved.violations.map((x) => x.code)).toEqual(["TSL-E300"])
+    expect(moved.pendingParams.get("v:input.ts#f" as never)).toEqual(["l:f_p"])
+    expect(moved.ownershipByFn.get("v:input.ts#f" as never)?.borrowedLocals).toEqual([])
+    // Without a finalizer nothing runs after the return.
+    expect(codesOf([letO, { k: "if", cond: lit(1), then: [ret], else: [] }, writeO, ret])).toEqual([])
+  })
+
+  it("a write through a catch binding writes the thrown value: TSL-E300", () => {
+    const E = "l:f_e"
+    const writeE: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: E as never }, name: "n" }, value: lit(1) }
+    expect(codesOf([letO, { k: "try", body: [{ k: "throw", value: v(O) }], catchBinding: E as never, handler: [writeE], finalizer: null }, { k: "return", value: v(O) }])).toEqual(["TSL-E300"])
+  })
+})
+
+/** Found while making escape order-sensitive (T-P0-44): values a local HOLDS
+ * reach other names without the local itself being stored — through a kept
+ * built-in result (`xs.find(p)`, `xs.slice()`), a callback's parameter, a part of
+ * a call result, or two slots of the local holding one value (`w.b = w.a`,
+ * `fill`, `copyWithin`). A write below the local's slots is then seen by the
+ * other holder (Node: `const xs = [{ n: 0 }]; const e = xs.find(() => true);
+ * xs[0].n = 5; e.n` is 5). A write into the local's own slots is not. */
+describe("interior aliases of a held value (T-P0-44)", () => {
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const ARR: TsirType = { k: "array", elem: REF, readonly: false }
+  const FN: TsirType = { k: "fn", params: [REF], result: { k: "void" }, throws: null }
+  const v = (id: string, type: TsirType = REF): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const obj = (fields: ReadonlyArray<{ name: string; value: TsirExpr }> = []): TsirExpr => ({ k: "object", decl: "t:input.ts#Rec" as never, fields, type: REF, span })
+  const XS = "l:f_xs"
+  const BAG = "l:f_bag"
+  const letXs: TsirStmt = { k: "let", id: XS as never, name: "xs", type: ARR, mutable: false, init: { k: "array", items: [{ k: "item", value: obj() }, { k: "item", value: obj() }], type: ARR, span } }
+  const letOf = (id: string, init: TsirExpr, type: TsirType = REF): TsirStmt => ({ k: "let", id: id as never, name: id, type, mutable: false, init })
+  const ext = (id: string, receiver: TsirExpr, args: readonly TsirExpr[], type: TsirType = REF): TsirExpr => ({ k: "extCall", ext: id as never, receiver, args, type, span }) as TsirExpr
+  const deepXs: TsirStmt = { k: "assign", target: { k: "field", base: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, name: "n" }, value: lit(5) }
+  const slotXs: TsirStmt = { k: "assign", target: { k: "index", base: { k: "local", local: XS as never }, index: lit(0) }, value: obj() }
+  const ret = (id: string, type: TsirType = REF): TsirStmt => ({ k: "return", value: v(id, type) })
+  const codesOf = (body: readonly TsirStmt[]): readonly string[] =>
+    analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "bag", type: ARR }], body }])).violations.map((x) => x.code)
+  const pushBag = (value: TsirExpr): TsirStmt => ({ k: "expr", expr: ext("x:es/Array#prototype.push", v(BAG, ARR), [value], { k: "num" }) })
+  const truthy: TsirExpr = { k: "lambda", params: [{ id: "l:f_x" as never, name: "x", type: REF }], body: lit(1), captures: [], type: FN, span }
+
+  it("a kept built-in result that may hold the receiver's values: a later deep write is TSL-E300", () => {
+    const e = "l:f_e"
+    expect(codesOf([letXs, letOf(e, ext("x:es/Array#prototype.find", v(XS, ARR), [truthy])), deepXs, ret(e)])).toEqual(["TSL-E300"])
+    const ys = "l:f_ys"
+    expect(codesOf([letXs, letOf(ys, ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR), ARR), deepXs, ret(ys, ARR)])).toEqual(["TSL-E300"])
+    // Controls: the write is into the receiver's own slots, or comes first, or the result is dropped.
+    expect(codesOf([letXs, letOf(ys, ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR), ARR), slotXs, ret(ys, ARR)])).toEqual([])
+    expect(codesOf([letXs, deepXs, letOf(ys, ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR), ARR), ret(ys, ARR)])).toEqual([])
+    expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR) }, deepXs, ret(XS, ARR)])).toEqual([])
+  })
+
+  it("a part of a call result is kept with whatever the result may alias", () => {
+    const first: TsirExpr = { k: "index", arr: ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR), index: lit(0), type: REF, span }
+    expect(codesOf([letXs, letOf("l:f_e", first), deepXs, ret("l:f_e")])).toEqual(["TSL-E300"])
+    const pick: TsirExpr = { k: "field", obj: { k: "call", callee: "v:input.ts#pick" as never, args: [v(XS, ARR)], type: REF, span }, name: "inner", optionalChain: false, type: REF, span }
+    expect(codesOf([letXs, letOf("l:f_e", pick), deepXs, ret("l:f_e")])).toEqual(["TSL-E300"])
+  })
+
+  it("a callback's parameter names the receiver's values: its escape is theirs", () => {
+    const keep: TsirExpr = { k: "lambda", params: [{ id: "l:f_x" as never, name: "x", type: REF }], body: [pushBag(v("l:f_x"))], captures: [BAG as never], type: FN, span }
+    const forEach = (cb: TsirExpr): TsirStmt => ({ k: "expr", expr: ext("x:es/Array#prototype.forEach", v(XS, ARR), [cb], { k: "void" }) })
+    expect(codesOf([letXs, forEach(keep), deepXs, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // A function value that is not a literal may keep any of them.
+    expect(codesOf([letXs, forEach(v("v:input.ts#keep", FN)), deepXs, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // Controls: a callback that keeps nothing; a write into the receiver's own slots.
+    expect(codesOf([letXs, forEach(truthy), deepXs, ret(XS, ARR)])).toEqual([])
+    expect(codesOf([letXs, forEach(keep), slotXs, ret(XS, ARR)])).toEqual([])
+  })
+
+  it("two slots holding one value: a self store, fill, copyWithin", () => {
+    const W = "l:f_w"
+    const letW = letOf(W, obj([{ name: "a", value: obj() }, { name: "b", value: obj() }]))
+    const aOfW: TsirExpr = { k: "field", obj: v(W), name: "a", optionalChain: false, type: REF, span }
+    const selfStore: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: W as never }, name: "b" }, value: aOfW }
+    const deepW: TsirStmt = { k: "assign", target: { k: "field", base: { k: "field", base: { k: "local", local: W as never }, name: "a" }, name: "n" }, value: lit(5) }
+    expect(codesOf([letW, selfStore, deepW, ret(W)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.push", v(XS, ARR), [{ k: "index", arr: v(XS, ARR), index: lit(0), type: REF, span }], { k: "num" }) }, deepXs, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.fill", v(XS, ARR), [obj()], ARR) }, deepXs, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.copyWithin", v(XS, ARR), [lit(0), lit(1)], ARR) }, deepXs, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // Controls: the deep write comes first; a fresh value into one slot.
+    expect(codesOf([letW, deepW, selfStore, ret(W)])).toEqual([])
+    expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.push", v(XS, ARR), [obj()], { k: "num" }) }, deepXs, ret(XS, ARR)])).toEqual([])
+  })
+})

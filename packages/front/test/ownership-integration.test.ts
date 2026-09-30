@@ -119,7 +119,10 @@ describe("with the lowering's TSL-E313/E314 off, the passes are the net (T-P0-47
     // the qadi group builder: the array read out of the map is written (another name holds it)
     ["groupBuilder", "TSL-E300"],
     ["paramPush", "TSL-E301"],
-    ["viaLoopBinding", "TSL-E300"],
+    // T-P0-44: a write through a for-of binding over a parameter is the
+    // parameter's interior (pending, not TSL-E300): the parameter passes refuse
+    // it, the throwing `push` of a later iteration following an earlier write.
+    ["viaLoopBinding", "TSL-E307"],
     ["interiorAliasField", "TSL-E300"],
     // T-P3-08 fixes: a non-primitive field read aliases the root's interior,
     ["interiorNested", "TSL-E300"],

@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/ownership/local.ts"
   - "packages/front/test/ownership-local.test.ts"
   - "packages/front/test/fixtures/ownership-local/input.ts"
+  - "packages/front/test/ownership-integration.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []

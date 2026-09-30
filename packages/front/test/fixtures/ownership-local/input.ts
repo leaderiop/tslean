@@ -403,3 +403,103 @@ export const deadStoreAfter = (): number => {
   x.n = 2;
   return 0;
 };
+
+// --- T-P0-44: an escape has a position (spec 007 R-Escape "precedes") ----------
+
+/** The T-P0-44 probe: the item is filled, THEN published. Legal per spec. */
+export const buildThenPush = (): Item[] => {
+  const it: Item = { n: 0 };
+  it.n = 1;
+  const out: Item[] = [];
+  out.push(it);
+  return out;
+};
+
+/** The T-P0-44 probe: element mutation of a parameter array is a mutation of
+ * the parameter's interior (pending for T-P3-05), not a name bound elsewhere. */
+export const bumpAll = (xs: Item[]): void => {
+  for (const it of xs) {
+    it.n = it.n + 1;
+  }
+};
+
+/** Nested element bindings resolve to the parameter too. */
+export const bumpGrid = (grid: Item[][]): void => {
+  for (const row of grid) {
+    for (const cell of row) {
+      cell.n = 0;
+    }
+  }
+};
+
+/** A fresh allocation per iteration: each item is written before its own push. */
+export const freshPerIteration = (xs: number[]): Item[] => {
+  const out: Item[] = [];
+  for (const x of xs) {
+    const it: Item = { n: 0 };
+    it.n = x;
+    out.push(it);
+  }
+  return out;
+};
+
+/** A parameter mutated, THEN stored: pending, not TSL-E300. */
+export const paramMutatedThenStored = (o: Item, result: Item[]): number => {
+  o.n = 0;
+  result.push(o);
+  return result.length;
+};
+
+/** A `let` rebound to another value AFTER its write. */
+export const writeThenRebind = (p: Item): number => {
+  let o: Item = { n: 0 };
+  o.n = 1;
+  const k = o.n;
+  o = p;
+  return k + o.n;
+};
+
+/** The container receives a shared value AFTER the deep write. */
+export const deepWriteThenShare = (item: Item): Wrap => {
+  const w: Wrap = { inner: { n: 0 } };
+  w.inner.n = 5;
+  w.inner = item;
+  return w;
+};
+
+/** Refused: the loop back-edge runs the write after the previous iteration's push. */
+export const writeThenPushInLoop = (xs: number[]): Item[] => {
+  const it: Item = { n: 0 };
+  const out: Item[] = [];
+  for (const x of xs) {
+    it.n = x;
+    out.push(it);
+  }
+  return out;
+};
+
+/** Refused: an element published, then written (the element is the parameter's). */
+export const elementPushedThenBumped = (xs: Item[], out: Item[]): void => {
+  for (const it of xs) {
+    out.push(it);
+    it.n = it.n + 1;
+  }
+};
+
+/** Refused: written, then published, in a loop: `xs` may hold the same item twice. */
+export const elementBumpedThenPushed = (xs: Item[], out: Item[]): void => {
+  for (const it of xs) {
+    it.n = it.n + 1;
+    out.push(it);
+  }
+};
+
+/** Refused: every element published by an earlier loop, then written. */
+export const elementsPublishedThenBumped = (xs: Item[], out: Item[]): void => {
+  for (const it of xs) {
+    out.push(it);
+  }
+  for (const it of xs) {
+    it.n = 0;
+  }
+};
