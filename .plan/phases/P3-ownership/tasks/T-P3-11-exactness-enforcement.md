@@ -35,6 +35,7 @@ touches:
   - ".plan/phases/P2-translator/tasks/T-P2-10-cli-verify-report.md"
   - ".plan/phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md"
   - ".plan/phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md"
+  - ".plan/phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []

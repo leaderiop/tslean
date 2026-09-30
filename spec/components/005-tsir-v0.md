@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-09-30): CCR-EL-162 — T-P3-11 (EL-COMP-007 revision 1.5): §8.1 records that the sixth `realm` assumption `a:realm.6`, the per-declaration reliances on it (`a:realm.6.<name>.<n>`, kind `realm`) and the declared exact boundaries (`a:exact.<fn>.<param>`, kind `cast`) are facts in the existing `assumptions` field with existing kinds: no key, node or kind is added, so the spelling stays `tsir/0.1` (§8.2). |
 > | Change History | 1.8 (2026-09-30): CCR-EL-161 — T-P0-59 follows §8's own rule, as the human owner decided (2026-09-30): the additive changes made since `tsir/0` take the minor spelling `tsir/0.1`, and the three paragraphs that kept the `tsir/0` spelling for them (`extCall.receiver`, `spreadMerge`, the populated `ownership` facts) are withdrawn. §8 now records the version history (what `tsir/0.1` adds) and the accepted-range rule: producers write `tsir/0.1`; every decoder accepts exactly `tsir/0.1` and `tsir/0` (reading `tsir/0` as `tsir/0.1` is lossless, argued in §8), refuses any other version before decoding, and refuses every key the schema does not declare, at any depth, instead of dropping it, so a future additive key fails loudly in an older consumer. §1's `schemaVersion` row states the range. The versions are spelled only in `packages/tsir/src/version.ts`; module documents stored without their envelope (the corpus goldens) take their version from their container (the golden manifest's `schemaVersion`). |
 > | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: the rule holds for every accepted version, §8.] |
 > | Change History | 1.6 (2026-09-29): CCR-EL-152 — T-P3-08: the front-end fills every function's `ownership` (spec 007 §2: `ownedLocals`, `borrowedLocals`, `escapingLocals`, disjoint) and gives every module the five `realm` assumptions of spec 007 §10; `mutatesParams` lists a parameter only when a place BELOW it is written (a whole-parameter rebinding is the callee's own name). No key, node or kind is added, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: withdrawn — this change is part of `tsir/0.1`, §8.] |
@@ -307,7 +308,13 @@ block-bodied lambdas in expression position (CCR-EL-146), the Effect adapter's `
 types, `libCall`s and `genBlock`s (CCR-EL-156), and `specs` filled on extraction
 (CCR-EL-157; the field and its meaning are `tsir/0`'s, CCR-EL-125). The golden
 manifest's declaration spans (CCR-EL-143) and the refusal codes added since belong to
-the extraction report and EL-COMP-008, not to the TSIR shape.
+the extraction report and EL-COMP-008, not to the TSIR shape. CCR-EL-162 (EL-COMP-007 §6/§10)
+adds facts in the existing `assumptions` field with existing kinds and is format-neutral in the same
+way: `a:realm.6` is a sixth `realm` assumption on every module (the CCR-EL-152 row's five are now
+six), a declaration that relies on it carries a located `realm` assumption
+`a:realm.6.<name>.<n>`, and a declared exact boundary is a `cast` assumption
+`a:exact.<fn>.<param>` (an unchecked assertion about an argument's runtime type, as for an `as`
+cast; a dedicated kind would be a version step, T-P3-13).
 
 ### 8.2 Accepted range
 

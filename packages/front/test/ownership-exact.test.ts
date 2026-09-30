@@ -7,6 +7,7 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "./support/tsir-positions.ts"
 import type { TsirExpr } from "@ts-lean/tsir"
+import { Data, Schema } from "effect"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -315,7 +316,7 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     return { status: found?.status, codes: found?.codes.map(String) }
   }
 
-  it.each(["a6Update", "a6InCallback", "a6Widened", "a6Merge", "A6_CONSTANT", "spreadOfParam", "spreadOfPassThrough", "spreadOfModuleConst"])(
+  it.each(["a6Update", "a6InCallback", "a6Widened", "a6Merge", "A6_CONSTANT", "spreadOfParam", "spreadOfPassThrough", "spreadOfModuleConst", "a6ErrorViewOverridden"])(
     "%s is extracted with exactly one located reliance on a:realm.6",
     async (name) => {
       const result = await enforcedResult()
@@ -344,6 +345,7 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     ["a6Uncovered", "the result field `note` is neither declared by Rule nor set after the spread"],
     ["a6WidenedLater", "widening of a spreadUpdate expression to NotedRule reads `note`"],
     ["widenedParam", "widening of l:r to NotedRule reads `note`"],
+    ["a6ErrorView", "the result field `message` is copied from ErrorView, whose value may be an instance of an Error-derived data class"],
   ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
@@ -500,6 +502,18 @@ describe("the Object.create witness is outside realm assumption 6 (H-12)", () =>
     const own: PaymentState = { charges: [charge], payments: [] }
     expect(satisfiesSix(own, ["charges", "payments"])).toBe(true)
     expect(withStoredReceipt(own, "p1", "R-1").charges).toEqual([charge])
+  })
+
+  it("an Error-derived data class holds `message` own but NON-enumerable: a spread of its structural view drops it (review of T-P3-11)", () => {
+    class Failure extends Schema.TaggedError<Failure>()("Failure", { message: Schema.String }) {}
+    class Tagged extends Data.TaggedError("Tagged")<{ readonly message: string }> {}
+    for (const failure of [new Failure({ message: "m" }), new Tagged({ message: "m" })]) {
+      const view: { readonly _tag: string; readonly message: string } = failure
+      expect(view.message).toBe("m") // the model's field read agrees
+      expect(satisfiesSix(view, ["_tag", "message"])).toBe(false)
+      expect(({ ...view }).message).toBeUndefined() // the model's spread would keep "m": a6ErrorView is refused
+      expect(({ ...view, message: "m" }).message).toBe("m") // overridden after the spread: a6ErrorViewOverridden is admitted
+    }
   })
 
   it("the widening the analysis now refuses: an excess own key surfaces as a declared optional field", () => {

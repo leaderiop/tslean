@@ -44,3 +44,6 @@ A test that fails when the translator converts a record at a flow the front-end 
 
 ### 2026-09-30T14:00Z · omp-own-311 · (new) → todo
 - Filed by T-P3-11 (the widening refusal mirrors the translator's conversion sites by hand).
+
+### 2026-09-30T16:00Z · omp-reviewer · note (T-P3-11 review)
+- Two record flows the translator does NOT convert today, found by the T-P3-11 review: a whole-local `assign` (`let n: Noted = n0; n = r` with `r: Rule`, emitted `n := r`) and a `props` field of a `spreadMerge` (`{ ...(c ? { k: 1 } : { k: 2 }), m: r }` with `m: Noted`, emitted `m := r`). Both are extracted by the front-end and emit ill-typed Lean (a loud `lake build` failure, not a silent wrong value). If either becomes a `coerceTo` site, the widening check must visit it: include both positions in the guard's probe program.

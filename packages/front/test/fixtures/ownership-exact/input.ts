@@ -314,6 +314,17 @@ export const a6WidenedLater = (r: Rule): string => {
   const n: NotedRule = { ...r }
   return n.note ?? "none"
 }
+/** A record declaring `message` (review of T-P3-11): an instance of an
+ * Error-derived data class (`Schema.TaggedError`, `Data.TaggedError`) flows
+ * into it structurally and holds `message` as an own NON-enumerable property,
+ * so the spread drops it while the model copies it. */
+export interface ErrorView {
+  readonly _tag: string
+  readonly message: string
+}
+export const a6ErrorView = (e: ErrorView): ErrorView => ({ ...e })
+/** Admitted: `message` is set after the spread (only `_tag` is copied). */
+export const a6ErrorViewOverridden = (e: ErrorView): ErrorView => ({ ...e, message: "m" })
 /** The same widening without a spread (structural typing: `r` may carry an
  * own `note`; the translation rebuilt it with `note := none`). */
 export const widenedParam = (r: Rule): string => {

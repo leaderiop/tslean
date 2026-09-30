@@ -43,7 +43,9 @@ import { REALM_ASSUMPTIONS } from "./realm.ts"
  * the result too, but only where no later explicit field overrides them and
  * only under keys the result type does not name, provided every field of the
  * result type is a declared field of the source's type or set explicitly
- * after the spread. So such a spread is ADMITTED, with a located reliance on
+ * after the spread, and none it copies is `message`/`cause`/`stack` (an
+ * Error-derived data class holds those non-enumerable:
+ * `ERROR_OWN_NON_ENUMERABLE`). So such a spread is ADMITTED, with a located reliance on
  * `a:realm.6` for its declaration (and, transitively, for every declaration
  * that uses one), instead of a finding. Its result is still NOT exact: every
  * reflective read of it stays a finding. A spread that is not first (an
@@ -410,6 +412,18 @@ function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>): readonly Spr
   return out
 }
 
+/** Declared fields that the Effect adapter's Error-derived data classes
+ * (`Data.TaggedError`, `Schema.TaggedError`; EL-COMP-011 §6) hold as OWN but
+ * NON-enumerable properties: the `Error` constructor creates `message` and
+ * `cause` with CreateNonEnumerableDataPropertyOrThrow (ECMA-262 §20.5.1.1,
+ * §20.5.8.1) and V8 installs `stack` as a non-enumerable accessor. The adapter
+ * maps such a class to a plain record, so its instance flows structurally into
+ * any record type declaring these names (a view interface, a cast, a return),
+ * and a spread there drops them (Node: `{ ...new S({ a: 1, message: "m" }) }`
+ * has no `message`). Realm assumption 6 is false for these values on these
+ * fields, so no spread is admitted that copies one of them (review of T-P3-11). */
+const ERROR_OWN_NON_ENUMERABLE: ReadonlySet<string> = new Set(["message", "cause", "stack"])
+
 /** Why realm assumption 6 does not admit a spread site, or undefined when it
  * does. */
 function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
@@ -422,6 +436,10 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
   const uncovered = result.fields.map((f) => f.name).filter((name) => !declared.has(name) && !site.overriddenAfter.has(name))
   if (uncovered.length > 0) {
     return `the result field ${uncovered.map((n) => `\`${n}\``).join(", ")} is neither declared by ${source.name} nor set after the spread (an excess own key of the value would supply it)`
+  }
+  const hidden = result.fields.map((f) => f.name).filter((name) => ERROR_OWN_NON_ENUMERABLE.has(name) && !site.overriddenAfter.has(name))
+  if (hidden.length > 0) {
+    return `the result field ${hidden.map((n) => `\`${n}\``).join(", ")} is copied from ${source.name}, whose value may be an instance of an Error-derived data class (\`Data.TaggedError\`, \`Schema.TaggedError\`) that holds it as an own NON-enumerable property, which a spread does not copy`
   }
   return undefined
 }
