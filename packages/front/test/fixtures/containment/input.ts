@@ -3,7 +3,7 @@ export const before = (n: number): number => n + 1
 
 export const boom = (n: number): number => {
   for (let i = 0; i < n; i++) {
-    if (i === 2) return i
+    if (i === 2) return i // containment-probe
   }
   return n
 }
