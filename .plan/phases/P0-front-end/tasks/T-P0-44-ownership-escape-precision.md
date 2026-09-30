@@ -3,8 +3,8 @@ id: T-P0-44
 title: "Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`)"
 phase: P0
 lane: front
-status: review
-owner: claude-impl-p044
+status: done
+owner: null
 claimed_at: 2026-09-30T00:00Z
 size: M
 priority: normal
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P0-44 — Order-sensitive escape (loud over-refusal, precision only)
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-39
 
 ## Goal
@@ -72,3 +72,24 @@ export const bumpAll = (xs: Item[]): void => { for (const it of xs) { it.n = it.
   - interior sharing is one boolean per root;
   - a self-copying rebuild (`out = [...out, x]`) makes later deep writes of `out` E300;
   - `const e = o.a` is still a whole escape.
+
+### 2026-09-30T13:45Z · claude-reviewer-p044 · review → done
+- Reviewed adversarially: this task makes R-Escape more permissive. I probed about 60 shapes through `extractProgram` with `keepReceiverMutation` (the ownership passes as the net) and on synthetic TSIR. Every shape below is refused by the passes, or refused earlier by the lowering or type mapper:
+  - `continue` / labelled `continue outer`, a `while` condition that pushes, short-circuit `||`, `finally` in a loop, `do...while`;
+  - a local recursive function value, a `forEach` callback, a `sort` comparator, `map` keeping elements;
+  - destructuring (TSL-E230), spread and optional-chain reads, generators (TSL-E238), async (TSL-E214);
+  - getters (TSL-E214), a class publishing `this` (TSL-E121/E205), hoisted function declarations (TSL-E213);
+  - a `switch` has literal cases only (no side-effecting tests), and TSIR has no parameter defaults.
+  Correct acceptances: a write and a publication in exclusive arms of an `if`, and a write before a throw that the catch publishes.
+- `bumpAll` pending decision: `pending` matches `effects.mutatesParams` for `xs`, `p.items`, `grid` rows and `p.grid` rows (probed). Every exception stays TSL-E300: an index iterable (`g[0] ?? []`), an alias (`const row = g[i]`), a function-value parameter, a local array, and an escape before the write or in the same loop. R-UniqueParam then refuses exported callees (TSL-E301) and non-last-use callers. Node-vs-Lean is not reachable yet: the lowering still refuses every in-place write (TSL-E313/E314), so no emitted Lean carries such a mutation. The corpus Lean and the TSIR goldens are byte-identical.
+- Holes found and fixed (red, then green):
+  1. `(o, p) => { o = p; o.n = 1 }`. The write was pending on `o` while JS writes `p`'s value, so a caller's `a` in `f({…}, a)` silently kept `n = 0` in the model. This was pre-existing for direct writes. T-P0-44 also newly accepted it through for-of bindings (`xs = ys; for (it of xs) it.n++`). Fix: a parameter write that a rebinding can precede is TSL-E300 (`local.ts`).
+  2. R-UniqueParam took any object or array literal argument as owned: `touch({ inner: a })` and `bumpAll([a])` were accepted, Node `a.n` is 1, and the model drops the updated literal. The first was pre-existing; T-P0-44's pending decision exposed the second. Fix: `isFreshAllocation` requires that the literal holds nothing shared (`holdsSharedValue`, T-P0-42 contents; `params.ts`, added to touches).
+  3. A kept `xs.values()` / `m.keys()` / `entries()` / `valueOf()` is the receiver's live storage, not an interior copy. A `for...of` over a live view of a local is now checked for live iteration (TSL-E306). This was pre-existing and today unreachable from TS (iterator types are TSL-E118).
+- Acceptance, re-run on the branch rebased onto `59625f98`:
+  - `pnpm vitest run packages/front` → 43 files, 3224 passed.
+  - `pnpm tsc -p packages/tsconfig.json` → exit 0.
+  - `gen-tsir-goldens --check` → 48 byte-identical; `gen-corpus-lean --check` → 129 byte-identical, so the verify gate was not needed.
+  - `pnpm check` → exit 0.
+  - `node scripts/check-plan.mjs` → 261 valid (2 warnings from other tasks' overlaps).
+- Open: T-P0-63 (normal) files the implementer's five loud over-refusals.
