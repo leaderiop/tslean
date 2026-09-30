@@ -12,9 +12,14 @@ interface Sources {
 }
 
 /** Object literals with several spreads (T-P0-25, CCR-EL-142), through the whole
- * pipeline (the expression harness has no module-level record registry). */
+ * pipeline (the expression harness has no module-level record registry).
+ *
+ * These pin the LOWERED shapes, so the fixture is extracted with the test-only
+ * `reportOwnershipOnly` (the ownership passes refuse nothing): since T-P3-11
+ * R-Exact is enforced and refuses every shape below whose spread of a
+ * parameter is not in first position (the last `describe` pins that). */
 describe("spreadMerge lowering (T-P0-25)", async () => {
-  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot() })
+  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
   const module = program.modules.find((m) => m.path.endsWith("expr/input.ts"))
   const body = (name: string): Sources => {
     const fn = module?.functions.find((f) => f.name === name)
@@ -66,5 +71,24 @@ describe("spreadMerge lowering (T-P0-25)", async () => {
     const messages = program.diagnostics.filter((d) => d.code === "TSL-E216").map((d) => d.message)
     expect(messages.some((m) => m.includes("optional key `a` may hold an explicit undefined"))).toBe(true)
     expect(messages.some((m) => m.includes("not a record"))).toBe(true)
+  })
+})
+
+/** T-P3-11: R-Exact is enforced by default. A spread of a parameter that is not
+ * in first position may carry an excess own key that overrides an earlier
+ * source, so each of these is refused with `TSL-E305` (spec 007 §6); the
+ * first-position spreads (`literalSpread`, `{ ...s, ...{ a: 1 } }`) rely on
+ * realm assumption 6 and are extracted. */
+describe("spreadMerge under enforced R-Exact (T-P3-11)", async () => {
+  const { outcomes, realmReliances } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot() })
+  const outcome = (name: string) => outcomes.find((o) => (o.decl as string).endsWith(`#${name}`))
+
+  it.each(["twoSpreads", "propBeforeSpread", "optMerge", "propsAroundSpread", "condSpread", "effectfulBefore"])("%s is refused with TSL-E305", (name) => {
+    expect(outcome(name)).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+  })
+
+  it("literalSpread is extracted and relies on realm assumption 6", () => {
+    expect(outcome("literalSpread")).toMatchObject({ status: "extracted", codes: [] })
+    expect(realmReliances.map((r) => r.decl as string)).toContain("v:packages/front/test/fixtures/expr/input.ts#literalSpread")
   })
 })

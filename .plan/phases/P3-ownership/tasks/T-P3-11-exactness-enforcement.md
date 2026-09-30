@@ -3,7 +3,7 @@ id: T-P3-11
 title: "Enforce R-Exact (TSL-E305) in extraction under a sixth realm assumption (H-12 option b): declared properties are own, enumerable data properties"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: omp-own-311
 claimed_at: 2026-09-30T12:00Z
 size: M
@@ -27,6 +27,14 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "scripts/gen-tsir-goldens.mjs"
+  - "packages/front/test/spread-merge.test.ts"
+  - "packages/front/test/corpus-accounting.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - ".plan/reports/P2-proof-port/T-P2-11f.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-10-cli-verify-report.md"
+  - ".plan/phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md"
+  - ".plan/phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []

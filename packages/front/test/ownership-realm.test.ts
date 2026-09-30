@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -99,14 +99,23 @@ describe("scanCaptureMutations", () => {
 describe("realm assumptions", () => {
   const SPAN = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 
-  it("states the five assumptions verbatim", () => {
+  it("states the six assumptions verbatim (spec 007 §10; the sixth is H-12 option b, T-P3-11)", () => {
     expect(REALM_ASSUMPTIONS).toEqual([
       "builtins unmodified",
       "no Proxies",
       "no accessors/`valueOf` on data types",
       "no cross-`await` shared mutable state",
       "bounded recursion depth (no `RangeError` stack overflow)",
+      "declared properties are own, enumerable data properties",
     ])
+  })
+
+  it("the spec states the same six, byte for byte", () => {
+    const spec = readFileSync(new URL("../../../spec/components/007-ownership-tier1.md", import.meta.url), "utf8")
+    const quoted = /Every verification report states the following realm assumptions verbatim:\n\n((?:> .*\n)+)/.exec(spec)?.[1]
+    expect(quoted).toBeDefined()
+    const text = (quoted ?? "").split("\n").map((l) => l.replace(/^> ?/, "")).join(" ").replace(/\s+/g, " ").trim()
+    expect(text).toBe(`${REALM_ASSUMPTIONS.join("; ")}.`)
   })
 
   it("builds k:realm assumptions with stable ids", () => {
@@ -117,6 +126,7 @@ describe("realm assumptions", () => {
       "a:realm.3",
       "a:realm.4",
       "a:realm.5",
+      "a:realm.6",
     ])
     for (const a of assumptions) {
       expect(a.k).toBe("realm")
@@ -138,12 +148,12 @@ describe("realm assumptions", () => {
     } as unknown as TsirProgram
     attachRealmAssumptions(program, SPAN)
     for (const mod of program.modules) {
-      expect(mod.assumptions).toHaveLength(5)
+      expect(mod.assumptions).toHaveLength(6)
       for (const a of mod.assumptions) expect(a.k).toBe("realm")
     }
     // Idempotent: attaching twice does not duplicate.
     attachRealmAssumptions(program, SPAN)
-    expect(program.modules[0]?.assumptions).toHaveLength(5)
+    expect(program.modules[0]?.assumptions).toHaveLength(6)
   })
 
   it("refuses reflected realm operations with TSL-E310", () => {

@@ -36,10 +36,17 @@ export const sortedCopyInLoop = (xs: ReadonlyArray<number>, ys: ReadonlyArray<nu
   return total
 }
 
-// --- R-Exact (TSL-E305): computed, enforced only on request -----------------
+// --- R-Exact (TSL-E305): enforced since T-P3-11 ------------------------------
 
+/** A first-position spread of a declared record: admitted under realm
+ * assumption 6 (spec 007 §6), with a located reliance. */
 export const spreadOfParam = (b: Box): Box => ({ ...b, n: 1 })
 export const spreadOfLiteral = (): Box => ({ ...{ n: 0 }, n: 1 })
+/** Relies on realm assumption 6 through `spreadOfParam`. */
+export const usesSpreadOfParam = (b: Box): Box => spreadOfParam(b)
+/** Reflection over a parameter: refused with TSL-E305, and its user with TSL-E217. */
+export const keysOfBox = (b: Box): ReadonlyArray<string> => Object.keys(b)
+export const usesKeysOfBox = (b: Box): number => keysOfBox(b).length
 
 // --- mutation shapes (kept only with keepReceiverMutation) -----------------
 

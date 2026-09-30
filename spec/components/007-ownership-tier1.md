@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-09-30): CCR-EL-162 — T-P3-11 carries out human gate H-12, option (b). §10 states a SIXTH realm assumption verbatim, "declared properties are own, enumerable data properties", and records the `Object.create` witness as the input it excludes. §6 admits under it a spread in FIRST position (nothing before it in the literal) over a non-exact value whose type is a declared record, when every field of the literal's type is a declared field of that record or set by an explicit property after the spread; the declaration carries a located reliance `a:realm.6.<name>.<n>` (and every declaration that uses it one naming it), its result is still not exact, and every other R-Exact finding refuses its declaration (`TSL-E305` is enforced; the `enforceExactness` option is removed). §6 also refuses a widening conversion of a non-exact value to a record type that names a field the value's type does not declare (an excess own key supplies it in JavaScript; the translation rebuilt the record with the field absent), R-Exact now also checks module constants, and `//@ exact <param>` is scanned (an ASSUMED boundary, `a:exact.<fn>.<param>`). §13 moves R-Exact to enforced. On `fixtures/apps` no outcome changes: `simplify-policy#simplify` and `payment-service#withStoredReceipt` stay extracted and are the only declarations relying on assumption 6 (the 25 theorems about `simplify` hold under it). |
 > | Change History | 1.4 (2026-09-29): CCR-EL-152 — T-P3-08 runs the ownership passes in extraction (§13). R-Escape, R-LiveIteration (`TSL-E300`, `TSL-E306`), R-UniqueParam, R-ThrowPath (`TSL-E301`, `TSL-E307`) and the collection half of R-Identity (`TSL-E304`, now enforced) refuse their declaration after lowering, with a located diagnostic, a `refused` outcome and the `TSL-E217` closure over its users; every surviving function carries its §2 facts in TSIR and every module the §10 realm assumptions. §6 is sharpened: exactness is a property of the reflected VALUE (a same-program function whose every return is exact is an exact origin, a greatest fixpoint; a conditional or logical choice between exact values is exact; a value that is not a fresh literal is exact only at its own declared type), `JSON.stringify` requires every nested value exact, and `Object.getOwnPropertyNames`, `getOwnPropertyDescriptors` and the sources of `Object.assign` are reflective reads. R-Exact is computed on every extraction but NOT yet enforced: on `fixtures/apps` it refuses `simplify-policy#simplify` (25 merged theorems) and `payment-service#withStoredReceipt`, which is human gate H-12 (T-P3-11). Two escape-rule gaps the lowering's `TSL-E313`/`TSL-E314` masked are closed (a non-primitive field read aliases its root; a module-level value written in place has escaped), a whole-parameter rebinding is no longer a parameter mutation, and `TSL-E313` does not narrow here (T-P2-31). |
 > | Change History | 1.3 (2026-09-29): CCR-EL-151 — T-P0-47 adds §4a (receiver-mutating built-ins) and the `TSL-E313` row. `Map#set`, `Array#push`, `sort`, `Object.assign(target, …)` and the rest of the ECMA-262 table change the value they are called on; the value semantics of the emitted Lean has no such update, so the mutation vanished (`fixtures/apps/group-by-head.ts` extracted to a function that could only return the empty map). Until backward functions carry the update (T-P3-05, T-P3-08), the lowering refuses the enclosing declaration unless the mutated operand is a fresh temporary. Reviewer amendment: §4a also states R-InteriorAssignment (`TSL-E314`): an interior assignment `o.f = v` / `xs[i] = v` rebinds only the root name, so an aliased `let` local kept the stale value in Lean. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-147 — T-P0-34: §9 R-Capture states which half is enforced where. The write half (a closure assigning a capture, or writing through one) and the read half (an enclosing-function assignment the closure would observe differently, `lateCapturedWrite`) are both enforced at the lowering (`lowerLambda`) as `TSL-E302`; the read half refuses an assignment textually after the closure or in a loop that also creates it, exempting a callback consumed in place. T-P3-08 must not duplicate either check. |
@@ -249,11 +250,64 @@ copied), object spread (every spread value), and `JSON.stringify`, which seriali
 own key: its argument must be exact and every nested value primitive or a literal-built exact
 value.
 
-*Enforcement (pending H-12).* Extraction computes R-Exact on every program
-(`ExtractResult.exactnessFindings`) and refuses with `TSL-E305` only under the option
-`enforceExactness`. Enforcing it by default refuses `simplify-policy#simplify` and
-`payment-service#withStoredReceipt` on `fixtures/apps`; which of the options of human gate H-12
-applies is T-P3-11's.
+*The first-position spread under realm assumption 6 (T-P3-11, H-12 option b).* A spread whose
+value is not exact is ADMITTED, with no finding, when all three hold:
+
+1. it is in **first position**: nothing precedes it in the object literal (for a `spreadUpdate`,
+   no explicit field's source position precedes the base; for a `spreadMerge`, it is the first
+   source, or the first source of a `when` branch that is itself first);
+2. the value's static type is a **declared record** (a TSIR `record` declaration, through
+   aliases): not a union, a library type or any other type;
+3. every field of the **literal's** record type is either a declared field of the value's record
+   type or set by an explicit property that follows the spread on every path (a top-level
+   property group after it; a property inside a `when` branch does not count).
+
+Soundness argument. JavaScript's spread copies the value's own enumerable properties (ECMA-262
+CopyDataProperties); the model copies the value's declared fields. Under realm assumption 6
+(§10) every declared field of the value is an own, enumerable data property, so the two agree on
+every declared field. The value may also carry EXCESS own keys (structural typing admits a
+subtype); in JavaScript they land in the result, but (1) no earlier explicit property exists for
+one to override, (3) every key the literal's type names is either a declared field of the value
+(the value's own declared property wins, as in the model) or overwritten afterwards (as in the
+model), so an excess key lands only under a name the result type does not have: it is observable
+only by reflection. The result is therefore NOT exact, and every reflective read of it (`Object.keys`/
+`values`/`entries`/`getOwnPropertyNames`/`getOwnPropertyDescriptors`, a source of `Object.assign`,
+`JSON.stringify`, a later spread of it that is not itself admitted, `for…in` and `in`, which the
+lowering refuses first with `TSL-E233` and `TSL-E201`) stays a finding. A spread in a later
+position is not admitted (an excess own key of it would override an earlier explicit property:
+`{ tag: "t", ...r }` with `r` carrying an own `tag`), nor is a result field the value's type does
+not declare and no later property sets (an excess own key would supply it:
+`{ ...r, ...(c ? { note } : {}) }`). Any wider admission needs its own argument here.
+
+*Reliance.* Every admitted spread records, for its declaration, a located `realm` assumption
+`a:realm.6.<name>.<n>` at the spread value (n from 1 in position order), in the module's
+assumptions next to the module-wide `a:realm.6`, and in `ExtractResult.realmReliances` (which the
+TSIR goldens' manifest lists); a declaration that calls or passes a relying declaration records
+one naming it, at its first reference. A report states, per declaration, that its results (and
+every theorem about it) hold under realm assumption 6. The spread of an exact value, and a spread
+through a declared exact boundary (below), rely on nothing.
+
+*Widening.* A value flows into a declared type at a `let` initializer, a `return` (of a function
+or a lambda), a lambda's expression body, a required field of an object literal, an argument of a
+same-program function, and each arm of a conditional. Where the value's record type and the
+target's record type are different declarations, the translation rebuilds the record field by
+field and gives a target field the value's type does not declare its absent value; in JavaScript
+an excess own key of the value under that name is read instead (`const n: Noted = r` with
+`r: Rule` reads `r.note`). Such a widening (also below a field, an array element or an option) is
+refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is below the
+value). This is independent of the realm assumptions, and it covers the admitted spread's result
+flowing into a wider shape (`const n: Noted = { ...r }`).
+
+*Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
+spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
+own-key set is exactly its declared type's: a reflective read of that parameter itself is
+accepted, and the module records the ASSUMED boundary as `a:exact.<fn>.<param>` (kind `cast`: an
+unchecked assertion about the argument, a caller obligation) at the annotation. A name that is no
+parameter of the function is `TSL-E262`.
+
+*Enforcement.* Extraction enforces R-Exact on every program (functions and module constants): a
+finding refuses its declaration with `TSL-E305` (§13), and `ExtractResult.exactnessFindings` lists
+every finding of every round. There is no option to turn it off.
 
 > Counterexample (reflection observes an excess property): the JSON round-trip carries a
 > runtime property the static type does not name; the model's `Object.keys` misses it.
@@ -361,15 +415,31 @@ argument value flows into an external lacking the matching clause is refused wit
 Every verification report states the following realm assumptions verbatim:
 
 > builtins unmodified; no Proxies; no accessors/`valueOf` on data types; no cross-`await`
-> shared mutable state; bounded recursion depth (no `RangeError` stack overflow).
+> shared mutable state; bounded recursion depth (no `RangeError` stack overflow); declared
+> properties are own, enumerable data properties.
 
-Two of the five are additionally enforced structurally where possible: a data type whose
+Two of the six are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf` coercion path is refused with
 `TSL-E310` (the model cannot observe the indirection), and a shared mutable value live
 across an `await` boundary in an async function is refused with `TSL-E308` (the resumption
 order is not modeled in v0). The remaining assumptions are reported, not enforced. Every TSIR
-module carries the five as `realm` assumptions `a:realm.1`…`a:realm.5` (T-P3-08); the two
+module carries the six as `realm` assumptions `a:realm.1`…`a:realm.6` (T-P3-08, T-P3-11); the two
 structural refusals are T-P3-12 (`TSL-E310`) and P5-05 (`TSL-E308`).
+
+The sixth (human gate H-12, option b) is about how a DECLARED property is stored, not about which
+keys exist: a value may still carry excess own keys (§6). It is what a first-position spread over
+a non-exact value relies on (§6), and each declaration that does names it in its own located
+`a:realm.6.<name>.<n>` assumption. The input it excludes, and the only kind on which such a spread
+and its model differ, is a value whose declared field is inherited or non-enumerable. In Node:
+
+> ```ts
+> const rule = Object.create({ effect: "Deny" }, { condition: { value: leaf, enumerable: true } })
+> simplify({ _tag: "Rules", rules: [rule], combining: "FirstApplicable" }).rules[0].effect // undefined; the model keeps "Deny"
+> ```
+
+`withStoredReceipt(Object.create({ charges: [c] }, …)).charges` is `undefined` likewise. A class
+instance's methods are prototype properties, but v0 admits no class types other than the data
+classes of the Effect adapter, whose declared fields are own.
 
 `this`-mutation of a shared receiver is the §4 rule read with `this` as the parameter: a
 method body that mutates through `this` is translated only when every call site presents a
@@ -418,7 +488,7 @@ assumed by Tier-1 consumers.
 | R-Escape, R-LiveIteration | `packages/front/src/ownership/local.ts` | `TSL-E300`, `TSL-E306` | yes |
 | R-UniqueParam, R-ThrowPath | `packages/front/src/ownership/params.ts` | `TSL-E301`, `TSL-E307` | yes |
 | R-Identity (collections) | `packages/front/src/ownership/integrate.ts` | `TSL-E304` | yes |
-| R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | computed; refused only with `enforceExactness` (H-12, T-P3-11) |
+| R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | yes (T-P3-11); a first-position spread admitted under realm assumption 6 is a reliance, not a finding (§6) |
 | R-Identity (`===`), R-Capture | the lowering (T-P0-30, T-P0-34) | `TSL-E303`, `TSL-E302` | yes (not repeated) |
 
 A finding refuses its declaration: the function or constant leaves its module (with the
@@ -426,8 +496,9 @@ externals only it used), its outcome becomes `refused` with every code found for
 `error` diagnostic is added at its span, and every user of it is refused with `TSL-E217`,
 transitively. Refusing can change another declaration's verdict (a call site disappears), so the
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
-into every surviving function's `ownership` field, and every module receives the five realm
-assumptions of §10. The translator consumes the effect summary: a function whose
+into every surviving function's `ownership` field, and every module receives the six realm
+assumptions of §10, then the per-declaration reliances on the sixth and the declared exact
+boundaries of its surviving functions (§6). The translator consumes the effect summary: a function whose
 `mutatesParams` is non-empty is refused (a translator refusal comment, never a forward `def` that
 drops the update) until backward functions are emitted for it.
 

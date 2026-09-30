@@ -3,8 +3,9 @@
  * reflective operations (`Object.keys/values/entries`, object spread,
  * `JSON.stringify`) are accepted only on values whose runtime key set
  * provably equals the static type — literal-built in verified code, or
- * carried through a declared exact boundary (`//@ exact <param>`, wired as
- * an analysis option until the annotation scanner lands with T-P3-08).
+ * carried through a declared exact boundary (`//@ exact <param>`, scanned
+ * since T-P3-11). A first-position spread of a declared record is admitted
+ * under realm assumption 6 (T-P3-11, the last section).
  */
 
 export interface Point {
@@ -55,7 +56,8 @@ export const stringifyParam = (p: Point): string => {
 };
 
 /** Exact through a declared boundary: an ASSUMED exactness boundary, not a
- * refusal (the `//@ exact p` annotation, passed via the analysis options). */
+ * refusal (the `//@ exact p` annotation). */
+//@ exact p
 export const keysOfExactParam = (p: Point): ReadonlyArray<string> => {
   return Object.keys(p);
 };
@@ -253,3 +255,98 @@ export const keysOfAliasBeforeLoopRebind = (p: Point, n: number): number => {
  * reflective read of the source (the target is a fresh literal, TSL-E313
  * admits it). */
 export const assignFromParam = (p: Point): Point => Object.assign({ x: 0, y: 0 }, p)
+
+/** T-P3-08's refused spread, kept refused under realm assumption 6: the call
+ * result is spread AFTER an explicit field, so an excess own key of it could
+ * override that field. The finding names the value (the call). */
+export const spreadNotFirstOfPassThrough = (p: Point): Point => ({ x: 3, ...passThrough(p) })
+
+// --- T-P3-11: realm assumption 6, "declared properties are own, enumerable
+// data properties" (H-12 option b, spec 007 §6/§10) ---------------------------
+
+export interface Rule {
+  readonly condition: string
+  readonly effect: string
+}
+
+export interface TaggedRule {
+  readonly tag: string
+  readonly condition: string
+  readonly effect: string
+}
+
+export interface NotedRule {
+  readonly condition: string
+  readonly effect: string
+  readonly note?: string
+}
+
+// Admitted, each with a located reliance on a:realm.6:
+
+/** The payment-service shape: a first-position spread of a parameter. */
+export const a6Update = (r: Rule): Rule => ({ ...r, condition: "c" })
+/** The simplify shape: inside a callback, over the element. */
+export const a6InCallback = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.map((r) => ({ ...r, condition: "c" }))
+/** Into a wider record whose extra field is set after the spread. */
+export const a6Widened = (r: Rule): TaggedRule => ({ ...r, tag: "t" })
+/** A spreadMerge: the non-exact spread first, then a conditional of literals. */
+export const a6Merge = (r: Rule, c: boolean): Rule => ({ ...r, ...(c ? {} : { effect: "Deny" }) })
+/** A module constant's spread. */
+const BASE_RULE: Rule = { condition: "base", effect: "Allow" }
+export const A6_CONSTANT: Rule = { ...BASE_RULE, effect: "Deny" }
+/** Relies through its callee. */
+export const a6Through = (r: Rule): Rule => a6Update(r)
+
+// Refused with TSL-E305 (realm assumption 6 does not admit them):
+
+/** An explicit field BEFORE the spread (the lowering keeps spreadUpdate: the
+ * declared Rule has no `tag`, but an excess own `tag` of r would override it). */
+export const a6NotFirst = (r: Rule): TaggedRule => ({ tag: "t", ...r })
+/** The same with a field the spread's type declares (spreadMerge). */
+export const a6NotFirstMerge = (r: Rule): Rule => ({ condition: "c", ...r })
+/** The second spread of a non-exact value. */
+export const a6SecondSpread = (r: Rule, q: Rule): Rule => ({ ...r, ...q })
+/** Spread into a shape with a field the source does not declare and no later
+ * explicit field always sets (only one branch sets `note`). */
+export const a6Uncovered = (r: Rule, c: boolean): NotedRule => ({ ...r, ...(c ? { note: "n" } : {}) })
+/** The admitted spread's result flowing into a wider declared shape. */
+export const a6WidenedLater = (r: Rule): string => {
+  const n: NotedRule = { ...r }
+  return n.note ?? "none"
+}
+/** The same widening without a spread (structural typing: `r` may carry an
+ * own `note`; the translation rebuilt it with `note := none`). */
+export const widenedParam = (r: Rule): string => {
+  const n: NotedRule = r
+  return n.note ?? "none"
+}
+
+// Reflection over an admitted spread's result: refused with TSL-E305.
+
+export const a6KeysOfResult = (r: Rule): ReadonlyArray<string> => Object.keys({ ...r, condition: "c" })
+export const a6KeysOfLocal = (r: Rule): number => {
+  const s = { ...r, condition: "c" }
+  return Object.keys(s).length
+}
+export const a6ValuesOfResult = (r: Rule): ReadonlyArray<string> => Object.values({ ...r, condition: "c" })
+export const a6EntriesOfResult = (r: Rule): number => Object.entries({ ...r, condition: "c" }).length
+export const a6OwnNamesOfResult = (r: Rule): ReadonlyArray<string> => Object.getOwnPropertyNames({ ...r, condition: "c" })
+export const a6StringifyResult = (r: Rule): string => JSON.stringify({ ...r, condition: "c" })
+export const a6AssignFromResult = (r: Rule): Rule => Object.assign({ condition: "", effect: "" }, { ...r, condition: "c" })
+/** A second spread of the result into a literal (not first: an excess own
+ * key of the result would override `tag`). */
+export const a6SpreadResultAgain = (r: Rule): TaggedRule => {
+  const s = { ...r, condition: "c" }
+  return { tag: "t", ...s }
+}
+
+// Refused earlier, at the lowering (the reflective forms v0 never admits):
+
+/** `for…in` enumerates keys: TSL-E233. */
+export const a6ForIn = (r: Rule): number => {
+  let n = 0
+  for (const k in { ...r, condition: "c" }) n = n + k.length
+  return n
+}
+/** The `in` operator: TSL-E201. */
+export const a6In = (r: Rule): boolean => "note" in { ...r, condition: "c" }

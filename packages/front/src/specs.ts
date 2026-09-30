@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { withContentHash } from "@ts-lean/tsir"
-import type { Assumption, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
@@ -191,6 +191,12 @@ export type SpecExpressions = readonly TsirExpr[]
 //    offsets, line, column), so the TSIR never mentions the synthetic file
 //    and stays byte-deterministic (TSL-S6); assumptions the lowering records
 //    (`!`, `as`) move to the module under `a:spec.<fn>.<kind><i>.…` ids.
+// 5. `//@ exact <param>` (T-P3-11, spec 007 §6) shares the block syntax but no
+//    wrapper: `collectExactBoundaries` reads it BEFORE the ownership passes
+//    (R-Exact needs it), a name that is no parameter of the function is
+//    TSL-E262, and each boundary is an `a:exact.<fn>.<param>` assumption on
+//    the module of a function that survives extraction. The block checks above
+//    (TSL-E260/E261) cover it like any `//@` line.
 // ---------------------------------------------------------------------------
 
 /** One parsed `//@` line. Offsets are UTF-16 indexes into the source text. */
@@ -203,8 +209,16 @@ export interface SpecAnnotationLine {
   readonly exprEnd: number
 }
 
+/** One parsed `//@ exact <param>` line (T-P3-11): a declared exact boundary,
+ * spec 007 §6. `span` covers the parameter name. */
+export interface ExactAnnotationLine {
+  readonly param: string
+  readonly span: SourceSpan
+}
+
 interface AnnotationBlock {
   readonly lines: readonly SpecAnnotationLine[]
+  readonly exact: readonly ExactAnnotationLine[]
   readonly malformed: readonly Diagnostic[]
   /** The name the declaration after the block binds, if it declares one. */
   readonly declName: string | undefined
@@ -242,6 +256,7 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
       continue
     }
     const parsed: SpecAnnotationLine[] = []
+    const exact: ExactAnnotationLine[] = []
     const malformed: Diagnostic[] = []
     const blockStart = first.start + (first.text.length - first.text.trimStart().length)
     let blockEnd = blockStart
@@ -257,13 +272,29 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
       const match = /^\/\/@[ \t]*(\S*)[ \t]*(.*?)\s*$/.exec(lineText.slice(lineText.indexOf("//@")))
       const keyword = match?.[1] ?? ""
       const expression = match?.[2] ?? ""
-      if (keyword !== "requires" && keyword !== "ensures") {
+      if (keyword !== "requires" && keyword !== "ensures" && keyword !== "exact") {
         malformed.push(specDiagnostic(
           "TSL-E260",
-          `Malformed spec annotation: \`${trimmed}\` — the keyword must be \`requires\` or \`ensures\`${keyword === "" ? "" : `, not \`${keyword}\``}`,
+          `Malformed spec annotation: \`${trimmed}\` — the keyword must be \`requires\`, \`ensures\` or \`exact\`${keyword === "" ? "" : `, not \`${keyword}\``}`,
           lineSpan(file, lineNo, start, at, blockEnd),
-          "Write `//@ requires <boolean expression>` or `//@ ensures <boolean expression over __result and the parameters>`.",
+          "Write `//@ requires <boolean expression>`, `//@ ensures <boolean expression over __result and the parameters>` or `//@ exact <parameter>`.",
         ))
+        continue
+      }
+      if (keyword === "exact") {
+        // T-P3-11: `//@ exact <param>` declares an exact boundary (spec 007
+        // §6): one parameter name, nothing else.
+        if (!/^[A-Za-z_$][\w$]*$/.test(expression)) {
+          malformed.push(specDiagnostic(
+            "TSL-E260",
+            `Malformed spec annotation: \`${trimmed}\` — \`//@ exact\` takes exactly one parameter name`,
+            lineSpan(file, lineNo, start, at, blockEnd),
+            "Write one `//@ exact <parameter>` line per parameter.",
+          ))
+          continue
+        }
+        const paramStart = start + lineText.indexOf(expression, lineText.indexOf(keyword, lineText.indexOf("//@")) + keyword.length)
+        exact.push({ param: expression, span: lineSpan(file, lineNo, start, paramStart, paramStart + expression.length) })
         continue
       }
       if (expression === "") {
@@ -284,6 +315,7 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
       : /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/.exec(next.text)?.[1]
     blocks.push({
       lines: parsed,
+      exact,
       malformed,
       declName,
       declLines: next === undefined ? [] : next.text.trimEnd().endsWith("=") ? [cursor + 1, cursor + 2] : [cursor + 1],
@@ -292,6 +324,78 @@ export function scanSpecAnnotations(file: string, text: string): readonly Annota
     index = cursor
   }
   return blocks
+}
+
+/** The function a `//@` block annotates: the declaration on the line after
+ * the block, not merely a function of the same name (a `//@` block above a
+ * nested `const g = …` inside another body attached to a top-level `g`,
+ * reviewer finding on T-PS-12). */
+function annotatedFunction(module: TsirModule, block: AnnotationBlock): TsirFunction | undefined {
+  return block.declName === undefined
+    ? undefined
+    : module.functions.find((f) => f.name === block.declName && block.declLines.includes(f.span.line))
+}
+
+/** The declared exact boundaries of a program (T-P3-11, spec 007 §6). */
+export interface ExactBoundaries {
+  /** Parameter names per annotated function, for `analyzeExactness`. */
+  readonly paramNames: ReadonlyMap<DeclId, readonly string[]>
+  /** One ASSUMED boundary per (function, parameter), located at the
+   * annotation: a caller obligation the verifier does not check. Attached to
+   * the module only if the function survives extraction. */
+  readonly assumptions: ReadonlyMap<DeclId, readonly Assumption[]>
+  /** `TSL-E262`: an `//@ exact` that names no parameter of its function (the name does not resolve, like a spec that does not type-check). */
+  readonly diagnostics: readonly Diagnostic[]
+}
+
+/** Scan every module for `//@ exact <param>` lines (before the ownership
+ * passes, which need them). A block that is malformed or not above an
+ * extracted function is reported once, by `attachSpecAnnotations`
+ * (`TSL-E260`/`TSL-E261`); a malformed block declares no boundary. */
+export function collectExactBoundaries(program: TsirProgram, repoRoot: string): ExactBoundaries {
+  const root = resolve(repoRoot)
+  const paramNames = new Map<DeclId, string[]>()
+  const assumptions = new Map<DeclId, Assumption[]>()
+  const diagnostics: Diagnostic[] = []
+  for (const module of program.modules) {
+    let text: string
+    try {
+      text = readFileSync(join(root, module.path), "utf8")
+    } catch {
+      continue
+    }
+    if (!text.includes("//@")) continue
+    for (const block of scanSpecAnnotations(module.path, text)) {
+      if (block.exact.length === 0 || block.malformed.length > 0) continue
+      const fn = annotatedFunction(module, block)
+      if (fn === undefined) continue
+      for (const line of block.exact) {
+        if (!fn.params.some((p) => p.name === line.param)) {
+          diagnostics.push(specDiagnostic(
+            "TSL-E262",
+            `\`//@ exact ${line.param}\` on \`${fn.name}\` names no parameter of the function`,
+            line.span,
+            `Name one of ${fn.params.length === 0 ? "its parameters (it has none)" : fn.params.map((p) => `\`${p.name}\``).join(", ")}.`,
+          ))
+          continue
+        }
+        const names = paramNames.get(fn.id) ?? []
+        if (names.includes(line.param)) continue
+        names.push(line.param)
+        paramNames.set(fn.id, names)
+        assumptions.set(fn.id, [...(assumptions.get(fn.id) ?? []), {
+          id: `a:exact.${fn.name}.${line.param}`,
+          // The TSIR kinds (spec 005 §7) have no `exact`: the boundary is an
+          // unchecked assertion about the argument's runtime type, which is
+          // what a `cast` records (follow-up T-P3-13 gives it its own kind).
+          k: "cast",
+          span: line.span,
+          note: `\`//@ exact ${line.param}\` on \`${fn.name}\`: the argument's runtime own-key set is ASSUMED to be exactly its declared type's (a caller obligation the verifier does not check; spec 007 §6)`,
+        }])
+      }
+    }
+  }
+  return { paramNames, assumptions, diagnostics }
 }
 
 function renderWrapperType(type: TsirType, module: TsirModule, depth = 0): string | undefined {
@@ -403,13 +507,7 @@ export function attachSpecAnnotations(
     if (!text.includes("//@")) continue
     for (const block of scanSpecAnnotations(module.path, text)) {
       diagnostics.push(...block.malformed)
-      // The function must be the declaration on the line after the block,
-      // not merely share its name: a `//@` block above a nested
-      // `const g = …` inside another body attached to a top-level `g`
-      // (reviewer finding on T-PS-12).
-      const fn = block.declName === undefined
-        ? undefined
-        : module.functions.find((f) => f.name === block.declName && block.declLines.includes(f.span.line))
+      const fn = annotatedFunction(module, block)
       if (fn === undefined) {
         diagnostics.push(specDiagnostic(
           "TSL-E261",

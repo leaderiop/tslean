@@ -1,8 +1,9 @@
 import { toCanonicalJson } from "@ts-lean/tsir"
-import type { DeclId, LocalId, ObjectSource, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { DeclId, LocalId, ObjectSource, SourceSpan, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { mutatingCallOf } from "../mutating-members.ts"
-import { stmtParts, walkStmts } from "../tsir-walk.ts"
+import { stmtParts, walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
+import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -32,7 +33,26 @@ import { stmtParts, walkStmts } from "../tsir-walk.ts"
  * The finding is about the reflected VALUE (T-P3-08): the T-P3-04 version
  * blamed the locals mentioned inside the value's expression, which refused
  * `{ ...key(options?.fields) }` (a call that returns only literals) and
- * accepted `{ ...SHARED }` / `Object.keys(pick())` (no local at all). */
+ * accepted `{ ...SHARED }` / `Object.keys(pick())` (no local at all).
+ *
+ * Realm assumption 6 (T-P3-11, H-12 option b, spec 007 §6/§10): "declared
+ * properties are own, enumerable data properties". Under it a spread in
+ * FIRST position (nothing before it in the literal) over a non-exact value
+ * whose static type is a declared record copies exactly the declared fields
+ * the model copies; the value's excess own keys (structural typing) land in
+ * the result too, but only where no later explicit field overrides them and
+ * only under keys the result type does not name, provided every field of the
+ * result type is a declared field of the source's type or set explicitly
+ * after the spread. So such a spread is ADMITTED, with a located reliance on
+ * `a:realm.6` for its declaration (and, transitively, for every declaration
+ * that uses one), instead of a finding. Its result is still NOT exact: every
+ * reflective read of it stays a finding. A spread that is not first (an
+ * excess own key would override an earlier explicit field), a source that is
+ * not a declared record, and a result field the source does not declare and
+ * no later explicit field sets (an excess own key would supply it) stay
+ * findings. `Object.create({ effect })` (an inherited declared field) is
+ * outside the assumption: the one input on which the model and JavaScript
+ * then differ. */
 
 export interface ExactnessViolation {
   readonly decl: DeclId
@@ -47,6 +67,19 @@ export interface ExactnessAssumption {
   readonly note: string
 }
 
+/** A declaration whose extraction relies on realm assumption 6: an admitted
+ * first-position spread over a non-exact value (located at the spread value),
+ * or a reference to another relying declaration (located at the first
+ * reference). Deterministic order: declaration, then source position. */
+export interface RealmReliance {
+  readonly decl: DeclId
+  readonly span: SourceSpan
+  readonly note: string
+}
+
+/** The sixth realm assumption's id (`realm.ts` numbers them from 1). */
+export const REALM_SIX = "a:realm.6"
+
 export interface ExactnessAnalysis {
   /** Locals classified exact per function (deterministic order). */
   readonly exactLocalsByFn: ReadonlyMap<DeclId, readonly LocalId[]>
@@ -60,12 +93,14 @@ export interface ExactnessAnalysis {
   /** Reflective operations accepted through a declared `//@ exact`
    * boundary; each is an ASSUMED exactness for the report. */
   readonly assumptions: readonly ExactnessAssumption[]
+  /** Declarations that rely on realm assumption 6 (T-P3-11). */
+  readonly reliances: readonly RealmReliance[]
 }
 
 export interface ExactnessOptions {
   /** Declared exact boundaries per function: parameter names (the
-   * source-level names of the `//@ exact <param>` annotations). Wired by
-   * the annotation scanner at T-P3-08; tests pass them directly. */
+   * source-level names of the `//@ exact <param>` annotations, scanned by
+   * `collectExactBoundaries` in `specs.ts`, T-P3-11). */
   readonly exactParamNames?: ReadonlyMap<DeclId, readonly string[]>
 }
 
@@ -108,13 +143,6 @@ function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   return []
 }
 
-/** Every `spread` value of a `spreadMerge`, through the branches of its `when`s. */
-function spreadValues(sources: ReadonlyArray<ObjectSource>): TsirExpr[] {
-  return sources.flatMap((source): TsirExpr[] =>
-    source.k === "spread" ? [source.value] : source.k === "when" ? [...spreadValues(source.then), ...spreadValues(source.else)] : [],
-  )
-}
-
 /** The value a reflective call reflects over: the receiver the lowering keeps
  * on a `libCall`, otherwise the first argument (`Object.keys(p)`,
  * `JSON.stringify(v, replacer, space)`: the later arguments are not reflected). */
@@ -140,7 +168,7 @@ function describeValue(expr: TsirExpr): string {
     case "index":
       return "an element read"
     default:
-      return `a ${expr.k} expression`
+      return `${/^[aeiou]/.test(expr.k) ? "an" : "a"} ${expr.k} expression`
   }
 }
 
@@ -328,7 +356,183 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
   return fns
 }
 
-/** Analyze every function of the program. Pure and order-stable. */
+/** The record declaration a type names, through aliases; undefined for any
+ * other type (a union, a library type, a primitive, an inline shape the front
+ * end did not map to a record). */
+function recordOf(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): Extract<TsirTypeDecl, { k: "record" }> | undefined {
+  if (type === undefined || type.k !== "ref" || depth > 16) return undefined
+  const decl = decls.get(type.decl)
+  if (decl?.k === "record") return decl
+  if (decl?.k === "alias") return recordOf(decl.target, decls, depth + 1)
+  return undefined
+}
+
+/** One spread source as the R-Exact check sees it: its value, whether nothing
+ * precedes it in the literal, and the names every path sets explicitly AFTER
+ * it (an explicit field after the spread overrides whatever the spread put
+ * there, excess own keys included). */
+interface SpreadSite {
+  readonly value: TsirExpr
+  readonly first: boolean
+  readonly overriddenAfter: ReadonlySet<string>
+  readonly result: TsirType
+}
+
+/** The spread sites of a `spreadUpdate`: its base, first unless an explicit
+ * field precedes it in the source (the lowering folds such a field into
+ * `fields` when the base's type cannot override it, but an EXCESS own key of
+ * the base still can: `{ tag: "t", ...r }`), so position is read off the
+ * spans. */
+function updateSites(expr: Extract<TsirExpr, { k: "spreadUpdate" }>): readonly SpreadSite[] {
+  const first = expr.fields.every((f) => f.value.span.start >= expr.base.span.end)
+  return [{ value: expr.base, first, overriddenAfter: new Set(expr.fields.map((f) => f.name)), result: expr.type }]
+}
+
+/** The spread sites of a `spreadMerge`, through its `when`s. Only a source at
+ * index 0 of a list that itself has nothing before it is first; only a
+ * top-level `props` group after a source (in its own list or an enclosing
+ * one) counts as overriding it (a `when` may take the branch without it). */
+function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>): readonly SpreadSite[] {
+  const out: SpreadSite[] = []
+  const visit = (sources: ReadonlyArray<ObjectSource>, nothingBefore: boolean, after: ReadonlySet<string>): void => {
+    sources.forEach((source, index) => {
+      const overridden = new Set(after)
+      for (const later of sources.slice(index + 1)) if (later.k === "props") for (const f of later.fields) overridden.add(f.name)
+      const first = nothingBefore && index === 0
+      if (source.k === "spread") out.push({ value: source.value, first, overriddenAfter: overridden, result: expr.type })
+      else if (source.k === "when") {
+        visit(source.then, first, overridden)
+        visit(source.else, first, overridden)
+      }
+    })
+  }
+  visit(expr.sources, true, new Set())
+  return out
+}
+
+/** Why realm assumption 6 does not admit a spread site, or undefined when it
+ * does. */
+function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  if (!site.first) return "the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
+  const source = recordOf(site.value.type, decls)
+  if (source === undefined) return "the spread value's type is not a declared record"
+  const result = recordOf(site.result, decls)
+  if (result === undefined) return "the literal's type is not a declared record"
+  const declared = new Set(source.fields.map((f) => f.name))
+  const uncovered = result.fields.map((f) => f.name).filter((name) => !declared.has(name) && !site.overriddenAfter.has(name))
+  if (uncovered.length > 0) {
+    return `the result field ${uncovered.map((n) => `\`${n}\``).join(", ")} is neither declared by ${source.name} nor set after the spread (an excess own key of the value would supply it)`
+  }
+  return undefined
+}
+
+/** A record field as the value it holds: an optional field is an option. */
+const fieldValueType = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
+  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
+
+/** Canonical type key without `readonly` (a readonly and a mutable array are
+ * the same Lean type, and the translator converts neither). */
+const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
+
+/** Where converting a value of type `from` to type `to` would read a field
+ * the value's declared type does not have (T-P3-11). The translator rebuilds
+ * a record assigned to a record of another declaration field by field
+ * (`coerceValue`), and a target field the source's declaration lacks becomes
+ * `none` — but a value with that key as an EXCESS own property (structural
+ * typing) has it in JavaScript: `const n: Noted = r` with `r: Rule` reads
+ * `r.note`. `nested` is true when the missing field is below the value (a
+ * field of a field, an array element), where only deep exactness excludes
+ * the excess key. Mirrors the conversions `coerceValue` performs: records of
+ * different declarations, arrays element-wise, options. */
+function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): { readonly path: string; readonly nested: boolean } | undefined {
+  if (depth > 16 || typeKey(from) === typeKey(to)) return undefined
+  if (from.k === "ref" && to.k === "ref") {
+    const source = decls.get(from.decl)
+    const target = decls.get(to.decl)
+    if (source?.k !== "record" || target?.k !== "record") return undefined
+    for (const slot of target.fields) {
+      const own = source.fields.find((f) => f.name === slot.name)
+      if (own === undefined) {
+        if (fieldValueType(slot).k === "option") return { path: slot.name, nested: false }
+        continue
+      }
+      const inner = missingOnWidening(fieldValueType(own), fieldValueType(slot), decls, depth + 1)
+      if (inner !== undefined) return { path: `${slot.name}.${inner.path}`, nested: true }
+    }
+    return undefined
+  }
+  if (from.k === "array" && to.k === "array") {
+    const inner = missingOnWidening(from.elem, to.elem, decls, depth + 1)
+    return inner === undefined ? undefined : { path: `[].${inner.path}`, nested: true }
+  }
+  if (to.k === "option" && from.k === "option") return missingOnWidening(from.some, to.some, decls, depth + 1)
+  if (to.k === "option") return missingOnWidening(from, to.some, decls, depth + 1)
+  return undefined
+}
+
+/** Every place a value flows into a declared type the translator converts it
+ * to: a `let` initializer, a `return` (of the function or of a lambda), a
+ * lambda's expression body, a required field of an object literal, an
+ * argument of a same-program function, and each arm of a conditional. */
+function wideningFlows(
+  body: readonly TsirStmt[] | TsirExpr,
+  result: TsirType | undefined,
+  decls: ReadonlyMap<string, TsirTypeDecl>,
+  params: ReadonlyMap<string, readonly TsirType[]>,
+  out: { readonly value: TsirExpr; readonly to: TsirType }[],
+): void {
+  const visitor: TsirVisitor = {
+    stmt: (statement) => {
+      if (statement.k === "let" && statement.init !== null) out.push({ value: statement.init, to: statement.type })
+    },
+    expr: (expr) => {
+      if (expr.k === "cond") out.push({ value: expr.then, to: expr.type }, { value: expr.else, to: expr.type })
+      if (expr.k === "object") {
+        const decl = decls.get(expr.decl)
+        if (decl?.k === "record") {
+          for (const f of expr.fields) {
+            const slot = decl.fields.find((s) => s.name === f.name && !s.optional)
+            if (slot !== undefined) out.push({ value: f.value, to: slot.type })
+          }
+        }
+      }
+      if (expr.k === "call") {
+        const types = params.get(String(expr.callee))
+        if (types !== undefined) expr.args.forEach((a, i) => { if (types[i] !== undefined) out.push({ value: a, to: types[i] as TsirType }) })
+      }
+      if (expr.k === "lambda") {
+        const lambdaResult = expr.type.k === "fn" ? expr.type.result : undefined
+        if (Array.isArray(expr.body)) {
+          const returns: TsirExpr[] = []
+          returnValues(expr.body as readonly TsirStmt[], returns)
+          if (lambdaResult !== undefined) for (const value of returns) out.push({ value, to: lambdaResult })
+        } else if (lambdaResult !== undefined) out.push({ value: expr.body as TsirExpr, to: lambdaResult })
+      }
+    },
+  }
+  if (Array.isArray(body)) {
+    const statements = body as readonly TsirStmt[]
+    walkStmts(statements, visitor)
+    const returns: TsirExpr[] = []
+    returnValues(statements, returns)
+    if (result !== undefined) for (const value of returns) out.push({ value, to: result })
+  } else walkExpr(body as TsirExpr, visitor)
+}
+
+/** The declaration ids a body references: calls and function values. */
+function referencedDecls(visit: (visitor: TsirVisitor) => void): { readonly id: DeclId; readonly span: SourceSpan }[] {
+  const out: { id: DeclId; span: SourceSpan }[] = []
+  visit({
+    expr: (expr) => {
+      if (expr.k === "call") out.push({ id: expr.callee as DeclId, span: expr.span })
+      else if (expr.k === "var" && String(expr.ref).startsWith("v:")) out.push({ id: expr.ref as unknown as DeclId, span: expr.span })
+    },
+  })
+  return out
+}
+
+/** Analyze every function (and every module constant's initializer) of the
+ * program. Pure and order-stable. */
 export function analyzeExactness(
   program: TsirProgram,
   options: ExactnessOptions = {},
@@ -336,10 +540,66 @@ export function analyzeExactness(
   const exactLocalsByFn = new Map<DeclId, readonly LocalId[]>()
   const violations: ExactnessViolation[] = []
   const assumptions: ExactnessAssumption[] = []
+  const direct: RealmReliance[] = []
   const functions = program.modules.flatMap((m) => m.functions)
+  const constants = program.modules.flatMap((m) => m.constants)
+  const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
   const shallowFns = exactResultFunctions(functions, false, mutators)
   const deepFns = exactResultFunctions(functions, true, mutators)
+
+  /** Check every reflective read and every spread in one body. */
+  const paramTypes = new Map<string, readonly TsirType[]>(functions.map((fn) => [fn.id as string, fn.params.map((p) => p.type)] as const))
+  const checkBody = (decl: DeclId, visit: (visitor: TsirVisitor) => void, shallowCtx: Exactness, deepCtx: Exactness, declaredExact: ReadonlySet<LocalId>, flowsOf: () => readonly { readonly value: TsirExpr; readonly to: TsirType }[]): void => {
+    const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
+      if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
+      if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
+        assumptions.push({
+          decl,
+          param: String(value.ref) as LocalId,
+          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included" : ""}; spec 007 §6)`,
+        })
+        return
+      }
+      const gap = site === undefined ? undefined : realmSixGap(site, decls)
+      if (site !== undefined && gap === undefined) {
+        const source = recordOf(value.type, decls)
+        direct.push({
+          decl,
+          span: value.span,
+          note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): the first-position spread of ${describeValue(value)} (${source?.name ?? "?"}) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)`,
+        })
+        return
+      }
+      violations.push({
+        decl,
+        code: "TSL-E305",
+        message: `${what} on ${describeValue(value)}, whose runtime key set${deep ? " (nested values included)" : ""} is not provably the static type (spec 007 R-Exact)${gap === undefined ? "" : `; realm assumption 6 does not admit it: ${gap}`}`,
+      })
+    }
+    // A widening conversion reads the target's extra fields off the value
+    // (T-P3-11): refused unless the value's key set is exactly its type's.
+    for (const flow of flowsOf()) {
+      const missing = missingOnWidening(flow.value.type, flow.to, decls)
+      if (missing === undefined) continue
+      if (flowExact(flow.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
+      const target = flow.to.k === "ref" ? decls.get(flow.to.decl)?.name ?? flow.to.decl : flow.to.k
+      violations.push({
+        decl,
+        code: "TSL-E305",
+        message: `widening of ${describeValue(flow.value)} to ${target} reads \`${missing.path}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`,
+      })
+    }
+    // One total walk: every reflective call and every spread construction,
+    // in every position (T-P0-38).
+    visit({
+      expr: (expr) => {
+        for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
+        if (expr.k === "spreadUpdate") for (const site of updateSites(expr)) check(site.value, false, "spread construction", site)
+        if (expr.k === "spreadMerge") for (const site of mergeSites(expr)) check(site.value, false, "spread construction", site)
+      },
+    })
+  }
 
   for (const fn of functions) {
     const paramsByName = new Map(fn.params.map((p) => [p.name, p.id] as const))
@@ -351,35 +611,51 @@ export function analyzeExactness(
     const shallow = exactLocalsOf(fn, shallowFns, false, mutators)
     const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, deep: false }
     const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators)), fns: deepFns, deep: true }
-
-    const check = (value: TsirExpr, deep: boolean, what: string): void => {
-      if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
-      if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
-        assumptions.push({
-          decl: fn.id,
-          param: String(value.ref) as LocalId,
-          note: `${what} on ${String(value.ref)} accepted through the declared exact boundary (ASSUMED exact${deep ? ", nested values included" : ""}; spec 007 §6)`,
-        })
-        return
-      }
-      violations.push({
-        decl: fn.id,
-        code: "TSL-E305",
-        message: `${what} on ${describeValue(value)}, whose runtime key set${deep ? " (nested values included)" : ""} is not provably the static type (spec 007 R-Exact)`,
-      })
-    }
-
-    // One total walk: every reflective call and every spread construction,
-    // in every position (T-P0-38).
-    walkStmts(fn.body, {
-      expr: (expr) => {
-        for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
-        if (expr.k === "spreadUpdate") check(expr.base, false, "spread construction")
-        if (expr.k === "spreadMerge") for (const value of spreadValues(expr.sources)) check(value, false, "spread construction")
-      },
+    checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, () => {
+      const flows: { value: TsirExpr; to: TsirType }[] = []
+      wideningFlows(fn.body, fn.result, decls, paramTypes, flows)
+      return flows
     })
     exactLocalsByFn.set(fn.id, shallow)
   }
+  // A module constant's initializer reflects too (`const K = Object.keys(X)`):
+  // it has no locals, only the exact-result functions.
+  for (const constant of constants) {
+    const none: Members<LocalId> = { has: () => false }
+    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, deep: false }, { locals: none, fns: deepFns, deep: true }, new Set(), () => {
+      const flows: { value: TsirExpr; to: TsirType }[] = [{ value: constant.value, to: constant.type }]
+      wideningFlows(constant.value, undefined, decls, paramTypes, flows)
+      return flows
+    })
+  }
 
-  return { exactLocalsByFn, exactResults: [...shallowFns].sort() as DeclId[], violations, assumptions }
+  // Transitively: a declaration that calls (or passes as a value) a relying
+  // declaration relies on the assumption through it. One record per
+  // (declaration, callee), at the first reference.
+  const reliances = [...direct]
+  const relying = new Set<string>(direct.map((r) => r.decl))
+  const bodies: { readonly id: DeclId; readonly refs: { readonly id: DeclId; readonly span: SourceSpan }[] }[] = [
+    ...functions.map((fn) => ({ id: fn.id, refs: referencedDecls((visitor) => walkStmts(fn.body, visitor)) })),
+    ...constants.map((c) => ({ id: c.id, refs: referencedDecls((visitor) => walkExpr(c.value, visitor)) })),
+  ]
+  const through = new Set<string>()
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const body of bodies) {
+      for (const ref of body.refs) {
+        if (ref.id === body.id || !relying.has(ref.id)) continue
+        const key = `${body.id}\u0000${ref.id}`
+        if (through.has(key)) continue
+        through.add(key)
+        reliances.push({ decl: body.id, span: ref.span, note: `${body.id} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}) through ${ref.id}` })
+        if (!relying.has(body.id)) {
+          relying.add(body.id)
+          changed = true
+        }
+      }
+    }
+  }
+  reliances.sort((a, b) => a.decl.localeCompare(b.decl) || a.span.start - b.span.start || a.note.localeCompare(b.note))
+
+  return { exactLocalsByFn, exactResults: [...shallowFns].sort() as DeclId[], violations, assumptions, reliances }
 }

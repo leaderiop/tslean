@@ -1,4 +1,6 @@
-import { resolve } from "node:path"
+import { readFileSync, readdirSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
@@ -6,7 +8,8 @@ import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 /** T-P3-08: the ownership passes run inside `extractProgram`; a finding
  * refuses its declaration (outcome, located diagnostic, TSL-E217 closure),
  * the survivors carry their ownership facts, every module the realm
- * assumptions. R-Exact is computed and reported, enforced only on request. */
+ * assumptions. R-Exact is enforced (T-P3-11), a first-position spread of a
+ * declared record admitted under realm assumption 6 with a located reliance. */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -15,7 +18,7 @@ function repositoryRoot(): string {
 const TSCONFIG = "packages/front/test/fixtures/ownership-integration/tsconfig.json"
 
 const cache = new Map<string, Promise<ExtractResult>>()
-function extracted(options: { keepReceiverMutation?: boolean; enforceExactness?: boolean } = {}): Promise<ExtractResult> {
+function extracted(options: { keepReceiverMutation?: boolean } = {}): Promise<ExtractResult> {
   const key = JSON.stringify(options)
   let result = cache.get(key)
   if (result === undefined) {
@@ -146,18 +149,52 @@ describe("thrown-type refusals go through the same post-lowering refusal", () =>
   })
 })
 
-describe("R-Exact is computed, not enforced unless asked (T-P3-11 gate)", () => {
-  it("default: the spread over a parameter is extracted and reported", async () => {
+describe("R-Exact is enforced; realm assumption 6 admits the first-position spread (T-P3-11)", () => {
+  const REL = "packages/front/test/fixtures/ownership-integration/input.ts"
+
+  it("the spread over a parameter is extracted and carries a located reliance on a:realm.6", async () => {
     const result = await extracted()
     expect(outcome(result, "spreadOfParam")).toEqual({ status: "extracted", codes: [] })
-    expect(result.exactnessFindings.map((f) => f.decl.split("#")[1])).toEqual(["spreadOfParam"])
+    expect(outcome(result, "spreadOfLiteral")).toEqual({ status: "extracted", codes: [] })
+    const reliance = result.realmReliances.find((r) => r.decl === `v:${REL}#spreadOfParam`)
+    expect(reliance).toMatchObject({ assumption: "a:realm.6", id: "a:realm.6.spreadOfParam.1", span: { file: REL } })
+    expect(reliance?.span.line).toBeGreaterThan(1)
+    // The module carries it as a `realm` assumption next to the module-wide a:realm.6.
+    const module = result.program.modules.find((m) => m.path === REL)
+    expect(module?.assumptions.find((a) => a.id === "a:realm.6.spreadOfParam.1")).toMatchObject({ k: "realm", span: reliance?.span })
+    // The literal spread is exact: no reliance.
+    expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#spreadOfLiteral`)
   })
 
-  it("enforceExactness: the same finding refuses its declaration; the literal spread stays", async () => {
-    const result = await extracted({ enforceExactness: true })
-    expect(outcome(result, "spreadOfParam")).toEqual({ status: "refused", codes: ["TSL-E305"] })
-    expect(outcome(result, "spreadOfLiteral")).toEqual({ status: "extracted", codes: [] })
-    expect(result.exactnessFindings.map((f) => f.decl.split("#")[1])).toEqual(["spreadOfParam"])
+  it("a user of a relying declaration relies on it too, located at the call", async () => {
+    const result = await extracted()
+    expect(outcome(result, "usesSpreadOfParam")).toEqual({ status: "extracted", codes: [] })
+    const [through] = result.realmReliances.filter((r) => r.decl === `v:${REL}#usesSpreadOfParam`)
+    expect(through?.note).toContain(`through v:${REL}#spreadOfParam`)
+    expect(result.realmReliances.map((r) => r.decl.split("#")[1]).sort()).toEqual(["spreadOfParam", "usesSpreadOfParam"])
+  })
+
+  it("reflection over a parameter refuses its declaration with a located TSL-E305, and its user with TSL-E217", async () => {
+    const result = await extracted()
+    expect(outcome(result, "keysOfBox")).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    expect(outcome(result, "usesKeysOfBox")).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    expect(located(result, "TSL-E305", "reflective operation on l:b")).toBeGreaterThan(1)
+    expect(result.exactnessFindings.map((f) => f.decl.split("#")[1])).toEqual(["keysOfBox"])
+  })
+
+  it("enforcement has no switch: no source under packages/ or scripts/ names one", () => {
+    const root = repositoryRoot()
+    const users: string[] = []
+    const scan = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        if (name === "node_modules" || name === ".lake" || name === ".git") continue
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) scan(path)
+        else if (/\.(?:ts|mts|mjs|js)$/.test(name) && path !== fileURLToPath(import.meta.url) && readFileSync(path, "utf8").includes("enforceExactness")) users.push(path.slice(root.length + 1))
+      }
+    }
+    for (const dir of ["packages", "scripts"]) scan(join(root, dir))
+    expect(users).toEqual([])
   })
 })
 
@@ -176,13 +213,16 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
     expect(plain?.ownership).toEqual({ ownedLocals: ["l:xs"], borrowedLocals: ["l:b"], escapingLocals: [] })
   })
 
-  it("every module states the five realm assumptions verbatim (spec 007 §10)", async () => {
+  it("every module states the six realm assumptions verbatim (spec 007 §10)", async () => {
     const result = await extracted()
     for (const module of result.program.modules) {
-      const realm = module.assumptions.filter((a) => a.k === "realm")
-      expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5"])
+      const realm = module.assumptions.filter((a) => a.k === "realm" && /^a:realm\.[1-6]$/.test(a.id))
+      expect(realm.map((a) => a.id)).toEqual(["a:realm.1", "a:realm.2", "a:realm.3", "a:realm.4", "a:realm.5", "a:realm.6"])
       expect(realm.map((a) => a.note)).toEqual([...REALM_ASSUMPTIONS])
       expect(realm.every((a) => a.span.file === module.path)).toBe(true)
+      // Every other `realm` assumption is a per-declaration reliance on the sixth.
+      const others = module.assumptions.filter((a) => a.k === "realm" && !/^a:realm\.[1-6]$/.test(a.id))
+      expect(others.every((a) => a.id.startsWith("a:realm.6.") && a.note.includes("relies on realm assumption 6"))).toBe(true)
     }
   })
 
@@ -195,11 +235,21 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
 })
 
 describe("corpus census of the wired passes (fixtures/apps)", () => {
-  it("no fixtures/apps declaration is refused by an ownership pass; R-Exact would refuse exactly two", async () => {
+  it("no fixtures/apps declaration is refused by an ownership pass; exactly two rely on realm assumption 6", async () => {
     const result = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
     const ownershipCodes = new Set(["TSL-E300", "TSL-E301", "TSL-E304", "TSL-E305", "TSL-E306", "TSL-E307"])
     expect(result.outcomes.filter((o) => o.codes.some((c) => ownershipCodes.has(String(c)))).map((o) => o.decl)).toEqual([])
-    // The owner's decision (T-P3-11): these are the only declarations enforcement refuses.
-    expect(result.exactnessFindings.map((f) => f.decl)).toEqual(["v:apps/payment-service.ts#withStoredReceipt", "v:apps/simplify-policy.ts#simplify"])
+    // R-Exact is enforced and finds nothing (T-P3-08 found these two, H-12).
+    expect(result.exactnessFindings).toEqual([])
+    // The owner's decision (H-12 option b): the two spreads stay extracted,
+    // each with ONE located reliance on a:realm.6, and nothing else relies on it.
+    expect(result.realmReliances.map((r) => [r.decl, r.id, `${r.span.file}:${r.span.line}:${r.span.column}`])).toEqual([
+      ["v:apps/payment-service.ts#withStoredReceipt", "a:realm.6.withStoredReceipt.1", "apps/payment-service.ts:77:6"],
+      ["v:apps/simplify-policy.ts#simplify", "a:realm.6.simplify.1", "apps/simplify-policy.ts:109:12"],
+    ])
+    for (const r of result.realmReliances) {
+      const module = result.program.modules.find((m) => r.decl.includes(`:${m.path}#`))
+      expect(module?.assumptions.filter((a) => a.id.startsWith("a:realm.6.")).map((a) => a.id)).toEqual([r.id])
+    }
   }, 120_000)
 })

@@ -59,6 +59,18 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/permission-support.ts",
+        "line": 1,
+        "start": 0
+      }
     }
   ],
   "constants": [],

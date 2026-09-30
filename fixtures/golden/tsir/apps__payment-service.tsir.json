@@ -71,6 +71,30 @@
         "line": 1,
         "start": 0
       }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/payment-service.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6.withStoredReceipt.1",
+      "k": "realm",
+      "note": "v:apps/payment-service.ts#withStoredReceipt relies on realm assumption 6 (declared properties are own, enumerable data properties): the first-position spread of l:state (PaymentState) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)",
+      "span": {
+        "column": 6,
+        "end": 2684,
+        "file": "apps/payment-service.ts",
+        "line": 77,
+        "start": 2679
+      }
     }
   ],
   "constants": [

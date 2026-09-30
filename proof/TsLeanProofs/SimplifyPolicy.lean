@@ -42,6 +42,33 @@ recursive, unmemoized reformulation of qadi's `simplify`.
 * D3: totality, effect/combining preservation, and the negative witnesses (different
   `fieldStrategy` is not absorbed) are new: the legacy note said full equivalence was left
   to the differential test.
+
+## Conditional on realm assumption 6 (T-P3-11, CCR-EL-162)
+
+The `Rules` case of `simplify` is `{ ...rule, condition: simplify(rule.condition) }`: a
+spread, which JavaScript evaluates by copying `rule`'s OWN enumerable properties, while the
+emitted Lean copies its declared fields (`{ rule with condition := … }`).  The two agree on
+every input on which the declared fields of every value are own, enumerable data properties:
+the sixth realm assumption of EL-COMP-007 §10, "declared properties are own, enumerable data
+properties" (human gate H-12, option b).  Extraction records the reliance on
+`simplify` itself (the TSIR assumption `a:realm.6.simplify.1`, located at the spread,
+`fixtures/golden/tsir/manifest.json` `realmReliances`).  So the following 25 theorems, whose
+subject is `simplify`, hold for the JavaScript `simplify` under realm assumption 6 (and the
+other five, as every result here): `simplify_hasPermission`, `simplify_hasRole`,
+`simplify_not_eq`, `simplify_labeled_eq`, `simplify_obliged_eq`, `simplify_rules_eq`,
+`simplify_allOf_eq`, `simplify_anyOf_eq`, `simplify_total`, `simplify_not_of`,
+`simplify_labeled_of`, `simplify_obliged_of`, `simplify_allOf_of`, `simplify_anyOf_of`,
+`mapM_simplify_fixed`, `simplify_rules_preserves`, `simplify_leaf_smoke`,
+`simplify_role_smoke`, `simplify_allof_singleton`, `simplify_flat_allof`,
+`simplify_allof_flattens_nested`, `simplify_allof_different_strategy_kept`,
+`simplify_allof_keeps_anyof_child`, `simplify_anyof_singleton`, `simplify_allof_empty`.
+The other six (`flattenOneAllOf_eq`, `flattenOneAnyOf_eq`, `flattenAllOf_eq`,
+`flattenAnyOf_eq`, `flattenOneAllOf_absorbs` and the generic `mapM_pure`) do not mention
+`simplify`, whose `flatten…` helpers spread nothing, and do not depend on it.
+As Lean statements nothing changes: they are about the emitted definitions, and the
+assumption is what makes those definitions the model of the JavaScript.  The input it excludes
+is an `Object.create` rule with an inherited `effect`, which the JavaScript spread drops
+(`packages/front/test/ownership-exact.test.ts` runs it in Node).
 -/
 
 namespace TsLeanProofs.SimplifyPolicy

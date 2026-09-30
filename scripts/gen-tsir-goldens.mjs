@@ -27,7 +27,7 @@ export function goldenFileName(modulePath) {
 
 /** Build the full golden payload (per-module canonical JSON + manifest). */
 export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
-  const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
+  const { program, outcomes, realmReliances: reliances } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
 
   /** @type {Map<string, Array<{ decl: string, status: string, codes: string[] }>>} */
   const outcomesByModule = new Map()
@@ -62,6 +62,12 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
     .filter((o) => o.status === "typeOnly" && o.span !== undefined && o.decl.slice(o.decl.indexOf(":") + 1, o.decl.indexOf("#")).startsWith(APPS_PREFIX))
     .map((o) => ({ decl: o.decl, span: o.span }))
   const errorDiagnostics = program.diagnostics.filter((d) => d.category === "error")
+  // T-P3-11: the declarations whose extraction relies on realm assumption 6
+  // (spec 007 §6/§10), each with its located assumption id; every theorem
+  // about one of them holds under that assumption.
+  const realmReliances = reliances
+    .filter((r) => r.decl.slice(r.decl.indexOf(":") + 1, r.decl.indexOf("#")).startsWith(APPS_PREFIX))
+    .map((r) => ({ decl: r.decl, assumption: r.assumption, id: r.id, span: r.span }))
 
   const manifest = {
     goldenVersion: "tsir-goldens/1",
@@ -75,6 +81,7 @@ export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
     refused,
     typeSpans,
     errorDiagnostics: errorDiagnostics.map((d) => ({ code: d.code, span: d.span })),
+    realmReliances,
     // contentHash deliberately NOT recorded: it covers the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript patch
     // per review I4) and would make the committed manifest environment-

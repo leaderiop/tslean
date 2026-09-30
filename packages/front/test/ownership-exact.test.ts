@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
 import { analyzeExactness } from "../src/ownership/exact.ts"
-import { extractProgram } from "../src/extract.ts"
+import { extractProgram, type ExtractResult } from "../src/extract.ts"
+import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "./support/tsir-positions.ts"
 import type { TsirExpr } from "@ts-lean/tsir"
 
@@ -10,10 +14,17 @@ function repositoryRoot(): string {
 
 const EXACT_TSCONFIG = "packages/front/test/fixtures/ownership-exact/tsconfig.json"
 
+/** The fixture as lowered, before the ownership passes refuse anything (the
+ * test-only `reportOwnershipOnly`): R-Exact is enforced since T-P3-11, and these
+ * tests analyze the functions it refuses. */
 async function analyzed(options?: Parameters<typeof analyzeExactness>[1]) {
-  const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() })
+  const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
   return { program, analysis: analyzeExactness(program, options) }
 }
+
+/** The fixture through the default (enforcing) extraction. */
+let enforced: Promise<ExtractResult> | undefined
+const enforcedResult = (): Promise<ExtractResult> => (enforced ??= extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() }))
 
 function fnId(program: Awaited<ReturnType<typeof analyzed>>["program"], name: string): `v:${string}#${string}` {
   const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
@@ -52,13 +63,15 @@ describe("exactness analysis (T-P3-04)", () => {
     ])
   })
 
-  it("refuses the spread-over-parameter pitfall with TSL-E305", async () => {
-    // `{ ...p, x: 3 }` reflects over p's runtime keys (spec 007 §6).
+  it("admits the first-position spread over a parameter under realm assumption 6 (T-P3-11)", async () => {
+    // `{ ...p, x: 3 }` copies p's own enumerable keys; under assumption 6
+    // those include every declared field, so the model's copy agrees on every
+    // key the result type names (spec 007 §6). A reliance, not a finding.
     const { program, analysis } = await analyzed()
     const spread = fnId(program, "spreadOfParam")
-    expect(analysis.violations.map((v) => [v.decl === spread, v.code])).toContainEqual([
-      true,
-      "TSL-E305",
+    expect(analysis.violations.filter((v) => v.decl === spread)).toEqual([])
+    expect(analysis.reliances.filter((r) => r.decl === spread).map((r) => r.note)).toEqual([
+      expect.stringContaining(`relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]})`),
     ])
   })
 
@@ -91,9 +104,8 @@ describe("exactness analysis (T-P3-04)", () => {
   })
 
   it("accepts a declared exact boundary as an ASSUMED exactness, not a refusal", async () => {
-    // The `//@ exact p` annotation, passed via the analysis options until
-    // the annotation scanner lands (T-P3-08).
-    const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() })
+    // The analysis option the `//@ exact p` scanner fills (T-P3-11).
+    const { program } = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
     const exact = fnId(program, "keysOfExactParam")
     const analysis = analyzeExactness(program, {
       exactParamNames: new Map([[exact, ["p"]]]),
@@ -187,12 +199,21 @@ describe("exactness precision and holes (T-P3-08)", () => {
     async (name) => {
       const { program, analysis } = await analyzed()
       expect(codesOf(analysis, fnId(program, name))).toEqual([])
+      expect(analysis.reliances.filter((r) => r.decl === fnId(program, name))).toEqual([])
+    },
+  )
+
+  it.each(["spreadOfPassThrough", "spreadOfModuleConst"])(
+    "admits %s under realm assumption 6: a first-position spread of a declared record, whatever its origin (T-P3-11)",
+    async (name) => {
+      const { program, analysis } = await analyzed()
+      expect(codesOf(analysis, fnId(program, name))).toEqual([])
+      expect(analysis.reliances.filter((r) => r.decl === fnId(program, name))).toHaveLength(1)
     },
   )
 
   it.each([
-    "spreadOfPassThrough",
-    "spreadOfModuleConst",
+    "spreadNotFirstOfPassThrough",
     "keysOfUnknownCall",
     "keysOfConstField",
   ])("refuses %s with TSL-E305", async (name) => {
@@ -202,9 +223,10 @@ describe("exactness precision and holes (T-P3-08)", () => {
 
   it("blames the spread value, not a local mentioned inside its base", async () => {
     const { program, analysis } = await analyzed()
-    const [finding] = analysis.violations.filter((v) => v.decl === fnId(program, "spreadOfPassThrough"))
+    const [finding] = analysis.violations.filter((v) => v.decl === fnId(program, "spreadNotFirstOfPassThrough"))
     expect(finding?.message).toContain("passThrough")
     expect(finding?.message).not.toContain("l:p ")
+    expect(finding?.message).toContain("not in first position")
   })
 
   it("a helper that returns a parameter is not exact, one that returns literals on every path is", async () => {
@@ -279,5 +301,211 @@ describe("exactness depth, widening and own-key readers (T-P3-08)", () => {
     const codes = (reader: TsirExpr) => analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: body(reader) }])).violations.map((v) => v.code)
     expect(codes(stringify)).toEqual(["TSL-E305"])
     expect(codes(keys)).toEqual([])
+  })
+})
+
+/** T-P3-11 (H-12 option b): R-Exact is enforced; a first-position spread over a
+ * non-exact value of a declared record is admitted under realm assumption 6
+ * ("declared properties are own, enumerable data properties") with a located
+ * reliance; everything else R-Exact finds refuses its declaration. */
+describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
+  const REL = "packages/front/test/fixtures/ownership-exact/input.ts"
+  const outcomeOf = (result: ExtractResult, name: string) => {
+    const found = result.outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+    return { status: found?.status, codes: found?.codes.map(String) }
+  }
+
+  it.each(["a6Update", "a6InCallback", "a6Widened", "a6Merge", "A6_CONSTANT", "spreadOfParam", "spreadOfPassThrough", "spreadOfModuleConst"])(
+    "%s is extracted with exactly one located reliance on a:realm.6",
+    async (name) => {
+      const result = await enforcedResult()
+      expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+      const reliances = result.realmReliances.filter((r) => r.decl === `v:${REL}#${name}`)
+      expect(reliances.map((r) => r.id)).toEqual([`a:realm.6.${name}.1`])
+      expect(reliances[0]?.span.file).toBe(REL)
+      expect(reliances[0]?.note).toContain("first-position spread")
+      const module = result.program.modules.find((m) => m.path === REL)
+      expect(module?.assumptions.find((a) => a.id === `a:realm.6.${name}.1`)).toEqual({ id: `a:realm.6.${name}.1`, k: "realm", span: reliances[0]?.span, note: reliances[0]?.note })
+    },
+  )
+
+  it("a caller of a relying function relies on it too (a6Through → a6Update)", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "a6Through")).toEqual({ status: "extracted", codes: [] })
+    const [through] = result.realmReliances.filter((r) => r.decl === `v:${REL}#a6Through`)
+    expect(through?.note).toContain(`through v:${REL}#a6Update`)
+  })
+
+  it.each([
+    ["a6NotFirst", "not in first position"],
+    ["a6NotFirstMerge", "not in first position"],
+    ["a6SecondSpread", "not in first position"],
+    ["mergeOfParams", "not in first position"],
+    ["a6Uncovered", "the result field `note` is neither declared by Rule nor set after the spread"],
+    ["a6WidenedLater", "widening of a spreadUpdate expression to NotedRule reads `note`"],
+    ["widenedParam", "widening of l:r to NotedRule reads `note`"],
+  ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message).join("\n")).toContain(why)
+    expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
+  })
+
+  it.each(["a6KeysOfResult", "a6KeysOfLocal", "a6ValuesOfResult", "a6OwnNamesOfResult", "a6StringifyResult", "a6AssignFromResult", "a6SpreadResultAgain"])(
+    "reflection over the admitted spread's result is refused: %s (TSL-E305)",
+    async (name) => {
+      const result = await enforcedResult()
+      expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    },
+  )
+
+  it("Object.entries over the result: the lowering refuses its tuple type first (TSL-E115); the analysis refuses the read itself", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "a6EntriesOfResult")).toEqual({ status: "refused", codes: ["TSL-E115"] })
+    // The same read in TSIR: an `Object.entries` of a first-position spread of a parameter.
+    const rule = { k: "ref", decl: "t:input.ts#Rec" } as const
+    const param = { k: "var", ref: "l:f_x", ...meta, type: rule } as unknown as TsirExpr
+    const spread = { k: "spreadUpdate", base: param, fields: [], ...meta, type: rule } as unknown as TsirExpr
+    const entries = { k: "extCall", ext: "x:es/ObjectConstructor#entries", args: [spread], ...meta } as unknown as TsirExpr
+    const program = syntheticProgram([{ name: "f", params: [{ name: "x" }], body: [{ k: "expr", expr: entries } as never] }])
+    ;(program.modules[0]!.types as unknown as object[]).push({ k: "record", id: "t:input.ts#Rec", name: "Rec", fields: [{ name: "a", type: { k: "num" }, optional: false }], exact: true })
+    const analysis = analyzeExactness(program)
+    expect(analysis.violations.map((v) => v.code)).toEqual(["TSL-E305"])
+    expect(analysis.reliances.map((r) => r.decl)).toEqual(["v:input.ts#f"])
+  })
+
+  it("for…in and the `in` operator over the result are refused at the lowering (TSL-E233, TSL-E201)", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "a6ForIn")).toEqual({ status: "refused", codes: ["TSL-E233"] })
+    expect(outcomeOf(result, "a6In")).toEqual({ status: "refused", codes: ["TSL-E201"] })
+  })
+
+  it("the reliances are deterministic and sorted by declaration then position", async () => {
+    const first = await enforcedResult()
+    const second = await extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot() })
+    expect(JSON.stringify(second.realmReliances)).toBe(JSON.stringify(first.realmReliances))
+    const keys = first.realmReliances.map((r) => `${r.decl}\u0000${String(r.span.start).padStart(8, "0")}`)
+    expect(keys).toEqual([...keys].sort())
+  })
+})
+
+/** The `//@ exact <param>` annotation (T-P3-11): a declared exact boundary,
+ * recorded as an ASSUMED boundary on the module. */
+describe("`//@ exact` annotations (T-P3-11)", () => {
+  const dirs: string[] = []
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  })
+  const project = (source: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-exact-"))
+    dirs.push(dir)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+    writeFileSync(join(dir, "index.ts"), source)
+    return dir
+  }
+
+  it("the fixture's `//@ exact p` extracts keysOfExactParam with a located, ASSUMED boundary", async () => {
+    const result = await enforcedResult()
+    const found = result.outcomes.find((o) => o.decl.endsWith("#keysOfExactParam"))
+    expect(found?.status).toBe("extracted")
+    const module = result.program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
+    const boundary = module?.assumptions.find((a) => a.id === "a:exact.keysOfExactParam.p")
+    expect(boundary).toMatchObject({ k: "cast", span: { line: 60, column: 11 } })
+    expect(boundary?.note).toContain("ASSUMED")
+    // Without the annotation the same read is refused (keysOfParam).
+    expect(result.outcomes.find((o) => o.decl.endsWith("#keysOfParam"))?.codes.map(String)).toEqual(["TSL-E305"])
+  })
+
+  it("an `//@ exact` naming no parameter is TSL-E262 and declares nothing; a malformed one is TSL-E260", async () => {
+    const dir = project([
+      "export interface P { readonly a: number }",
+      "//@ exact q",
+      "export const keys = (p: P): ReadonlyArray<string> => Object.keys(p)",
+      "//@ exact p q",
+      "export const keys2 = (p: P): ReadonlyArray<string> => Object.keys(p)",
+      "//@ exact p",
+      "//@ ensures __result.length >= 0",
+      "export const keys3 = (p: P): ReadonlyArray<string> => Object.keys(p)",
+      "",
+    ].join("\n"))
+    const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const diagnostics = result.program.diagnostics.filter((d) => /^TSL-E26[0-3]$/.test(d.code)).map((d) => `${d.code} ${d.span.line}:${d.span.column}`)
+    // Both functions are then refused (TSL-E305), so their blocks are also
+    // "not above an extracted function" (TSL-E261), as for any `//@` block.
+    expect(diagnostics).toEqual(["TSL-E262 2:11", "TSL-E261 2:1", "TSL-E260 4:1", "TSL-E261 4:1"])
+    const status = (name: string) => result.outcomes.find((o) => o.decl.endsWith(`#${name}`))
+    expect(status("keys")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    expect(status("keys2")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    // `exact` and `ensures` in one block: both attach.
+    expect(status("keys3")).toMatchObject({ status: "extracted" })
+    const fn = result.program.modules.flatMap((m) => m.functions).find((f) => f.name === "keys3")
+    expect(fn?.specs?.ensures).toHaveLength(1)
+    expect(result.program.modules[0]?.assumptions.map((a) => a.id)).toContain("a:exact.keys3.p")
+  }, 60_000)
+
+  it("an `//@ exact` above a declaration that is refused anyway is TSL-E261, like any spec annotation", async () => {
+    const dir = project(["export interface P { readonly a: number }", "//@ exact p", "export const keys = (p: P): boolean => \"a\" in p", ""].join("\n"))
+    const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(result.program.diagnostics.filter((d) => /^TSL-E26[0-3]$/.test(d.code)).map((d) => d.code)).toEqual(["TSL-E261"])
+    expect(result.program.modules[0]?.assumptions.map((a) => a.id)).not.toContain("a:exact.keys.p")
+  }, 60_000)
+})
+
+/** The divergence H-12 found, run in Node: the model copies every DECLARED
+ * field; JavaScript's spread copies OWN enumerable properties. They differ
+ * exactly on an input outside realm assumption 6 (a declared field inherited,
+ * not own), and agree on every input inside it, excess own keys included. */
+/** The corpus modules themselves, run by Node (loaded by URL: the fixtures are
+ * checked by their own tsconfig, not by the packages' one). */
+type Leaf = { readonly _tag: "HasPermission"; readonly label: string }
+type PolicyRule = { readonly condition: Leaf; readonly effect: "Allow" | "Deny" }
+type Policy = Leaf | { readonly _tag: "Rules"; readonly rules: ReadonlyArray<PolicyRule>; readonly combining: string }
+type PaymentState = { readonly charges: ReadonlyArray<{ paymentId: string; receipt: string }>; readonly payments: ReadonlyArray<{ paymentId: string; receipt: string }> }
+const corpusModule = (name: string): Promise<Record<string, unknown>> => import(new URL(`../../../fixtures/apps/${name}.ts`, import.meta.url).href) as Promise<Record<string, unknown>>
+const { simplify } = (await corpusModule("simplify-policy")) as { simplify: (p: Policy) => Policy }
+const { withStoredReceipt } = (await corpusModule("payment-service")) as { withStoredReceipt: (s: PaymentState, id: string, r: string) => PaymentState }
+
+describe("the Object.create witness is outside realm assumption 6 (H-12)", () => {
+  const leaf: Leaf = { _tag: "HasPermission", label: "read" }
+  /** Assumption 6 on one value: every declared field is an own, enumerable data property. */
+  const satisfiesSix = (value: object, declared: readonly string[]): boolean =>
+    declared.every((key) => {
+      const d = Object.getOwnPropertyDescriptor(value, key)
+      return d !== undefined && d.enumerable === true && "value" in d
+    })
+
+  it("simplify: an inherited `effect` is dropped by the spread (JavaScript), kept by the model; the input violates assumption 6", () => {
+    const rule = Object.create({ effect: "Deny" }, { condition: { value: leaf, enumerable: true } }) as PolicyRule
+    expect(rule.effect).toBe("Deny") // a well-typed PolicyRule: the field reads fine
+    expect(satisfiesSix(rule, ["condition", "effect"])).toBe(false)
+    const out = simplify({ _tag: "Rules", rules: [rule], combining: "FirstApplicable" })
+    expect(out._tag === "Rules" ? out.rules[0]?.effect : "not rules").toBeUndefined()
+  })
+
+  it("simplify: on inputs inside assumption 6 JavaScript keeps every declared field, excess own keys included", () => {
+    const plain: PolicyRule = { condition: leaf, effect: "Deny" }
+    const excess = { condition: leaf, effect: "Allow", extra: 1 } as PolicyRule
+    for (const rule of [plain, excess]) {
+      expect(satisfiesSix(rule, ["condition", "effect"])).toBe(true)
+      const out = simplify({ _tag: "Rules", rules: [rule], combining: "FirstApplicable" })
+      expect(out._tag === "Rules" ? out.rules[0] : undefined).toMatchObject({ condition: leaf, effect: rule.effect })
+    }
+  })
+
+  it("withStoredReceipt: an inherited `charges` is dropped by the spread; own `charges` is kept", () => {
+    const charge = { paymentId: "p0", receipt: "R-0" }
+    const inherited = Object.create({ charges: [charge] }, { payments: { value: [], enumerable: true } }) as PaymentState
+    expect(satisfiesSix(inherited, ["charges", "payments"])).toBe(false)
+    expect(withStoredReceipt(inherited, "p1", "R-1").charges).toBeUndefined()
+    const own: PaymentState = { charges: [charge], payments: [] }
+    expect(satisfiesSix(own, ["charges", "payments"])).toBe(true)
+    expect(withStoredReceipt(own, "p1", "R-1").charges).toEqual([charge])
+  })
+
+  it("the widening the analysis now refuses: an excess own key surfaces as a declared optional field", () => {
+    const rule = { condition: "c", effect: "e", note: "excess" } as { condition: string; effect: string }
+    const widened: { condition: string; effect: string; note?: string } = rule
+    // JavaScript reads the excess key; the translation rebuilt the record with `note := none`.
+    expect(widened.note).toBe("excess")
   })
 })

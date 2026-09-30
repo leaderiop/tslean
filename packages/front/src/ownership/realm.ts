@@ -1,26 +1,31 @@
 // Realm assumptions (T-P3-06, spec/components/007 §10, ADR-EL-012). The
 // model assumes a benign realm: builtins unmodified, no Proxies, no
 // accessors/valueOf on data types, no cross-await shared mutable state,
-// bounded recursion. Two of the five are enforced structurally where
-// possible (accessor/valueOf on user data types → TSL-E310; shared
+// bounded recursion, and (T-P3-11, H-12 option b) declared properties are
+// own, enumerable data properties. Two of the six are enforced structurally
+// where possible (accessor/valueOf on user data types → TSL-E310; shared
 // mutable state across await → TSL-E308, P5-05's lane); the rest are
-// reported — every verification report states them verbatim.
+// reported — every verification report states them verbatim. The sixth is
+// what a first-position spread over a non-exact value relies on (spec 007
+// §6): each declaration that does carries its own located `a:realm.6.…`
+// reliance besides the module-wide `a:realm.6`.
 //
 // `class` getters in library `.d.ts` files (e.g. `Map.prototype.size`) are
 // fine: modelled built-ins. Only user data types matter (the pitfall).
 
 import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 
-/** The five realm assumptions, verbatim from spec 007 §10. */
+/** The six realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
   "builtins unmodified",
   "no Proxies",
   "no accessors/`valueOf` on data types",
   "no cross-`await` shared mutable state",
   "bounded recursion depth (no `RangeError` stack overflow)",
+  "declared properties are own, enumerable data properties",
 ]
 
-/** Build the five `realm` assumptions for one module span. Ids are stable
+/** Build the six `realm` assumptions for one module span. Ids are stable
  * (`realm.<n>`) and deterministic — no timestamps. */
 export function realmAssumptions(span: SourceSpan): readonly Assumption[] {
   return REALM_ASSUMPTIONS.map((note, i) => ({

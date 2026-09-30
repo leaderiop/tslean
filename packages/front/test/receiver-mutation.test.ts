@@ -98,10 +98,14 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
     for (const name of [
       "tempSpreadSort", "tempSliceSort", "tempSpreadReverse", "tempLiteralPush", "tempSetSpread", "tempSortReverse",
       "tempFilterSort", "tempMapSort", "tempConcatSort", "tempSplitSort", "tempNewMapSet", "tempNewSetAdd",
-      "tempObjectAssign", "tempSpreadObjectAssign", "tempFrozenLiteral", "tempLiteralInBranch", "sortedTable",
+      "tempSpreadObjectAssign", "tempFrozenLiteral", "tempLiteralInBranch", "sortedTable",
     ]) {
       expect(status(name), name).toMatchObject({ status: "extracted" })
     }
+    // `Object.assign({ y: 1 }, a)`: the fresh target passes TSL-E313, but the
+    // SOURCE `a` is a parameter whose own keys are copied, and R-Exact is
+    // enforced since T-P3-11 (spec 007 §6): refused with TSL-E305 only.
+    expect(status("tempObjectAssign")).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
   })
 
   it("accepts non-mutating members on locals and parameters (negative controls)", () => {

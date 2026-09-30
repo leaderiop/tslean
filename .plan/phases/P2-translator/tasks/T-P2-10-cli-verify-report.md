@@ -67,3 +67,7 @@ PRD §58/§113: the verification report and source-level failure messages. It's 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-30T14:00Z · omp-own-311 · (note, status unchanged)
+- From T-P3-11 (CCR-EL-162, H-12 option b): extraction now records, per declaration, a located reliance on the sixth realm assumption ("declared properties are own, enumerable data properties", EL-COMP-007 §10): `ExtractResult.realmReliances` (`decl`, `assumption: "a:realm.6"`, `id: "a:realm.6.<name>.<n>"`, `span`, `note`), the same entries as `realm` assumptions in the declaration's TSIR module, and `fixtures/golden/tsir/manifest.json` `realmReliances`. The report this task writes must list them per declaration, and mark every theorem about such a declaration as holding under that assumption (on the corpus: `simplify-policy#simplify`, the subject of 25 theorems in `proof/TsLeanProofs/SimplifyPolicy.lean`, and `payment-service#withStoredReceipt`, which has none). Declared exact boundaries (`//@ exact <param>`) are module assumptions `a:exact.<fn>.<param>` (kind `cast` until T-P3-13).
+

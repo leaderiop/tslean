@@ -2902,5 +2902,31 @@
         "column": 31
       }
     }
+  ],
+  "realmReliances": [
+    {
+      "decl": "v:apps/payment-service.ts#withStoredReceipt",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.withStoredReceipt.1",
+      "span": {
+        "file": "apps/payment-service.ts",
+        "start": 2679,
+        "end": 2684,
+        "line": 77,
+        "column": 6
+      }
+    },
+    {
+      "decl": "v:apps/simplify-policy.ts#simplify",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.simplify.1",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 4868,
+        "end": 4872,
+        "line": 109,
+        "column": 12
+      }
+    }
   ]
 }

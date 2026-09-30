@@ -1,7 +1,7 @@
 import type { DeclId, TsirExpr, TsirProgram, TsirType } from "@ts-lean/tsir"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
-import { analyzeExactness, type ExactnessViolation } from "./exact.ts"
+import { analyzeExactness, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
 import { analyzeLocalMutation } from "./local.ts"
 import { analyzeParamOwnership } from "./params.ts"
@@ -25,10 +25,10 @@ import { analyzeParamOwnership } from "./params.ts"
  *    (`TSL-E302`, both halves) are enforced by the lowering itself (T-P0-30,
  *    T-P0-34) and are not repeated here.
  *
- * R-Exact (`exact.ts`, `TSL-E305`) is COMPUTED and returned but not enforced:
- * enforcing it refuses a corpus declaration that is the subject of 25 merged
- * theorems (H-12), and that is a decision for the owner (T-P3-11, its human gate).
- * `enforceExactness` turns the findings into refusals once it is taken.
+ *  - R-Exact (`exact.ts`, `TSL-E305`), enforced since T-P3-11 (H-12 option b):
+ *    a first-position spread over a non-exact value of a declared record is
+ *    admitted under realm assumption 6 and returned as a reliance, not a
+ *    finding; everything else R-Exact finds refuses its declaration.
  *
  * Today the lowering already refuses every in-place write (`TSL-E313`,
  * `TSL-E314`, T-P0-47), so on programs it extracts the mutation rules find
@@ -46,28 +46,33 @@ export interface OwnershipRefusal {
 export interface OwnershipOptions {
   /** The library registry: the `throws` of a library model for R-ThrowPath. */
   readonly registry?: LibraryRegistry
-  /** Refuse `TSL-E305` findings (default: computed only, see the header). */
-  readonly enforceExactness?: boolean
+  /** The declared `//@ exact <param>` boundaries per function (T-P3-11). */
+  readonly exactParamNames?: ReadonlyMap<DeclId, readonly string[]>
 }
 
 export interface OwnershipFindings {
   /** The findings that refuse their declaration, one per (declaration, code,
    * message), in a deterministic order. */
   readonly refusals: readonly OwnershipRefusal[]
-  /** Every `TSL-E305` finding, enforced or not. */
+  /** Every `TSL-E305` finding (each is also a refusal). */
   readonly exactness: readonly ExactnessViolation[]
+  /** The declarations that rely on realm assumption 6 (spec 007 §6). */
+  readonly reliances: readonly RealmReliance[]
+  /** The reflective reads accepted through a declared `//@ exact` boundary. */
+  readonly exactAssumptions: readonly ExactnessAssumption[]
 }
 
 /** Run every wired pass over the program. Pure: the program is not changed. */
 export function ownershipFindings(program: TsirProgram, options: OwnershipOptions = {}): OwnershipFindings {
   const local = analyzeLocalMutation(program)
   const params = analyzeParamOwnership(program, options.registry === undefined ? {} : { registry: options.registry })
-  const exactness = analyzeExactness(program).violations
+  const exact = analyzeExactness(program, options.exactParamNames === undefined ? {} : { exactParamNames: options.exactParamNames })
+  const exactness = exact.violations
   const findings: OwnershipRefusal[] = [
     ...local.violations,
     ...params.violations,
     ...identityKeyViolations(program),
-    ...(options.enforceExactness === true ? exactness : []),
+    ...exactness,
   ]
   const seen = new Set<string>()
   const refusals = findings
@@ -78,7 +83,7 @@ export function ownershipFindings(program: TsirProgram, options: OwnershipOption
       return true
     })
     .sort((a, b) => (a.decl === b.decl ? a.code.localeCompare(b.code) : a.decl.localeCompare(b.decl)))
-  return { refusals, exactness }
+  return { refusals, exactness, reliances: exact.reliances, exactAssumptions: exact.assumptions }
 }
 
 /** Fill every function's `ownership` field (spec 007 §2: `ownedLocals`,

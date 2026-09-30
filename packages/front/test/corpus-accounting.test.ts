@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
@@ -71,7 +72,11 @@ describe("corpus accounting (T-P0-24)", () => {
  * harness in lower-expr.test.ts has no module-level type registry). */
 describe("record literals through the whole pipeline (T-P0-24)", () => {
   it("lowers `c ? {} : { f }` and `{ xs: [] }` with mapped record types and no diagnostic-shaped type", async () => {
-    const { program } = await extractCached("packages/front/test/fixtures/expr/tsconfig.json", repositoryRoot())
+    // The lowered shapes, before the ownership passes: since T-P3-11 R-Exact
+    // refuses the spreads of a parameter that are not in first position
+    // (`spread-merge.test.ts` pins which), so the test-only
+    // `reportOwnershipOnly` keeps them.
+    const { program } = await extractProgram("packages/front/test/fixtures/expr/tsconfig.json", { repoRoot: repositoryRoot(), reportOwnershipOnly: true })
     const module = program.modules.find((m) => m.path.endsWith("expr/input.ts"))
     const byName = (name: string) => module?.functions.find((f) => f.name === name)
     for (const name of ["emptyOrRecord", "emptyBag", "shortA", "shortMixed", "shortSpread"]) {

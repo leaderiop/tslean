@@ -7,17 +7,17 @@
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, type DeclarationOutcome as LoweredOutcome } from "./lower/module.ts"
-import type { ExactnessViolation } from "./ownership/exact.ts"
+import { REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { realmAssumptions } from "./ownership/realm.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
 import { numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
-import { attachSpecAnnotations } from "./specs.ts"
+import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 export { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
@@ -39,13 +39,28 @@ export interface DeclarationOutcome {
   readonly span?: SourceSpan
 }
 
+/** One declaration's reliance on realm assumption 6 (T-P3-11, spec 007 §6):
+ * the located `realm` assumption `id` its module carries (next to the
+ * module-wide `a:realm.6`), so a report names which declarations, and so
+ * which theorems about them, are conditional on it. */
+export interface RealmRelianceRecord {
+  readonly decl: DeclId
+  readonly assumption: typeof REALM_SIX
+  readonly id: Assumption["id"]
+  readonly span: SourceSpan
+  readonly note: string
+}
+
 export interface ExtractResult {
   readonly program: TsirProgram
   readonly outcomes: readonly DeclarationOutcome[]
-  /** R-Exact findings (`TSL-E305`, spec 007 §6) on the extracted program:
-   * computed on every extraction, refused only with `enforceExactness`
-   * (T-P3-08; the decision to enforce is T-P3-11's human gate). */
+  /** R-Exact findings (`TSL-E305`, spec 007 §6), each of which refused its
+   * declaration (enforced since T-P3-11; T-P3-08 only computed them). Every
+   * ownership round's findings are kept. */
   readonly exactnessFindings: readonly ExactnessViolation[]
+  /** The declarations of the extracted program that rely on realm
+   * assumption 6, sorted by declaration then position (T-P3-11). */
+  readonly realmReliances: readonly RealmRelianceRecord[]
 }
 
 export interface FrontExtractOptions {
@@ -62,12 +77,6 @@ export interface FrontExtractOptions {
   /** TEST ONLY (T-P0-47): keep the declarations TSL-E313/TSL-E314 refuse, for the
    * ownership-pass tests. See `ExtractOptions.keepReceiverMutation`. */
   readonly keepReceiverMutation?: boolean
-  /** Refuse the R-Exact findings (`TSL-E305`) instead of only reporting them
-   * in `exactnessFindings`. Off by default until T-P3-11's human gate decides:
-   * enforcing refuses a corpus declaration that is the subject of 25 merged
-   * theorems (H-12) (a spread over a parameter-derived record, which JavaScript
-   * copies own-property-wise). */
-  readonly enforceExactness?: boolean
   /** TEST ONLY (T-P3-08): run the ownership passes but refuse nothing, so the
    * pass unit tests (`ownership-local`, `ownership-params`) analyze the raw
    * lowered IR, which the refusals would otherwise prune. The same pin as
@@ -83,6 +92,7 @@ export async function extractProgram(
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
   const registry = await libraryRegistry
   let exactnessFindings: readonly ExactnessViolation[] = []
+  let realmReliances: readonly RealmRelianceRecord[] = []
   const lowered = await extractProgramInternal(tsconfigPath, {
     repoRoot: options.repoRoot,
     // Census plumbing (T-P0-13): the per-file workers restrict lowering to
@@ -110,15 +120,21 @@ export async function extractProgram(
         outcomes,
         refused.map((r) => ({ decl: r.decl, code: r.code, message: r.message, ...(spans.has(r.decl) ? { span: spans.get(r.decl) as SourceSpan } : {}) })),
       )
+      // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
+      // R-Exact, so they are scanned before the passes run.
+      const boundaries = collectExactBoundaries(program, options.repoRoot)
       // The ownership passes (T-P3-08, spec 007): refusing a declaration can
       // change another's verdict (a call site disappears), so to a fixpoint;
       // the set of functions only shrinks.
-      // Every round's R-Exact findings are kept (an enforced one refuses its
-      // declaration, so the next round no longer sees it).
+      // Every round's R-Exact findings are kept (each refuses its declaration,
+      // so the next round no longer sees it); the reliances on realm
+      // assumption 6 are the last round's, i.e. the final program's.
       const exactness = new Map<string, ExactnessViolation>()
+      let reliances: readonly RealmReliance[] = []
       for (;;) {
-        const findings = ownershipFindings(program, { registry, enforceExactness: options.enforceExactness === true })
+        const findings = ownershipFindings(program, { registry, exactParamNames: boundaries.paramNames })
         for (const f of findings.exactness) exactness.set(`${f.decl}\u0000${f.message}`, f)
+        reliances = findings.reliances
         if (findings.refusals.length === 0 || options.reportOwnershipOnly === true) break
         refuseAfterLowering(program, outcomes, findings.refusals)
       }
@@ -127,17 +143,37 @@ export async function extractProgram(
       resetTrustAssumptionIds()
       annotateTrust(program, project, options.repoRoot, policy)
       // Spec 007 §10: every report states the realm assumptions verbatim; they
-      // ride on every module (T-P3-06 built them, this wires them).
+      // ride on every module (T-P3-06 built them, this wires them). Then the
+      // per-declaration reliances on the sixth (T-P3-11): one located `realm`
+      // assumption `a:realm.6.<name>.<n>` each, and the declared exact
+      // boundaries of the functions that survived.
+      const surviving = new Set(program.modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]))
+      const records: RealmRelianceRecord[] = []
+      const counters = new Map<string, number>()
+      for (const reliance of reliances) {
+        if (!surviving.has(reliance.decl)) continue
+        const n = (counters.get(reliance.decl) ?? 0) + 1
+        counters.set(reliance.decl, n)
+        const name = reliance.decl.slice(reliance.decl.indexOf("#") + 1)
+        records.push({ decl: reliance.decl, assumption: REALM_SIX, id: `${REALM_SIX}.${name}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
+      }
+      realmReliances = records
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
-        ;(module.assumptions as unknown as Assumption[]).push(...realmAssumptions(span))
+        const own = (id: string): boolean => id.slice(id.indexOf(":") + 1, id.indexOf("#")) === module.path
+        ;(module.assumptions as unknown as Assumption[]).push(
+          ...realmAssumptions(span),
+          ...records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })),
+          ...module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []),
+        )
       }
+      ;(program.diagnostics as unknown as Diagnostic[]).push(...boundaries.diagnostics)
     },
   })
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances },
     tsconfigPath,
     options.repoRoot,
     registry,
