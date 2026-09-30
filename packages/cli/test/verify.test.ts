@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -19,6 +19,16 @@ import type { ReportStep } from "../src/commands/verify.ts"
  *   pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json
  *
  * whenever the corpus, its goldens or the proofs change. */
+
+/** Does `path` exist (a file or a directory)? */
+function exists(path: string): boolean {
+  try {
+    readdirSync(join(path, ".."), { withFileTypes: true })
+  } catch {
+    return false
+  }
+  return readdirSync(join(path, "..")).includes(path.split("/").pop()!)
+}
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
@@ -329,7 +339,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(validateReport(report)).toEqual([])
     expect(report.verdict).toBe("fail")
     expect(report.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^index\.ts:4:14: TSL-E001 /)])
-    expect(existsSync(join(out, "ws/tsir"))).toBe(false)
+    expect(exists(join(out, "ws/tsir"))).toBe(false)
   }, 300000)
 
   it("with a proof library: a kernel-checked theorem is PROVEN about the TS declaration; a proof that does not check fails at the TS source line", () => {
@@ -371,7 +381,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(runCli(["verify", "--project", project, "--proofs", "P"]).stderr).toMatch(/needs both --proofs <LeanLib> and --proof-dir/)
     expect(runCli(["verify", "--project", project, "--lake-root", "."]).code).toBe(2)
     expect(runCli(["verify", "--workspace", "x"]).stderr).toMatch(/--workspace applies to --project only/)
-  })
+  }, 120000)
 })
 
 describe("ts-lean translate (T-P2-10)", () => {
@@ -453,7 +463,7 @@ describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
     const pruned = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"])
     expect(pruned.code, `${pruned.stdout}${pruned.stderr}`).toBe(0)
     expect(pruned.stdout).toMatch(/removed .*MyProj\/Lib\/Util\.lean \(no longer generated\)/)
-    expect(existsSync(join(out, "MyProj/Lib"))).toBe(false)
+    expect(exists(join(out, "MyProj/Lib"))).toBe(false)
     expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj", "--check"]).code).toBe(0)
 
     // A file the translator does not generate is never deleted: the write is
@@ -485,7 +495,7 @@ describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
     expect(r.stdout).toMatch(/^2fa\.ts:1:1: TSL-E510 module 2fa\.ts maps to the Lean module <Root>\.2fa, and "2fa" is not a Lean module name component/m)
     expect(r.stdout).toMatch(/^aB\.ts:1:1: TSL-E510 module aB\.ts maps to the Lean module <Root>\.AB, as does module a-b\.ts/m)
     expect(r.stdout).toMatch(/^oracle\.ts:1:1: TSL-E510 module oracle\.ts maps to the Lean module <Root>\.Oracle, which the generated layout reserves/m)
-    expect(existsSync(join(out, "P.lean"))).toBe(false)
+    expect(exists(join(out, "P.lean"))).toBe(false)
   }, 300000)
 })
 

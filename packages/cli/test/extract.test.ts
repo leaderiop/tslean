@@ -1,8 +1,18 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+
+/** Does `path` exist (a file or a directory)? */
+function exists(path: string): boolean {
+  try {
+    readdirSync(join(path, ".."), { withFileTypes: true })
+  } catch {
+    return false
+  }
+  return readdirSync(join(path, "..")).includes(path.split("/").pop()!)
+}
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
@@ -94,7 +104,7 @@ describe("ts-lean extract CLI", () => {
     expect(r.code, r.stdout + r.stderr).toBe(2)
     expect(r.stdout).toMatch(/^index\.ts:4:14: TSL-E001 Ill-typed file: TS2322: /m)
     expect(r.stderr).toContain("project refused")
-    expect(existsSync(join(dir, "out"))).toBe(false)
+    expect(exists(join(dir, "out"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -134,7 +144,7 @@ describe("ts-lean extract CLI", () => {
     const r = runCli(["extract", "--project", "tsconfig.json", "--out", "out"], dir)
     expect(r.code, r.stdout + r.stderr).toBe(2)
     expect(r.stdout).toMatch(/^program\.ts:1:1: TSL-E510 module program\.ts and the program index map to one TSIR document program\.tsir\.json/m)
-    expect(existsSync(join(dir, "out"))).toBe(false)
+    expect(exists(join(dir, "out"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 })

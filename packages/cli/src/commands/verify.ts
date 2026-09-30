@@ -780,7 +780,9 @@ function textSummary(report: Record<string, unknown>, gate: boolean): string {
     lines.push(`verify: ${s.step}: ${s.status} — ${s.detail}`)
     for (const f of s.failures) {
       const lean = f.lean === null ? "" : `${f.lean.file}:${f.lean.line}:${f.lean.column}: `
-      const at = f.ts.length === 0 ? " (no TS declaration located)" : ` — at ${f.ts.map((t) => `${t.file}:${t.line}:${t.column} (${t.decl})`).join(", ")}`
+      // A refused project's diagnostic is located in its message already.
+      const selfLocated = f.lean === null && /^\S+:\d+:\d+: TSL-E\d+ /.test(f.message)
+      const at = f.ts.length === 0 ? (selfLocated ? "" : " (no TS declaration located)") : ` — at ${f.ts.map((t) => `${t.file}:${t.line}:${t.column} (${t.decl})`).join(", ")}`
       lines.push(`  ${lean}${f.message}${f.theorem === null ? "" : ` [in ${f.theorem}]`}${at}`)
     }
   }
