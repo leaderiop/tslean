@@ -21,6 +21,8 @@ touches:
   - ".reports/tsl/drt/**"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-60-bracket-index-semantics.md"
+  - ".plan/phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: [EV-04, EV-11]
