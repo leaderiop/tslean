@@ -3,9 +3,9 @@ id: T-P2-10
 title: "`ts-lean translate` / `verify` commands and the tsl-report/0 skeleton"
 phase: P2
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-drt-cli
+claimed_at: 2026-09-30T16:20Z
 size: M
 priority: normal
 depends_on: [T-P2-09, T-P2-08]
@@ -20,6 +20,7 @@ touches:
 kpis: [TSL-S4, TSL-S5]
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-166
 ---
 
 # T-P2-10 — `ts-lean translate` / `verify` commands and the tsl-report/0 skeleton
