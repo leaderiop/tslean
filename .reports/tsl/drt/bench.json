@@ -1,0 +1,11 @@
+{
+  "format": "tsl-drt-bench/0",
+  "profile": "pr",
+  "seed": 1592606800,
+  "processes": 1,
+  "cases": 16603,
+  "seconds": 3.33,
+  "casesPerSecond": 4986,
+  "casesPerSecondPerProcess": 4986,
+  "note": "one process = one driver thread (generation, encoding, comparison), one Node worker thread per module and one tsl-oracle process; timings are machine- and load-dependent"
+}

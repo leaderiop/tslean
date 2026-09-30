@@ -226,7 +226,7 @@ export function retype(v: TslValue, declared: TsirType | null, ctx: ValueTypeCon
   const { ty, decl } = resolveType(declared, { ctx, ambiguous: null })
   if (ty === null || structural(ty)) return v
   // `T | undefined`: a present value is read at `T` (found by the nightly
-  // profile: `findReceipt(): string | undefined` answering "+Inf").
+  // profile: a `string | undefined` result answering "+Inf").
   if (ty.k === "option") return v.k === "undef" ? v : retype(v, ty.some, ctx)
   const text = sentinelText(v)
   if (text !== undefined) return stringTyped(ty, decl) ? { k: "str", value: text } : v
