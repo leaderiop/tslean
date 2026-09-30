@@ -3,7 +3,7 @@ id: T-P2-49
 title: "A string-keyed element access on a record (`k[\"with space\"]`) is emitted as `TsLean.Array.atIndex` over the record: Lean that does not elaborate"
 phase: P2
 lane: translate
-status: todo
+status: done
 owner: null
 claimed_at: null
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-49 — String-keyed element access on a record
 
-> **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** translate · **Priority:** normal
 > **Found by:** T-P2-46 (omp-translate-47, 2026-09-30), quoted-field probes.
 
 ## Goal
@@ -45,9 +45,9 @@ emits `TsLean.Array.atIndex k (TsLean.JsString.ofUtf16 "with space")` followed b
 
 ## Acceptance criteria
 
-- [ ] every row agrees with Node in the real Lean compiler
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0
+- [x] every row agrees with Node in the real Lean compiler
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -55,3 +55,6 @@ emits `TsLean.Array.atIndex k (TsLean.JsString.ofUtf16 "with space")` followed b
 
 ### 2026-09-30 · omp-translate-47 · created
 - Probe: `packages/translate/test/fixtures/lean-reserved-names/input.ts` with `k["with space"]` read in `sumKnobs` (removed from the fixture; the record's construction with those fields is covered there).
+
+### 2026-09-30T15:30Z · claude-reviewer-p250 · todo → done
+- Done by **T-P2-50** (merged with it): an element access on a record or a tagged union reads the field its key denotes (`recordElementKey`, `packages/front/src/lower/expr.ts`; also for assignment targets, `o[p] = v` being `o.q = v`), the key being the value its constants compute; a key the record does not declare, a key the constants do not fix, or an enum value is refused TSL-E214, located (a front-end code rather than a TSL-E5xx: the refusal happens at lowering). Rows in `packages/translate/test/literal-node-text.test.ts`: `knobs` (`"with space"`, `"a»b"`, `mut`, a lone-surrogate key, against Node in real Lean), `elemLit`/`elemComputed`/`elemOptional`, `elemUnion` (a non-literal key, refused located). `gen-corpus-lean --check` → 0; `pnpm check` → 0.

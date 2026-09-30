@@ -3,7 +3,7 @@ id: T-P2-50
 title: "An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = \"q\"`, `q = \"p\"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw"
 phase: P2
 lane: front
-status: review
+status: done
 owner: claude-impl-p250
 claimed_at: 2026-09-30T10:48:02Z
 size: M
@@ -27,6 +27,9 @@ touches:
   - "packages/translate/src/refusal.ts"
   - "packages/translate/test/checker-string-fidelity.test.ts"
   - ".plan/phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-49-record-string-key-access.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
@@ -35,7 +38,7 @@ ccr: null
 
 # T-P2-50 — Literal node texts and checker property names: the T-P2-47 residuals
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
 > **Found by:** the T-P2-47/T-P2-46 review (omp-reviewer-3, 2026-09-30), reviewer probe on the T-P2-46 stack (extract → emit → real Lean vs fresh Node). Step 0 found by T-P2-48 (claude-impl-48) and shown silent by its review (claude-reviewer-48, 2026-09-30).
 
 ## Goal
@@ -103,3 +106,11 @@ Plain record property names (`{ readonly "\uD800": number }`) arrive from the ch
 - Filed: **T-P2-54** (two pre-existing Lean elaboration errors standing in for refusals, independent of names: methods of a class refused TSL-E107 are extracted against the missing `Record_<Class>`; a `switch`/ternary on a data-class union's `_tag` projects the narrowed field from the union). Not added to T-P2-EXIT's depends_on (reviewer's call).
 - Open: none.
 
+
+### 2026-09-30T15:30Z · claude-reviewer-p250 · review → done
+- Review: rebased onto `8523c4fc` (T-P2-43 merged; one import conflict in `externals.ts`, both imports kept), then onto main at merge. Diff read against Goal/Instructions. Adversarial probes (reviewer scratchpad fixture, extract → emit → real Lean vs fresh Node), results on the branch as handed in: **agree** — `["__proto__"]: n` (own field), shorthand `{ __proto__ }`, spreads interleaved with computed keys (`{ [q]: n, ...{ q: 3 }, [p]: … }`), `0x10`/`1_000`/`[-0]`/`[0.5]`/`` [`${1e21}`] ``/`[9007199254740993]`, a numeric enum's members as keys, a union tag through `u["kind"]`, `o[1]`/`o["1"]`/optional `o["x"]`, `o["toString"]` on a record declaring it; **refused, located** — `[k]` after a closure write (TSL-E302), a key mutated through an alias inside a function (TSL-E314), a union tag through a computed key's dup (TS error), a getter; **SILENT, fixed here** — (1) `const kc = sp as "q"` with `sp = "p"`, then `{ [kc]: n }`: the key came from `kc`'s TYPE (`q`) while JavaScript uses its value (`p`); Lean `n`, Node `-1`. (2) The key read from the type did not mention `kc` in the TSIR, so a key naming a REFUSED constant kept its reader extracted: `const ka: "q" = JSON.parse('"p"')` (ka refused E100, `anyKey` extracted and wrong), `const kn = m.get("y")!` (kn refused E217, reader extracted and wrong), `declare const kd: "q"` then `o[kd]` (kd refused E230, `declElem` extracted; Node throws ReferenceError). (3) `{ __proto__: n }` and `{ "__proto__": n }` set the PROTOTYPE (no own property), but were read as the field `__proto__`: Lean `n`, Node `Object.prototype` (3/3 rows, elaborates).
+- Reviewer fix (commit `c45ecf17`, red on the handed-in branch: the refusal test lists 7 declarations it extracted): `literalKeyOf` computes the key from the SOURCE (`constantKeyValue`: a string/numeric literal, a signed numeric literal, a template of such values, an identifier naming a non-ambient `const` with an initializer — followed across modules and namespace imports —, an enum member of a non-ambient enum, a plain member of a non-ambient `const` object literal with no spread/computed/method/accessor member; through parentheses, `satisfies`, `as`, `<T>`, `!`, which never change a run-time value), then requires the checker's type to be that ONE literal (a disagreement — an assertion upstream — is refused). A parameter, a `let`, a call, a getter, an ambient declaration (`.d.ts` or `declare`) is refused TSL-E214 at the key expression. `pureKeyExpression`/`isValuePreservingAssertion` are gone. Narrowed `let` keys and literal-typed parameters are now refused (conservative: their value is the caller's / the flow's). `__proto__: v` with a non-computed name is refused TSL-E214. Rows: 6 new Node-vs-Lean functions (`importKey`, `nsKey` via `import * as`, `chainKey` through `const`s and a template, `numForms`, `protoComputed`, `protoShorthand`; 96 `#guard` rows, was 78) and 8 new located refusals (`castUpKey`, `anyKey`, `ambientElem`, `narrowed` + its caller E217, `protoKey`, `protoQuoted`), fixture `keys.ts` added.
+- Comment escaping checked: every name/path into `/-- … -/` goes through `docCommentText` (both `/-` and `-/` broken, lone surrogates escaped); line comments through `lineCommentText` (`\n`/`\r` escaped; Lean ends a line comment only at `\n`). The DRT oracle header `/-! DRT oracle for \`${mod.path}\`` still writes the module path raw — a path with `/-` or `-/` would open/close a comment (LOUD: the oracle file would not parse); noted, not blocking.
+- T-P2-49: its goal and every acceptance row are met here (`knobs`: `"with space"`, `"a»b"`, `mut`, a lone-surrogate key against Node; `elemUnion`: a non-literal key refused located; reads and writes through `recordElementKey`) — closed as done by this merge.
+- Filed: **T-P2-56** (critical-path, added to T-P2-EXIT's depends_on — a silent divergence class): a module-level statement that is not a declaration (`W.A = 5` through an alias, `Object.defineProperty(G, …)`) is refused on its own (unlocated `unknown-<kind>` outcome) while the constants it changes and their readers stay extracted (`aliasTopVal`: Lean 1, Node 5); `declare const kdi = "q"` is extracted as a program constant (Lean returns, Node throws). Pre-existing, independent of keys. T-P2-54 extended with two more loud cases (union common field `u.x`; an object literal whose tag is a union-typed value). **T-P2-54 is not added to T-P2-EXIT**: it is loud (Lean does not elaborate), not a divergence class, like T-P2-55.
+- Acceptance (reviewer, load 50–70): `pnpm vitest run packages/translate/test/literal-node-text.test.ts packages/translate/test/checker-string-fidelity.test.ts packages/front/test` → 45 files / 3198 passed; `pnpm check` → exit 0 (157 files / 4201 tests); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-loop-examples`/`gen-lean-grids`/`gen-lean-tokens --check` → 0 (corpus byte-identical); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → ok; `check-lean-axioms` TsLean/TsLean.Examples/TsLeanCorpus/TsLeanProofs → 0; `pnpm ts-lean verify --gate --report <scratchpad> --digest packages/cli/test/golden/corpus.report.digest.json` → pass (323 decls, 248 built, 589 PROVEN), digest byte-identical; `spec/scripts/check-registries`/`check-links`/`check-ccr`/`check-dod-table` → 0; `node scripts/check-plan.mjs` → 0.

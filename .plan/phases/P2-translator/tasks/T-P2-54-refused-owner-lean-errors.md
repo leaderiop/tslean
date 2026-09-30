@@ -76,3 +76,6 @@ Every declaration the pipeline reports `extracted` elaborates in Lean. What it c
 
 ### 2026-09-30 · claude-impl-p250 · created
 - Found writing the T-P2-50 rows: `classes.ts#Named` (methods extracted, `Record_Named` undeclared) and a data-class union `switch` (`boomN`), both with plain names — neither is a name-from-text bug, so T-P2-50's rows avoid them (TSIR-level class assertions; a tag switch returning constants).
+
+### 2026-09-30 · claude-reviewer-p250 · todo → todo (extended)
+- Two more emissions that do not elaborate, found by the T-P2-50 review probes (plain `kind` unions, no data classes, independent of keys), both LOUD: (3) a union's common field read without narrowing, `u.x` (and `u["x"]`) with `type U = { kind: "a"; x: number } | { kind: "b"; x: number }`, emits the projection `u.x` on `Union_U` (`Invalid field 'x'`); (4) an object literal whose tag is a union-typed value, `const t: "a" | "b" = …; const u: U = { kind: t, x: n }`, is built as the synthesized `Shape_kind_x` record and passed where `Union_U` is expected (`Application type mismatch`). Either emit them (a `match` over the variants; a `match` on the tag value) or refuse, located; rows against Node in real Lean. Not in T-P2-EXIT's depends_on (loud, not a divergence class).
