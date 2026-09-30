@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A second binding of an id in one declaration is now a well-scopedness violation (an internal error of the front-end). The id stays a string of the `l:` form, so the schema and the `tsir/0` spelling are unchanged (§8); the id of a binding that shadows nothing and of every parameter is unchanged, and a consumer that derived a Lean or SMT name from the text after the last `#` must now use the text after `l:` (the translator's `localName`). |
+> | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1) and moves the spelling to `tsir/0.2` (§8.1, §8.2): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A `tsir/0.2` producer binds no id twice in a declaration (the front-end checks it on every extraction). The key set and node kinds are unchanged, but the spelling of a later binding's id is new, and a consumer that derived a name from the text after the last `#` (the translator did) would misread it, so it is a new spelling, not a format-neutral rule; `tsir/0.1` and `tsir/0` documents read losslessly under it: a repeated id there keeps its shadowing meaning.
 > | Change History | 1.9 (2026-09-30): CCR-EL-162 — T-P3-11 (EL-COMP-007 revision 1.5): §8.1 records that the sixth `realm` assumption `a:realm.6`, the per-declaration reliances on it (`a:realm.6.<name>.<n>`, kind `realm`) and the declared exact boundaries (`a:exact.<fn>.<param>`, kind `cast`) are facts in the existing `assumptions` field with existing kinds: no key, node or kind is added, so the spelling stays `tsir/0.1` (§8.2). |
 > | Change History | 1.8 (2026-09-30): CCR-EL-161 — T-P0-59 follows §8's own rule, as the human owner decided (2026-09-30): the additive changes made since `tsir/0` take the minor spelling `tsir/0.1`, and the three paragraphs that kept the `tsir/0` spelling for them (`extCall.receiver`, `spreadMerge`, the populated `ownership` facts) are withdrawn. §8 now records the version history (what `tsir/0.1` adds) and the accepted-range rule: producers write `tsir/0.1`; every decoder accepts exactly `tsir/0.1` and `tsir/0` (reading `tsir/0` as `tsir/0.1` is lossless, argued in §8), refuses any other version before decoding, and refuses every key the schema does not declare, at any depth, instead of dropping it, so a future additive key fails loudly in an older consumer. §1's `schemaVersion` row states the range. The versions are spelled only in `packages/tsir/src/version.ts`; module documents stored without their envelope (the corpus goldens) take their version from their container (the golden manifest's `schemaVersion`). |
 > | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: the rule holds for every accepted version, §8.] |
@@ -166,8 +166,11 @@ lambda parameter, at any depth) has its own `LocalId`: the first binding of a na
 declaration is `l:<name>`, a later one `l:<name>#<k>` with the least `k ≥ 2` not yet issued, in
 lowering order (a method's receiver `l:self` is issued first). `#` is not an identifier
 character, so no source name spells a numbered id; the source name is the `name` field (and the
-id without `l:` and the `#<k>` suffix). A declaration binds no id twice, in nested and in
-sibling scopes alike, so an id names exactly one binding; the `requires`/`ensures` expressions
+id without `l:` and the `#<k>` suffix), and a consumer never parses anything else out of an id.
+A `tsir/0.2` declaration binds no id twice, in nested and in sibling scopes alike, so an id
+names exactly one binding; a document of an earlier spelling (`tsir/0.1`, `tsir/0`: ids were one
+per name) may bind an id again, and there an inner binding of an id shadows the outer one for
+the rest of its scope, as the rules below state (§8.2); the `requires`/`ensures` expressions
 are lowered apart from the body and number their own lambda parameters. A consumer that names
 locals (the translator's Lean identifiers) must give two bindings visible at once two names:
 a bare block's statements are spliced into the enclosing list, where the block's bindings stay
@@ -309,6 +312,7 @@ drifting fails the merge gate.
 | `tsir/0.1` | The optional `extCall.receiver` key: a member call carries the value it is called on; a call with no receiver omits the key. | CCR-EL-141 |
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
+| `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
 
 The rules stated since `tsir/0` without a new key, node or kind (the front-end never
 produces `option.none = "both"`, CCR-EL-148; cyclic declaration groups and variant
@@ -329,15 +333,15 @@ cast; a dedicated kind would be a version step, T-P3-13).
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.1`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.2`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (`loadProgram`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.2`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.3`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -357,14 +361,24 @@ other producer or consumer names them through it.
   `tsir/0.1` document under the old spelling and reads as such. A document written
   before CCR-EL-141 by a front-end that dropped a member call's receiver reads as the
   receiver-less call it states; that loss happened in its producer, not in the reading.
+- **Reading `tsir/0.1` (and `tsir/0`) as `tsir/0.2` is lossless.** The schema is the
+  same, so every such document decodes to the same value and re-encodes to the same
+  bytes. Its meaning is kept too: its ids are one per name, and §5.1 gives a repeated id
+  the meaning it had (the inner binding shadows the outer one for the rest of its scope);
+  a `tsir/0.2` consumer names the two bindings apart (the translator's
+  `packages/translate/src/scoped-names.ts`) and every consumer that keys facts by id reads
+  the scoped facts as before (the SMT encoder restores a shadowed binding at scope exit).
+  A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
+  states the spliced scope (the block's binding visible to the rest of the list): that
+  loss happened in its producer, and the reading keeps what the document states.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container
   states it (the golden `manifest.json` key `schemaVersion`, the program index), and a
   reader passes that version to `decodeTsirModule`, which applies the same rules.
 - **Generated Lean files** carry the producer's spelling in their header
-  (`GENERATED by ts-lean translate (tsir/0.1)`); the regeneration guard recognises a
+  (`GENERATED by ts-lean translate (tsir/0.2)`); the regeneration guard recognises a
   header naming any accepted version, since the header's hash covers the body only.
 
-The next additive change takes `tsir/0.2` and is appended to the range only if every
+The next additive change takes `tsir/0.3` and is appended to the range only if every
 earlier document reads losslessly under it; otherwise it is a `tsir/1` change.

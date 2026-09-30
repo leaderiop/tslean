@@ -6,6 +6,7 @@ import {
   ACCEPTED_SCHEMA_VERSIONS,
   SCHEMA_VERSION,
   TSIR_0,
+  TSIR_0_1,
   decodeTsirModule,
   decodeTsirProgram,
   encodeTsirProgram,
@@ -13,9 +14,9 @@ import {
 } from "../src/index.ts"
 import type { TsirProgram } from "../src/index.ts"
 
-/* EL-COMP-005 §8 (CCR-EL-161, T-P0-59): producers write `tsir/0.1`;
- * decoders accept exactly `tsir/0.1` and `tsir/0`, and refuse unknown
- * versions and unknown keys at any depth. */
+/* EL-COMP-005 §8 (CCR-EL-161, T-P0-59; CCR-EL-163, T-P0-58): producers
+ * write `tsir/0.2`; decoders accept exactly `tsir/0.2`, `tsir/0.1` and
+ * `tsir/0`, and refuse unknown versions and unknown keys at any depth. */
 
 const sample = (): Record<string, unknown> =>
   JSON.parse(readFileSync(new URL("sample.tsir.json", import.meta.url), "utf8")) as Record<string, unknown>
@@ -43,15 +44,17 @@ function findNode(value: unknown, kind: string): Record<string, unknown> | undef
 }
 
 describe("TSIR version spelling", () => {
-  it("producers write tsir/0.1; the accepted range is exactly tsir/0.1 and tsir/0", () => {
-    expect(SCHEMA_VERSION).toBe("tsir/0.1")
+  it("producers write tsir/0.2; the accepted range is exactly tsir/0.2, tsir/0.1 and tsir/0", () => {
+    expect(SCHEMA_VERSION).toBe("tsir/0.2")
+    expect(TSIR_0_1).toBe("tsir/0.1")
     expect(TSIR_0).toBe("tsir/0")
-    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.1", "tsir/0"])
+    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.2", "tsir/0.1", "tsir/0"])
   })
 
-  it("the committed sample is a tsir/0.1 document", () => {
-    expect(sample().schemaVersion).toBe("tsir/0.1")
-    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.1")
+  it("the committed sample is a tsir/0.2 document with a numbered local id", () => {
+    expect(sample().schemaVersion).toBe("tsir/0.2")
+    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.2")
+    expect(JSON.stringify(sample())).toContain('"l:x#2"')
   })
 
   it("the golden manifest states the version of its envelope-less modules", () => {
@@ -60,7 +63,7 @@ describe("TSIR version spelling", () => {
 })
 
 describe("unknown versions are refused", () => {
-  it.each(["tsir/0.2", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
+  it.each(["tsir/0.3", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
     expect(() => decodeTsirProgram({ ...sample(), schemaVersion: version })).toThrow(/unsupported TSIR schema version/)
   })
 
@@ -71,7 +74,7 @@ describe("unknown versions are refused", () => {
 
   it("refuses a module decoded under an unknown version", () => {
     const module = (sample().modules as unknown[])[0]
-    expect(() => decodeTsirModule("tsir/0.2", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.2"/)
+    expect(() => decodeTsirModule("tsir/0.3", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.3"/)
     expect(() => decodeTsirModule(undefined, module)).toThrow(/unsupported TSIR schema version/)
   })
 })
@@ -132,7 +135,14 @@ describe("unknown keys are refused, never dropped", () => {
   })
 })
 
-describe("tsir/0 is read losslessly as tsir/0.1", () => {
+describe("tsir/0 and tsir/0.1 are read losslessly as tsir/0.2", () => {
+  it("a tsir/0.1 document decodes and re-encodes byte-identically", () => {
+    const doc = { ...sample(), schemaVersion: TSIR_0_1 }
+    const decoded = decodeTsirProgram(doc)
+    expect(decoded.schemaVersion).toBe("tsir/0.1")
+    expect(toCanonicalJson(encodeTsirProgram(decoded))).toBe(toCanonicalJson(doc))
+  })
+
   it("a tsir/0 document decodes and re-encodes byte-identically", () => {
     const doc = { ...sample(), schemaVersion: TSIR_0 }
     const decoded = decodeTsirProgram(doc)
@@ -144,10 +154,11 @@ describe("tsir/0 is read losslessly as tsir/0.1", () => {
     expect(() => decodeTsirProgram({ ...sample(), schemaVersion: TSIR_0, extensions: {} })).toThrow(/excess property/)
   })
 
-  it.each(goldenModules)("golden %s decodes to the same value under tsir/0 and tsir/0.1", (name) => {
+  it.each(goldenModules)("golden %s decodes to the same value under tsir/0, tsir/0.1 and tsir/0.2", (name) => {
     const raw: unknown = JSON.parse(readFileSync(new URL(name, GOLDEN_DIR), "utf8"))
     const asCurrent = decodeTsirModule(SCHEMA_VERSION, raw)
     expect(decodeTsirModule(TSIR_0, raw)).toEqual(asCurrent)
+    expect(decodeTsirModule(TSIR_0_1, raw)).toEqual(asCurrent)
     expect(toCanonicalJson(asCurrent)).toBe(toCanonicalJson(raw))
   })
 })

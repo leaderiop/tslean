@@ -4,7 +4,8 @@
 >
 > | Property       | Value |
 > | -------------- | ----- |
-> | Revision       | 1.24 |
+> | Revision       | 1.25 |
+> | Change History | 1.25 (2026-09-30): CCR-EL-163 — T-P0-58: the TSIR goldens are `tsir/0.2` module documents (one `LocalId` per binding); the ids of later bindings of a name in 8 functions change (`l:x#2`…), the corpus Lean files do not. |
 > | Change History | 1.24 (2026-09-30): CCR-EL-161 — T-P0-59: the TSIR goldens are `tsir/0.1` module documents; `manifest.json` gains `schemaVersion` (the version of its envelope-less modules, which every reader passes to the decoder); no module golden and no corpus file changed. |
 > | Change History | 1.23 (2026-09-30): T-P0-32 (gate H-11, option A) — `apps/permission-provenance.ts#visit` keys its `seen` guard on the role name instead of the `Role` reference; provenance row added below, stating how the fixture now deviates from qadi. The body of this file (rules, layout, type-validity ratchet, provenance table and change history 1.17–1.21), lost when T-P2-09 (`ec81d32`) rewrote the header, is restored from `ec81d32^`. |
 > | Change History | 1.22 (2026-09-28): T-P2-09 — the TSIR goldens gain their Lean twins: `lean/TsLeanCorpus/` holds one namespace-wrapped Lean file per apps module (translated from the goldens through `@ts-lean/translate`'s `translateProgram`), and `scripts/gen-corpus-lean.mjs --check` (merge-gate 28, check-step 74) byte-compares regeneration against the committed corpus. The lake-build gate (check-step 75) is deferred: the emitted modules reference facade functions and externals that do not exist yet — the frontier is recorded in `.plan/reports/P2-corpus-frontier.md` with one follow-up class each. |
@@ -46,7 +47,7 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 | `apps/authorization-service.ts` | app | BDD-S10, BDD-S11, BDD-S12, BDD-S13 (REQ-EL-003) | pure transitions; E channel exercised via `Effect.fail` — typed, never thrown | planned |
 | `golden/authorization-service.elir.json` | golden | BDD-S10..S13-class (REQ-EL-003) | ELIR elir/0; byte-identical re-extraction verified | planned |
 | `golden/authorization-service.lean` | golden | REQ-EL-003 | emitted Lean; input to `effect-lean check` (DoD 8) | planned |
-| `golden/tsir/**` (+ `manifest.json`) | golden | REQ-EL-011-adjacent (T-P0-14, TSL-C1/TSL-S6) | canonical TSIR module (`tsir/0.1`, the version `manifest.json` states in `schemaVersion`) per `fixtures/apps` module; regeneration is byte-identical (merge-gate 27); advisory diagnostics excluded (review I4) | planned |
+| `golden/tsir/**` (+ `manifest.json`) | golden | REQ-EL-011-adjacent (T-P0-14, TSL-C1/TSL-S6) | canonical TSIR module (`tsir/0.2`, the version `manifest.json` states in `schemaVersion`) per `fixtures/apps` module; regeneration is byte-identical (merge-gate 27); advisory diagnostics excluded (review I4) | planned |
 | `corpus/positive/` (15 files) | corpus | MOD-EL-002 R-1 rules; KPI-res-01 | one minimal program per accepted rule; must extract 100% | planned |
 | `corpus/negative/` (36 files) | corpus | MOD-EL-002 R-2 rules; §92 negative suite | one violation per file with `// expect-reject: E0xx`; exact-code match enforced | planned |
 | `assumptions/*.json` (3 files) | assumptions | §17 P4 verification reports (DP-M08) | per-corpus declared assumptions (assumptions/0); embedded in el-report/0 | planned |

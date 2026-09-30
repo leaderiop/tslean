@@ -5,7 +5,6 @@ import type { TsirExpr, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir
 import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
-import { TranslatorRefusal } from "../src/refusal.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -159,8 +158,13 @@ describe("emitted names of TSIR locals (T-P0-58)", () => {
     expect(ids(out.body)).toEqual(["l:x", "l:a", "l:a", "l:x#0", "l:x", "l:x#0"])
   })
 
-  it("refuses a TSIR that binds an id again where it is visible (pre-T-P0-58 producers): TSL-E500", () => {
-    expect(() => withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:a")), ret(v("l:x"))]))).toThrow(TranslatorRefusal)
-    expect(() => withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:a"))]))).toThrow(/TSL-E500: the local `x` \(l:x\) is bound again/)
+  it("a repeated id of an earlier spelling (tsir/0.1: one id per name) keeps its meaning: the inner binding shadows, named apart", () => {
+    // `let l:x = a; let l:x = a; return l:x`: the second binding shadows the
+    // first for the rest of the list, as the tsir/0.1 document states.
+    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), ret(v("l:x"))]))
+    expect(ids(out.body)).toEqual(["l:x", "l:a", "l:x#0", "l:x", "l:x#0"])
+    // In a nested scope the outer binding is visible again after it.
+    const nested = withEmissionNames(fn([letS("l:x", v("l:a")), iff([letS("l:x", v("l:x")), ret(v("l:x"))]), ret(v("l:x"))]))
+    expect(ids(nested.body)).toEqual(["l:x", "l:a", "l:a", "l:x#0", "l:x", "l:x#0", "l:x"])
   })
 })

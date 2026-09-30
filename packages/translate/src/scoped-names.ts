@@ -1,5 +1,5 @@
 import type { ExprField, LocalId, ObjectSource, Place, TsirExpr, TsirFunction, TsirParam, TsirStmt } from "@ts-lean/tsir"
-import { assertNever, refuse } from "./refusal.ts"
+import { assertNever } from "./refusal.ts"
 
 /** Lean names of TSIR locals (T-P0-58, EL-COMP-005 §5.1).
  *
@@ -25,10 +25,12 @@ import { assertNever, refuse } from "./refusal.ts"
  * TSIR splices into its parent list, let the inner `const x` outlive the
  * block (`bareConst(3)` was 6 in Lean, 5 in Node).
  *
- * A binding whose id is ALREADY visible (a second binding of one id: a TSIR
- * produced before ids were per binding, or by a faulty producer) is refused
- * (`TSL-E500`): the document itself may have spliced a block, so no naming
- * can recover the JavaScript scope. */
+ * A binding whose id is ALREADY visible occurs only in a document of an
+ * earlier spelling (`tsir/0.1`, `tsir/0`: ids were one per name). It keeps
+ * the meaning it has there (§5.1, §8.2): the inner binding shadows the outer
+ * one for the rest of its scope. It is named apart like any other shadowing
+ * binding, so the Lean means what the document means (and a shadowing `let
+ * mut` elaborates). */
 
 type Env = ReadonlyMap<string, string>
 
@@ -66,14 +68,12 @@ function sourceName(id: string): string {
 /** Bind `id` in `env`: its emitted id is the source name when that is free
  * among the visible bindings, else the unique id itself. */
 function bind(env: Env, id: string): [Env, LocalId] {
-  if (env.has(id)) {
-    refuse("TSL-E500", `the local \`${sourceName(id)}\` (${id}) is bound again where a binding of the same id is visible: a TSIR local id names one binding (EL-COMP-005 §5.1, T-P0-58), re-extract the program`)
-  }
   const taken = new Set(env.values())
   const base = `l:${sourceName(id)}`
   let emitted = !taken.has(base) ? base : id
   // `l:x` itself taken by a binding of another id (`l:x#2`, bound before it in
-  // the walk): a spelling the front-end never issues.
+  // the walk), or the id itself visible (an earlier spelling's repeated id): a
+  // spelling the front-end never issues.
   if (taken.has(emitted)) emitted = `${base}#0`
   while (taken.has(emitted)) emitted = `${emitted}0`
   const next = new Map(env)

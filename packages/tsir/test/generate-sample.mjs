@@ -56,7 +56,8 @@ const body = [
   { k: "assign", target: { k: "field", base: { k: "local", local: "l:obj" }, name: "value" }, value: lit(2) },
   { k: "assign", target: { k: "index", base: { k: "local", local: "l:arr" }, index: lit(0) }, value: lit(2) },
   ...expressionSamples.map((sample) => ({ k: "expr", expr: sample })),
-  { k: "if", cond: lit(true), then: [{ k: "continue", label: null }], else: [{ k: "break", label: "outer" }] },
+  // `l:x#2`: a later binding of `x` (tsir/0.2, one id per binding, CCR-EL-163).
+  { k: "if", cond: lit(true), then: [{ k: "let", id: "l:x#2", name: "x", type: num, mutable: false, init: variable("l:x") }, { k: "continue", label: null }], else: [{ k: "break", label: "outer" }] },
   { k: "switch", scrutinee: variable(), cases: [{ match: { k: "literal", values: [0, 1] }, body: [{ k: "break", label: null }], fallsThrough: false }], default: [] },
   { k: "forOf", binding: "l:item", iterable: expressionSamples[16], body: [], label: null },
   { k: "loop", kind: "while", init: [], cond: lit(false), update: [], body: [], label: "outer" },

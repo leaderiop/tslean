@@ -1,5 +1,5 @@
 {
-  "contentHash": "e01561674e87629a3a18cc0baf8a2272c8f8cb29b87143c2f83bf60f424d9797",
+  "contentHash": "52f395d364ba757a83b710487388f93a1cd1cfd2015992040c31b748e5225b85",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1295,6 +1295,29 @@
               "k": "if",
               "then": [
                 {
+                  "id": "l:x#2",
+                  "init": {
+                    "k": "var",
+                    "ref": "l:x",
+                    "span": {
+                      "column": 1,
+                      "end": 1,
+                      "file": "src/sample.ts",
+                      "line": 1,
+                      "start": 0
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "x",
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
                   "k": "continue",
                   "label": null
                 }
@@ -1842,5 +1865,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.1"
+  "schemaVersion": "tsir/0.2"
 }

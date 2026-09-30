@@ -7,10 +7,18 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
-/** The spelling every producer writes. `tsir/0.1` = `tsir/0` plus the
- * additive changes EL-COMP-005 §8 lists (receiver, spreadMerge,
- * ownership facts). */
-export const SCHEMA_VERSION = "tsir/0.1" as const
+/** The spelling every producer writes. `tsir/0.2` = `tsir/0.1` with one
+ * `LocalId` per binding (`l:x`, `l:x#2`…, EL-COMP-005 §5.1, CCR-EL-163): a
+ * consumer of `tsir/0.1` that derived a name from the text after the last `#`
+ * would misread the numbered ids, so it must refuse the new spelling. */
+export const SCHEMA_VERSION = "tsir/0.2" as const
+
+/** `tsir/0` plus the additive changes EL-COMP-005 §8.1 lists (receiver,
+ * spreadMerge, ownership facts; CCR-EL-161). Still accepted: a `tsir/0.1`
+ * document reads losslessly under `tsir/0.2` (§8.2): its ids may repeat,
+ * and a repeated id keeps its meaning (the inner binding shadows). No producer
+ * writes it any more. */
+export const TSIR_0_1 = "tsir/0.1" as const
 
 /** The `tsir/0` family's first spelling (CCR-EL-095). Still accepted: every
  * document ever written under it is a `tsir/0.1` document with the same
@@ -19,7 +27,7 @@ export const SCHEMA_VERSION = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 export function isAcceptedSchemaVersion(value: unknown): value is AcceptedSchemaVersion {
