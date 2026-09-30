@@ -342,6 +342,48 @@ export const castWidenedOption = (r: Rule | undefined): string => {
 }
 /** A cast of a fresh literal keeps its key set: accepted. */
 export const castOfLiteral = (): string => ({ condition: "c", effect: "e" } as NotedRule).note ?? "none"
+/** A spread copies EVERY own key of its source, and TypeScript does not check
+ * the keys a spread contributes for excess: a spread of an exact `NotedRule`
+ * narrowed to `Rule` holds `note` as an excess own key (review of T-P3-14).
+ * Its widening back to `NotedRule` read `none` in the model, `"x"` in Node. */
+export const spreadNarrowedWidened = (): string => {
+  const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+  const r: Rule = { ...big }
+  const n: NotedRule = r
+  return n.note ?? "none"
+}
+export interface RuleHolder {
+  readonly r: Rule
+}
+export interface NotedHolder {
+  readonly r: NotedRule
+}
+/** The same one level down: a nested field of a literal. */
+export const spreadNarrowedNested = (): string => {
+  const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+  const h: RuleHolder = { r: { ...big } }
+  const w: NotedHolder = h
+  return w.r.note ?? "none"
+}
+/** And as an array element. */
+export const spreadNarrowedArray = (): string => {
+  const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+  const xs: ReadonlyArray<Rule> = [{ ...big }]
+  const ys: ReadonlyArray<NotedRule> = xs
+  return ys[0]?.note ?? "none"
+}
+/** A function returning such a spread at the narrower type is no exact origin. */
+const spreadNarrowedResult = (): Rule => {
+  const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+  return { ...big }
+}
+export const spreadNarrowedKeys = (): number => Object.keys(spreadNarrowedResult()).length
+/** At its own type the spread of an exact value stays exact: accepted. */
+export const spreadSameType = (): number => {
+  const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+  const r: NotedRule = { ...big, effect: "f" }
+  return Object.keys(r).length
+}
 
 // Reflection over an admitted spread's result: refused with TSL-E305.
 

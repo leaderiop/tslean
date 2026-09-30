@@ -347,6 +347,10 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     ["widenedParam", "widening of l:r to NotedRule reads `note`"],
     ["castWidened", "widening of l:r to NotedRule reads `note`"],
     ["castWidenedOption", "widening of l:r to option reads `note`"],
+    ["spreadNarrowedWidened", "widening of l:r to NotedRule reads `note`"],
+    ["spreadNarrowedNested", "widening of l:h to NotedHolder reads `r.note`"],
+    ["spreadNarrowedArray", "widening of l:xs to array reads `[].note`"],
+    ["spreadNarrowedKeys", "reflective operation on the result of v:packages/front/test/fixtures/ownership-exact/input.ts#spreadNarrowedResult"],
     ["a6ErrorView", "the result field `message` is copied from ErrorView, whose value may be an instance of an Error-derived data class"],
   ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
     const result = await enforcedResult()
@@ -568,6 +572,20 @@ describe("widening flows the translator converts (T-P3-14)", () => {
     // Its own function type wins when it has one (Src → Src: no widening).
     const typed = { ...bare, type: { k: "fn", params: [], result: SRC, throws: null } }
     expect(widenings([{ k: "expr", expr: typed }])).toEqual([])
+  })
+
+  it("a spread of an exact value is exact at its own type, not at a narrower one (review of T-P3-14)", async () => {
+    const result = await enforcedResult()
+    expect(result.outcomes.find((o) => o.decl === `v:${REL}#spreadSameType`)?.status).toBe("extracted")
+    // Node: the spread copies `note`, which `Rule` does not declare, and the
+    // widening reads it back.
+    interface Rule { readonly condition: string; readonly effect: string }
+    interface NotedRule extends Rule { readonly note?: string }
+    const big: NotedRule = { condition: "c", effect: "e", note: "x" }
+    const r: Rule = { ...big }
+    const n: NotedRule = r
+    expect(n.note).toBe("x")
+    expect(Object.keys(r)).toEqual(["condition", "effect", "note"])
   })
 
   it("JavaScript reads the excess key through the cast (the model's rebuild would give `none`)", () => {

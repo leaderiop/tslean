@@ -219,13 +219,51 @@ interface Exactness {
   readonly locals: Members<LocalId>
   readonly fns: Members<string>
   readonly deep: boolean
+  readonly decls: ReadonlyMap<string, TsirTypeDecl>
+}
+
+/** Whether a value whose own keys are those of `from` (exact at `from`) has no
+ * key `to` does not declare, nested values included for the deep reading: every
+ * field of the record `from` names is a field of the record `to` names (under
+ * options; element-wise under arrays). A spread construction's key set is its
+ * own type's — the spread copies EVERY own key of its source and TypeScript
+ * does not check the keys a spread contributes for excess — so narrowed into a
+ * record without one of them it holds an excess own key (`const r: Rule =
+ * { ...noted }` keeps `note`; review of T-P3-14). */
+function keysWithin(from: TsirType | undefined, to: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, depth = 0): boolean {
+  if (from === undefined || to === undefined) return false
+  if (typeKey(from) === typeKey(to) || (isPrimitiveType(from) && isPrimitiveType(to))) return true
+  if (depth > 16) return false
+  if (to.k === "option") return keysWithin(from.k === "option" ? from.some : from, to.some, decls, deep, depth + 1)
+  if (from.k === "array" && to.k === "array") return !deep || keysWithin(from.elem, to.elem, decls, deep, depth + 1)
+  const source = recordOf(from, decls)
+  const target = recordOf(to, decls)
+  if (source === undefined || target === undefined) return false
+  return source.fields.every((field) => {
+    const slot = target.fields.find((f) => f.name === field.name)
+    return slot !== undefined && (!deep || keysWithin(fieldValueType(field), fieldValueType(slot), decls, deep, depth + 1))
+  })
+}
+
+/** The type a literal lands at: the flow's target (under an option, its
+ * payload), or the literal's own type when there is no target. */
+function landing(target: TsirType | undefined, own: TsirType): TsirType {
+  if (target === undefined) return own
+  return target.k === "option" ? target.some : target
+}
+
+/** The declared type of field `name` of the record `type` names. */
+function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
+  const slot = recordOf(type, decls)?.fields.find((f) => f.name === name)
+  return slot === undefined ? undefined : fieldValueType(slot)
 }
 
 /** Whether `expr` evaluates to an exact value when it flows into a place of
  * type `target` (`undefined`: the value's own type, no widening).
  *
  * Shallow: an allocation in verified code (object or array literal), a spread
- * construction over exact values, a conditional / logical choice between exact
+ * construction over exact values (at a target whose record names every field
+ * of its own type, `keysWithin`), a conditional / logical choice between exact
  * values, an exact local, or the result of a same-program function in `fns`.
  * A parameter, a field or index read, a module constant, a cast, and every
  * external or library call are unknown origins.
@@ -236,14 +274,24 @@ interface Exactness {
 function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness): boolean {
   if (ctx.deep && isPrimitiveType(typeOf(expr))) return true
   switch (expr.k) {
-    case "object":
-      return !ctx.deep || expr.fields.every((f) => nestedExact(f.value, ctx))
-    case "array":
-      return !ctx.deep || expr.items.every((item) => (item.k === "spread" ? flowExact(item.value, undefined, ctx) : nestedExact(item.value, ctx)))
-    case "spreadUpdate":
-      return flowExact(expr.base, undefined, ctx) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, ctx)))
+    case "object": {
+      // TypeScript checks the literal's own keys for excess against the
+      // target, not the keys a nested spread contributes: a nested value is
+      // checked against the TARGET's slot (the translation converts it there).
+      const into = landing(target, { k: "ref", decl: expr.decl })
+      return !ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx))
+    }
+    case "array": {
+      const into = landing(target, expr.type)
+      const elem = into.k === "array" ? into.elem : undefined
+      return !ctx.deep || expr.items.every((item) => (item.k === "spread" ? flowExact(item.value, undefined, ctx) && keysWithin(typeOf(item.value), into, ctx.decls, true) : nestedExact(item.value, elem, ctx)))
+    }
+    case "spreadUpdate": {
+      const into = landing(target, expr.type)
+      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
+    }
     case "spreadMerge":
-      return sourcesExact(expr.sources, ctx)
+      return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
     case "cond":
       return flowExact(expr.then, target, ctx) && flowExact(expr.else, target, ctx)
     case "logic":
@@ -259,17 +307,25 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
   }
 }
 
-function nestedExact(expr: TsirExpr, ctx: Exactness): boolean {
-  if (isPrimitiveType(typeOf(expr))) return true
-  if (expr.k === "var" || expr.k === "call") return false
-  return flowExact(expr, undefined, ctx)
+/** A spread construction flowing into `target` keeps its own type's key set
+ * (see `keysWithin`). */
+function spreadInto(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness): boolean {
+  return target === undefined || keysWithin(typeOf(expr), target, ctx.decls, ctx.deep)
 }
 
-function sourcesExact(sources: ReadonlyArray<ObjectSource>, ctx: Exactness): boolean {
+/** A nested value (a field or element of a literal) flowing into its slot's
+ * declared type `slot` (undefined: unknown, only its own type is safe). */
+function nestedExact(expr: TsirExpr, slot: TsirType | undefined, ctx: Exactness): boolean {
+  if (isPrimitiveType(typeOf(expr))) return true
+  if (expr.k === "var" || expr.k === "call") return false
+  return flowExact(expr, slot ?? typeOf(expr), ctx)
+}
+
+function sourcesExact(sources: ReadonlyArray<ObjectSource>, result: TsirType, ctx: Exactness): boolean {
   return sources.every((source) => {
     if (source.k === "spread") return flowExact(source.value, undefined, ctx)
-    if (source.k === "when") return sourcesExact(source.then, ctx) && sourcesExact(source.else, ctx)
-    return !ctx.deep || source.fields.every((f) => nestedExact(f.value, ctx))
+    if (source.k === "when") return sourcesExact(source.then, result, ctx) && sourcesExact(source.else, result, ctx)
+    return !ctx.deep || source.fields.every((f) => nestedExact(f.value, slotType(result, f.name, ctx.decls), ctx))
   })
 }
 
@@ -302,7 +358,7 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
  * than one pass in source order, so an alias taken before a later rebinding
  * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
  * parameters have no definition here: never exact. */
-function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>): readonly LocalId[] {
+function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly LocalId[] {
   const order: LocalId[] = []
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
@@ -322,7 +378,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   })
   if (writesObjects(fn, mutators, deep)) return []
   const exact = new Set(order.filter((l) => defs.has(l)))
-  const ctx: Exactness = { locals: exact, fns, deep }
+  const ctx: Exactness = { locals: exact, fns, deep, decls }
   for (let changed = true; changed; ) {
     changed = false
     for (const local of [...exact]) {
@@ -340,16 +396,16 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
  * with a non-exact return until nothing changes. Sound because a returned
  * value is built by a finite chain of returns that ends at a non-call
  * expression. */
-function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>): Set<string> {
+function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): Set<string> {
   const fns = new Set<string>(functions.map((fn) => fn.id))
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {
       if (!fns.has(fn.id)) continue
-      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators))
+      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls))
       const returns: TsirExpr[] = []
       returnValues(fn.body, returns)
-      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, deep }))) {
+      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, deep, decls }))) {
         fns.delete(fn.id)
         changed = true
       }
@@ -596,8 +652,8 @@ export function analyzeExactness(
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
-  const shallowFns = exactResultFunctions(functions, false, mutators)
-  const deepFns = exactResultFunctions(functions, true, mutators)
+  const shallowFns = exactResultFunctions(functions, false, mutators, decls)
+  const deepFns = exactResultFunctions(functions, true, mutators, decls)
 
   /** Check every reflective read and every spread in one body. */
   const paramTypes = new Map<string, readonly TsirType[]>(functions.map((fn) => [fn.id as string, fn.params.map((p) => p.type)] as const))
@@ -659,9 +715,9 @@ export function analyzeExactness(
       const id = paramsByName.get(name)
       if (id !== undefined) declaredExact.add(id)
     }
-    const shallow = exactLocalsOf(fn, shallowFns, false, mutators)
-    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, deep: false }
-    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators)), fns: deepFns, deep: true }
+    const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls)
+    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, deep: false, decls }
+    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls)), fns: deepFns, deep: true, decls }
     checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact, () => {
       const flows: { value: TsirExpr; to: TsirType }[] = []
       wideningFlows(fn.body, fn.result, fn.throws ?? undefined, decls, paramTypes, flows)
@@ -673,7 +729,7 @@ export function analyzeExactness(
   // it has no locals, only the exact-result functions.
   for (const constant of constants) {
     const none: Members<LocalId> = { has: () => false }
-    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, deep: false }, { locals: none, fns: deepFns, deep: true }, new Set(), () => {
+    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, deep: false, decls }, { locals: none, fns: deepFns, deep: true, decls }, new Set(), () => {
       const flows: { value: TsirExpr; to: TsirType }[] = [{ value: constant.value, to: constant.type }]
       wideningFlows(constant.value, undefined, undefined, decls, paramTypes, flows)
       return flows
