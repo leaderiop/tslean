@@ -106,11 +106,65 @@ export function tsirGoldenFiles(
   return { files, manifest }
 }
 
-/** Read committed goldens strictly. Every module named by the manifest is
- * decoded with the manifest's declared version; a module document the
- * manifest does not name is an error (an orphan would be silently ignored). */
+/** The manifest, decoded as strictly as the modules (EL-COMP-005 §8.2): every
+ * key it and its rows declare, of the declared type, and no other key at any
+ * depth (a row key a reader does not know would be dropped without a word). */
+function decodeManifest(at: string, data: unknown): GoldenManifest {
+  const fail = (path: string, why: string): never => {
+    throw new Error(`${at}: ${path}: ${why}`)
+  }
+  const record = (path: string, v: unknown, required: readonly string[], optional: readonly string[] = []): Record<string, unknown> => {
+    if (typeof v !== "object" || v === null || Array.isArray(v)) return fail(path, "not an object")
+    const o = v as Record<string, unknown>
+    for (const k of required) if (!Object.hasOwn(o, k)) fail(path, `missing key ${JSON.stringify(k)}`)
+    for (const k of Object.keys(o)) if (!required.includes(k) && !optional.includes(k)) fail(path, `undeclared key ${JSON.stringify(k)}`)
+    return o
+  }
+  const str = (path: string, v: unknown): void => {
+    if (typeof v !== "string") fail(path, "not a string")
+  }
+  const arr = (path: string, v: unknown, each: (p: string, x: unknown) => void): void => {
+    if (!Array.isArray(v)) return fail(path, "not an array")
+    v.forEach((x, i) => each(`${path}[${i}]`, x))
+  }
+  const span = (path: string, v: unknown): void => {
+    const o = record(path, v, ["file", "start", "end", "line", "column"])
+    str(`${path}.file`, o.file)
+    for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
+  }
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"])
+  for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
+  arr("modules", m.modules, str)
+  arr("refused", m.refused, (p, x) => {
+    const o = record(p, x, ["decl", "codes"], ["span"])
+    str(`${p}.decl`, o.decl)
+    arr(`${p}.codes`, o.codes, str)
+    if (o.span !== undefined) span(`${p}.span`, o.span)
+  })
+  arr("typeSpans", m.typeSpans, (p, x) => {
+    const o = record(p, x, ["decl", "span"])
+    str(`${p}.decl`, o.decl)
+    span(`${p}.span`, o.span)
+  })
+  arr("errorDiagnostics", m.errorDiagnostics, (p, x) => {
+    const o = record(p, x, ["code", "span"])
+    str(`${p}.code`, o.code)
+    span(`${p}.span`, o.span)
+  })
+  arr("realmReliances", m.realmReliances, (p, x) => {
+    const o = record(p, x, ["decl", "assumption", "id", "span"])
+    for (const k of ["decl", "assumption", "id"]) str(`${p}.${k}`, o[k])
+    span(`${p}.span`, o.span)
+  })
+  return m as unknown as GoldenManifest
+}
+
+/** Read committed goldens strictly. The manifest is decoded strictly, every
+ * module named by it is decoded with the manifest's declared version; a module
+ * document the manifest does not name is an error (an orphan would be
+ * silently ignored). */
 export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifest; readonly modules: readonly TsirModule[] } {
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as GoldenManifest
+  const manifest = decodeManifest(`${dir}/manifest.json`, JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")))
   if (manifest.goldenVersion !== GOLDEN_VERSION) {
     throw new Error(`${dir}/manifest.json: golden format ${JSON.stringify(manifest.goldenVersion)} is not ${GOLDEN_VERSION}`)
   }

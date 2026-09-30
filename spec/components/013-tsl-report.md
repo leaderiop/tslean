@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-09-30): CCR-EL-166 — T-P2-10 establishes `ts-lean translate`, `ts-lean verify` and the `tsl-report/0` document: the pipeline steps and exit codes, the report shape, the PROVEN/UNPROVEN claim levels (BOUNDED, TESTED, REFUTED, ASSUMED reserved), the assumption register, how a theorem is attributed to TypeScript declarations and to the assumptions it rests on, and how failures are located at TypeScript source lines. |
+> | Change History | 1.0 (2026-09-30): CCR-EL-166 — T-P2-10 establishes `ts-lean translate`, `ts-lean verify` and the `tsl-report/0` document: the pipeline steps and exit codes, the report shape, the PROVEN/UNPROVEN claim levels (BOUNDED, TESTED, REFUTED, ASSUMED reserved), the assumption register, how a theorem is attributed to TypeScript declarations and to the assumptions it rests on, and how failures are located at TypeScript source lines. Reviewer amendment (omp-reviewer): PROVEN also requires the kernel replay of the theorem's dependency closure outside the toolchain (§3, `kernelChecked`); hypotheses are classified by the opaque constants they constrain and `about` follows the proof library's declarations by module (§3); the golden manifest is decoded strictly (§1.1); the corpus golden is the report's digest (§6, `--digest`). |
 
 This document specifies what `ts-lean verify` checks and what its report may
 claim. The rule every clause serves: **the report never overstates**. A
@@ -27,8 +27,9 @@ module named by the manifest) and writes the Lean workspace
 (`TsLeanCorpus.lean`, `TsLeanCorpus/**`: modules, `tsl-map/1` source maps
 (EL-COMP-004), externals, shapes, DRT oracles). TSIR is consumed only through
 the strict decoder (EL-COMP-005 §8.2): the manifest states the version, and a
-version outside the accepted range, an undeclared key at any depth, or a
-module document the manifest does not name is refused. The output is byte
+version outside the accepted range, an undeclared key at any depth (in a
+module document or in the manifest and its rows), or a module document the
+manifest does not name is refused. The output is byte
 for byte what `scripts/gen-corpus-lean.mjs` produces (one implementation,
 `packages/cli/src/corpus.ts`).
 
@@ -41,9 +42,10 @@ for byte what `scripts/gen-corpus-lean.mjs` produces (one implementation,
 
 ### 1.2 `ts-lean verify`
 
-`ts-lean verify [--gate] [--report <file>] [--root <dir>] [--lake-root <dir>]
-[--proofs <LeanLib>] [--project <tsconfig>]` runs five steps, always in this
-order, and records each as `pass`, `fail` or `skipped`:
+`ts-lean verify [--gate] [--report <file>] [--digest <file>] [--root <dir>]
+[--lake-root <dir>] [--proofs <LeanLib>] [--project <tsconfig>]` runs five
+steps, always in this order, and records each as `pass`, `fail` or
+`skipped`:
 
 1. **extract** — the TypeScript project (`fixtures/tsconfig.json`) extracts
    to the committed TSIR goldens, byte for byte. A project that cannot be
@@ -56,8 +58,9 @@ order, and records each as `pass`, `fail` or `skipped`:
    token, no declaration depending on an axiom outside `propext`,
    `Classical.choice`, `Quot.sound`.
 5. **theorems** — every theorem of the proof library is read from the BUILT
-   environment (§3); the step fails if any is UNPROVEN or a translated
-   declaration is missing from the environment.
+   environment and replayed through the kernel (§3); the step fails if the
+   replay fails, if any theorem is UNPROVEN, or if a translated declaration
+   is missing from the environment.
 
 A step whose input failed is `skipped` (audit and theorems need the build),
 never assumed. The verdict is `pass` exactly when every step passed.
@@ -69,7 +72,7 @@ never assumed. The verdict is `pass` exactly when every step passed.
 | 2 | usage error, or the project was refused before anything was checked |
 
 `--gate` prints only the step lines and located failures (the per-declaration
-table is in the report). `--project` naming a project other than the corpus
+table is in the report). `--digest` also writes the report's digest (§6). `--project` naming a project other than the corpus
 extracts it and reports every other step `skipped` (no committed workspace
 exists for it), so the verdict is `fail`. `--lake-root`/`--proofs` select a
 proof library in another Lake workspace that requires this repository (a
@@ -105,7 +108,7 @@ serialized):
                       "build": "built", "modelFault": "possible", "opaques": [], "deps": ["…"],
                       "assumptions": ["a:realm.1", "a:realm.6.simplify.1"],
                       "theorems": [ { "name": "TsLeanProofs.SimplifyPolicy.…", "status": "PROVEN" } ] } ],
-  "theorems": [ { "name": "…", "file": "proof/TsLeanProofs/SimplifyPolicy.lean", "line": 1, "status": "PROVEN",
+  "theorems": [ { "name": "…", "file": "proof/TsLeanProofs/SimplifyPolicy.lean", "line": 1, "status": "PROVEN", "kernelChecked": true,
                   "axioms": ["Classical.choice", "Quot.sound", "propext"], "about": ["v:…"], "externals": [],
                   "hypotheses": [ { "binder": "hE", "kind": "external", "constant": "…", "externals": ["…"],
                                     "type": "…", "register": "h:…" } ],
@@ -141,32 +144,60 @@ never absent. Per row:
 ## 3. Theorems and claim levels
 
 Theorems are read by a metaprogram (`lake env lean`) from the built
-environment: every theorem of the proof library's namespace with a
-declaration range (auto-generated ones such as `brecOn` and equation lemmas
-have none and are not claims).
+environment: every theorem declared in a module of the proof library (by
+module, not by namespace) with a declaration range and a non-internal name
+(auto-generated ones such as `brecOn` and equation lemmas have no range and
+are not claims; private theorems are not listed).
 
-- **PROVEN**: `collectAxioms` (what `#print axioms` prints) is within
-  {`propext`, `Classical.choice`, `Quot.sound`}. It holds under the
-  hypotheses and assumptions listed with it.
-- **UNPROVEN**: anything else, `sorryAx` included. Never a claim; the
-  theorems step fails.
+**Kernel replay.** The built environment is not evidence on its own: a
+declaration added with `set_option debug.skipKernelTC true` (or a raw
+`addDecl` in a `run_cmd`) is in it without the kernel ever checking it, and
+depends on no axiom. So the listed theorems and every constant they depend on
+outside the Lean toolchain (the proof library, `TsLean`, the corpus; the
+toolchain's modules are those whose `.olean` lies under the running `lean`'s
+`lib/lean`) are replayed through the kernel
+(`Lean.Kernel.Environment.replay`) into an environment holding only the
+toolchain's modules. Each theorem records `kernelChecked`; if the replay
+rejects anything, no theorem is kernel-checked.
+
+- **PROVEN**: the kernel replay passed and `collectAxioms` (what `#print
+  axioms` prints) is within {`propext`, `Classical.choice`, `Quot.sound`}.
+  It holds under the hypotheses and assumptions listed with it.
+- **UNPROVEN**: anything else (`sorryAx`, a local `axiom`, the auxiliary
+  axiom of `native_decide` / `decide +native`, a failed replay). Never a
+  claim; the theorems step fails.
 - **BOUNDED(N)**, **TESTED(K, seed)**, **REFUTED**, **ASSUMED**: reserved
   (ARCHITECTURE §6; SMT and DRT evidence, T-PS-07). A report never prints
   PROVEN for a property resting on bounded or tested evidence.
 
-**About.** A theorem is about the corpus declarations its statement names,
-through the proof library's own definitions (unfolded transitively), mapped to
-TSIR ids by the source maps (a constructor or projection maps to its type). A
-theorem about no corpus declaration is a lemma (`about: []`).
+**The proof library's own declarations** are those declared in its modules
+(by module, so private ones and ones outside its namespace count). They are
+followed transitively through definitions (value and type), inductive types,
+structures and classes (their constructors) and opaque constants' types,
+never through theorems.
 
-**Hypotheses.** Every Prop binder of the statement is classified. It is
-**external** when its type, with the proof library's definitions unfolded,
-mentions an opaque external of `TsLeanCorpus.External` (e.g. `ExtEvery`,
-`ExtSlice`, `SortSpec`, the `Number.is*` `Specs`): the theorem assumes a
-behaviour of code the model does not define, and the hypothesis enters the
-register as `h:<constant>`. Otherwise it is a **premise** (a precondition on
-the inputs, e.g. `colonFree s`), part of what the statement says, not an
-assumption.
+**About.** A theorem is about the corpus declarations its statement names,
+through the proof library's own declarations, mapped to TSIR ids by the
+source maps (a constructor or projection maps to its type). A theorem about
+no corpus declaration is a lemma (`about: []`).
+
+**Hypotheses.** Every Prop binder of the statement (instance binders
+included) is classified by what it constrains, never by its name. It is
+**external** when it constrains an opaque constant: its type, through the
+proof library's own declarations, reaches an opaque constant outside the
+toolchain (an external of `TsLeanCorpus.External`, e.g. `ExtEvery`,
+`ExtSlice`, `SortSpec`, the `Number.is*` `Specs`, or an `opaque` of the proof
+library); or it is **closed** (it mentions none of the statement's value
+inputs) and a corpus declaration it names reaches an opaque constant through
+its dependency closure (`∀ a b, samePath a b = pure true` fixes what `every`
+returns). The theorem then assumes a behaviour of code the model does not
+define; the hypothesis enters the register as `h:<constant>` (the proof
+library constant at its head, or its type when it has none) and lists the
+opaque constants it constrains. Otherwise it is a **premise**, part of what
+the statement says, not an assumption: a precondition on the inputs (e.g.
+`colonFree s`, or `shapeOf spec = pure s`, which holds of the model whatever
+the external returns), or a proposition about defined constants only (a
+false one makes the theorem vacuous, never unsound).
 
 **Rests on.** A theorem's `assumptions` are the union, over the declarations
 it is about and every corpus declaration they reach (`deps`), of those
@@ -210,8 +241,21 @@ invariants: a PROVEN theorem has only allowed axioms, the verdict is `pass`
 exactly when every step passed, every assumption id used is in the register,
 every external hypothesis is registered. `verify` validates the report
 before writing it and fails without writing it otherwise.
-`packages/cli/test/verify.test.ts` compares the corpus report with the golden
-`packages/cli/test/golden/corpus.report.json` (regenerated explicitly with
-`pnpm ts-lean verify --gate --report packages/cli/test/golden/corpus.report.json`),
-checks two runs are byte-identical, and checks that a scratch proof that does
-not check, and one using `sorry`, fail with the TypeScript source line.
+The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
+sha256 and byte size (equal digests mean byte-identical reports) and its
+claim-level content in reviewable form: the verdict, the step statuses, the
+summary, every theorem's status and the register's ids with their kinds.
+`packages/cli/test/verify.test.ts` compares the digest of the corpus report
+with the golden `packages/cli/test/golden/corpus.report.digest.json`
+(regenerated explicitly with `pnpm ts-lean verify --gate --report
+.reports/tsl/verify/report.json --digest
+packages/cli/test/golden/corpus.report.digest.json`; the report itself,
+~1.1 MB restating the corpus and the proofs, is not committed), checks two
+runs are byte-identical, and checks on scratch proof libraries that a proof
+that does not check fails with the TypeScript source line; that `sorry`, a
+local `axiom`, `native_decide`, `decide +native`, `implemented_by` and a
+`sorry`-backed `Decidable` instance are never PROVEN; that a declaration the
+kernel never checked fails the kernel replay; and that hypotheses on opaque
+constants (through a definition of any name, a private definition, a
+structure, a class, a corpus function, a local `opaque`) are external while
+attribution follows private definitions, structures and inductive types.

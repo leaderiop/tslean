@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -19,7 +20,10 @@ import type { Introspection, IntrospectedTheorem } from "../introspect.ts"
  * every stage (extracted or refused with codes, translated or refused by the
  * translator, built), and lists only theorems that exist in the BUILT proof
  * library, with the axioms the kernel reports; a theorem is PROVEN only when
- * those axioms are within {propext, Classical.choice, Quot.sound}. Each
+ * the kernel REPLAYED it and everything it depends on outside the Lean
+ * toolchain (a declaration added with `debug.skipKernelTC` is in the built
+ * environment with no axiom to show for it) and those axioms are within
+ * {propext, Classical.choice, Quot.sound}. Each
  * theorem names what it rests on: its external hypotheses (binders
  * constraining opaque externals), its premises, and the assumption-register
  * entries of every corpus declaration its statement reaches (realm
@@ -33,6 +37,7 @@ import type { Introspection, IntrospectedTheorem } from "../introspect.ts"
 
 export const REPORT_FORMAT = "tsl-report/0"
 const ALLOWED_AXIOMS: ReadonlySet<string> = new Set(["propext", "Classical.choice", "Quot.sound"])
+const EXTERNAL_PREFIX = "TsLeanCorpus.External."
 
 /** The repository corpus: the only project with committed TSIR goldens, a
  * Lean corpus and proofs. Paths are relative to `--root`. */
@@ -52,6 +57,7 @@ export interface VerifyArgs {
   lakeRoot?: string
   proofs: string
   report: string
+  digest?: string
   project?: string
   gate: boolean
   help: boolean
@@ -64,13 +70,14 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
     const value = (): string | undefined => argv[++i]
     if (a === "--gate") args.gate = true
     else if (a === "--help" || a === "-h") args.help = true
-    else if (a === "--root" || a === "--lake-root" || a === "--proofs" || a === "--report" || a === "--project" || a === "-p") {
+    else if (a === "--root" || a === "--lake-root" || a === "--proofs" || a === "--report" || a === "--digest" || a === "--project" || a === "-p") {
       const v = value()
       if (v === undefined || v === "") return `${a} needs a value`
       if (a === "--root") args.root = v
       else if (a === "--lake-root") args.lakeRoot = v
       else if (a === "--proofs") args.proofs = v
       else if (a === "--report") args.report = v
+      else if (a === "--digest") args.digest = v
       else args.project = v
     } else return `unknown option ${a}`
   }
@@ -80,7 +87,7 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
 
 export const VERIFY_HELP = `ts-lean verify — extract, translate, build, audit and report theorem status
 
-Usage: ts-lean verify [--gate] [--report <file>] [--root <dir>]
+Usage: ts-lean verify [--gate] [--report <file>] [--digest <file>] [--root <dir>]
                       [--lake-root <dir>] [--proofs <LeanLib>] [--project <tsconfig>]
 
 Steps: extract (the TS source extracts to the committed TSIR goldens) →
@@ -93,6 +100,10 @@ Options:
   --gate                 CI mode: print the step results and failures only
                          (the per-declaration table is in the report)
   --report <file>        tsl-report/0 output (default .reports/tsl/verify/report.json)
+  --digest <file>        also write the report's digest (tsl-report-digest/0:
+                         its sha256 and size, the verdict, the step statuses,
+                         the summary, every theorem's status and the register
+                         ids), the form the corpus golden is kept in
   --root <dir>           Repository root holding the corpus (default .)
   --lake-root <dir>      Lake workspace holding the proof library (default --root)
   --proofs <LeanLib>     Proof library (default TsLeanProofs)
@@ -195,7 +206,7 @@ function entryOf(index: SourceIndex, lean: string): SourceMapEntry | undefined {
   }
 }
 
-const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|opaque)\b\s*([^\s:({[]*)/
+const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|class|opaque|axiom)\b\s*([^\s:({[]*)/
 
 /** The TS declarations a failure at `file:line` is about. In a corpus Lean
  * module: the declaration whose Lean text contains the line (source map). In
@@ -432,10 +443,11 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const moduleFile = (leanModule: string): string => toPosix(join(proofDir, `${leanModule.split(".").join("/")}.lean`))
 
   // Theorems: only what exists in the built environment.
+  const kernelChecked = ctx.intro?.kernel.ok === true
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
-    const proven = t.axioms.every((a) => ALLOWED_AXIOMS.has(a))
+    const proven = kernelChecked && t.axioms.every((a) => ALLOWED_AXIOMS.has(a))
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
-    const externals = [...new Set([...t.about, ...t.hypotheses.flatMap((h) => h.externals)].filter((l) => l.startsWith("TsLeanCorpus.External.")))].sort(byString)
+    const externals = [...new Set([...t.about.filter((l) => l.startsWith(EXTERNAL_PREFIX)), ...t.hypotheses.flatMap((h) => h.externals)])].sort(byString)
     const reach = new Set<string>(about)
     for (const id of about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
     const assumptions = new Set<string>()
@@ -454,7 +466,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       addRegister({
         id,
         kind: "external-hypothesis",
-        statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => e.slice("TsLeanCorpus.External.".length)).join(", ")}: ${h.type}`,
+        statement: `a hypothesis on opaque external(s) ${h.externals.map((e) => (e.startsWith(EXTERNAL_PREFIX) ? e.slice(EXTERNAL_PREFIX.length) : e)).join(", ")}: ${h.type}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, null)
@@ -468,6 +480,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       file: moduleFile(t.module),
       line: t.line,
       status,
+      kernelChecked,
       axioms: t.axioms,
       about,
       externals,
@@ -515,8 +528,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       })(),
       proofLibrary: ctx.proofs,
       claimLevels: {
-        PROVEN: "kernel-checked Lean theorem that exists in the built proof library, axioms within {propext, Classical.choice, Quot.sound}; it holds under the assumptions and hypotheses listed with it",
-        UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx); never a claim",
+        PROVEN: "a Lean theorem that exists in the built proof library, replayed through the kernel with everything it depends on outside the Lean toolchain, axioms within {propext, Classical.choice, Quot.sound}; it holds under the assumptions and hypotheses listed with it",
+        UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx), or that the kernel replay did not check; never a claim",
       },
     },
     steps,
@@ -646,11 +659,13 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "axioms", "about", "externals", "hypotheses", "assumptions", "boundaries", "statement"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "boundaries", "statement"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
+    if (typeof t.kernelChecked !== "boolean") problems.push(`${at}.kernelChecked: not a boolean`)
     if (t.status === "PROVEN" && Array.isArray(t.axioms) && t.axioms.some((a) => !ALLOWED_AXIOMS.has(String(a)))) problems.push(`${at}: PROVEN with a disallowed axiom`)
+    if (t.status === "PROVEN" && t.kernelChecked !== true) problems.push(`${at}: PROVEN without the kernel replay`)
     strArr(`${at}.about`, t.about)
     strArr(`${at}.externals`, t.externals)
     strArr(`${at}.assumptions`, t.assumptions)
@@ -700,9 +715,37 @@ function textSummary(report: Record<string, unknown>, gate: boolean): string {
   return lines.join("\n")
 }
 
-function writeReport(path: string, report: unknown): void {
+function writeReport(path: string, report: unknown): string {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, toCanonicalJson(report), "utf8")
+  const text = toCanonicalJson(report)
+  writeFileSync(path, text, "utf8")
+  return text
+}
+
+export const DIGEST_FORMAT = "tsl-report-digest/0"
+
+/** The digest of a written `tsl-report/0` document (EL-COMP-013 §6): its
+ * sha256 and size (so equal digests mean byte-identical reports), plus the
+ * claim-level content in a reviewable form: the verdict, the step statuses,
+ * the summary, every theorem's status and the assumption register's ids. */
+export function reportDigest(text: string): unknown {
+  const report = JSON.parse(text) as {
+    readonly verdict: string
+    readonly steps: readonly ReportStep[]
+    readonly summary: Readonly<Record<string, number>>
+    readonly theorems: readonly { readonly name: string; readonly status: string }[]
+    readonly assumptions: readonly { readonly id: string; readonly kind: string }[]
+  }
+  const bytes = new TextEncoder().encode(text).length
+  return {
+    format: DIGEST_FORMAT,
+    report: { format: REPORT_FORMAT, sha256: createHash("sha256").update(text, "utf8").digest("hex"), bytes },
+    verdict: report.verdict,
+    steps: Object.fromEntries(report.steps.map((s) => [s.step, s.status])),
+    summary: report.summary,
+    theorems: Object.fromEntries(report.theorems.map((t) => [t.name, t.status])),
+    register: Object.fromEntries(report.assumptions.map((a) => [a.id, a.kind])),
+  }
 }
 
 export async function runVerify(argv: readonly string[]): Promise<number> {
@@ -812,7 +855,7 @@ export async function runVerify(argv: readonly string[]): Promise<number> {
       writeFileSync(file, introspectionProgram(args.proofs, maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString)))
       const r = runTool(LAKE, ["env", "lean", file], lakeRoot)
       if (r.status === 0) intro = parseIntrospection(r.output)
-      else introFailure = r.output.trim().split("\n").slice(-5).join(" | ")
+      else introFailure = r.output.split(dir).join("<introspection>").trim().split("\n").slice(-5).join(" | ")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -852,18 +895,26 @@ export async function runVerify(argv: readonly string[]): Promise<number> {
   if (!buildPassed) steps.push(skipped("theorems", "the build did not pass, so no theorem can be read from the environment"))
   else if (intro === null) steps.push(step("theorems", "fail", `introspection failed: ${introFailure ?? "no output"}`))
   else {
-    const unproven = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED_AXIOMS.has(a)))
-    const failures = unproven.map((t) => {
+    const kernelOk = intro.kernel.ok
+    const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED_AXIOMS.has(a)))
+    const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
+    const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED_AXIOMS.has(a))).map((t) => {
       const ts = t.about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null)
         .map((e) => ({ decl: e.tsirId, file: `${CORPUS.sourceRoot}/${e.ts!.file}`, line: e.ts!.line, column: e.ts!.column }))
       return { message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED_AXIOMS.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] }
     })
     const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
-    const all = [...failures, ...missing]
-    steps.push(step("theorems", all.length === 0 ? "pass" : "fail", `${intro.theorems.length} theorems in ${args.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`, all))
+    const all = [...kernelFailure, ...failures, ...missing]
+    const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
+    steps.push(step("theorems", all.length === 0 ? "pass" : "fail", `${intro.theorems.length} theorems in ${args.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN; ${kernel}`, all))
   }
 
-  const ordered = (["extract", "translate", "build", "audit", "theorems"] as const).map((n) => steps.find((s) => s.step === n)!)
+  // No absolute path in the report: a tool's message naming a file under the
+  // repository or the Lake workspace is made relative to it.
+  const relative = (text: string): string => [lakeRoot, root].reduce((t, dir) => t.split(`${dir}/`).join(""), text)
+  const ordered = (["extract", "translate", "build", "audit", "theorems"] as const)
+    .map((n) => steps.find((s) => s.step === n)!)
+    .map((s) => ({ ...s, detail: relative(s.detail), failures: s.failures.map((f) => ({ ...f, message: relative(f.message) })) }))
   const report = assembleReport({ root, lakeRoot, proofs: args.proofs, manifest: golden?.manifest ?? { goldenVersion: "", schemaVersion: "", source: "", scope: "", modules: [], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] }, modules: golden?.modules ?? [], maps, intro }, ordered) as Record<string, unknown>
   const problems = validateReport(report)
   if (problems.length > 0) {
@@ -871,9 +922,10 @@ export async function runVerify(argv: readonly string[]): Promise<number> {
     for (const p of problems) console.error(`ts-lean internal error: invalid tsl-report/0: ${p}`)
     return 1
   }
-  writeReport(reportPath, report)
+  const text = writeReport(reportPath, report)
+  if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
   console.log(textSummary(report, args.gate))
-  console.log(`verify: report ${args.report}`)
+  console.log(`verify: report ${args.report}${args.digest === undefined ? "" : `, digest ${args.digest}`}`)
   if (extractFailed && golden === null) return 2
   return report.verdict === "pass" ? 0 : 1
 }

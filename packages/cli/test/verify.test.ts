@@ -4,21 +4,25 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { assembleReport, validateReport } from "../src/commands/verify.ts"
+import { assembleReport, reportDigest, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 
 /* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/0.
  *
- * The corpus golden `test/golden/corpus.report.json` is the report of the
- * committed corpus; it is regenerated EXPLICITLY (never by this test) with
+ * The corpus golden `test/golden/corpus.report.digest.json` is the DIGEST of
+ * the committed corpus's report (its sha256 and size, so a match means the
+ * report is byte-identical, plus the verdict, steps, summary, theorem
+ * statuses and register ids in reviewable form; the ~1.1 MB report itself
+ * restates the corpus and the proofs and is not committed). It is
+ * regenerated EXPLICITLY (never by this test) with
  *
- *   pnpm ts-lean verify --gate --report packages/cli/test/golden/corpus.report.json
+ *   pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json
  *
  * whenever the corpus, its goldens or the proofs change. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
-const GOLDEN = join(REPO, "packages/cli/test/golden/corpus.report.json")
+const GOLDEN = join(REPO, "packages/cli/test/golden/corpus.report.digest.json")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
 function runCli(args: readonly string[], cwd = REPO): { code: number; stdout: string; stderr: string } {
@@ -44,15 +48,15 @@ afterAll(() => {
 type Report = {
   verdict: string
   steps: ReportStep[]
-  theorems: { name: string; status: string; axioms: string[]; about: string[]; assumptions: string[]; hypotheses: { kind: string; register: string | null }[] }[]
+  theorems: { name: string; status: string; kernelChecked: boolean; axioms: string[]; about: string[]; assumptions: string[]; boundaries: string[]; hypotheses: { kind: string; register: string | null; externals: string[] }[] }[]
   declarations: { id: string; extraction: { status: string }; translation: { status: string }; build: string; assumptions: string[]; theorems: { name: string; status: string }[] }[]
   assumptions: { id: string; kind: string; decls: string[]; modules: string[] }[]
 }
 
 describe("ts-lean verify on the corpus (T-P2-10)", () => {
-  it("exits 0, writes a schema-valid report equal to the golden, and is byte-deterministic", () => {
+  it("exits 0, writes a schema-valid report whose digest is the golden, and is byte-deterministic", () => {
     const dir = tempDir("tsl-verify-")
-    const a = runCli(["verify", "--gate", "--report", join(dir, "a.json")])
+    const a = runCli(["verify", "--gate", "--report", join(dir, "a.json"), "--digest", join(dir, "a.digest.json")])
     expect(a.code, `${a.stdout}${a.stderr}`).toBe(0)
     expect(a.stdout).toContain("verify: verdict pass")
     const text = readFileSync(join(dir, "a.json"), "utf8")
@@ -63,8 +67,16 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     expect(b.code).toBe(0)
     expect(readFileSync(join(dir, "b.json"), "utf8")).toBe(text)
     expect(text).not.toContain(REPO)
-    // The golden (regenerate explicitly, see the header).
-    expect(text, "the corpus report changed: regenerate packages/cli/test/golden/corpus.report.json").toBe(readFileSync(GOLDEN, "utf8"))
+    // The digest is the report's (sha256 over the written bytes), and it is
+    // the golden (regenerate explicitly, see the header). On a mismatch the
+    // readable fields are compared first, so the failure says what changed.
+    const digest = readFileSync(join(dir, "a.digest.json"), "utf8")
+    expect(JSON.parse(digest)).toEqual(reportDigest(text))
+    const golden = readFileSync(GOLDEN, "utf8")
+    const { report: _fresh, ...freshClaims } = JSON.parse(digest) as Record<string, unknown>
+    const { report: _golden, ...goldenClaims } = JSON.parse(golden) as Record<string, unknown>
+    expect(freshClaims, "the corpus report's claims changed: regenerate the golden (see the header)").toEqual(goldenClaims)
+    expect(digest, "the corpus report changed: regenerate the golden (see the header)").toBe(golden)
 
     // What the report must say about the corpus (T-P3-11, H-11, externals).
     expect(report.steps.map((s) => [s.step, s.status])).toEqual([["extract", "pass"], ["translate", "pass"], ["build", "pass"], ["audit", "pass"], ["theorems", "pass"]])
@@ -97,16 +109,16 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
 
 /** A throwaway Lake package requiring this repository, with a proof
  * library about the corpus: a scratch proof never touches the repository. */
-function scratchProofs(body: string): string {
+function scratchProofs(body: string, imports: readonly string[] = ["TsLeanCorpus.Apps.NumberGuardErasure"]): string {
   const dir = tempDir("tsl-verify-proofs-")
   writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
   writeFileSync(join(dir, "lakefile.toml"), `name = "scratch"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_lib]]\nname = "ScratchProofs"\nsrcDir = "."\n`)
   writeFileSync(join(dir, "ScratchProofs.lean"), [
     "import TsLean",
-    "import TsLeanCorpus.Apps.NumberGuardErasure",
+    ...imports.map((m) => `import ${m}`),
     "",
     "namespace ScratchProofs",
-    "open TsLean TsLeanCorpus.Apps.NumberGuardErasure",
+    `open TsLean${imports.includes("TsLeanCorpus.Apps.NumberGuardErasure") ? " TsLeanCorpus.Apps.NumberGuardErasure" : ""}`,
     "",
     body,
     "",
@@ -145,6 +157,18 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
       "  sorry",
       "",
       "theorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b",
+      "",
+      // Every other way to a kernel-accepted "proof" that is not one.
+      "axiom bogus : (1 : Nat) = 2",
+      "theorem by_axiom : (1 : Nat) = 2 := bogus",
+      "theorem by_native : (10 : Nat) < 11 := by native_decide",
+      "theorem by_decide_native : (10 : Nat) < 11 := by decide +native",
+      "def implTrue (_ : Nat) : Bool := true",
+      "@[implemented_by implTrue] def specFalse (_ : Nat) : Bool := false",
+      "theorem by_implemented_by : specFalse 0 = true := by native_decide",
+      "instance (priority := high) fakeDec : Decidable ((1 : Nat) = 2) := .isTrue (by sorry)",
+      "theorem by_decidable_hack : (1 : Nat) = 2 := by decide",
+      "theorem uses_bad : (1 : Nat) = 2 ∧ True := ⟨by_axiom, trivial⟩",
     ].join("\n"))
     const report = join(lake, "report.json")
     const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
@@ -161,6 +185,81 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
     expect(claimed.about).toEqual(["v:apps/number-guard-erasure.ts#clampDepth"])
     expect(doc.theorems.find((t) => t.name === "ScratchProofs.int_add_comm_ok")).toMatchObject({ status: "PROVEN", about: [] })
     expect(doc.declarations.find((d) => d.id === "v:apps/number-guard-erasure.ts#clampDepth")!.theorems).toEqual([{ name: "ScratchProofs.clampDepth_nan_claimed", status: "UNPROVEN" }])
+    for (const name of ["by_axiom", "by_native", "by_decide_native", "by_implemented_by", "by_decidable_hack", "uses_bad"]) {
+      expect(doc.theorems.find((t) => t.name === `ScratchProofs.${name}`)?.status, name).toBe("UNPROVEN")
+    }
+  }, 900000)
+
+  it("a declaration the kernel never checked (debug.skipKernelTC) is caught by the kernel replay: nothing PROVEN, exit 1", () => {
+    const lake = scratchProofs([
+      "open Lean Elab Command in",
+      "set_option debug.skipKernelTC true in",
+      "run_cmd liftCoreM do",
+      "  addDecl (.thmDecl { name := `ScratchProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })",
+      "",
+      "theorem clampDepth_nan_42 : clampDepth JsNum.nan = pure (JsNum.int 42) := false_claim.elim",
+    ].join("\n"), ["TsLeanCorpus.Apps.NumberGuardErasure", "Lean"])
+    const report = join(lake, "report.json")
+    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
+    // The build and the axiom audit accept it: only the replay does not.
+    expect(r.stdout).toMatch(/verify: build: pass/)
+    expect(r.stdout).toMatch(/verify: audit: pass/)
+    expect(r.stdout).toMatch(/verify: theorems: fail .*kernel replay FAILED/)
+    expect(r.stdout).toMatch(/kernel replay failed, so no theorem is PROVEN: while replaying declaration 'ScratchProofs\.false_claim'/)
+    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
+    expect(validateReport(doc)).toEqual([])
+    expect(doc.theorems.find((t) => t.name === "ScratchProofs.clampDepth_nan_42")).toMatchObject({ status: "UNPROVEN", kernelChecked: false, axioms: [] })
+  }, 900000)
+
+  it("a hypothesis constraining an opaque is external whatever its name or form; attribution follows the proof library's own declarations", () => {
+    const every = "TsLeanCorpus.External.ext_es_ReadonlyArray_prototype_every_6b4deab0"
+    const lake = scratchProofs([
+      `abbrev EV := ${every} (ε := TslValue)`,
+      "def Harmless : Prop := ∀ (xs : List JsString) p, EV xs p = pure true",
+      "theorem via_def (h : Harmless) : True := trivial",
+      "private def Hidden : Prop := ∀ (xs : List JsString) p, EV xs p = pure true",
+      "theorem via_private_def (h : Hidden) : True := trivial",
+      "theorem via_corpus_function (h : ∀ a b, TsLeanCorpus.Apps.FieldPathShape.samePath a b = pure true) : True := trivial",
+      "opaque jsOracle : Nat → Nat",
+      "theorem via_local_opaque (h : ∀ n, jsOracle n = n) : True := trivial",
+      "structure Bundle : Prop where",
+      "  ev : ∀ (xs : List JsString) p, EV xs p = pure true",
+      "theorem via_structure (h : Bundle) : True := trivial",
+      "class JsEvery : Prop where",
+      "  ev : ∀ (xs : List JsString) p, EV xs p = pure true",
+      "theorem via_class [JsEvery] : True := trivial",
+      // An input precondition through the same function stays a premise.
+      "theorem input_premise (a b) (h : TsLeanCorpus.Apps.FieldPathShape.samePath a b = pure true) : True := trivial",
+      "private def pwrap (p : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : JsResult TslValue TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy :=",
+      "  TsLeanCorpus.Apps.SimplifyPolicy.simplify p",
+      "theorem about_private_wrapper (p) : pwrap p = pwrap p := rfl",
+      "structure SimpOk (p q : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : Prop where",
+      "  eq : TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := TslValue) p = pure q",
+      "theorem about_structure (p q) : SimpOk p q → SimpOk p q := id",
+      "inductive SimpInd : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Prop",
+      "  | mk (p q) : TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := TslValue) p = pure q → SimpInd p",
+      "theorem about_inductive (p) : SimpInd p → SimpInd p := id",
+    ].join("\n"), ["TsLeanCorpus.Apps.FieldPathShape", "TsLeanCorpus.Apps.SimplifyPolicy"])
+    const report = join(lake, "report.json")
+    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
+    expect(validateReport(doc)).toEqual([])
+    const thm = (name: string) => doc.theorems.find((t) => t.name === `ScratchProofs.${name}`)!
+    for (const name of ["via_def", "via_private_def", "via_corpus_function", "via_structure", "via_class"]) {
+      const t = thm(name)
+      expect(t.hypotheses.map((h) => [h.kind, h.externals]), name).toEqual([["external", [every]]])
+      expect(t.assumptions.filter((a) => a.startsWith("h:")), name).toHaveLength(1)
+    }
+    expect(thm("via_local_opaque").hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", ["ScratchProofs.jsOracle"]]])
+    expect(thm("input_premise").hypotheses.map((h) => h.kind)).toEqual(["premise"])
+    for (const name of ["about_private_wrapper", "about_structure", "about_inductive"]) {
+      const t = thm(name)
+      expect(t.about, name).toContain("v:apps/simplify-policy.ts#simplify")
+      expect(t.assumptions, name).toContain("a:realm.6.simplify.1")
+      expect(t.boundaries, name).toEqual(["model-fault"])
+    }
   }, 900000)
 })
 
@@ -222,6 +321,13 @@ describe("ts-lean translate (T-P2-10)", () => {
     const extra = runCli(["translate", "--tsir", make((_m, mod) => { mod.surprise = true }), "--out", tempDir("tsl-x-")])
     expect(extra.code).toBe(2)
     expect(extra.stderr).toMatch(/surprise/)
+    // The manifest is decoded as strictly as the modules, at any depth.
+    const manifestExtra = runCli(["translate", "--tsir", make((m) => { m.surprise = true }), "--out", tempDir("tsl-x-")])
+    expect(manifestExtra.code).toBe(2)
+    expect(manifestExtra.stderr).toMatch(/undeclared key "surprise"/)
+    const rowExtra = runCli(["translate", "--tsir", make((m) => { (m.realmReliances as Record<string, unknown>[]).push({ decl: "v:apps/x.ts#f", assumption: "a:realm.6", id: "a:realm.6.f.1", span: { file: "apps/x.ts", start: 0, end: 1, line: 1, column: 1 }, scope: "all" }) }), "--out", tempDir("tsl-x-")])
+    expect(rowExtra.code).toBe(2)
+    expect(rowExtra.stderr).toMatch(/realmReliances\[\d+\]: undeclared key "scope"/)
     const orphanDir = make(() => {})
     writeFileSync(join(orphanDir, "apps__nowhere.tsir.json"), "{}")
     expect(runCli(["translate", "--tsir", orphanDir, "--out", tempDir("tsl-x-")]).code).toBe(2)
@@ -262,6 +368,7 @@ describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
       ],
     }],
     intro: {
+      kernel: { ok: true, checked: 2, error: null },
       decls: [
         { lean: "TsLeanCorpus.Apps.Probe.f", present: true, deps: ["TsLeanCorpus.Apps.Probe.g"], fault: false, opaques: [] },
         { lean: "TsLeanCorpus.Apps.Probe.g", present: true, deps: [], fault: true, opaques: [] },
@@ -308,5 +415,13 @@ describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
     unregistered.theorems[0]!.assumptions.push("a:nowhere")
     expect(validateReport(unregistered).join("\n")).toMatch(/not in the register/)
     expect(validateReport({ ...clone(), format: "tsl-report/1" }).join("\n")).toMatch(/format/)
+    const unreplayed = clone()
+    unreplayed.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!.kernelChecked = false
+    expect(validateReport(unreplayed).join("\n")).toMatch(/PROVEN without the kernel replay/)
+  })
+
+  it("a failed kernel replay leaves no theorem PROVEN", () => {
+    const report = assembleReport({ ...ctx, intro: { ...ctx.intro, kernel: { ok: false, checked: 2, error: "rejected" } } }, steps) as Report
+    expect(report.theorems.map((t) => [t.status, t.kernelChecked])).toEqual([["UNPROVEN", false], ["UNPROVEN", false]])
   })
 })

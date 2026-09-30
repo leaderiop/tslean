@@ -14,7 +14,7 @@ touches:
   - "packages/cli/src/commands/translate.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/verify.test.ts"
-  - "packages/cli/test/golden/corpus.report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/src/introspect.ts"
   - "packages/cli/src/node-cli.d.ts"
