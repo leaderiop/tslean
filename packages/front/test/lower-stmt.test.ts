@@ -314,11 +314,100 @@ describe("lowerFunctionBody statement refusals", () => {
     await refusalFixture((r) => expect(r.code).toBe("TSL-E236"), "hasLabeledBlock")
   })
 
-  it("refuses continue to an outer labeled loop (TSL-E237)", async () => {
-    await refusalFixture((r) => expect(r.code).toBe("TSL-E237"), "hasContinueOuter")
+  it("lowers continue to an outer labeled loop (TSL-E237 is no longer produced, T-P0-52)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const loop = asStmts(lowerBodyOf("hasContinueOuter")).find((s) => s.k === "loop")
+      expect(loop).toMatchObject({ k: "loop", label: "outer", body: [{ k: "loop", label: null, body: [{ k: "if", then: [{ k: "continue", label: "outer" }] }, { k: "assign" }] }] })
+    })
   })
 
   it("refuses yield outside a registered generator block (TSL-E238)", async () => {
     await refusalFixture((r) => expect(r.code).toBe("TSL-E238"), "hasYield")
+  })
+})
+
+/** T-P0-52: `for` updates, `++`/`--`, compound assignment, labels, switch
+ * terminators. */
+describe("T-P0-52 updates, labels and case terminators", () => {
+  const I = { k: "local", local: "l:i" }
+  const plusOne = (id: string) => ({ k: "num", op: "add", args: [{ k: "var", ref: id }, { k: "lit", value: 1 }], type: { k: "num" } })
+
+  it("the crash shape extracts: a `for` update `i += 1` is `assign l:i = l:i + 1`", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const loop = asStmts(lowerBodyOf("forPlusEqUpdate"))[0]!
+      expect(loop).toMatchObject({ k: "loop", kind: "for", update: [{ k: "assign", target: I, value: plusOne("l:i") }] })
+      if (loop.k !== "loop") throw new Error("expected a loop")
+      expect(loop.update).toHaveLength(1)
+    })
+  })
+
+  it("`i++` in the update lowers to the same TSIR as `i += 1` (spans aside)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const strip = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === "span" ? undefined : x)))
+      const [inc, plusEq] = [asStmts(lowerBodyOf("forIncUpdate"))[0]!, asStmts(lowerBodyOf("forPlusEqUpdate"))[0]!]
+      if (inc.k !== "loop" || plusEq.k !== "loop") throw new Error("expected loops")
+      expect(strip(inc.update)).toEqual(strip(plusEq.update))
+    })
+  })
+
+  it("statement-level `k++`, `k--`, `++k`, `--k`, `*=`, `/=`, `%=` and a comma update lower to assignments in order", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("updateForms"))
+      const K = { k: "local", local: "l:k" }
+      expect(stmts.slice(1, 8).map((s) => (s.k === "assign" && s.value.k === "num" ? [s.target, s.value.op, s.value.args[1]] : s.k))).toEqual([
+        [K, "add", expect.objectContaining({ k: "lit", value: 1 })],
+        [K, "sub", expect.objectContaining({ k: "lit", value: 1 })],
+        [K, "add", expect.objectContaining({ k: "lit", value: 1 })],
+        [K, "sub", expect.objectContaining({ k: "lit", value: 1 })],
+        [K, "mul", expect.objectContaining({ k: "lit", value: 2 })],
+        [K, "div", expect.objectContaining({ k: "lit", value: 4 })],
+        [K, "mod", expect.objectContaining({ k: "lit", value: 3 })],
+      ])
+      const loop = stmts[8]!
+      if (loop.k !== "loop") throw new Error("expected a loop")
+      expect(loop.init.map((s) => s.k)).toEqual(["let", "let"])
+      expect(loop.update).toMatchObject([
+        { k: "assign", target: I, value: { k: "num", op: "add" } },
+        { k: "assign", target: { k: "local", local: "l:j" }, value: { k: "num", op: "sub" } },
+      ])
+    })
+  })
+
+  it("refuses `++` of a non-number (ToNumeric), an update at a value position, and `**` (it lowered to floorDiv)", async () => {
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/ToNumeric/)
+    }, "bigintInc")
+    await refusalFixture((r) => expect(r.code).toBe("TSL-E215"), "valueUpdate")
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E214")
+      expect(r.message).toMatch(/exponentiation/)
+    }, "power")
+  })
+
+  it("the label stack names the loop at the jump: `continue outer` at the level of a labelled `while` holding a `for`", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const loop = asStmts(lowerBodyOf("continueOuterWhile")).find((s) => s.k === "loop")
+      if (loop === undefined || loop.k !== "loop") throw new Error("expected a loop")
+      expect(loop).toMatchObject({ kind: "while", label: "outer" })
+      expect(loop.body).toContainEqual(expect.objectContaining({ k: "if", then: [{ k: "continue", label: "outer" }] }))
+    })
+  })
+
+  it("a case ending in `continue`, `continue L`, `break L`, or an `if` whose branches return/throw cannot fall through", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const loop = asStmts(lowerBodyOf("caseTerminators")).find((s) => s.k === "loop")
+      if (loop === undefined || loop.k !== "loop") throw new Error("expected a loop")
+      const sw = loop.body[0]
+      if (sw === undefined || sw.k !== "switch") throw new Error("expected a switch")
+      expect(sw.cases.map((c) => c.body.at(-1)?.k)).toEqual(["continue", "continue", "break", "if"])
+    })
+  })
+
+  it("a `break` ends a case of a switch that is not inside a loop", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const sw = asStmts(lowerBodyOf("switchBreakNoLoop"))[1]
+      expect(sw).toMatchObject({ k: "switch", cases: [{ body: [{ k: "assign" }, { k: "break", label: null }] }] })
+    })
   })
 })

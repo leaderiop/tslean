@@ -601,4 +601,38 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     // `firstAbove(0, 20)`: 0 * 2 = 0 forever.
     expect(await compare("firstAbove", [{ int: "0" }, { int: "20" }])).toMatchObject({ lean: { k: "timeout" }, node: { k: "timeout" } })
   }, 300000)
+
+  it("`++`/`--`, compound assignment, `continue outer` and case jumps agree with Node (T-P0-52)", async () => {
+    oracle.close()
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+    const names = ["sumUpTo", "stepDown", "compound", "bump", "skipRows", "caseJumps"] as const
+    for (const name of names) expect(table.find((e) => e.key === key(name))!.refused).toBeNull()
+    // A seeded differential (seed logged): small integers, and the values
+    // where `++`/`*=`/`%=` leave the integers (NaN, ±Infinity, a fraction).
+    const rand = mulberry32(SEED ^ 0x52)
+    const ints = Array.from({ length: 16 }, () => Math.floor(rand() * 21) - 5)
+    console.log(`T-P0-52 oracle seed: ${SEED ^ 0x52}, inputs ${JSON.stringify(ints)}`)
+    const specials: readonly unknown[] = ["NaN", "+Inf", "-Inf", { negZero: true }, { frac: "0.5" }, { frac: "-2.5" }]
+    const verdicts = new Map<string, number>()
+    for (const name of names) {
+      for (const arg of [...ints.map((n) => ({ int: String(n) })), ...specials]) {
+        const outcome = await compare(name, [arg])
+        verdicts.set(outcome.verdict, (verdicts.get(outcome.verdict) ?? 0) + 1)
+        if (outcome.lean.k === "timeout") {
+          // `i < Infinity` never fails (JS: `i++` stops changing at 2^53):
+          // both sides diverge. Restart (EL-COMP-009 §7).
+          oracle.close()
+          oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
+          expect(outcome.node, `${name}(${JSON.stringify(arg)})`).toEqual({ k: "timeout" })
+          continue
+        }
+        // Agreement, or a model failure where JavaScript computes with a
+        // fraction (the model has no magnitude for it): never a wrong value.
+        const ok = outcome.verdict === "agree" || outcome.verdict === "outside:fail:nonIntegral"
+        expect(ok, `${name}(${JSON.stringify(arg)}): ${JSON.stringify(outcome)}`).toBe(true)
+      }
+    }
+    console.log(`T-P0-52 oracle verdicts: ${JSON.stringify([...verdicts].sort())}`)
+    expect(verdicts.get("agree")).toBeGreaterThan(100)
+  }, 300000)
 })

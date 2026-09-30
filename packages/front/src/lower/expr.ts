@@ -645,17 +645,20 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     }
     return refuseExpr(ctx, "TSL-E212", node, "`+` operands are neither both numeric nor string-involved")
   }
+  if (operator === SyntaxKind.AsteriskAsteriskToken) {
+    // No TSIR operation denotes `**`: it lowered to `floorDiv` (`2 ** 3` was
+    // `Math.floor(2 / 3)` = 0 in the model, 8 in JavaScript; T-P0-52).
+    return refuseExpr(ctx, "TSL-E214", node, "exponentiation `**` has no operation in the model — compute the power with an explicit loop or a helper")
+  }
   if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.AsteriskToken ||
-      operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken ||
-      operator === SyntaxKind.AsteriskAsteriskToken) {
+      operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken) {
     if (!isNumType(l.type) || !isNumType(r.type)) {
       return refuseExpr(ctx, "TSL-E212", node, "arithmetic on non-numeric operands")
     }
     const op =
       operator === SyntaxKind.MinusToken ? "sub" :
       operator === SyntaxKind.AsteriskToken ? "mul" :
-      operator === SyntaxKind.SlashToken ? "div" :
-      operator === SyntaxKind.PercentToken ? "mod" : "floorDiv"
+      operator === SyntaxKind.SlashToken ? "div" : "mod"
     return { k: "num", op, args: [l, r], type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||

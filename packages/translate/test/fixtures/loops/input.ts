@@ -309,3 +309,147 @@ export const catchShadow = (n: number): number => {
   }
   return 0
 }
+
+// --- T-P0-52: `for` updates, `++`/`--`, compound assignment, labels ---------
+
+/** The crash shape: a compound assignment in the `for` update (it threw
+ * `node.getStart is not a function` and ended the whole extraction). */
+export const forPlusEq = (n: number): number => {
+  for (let i = 0; i < 3; i += 1) {
+    if (i === 1) return n
+  }
+  return 1
+}
+
+/** The most common loop: `i++` in the update, `s += i` in the body. */
+export const sumUpTo = (n: number): number => {
+  let s = 0
+  for (let i = 0; i < n; i++) {
+    s += i
+  }
+  return s
+}
+
+/** `i--` and `--k`/`++k` as statements, prefix updates in the update. */
+export const countDown = (n: number): number => {
+  let k = 0
+  for (let i = n; i > 0; i--) {
+    ++k
+    k++
+    --k
+  }
+  let j = 0
+  for (; j < 3; ++j) {
+    k += 10
+  }
+  return k + j
+}
+
+/** A comma list in the head (`i++, j--`). */
+export const meet = (n: number): number => {
+  let steps = 0
+  for (let i = 0, j = n; i < j; i++, j--) {
+    steps++
+  }
+  return steps
+}
+
+/** `*=`, `-=`, `/=`, `%=`: a fraction stays a fraction, NaN stays NaN. */
+export const compound = (x: number): number => {
+  let y = x
+  y *= 3
+  y -= 1
+  y %= 7
+  y /= 2
+  return y
+}
+
+/** `++` on a fraction, NaN or an infinity is the addition (ToNumeric of a
+ * number is the number itself). */
+export const bump = (x: number): number => {
+  let y = x
+  y++
+  return y
+}
+
+/** `continue outer` from a nested loop (TSL-E237 before). */
+export const skipRows = (n: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (j > i) continue outer
+      s += j
+    }
+    s += 100
+  }
+  return s
+}
+
+/** The label stack: a labelled `while` holding a `for`, then `continue outer`
+ * at the `while` level (TSL-E237 although `outer` was the innermost loop). */
+export const labelStack = (n: number): number => {
+  let i = 0
+  let s = 0
+  outer: while (i < n) {
+    i++
+    for (let j = 0; j < 2; j++) {
+      s += j
+    }
+    if (i % 2 === 0) continue outer
+    s += 10
+  }
+  return s
+}
+
+/** `continue outer` out of a `for…of` nested in a labelled `for…of`. */
+export const firstPairs = (xs: readonly number[]): number => {
+  let hits = 0
+  outer: for (const x of xs) {
+    for (const y of xs) {
+      if (x + y === 5) {
+        hits++
+        continue outer
+      }
+    }
+    hits += 100
+  }
+  return hits
+}
+
+/** Switch cases ending in `continue`, `break outer`, `continue outer` and
+ * `throw` cannot fall through (TSL-E235 before). */
+export const caseJumps = (n: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) {
+      switch (j) {
+        case 0:
+          s += 1
+          continue
+        case 1:
+          if (i === 3) break outer
+          s += 10
+          continue outer
+        default:
+          s += 1000
+          break
+      }
+    }
+  }
+  return s
+}
+
+/** A `throw` ends a case; a `break` ends one outside any loop. */
+export const caseThrow = (k: number): number => {
+  let r = 0
+  switch (k) {
+    case 0:
+      throw { _tag: "Zero" } as Zero
+    case 1:
+      r = 10
+      break
+    default:
+      r = k
+  }
+  return r
+}

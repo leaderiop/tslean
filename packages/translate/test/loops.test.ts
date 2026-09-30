@@ -107,6 +107,44 @@ const ROWS: readonly Row[] = [
   // `catch { … }` binds nothing: the handler reads the user's `e` (reviewer).
   { fn: "catchShadow", args: [5], node: -1 },
   { fn: "catchShadow", args: [0], node: 0 },
+  // T-P0-52: the `for` update `i += 1` crashed the whole extraction.
+  { fn: "forPlusEq", args: [7], node: 7 },
+  // `i++` / `i--` / `++k` / `--k` / comma updates, compound assignment.
+  { fn: "sumUpTo", args: [5], node: 10 },
+  { fn: "sumUpTo", args: [0], node: 0 },
+  { fn: "sumUpTo", args: [NaN], node: 0 },
+  { fn: "sumUpTo", args: [2.5], node: 3, model: "nonIntegral" },
+  { fn: "countDown", args: [4], node: 37 },
+  { fn: "countDown", args: [0], node: 33 },
+  { fn: "meet", args: [6], node: 3 },
+  { fn: "meet", args: [7], node: 4 },
+  { fn: "meet", args: [0], node: 0 },
+  { fn: "compound", args: [5], node: 0 },
+  { fn: "compound", args: [-4], node: -3 },
+  { fn: "compound", args: [1], node: 1 },
+  { fn: "compound", args: [NaN], node: NaN },
+  { fn: "compound", args: [Infinity], node: NaN },
+  { fn: "bump", args: [1], node: 2 },
+  { fn: "bump", args: [-1], node: 0 },
+  { fn: "bump", args: [0.5], node: 1.5, model: "nonIntegral" },
+  { fn: "bump", args: [NaN], node: NaN },
+  { fn: "bump", args: [Infinity], node: Infinity },
+  { fn: "bump", args: [-Infinity], node: -Infinity },
+  // `continue outer` from nested loops; the label stack of a labelled `while`.
+  { fn: "skipRows", args: [3], node: 104 },
+  { fn: "skipRows", args: [0], node: 0 },
+  { fn: "labelStack", args: [5], node: 35 },
+  { fn: "labelStack", args: [0], node: 0 },
+  { fn: "firstPairs", args: [[1, 4, 2, 3]], node: 4 },
+  { fn: "firstPairs", args: [[1, 2]], node: 200 },
+  { fn: "firstPairs", args: [[]], node: 0 },
+  // switch cases ending in `continue`, `break outer`, `continue outer`, `throw`.
+  { fn: "caseJumps", args: [2], node: 22 },
+  { fn: "caseJumps", args: [5], node: 34 },
+  { fn: "caseJumps", args: [0], node: 0 },
+  { fn: "caseThrow", args: [1], node: 10 },
+  { fn: "caseThrow", args: [7], node: 7 },
+  { fn: "caseThrow", args: [0], node: THROWS },
 ]
 
 /** A JS value as a Lean term of the model. */

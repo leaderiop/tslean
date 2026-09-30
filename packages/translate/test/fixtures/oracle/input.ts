@@ -52,3 +52,74 @@ export const firstAbove = (x: number, limit: number): number => {
     x = x * 2
   }
 }
+
+// T-P0-52: `++`/`--`, compound assignment, `continue outer`, switch cases
+// ending in jumps (the seeded differential in `oracle.test.ts`).
+
+export const sumUpTo = (n: number): number => {
+  let s = 0
+  for (let i = 0; i < n; i++) {
+    s += i
+  }
+  return s
+}
+
+export const stepDown = (n: number): number => {
+  let k = 0
+  for (let i = n; i > 0; i -= 2) {
+    k++
+    --k
+    ++k
+  }
+  return k
+}
+
+export const compound = (x: number): number => {
+  let y = x
+  y *= 3
+  y -= 1
+  y %= 7
+  y /= 2
+  return y
+}
+
+export const bump = (x: number): number => {
+  let y = x
+  y++
+  y--
+  y++
+  return y
+}
+
+export const skipRows = (n: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (j > i) continue outer
+      s += j
+    }
+    s += 100
+  }
+  return s
+}
+
+export const caseJumps = (n: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) {
+      switch (j) {
+        case 0:
+          s += 1
+          continue
+        case 1:
+          if (i === 3) break outer
+          s += 10
+          continue outer
+        default:
+          s += 1000
+          break
+      }
+    }
+  }
+  return s
+}

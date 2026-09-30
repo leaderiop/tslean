@@ -66,7 +66,7 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 }
 
 
-import { lowerFunctionBody, lowerStmtList } from "./stmt.ts"
+import { lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
 import { walkStmts } from "../tsir-walk.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
@@ -550,7 +550,7 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     const before = ctx.diagnostics.length
     const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
     beginDeclaration(ctx)
-    const outcome = lowerTopLevel(ctx, statement, rel, functions, constants, externals)
+    const outcome = containFailure(ctx, statement, rel, functions, constants, externals, () => lowerTopLevel(ctx, statement, rel, functions, constants, externals))
     // No binding outlives the declaration that made it (T-P0-54).
     if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
     diagnostics.push(...ctx.diagnostics.slice(before))
@@ -558,6 +558,41 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     void name
   }
   return { functions, constants, externals, diagnostics, outcomes }
+}
+
+/** Lower one top-level declaration; if its lowering throws (a node the
+ * lowering does not handle — T-P0-52: a `for` update handed `lowerAssignment`
+ * a stand-in node without `getStart`, and the `TypeError` ended the whole
+ * extraction, every declaration of every module lost), the declaration is
+ * refused with a located `TSL-E241` naming the failure, whatever it pushed is
+ * rolled back, and the next declaration lowers from a clean state. */
+function containFailure(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+  lower: () => DeclarationOutcome[],
+): DeclarationOutcome[] {
+  const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value }
+  try {
+    return lower()
+  } catch (error) {
+    functions.length = marks.functions
+    constants.length = marks.constants
+    externals.length = marks.externals
+    ctx.assumptions.length = marks.assumptions
+    ctx.genDepth.value = marks.genDepth
+    ctx.locals.clear()
+    resetLabelState(ctx)
+    const message = error instanceof Error ? error.message : String(error)
+    // The declared name (`statementKindLabel` reads `export const boom = …`).
+    const declared = declarationName(statement) ?? statementKindLabel(statement)
+    const diagnostic = refuseStmt(ctx, "TSL-E241", statement, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
+    const typeOnly = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration
+    return [{ decl: `${typeOnly ? "t" : "v"}:${rel}#${declared}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+  }
 }
 
 function statementKindLabel(statement: Node): string {

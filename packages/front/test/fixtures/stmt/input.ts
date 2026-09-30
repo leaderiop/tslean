@@ -295,3 +295,90 @@ export const hasContinueOuter = (n: number, m: number): number => {
 export const hasYield = function* (): Generator<number> {
   yield 1
 }
+
+// --- T-P0-52 ------------------------------------------------------------------
+
+export const forPlusEqUpdate = (n: number): number => {
+  for (let i = 0; i < 3; i += 1) {
+    if (i === 1) return n
+  }
+  return 1
+}
+
+export const forIncUpdate = (n: number): number => {
+  for (let i = 0; i < 3; i++) {
+    if (i === 1) return n
+  }
+  return 1
+}
+
+export const updateForms = (n: number): number => {
+  let k = n
+  k++
+  k--
+  ++k
+  --k
+  k *= 2
+  k /= 4
+  k %= 3
+  for (let i = 0, j = 5; i < j; ++i, j -= 1) k -= 1
+  return k
+}
+
+export const bigintInc = (n: bigint): bigint => {
+  let k = n
+  k++
+  return k
+}
+
+export const valueUpdate = (xs: readonly number[]): number => {
+  let i = 0
+  const x = xs[i++] ?? 0
+  return x + i
+}
+
+export const power = (a: number): number => a ** 2
+
+export const continueOuterWhile = (n: number): number => {
+  let i = 0
+  let s = 0
+  outer: while (i < n) {
+    i++
+    for (let j = 0; j < 2; j++) s += j
+    if (i === 2) continue outer
+    s += 10
+  }
+  return s
+}
+
+export const caseTerminators = (n: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < n; i++) {
+    switch (i) {
+      case 0:
+        continue
+      case 1:
+        continue outer
+      case 2:
+        break outer
+      case 3:
+        if (s > 0) return s
+        else return -1
+      default:
+        s += i
+    }
+  }
+  return s
+}
+
+export const switchBreakNoLoop = (k: number): number => {
+  let r = 0
+  switch (k) {
+    case 1:
+      r = 1
+      break
+    default:
+      r = 2
+  }
+  return r
+}

@@ -5,7 +5,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { desugarCompoundAssignment, lowerExpr, type Lowered } from "./expr.ts"
+import { lowerExpr, type Lowered } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -58,6 +58,9 @@ interface LabelState {
   readonly loopStack: (string | null)[]
   /** Depth of enclosing loops (labeled or not). */
   loopDepth: number
+  /** Depth of enclosing `switch` statements: an unlabeled `break` leaves the
+   * innermost loop or switch. */
+  switchDepth: number
   /** The label a `LabeledStatement` hands to the loop it wraps. */
   pendingLabel: string | null
 }
@@ -70,10 +73,34 @@ const labelStates = new WeakMap<LowerContext, LabelState>()
 function labelState(ctx: LowerContext): LabelState {
   let state = labelStates.get(ctx)
   if (state === undefined) {
-    state = { loopLabels: [], loopStack: [], loopDepth: 0, pendingLabel: null }
+    state = { loopLabels: [], loopStack: [], loopDepth: 0, switchDepth: 0, pendingLabel: null }
     labelStates.set(ctx, state)
   }
   return state
+}
+
+/** Forget the label state of `ctx`: a declaration whose lowering failed
+ * midway (the module lowering contains the failure to it, `TSL-E241`) must not
+ * leave a loop or switch open for the next declaration. */
+export function resetLabelState(ctx: LowerContext): void {
+  labelStates.delete(ctx)
+}
+
+/** Run the lowering of one loop's body with the loop entered: its label (or
+ * `null`) pushed on the loop stack and the depth raised, both restored on exit
+ * whatever the outcome (T-P0-52: `for` pushed and never popped, `while`,
+ * `do…while` and `for…of` never pushed, and `lowerLabeled` popped for every
+ * labelled loop, so the stack named the wrong loop). */
+function inLoop<A>(ctx: LowerContext, label: string | null, body: () => A): A {
+  const state = labelState(ctx)
+  state.loopDepth += 1
+  state.loopStack.push(label)
+  try {
+    return body()
+  } finally {
+    state.loopStack.pop()
+    state.loopDepth -= 1
+  }
 }
 
 // --- entry points -----------------------------------------------------------
@@ -196,7 +223,13 @@ function lowerBody(ctx: LowerContext, node: Node): LoweredStatements {
 // --- declarations -----------------------------------------------------------
 
 function lowerVariableStatement(ctx: LowerContext, node: Node): LoweredStatements {
-  const list = declarationListOf(node)
+  return lowerDeclarationList(ctx, declarationListOf(node), node)
+}
+
+/** A `let`/`const` declaration list: a variable statement's, or a `for`
+ * initialiser's (then `node` is the list itself: every refusal is located at
+ * a real node, never at a stand-in, T-P0-52). */
+function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): LoweredStatements {
   const view = list as unknown as { declarations: readonly Node[]; flags: number }
   // Declaration-list NodeFlags: 2 = const, 1 = let, 0 = var.
   const isConst = (view.flags & 2) !== 0
@@ -243,15 +276,60 @@ function declarationListOf(node: Node): Node {
 // --- expression statements and assignment -----------------------------------
 
 function lowerExpressionStatement(ctx: LowerContext, node: Node): LoweredStatements {
-  const expression = firstChild(node)
+  return lowerExpressionAsStatement(ctx, firstChild(node))
+}
+
+/** An expression whose value is discarded: an expression statement, or a
+ * `for` initialiser or update. Assignments, compound assignments and `++`/`--`
+ * lower to `assign` here (their value is not used, so prefix and postfix
+ * agree); a comma list runs its operands in order. */
+function lowerExpressionAsStatement(ctx: LowerContext, expression: Node): LoweredStatements {
   if (expression.kind === SyntaxKind.YieldExpression && (ctx.genDepth?.value ?? 0) === 0) {
-    return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
+    return refuseStmt(ctx, "TSL-E238", expression, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
   }
+  if (expression.kind === SyntaxKind.ParenthesizedExpression) {
+    return lowerExpressionAsStatement(ctx, (expression as unknown as { expression: Node }).expression)
+  }
+  if (expression.kind === SyntaxKind.BinaryExpression && (expression as unknown as { operatorToken: Node }).operatorToken.kind === SyntaxKind.CommaToken) {
+    const view = expression as unknown as { left: Node; right: Node }
+    const left = lowerExpressionAsStatement(ctx, view.left)
+    if (isDiagnostic(left)) return left
+    const right = lowerExpressionAsStatement(ctx, view.right)
+    if (isDiagnostic(right)) return right
+    return [...left, ...right]
+  }
+  const update = lowerUpdate(ctx, expression)
+  if (update !== undefined) return update
   const target = assignmentTarget(ctx, expression)
-  if (target !== undefined) return lowerAssignment(ctx, node, target)
+  if (target !== undefined) return lowerAssignment(ctx, expression, target)
   const lowered = lowerExpr(ctx, expression)
   if ("code" in lowered) return lowered
   return [ { k: "expr", expr: lowered } ]
+}
+
+/** `x++`, `x--`, `++x`, `--x` whose value is discarded: `x = x + 1` /
+ * `x = x - 1` over the checked `JsNum` arithmetic (T-P0-52). JavaScript applies
+ * ToNumeric to the old value first; on a number that is the value itself, so
+ * the update is exactly the addition (a fraction stays a fraction, NaN stays
+ * NaN, ±Infinity stays itself). On anything else ToNumeric converts (a
+ * bigint increments as a bigint, an object calls `valueOf`), which the model
+ * does not have: refused. `undefined` when `expression` is not an update. */
+function lowerUpdate(ctx: LowerContext, expression: Node): LoweredStatements | undefined {
+  if (expression.kind !== SyntaxKind.PostfixUnaryExpression && expression.kind !== SyntaxKind.PrefixUnaryExpression) return undefined
+  const view = expression as unknown as { operator: number; operand: Node }
+  if (view.operator !== SyntaxKind.PlusPlusToken && view.operator !== SyntaxKind.MinusMinusToken) return undefined
+  const rooted = placeOf(ctx, view.operand)
+  if (rooted === undefined) {
+    return refuseStmt(ctx, "TSL-E215", expression, "`++`/`--` of something other than a local, or a field or element path rooted at one")
+  }
+  if (!isNumericType(rooted.read.type)) {
+    return refuseStmt(ctx, "TSL-E215", expression, "`++`/`--` of a value that is not a `number`: JavaScript converts it with ToNumeric first (a bigint steps as a bigint), which the model does not have")
+  }
+  // Typed as the checker types the source literal `1`: `k++` lowers to what
+  // `k += 1` lowers to.
+  const one: TsirExpr = { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: span(ctx, expression) }
+  const op = view.operator === SyntaxKind.PlusPlusToken ? "add" : "sub"
+  return [ { k: "assign", target: rooted.place, value: { k: "num", op, args: [rooted.read, one], type: { k: "num" }, span: span(ctx, expression) } } ]
 }
 
 interface AssignmentTarget {
@@ -259,7 +337,7 @@ interface AssignmentTarget {
   /** The read-back of the assigned place — each level typed and spanned
    * from its own source node — for compound assignment's arithmetic. */
   readonly read: TsirExpr
-  /** The `+=`/`-=` token; null for a plain `=`. */
+  /** The `+=`/`-=`/`*=`/`/=`/`%=` token; null for a plain `=`. */
   readonly compoundToken: Node | null
   readonly valueNode: Node
 }
@@ -274,7 +352,7 @@ function assignmentTarget(ctx: LowerContext, node: Node): AssignmentTarget | und
   const view = node as unknown as { operatorToken: Node; left: Node; right: Node }
   const op = view.operatorToken.kind
   const isPlain = op === SyntaxKind.EqualsToken
-  const isCompound = op === SyntaxKind.PlusEqualsToken || op === SyntaxKind.MinusEqualsToken
+  const isCompound = op === SyntaxKind.PlusEqualsToken || op === SyntaxKind.MinusEqualsToken || op === SyntaxKind.AsteriskEqualsToken || op === SyntaxKind.SlashEqualsToken || op === SyntaxKind.PercentEqualsToken
   if (!isPlain && !isCompound) return undefined
   const rooted = placeOf(ctx, view.left)
   if (rooted === undefined) return undefined
@@ -319,6 +397,8 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
   }
 }
 
+/** `node` is the assignment expression itself (never a stand-in: its span and
+ * its left operand's type are read). */
 function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget): LoweredStatements {
   const loweredValue = lowerExpr(ctx, target.valueNode)
   if ("code" in loweredValue) return loweredValue
@@ -329,12 +409,36 @@ function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget
   // operation: `x += e` is `x = x + e`. String `+=` concatenates instead of
   // adding (the IR has no string add); numeric `+=`/`-=` share the checked
   // arithmetic desugar with the expression lowering.
-  const lhsType = typeAt(ctx, firstChild(node))
-  if (isStringType(lhsType)) {
+  const lhsType = typeAt(ctx, (node as unknown as { left: Node }).left)
+  if (isStringType(lhsType) && target.compoundToken.kind === SyntaxKind.PlusEqualsToken) {
     return [ { k: "assign", target: target.place, value: { k: "strConcat", parts: [target.read, loweredValue], type: lhsType, span: span(ctx, node) } } ]
   }
-  const desugared = desugarCompoundAssignment(target.compoundToken.kind, loweredValue)
-  return [ { k: "assign", target: target.place, value: { k: "num", op: desugared.op, args: [target.read, desugared.value], type: loweredValue.type, span: span(ctx, node) } } ]
+  // ToNumeric of a non-number (a bigint, an object with `valueOf`) is not in
+  // the model: only `number` places take the numeric desugar (T-P0-52).
+  if (!isNumericType(lhsType) || !isNumericType(loweredValue.type)) {
+    return refuseStmt(ctx, "TSL-E215", node, "compound assignment on a value that is not a `number` (or `+=` on a string): JavaScript converts it with ToNumeric first, which the model does not have")
+  }
+  const op = COMPOUND_OPS.get(target.compoundToken.kind)
+  if (op === undefined) throw new Error(`lower: compound assignment token ${target.compoundToken.kind} has no operation`)
+  // The result is a `number` (the place's type), never the right operand's
+  // literal type (`x += 1` typed its sum `1`).
+  return [ { k: "assign", target: target.place, value: { k: "num", op, args: [target.read, loweredValue], type: { k: "num" }, span: span(ctx, node) } } ]
+}
+
+/** The operation of each admitted compound assignment (`x op= e` is
+ * `x = x op e`; the right operand is evaluated after the read of `x`, as in
+ * JavaScript, which reads the place before evaluating `e`). */
+const COMPOUND_OPS: ReadonlyMap<number, "add" | "sub" | "mul" | "div" | "mod"> = new Map([
+  [SyntaxKind.PlusEqualsToken, "add"],
+  [SyntaxKind.MinusEqualsToken, "sub"],
+  [SyntaxKind.AsteriskEqualsToken, "mul"],
+  [SyntaxKind.SlashEqualsToken, "div"],
+  [SyntaxKind.PercentEqualsToken, "mod"],
+])
+
+/** A `number` or a number literal type (the type of `1`). */
+function isNumericType(type: TsirType): boolean {
+  return type.k === "num" || (type.k === "lit" && typeof type.value === "number")
 }
 
 function isStringType(type: TsirType): boolean {
@@ -360,10 +464,20 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
   const view = node as unknown as { expression: Node; caseBlock: { clauses: readonly Node[] } }
   const scrutinee = lowerExpr(ctx, view.expression)
   if ("code" in scrutinee) return scrutinee
+  const state = labelState(ctx)
+  state.switchDepth += 1
+  try {
+    return lowerSwitchCases(ctx, node, scrutinee, view.caseBlock.clauses)
+  } finally {
+    state.switchDepth -= 1
+  }
+}
+
+function lowerSwitchCases(ctx: LowerContext, node: Node, scrutinee: TsirExpr, clauses: readonly Node[]): LoweredStatements {
   const cases: { match: { k: "literal"; values: (string | number | boolean | null)[] }; body: readonly TsirStmt[]; fallsThrough: false }[] = []
   let defaults: readonly TsirStmt[] | null = null
   let pending: (string | number | boolean | null)[] = []
-  for (const clause of view.caseBlock.clauses) {
+  for (const clause of clauses) {
     if (clause.kind === SyntaxKind.DefaultClause) {
       if (pending.length > 0) {
         return refuseStmt(ctx, "TSL-E235", clause, "this case falls through into default — every non-empty case ends with break/return")
@@ -390,9 +504,8 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
     // case block; a binding read from another case is refused, TSL-E213).
     const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, caseView.statements))
     if (isDiagnostic(lowered)) return lowered
-    const terminal = lowered[lowered.length - 1]
-    if (terminal === undefined || (terminal.k !== "break" && terminal.k !== "return")) {
-      return refuseStmt(ctx, "TSL-E235", clause, "this case falls through — end every non-empty case with break/return")
+    if (completesNormally(lowered)) {
+      return refuseStmt(ctx, "TSL-E235", clause, "this case falls through — end every non-empty case with break, continue, return or throw")
     }
     cases.push({ match: { k: "literal", values: pending }, body: lowered, fallsThrough: false })
     pending = []
@@ -401,6 +514,27 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
     return refuseStmt(ctx, "TSL-E235", node, "the last case falls out of the switch — give it a body with break/return (empty-case grouping is the only allowed fall-through)")
   }
   return [ { k: "switch", scrutinee, cases, default: defaults } ]
+}
+
+/** Can control reach the end of `stmts`? `false` only when it provably
+ * cannot: the list ends in a jump (`break`, `continue`, labelled or not,
+ * `return`, `throw`), or in an `if` whose branches both cannot complete. A
+ * `switch` case that cannot complete cannot fall through (T-P0-52: a case
+ * ending in `continue`, `break L` or `throw` was refused `TSL-E235`). */
+function completesNormally(stmts: readonly TsirStmt[]): boolean {
+  const last = stmts[stmts.length - 1]
+  if (last === undefined) return true
+  switch (last.k) {
+    case "break":
+    case "continue":
+    case "return":
+    case "throw":
+      return false
+    case "if":
+      return completesNormally(last.then) || completesNormally(last.else)
+    default:
+      return true
+  }
 }
 
 /** Case expressions must be literal values; anything else is a shape the
@@ -434,14 +568,12 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   // scopes over the body only.
   const iterable = lowerExpr(ctx, view.expression)
   if ("code" in iterable) return iterable
-  const state = labelState(ctx)
-  state.loopDepth += 1
-  const scoped = withLocalScope(ctx, () => {
-    const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
-    return { binding, body: lowerBody(ctx, view.statement) }
-  })
-  state.loopDepth -= 1
-  const { binding, body } = scoped
+  const { binding, body } = inLoop(ctx, label, () =>
+    withLocalScope(ctx, () => {
+      const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
+      return { binding, body: lowerBody(ctx, view.statement) }
+    }),
+  )
   if (isDiagnostic(body)) return body
   return [ { k: "forOf", binding, iterable, body, label } ]
 }
@@ -449,16 +581,13 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
 function lowerForLoop(ctx: LowerContext, node: Node): LoweredStatements {
   const view = node as unknown as { initializer?: Node; condition?: Node; incrementor?: Node; statement: Node }
   const label = takePendingLabel(ctx)
-  const state = labelState(ctx)
-  state.loopDepth += 1
-  state.loopStack.push(label)
   // The head's bindings scope over the condition, the update and the body.
-  const lowered = withLocalScope(ctx, (): LoweredStatements => {
+  return inLoop(ctx, label, () => withLocalScope(ctx, (): LoweredStatements => {
     const init: TsirStmt[] = []
     if (view.initializer !== undefined) {
       const loweredInit = view.initializer.kind === SyntaxKind.VariableDeclarationList
-        ? lowerVariableStatement(ctx, syntheticVariableStatement(view.initializer))
-        : lowerExpressionStatement(ctx, syntheticExpressionStatement(view.initializer))
+        ? lowerDeclarationList(ctx, view.initializer, view.initializer)
+        : lowerExpressionAsStatement(ctx, view.initializer)
       if (isDiagnostic(loweredInit)) return loweredInit
       for (const statement of loweredInit) init.push(statement)
     }
@@ -470,16 +599,14 @@ function lowerForLoop(ctx: LowerContext, node: Node): LoweredStatements {
     }
     const update: TsirStmt[] = []
     if (view.incrementor !== undefined) {
-      const loweredUpdate = lowerExpressionStatement(ctx, syntheticExpressionStatement(view.incrementor))
+      const loweredUpdate = lowerExpressionAsStatement(ctx, view.incrementor)
       if (isDiagnostic(loweredUpdate)) return loweredUpdate
       for (const statement of loweredUpdate) update.push(statement)
     }
     const body = lowerBody(ctx, view.statement)
     if (isDiagnostic(body)) return body
     return [ { k: "loop", kind: "for", init, cond, update, body, label } ]
-  })
-  state.loopDepth -= 1
-  return lowered
+  }))
 }
 
 function lowerWhile(ctx: LowerContext, node: Node): LoweredStatements {
@@ -487,10 +614,7 @@ function lowerWhile(ctx: LowerContext, node: Node): LoweredStatements {
   const label = takePendingLabel(ctx)
   const cond = lowerExpr(ctx, view.expression)
   if ("code" in cond) return cond
-  const state = labelState(ctx)
-  state.loopDepth += 1
-  const body = lowerBody(ctx, view.statement)
-  state.loopDepth -= 1
+  const body = inLoop(ctx, label, () => lowerBody(ctx, view.statement))
   if (isDiagnostic(body)) return body
   return [ { k: "loop", kind: "while", init: [], cond, update: [], body, label } ]
 }
@@ -498,40 +622,13 @@ function lowerWhile(ctx: LowerContext, node: Node): LoweredStatements {
 function lowerDoWhile(ctx: LowerContext, node: Node): LoweredStatements {
   const view = node as unknown as { statement: Node; expression: Node }
   const label = takePendingLabel(ctx)
-  const state = labelState(ctx)
-  state.loopDepth += 1
-  const body = lowerBody(ctx, view.statement)
-  if (isDiagnostic(body)) {
-    state.loopDepth -= 1
-    return body
-  }
+  // The test is inside the loop (a `continue` goes to it), but a jump cannot
+  // occur in an expression, so only the body is lowered with the loop entered.
+  const body = inLoop(ctx, label, () => lowerBody(ctx, view.statement))
+  if (isDiagnostic(body)) return body
   const cond = lowerExpr(ctx, view.expression)
-  state.loopDepth -= 1
   if ("code" in cond) return cond
   return [ { k: "loop", kind: "doWhile", init: [], cond, update: [], body, label } ]
-}
-
-/** The `for` initializer is a bare VariableDeclarationList (no statement
- * parent) and the incrementor a bare expression; these holders route both
- * through the ordinary statement lowering without duplicating its rules. */
-function syntheticVariableStatement(list: Node): Node {
-  return {
-    kind: SyntaxKind.VariableStatement,
-    forEachChild: (cb: (c: Node | undefined) => void) => {
-      cb(list)
-    },
-    getText: () => list.getText(),
-  } as unknown as Node
-}
-
-function syntheticExpressionStatement(expression: Node): Node {
-  return {
-    kind: SyntaxKind.ExpressionStatement,
-    forEachChild: (cb: (c: Node | undefined) => void) => {
-      cb(expression)
-    },
-    getText: () => expression.getText(),
-  } as unknown as Node
 }
 
 // --- labels, break, continue ------------------------------------------------
@@ -551,11 +648,12 @@ function lowerLabeled(ctx: LowerContext, node: Node): LoweredStatements {
   const state = labelState(ctx)
   state.pendingLabel = name
   state.loopLabels.push(name)
-  const lowered = lowerStatement(ctx, inner)
-  state.loopLabels.pop()
-  state.loopStack.pop()
-  if (isDiagnostic(lowered)) return lowered
-  return lowered
+  try {
+    return lowerStatement(ctx, inner)
+  } finally {
+    state.loopLabels.pop()
+    state.pendingLabel = null
+  }
 }
 
 function takePendingLabel(ctx: LowerContext): string | null {
@@ -569,7 +667,7 @@ function lowerBreak(ctx: LowerContext, node: Node): LoweredStatements {
   const view = node as unknown as { label?: Node }
   const state = labelState(ctx)
   if (view.label === undefined) {
-    if (state.loopDepth === 0) return refuseStmt(ctx, "TSL-E230", node, "`break` outside a loop")
+    if (state.loopDepth === 0 && state.switchDepth === 0) return refuseStmt(ctx, "TSL-E230", node, "`break` outside a loop or switch")
     return [ { k: "break", label: null } ]
   }
   const name = (view.label as unknown as { text: string }).text
@@ -587,12 +685,11 @@ function lowerContinue(ctx: LowerContext, node: Node): LoweredStatements {
     return [ { k: "continue", label: null } ]
   }
   const name = (view.label as unknown as { text: string }).text
-  // v0: `continue` may only target the INNERMOST labeled loop — a continue
-  // that unwinds past an intermediate loop boundary is exactly the multi-level
-  // control flow the translator's loop shape cannot express yet.
-  const innermost = state.loopStack[state.loopStack.length - 1]
-  if (innermost === undefined || innermost !== name) {
-    return refuseStmt(ctx, "TSL-E237", node, `continue ${name} skips past an intermediate loop — v0 keeps continue single-level`)
+  // Any enclosing labelled loop: the translator carries a `continue` of an
+  // outer loop out of the inner ones (`TsLean.Loop.run` outcomes, ADR-EL-010
+  // as amended, T-P2-32), so `TSL-E237` is no longer produced (T-P0-52).
+  if (!state.loopStack.includes(name)) {
+    return refuseStmt(ctx, "TSL-E236", node, `continue ${name} has no such labeled loop in scope`)
   }
   return [ { k: "continue", label: name } ]
 }

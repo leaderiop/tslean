@@ -101,8 +101,8 @@ export const CODES = {
   },
   "TSL-E215": {
     block: "expr",
-    title: "Assignment expression reached the value lowering",
-    hint: "Assignments lower at statement level (compound assignment desugars to assign + arithmetic).",
+    title: "Assignment or update whose value is used, or on a non-number place",
+    hint: "Write the update as its own statement (`x++;`, `x += e;`, also in a `for` update), on a `number` place.",
   },
   "TSL-E216": {
     block: "expr",
@@ -152,7 +152,7 @@ export const CODES = {
   "TSL-E235": {
     block: "stmt",
     title: "Switch fall-through with a non-empty case body",
-    hint: "End every non-empty case with break/return; empty cases may group.",
+    hint: "End every non-empty case with break, continue, return or throw; empty cases may group.",
   },
   "TSL-E236": {
     block: "stmt",
@@ -161,8 +161,13 @@ export const CODES = {
   },
   "TSL-E237": {
     block: "stmt",
-    title: "continue jumps to an outer labeled loop",
-    hint: "v0 keeps continue single-level — restructure the inner loop condition.",
+    title: "Retired (T-P0-52): continue to an outer labeled loop is lowered",
+    hint: "Not produced: the translator carries `continue` of an enclosing labelled loop (ADR-EL-010 as amended).",
+  },
+  "TSL-E241": {
+    block: "module",
+    title: "The lowering failed on this declaration",
+    hint: "A construct reached a lowering path that does not handle it; the declaration is refused and the others still lower. Rewrite it with supported forms and report the message.",
   },
   "TSL-E239": {
     block: "stmt",

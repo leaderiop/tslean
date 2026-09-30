@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.19 |
+> | Revision | 1.20 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.20 (2026-09-30): CCR-EL-164 — T-P0-52. `TSL-E215` narrows: an assignment, a compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`) or `++`/`--` (prefix or postfix) whose value is discarded — an expression statement, a `for` initialiser or update, an operand of a comma list there — lowers to `assign` (`x = x ± 1` over the checked `JsNum` arithmetic, exact for every number: ToNumeric of a number is the number); it stays refused at a value position (`xs[i++]`, `const y = x++`), on a place that is not a `number` (ToNumeric of a bigint or an object is not modelled), and for `**=`/logical assignments. `TSL-E214` now covers `**` (it lowered to `floorDiv`: `2 ** 3` was 0 in the model, 8 in JavaScript). `TSL-E235` is produced only for a case that can reach its end: a case ending in `continue`, `break L`, `continue L`, `throw`, or an `if` whose branches all leave, cannot fall through; a `break` ends a case of a switch outside any loop (it was `TSL-E230`, "`break` outside a loop"). `TSL-E237` is retired (registered, never produced): the translator carries a `continue` of any enclosing labelled loop out of the inner ones (ADR-EL-010 as amended, T-P2-32), and the loop label stack is now pushed and popped by every loop kind (a `continue outer` at the level of a labelled `while` holding a `for` was refused). New `TSL-E241`: a declaration whose lowering throws is refused with a located diagnostic naming the failure, and the other declarations still lower (a `for` update `i += 1` threw `node.getStart is not a function` out of `extractProgram`, losing every declaration of every module). |
 > | Change History | 1.19 (2026-09-30): CCR-EL-162 — T-P3-11 (human gate H-12, option b): `TSL-E305` is produced by extraction on every program, with no option to turn it off (EL-COMP-007 §6, §13). A first-position spread over a non-exact value of a declared record is admitted under the sixth realm assumption and produces no `TSL-E305`; a widening of a non-exact value to a record type naming a field the value's type does not declare is a new `TSL-E305` case. `TSL-E260` accepts the keyword `exact` (`//@ exact <param>`, one parameter name), and `TSL-E262` covers an `//@ exact` naming no parameter of its function. No code is added. |
 > | Change History | 1.18 (2026-09-29): CCR-EL-159 — T-P2-32 registers the translator block `TSL-E500`–`TSL-E508`. The translator emitted a Lean comment in place of every construct it could not translate (`-- loop: emitted by loops.ts` for `while`/`for (;;)`/`do … while`, `-- TSL-E5xx: …` for an early exit across nested loops, `-- genBlock …`): the Lean compiled and computed as if the statement were absent (`sumBelow(4)` = 0 against JavaScript's 6, found by the T-P4-02 oracle). Every such construct is now a registered refusal of its whole declaration, and a declaration of the same module that uses a refused one is refused with `TSL-E507`. The placeholder `TSL-E5xx` of the parameter-writing guard (T-P3-08) is `TSL-E501`. The same task then emits the loops (`TsLean.Loop.run`, ADR-EL-010 as amended), `return`/`break`/`continue` across loop and `try` boundaries, `try … finally` (`TsLean.tryFinally`), early `switch` breaks and reassigned parameters; what remains refused is listed in the translator block. |
 > | Change History | 1.17 (2026-09-29): CCR-EL-157 — T-PS-12 registers the spec-annotation block `TSL-E260`–`TSL-E263`: a malformed `//@` line (unknown keyword, no expression, or an expression that does not parse), a `//@` block not directly above an extracted function, a spec that does not type-check or that the lowering refuses (a call), and an annotated function with a parameter named `__result`. Before, `//@` annotations never reached `TsirFunction.specs` and a malformed one was silently ignored. Reviewer amendment: `TSL-E261` also covers a block whose next line is not where the named function is declared (a nested declaration spelled like an extracted function). |
@@ -122,8 +123,8 @@ lifetime.
 | `TSL-E211` | expr | `this` outside a method is outside the verified subset. | `this` | Pass the receiver as an explicit parameter. |
 | `TSL-E212` | expr | `+` operand mix has no implicit coercion in v0. | `+` operands are neither both numeric nor string-involved | Make both operands numbers, or convert explicitly with String(...) or Number(...). |
 | `TSL-E213` | expr | Identifier does not resolve to a local or a collected declaration. | `identifier mystery does not resolve` | Declare the value in the lowered function or at module level. |
-| `TSL-E214` | expr | This expression form is outside the verified subset. | `unsupported expression form` | Restructure the expression with supported forms. |
-| `TSL-E215` | expr | Assignment expression reached the value lowering. | `assignment desugars at statement level` | Assignments lower at statement level. |
+| `TSL-E214` | expr | This expression form is outside the verified subset. | `unsupported expression form`; `a ** b` (no model operation, T-P0-52) | Restructure the expression with supported forms. |
+| `TSL-E215` | expr | An assignment, compound assignment or `++`/`--` whose value is used, or one on a place that is not a `number`. | `xs[i++]`; `const y = x++`; `k++` with `k: bigint`; `x **= 2` | Write the update as its own statement (`x++;`, `x += e;`, also in a `for` update), on a `number` place. |
 | `TSL-E216` | expr | An object spread source cannot be merged exactly. | `{ ...a, ...b }` where `b` is not a record, or where `b` declares `k?: T \| undefined` (an explicit `undefined` overrides `a.k` in JavaScript, and the `Option` field cannot tell it from an absent key) | Spread a record whose optional keys are declared without `\| undefined`, or write the override as an explicit property. |
 | `TSL-E217` | expr | This declaration depends on a declaration that is not extracted. | `describe uses v:apps/m.ts#hasDigit, and it is refused (TSL-E208)` | Make the callee or constant extractable (it is refused for its own reason), or inline what this declaration needs from it. |
 
@@ -140,9 +141,9 @@ Registered by T-P0-06 (CCR-EL-119; `TSL-E216` by T-P0-25, CCR-EL-142; `TSL-E217`
 | `TSL-E232` | stmt | Function declaration inside a block. | `function inner() {…}` in a block | Declare at module level (P0-08) or bind an arrow to a const. |
 | `TSL-E233` | stmt | for…in is outside the verified subset. | `for (const k in o)` | Collect the keys you store explicitly and iterate them with for…of. |
 | `TSL-E234` | stmt | `with` statements are outside the verified subset. | `with (o) {…}` | Read the properties through explicit field accesses. |
-| `TSL-E235` | stmt | Switch fall-through with a non-empty case body. | `case "A": x = 1` (no break) | End every non-empty case with break/return; empty cases may group. |
+| `TSL-E235` | stmt | Switch fall-through with a non-empty case body. | `case "A": x = 1` (no break) | End every non-empty case with `break`, `continue`, `return` or `throw` (labelled jumps included, or an `if` whose branches all leave); empty cases may group. |
 | `TSL-E236` | stmt | Label does not mark an in-scope loop. | `spot: { break spot }` | Label only loops, and break/continue the label of the innermost labeled loop. |
-| `TSL-E237` | stmt | continue jumps to an outer labeled loop. | `continue outer` from a nested loop | v0 keeps continue single-level — restructure the inner loop condition. |
+| `TSL-E237` | stmt | Retired by T-P0-52 (CCR-EL-164): registered, never produced. It refused a `continue` to an outer labelled loop, which the translator now carries (ADR-EL-010 as amended). | — | — |
 | `TSL-E238` | stmt | yield outside a registered generator block. | `yield 1` | Generator bodies are adapter-owned (P5); use a plain function returning values. |
 
 Registered by T-P0-07 (CCR-EL-120). Producers emit these from
@@ -159,6 +160,15 @@ Registered by T-P0-07 (CCR-EL-120). Producers emit these from
 Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 `packages/front/src/lower/module.ts`; each row has a negative test in
 `packages/front/test/lower-module.test.ts`.
+
+## Lowering containment (`TSL-E241`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E241` | module | The lowering failed on this declaration: a construct reached a path that does not handle it. The declaration is refused (nothing it produced is kept) and the other declarations still lower. | `the lowering of boom failed: node.getStart is not a function` | Rewrite the declaration with supported forms, and report the message: it names a front-end defect. |
+
+Registered by T-P0-52 (CCR-EL-164). `packages/front/src/lower/module.ts` (`containFailure`) produces it; the negative test is
+`packages/front/test/lower-containment.test.ts`.
 
 ## Nullish union block (`TSL-E123`)
 
