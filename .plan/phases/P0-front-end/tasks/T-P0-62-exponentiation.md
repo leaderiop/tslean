@@ -1,0 +1,48 @@
+---
+id: T-P0-62
+title: "Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52)"
+phase: P0
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/test/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/smt/src/encode.ts"
+  - "packages/smt/src/reify.ts"
+  - "lean/TsLean/JsNum*.lean"
+  - "lean/TsLean/Tests/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/006-*.md"
+  - "spec/README.md"
+kpis: [TSL-C1]
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P0-62 — Exponentiation
+
+> **Status:** `todo` · **Size:** M · **Lane:** front (+ lean, smt) · **Found by:** T-P0-52 (omp-front-58, 2026-09-30).
+
+## Goal
+
+`a ** b` lowered to the TSIR op `floorDiv` until T-P0-52 (`2 ** 3` was `Math.floor(2 / 3)` = 0 in the Lean model and the SMT encoding, 8 in Node — silent); T-P0-52 refuses it (`TSL-E214`). Give it a meaning: a TSIR op (`pow`, a new `NumOp` literal: a new spelling under EL-COMP-005 §8), a checked `TsLean.JsNum.pow` (ECMA-262 Number::exponentiate: `NaN ** 0 = 1`, `1 ** ±Infinity = NaN`, integer results only while safe, a fraction or unsafe result is a model failure), the SMT encoding (or an explicit unsupported), and Node-vs-Lean grid rows.
+
+## Acceptance criteria
+
+- [ ] a Node-derived grid for `**` over the special values and small integers, green in `lake build TsLean.Tests`
+- [ ] the translator emits `**`, with Node-vs-Lean rows; the SMT encoder encodes or reports it unsupported
+- [ ] `pnpm check` exits 0
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
