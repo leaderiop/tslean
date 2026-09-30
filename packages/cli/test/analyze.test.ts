@@ -7,11 +7,17 @@ import {
   aggregateVerdict,
   benchEntryVerdict,
   benchSet,
+  counterexampleJson,
+  counterexampleLine,
   NO_QUERY_REASON,
+  replayedVerdict,
   summarizeQueries,
+  timingsPath,
   type QueryVerdict,
   type SolvedQuery,
 } from "../src/commands/analyze.ts"
+import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
+import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
@@ -75,10 +81,14 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>
-    expect(report["reportVersion"]).toBe("smt-analyze/1")
+    expect(report["reportVersion"]).toBe("smt-analyze/2")
     expect(report["depth"]).toBe(3)
-    expect(typeof (report["summary"] as Record<string, unknown>)["totalMs"]).toBe("number")
-    const functions = report["functions"] as ReadonlyArray<{ fn: string; verdict: string; ms: number }>
+    // T-PS-20: no time in the report; the timings file beside it has them.
+    expect(report["summary"]).not.toHaveProperty("totalMs")
+    const timings = JSON.parse(readFileSync(timingsPath(out), "utf8")) as { reportVersion: string; totalMs: number }
+    expect(timings.reportVersion).toBe("smt-analyze-timings/1")
+    expect(typeof timings.totalMs).toBe("number")
+    const functions = report["functions"] as ReadonlyArray<{ fn: string; verdict: string }>
     expect(functions).toHaveLength(1)
     expect(functions[0]?.fn).toBe("twicex")
     expect(["REFUTED", "unconfirmed", "BOUNDED", "unknown"]).toContain(functions[0]?.verdict)
@@ -122,7 +132,11 @@ describe("ts-lean analyze CLI", () => {
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as {
       summary: Record<string, number> & { queries: Record<string, number> }
-      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string; ms: number }>
+      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string }>
+    }
+    const timings = JSON.parse(readFileSync(timingsPath(out), "utf8")) as {
+      totalMs: number
+      functions: ReadonlyArray<{ module: string; fn: string; ms: number }>
     }
     const rows = (fn: string) => report.functions.filter((f) => f.fn === fn)
     expect(rows("succ").map((f) => [f.query, f.verdict])).toEqual([
@@ -134,10 +148,9 @@ describe("ts-lean analyze CLI", () => {
     expect(report.summary).toMatchObject({ functions: 2, refuted: 1, unconfirmed: 0, bounded: 0, unknown: 1 })
     // Per answered query: greet's row answers none (T-PS-21 review).
     expect(report.summary.queries).toEqual({ total: 2, refuted: 1, unconfirmed: 0, bounded: 1, unknown: 0 })
-    // Each function's time once, not once per row.
-    const [spec, noFail] = rows("succ")
-    expect(noFail!.ms).toBe(spec!.ms)
-    expect(report.summary["totalMs"]).toBe(Math.round(spec!.ms + rows("greet")[0]!.ms))
+    // Each function's time once, not once per row (in the timings file, T-PS-20).
+    expect(timings.functions.map((f) => f.fn).sort()).toEqual(["greet", "succ"])
+    expect(timings.totalMs).toBe(Math.round(timings.functions[0]!.ms + timings.functions[1]!.ms))
     expect(r.stdout).toContain("analyze: 2 functions — 1 REFUTED, 0 BOUNDED, 0 unconfirmed, 1 unknown")
     expect(r.stdout).toContain("TSL-C6 bounded share: 0% of analyzed functions")
     expect(r.stdout).toContain("TSL-S8 unconfirmed counterexamples: 0 of 2 answered queries")
@@ -151,7 +164,8 @@ describe("ts-lean analyze CLI", () => {
     const out = join(dir, "nested", "smt", "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
-    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/1"')
+    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/2"')
+    expect(readFileSync(timingsPath(out), "utf8")).toContain('"reportVersion": "smt-analyze-timings/1"')
   })
 
   it("exits 2 for a project that cannot be opened", () => {
@@ -169,9 +183,13 @@ describe("ts-lean analyze CLI", () => {
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as { bench: Record<string, unknown> }
     const bench = report["bench"] as {
-      entries: ReadonlyArray<{ bug: string; verdict: string; ms: number }>
-      medianMs: number | null
+      entries: ReadonlyArray<{ bug: string; verdict: string; input?: Record<string, unknown>; result?: Record<string, unknown> }>
       confirmedCount: number
+    }
+    // T-PS-20: the bench times (and the TSL-E5 median) are in the timings file.
+    expect(bench).not.toHaveProperty("medianMs")
+    const timings = JSON.parse(readFileSync(timingsPath(out), "utf8")) as {
+      bench: { entries: ReadonlyArray<{ bug: string; ms: number }>; medianMs: number | null; confirmedCount: number }
     }
     const bugs = bench["entries"].map((e) => e.bug)
     expect(bugs).toEqual([
@@ -182,8 +200,12 @@ describe("ts-lean analyze CLI", () => {
     ])
     for (const entry of bench["entries"]) {
       expect(["REFUTED", "unconfirmed", "BOUNDED", "unknown"]).toContain(entry.verdict)
-      expect(entry.ms).toBeGreaterThanOrEqual(0)
     }
+    expect(timings.bench.entries.map((e) => e.bug)).toEqual(bugs)
+    for (const entry of timings.bench.entries) expect(entry.ms).toBeGreaterThanOrEqual(0)
+    expect(timings.bench.confirmedCount).toBe(bench.confirmedCount)
+    expect(typeof timings.bench.medianMs).toBe("number")
+    expect(r.stdout).toContain(`TSL-E5 bench median: ${String(timings.bench.medianMs)} ms over 4 confirmed seeded bug(s)`)
     const confirmed = bench["entries"].filter((e) => e.verdict === "REFUTED" && (e as { query?: string }).query === "spec").length
     expect(bench["confirmedCount"]).toBe(confirmed)
     // T-PS-11: every seeded bug is confirmed by replaying the real module
@@ -195,6 +217,11 @@ describe("ts-lean analyze CLI", () => {
       ["dropped-negation", "REFUTED", "spec"],
     ])
     expect(bench["confirmedCount"]).toBe(4)
+    // T-PS-20: every seeded bug carries its replayed input and real result.
+    for (const entry of bench["entries"]) {
+      expect(Object.keys(entry.input ?? {}), entry.bug).toEqual(["x"])
+      expect(entry.result, entry.bug).toHaveProperty("actual")
+    }
   })
 
   it("respects the depth flag", { timeout: 30000 }, () => {
@@ -229,7 +256,7 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as {
-      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string }>
+      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string; input?: unknown; result?: unknown }>
       specDiagnostics: ReadonlyArray<{ code: string; file: string; line: number; column: number }>
     }
     const spec = report.functions.find((f) => f.fn === "score" && f.query === "spec")
@@ -237,11 +264,20 @@ describe("ts-lean analyze CLI", () => {
     // The early-return counterexample a = 6546435456, replayed with the
     // unused `b` defaulted (T-PS-10 guard, T-PS-11 replay).
     expect(spec?.verdict).toBe("REFUTED")
+    // T-PS-20: the report names the failing input — the magic number — and
+    // the real result, without a direct engine call.
+    expect(spec).toMatchObject({
+      input: { a: { int: "6546435456" }, b: { int: "0" } },
+      defaulted: ["b"],
+      result: { actual: { int: "-1" } },
+    })
+    expect(spec).not.toHaveProperty("result.expected")
+    expect(r.stdout).toContain("  index.ts score  REFUTED [spec]  input {a: 6546435456, b: 0 (unconstrained)}  returned -1")
     expect(report.specDiagnostics).toEqual([
       expect.objectContaining({ code: "TSL-E260", file: "index.ts", line: 6, column: 1 }),
     ])
     expect(r.stdout).toContain("spec annotation: index.ts:6:1 TSL-E260")
-    expect(readdirSync(dir).sort()).toEqual(["analyze.json", "index.ts", "tsconfig.json"])
+    expect(readdirSync(dir).sort()).toEqual(["analyze.json", "analyze.timings.json", "index.ts", "tsconfig.json"])
   })
 })
 
@@ -366,5 +402,121 @@ describe("summarizeQueries", () => {
     ]
     expect(aggregateVerdict(rows.slice(0, 2)).verdict).toBe("REFUTED")
     expect(summarizeQueries(rows)).toEqual({ total: 2, refuted: 1, unconfirmed: 1, bounded: 0, unknown: 0 })
+  })
+})
+
+// T-PS-20: a REFUTED row carried only a reason ("an ensures clause is
+// violated by the real result"): the failing input had to be re-derived with
+// a direct engine call. The row now carries the replayed inputs by parameter
+// name and the real result, and the report stays a pure function of the
+// corpus (times moved to the timings file).
+describe("counterexample inputs in the report (T-PS-20)", () => {
+  it("writes byte-identical reports on two consecutive runs", { timeout: 90000 }, () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
+    writeFileSync(
+      join(dir, "index.ts"),
+      [
+        "//@ ensures __result > 0",
+        "export function score(a: number, b: number): number {",
+        "  if (a === 6546435456) return -1",
+        "  return 1",
+        "}",
+        "//@ ensures __result === x + x",
+        "export function wrongOp(x: number): number {",
+        "  return x * x",
+        "}",
+        "",
+      ].join("\n"),
+    )
+    const outs = [join(dir, "a.json"), join(dir, "b.json")]
+    for (const out of outs) expect(runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out]).code).toBe(0)
+    const [first, second] = outs.map((out) => readFileSync(out, "utf8"))
+    expect(second).toBe(first)
+    const report = JSON.parse(first!) as { functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; input?: Record<string, unknown>; result?: Record<string, unknown> }> }
+    // The magic number is in the report.
+    expect(report.functions.find((f) => f.fn === "score" && f.query === "spec")?.input).toEqual({ a: { int: "6546435456" }, b: { int: "0" } })
+    // An equality ensures reports what it demanded beside the real result.
+    const wrong = report.functions.find((f) => f.fn === "wrongOp" && f.query === "spec")
+    expect(wrong?.verdict).toBe("REFUTED")
+    expect(Object.keys(wrong?.input ?? {})).toEqual(["x"])
+    expect(Object.keys(wrong?.result ?? {})).toEqual(["actual", "expected"])
+  })
+
+  const fn = {
+    id: "v:m.ts#f",
+    name: "f",
+    exported: true,
+    typeParams: [],
+    params: [
+      { id: "l:a", name: "a", type: { k: "num" } },
+      { id: "l:b", name: "b", type: { k: "num" } },
+      { id: "l:c", name: "c", type: { k: "num" } },
+      { id: "l:s", name: "s", type: { k: "str" } },
+    ],
+    result: { k: "num" },
+  } as unknown as TsirFunction
+  const mod = { path: "m.ts", types: [], functions: [fn] } as unknown as TsirModule
+  const evidence = (over: Partial<ReplayEvidence>): ReplayEvidence => ({
+    model: "(model)",
+    depth: 1,
+    args: [Number.NaN, Number.POSITIVE_INFINITY, -0, "NaN"],
+    replay: { status: "ok", detail: -0 },
+    verdict: "REFUTED",
+    reason: "an ensures clause is violated by the real result",
+    ...over,
+  })
+
+  it("encodes NaN, the infinities and -0 as tsl-value/0, unambiguous beside a string \"NaN\"", () => {
+    const v = replayedVerdict(evidence({ expected: { value: Number.NEGATIVE_INFINITY }, defaulted: ["c"] }), fn, mod)
+    expect(v.verdict).toBe("REFUTED")
+    expect(counterexampleJson(v.counterexample!)).toEqual({
+      // Parameter order, not sorted: `s` is typed str, so its "NaN" is the
+      // plain string (a number NaN is the sentinel only in a num position).
+      input: { a: "NaN", b: "+Inf", c: { negZero: true }, s: "NaN" },
+      defaulted: ["c"],
+      result: { actual: { negZero: true }, expected: "-Inf" },
+    })
+    expect(Object.keys(counterexampleJson(v.counterexample!).input!)).toEqual(["a", "b", "c", "s"])
+    expect(counterexampleLine({ module: "m.ts", fn: "f", query: "spec", ...v })).toBe(
+      '  m.ts f  REFUTED [spec]  input {a: NaN, b: Infinity, c: -0 (unconstrained), s: "NaN"}  returned -0, expected -Infinity',
+    )
+  })
+
+  it("reports a throw as the result", () => {
+    const v = replayedVerdict(evidence({ replay: { status: "thrown", detail: "RangeError: boom" }, reason: undefined }), fn, mod)
+    expect(v.reason).toBe("replay-confirmed on real TypeScript")
+    expect(counterexampleJson(v.counterexample!).result).toEqual({ threw: "RangeError: boom" })
+    expect(counterexampleLine({ module: "m.ts", fn: "f", ...v })).toContain("threw RangeError: boom")
+  })
+
+  it("labels an unconfirmed model as such, never as a bug", () => {
+    const v = replayedVerdict(
+      evidence({ verdict: "unconfirmed", reason: "encoder bug: the real result satisfies every ensures", args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 } }),
+      fn,
+      mod,
+    )
+    expect(v.verdict).toBe("unconfirmed")
+    const line = counterexampleLine({ module: "m.ts", fn: "f", query: "spec", ...v })
+    expect(line).toContain("unconfirmed model — not a confirmed bug (encoder bug: the real result satisfies every ensures)")
+    expect(line).not.toContain("REFUTED")
+    expect(line).toContain('input {a: 1, b: 2, c: 3, s: ""}  returned 4')
+  })
+
+  it("records no input when replay did not decode one, and no result when nothing ran", () => {
+    const v = replayedVerdict(
+      evidence({ verdict: "unconfirmed", reason: "encoder bug: model sort not decodable", args: [], replay: { status: "error", detail: "x" } }),
+      fn,
+      mod,
+    )
+    expect(counterexampleJson(v.counterexample!)).toEqual({})
+    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay timed out — cannot confirm", replay: { status: "timeout", detail: 5000 } }), fn, mod)
+    expect(counterexampleJson(timedOut.counterexample!)).not.toHaveProperty("result")
+    expect(counterexampleJson(timedOut.counterexample!)).toHaveProperty("input")
+  })
+
+  it("puts the timings file beside the report", () => {
+    expect(timingsPath("out/analyze.json")).toBe("out/analyze.timings.json")
+    expect(timingsPath("report")).toBe("report.timings.json")
   })
 })

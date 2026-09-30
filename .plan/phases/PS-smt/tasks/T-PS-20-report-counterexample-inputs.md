@@ -3,7 +3,7 @@ id: T-PS-20
 title: "`ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: claude-impl-ps20
 claimed_at: 2026-09-30T11:37:55Z
 size: S
@@ -22,7 +22,7 @@ evidence: []
 
 # T-PS-20 — `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result
 
-> **Status:** `claimed` · **Size:** S · **Lane:** smt · **Priority:** critical-path
+> **Status:** `in-progress` · **Size:** S · **Lane:** smt · **Priority:** critical-path
 > **Depends on:** [T-PS-12](T-PS-12-wire-spec-annotations.md)
 > **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md)
 

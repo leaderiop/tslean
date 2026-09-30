@@ -1,7 +1,8 @@
-import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueTypeContext } from "@ts-lean/tsir"
+import { encodeValue, toJson } from "@ts-lean/tsir"
 import { extractProgram } from "@ts-lean/front"
 import { solveQueries } from "@ts-lean/smt"
-import { replayCounterexample } from "@ts-lean/smt/reify.ts"
+import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
 import { resolve } from "node:path"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
@@ -68,14 +69,27 @@ cannot be attached are listed as located diagnostics (TSL-E260–E263).
 
 The report records, per query of each analyzed function (\`spec\`,
 \`no-fail\`), the bounded verdict — REFUTED (replay-confirmed on real
-TypeScript), unconfirmed (encoder bug, TSL-S8), BOUNDED(N), or unknown —
-plus per-function and summary times. The summary and the bench label one
+TypeScript), unconfirmed (encoder bug, TSL-S8), BOUNDED(N), or unknown.
+The summary and the bench label one
 verdict per function, the weakest claim its queries support: REFUTED when
 one query is replay-confirmed, BOUNDED only when every query is bounded,
 otherwise unconfirmed or unknown with that query's reason. The summary's
 \`queries\` counts the answered queries by verdict (every unconfirmed
 counterexample, TSL-S8).
-No timestamps: the report content is a pure function of the corpus.`
+
+A REFUTED or unconfirmed row carries the replayed counterexample: \`input\`
+keyed by parameter name, \`defaulted\` (parameters the model left
+unconstrained: any value works, replay used the type's default) and
+\`result\` (\`actual\`, plus \`expected\` when the violated ensures is
+\`__result === e\`; or \`threw\`). Values are tsl-value/0 JSON: \`{"int":
+"18"}\`, \`{"frac": "0.5"}\`, \`{"negZero": true}\`, \`"NaN"\`, \`"+Inf"\`,
+\`"-Inf"\`. stdout prints one line per such row; an unconfirmed model is
+labelled as one, not as a bug.
+
+smt-analyze/2: no timestamps and no times — the report content is a pure
+function of the corpus and the flags, byte-identical across runs. Times go
+to the timings file beside it (\`<out>.timings.json\`: per function, total,
+and the TSL-E5 bench times and median).`
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "bench.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -156,18 +170,152 @@ export function benchSet(): readonly { readonly bug: string; readonly tsir: Tsir
 
 export type Verdict = "REFUTED" | "unconfirmed" | "BOUNDED" | "unknown"
 
+/** A value as the report shows it: its tsl-value/0 encoding, or — for a
+ * value tsl-value/0 has no form for (a bigint) — its JavaScript spelling
+ * under the tag `unencodable`, which no tsl-value decoder accepts. */
+export type ShownValue = { readonly tsl: TslValue } | { readonly unencodable: string }
+
+/** The replayed counterexample of a REFUTED or unconfirmed query (T-PS-20):
+ * the inputs the real TypeScript ran on, in parameter order, and what it
+ * did. `defaulted` names the parameters the model left unconstrained (any
+ * value works; replay gave them their type's default). The result is absent
+ * when the replay never ran the function to an outcome (the inputs did not
+ * decode or violate the requires, or the runner failed or timed out). */
+export interface Counterexample {
+  readonly input?: ReadonlyArray<readonly [string, ShownValue]>
+  readonly defaulted?: readonly string[]
+  readonly result?:
+    | { readonly kind: "returned"; readonly actual: ShownValue; readonly expected?: ShownValue }
+    | { readonly kind: "threw"; readonly message: string }
+}
+
 /** One query's verdict (or an aggregate of several, see aggregateVerdict). */
 export interface QueryVerdict {
   readonly verdict: Verdict
   readonly query?: string
   readonly depth?: number
   readonly reason?: string
+  /** REFUTED / unconfirmed only: the replayed counterexample. */
+  readonly counterexample?: Counterexample
 }
 
-interface FunctionVerdict extends QueryVerdict {
+/** One report row (per query), in the smt-analyze/2 key order. */
+interface FunctionRow {
   readonly module: string
   readonly fn: string
-  readonly ms: number
+  readonly verdict: Verdict
+  readonly depth?: number
+  readonly query?: string
+  readonly reason?: string
+  readonly input?: Readonly<Record<string, unknown>>
+  readonly defaulted?: readonly string[]
+  readonly result?: Readonly<Record<string, unknown>>
+}
+
+/** A value's encoding: type-guided tsl-value/0 (records in declaration
+ * order, `-0` as `{negZero}`, NaN and the infinities as the sentinel
+ * strings); structural when the type does not guide it. */
+export function showValue(value: unknown, type: TsirType | null, ctx?: ValueTypeContext): ShownValue {
+  for (const guide of type === null ? [null] : [type, null]) {
+    try {
+      return { tsl: encodeValue(value, guide, ctx) }
+    } catch {
+      // try the structural encoding, then give up on tsl-value/0
+    }
+  }
+  return { unencodable: typeof value === "bigint" ? `${value}n` : String(value) }
+}
+
+const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : { unencodable: v.unencodable })
+
+/** The report form of a counterexample: `input` keyed by parameter name (in
+ * parameter order), values and results as tsl-value/0 JSON. */
+export function counterexampleJson(cex: Counterexample): Pick<FunctionRow, "input" | "defaulted" | "result"> {
+  const result = cex.result
+  return {
+    ...(cex.input === undefined ? {} : { input: Object.fromEntries(cex.input.map(([name, v]) => [name, shownJson(v)])) }),
+    ...(cex.defaulted === undefined || cex.defaulted.length === 0 ? {} : { defaulted: cex.defaulted }),
+    ...(result === undefined
+      ? {}
+      : result.kind === "threw"
+        ? { result: { threw: result.message } }
+        : { result: { actual: shownJson(result.actual), ...(result.expected === undefined ? {} : { expected: shownJson(result.expected) }) } }),
+  }
+}
+
+/** A tsl-value as a reader types it in JavaScript (stdout only; the report
+ * keeps the unambiguous tsl-value/0 JSON). */
+export function formatTsl(v: TslValue): string {
+  switch (v.k) {
+    case "int": return v.digits
+    case "negZero": return "-0"
+    case "frac": return v.decimal
+    case "nan": return "NaN"
+    case "posInf": return "Infinity"
+    case "negInf": return "-Infinity"
+    case "bool": return String(v.value)
+    case "undef": return "undefined"
+    case "str": return JSON.stringify(v.value)
+    case "utf16": return `"${v.units.map((u) => `\\u${u.toString(16).padStart(4, "0")}`).join("")}"`
+    case "arr": return `[${v.items.map(formatTsl).join(", ")}]`
+    case "rec": return v.fields.length === 0 ? "{}" : `{${v.fields.map(([k, x]) => `${k}: ${formatTsl(x)}`).join(", ")}}`
+    case "map": return `Map {${v.entries.map(([k, x]) => `${formatTsl(k)} => ${formatTsl(x)}`).join(", ")}}`
+    case "set": return `Set {${v.values.map(formatTsl).join(", ")}}`
+    case "variant": return `${v.tag} ${formatTsl(v.value)}`
+    case "ref": case "shared": return JSON.stringify(toJson(v))
+  }
+}
+
+const formatShown = (v: ShownValue): string => ("tsl" in v ? formatTsl(v.tsl) : v.unencodable)
+
+/** The stdout line of one REFUTED or unconfirmed row (T-PS-20). An
+ * unconfirmed model is labelled as such, never as a bug. */
+export function counterexampleLine(row: { readonly module: string; readonly fn: string } & QueryVerdict): string {
+  const cex = row.counterexample
+  const label = row.verdict === "REFUTED" ? "REFUTED" : `unconfirmed model — not a confirmed bug (${row.reason ?? "replay did not confirm"})`
+  const parts = [`  ${row.module} ${row.fn}`, `${label}${row.query === undefined ? "" : ` [${row.query}]`}`]
+  if (cex?.input !== undefined) {
+    const defaulted = new Set(cex.defaulted ?? [])
+    parts.push(`input {${cex.input.map(([name, v]) => `${name}: ${formatShown(v)}${defaulted.has(name) ? " (unconstrained)" : ""}`).join(", ")}}`)
+  }
+  const result = cex?.result
+  if (result?.kind === "threw") parts.push(`threw ${result.message}`)
+  else if (result !== undefined) {
+    parts.push(`returned ${formatShown(result.actual)}${result.expected === undefined ? "" : `, expected ${formatShown(result.expected)}`}`)
+  }
+  return parts.join("  ")
+}
+
+/** The verdict of a replayed counterexample, with the replayed inputs and
+ * outcome (T-PS-20). REFUTED comes only from a replay that confirmed. */
+export function replayedVerdict(evidence: ReplayEvidence, fn: TsirFunction, mod: TsirModule): QueryVerdict {
+  const ctx: ValueTypeContext = { resolve: (id) => mod.types.find((d) => d.id === id) }
+  const reason = evidence.reason ?? (evidence.verdict === "REFUTED" ? "replay-confirmed on real TypeScript" : undefined)
+  // Replay records no inputs when they did not decode (`args` is then empty
+  // for a function that has parameters).
+  const decoded = evidence.args.length === fn.params.length
+  const replay = evidence.replay
+  const result: Counterexample["result"] =
+    replay.status === "thrown"
+      ? { kind: "threw", message: String(replay.detail) }
+      : replay.status === "ok"
+        ? {
+            kind: "returned",
+            actual: showValue(replay.detail, fn.result, ctx),
+            ...(evidence.expected === undefined ? {} : { expected: showValue(evidence.expected.value, fn.result, ctx) }),
+          }
+        : undefined
+  const counterexample: Counterexample = {
+    ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, ctx)] as const) } : {}),
+    ...(evidence.defaulted === undefined || evidence.defaulted.length === 0 ? {} : { defaulted: evidence.defaulted }),
+    ...(result === undefined ? {} : { result }),
+  }
+  return {
+    verdict: evidence.verdict === "REFUTED" ? "REFUTED" : "unconfirmed",
+    depth: evidence.depth,
+    ...(reason === undefined ? {} : { reason }),
+    counterexample,
+  }
 }
 
 /** The reason of an aggregate over no query at all: nothing was established. */
@@ -197,11 +345,11 @@ export function aggregateVerdict(parts: readonly QueryVerdict[]): QueryVerdict {
 
 /** One solved query (solve.ts's SolvedQuery; the package exports the driver only). */
 export type SolvedQuery = Awaited<ReturnType<typeof solveQueries>>[number]
-type Counterexample = Extract<SolvedQuery, { readonly kind: "counterexample" }>
+type SolverCounterexample = Extract<SolvedQuery, { readonly kind: "counterexample" }>
 
 /** The verdict of one solved query; a counterexample goes through `replay`
  * (the only way to REFUTED, TSL-S8). */
-async function queryVerdict(s: SolvedQuery, replay: (cex: Counterexample) => Promise<QueryVerdict>): Promise<QueryVerdict> {
+async function queryVerdict(s: SolvedQuery, replay: (cex: SolverCounterexample) => Promise<QueryVerdict>): Promise<QueryVerdict> {
   if (s.kind === "bounded") return { verdict: "BOUNDED", query: s.name, depth: s.depth }
   if (s.kind === "unknown") return { verdict: "unknown", query: s.name, reason: s.reason }
   return { ...(await replay(s)), query: s.name }
@@ -217,7 +365,7 @@ async function queryVerdict(s: SolvedQuery, replay: (cex: Counterexample) => Pro
  */
 export async function benchEntryVerdict(
   solved: readonly SolvedQuery[],
-  replay: (cex: Counterexample) => Promise<QueryVerdict>,
+  replay: (cex: SolverCounterexample) => Promise<QueryVerdict>,
 ): Promise<QueryVerdict> {
   const ordered = [...solved.filter((s) => s.name === "spec"), ...solved.filter((s) => s.name !== "spec")]
   const parts: QueryVerdict[] = []
@@ -255,33 +403,48 @@ export function summarizeQueries(rows: readonly QueryVerdict[]): {
   }
 }
 
+/** One query row before serialization: the function it belongs to and its verdict. */
+type QueryRow = { readonly module: string; readonly fn: string } & QueryVerdict
+
+/** The report form of one row, in the smt-analyze/2 key order: module, fn,
+ * verdict, depth, query, reason, input, defaulted, result. No time: timings
+ * live in the timings file, so the report is byte-identical across runs. */
+export function rowJson(row: QueryRow): FunctionRow {
+  return {
+    module: row.module,
+    fn: row.fn,
+    verdict: row.verdict,
+    ...(row.depth === undefined ? {} : { depth: row.depth }),
+    ...(row.query === undefined ? {} : { query: row.query }),
+    ...(row.reason === undefined ? {} : { reason: row.reason }),
+    ...(row.counterexample === undefined ? {} : counterexampleJson(row.counterexample)),
+  }
+}
+
 async function analyzeModule(
   mod: TsirModule,
   repoRoot: string,
   depth: number,
   timeoutMs: number,
-): Promise<{ readonly rows: FunctionVerdict[]; readonly functions: Array<QueryVerdict & { readonly ms: number }> }> {
-  const rows: FunctionVerdict[] = []
-  const functions: Array<QueryVerdict & { readonly ms: number }> = []
+): Promise<{ readonly rows: QueryRow[]; readonly functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> }> {
+  const rows: QueryRow[] = []
+  const functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> = []
   for (const fn of mod.functions) {
     const started = process.hrtime.bigint()
     let parts: QueryVerdict[] = []
     try {
       const solved = await solveQueries(mod, fn.name, depth, { timeoutMs })
-      const replay = async (s: Counterexample): Promise<QueryVerdict> => {
-        const evidence = await replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, {
-          model: s.model,
-          depth: s.depth,
-          query: s.name === "no-fail" ? "no-fail" : "spec",
-          exact: s.exact,
-        })
-        const reason = evidence.reason ?? (evidence.verdict === "REFUTED" ? "replay-confirmed on real TypeScript" : undefined)
-        return {
-          verdict: evidence.verdict === "REFUTED" ? "REFUTED" : "unconfirmed",
-          depth: evidence.depth,
-          ...(reason === undefined ? {} : { reason }),
-        }
-      }
+      const replay = async (s: SolverCounterexample): Promise<QueryVerdict> =>
+        replayedVerdict(
+          await replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, {
+            model: s.model,
+            depth: s.depth,
+            query: s.name === "no-fail" ? "no-fail" : "spec",
+            exact: s.exact,
+          }),
+          fn,
+          mod,
+        )
       parts = []
       for (const s of solved) parts.push(await queryVerdict(s, replay))
       // A function with no planned query is listed, unknown: dropping it
@@ -291,33 +454,36 @@ async function analyzeModule(
       parts = [{ verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }]
     }
     const ms = Number(process.hrtime.bigint() - started) / 1e6
-    // Row keys in the smt-analyze/1 order: verdict, depth, query, reason, ms.
-    rows.push(
-      ...parts.map((p) => ({
-        module: mod.path,
-        fn: fn.name,
-        verdict: p.verdict,
-        ...(p.depth === undefined ? {} : { depth: p.depth }),
-        ...(p.query === undefined ? {} : { query: p.query }),
-        ...(p.reason === undefined ? {} : { reason: p.reason }),
-        ms,
-      })),
-    )
-    functions.push({ ...aggregateVerdict(parts), ms })
+    rows.push(...parts.map((p) => ({ module: mod.path, fn: fn.name, ...p })))
+    functions.push({ ...aggregateVerdict(parts), module: mod.path, fn: fn.name, ms })
   }
   return { rows, functions }
 }
 
-/** Run the analyze pass and return the report object (pure: no timestamps). */
-export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: Record<string, unknown>; readonly stdout: string }> {
+/** The timings file beside a report: `analyze.json` → `analyze.timings.json`. */
+export function timingsPath(out: string): string {
+  return out.endsWith(".json") ? `${out.slice(0, -".json".length)}.timings.json` : `${out}.timings.json`
+}
+
+/**
+ * Run the analyze pass. `report` is a pure function of the corpus and the
+ * flags (no timestamp, no time: two runs write byte-identical files, T-PS-20);
+ * wall-clock times go to `timings` (per function once, the total, and the
+ * TSL-E5 bench times).
+ */
+export async function runAnalyze(args: AnalyzeArgs): Promise<{
+  readonly report: Record<string, unknown>
+  readonly timings: Record<string, unknown>
+  readonly stdout: string
+}> {
   const project = args.project
   const explicit = project !== undefined
   const repoRoot = resolve(explicit ? project.replace(/[/\\]tsconfig\.json$/, "") : "fixtures")
   const tsconfig = project ?? "tsconfig.json"
 
-  const functions: FunctionVerdict[] = []
+  const rows: QueryRow[] = []
   // One aggregate per analyzed function (the summary's unit; rows are per query).
-  const perFunction: Array<QueryVerdict & { readonly ms: number }> = []
+  const perFunction: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> = []
   const specDiagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly column: number; readonly message: string }[] = []
   try {
     const { program } = await extractProgram(tsconfig, { repoRoot })
@@ -332,7 +498,7 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
       // analyzes everything it contains.
       if (!explicit && !mod.path.startsWith("apps/")) continue
       const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs)
-      functions.push(...analyzed.rows)
+      rows.push(...analyzed.rows)
       perFunction.push(...analyzed.functions)
     }
   } catch (error) {
@@ -340,8 +506,9 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
   }
 
   let bench: Record<string, unknown> | undefined
+  let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly target: string } | undefined
   if (args.bench) {
-    const entries: Array<{ bug: string; verdict: Verdict; query?: string; reason?: string; ms: number }> = []
+    const entries: Array<{ bug: string; label: QueryVerdict; ms: number }> = []
     // Replay needs the real TypeScript: each seeded function is written to a
     // scratch module (a missing module once "confirmed" every bench entry:
     // the runner reported the import failure as a throw — T-PS-11).
@@ -349,48 +516,51 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
     const { tmpdir } = await import("node:os")
     const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
     try {
-    for (const { bug, tsir, source } of benchSet()) {
-      const started = process.hrtime.bigint()
-      let label: QueryVerdict
-      try {
-        const fnName = tsir.functions[0]!.name
-        const solved = await solveQueries(tsir, fnName, 3, { timeoutMs: args.timeoutMs })
-        const modulePath = resolve(benchDir, `${bug}.ts`)
-        label = await benchEntryVerdict(solved, async (cex) => {
-          writeFileSync(modulePath, source)
-          const evidence = await replayCounterexample(modulePath, tsir, fnName, {
-            model: cex.model,
-            depth: cex.depth,
-            query: cex.name === "no-fail" ? "no-fail" : "spec",
-            exact: cex.exact,
+      for (const { bug, tsir, source } of benchSet()) {
+        const started = process.hrtime.bigint()
+        let label: QueryVerdict
+        try {
+          const fn = tsir.functions[0]!
+          const solved = await solveQueries(tsir, fn.name, 3, { timeoutMs: args.timeoutMs })
+          const modulePath = resolve(benchDir, `${bug}.ts`)
+          label = await benchEntryVerdict(solved, async (cex) => {
+            writeFileSync(modulePath, source)
+            const evidence = await replayCounterexample(modulePath, tsir, fn.name, {
+              model: cex.model,
+              depth: cex.depth,
+              query: cex.name === "no-fail" ? "no-fail" : "spec",
+              exact: cex.exact,
+            })
+            // The bench label carries no depth (a seeded bug's entry).
+            const { depth: _depth, ...verdict } = replayedVerdict(evidence, fn, tsir)
+            return verdict
           })
-          return {
-            verdict: evidence.verdict === "REFUTED" ? "REFUTED" : "unconfirmed",
-            ...(evidence.reason === undefined ? {} : { reason: evidence.reason }),
-          }
-        })
-      } catch (error) {
-        label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
+        } catch (error) {
+          label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
+        }
+        entries.push({ bug, label, ms: Number(process.hrtime.bigint() - started) / 1e6 })
       }
-      entries.push({
-        bug,
-        verdict: label.verdict,
-        ...(label.query === undefined ? {} : { query: label.query }),
-        ms: Number(process.hrtime.bigint() - started) / 1e6,
-        ...(label.reason === undefined ? {} : { reason: label.reason }),
-      })
-    }
     } finally {
       rmSync(benchDir, { recursive: true, force: true })
     }
     // TSL-E5 times the seeded false property to its confirmed counterexample:
     // only a REFUTED `spec` counts (a confirmed `no-fail` input is a real
     // failure, but not the seeded one).
-    const confirmed = entries.filter((e) => e.verdict === "REFUTED" && e.query === "spec").map((e) => e.ms).sort((a, b) => a - b)
+    const confirmed = entries.filter((e) => e.label.verdict === "REFUTED" && e.label.query === "spec").map((e) => e.ms).sort((a, b) => a - b)
     const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!
     bench = {
       set: "T-P4-07 scalar-representable classes (4 of 7; string/array/evaluation-order classes need the DRT lane)",
-      entries,
+      entries: entries.map(({ bug, label }) => ({
+        bug,
+        verdict: label.verdict,
+        ...(label.query === undefined ? {} : { query: label.query }),
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        ...(label.counterexample === undefined ? {} : counterexampleJson(label.counterexample)),
+      })),
+      confirmedCount: confirmed.length,
+    }
+    benchTimings = {
+      entries: entries.map(({ bug, ms }) => ({ bug, ms })),
       confirmedCount: confirmed.length,
       medianMs: median,
       // TSL-E5 soft target: median < 1000 ms.
@@ -399,38 +569,47 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{ readonly report: 
   }
 
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all
-  // its queries are (aggregateVerdict), and its time is counted once — the
-  // rows repeat it for every query. `queries` counts the answered queries by
-  // verdict: a function's REFUTED hides an unconfirmed query beside it, and
-  // every unconfirmed counterexample counts for TSL-S8.
+  // its queries are (aggregateVerdict). `queries` counts the answered queries
+  // by verdict: a function's REFUTED hides an unconfirmed query beside it,
+  // and every unconfirmed counterexample counts for TSL-S8.
   const summary = {
     functions: perFunction.length,
     refuted: perFunction.filter((f) => f.verdict === "REFUTED").length,
     unconfirmed: perFunction.filter((f) => f.verdict === "unconfirmed").length,
     bounded: perFunction.filter((f) => f.verdict === "BOUNDED").length,
     unknown: perFunction.filter((f) => f.verdict === "unknown").length,
-    queries: summarizeQueries(functions),
-    totalMs: Math.round(perFunction.reduce((n, f) => n + f.ms, 0)),
+    queries: summarizeQueries(rows),
   }
   const report = {
-    reportVersion: "smt-analyze/1",
+    reportVersion: "smt-analyze/2",
     source: tsconfig,
     depth: args.depth,
     solverTimeoutMs: args.timeoutMs,
     summary,
     ...(bench === undefined ? {} : { bench }),
-    functions,
+    functions: rows.map(rowJson),
     specDiagnostics,
+  }
+  // A function's time once (its rows share it, T-PS-21).
+  const totalMs = Math.round(perFunction.reduce((n, f) => n + f.ms, 0))
+  const timings = {
+    reportVersion: "smt-analyze-timings/1",
+    totalMs,
+    functions: perFunction.map((f) => ({ module: f.module, fn: f.fn, ms: f.ms })),
+    ...(benchTimings === undefined ? {} : { bench: benchTimings }),
   }
   const boundedShare = summary.functions === 0 ? 0 : Math.round((summary.bounded / summary.functions) * 100)
   const stdout = [
-    `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${summary.totalMs} ms)`,
+    `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${totalMs} ms)`,
+    // One line per replayed counterexample: the input and what the real
+    // TypeScript did (T-PS-20).
+    ...rows.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed").map(counterexampleLine),
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
     `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
-    ...(bench === undefined ? [] : [`TSL-E5 bench median: ${String((bench as { medianMs: number | null }).medianMs)} ms over ${(bench as { confirmedCount: number }).confirmedCount} confirmed seeded bug(s)`]),
+    ...(benchTimings === undefined ? [] : [`TSL-E5 bench median: ${String(benchTimings.medianMs)} ms over ${benchTimings.confirmedCount} confirmed seeded bug(s)`]),
   ].join("\n")
-  return { report, stdout }
+  return { report, timings, stdout }
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */
@@ -452,7 +631,8 @@ export async function run(argv: readonly string[]): Promise<number> {
   const { dirname } = await import("node:path")
   mkdirSync(dirname(resolve(out)), { recursive: true })
   writeFileSync(resolve(out), `${JSON.stringify(result.report, null, 2)}\n`, "utf8")
+  writeFileSync(resolve(timingsPath(out)), `${JSON.stringify(result.timings, null, 2)}\n`, "utf8")
   console.log(result.stdout)
-  console.log(`analyze: report written to ${out}`)
+  console.log(`analyze: report written to ${out} (timings: ${timingsPath(out)})`)
   return 0
 }

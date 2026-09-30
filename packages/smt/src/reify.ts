@@ -427,6 +427,38 @@ export interface ReplayEvidence {
   /** Block-and-re-solve rounds run after the first model did not confirm
    * (T-PS-15); a REFUTED with rounds carries the model that confirmed. */
   readonly refinements?: number
+  /** The value the first violated ensures demands (T-PS-20): present only
+   * when that clause is an equality `__result === e` (either side) whose
+   * other side `e` does not mention `__result`; `e` is evaluated over the
+   * replayed inputs with real JavaScript semantics. */
+  readonly expected?: { readonly value: unknown }
+}
+
+/** Whether a spec expression is the reserved `__result` binding (the
+ * front end spells it `__result`, possibly with a local-id prefix). */
+function isResultRef(expr: TsirExpr): boolean {
+  return expr.k === "var" && String(expr.ref).replace(/^l:/, "").replace(/^.*[#/]/, "") === "__result"
+}
+
+function mentionsResult(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(mentionsResult)
+  if (typeof node !== "object" || node === null) return false
+  if ((node as { k?: unknown }).k === "var" && isResultRef(node as TsirExpr)) return true
+  return Object.values(node).some(mentionsResult)
+}
+
+/** The other side `e` of an equality ensures `__result === e` or
+ * `e === __result` (`num` `eq`, or a strict `eq` that is not negated), when
+ * `e` does not mention the result; otherwise undefined (T-PS-20). */
+export function expectedSide(clause: TsirExpr): TsirExpr | undefined {
+  let sides: readonly [TsirExpr, TsirExpr] | undefined
+  if (clause.k === "num" && clause.op === "eq" && clause.args.length === 2) sides = [clause.args[0]!, clause.args[1]!]
+  else if (clause.k === "eq" && !clause.negate) sides = [clause.l, clause.r]
+  if (sides === undefined) return undefined
+  const [l, r] = sides
+  if (isResultRef(l) && !mentionsResult(r)) return r
+  if (isResultRef(r) && !mentionsResult(l)) return l
+  return undefined
 }
 
 export interface ReplayCounterexample {
@@ -647,18 +679,29 @@ async function replayOnce(
     return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: `the real result ${String(result)} is not a safe integer` } }
   }
   bindings.set("__result", result)
-  let violated = false
+  let violated: TsirExpr | undefined
   try {
     for (const clause of fn.specs?.ensures ?? []) {
-      if (!evalEnsures(clause, bindings)) violated = true
+      if (!evalEnsures(clause, bindings) && violated === undefined) violated = clause
     }
   } catch (error) {
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, error instanceof Error ? error.message : String(error)), args, ...recorded } }
   }
-  if (!violated) {
+  if (violated === undefined) {
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, "the real result satisfies every ensures (the encoding disagrees with real TypeScript)"), args, ...recorded, replay: { status: "ok", detail: result } } }
   }
-  return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result" } }
+  // What the first violated clause demands, when it is an equality on the
+  // result (T-PS-20). Reporting only: an evaluation failure leaves it out.
+  const side = expectedSide(violated)
+  let expected: { readonly value: unknown } | undefined
+  if (side !== undefined) {
+    try {
+      expected = { value: evalExpr(side, bindings) }
+    } catch {
+      expected = undefined
+    }
+  }
+  return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result", ...(expected === undefined ? {} : { expected }) } }
 }
 
 /** Decode a tsl-value to the plain JavaScript value it denotes (the shape

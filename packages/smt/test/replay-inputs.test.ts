@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { replayCounterexample } from "../src/reify.ts"
+import { expectedSide, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -32,7 +32,13 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function fixture(name: string, params: readonly string[], body: readonly TsirStmt[], source: string): { tsir: TsirModule; path: string } {
+function fixture(
+  name: string,
+  params: readonly string[],
+  body: readonly TsirStmt[],
+  source: string,
+  ensures: readonly TsirExpr[] = [op("gt", R, n(0))],
+): { tsir: TsirModule; path: string } {
   const dir = mkdtempSync(join(tmpdir(), "tslean-replay-"))
   tempDirs.push(dir)
   writeFileSync(join(dir, "index.ts"), source)
@@ -52,7 +58,7 @@ function fixture(name: string, params: readonly string[], body: readonly TsirStm
         ownership: null,
         body,
         span: SP,
-        specs: { requires: [], ensures: [op("gt", R, n(0))] },
+        specs: { requires: [], ensures },
       },
     ],
     constants: [],
@@ -78,6 +84,8 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.defaulted).toEqual(["b"])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
+    // `__result > 0` demands no single value (T-PS-20).
+    expect(evidence).not.toHaveProperty("expected")
   }, 60_000)
 
   it("a * a + b * b + 1 with only ensures __result > 0: the NaN counterexample is REFUTED", async () => {
@@ -111,5 +119,34 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const { evidence } = await refute(tsir, path, "unitNeg")
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args).toEqual([-0.5])
+  }, 60_000)
+})
+
+// T-PS-20: the report shows what a violated equality ensures demanded.
+describe("the expected value of a violated equality ensures (T-PS-20)", () => {
+  const eqNeg = (l: TsirExpr, r: TsirExpr, negate: boolean): TsirExpr =>
+    ({ k: "eq", strict: true, negate, l, r, type: BOOL, span: SP }) as unknown as TsirExpr
+
+  it("is the other side of `__result === e`, on either side, when e does not mention the result", () => {
+    const e = op("add", v("a"), v("a"))
+    expect(expectedSide(op("eq", R, e))).toBe(e)
+    expect(expectedSide(op("eq", e, R))).toBe(e)
+    expect(expectedSide(eqNeg(R, e, false))).toBe(e)
+    expect(expectedSide(eqNeg(R, e, true))).toBeUndefined()
+    expect(expectedSide(op("eq", R, op("add", R, n(1))))).toBeUndefined()
+    expect(expectedSide(op("gt", R, e))).toBeUndefined()
+    expect(expectedSide(op("eq", v("a"), e))).toBeUndefined()
+  })
+
+  it("is evaluated over the replayed inputs with real JavaScript semantics", async () => {
+    // wrong op: a * a where the ensures claims a + a.
+    const body = [ret(op("mul", v("a"), v("a")))]
+    const source = "export function wrongOp(a: number): number {\n  return a * a\n}\n"
+    const { tsir, path } = fixture("wrongOp", ["a"], body, source, [op("eq", R, op("add", v("a"), v("a")))])
+    const { evidence } = await refute(tsir, path, "wrongOp")
+    expect(evidence.verdict).toBe("REFUTED")
+    const a = evidence.args[0] as number
+    expect(evidence.replay).toEqual({ status: "ok", detail: a * a })
+    expect(evidence.expected).toEqual({ value: a + a })
   }, 60_000)
 })
