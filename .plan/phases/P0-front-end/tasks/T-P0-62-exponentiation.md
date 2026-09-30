@@ -46,3 +46,6 @@ ccr: null
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30 · omp-reviewer · note
+- T-P0-60 (filed independently for the same `floorDiv` miscompilation) is dropped as absorbed by T-P0-52's refusal. Its instruction 1 names a cheaper route this task may take first: lower `a ** b` to the `lib:es/Math#pow` libCall (same argument order; the facade row is exact for safe integer bases and non-negative exponents and fails `unsupported` otherwise, T-P2-20), which needs no new `NumOp` and no version step; the SMT encoder then reports it unsupported until it encodes `Math.pow`.
