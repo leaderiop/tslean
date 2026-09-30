@@ -78,7 +78,10 @@ partial def reach (env : Environment) (untrusted : Name → Bool) (roots : Array
       match ci? with
       | some (.opaqueInfo _) | some (.axiomInfo _) => if untrusted n then opaques := opaques.insert n
       | _ => pure ()
-      if corpusPrefix.isPrefixOf n then
+      -- A corpus constant is one the generated library declares: a proof
+      -- library's own constant named under the root (\`<Root>.M.f.fake\`) is
+      -- followed like any of its definitions, never taken for \`f\`.
+      if corpusPrefix.isPrefixOf n && !inProofLib env n then
         corpus := corpus.insert n
         continue
       if !inProofLib env n then continue

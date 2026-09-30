@@ -349,13 +349,20 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const write = (body: string) => writeFileSync(join(proofs, "ProjProofs.lean"), ["import TsLeanProject.Index", "", "namespace ProjProofs", "open TsLean TsLeanProject.Index", "", body, "", "end ProjProofs", ""].join("\n"))
     const out = tempDir("tsl-verify-out-")
     const run = () => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json"), "--proofs", "ProjProofs", "--proof-dir", proofs])
-    write("theorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl")
+    // A proof-library constant named under a generated declaration
+    // (`TsLeanProject.Index.double.fake`) is not that declaration: a theorem
+    // about it is about no TS declaration (review).
+    write([
+      "theorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl",
+      "def _root_.TsLeanProject.Index.double.fake : Nat := 3",
+      "theorem fake_is_three : TsLeanProject.Index.double.fake = 3 := rfl",
+    ].join("\n"))
     const ok = run()
     expect(ok.code, `${ok.stdout}${ok.stderr}`).toBe(0)
-    expect(ok.stdout).toMatch(/verify: theorems: pass — 1 theorems in ProjProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of \d+ declarations ok/)
+    expect(ok.stdout).toMatch(/verify: theorems: pass — 2 theorems in ProjProofs, 2 PROVEN, 0 UNPROVEN; kernel replay of \d+ declarations ok/)
     const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect(validateReport(report)).toEqual([])
-    expect(report.theorems.map((t) => [t.name, t.status, t.kernelChecked, t.about])).toEqual([["ProjProofs.double_two", "PROVEN", true, ["v:index.ts#double"]]])
+    expect(report.theorems.map((t) => [t.name, t.status, t.kernelChecked, t.about])).toEqual([["ProjProofs.double_two", "PROVEN", true, ["v:index.ts#double"]], ["ProjProofs.fake_is_three", "PROVEN", true, []]])
     expect(report.declarations.find((d) => d.id === "v:index.ts#double")!.theorems).toEqual([{ name: "ProjProofs.double_two", status: "PROVEN" }])
 
     write("theorem double_two_wrong : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 5) := by rfl")
