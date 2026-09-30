@@ -44,6 +44,7 @@ T-P2-10 verifies the repository corpus, the only project with committed TSIR gol
 
 - `extract --out` writes the `tsir-goldens/1` manifest next to the modules (`tsirGoldenFiles`), with the scope stated.
 - `translate --tsir <extract out>` works on it; a configurable root namespace for the generated Lean (default `TsLeanCorpus`, byte-identical corpus).
+- `translate --out` in write mode removes the files under the `TsLeanCorpus/` tree it owns that it no longer produces (today they stay, and a later `--check` reports them as orphans; found by the T-P2-10 review).
 - `verify --project` generates a Lake workspace (lakefile requiring this repository for `TsLean`, the translated modules, an optional proof library), builds and audits it, and reports theorems (none unless a proof library is given).
 
 ## Acceptance criteria
