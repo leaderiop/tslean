@@ -1,6 +1,6 @@
 import type { LeanDoc } from "./leandoc.ts"
-import { app, binop, ident, lambda, leanIf, lit, paren, proj, raw } from "./leandoc.ts"
-import { print } from "./print.ts"
+import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
+import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
 import { externalSignature, EXTERNAL_NAMESPACE } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { namespacePrefix } from "./layout.ts"
@@ -416,7 +416,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (typeof expr.value === "object" && "bigint" in expr.value) return pure(raw(`(${expr.value.bigint} : Int)`))
       if (typeof expr.value === "number") return pure(numLit(expr.value))
       if (typeof expr.value === "boolean") return pure(ident(expr.value ? "true" : "false"))
-      return pure(paren(app(ident("TsLean.JsString.ofUtf16"), lit(expr.value))))
+      return pure(raw(jsStringTerm(expr.value)))
     }
     case "libConst": {
       if (expr.model === "lib:es/undefined#value") return pure(undefinedDoc(expr.type))
@@ -459,7 +459,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         bindings.push(bound.binding)
         return raw(`(TsLean.JsString.ofUtf16 ${bound.name})`)
       })
-      const empty = raw(`(TsLean.JsString.ofUtf16 "")`)
+      const empty = raw(jsStringTerm(""))
       const combined = parts.length === 0 ? empty : parts.reduce((l, r) => raw(`(TsLean.JsString.append ${arg(l)} ${arg(r)})`))
       return { bindings, doc: combined }
     }
@@ -607,7 +607,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       }
       const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, ctx.decls)
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
-        return pure(paren(app(ident("TsLean.JsString.ofUtf16"), lit(narrowedTag.tag))))
+        return pure(raw(jsStringTerm(narrowedTag.tag)))
       }
       const obj = emitExpr(expr.obj, ctx)
       if (expr.optionalChain) {
@@ -791,7 +791,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "typeTest": {
       if (expr.op === "tagEq") {
         const wanted = String(expr.value ?? "")
-        const literal = paren(app(ident("TsLean.JsString.ofUtf16"), lit(wanted)))
+        const literal = raw(jsStringTerm(wanted))
         const union = unionOf(expr.arg.type, ctx.decls)
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
@@ -1046,7 +1046,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
  * integer and the named values, a model failure for the value-erased `frac`
  * and an unsafe integer — never a guessed string). */
 function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
-  const str = (s: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
+  const str = jsStringTerm
   switch (type.k) {
     case "str":
       return { pure: term }
@@ -1070,7 +1070,7 @@ function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: Rea
       if (some === undefined) return undefined
       const present = some.monadic !== undefined ? some.monadic : `pure (${some.pure}).toString`
       if (some.monadic === undefined) return { pure: `(match ${term} with | some v => ${some.pure} | none => ${str(absent)})` }
-      return { monadic: `(match ${term} with | some v => ${present} | none => pure ${JSON.stringify(absent)})` }
+      return { monadic: `(match ${term} with | some v => ${present} | none => pure ${leanStringLiteral(absent)})` }
     }
     case "ref": {
       const decl = ctx.decls?.get(type.decl)

@@ -1,5 +1,6 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { declName, leanName } from "./types.ts"
+import { jsStringTerm } from "./print.ts"
 import type { TypeDecls } from "./types.ts"
 
 /* Discriminated unions as Lean inductives (T-P0-29).
@@ -50,7 +51,7 @@ export const tagFnName = (union: UnionDecl): string => `${unionName(union)}.tsTa
 /** The narrowing function to variant `tag`. */
 export const asFnName = (union: UnionDecl, tag: string): string => `${unionName(union)}.${leanName(`tsAs_${tag}`)}`
 
-const jsString = (value: string): string => `(TsLean.JsString.ofUtf16 ${JSON.stringify(value)})`
+const jsString = jsStringTerm
 
 /** The `inductive` declaration lines (no `mutual` wrapper). `indent` prefixes
  * every line, so the same text serves inside a `mutual` block. */

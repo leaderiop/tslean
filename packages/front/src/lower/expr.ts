@@ -20,6 +20,7 @@ import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../owne
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
+import { exactLiteralText } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
@@ -78,7 +79,7 @@ function isStrType(type: TsirType): boolean {
 export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
   switch (node.kind) {
     case SyntaxKind.StringLiteral:
-      return lit(ctx, node, (node as unknown as { text: string }).text)
+      return lit(ctx, node, exactLiteralText(ctx.sf, node))
     case SyntaxKind.NumericLiteral:
       return lit(ctx, node, Number((node as unknown as { text: string }).text))
     case SyntaxKind.BigIntLiteral:
@@ -90,7 +91,7 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.NullKeyword:
       return lit(ctx, node, null)
     case SyntaxKind.NoSubstitutionTemplateLiteral:
-      return lit(ctx, node, (node as unknown as { text: string }).text)
+      return lit(ctx, node, exactLiteralText(ctx.sf, node))
     case SyntaxKind.TemplateExpression:
       return lowerTemplate(ctx, node)
     case SyntaxKind.Identifier:
@@ -1137,15 +1138,16 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
 
 function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
-    head: { text: string }
+    head: Node
     templateSpans: readonly {
       expression: Node
-      literal: { text: string }
+      literal: Node
     }[]
   }
   const parts: TsirExpr[] = []
-  if (view.head.text !== "") {
-    parts.push({ k: "lit", value: view.head.text, type: { k: "str" }, span: ctxSpan(ctx, node) })
+  const head = exactLiteralText(ctx.sf, view.head)
+  if (head !== "") {
+    parts.push({ k: "lit", value: head, type: { k: "str" }, span: ctxSpan(ctx, node) })
   }
   for (const templateSpan of view.templateSpans) {
     // Numeric interpolations convert with the JS String() rules (the JsNum
@@ -1154,8 +1156,9 @@ function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
     const lowered = lowerExpr(ctx, templateSpan.expression)
     if (isDiagnostic(lowered)) return lowered
     parts.push(lowered)
-    if (templateSpan.literal.text !== "") {
-      parts.push({ k: "lit", value: templateSpan.literal.text, type: { k: "str" }, span: ctxSpan(ctx, node) })
+    const text = exactLiteralText(ctx.sf, templateSpan.literal)
+    if (text !== "") {
+      parts.push({ k: "lit", value: text, type: { k: "str" }, span: ctxSpan(ctx, node) })
     }
   }
   const type = typeAt(ctx, node)

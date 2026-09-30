@@ -318,7 +318,10 @@ export function toJson(v: TslValue): unknown {
     case "undef": return { undef: true }
     case "str":
       return hasLoneSurrogate(v.value)
-        ? { utf16: Array.from(v.value, (ch) => ch.codePointAt(0) ?? 0) }
+        // Code UNITS, not code points: a string iterator yields a surrogate
+        // pair as one astral code point (> 0xFFFF), which `{utf16}` cannot
+        // hold (T-P2-47; the T-P4-02 residual).
+        ? { utf16: Array.from({ length: v.value.length }, (_, i) => v.value.charCodeAt(i)) }
         : v.value
     case "utf16": return { utf16: [...v.units] }
     case "arr": return { arr: v.items.map(toJson) }

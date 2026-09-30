@@ -102,13 +102,74 @@ function printAtom(doc: LeanDoc, indent = 0): string {
 }
 
 function printLit(value: string | number | boolean): string {
-  if (typeof value === "string") return escapeString(value)
+  if (typeof value === "string") return leanStringLiteral(value)
   if (typeof value === "boolean") return value ? "true" : "false"
   return String(value)
 }
 
+/** Whether every code unit of `s` belongs to a well-formed UTF-16 sequence
+ * (no lone high or low surrogate), i.e. `s` is a sequence of Unicode scalar
+ * values and so a Lean `String` holds it exactly. */
+export function isWellFormedUtf16(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const u = s.charCodeAt(i)
+    if (u >= 0xd800 && u <= 0xdbff) {
+      const next = i + 1 < s.length ? s.charCodeAt(i + 1) : -1
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false
+      i++
+    } else if (u >= 0xdc00 && u <= 0xdfff) {
+      return false
+    }
+  }
+  return true
+}
+
+/** The Lean term of the JavaScript string `s` (a `TsLean.JsString`), exact
+ * for every sequence of UTF-16 code units (T-P2-47). A well-formed string is
+ * a Lean string literal decoded by `JsString.ofUtf16` (UTF-16 encoding of its
+ * scalar values, so astral characters become their surrogate pair); a string
+ * holding a lone surrogate cannot be a Lean `String` (Lean writes U+FFFD in
+ * its place), so its units are spelled out with `JsString.ofUnits`. The
+ * split keeps every ordinary literal's emitted text unchanged. */
+export function jsStringTerm(s: string): string {
+  if (isWellFormedUtf16(s)) return `(TsLean.JsString.ofUtf16 ${escapeString(s)})`
+  const units = Array.from({ length: s.length }, (_, i) => `0x${s.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")}`)
+  return `(TsLean.JsString.ofUnits #[${units.join(", ")}])`
+}
+
+/** A Lean `String` literal holding `s` exactly. `s` must be well-formed
+ * UTF-16: a lone surrogate has no Lean `String` image, and writing one would
+ * silently become U+FFFD, so it is an internal error here — callers with
+ * source strings use `jsStringTerm` (or refuse). */
+export function leanStringLiteral(s: string): string {
+  if (!isWellFormedUtf16(s)) throw new Error(`ts-lean internal error: a Lean String literal cannot hold the lone surrogate in ${JSON.stringify(s)}`)
+  return escapeString(s)
+}
+
+/** Source text shown inside a Lean doc comment: unchanged unless it would
+ * change the comment. A lone surrogate is written `\u{D800}` (a file cannot
+ * carry it; UTF-8 would write U+FFFD), and `/-` / `-/` (which open a nested
+ * comment or close this one) get a space between their characters. */
+export function docCommentText(s: string): string {
+  let out = ""
+  for (let i = 0; i < s.length; i++) {
+    const u = s.charCodeAt(i)
+    const pair = u >= 0xd800 && u <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff
+    if (pair) {
+      out += s.slice(i, i + 2)
+      i++
+    } else if (u >= 0xd800 && u <= 0xdfff) {
+      out += `\\u{${u.toString(16).toUpperCase()}}`
+    } else {
+      out += s[i]!
+    }
+  }
+  return out.replaceAll("/-", "/ -").replaceAll("-/", "- /")
+}
+
 /** Escape a string literal per Lean rules: double quotes and backslashes
- * are escaped; `\n` and `\t` use their escape sequences. */
+ * are escaped; `\n`, `\t` and `\r` use their escape sequences, other C0
+ * controls and DEL use `\xNN`. Well-formed input only (`printLit` checks). */
 function escapeString(s: string): string {
   const escaped = s
     .replaceAll("\\", "\\\\")

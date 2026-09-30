@@ -18,6 +18,7 @@ import type {
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
+import { exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 
 /** A checker type. The unstable API's `Type` interface. */
@@ -251,9 +252,40 @@ function mapPropertyField(
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
 }
 
+/** A string the checker API hands back (a literal type's value, a property
+ * name) is UTF-8 on the wire: a lone surrogate of the source arrives as
+ * U+FFFD (measured: `"\uD801"` arrives as three U+FFFD), so a string holding
+ * U+FFFD does not determine the source's code units (T-P2-47). Such a
+ * string is refused, never used: a literal tag or member compared against
+ * the exact units of an expression literal would silently disagree. The AST
+ * text of a literal (`node.text`) is exact and is not affected. */
+export function checkerTextIsExact(s: string): boolean {
+  return !s.includes("\uFFFD")
+}
+
+/** The exact value of a string literal type typed AT its own literal node (a
+ * string literal expression, or a literal type annotation): the node's
+ * source text, cooked (`exactLiteralText`), is exact where the checker's
+ * value is not — U+FFFD for a lone surrogate, a dropped leading U+FEFF. */
+function exactLiteralAt(sf: SourceFile, at: Node, type: CheckerType): string | undefined {
+  const reported = (type as unknown as { readonly value?: unknown }).value
+  if (typeof reported !== "string") return undefined
+  const literal = at.kind === SyntaxKind.LiteralType ? (at as unknown as { readonly literal: Node }).literal : at
+  if (literal.kind !== SyntaxKind.StringLiteral && literal.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
+  return exactLiteralText(sf, literal)
+}
+
+/** A string literal type whose checker value is not exact (`checkerTextIsExact`). */
+function inexactStringLiteral(type: CheckerType): boolean {
+  if (!type.isLiteralType()) return false
+  const value = (type as unknown as { readonly value?: unknown }).value
+  return typeof value === "string" && !checkerTextIsExact(value)
+}
+
 function literalValue(type: CheckerType): string | number | boolean | undefined {
   if (type.isLiteralType()) {
     const value = (type as unknown as { readonly value?: unknown }).value
+    if (typeof value === "string" && !checkerTextIsExact(value)) return undefined
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
       return value
     }
@@ -689,9 +721,9 @@ export function mapType(
   }
 
   if (type.isLiteralType()) {
-    const value = literalValue(type)
+    const value = exactLiteralAt(ctx.sourceFile, at, type) ?? literalValue(type)
     return value === undefined
-      ? typeDiagnostic(ctx, "TSL-E100", at, "unknown literal value")
+      ? typeDiagnostic(ctx, "TSL-E100", at, typeof (type as unknown as { readonly value?: unknown }).value === "string" ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, so the literal's exact UTF-16 code units are unknown" : "unknown literal value")
       : { k: "lit", value }
   }
 
@@ -840,6 +872,7 @@ function mapUnion(
     return mapDiscriminatedUnion(ctx, rest, at, depth, nameHint, memberNodes)
   }
   const hasObject = rest.some((p) => hasFlag(p, TypeFlags.Object))
+  if (rest.some(inexactStringLiteral)) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, so its exact UTF-16 code units are unknown")
   const hasLiteral = rest.some((p) => literalValue(p) !== undefined)
   if (hasObject && hasLiteral) {
     return typeDiagnostic(ctx, "TSL-E117", at, "union mixes literal and object members")
@@ -947,6 +980,7 @@ function mapDiscriminatedUnion(
         const data = dataClassOfType(ctx.checker, member)
         for (const prop of checkerProps) {
           if (prop.name === tagField) continue
+          if (!checkerTextIsExact(prop.name)) return typeDiagnostic(ctx, "TSL-E100", at, `union ${name}: a property name holds U+FFFD, which the checker also reports for a lone surrogate, so its exact code units are unknown`)
           if (data !== undefined && !data.fields.has(prop.name)) continue
           const propType = ctx.checker.getTypeOfSymbol(prop)
           if (propType === undefined) {
@@ -1002,11 +1036,16 @@ function mapDiscriminatedUnion(
     for (const key of [...ctx.decls.keys()]) if (!savedDeclIds.has(key)) ctx.decls.delete(key)
     if (memberFailure !== undefined) return memberFailure
   }
+  const inexactTag = members.some((m) => ctx.checker.getPropertiesOfType(m).some((p) => {
+    if (p.name !== "_tag" && p.name !== "kind" && p.name !== "type") return false
+    const t = ctx.checker.getTypeOfSymbol(p)
+    return t !== undefined && inexactStringLiteral(t)
+  }))
   return typeDiagnostic(
     ctx,
     "TSL-E103",
     at,
-    "no common string-literal tag property (tried _tag, kind, type)",
+    inexactTag ? "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, so its exact UTF-16 code units are unknown" : "no common string-literal tag property (tried _tag, kind, type)",
   )
 }
 
@@ -1025,6 +1064,7 @@ function mapIntersection(
   const merged = new Map<string, TsirField>()
   for (const member of members) {
     for (const prop of ctx.checker.getPropertiesOfType(member)) {
+      if (!checkerTextIsExact(prop.name)) return typeDiagnostic(ctx, "TSL-E100", at, "a property name holds U+FFFD, which the checker also reports for a lone surrogate, so its exact code units are unknown")
       const propType = ctx.checker.getTypeOfSymbol(prop)
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${prop.name}`)

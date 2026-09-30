@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { LeanDoc } from "./leandoc.ts"
 import { raw } from "./leandoc.ts"
+import { docCommentText } from "./print.ts"
 import type { TsirModule, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitFunctions } from "./funs.ts"
 import { declName, leanName, leanType } from "./types.ts"
@@ -105,7 +106,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly strin
         break
       }
       case "enum":
-        lines.push(`/-- \`${decl.name}\`: a union of string literals (${decl.members.join(" | ")}). -/`)
+        lines.push(`/-- \`${decl.name}\`: a union of string literals (${decl.members.map(docCommentText).join(" | ")}). -/`)
         lines.push(`abbrev ${declName(decl.id, "enum")} := TsLean.JsString`)
         break
       case "alias":
