@@ -1,5 +1,5 @@
 import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { errorTypeName, moduleRefusals, throwingFunctions } from "./funs.ts"
+import { errorTypeName, programFacts, throwingFunctions } from "./funs.ts"
 import type { DeclRefusal } from "./funs.ts"
 import { currentLeanRoot, moduleNamespace, namespacePrefix } from "./layout.ts"
 import { declName, leanName, leanType } from "./types.ts"
@@ -123,11 +123,11 @@ function qualifiedType(type: TsirType, decls: ProgramDecls): string {
   })
 }
 
-/** The codec name of a record/union declaration, qualified by its module's oracle namespace. */
-function codecName(decl: TsirTypeDecl, dir: "enc" | "dec", from: string): string {
-  const local = `${dir}_${declName(decl.id, decl.k)}`
-  const owner = modulePathOf(decl.id)
-  return owner === from ? local : `${oracleNamespace(owner)}.${local}`
+/** The codec name of a record/union declaration, qualified by its module's
+ * oracle namespace — also inside that namespace, like every reference the
+ * translator emits (T-P2-55). */
+function codecName(decl: TsirTypeDecl, dir: "enc" | "dec"): string {
+  return `${oracleNamespace(modulePathOf(decl.id))}.${dir}_${declName(decl.id, decl.k)}`
 }
 
 const O = "TsLean.Oracle"
@@ -215,7 +215,7 @@ function codec(type: TsirType, ctx: CodecContext): { readonly enc: string; reado
         case "union": {
           const why = ctx.refused.get(decl.id)
           if (why !== undefined) throw new Refused(`type ${decl.name} has no codec: ${why}`)
-          return { enc: codecName(decl, "enc", ctx.module.path), dec: codecName(decl, "dec", ctx.module.path) }
+          return { enc: codecName(decl, "enc"), dec: codecName(decl, "dec") }
         }
         case "enum":
           return { enc: `${O}.encStr`, dec: `(${O}.decEnum [${decl.members.map(leanStr).join(", ")}])` }
@@ -288,7 +288,7 @@ function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: 
     if (record === undefined) throw new Refused(`variant ${v.tag} of ${decl.name} has no record declaration`)
     const why = ctx.refused.get(record.id)
     if (why !== undefined) throw new Refused(`variant ${v.tag} of ${decl.name} has no codec: ${why}`)
-    return { tag: leanStr(v.tag), ctor: leanName(v.tag), enc: codecName(record, "enc", ctx.module.path), dec: codecName(record, "dec", ctx.module.path) }
+    return { tag: leanStr(v.tag), ctor: leanName(v.tag), enc: codecName(record, "enc"), dec: codecName(record, "dec") }
   })
   return [
     `  /-- \`${docCommentText(decl.name)}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
@@ -388,23 +388,25 @@ export function externalReach(modules: readonly TsirModule[]): ReadonlySet<strin
 }
 
 /** The declarations of a module the translator refused (no `def` to run):
- * the same emission `emitFunctions` performs, so the oracle never dispatches to
- * a declaration that is not in the Lean text. */
-function translatorRefusals(mod: TsirModule): ReadonlyMap<string, DeclRefusal> {
-  const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
-  let counter = 0
-  const fnSigs = new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }]))
-  return moduleRefusals(mod, { fresh: (b: string) => `${b}_${++counter}`, decls, fnSigs, modulePath: mod.path })
+ * the program's refusals (`programFacts`), which `emitFunctions` emits as
+ * refusal lines, so the oracle never dispatches to a declaration that is not
+ * in the Lean text. */
+function translatorRefusals(mod: TsirModule, facts: Facts): ReadonlyMap<string, DeclRefusal> {
+  const ids = new Set([...mod.functions, ...mod.constants].map((d) => d.id as string))
+  return new Map([...facts.refusals].filter(([id]) => ids.has(id)))
 }
+
+/** The program facts the oracle agrees with the emission on. */
+type Facts = ReturnType<typeof programFacts>
 
 function programDecls(modules: readonly TsirModule[]): ProgramDecls {
   return new Map(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
 }
 
 /** The thrown type an oracle reports, from the emitter's error type. */
-function thrownOf(fn: TsirFunction, mod: TsirModule): TsirType | "opaque" | null {
+function thrownOf(fn: TsirFunction, mod: TsirModule, facts: Facts): TsirType | "opaque" | null {
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const err = errorTypeName(fn, decls, throwingFunctions(mod))
+  const err = errorTypeName(fn, decls, throwingFunctions(mod, facts), facts.types)
   if (err === null) return null
   if (err === "TsLean.TslValue") return "opaque"
   return fn.throws
@@ -416,14 +418,14 @@ interface RenderedEntry {
   readonly lines: readonly string[]
 }
 
-function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<string>): readonly RenderedEntry[] {
+function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<string>, facts: Facts): readonly RenderedEntry[] {
   const prefix = namespacePrefix(mod.path)
   const out: RenderedEntry[] = []
   const items = [
     ...mod.functions.map((fn) => ({ kind: "function" as const, id: fn.id as string, fn })),
     ...mod.constants.map((c) => ({ kind: "constant" as const, id: c.id as string, c })),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const refusals = translatorRefusals(mod)
+  const refusals = translatorRefusals(mod, facts)
   const translatorRefused = (id: string): void => {
     const refusal = refusals.get(id)
     if (refusal !== undefined) throw new Refused(`the translator refused it (${refusal.code}: ${refusal.detail})`)
@@ -456,7 +458,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       return
     }
     const fn = item.fn
-    const thrown = thrownOf(fn, mod)
+    const thrown = thrownOf(fn, mod, facts)
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, kind: "function", exported: fn.exported,
       params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, reachesExternal: reach.has(fn.id), refused: null,
@@ -523,12 +525,12 @@ export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readon
 }
 
 /** The oracle of one module: its codecs and dispatch entries. */
-export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string> = refusedDeclarations(modules)): ModuleOracle {
+export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string> = refusedDeclarations(modules), facts: Facts = programFacts(modules)): ModuleOracle {
   const ctx: CodecContext = { module: mod, decls: programDecls(modules), aliases: [], refused }
   const reach = externalReach(modules)
   const ns = oracleNamespace(mod.path)
   const codecs = declCodecLines(mod, ctx)
-  const entries = renderEntries(mod, ctx, reach)
+  const entries = renderEntries(mod, ctx, reach, facts)
   const foreign = new Set<string>()
   for (const e of entries) {
     if (e.entry.refused !== null) continue
@@ -602,6 +604,7 @@ export function oracleFiles(modules: readonly TsirModule[]): { readonly files: R
   const oracles: ModuleOracle[] = []
   const paths: string[] = []
   const refused = refusedDeclarations(ordered)
+  const facts = programFacts(ordered)
   // A module gets an oracle when it has something to dispatch, or when
   // another oracle imports its record/union codecs (closed transitively).
   const byPath = new Map(ordered.map((m) => [m.path as string, m]))
@@ -610,7 +613,7 @@ export function oracleFiles(modules: readonly TsirModule[]): { readonly files: R
   while (pending.length > 0) {
     const path = pending.pop()!
     if (rendered.has(path)) continue
-    const oracle = renderModuleOracle(byPath.get(path)!, ordered, refused)
+    const oracle = renderModuleOracle(byPath.get(path)!, ordered, refused, facts)
     rendered.set(path, oracle)
     pending.push(...oracle.foreign.filter((f) => byPath.has(f)))
   }

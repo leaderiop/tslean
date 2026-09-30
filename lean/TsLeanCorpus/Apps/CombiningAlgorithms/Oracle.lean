@@ -27,13 +27,13 @@ def entry_0 : TsLean.Oracle.Entry
 /-- `v:apps/combining-algorithms.ts#denyOverrides`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList dec_Record_Rule) a0
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.CombiningAlgorithms.dec_Record_Rule) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.CombiningAlgorithms.denyOverrides (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/combining-algorithms.ts#firstApplicable`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList dec_Record_Rule) a0
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.CombiningAlgorithms.dec_Record_Rule) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.CombiningAlgorithms.firstApplicable (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/combining-algorithms.ts#soloDecision`. -/

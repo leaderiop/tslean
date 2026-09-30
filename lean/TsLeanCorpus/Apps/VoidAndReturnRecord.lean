@@ -15,13 +15,13 @@ end TsLeanCorpus.Apps.VoidAndReturnRecord
 
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord
 -- generated from apps/void-and-return-record.ts — do not edit
-def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε Record_RecordFields :=
+def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields :=
   do
     let cond_2 ← if (fields).isNone then do
-        pure ({ fields := none } : Record_RecordFields)
+        pure ({ fields := none } : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields)
       else do
         let fields_some_1 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure ({ fields := (some fields_some_1) } : Record_RecordFields)
+        pure ({ fields := (some fields_some_1) } : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields)
     return cond_2
 end TsLeanCorpus.Apps.VoidAndReturnRecord
 

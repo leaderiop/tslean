@@ -29,13 +29,13 @@ end
 /-- `v:apps/inline-object-param.ts#makeStamp`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RecordCountId a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.InlineObjectParam.dec_Record_RecordCountId a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.InlineObjectParam.makeStamp (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/inline-object-param.ts#stampLabel`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption dec_Record_RecordLabel) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.InlineObjectParam.dec_Record_RecordLabel) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.InlineObjectParam.stampLabel (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

@@ -30,14 +30,14 @@ end
 /-- `v:apps/permission-key.ts#grantOf`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Permission a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PermissionKey.dec_Record_Permission a0
       let x1 ← TsLean.Oracle.decBool a1
-      pure (TsLean.Oracle.observe enc_Record_Grant TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.grantOf (ε := Empty) x0 x1))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PermissionKey.enc_Record_Grant TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.grantOf (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/permission-key.ts#permissionKey`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Permission a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PermissionKey.dec_Record_Permission a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.permissionKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

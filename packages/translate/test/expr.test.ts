@@ -97,7 +97,8 @@ describe("evaluation order (ANF)", () => {
     const doBody = emitExprDo(e, ctx())
     // The fallible right operand is bound INSIDE the branch that reaches it.
     expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
-    expect(doBody).toMatch(/^ {4}let f_1 ← f$/m)
+    // A module function is referenced by its qualified name (T-P2-55).
+    expect(doBody).toMatch(/^ {4}let f_1 ← TsLeanCorpus\.M\.f$/m)
     expect(doBody).toMatch(/^ {2}else do$/m)
     expect(doBody).not.toMatch(/^let f_1 ←/m)
   })

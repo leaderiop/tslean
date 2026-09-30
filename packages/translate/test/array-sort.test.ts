@@ -157,7 +157,7 @@ describe("Array#sort through the facade (T-P2-29)", () => {
     const emitted = moduleText(mod).join("\n")
     expect(emitted).toContain("TsLean.Array.sortDefaultStr xs")
     expect(emitted).toContain("TsLean.Array.sortDefault xs")
-    expect(emitted).toContain("TsLean.Array.sort byMod3 xs")
+    expect(emitted).toContain(`TsLean.Array.sort ${namespacePrefix(INPUT)}.byMod3 xs`)
     expect(emitted).toMatch(/TsLean\.Array\.sort \(fun \(a : TsLean\.JsNum\) \(b : TsLean\.JsNum\)/)
     expect(emitted).not.toContain("ext_es_Array_prototype_sort")
     const rows = guards()

@@ -1,5 +1,6 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
+import { namespacePrefix } from "./layout.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
  *
@@ -15,7 +16,8 @@ import { mangleIdent } from "./names.ts"
  *   fn → `A → B → TsLean.JsResult ε R` (lambdas are emitted in `JsResult`);
  *        no parameter → `Unit → TsLean.JsResult ε R` (a thunk: its body runs
  *        at each call, never where it is created)
- *   ref → the declared record/enum/alias/union name (`Record_X`, `Enum_X`…)
+ *   ref → the declared record/enum/alias/union name, qualified by its
+ *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `declRef`)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
 
@@ -25,6 +27,9 @@ export type TypeDecls = ReadonlyMap<string, TsirTypeDecl>
 export interface TypeContext {
   /** Declarations, to name a `ref` by its kind. Absent: refs are records. */
   readonly decls?: TypeDecls | undefined
+  /** Every type declaration of the program, by id: names the kind of a `ref`
+   * to another module's declaration (T-P2-55). */
+  readonly program?: TypeDecls | undefined
   /** Error-type variable in scope for `fn` types (`ε`); absent: `TsLean.TslValue`. */
   readonly err?: string
   /** Override the Lean text of a `ref` (used to name a record by its
@@ -44,6 +49,29 @@ export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string
   const fragment = id.replace(/^t:[^#]*#/, "").replaceAll(/[^a-zA-Z0-9_]/g, (c) => `ᵤ${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
   const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
   return `${prefix}_${fragment}`
+}
+
+/** The module path of a TSIR type or value declaration id (`t:apps/x.ts#N`,
+ * `v:apps/x.ts#f` → `apps/x.ts`), or `null` for any other id. */
+export function moduleOfId(id: string): string | null {
+  const m = /^[tv]:([^#]*)#/.exec(id)
+  return m === null ? null : m[1]!
+}
+
+/** THE spelling of a reference to a type declaration (T-P2-55): its name
+ * qualified by its owning module's namespace, `<Root>.<Module>.Record_X`.
+ * A bare `Record_X` is resolved by Lean from the namespace it is written in
+ * (and its ancestors, and `open TsLean`), so it names whichever declaration of
+ * that spelling is in scope there — another module's, or a nested module's —
+ * and, unresolved in a signature, it would become an auto-bound implicit. The
+ * fully qualified name denotes the one declaration the TSIR id names: the only
+ * candidates Lean tries before it are under a namespace component spelled like
+ * the root, which the layout refuses (`TSL-E510`) and the emitter keeps apart
+ * (`fresh-names.ts`). A declaration SITE (`structure Record_X`) keeps
+ * {@link declName}. */
+export function declRef(id: string, kind: TsirTypeDecl["k"] = "record"): string {
+  const path = moduleOfId(id)
+  return path === null ? declName(id, kind) : `${namespacePrefix(path)}.${declName(id, kind)}`
 }
 
 const SCALARS: Readonly<Record<string, string>> = {
@@ -66,8 +94,8 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
       return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
     case "ref": {
       if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
-      const decl = ctx.decls?.get(type.decl)
-      return declName(type.decl, decl?.k ?? "record")
+      const decl = ctx.decls?.get(type.decl) ?? ctx.program?.get(type.decl)
+      return declRef(type.decl, decl?.k ?? "record")
     }
     case "array":
       return `(List ${leanType(type.elem, ctx)})`

@@ -109,13 +109,13 @@ describe("terms", () => {
     )
     const { doc } = emitExpr(value, ctx(DECLS))
     // The optional `note` field, absent from the literal, is `none`.
-    expect(print(doc)).toBe("({ account := a, balance := (TsLean.JsNum.int 1), note := none } : Record_Account)")
+    expect(print(doc)).toBe("({ account := a, balance := (TsLean.JsNum.int 1), note := none } : TsLeanCorpus.Input.Record_Account)")
   })
 
   it("wraps a value written into an optional field in `some`", () => {
     const value = e({ k: "spreadUpdate", base: e({ k: "var", ref: "l:acc" }, ACCOUNT), fields: [{ name: "note", value: e({ k: "lit", value: "n" }, STR) }] }, ACCOUNT)
     const { doc } = emitExpr(value, ctx(DECLS))
-    expect(print(doc)).toBe('({ acc with note := (some (TsLean.JsString.ofUtf16 "n")) } : Record_Account)')
+    expect(print(doc)).toBe('({ acc with note := (some (TsLean.JsString.ofUtf16 "n")) } : TsLeanCorpus.Input.Record_Account)')
   })
 
   it("unwraps an optional field read at its narrowed value type, and keeps it as an option otherwise (T-P0-25)", () => {
@@ -135,7 +135,7 @@ describe("terms", () => {
       else: e({ k: "lit", value: 0 }),
     })
     const text = emitExprDo(value, ctx())
-    expect(text).toBe(["let cond_2 ← if c then do", "    let f_1 ← f", "    pure f_1", "  else do", "    pure (TsLean.JsNum.int 0)", "cond_2"].join("\n"))
+    expect(text).toBe(["let cond_2 ← if c then do", "    let f_1 ← TsLeanCorpus.Input.f", "    pure f_1", "  else do", "    pure (TsLean.JsNum.int 0)", "cond_2"].join("\n"))
   })
 
   it("lowers `x === undefined` on an option to isNone", () => {

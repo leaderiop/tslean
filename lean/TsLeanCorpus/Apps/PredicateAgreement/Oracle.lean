@@ -30,92 +30,92 @@ end
 /-- `v:apps/predicate-agreement.ts#compileLeaf`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
-      pure (TsLean.Oracle.observe enc_Record_RowFilter TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.compileLeaf (ε := Empty) x0))
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PredicateAgreement.enc_Record_RowFilter TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.compileLeaf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/predicate-agreement.ts#evalAll2`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1, a2] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
-      let x1 ← dec_Record_Compare a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a1
       let x2 ← TsLean.Oracle.decNum a2
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.evalAll2 (ε := Empty) x0 x1 x2))
   | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/predicate-agreement.ts#evalAny2`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0, a1, a2] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
-      let x1 ← dec_Record_Compare a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a1
       let x2 ← TsLean.Oracle.decNum a2
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.evalAny2 (ε := Empty) x0 x1 x2))
   | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/predicate-agreement.ts#evalMatcher`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.evalMatcher (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-agreement.ts#evalNegate`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.evalNegate (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-agreement.ts#explainAll2`. -/
 def entry_5 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
-      let x1 ← dec_Record_Compare a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a1
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.explainAll2 (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-agreement.ts#explainAny2`. -/
 def entry_6 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
-      let x1 ← dec_Record_Compare a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a1
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.explainAny2 (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-agreement.ts#explainCompare`. -/
 def entry_7 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.explainCompare (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/predicate-agreement.ts#explainNegate`. -/
 def entry_8 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Compare a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_Compare a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.explainNegate (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/predicate-agreement.ts#runAll2`. -/
 def entry_9 : TsLean.Oracle.Entry
   | [a0, a1, a2] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RowFilter a0
-      let x1 ← dec_Record_RowFilter a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a1
       let x2 ← TsLean.Oracle.decNum a2
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.runAll2 (ε := Empty) x0 x1 x2))
   | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/predicate-agreement.ts#runAny2`. -/
 def entry_10 : TsLean.Oracle.Entry
   | [a0, a1, a2] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RowFilter a0
-      let x1 ← dec_Record_RowFilter a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a1
       let x2 ← TsLean.Oracle.decNum a2
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.runAny2 (ε := Empty) x0 x1 x2))
   | args => TsLean.Oracle.arity 3 args
 /-- `v:apps/predicate-agreement.ts#runFilter`. -/
 def entry_11 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RowFilter a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.runFilter (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-agreement.ts#runNegate`. -/
 def entry_12 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RowFilter a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateAgreement.dec_Record_RowFilter a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateAgreement.runNegate (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args

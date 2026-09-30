@@ -23,9 +23,9 @@ end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort
 -- generated from apps/payment-port.ts — do not edit
-def findReceipt {ε : Type} (state : Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
+def findReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentPort.Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
   do
-    let findM_1 ← TsLean.Array.findM (fun (p : Record_Charge) => do
+    let findM_1 ← TsLean.Array.findM (fun (p : TsLeanCorpus.Apps.PaymentPort.Record_Charge) => do
         pure (p.paymentId == paymentId)) state.payments
     let hit := findM_1
     if (hit).isNone then

@@ -3,14 +3,14 @@ import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.t
 import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
 import { externalSignature, externalNamespace } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
-import { namespacePrefix } from "./layout.ts"
-import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
+import { isNilType, isOptionType, leanName, leanType, localName, moduleOfId } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import { refLeanName } from "./fresh-names.ts"
+import { valueRef } from "./fresh-names.ts"
+import type { DeclRefusal } from "./funs.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -256,7 +256,7 @@ export interface EmitContext {
   readonly resultType?: TsirType
   /** Signatures of the module's functions, by name (argument coercion). */
   readonly fnSigs?: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
-  /** The module being emitted (cross-module callees are namespace-qualified). */
+  /** The module being emitted. */
   readonly modulePath?: string
   /** Names of the functions that (transitively) throw: their error type is
    * `TsLean.TslValue`; every other function is generic in `{ε : Type}`. */
@@ -266,10 +266,29 @@ export interface EmitContext {
   /** The declared thrown type when the error type is a declared record or
    * union (`errName` is its Lean name): a thrown value is coerced to it. */
   readonly thrownType?: TsirType
+  /** What the module can see of the rest of the program (T-P2-55): absent
+   * when a module is emitted on its own. */
+  readonly program?: ProgramFacts
+}
+
+/** The program-wide facts a module's emission consults for its references to
+ * other modules' declarations (`funs.ts` `programFacts`, T-P2-55). */
+export interface ProgramFacts {
+  /** Every type declaration of the program, by `t:` id. */
+  readonly types: TypeDecls
+  /** The declared type of every module constant, by `v:` id. */
+  readonly constants: ReadonlyMap<string, TsirType>
+  /** The signature of every module function, by `v:` id. */
+  readonly functions: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
+  /** The functions (by `v:` id) that throw, closed over calls across modules. */
+  readonly throwers: ReadonlySet<string>
+  /** Every declaration (by `v:` id) the translator refuses, closed over uses
+   * across modules and over import cycles; absent while it is computed. */
+  readonly refusals?: ReadonlyMap<string, DeclRefusal>
 }
 
 /** Lean type text under the enclosing function's error type. */
-export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, err: ctx.errName ?? "ε" })
+export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, program: ctx.program?.types, err: ctx.errName ?? "ε" })
 
 const pure = (doc: LeanDoc): Emission => ({ bindings: [], doc })
 const render = (doc: LeanDoc): string => print(doc)
@@ -433,7 +452,7 @@ function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { r
 /** The declared type of what `id` refers to: a local in scope (by its
  * binding id), or a constant of the module. */
 function localType(id: string, ctx: EmitContext): TsirType | undefined {
-  return id.startsWith("l:") ? ctx.locals?.get(id) : ctx.constants?.get(id)
+  return id.startsWith("l:") ? ctx.locals?.get(id) : ctx.constants?.get(id) ?? ctx.program?.constants.get(id)
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
@@ -447,12 +466,12 @@ function narrow(id: string, useType: TsirType, ctx: EmitContext): Emission | nul
   const variant = declared === undefined ? undefined : variantOf(useType, ctx.decls)
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, ctx.decls)
   if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${refLeanName(id)}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${valueRef(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
-  const bound = bindMonadic(`${name}_some`, `${refLeanName(id)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${valueRef(id)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
@@ -491,10 +510,10 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // `JsResult` value); as a function VALUE it is the thunk `Unit → …`
       // every other function of no parameter is (T-P2-38).
       const ref = String(expr.ref)
-      if (ref.startsWith("v:") && calleeIsLocal(ref, ctx) && expr.type.k === "fn" && expr.type.params.length === 0 && ctx.fnSigs?.get(name)?.params.length === 0) {
-        return pure(raw(`(fun () => ${refLeanName(ref)})`))
+      if (expr.type.k === "fn" && expr.type.params.length === 0 && moduleFunctionSig(ref, ctx)?.params.length === 0) {
+        return pure(raw(`(fun () => ${valueRef(ref)})`))
       }
-      return narrow(ref, expr.type, ctx) ?? pure(raw(refLeanName(ref)))
+      return narrow(ref, expr.type, ctx) ?? pure(raw(valueRef(ref)))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -534,7 +553,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
-          ? pure(raw(refLeanName(String(side.ref))))
+          ? pure(raw(valueRef(String(side.ref))))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
@@ -696,16 +715,15 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return emitIndex(expr, ctx, true)
     case "call": {
       const name = localName(String(expr.callee))
-      // `fnSigs` holds the MODULE's functions by name: a local callee (`l:f`,
-      // a lambda bound in the body) is never one of them, even when a module
-      // function has the same spelling (T-P0-54).
-      const sig = String(expr.callee).startsWith("v:") && calleeIsLocal(String(expr.callee), ctx) ? ctx.fnSigs?.get(name) : undefined
+      // A local callee (`l:f`, a lambda bound in the body) is never a module
+      // function, even when one has the same spelling (T-P0-54).
+      const sig = moduleFunctionSig(String(expr.callee), ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, sig?.params)
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
       const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
-      const bound = bindMonadic(name, [qualifiedCallee(String(expr.callee), ctx), ...argDocs.map(arg), ...unit].join(" "), ctx)
+      const bound = bindMonadic(name, [valueRef(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
@@ -1280,23 +1298,15 @@ function isOptionFieldOf(type: TsirType, name: string, ctx: EmitContext): boolea
   return field !== undefined && (field.optional || isOptionType(field.type))
 }
 
-/** The module path a `v:` decl id lives in. */
-function declModule(id: string): string | null {
-  const m = /^v:([^#]*)#/.exec(id)
-  return m === null ? null : m[1]!
-}
-
-function calleeIsLocal(id: string, ctx: EmitContext): boolean {
-  const path = declModule(id)
-  return path === null || ctx.modulePath === undefined || path === ctx.modulePath
-}
-
-/** A callee in another corpus module is namespace-qualified
- * (`TsLeanCorpus.Apps.Other.callee`; the generator adds the import). */
-function qualifiedCallee(id: string, ctx: EmitContext): string {
-  const name = refLeanName(id)
-  const path = declModule(id)
-  return calleeIsLocal(id, ctx) || path === null ? name : `${namespacePrefix(path)}.${name}`
+/** The signature of the module function a `v:` id names — of this module
+ * (`fnSigs`, by name) or of another (`program`, by id) — or `undefined` for a
+ * local (`l:f`) or a constant. Every reference to it is emitted qualified
+ * (`valueRef`); the generator imports its module (`moduleDependencies`). */
+function moduleFunctionSig(id: string, ctx: EmitContext): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
+  if (!id.startsWith("v:")) return undefined
+  const path = moduleOfId(id)
+  const own = path === null || ctx.modulePath === undefined || path === ctx.modulePath
+  return (own ? ctx.fnSigs?.get(localName(id)) : undefined) ?? ctx.program?.functions.get(id)
 }
 
 function emitArgs(

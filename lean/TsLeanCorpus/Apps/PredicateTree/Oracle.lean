@@ -9,35 +9,35 @@ namespace TsLeanCorpus.Oracle.Apps.PredicateTree
 mutual
   /-- `PNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_PNode (x : TsLeanCorpus.Apps.PredicateTree.Record_PNode) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("op", TsLean.Oracle.encStr x.op)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("children", (TsLean.Oracle.encList enc_Record_PNode) x.children)])
+    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("op", TsLean.Oracle.encStr x.op)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("children", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.PredicateTree.enc_Record_PNode) x.children)])
   /-- `{rec}` → `PNode`: declared fields only, required fields present. -/
   partial def dec_Record_PNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PredicateTree.Record_PNode := do
     let fields ← TsLean.Oracle.recFields ["tag", "op", "bound", "children"] v
     let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "op" TsLean.Oracle.decStr
     let f2 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
-    let f3 ← TsLean.Oracle.reqField fields "children" (TsLean.Oracle.decList dec_Record_PNode)
+    let f3 ← TsLean.Oracle.reqField fields "children" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.PredicateTree.dec_Record_PNode)
     pure ({ tag := f0, op := f1, bound := f2, children := f3 } : TsLeanCorpus.Apps.PredicateTree.Record_PNode)
 end
 
 /-- `v:apps/predicate-tree.ts#evalTree`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_PNode a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateTree.dec_Record_PNode a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateTree.evalTree (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-tree.ts#evalTreeDirect`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_PNode a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateTree.dec_Record_PNode a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateTree.evalTreeDirect (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/predicate-tree.ts#explainTree`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_PNode a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.PredicateTree.dec_Record_PNode a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PredicateTree.explainTree (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

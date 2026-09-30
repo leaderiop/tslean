@@ -80,6 +80,6 @@ describe("calls of functions of no parameter (T-P2-38)", () => {
     expect(result.status).toBe(0)
     expect(emitted).toMatch(/let f_\d+ ← f \(\)/)
     expect(emitted).toContain("(g : (Unit → TsLean.JsResult ε TsLean.JsNum))")
-    expect(emitted).toContain("run (fun () => five)")
+    expect(emitted).toContain(`run (fun () => ${namespacePrefix(REL)}.five)`)
   })
 })

@@ -17,49 +17,49 @@ mutual
     pure ({ role := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole)
   /-- `PolicyNot` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_PolicyNot (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("policy", enc_Union_Policy x.policy)])
+    TsLean.TslValue.recV ([("policy", TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy x.policy)])
   /-- `{rec}` → `PolicyNot`: declared fields only, required fields present. -/
   partial def dec_Record_PolicyNot (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot := do
     let fields ← TsLean.Oracle.recFields ["policy"] v
-    let f0 ← TsLean.Oracle.reqField fields "policy" dec_Union_Policy
+    let f0 ← TsLean.Oracle.reqField fields "policy" TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy
     pure ({ policy := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot)
   /-- `PolicyAllOf` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_PolicyAllOf (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("policies", (TsLean.Oracle.encList enc_Union_Policy) x.policies)])
+    TsLean.TslValue.recV ([("policies", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy) x.policies)])
   /-- `{rec}` → `PolicyAllOf`: declared fields only, required fields present. -/
   partial def dec_Record_PolicyAllOf (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf := do
     let fields ← TsLean.Oracle.recFields ["policies"] v
-    let f0 ← TsLean.Oracle.reqField fields "policies" (TsLean.Oracle.decList dec_Union_Policy)
+    let f0 ← TsLean.Oracle.reqField fields "policies" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy)
     pure ({ policies := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf)
   /-- `PolicyRules` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_PolicyRules (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("rules", (TsLean.Oracle.encList enc_Record_Rule) x.rules)])
+    TsLean.TslValue.recV ([("rules", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_Rule) x.rules)])
   /-- `{rec}` → `PolicyRules`: declared fields only, required fields present. -/
   partial def dec_Record_PolicyRules (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules := do
     let fields ← TsLean.Oracle.recFields ["rules"] v
-    let f0 ← TsLean.Oracle.reqField fields "rules" (TsLean.Oracle.decList dec_Record_Rule)
+    let f0 ← TsLean.Oracle.reqField fields "rules" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_Rule)
     pure ({ rules := f0 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules)
   /-- `Policy` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
   partial def enc_Union_Policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → TsLean.TslValue
-    | .HasRole r => TsLean.TslValue.variant "HasRole" (enc_Record_PolicyHasRole r)
-    | .Not r => TsLean.TslValue.variant "Not" (enc_Record_PolicyNot r)
-    | .AllOf r => TsLean.TslValue.variant "AllOf" (enc_Record_PolicyAllOf r)
-    | .Rules r => TsLean.TslValue.variant "Rules" (enc_Record_PolicyRules r)
+    | .HasRole r => TsLean.TslValue.variant "HasRole" (TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_PolicyHasRole r)
+    | .Not r => TsLean.TslValue.variant "Not" (TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_PolicyNot r)
+    | .AllOf r => TsLean.TslValue.variant "AllOf" (TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_PolicyAllOf r)
+    | .Rules r => TsLean.TslValue.variant "Rules" (TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_PolicyRules r)
   /-- `{variant}` → `Policy`: an undeclared tag is malformed. -/
   partial def dec_Union_Policy (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy :=
     match v with
-    | .variant "HasRole" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.HasRole <$> dec_Record_PolicyHasRole r
-    | .variant "Not" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Not <$> dec_Record_PolicyNot r
-    | .variant "AllOf" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.AllOf <$> dec_Record_PolicyAllOf r
-    | .variant "Rules" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Rules <$> dec_Record_PolicyRules r
+    | .variant "HasRole" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.HasRole <$> TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_PolicyHasRole r
+    | .variant "Not" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Not <$> TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_PolicyNot r
+    | .variant "AllOf" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.AllOf <$> TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_PolicyAllOf r
+    | .variant "Rules" r => TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Rules <$> TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_PolicyRules r
     | v => TsLean.Oracle.malformed "a variant of Policy" v
   /-- `Rule` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_Rule (x : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("condition", enc_Union_Policy x.condition)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
+    TsLean.TslValue.recV ([("condition", TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy x.condition)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
   /-- `{rec}` → `Rule`: declared fields only, required fields present. -/
   partial def dec_Record_Rule (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule := do
     let fields ← TsLean.Oracle.recFields ["condition", "effect"] v
-    let f0 ← TsLean.Oracle.reqField fields "condition" dec_Union_Policy
+    let f0 ← TsLean.Oracle.reqField fields "condition" TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy
     let f1 ← TsLean.Oracle.reqField fields "effect" (TsLean.Oracle.decEnum ["Deny", "Permit"])
     pure ({ condition := f0, effect := f1 } : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)
 end
@@ -67,51 +67,51 @@ end
 /-- `v:apps/rule-policy-mutual.ts#allOf`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList dec_Union_Policy) a0
-      pure (TsLean.Oracle.observe enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.allOf (ε := Empty) x0))
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy) a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.allOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#hasRole`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      pure (TsLean.Oracle.observe enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.hasRole (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.hasRole (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#isRules`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Union_Policy a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.isRules (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#makeRule`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Union_Policy a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy a0
       let x1 ← (TsLean.Oracle.decEnum ["Deny", "Permit"]) a1
-      pure (TsLean.Oracle.observe enc_Record_Rule TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.makeRule (ε := Empty) x0 x1))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Record_Rule TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.makeRule (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/rule-policy-mutual.ts#not`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Union_Policy a0
-      pure (TsLean.Oracle.observe enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.not (ε := Empty) x0))
+      let x0 ← TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.not (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#ruleCount`. -/
 def entry_5 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Union_Policy a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Union_Policy a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.ruleCount (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#ruleEffect`. -/
 def entry_6 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_Rule a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_Rule a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.ruleEffect (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/rule-policy-mutual.ts#rules`. -/
 def entry_7 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList dec_Record_Rule) a0
-      pure (TsLean.Oracle.observe enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.rules (ε := Empty) x0))
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.RulePolicyMutual.dec_Record_Rule) a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.RulePolicyMutual.enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RulePolicyMutual.rules (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

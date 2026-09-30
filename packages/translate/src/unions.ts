@@ -1,5 +1,5 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { declName, leanName } from "./types.ts"
+import { declName, declRef, leanName } from "./types.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -42,14 +42,20 @@ export function variantOf(
   return undefined
 }
 
+/** The name the union's `inductive` DECLARES (inside its module's namespace). */
 const unionName = (union: UnionDecl): string => declName(union.id, "union")
+/** A REFERENCE to the union: qualified by its module (`declRef`, T-P2-55). */
+const unionRef = (union: UnionDecl): string => declRef(union.id, "union")
 
-/** The constructor of variant `tag`: `Union_X.V`. */
-export const ctorName = (union: UnionDecl, tag: string): string => `${unionName(union)}.${leanName(tag)}`
-/** The tag function of the union. */
-export const tagFnName = (union: UnionDecl): string => `${unionName(union)}.tsTag`
-/** The narrowing function to variant `tag`. */
-export const asFnName = (union: UnionDecl, tag: string): string => `${unionName(union)}.${leanName(`tsAs_${tag}`)}`
+const tsTagSuffix = "tsTag"
+const asSuffix = (tag: string): string => leanName(`tsAs_${tag}`)
+
+/** The constructor of variant `tag`: `<Root>.<M>.Union_X.V` (a reference). */
+export const ctorName = (union: UnionDecl, tag: string): string => `${unionRef(union)}.${leanName(tag)}`
+/** The tag function of the union (a reference). */
+export const tagFnName = (union: UnionDecl): string => `${unionRef(union)}.${tsTagSuffix}`
+/** The narrowing function to variant `tag` (a reference). */
+export const asFnName = (union: UnionDecl, tag: string): string => `${unionRef(union)}.${asSuffix(tag)}`
 
 const jsString = jsStringTerm
 
@@ -59,20 +65,21 @@ export function unionInductiveLines(union: UnionDecl, indent = ""): readonly str
   return [
     `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
     `${indent}inductive ${unionName(union)} where`,
-    ...union.variants.map((v) => `${indent}  | ${leanName(v.tag)} (v : ${declName(v.record, "record")})`),
+    ...union.variants.map((v) => `${indent}  | ${leanName(v.tag)} (v : ${declRef(v.record, "record")})`),
   ]
 }
 
-/** The helper definitions that follow the inductive (or its `mutual` block). */
+/** The helper definitions that follow the inductive (or its `mutual` block):
+ * declared under the union's own name, every type they mention qualified. */
 export function unionHelperLines(union: UnionDecl): readonly string[] {
-  const name = unionName(union)
+  const name = unionRef(union)
   const lines: string[] = [
-    `def ${tagFnName(union)} : ${name} → TsLean.JsString`,
+    `def ${unionName(union)}.${tsTagSuffix} : ${name} → TsLean.JsString`,
     ...union.variants.map((v) => `  | .${leanName(v.tag)} _ => ${jsString(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
-      `def ${asFnName(union, v.tag)} : ${name} → Option ${declName(v.record, "record")}`,
+      `def ${unionName(union)}.${asSuffix(v.tag)} : ${name} → Option ${declRef(v.record, "record")}`,
       `  | .${leanName(v.tag)} v => some v`,
       ...(union.variants.length > 1 ? ["  | _ => none"] : []),
     )

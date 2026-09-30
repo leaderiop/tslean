@@ -15,10 +15,10 @@ end TsLeanCorpus.Apps.InlineObjectParam
 
 namespace TsLeanCorpus.Apps.InlineObjectParam
 -- generated from apps/inline-object-param.ts — do not edit
-def makeStamp {ε : Type} (config : Record_RecordCountId) : TsLean.JsResult ε TsLean.JsString :=
+def makeStamp {ε : Type} (config : TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountId) : TsLean.JsResult ε TsLean.JsString :=
   do
     return config.id
-def stampLabel {ε : Type} (options : (Option Record_RecordLabel)) : TsLean.JsResult ε TsLean.JsString :=
+def stampLabel {ε : Type} (options : (Option TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel)) : TsLean.JsResult ε TsLean.JsString :=
   do
     return (TsLean.Logic.nullish (Option.map (fun o => o.label) options) (fun () => (TsLean.JsString.ofUtf16 "unlabeled")))
 end TsLeanCorpus.Apps.InlineObjectParam

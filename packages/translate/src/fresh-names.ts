@@ -1,6 +1,6 @@
 import type { TsirModule } from "@ts-lean/tsir"
-import { currentLeanRoot } from "./layout.ts"
-import { declName, leanName, localName } from "./types.ts"
+import { currentLeanRoot, namespacePrefix } from "./layout.ts"
+import { declName, leanName, localName, moduleOfId } from "./types.ts"
 
 /** Names the translator invents, kept apart from the names of the source
  * (T-P2-40).
@@ -86,10 +86,28 @@ export function declLeanName(name: string): string {
   return isEmitterVocabulary(name) ? leanName(`${name}'`) : leanName(name)
 }
 
-/** The Lean name a TSIR reference emits: a module declaration (`v:`) by
- * {@link declLeanName}, a local by its (already scoped) name. */
+/** The name a TSIR reference SPELLS in its module: a module declaration
+ * (`v:`) by {@link declLeanName}, a local by its (already scoped) name. What
+ * a declaration's `def` line declares, and the names the fresh supply keeps
+ * apart; a reference is emitted {@link valueRef}. */
 export function refLeanName(id: string): string {
   return id.startsWith("v:") ? declLeanName(localName(id)) : leanName(localName(id))
+}
+
+/** THE spelling of a reference to a TSIR value (T-P2-55). A module
+ * declaration (`v:<module>#name`, a constant or a function, of this module or
+ * another) is its Lean name qualified by its owning module's namespace,
+ * `<Root>.<Module>.name`: a bare `name` is resolved by Lean from the
+ * namespace it is written in, so another module's `LIMIT` read in a module
+ * that declares its own `LIMIT` elaborated to the local one (JS 64, Lean 3,
+ * verify passing; T-P2-12 review), and a local binder, an ancestor
+ * namespace or `open TsLean` could supply it as well. The qualified name is
+ * captured only by a namespace component or binder spelled like the root
+ * (refused by the layout, `TSL-E510`, and kept apart by `scoped-names.ts` and
+ * {@link declLeanName}). A local (`l:`) is its binder's name. */
+export function valueRef(id: string): string {
+  const path = moduleOfId(id)
+  return id.startsWith("v:") && path !== null ? `${namespacePrefix(path)}.${refLeanName(id)}` : refLeanName(id)
 }
 
 /** Every Lean name an id under `value` spells: the `l:` and `v:` strings

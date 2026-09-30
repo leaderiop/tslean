@@ -60,7 +60,7 @@ function emit(expr: TsirExpr): string {
 
 const N = (n: number): string => `(TsLean.JsNum.int ${n})`
 const R = (a: number, k: number | undefined): string =>
-  `({ a := ${N(a)}, k := ${k === undefined ? "none" : `(some ${N(k)})`} } : Record_R)`
+  `({ a := ${N(a)}, k := ${k === undefined ? "none" : `(some ${N(k)})`} } : TsLeanCorpus.Input.Record_R)`
 
 /** name, TSIR, expected Lean value of `R` (what JavaScript builds). */
 const CASES: readonly (readonly [string, TsirExpr, string])[] = [
@@ -95,7 +95,8 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
     // Full.k is required: the later optional source overrides only when `some`.
     expect(text).toContain("k := (match spread_2.k with | some v => some v | none => (some spread_1.k))")
     expect(text).toContain("a := spread_1.a")
-    expect(text).toMatch(/^\(let spread_1 := .*; let spread_2 := .*; \(\{ .* \} : Record_R\)\)$/)
+    // Every type and declaration reference is qualified by its module (T-P2-55).
+    expect(text).toMatch(/^\(let spread_1 := .*; let spread_2 := .*; \(\{ .* \} : TsLeanCorpus\.Input\.Record_R\)\)$/)
   })
 
   it("a later explicit property replaces the value, undefined included", () => {
@@ -108,18 +109,18 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
     const emission = emitExpr(merge(spread(full(1, 10)), when(true, [], [props(field("k", call))])), ctx())
     const text = emission.bindings.join("\n")
     // The fallible call sits inside the else branch of a bound conditional.
-    expect(text).toMatch(/let merge_\d+ ← if .* then do\n\s+pure .*\n\s+else do\n\s+let f_\d+ ← f\n/)
+    expect(text).toMatch(/let merge_\d+ ← if .* then do\n\s+pure .*\n\s+else do\n\s+let f_\d+ ← TsLeanCorpus\.Input\.f\n/)
     expect(print(emission.doc)).toMatch(/^merge_\d+$/)
   })
 
   it("every case builds in Lean and evaluates to what JavaScript builds", { timeout: 360000 }, async () => {
     const m = { path: "input.ts", types: TYPES, functions: [], constants: [], externals: [], assumptions: [], diagnostics: [] } as unknown as TsirModule
     const lines = emitTypeDecls(m, DECLS)
-    const defs = CASES.map(([, expr], i) => `def case${i} : Record_R := ${emit(expr)}`)
+    const defs = CASES.map(([, expr], i) => `def case${i} : TsLeanCorpus.Input.Record_R := ${emit(expr)}`)
     const guards = CASES.map(([name, , expected], i) => `#guard case${i} == ${expected} -- ${name}`)
     // Every record is an abbrev of a canonical shape (T-P2-09-F4): declare them inline.
     const shapes = renderShapesFile(collectShapes([m])).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
-    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\n${lines.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
+    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\nnamespace TsLeanCorpus.Input\n${lines.join("\n")}\nend TsLeanCorpus.Input\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
     const dir = mkdtempSync(join(tmpdir(), "spread-merge-"))
     const file = join(dir, "SpreadMergeProbe.lean")
     writeFileSync(file, lean)

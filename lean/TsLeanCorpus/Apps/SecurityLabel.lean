@@ -26,18 +26,18 @@ def covers {ε : Type} (wider : (List TsLean.JsString)) (narrower : (List TsLean
     let everyM_2 ← TsLean.Array.everyM (fun (c : TsLean.JsString) => do
         pure (TsLean.JsSet.has «have» (TsLean.JsKey.str c))) narrower
     return everyM_2
-def compareLabels {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult ε Enum_EnumDominatedByDominatesEqualIncomparable :=
+def compareLabels {ε : Type} (a : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) : TsLean.JsResult ε TsLeanCorpus.Apps.SecurityLabel.Enum_EnumDominatedByDominatesEqualIncomparable :=
   do
     let ge_3 ← TsLean.JsNum.ge a.level b.level
     let and_5 ← if ge_3 then do
-        let covers_4 ← covers a.compartments b.compartments
+        let covers_4 ← TsLeanCorpus.Apps.SecurityLabel.covers a.compartments b.compartments
         pure covers_4
       else do
         pure false
     let aOverB := and_5
     let ge_6 ← TsLean.JsNum.ge b.level a.level
     let and_8 ← if ge_6 then do
-        let covers_7 ← covers b.compartments a.compartments
+        let covers_7 ← TsLeanCorpus.Apps.SecurityLabel.covers b.compartments a.compartments
         pure covers_7
       else do
         pure false
@@ -49,22 +49,22 @@ def compareLabels {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLab
     if bOverA then
       return (TsLean.JsString.ofUtf16 "DominatedBy")
     return (TsLean.JsString.ofUtf16 "Incomparable")
-def join {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult ε Record_SecurityLabel :=
+def join {ε : Type} (a : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) : TsLean.JsResult ε TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel :=
   do
     let max_9 ← TsLean.Math.max [a.level, b.level]
-    return ({ level := max_9, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str (a.compartments ++ b.compartments))))) } : Record_SecurityLabel)
-def labelDominates {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult ε Bool :=
+    return ({ level := max_9, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str (a.compartments ++ b.compartments))))) } : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel)
+def labelDominates {ε : Type} (a : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) : TsLean.JsResult ε Bool :=
   do
-    let compareLabels_10 ← compareLabels a b
+    let compareLabels_10 ← TsLeanCorpus.Apps.SecurityLabel.compareLabels a b
     let ordering := compareLabels_10
     return ((ordering == (TsLean.JsString.ofUtf16 "Equal")) || (ordering == (TsLean.JsString.ofUtf16 "Dominates")))
-def meet {ε : Type} (a : Record_SecurityLabel) (b : Record_SecurityLabel) : TsLean.JsResult ε Record_SecurityLabel :=
+def meet {ε : Type} (a : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) (b : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) : TsLean.JsResult ε TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel :=
   do
     let inB := (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str b.compartments))
     let min_11 ← TsLean.Math.min [a.level, b.level]
     let filterM_12 ← TsLean.Array.filterM (fun (c : TsLean.JsString) => do
         pure (TsLean.JsSet.has inB (TsLean.JsKey.str c))) a.compartments
-    return ({ level := min_11, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str filterM_12)))) } : Record_SecurityLabel)
+    return ({ level := min_11, compartments := (List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values (TsLean.JsSet.ofValues (List.map TsLean.JsKey.str filterM_12)))) } : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel)
 end TsLeanCorpus.Apps.SecurityLabel
 
 namespace TsLeanCorpus.Apps.SecurityLabel

@@ -3,7 +3,7 @@ id: T-P2-55
 title: "A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-p255
 claimed_at: 2026-09-30T16:00:00Z
 size: S
@@ -23,6 +23,17 @@ touches:
   - "packages/translate/src/fresh-names.ts"
   - "packages/translate/src/sourcemap.ts"
   - "packages/translate/src/layout.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/test/alias-groups.test.ts"
+  - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/funs.test.ts"
+  - "packages/translate/test/name-capture.test.ts"
+  - "packages/translate/test/recursive.test.ts"
+  - "packages/translate/test/spread-merge.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/wellformed.test.ts"
+  - "packages/translate/test/zero-arg-call.test.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/test/cross-module-ref.test.ts"

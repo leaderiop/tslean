@@ -9,22 +9,22 @@ namespace TsLeanCorpus.Oracle.Apps.DecisionFold
 mutual
   /-- `PNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_PNode (x : TsLeanCorpus.Apps.DecisionFold.Record_PNode) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("key", TsLean.Oracle.encStr x.key)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("left", (TsLean.Oracle.encOption enc_Record_PNode) x.left)] ++ [("right", (TsLean.Oracle.encOption enc_Record_PNode) x.right)])
+    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("key", TsLean.Oracle.encStr x.key)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("left", (TsLean.Oracle.encOption TsLeanCorpus.Oracle.Apps.DecisionFold.enc_Record_PNode) x.left)] ++ [("right", (TsLean.Oracle.encOption TsLeanCorpus.Oracle.Apps.DecisionFold.enc_Record_PNode) x.right)])
   /-- `{rec}` → `PNode`: declared fields only, required fields present. -/
   partial def dec_Record_PNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.DecisionFold.Record_PNode := do
     let fields ← TsLean.Oracle.recFields ["tag", "key", "bound", "left", "right"] v
     let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "key" TsLean.Oracle.decStr
     let f2 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
-    let f3 ← TsLean.Oracle.reqField fields "left" (TsLean.Oracle.decOption dec_Record_PNode)
-    let f4 ← TsLean.Oracle.reqField fields "right" (TsLean.Oracle.decOption dec_Record_PNode)
+    let f3 ← TsLean.Oracle.reqField fields "left" (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.DecisionFold.dec_Record_PNode)
+    let f4 ← TsLean.Oracle.reqField fields "right" (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.DecisionFold.dec_Record_PNode)
     pure ({ tag := f0, key := f1, bound := f2, left := f3, right := f4 } : TsLeanCorpus.Apps.DecisionFold.Record_PNode)
 end
 
 /-- `v:apps/decision-fold.ts#evalNode`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1, a2, a3] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption dec_Record_PNode) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.DecisionFold.dec_Record_PNode) a0
       let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
       let x2 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a2
       let x3 ← (TsLean.Oracle.decOption TsLean.Oracle.decNum) a3

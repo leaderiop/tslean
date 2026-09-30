@@ -13,36 +13,36 @@ abbrev Enum_EnumDenyPermit := TsLean.JsString
 abbrev Record_PolicyHasRole := TsLeanCorpus.Shapes.Shape_role_78e75285
 mutual
   structure Record_PolicyNot where
-    policy : Union_Policy
+    policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy
   structure Record_PolicyAllOf where
-    policies : (List Union_Policy)
+    policies : (List TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy)
   structure Record_PolicyRules where
-    rules : (List Record_Rule)
+    rules : (List TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)
   /-- `Policy`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
   inductive Union_Policy where
-    | HasRole (v : Record_PolicyHasRole)
-    | Not (v : Record_PolicyNot)
-    | AllOf (v : Record_PolicyAllOf)
-    | Rules (v : Record_PolicyRules)
+    | HasRole (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole)
+    | Not (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot)
+    | AllOf (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf)
+    | Rules (v : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules)
   structure Record_Rule where
-    condition : Union_Policy
-    effect : Enum_EnumDenyPermit
+    condition : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy
+    effect : TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit
 end
-def Union_Policy.tsTag : Union_Policy → TsLean.JsString
+def Union_Policy.tsTag : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → TsLean.JsString
   | .HasRole _ => (TsLean.JsString.ofUtf16 "HasRole")
   | .Not _ => (TsLean.JsString.ofUtf16 "Not")
   | .AllOf _ => (TsLean.JsString.ofUtf16 "AllOf")
   | .Rules _ => (TsLean.JsString.ofUtf16 "Rules")
-def Union_Policy.tsAs_HasRole : Union_Policy → Option Record_PolicyHasRole
+def Union_Policy.tsAs_HasRole : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole
   | .HasRole v => some v
   | _ => none
-def Union_Policy.tsAs_Not : Union_Policy → Option Record_PolicyNot
+def Union_Policy.tsAs_Not : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot
   | .Not v => some v
   | _ => none
-def Union_Policy.tsAs_AllOf : Union_Policy → Option Record_PolicyAllOf
+def Union_Policy.tsAs_AllOf : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf
   | .AllOf v => some v
   | _ => none
-def Union_Policy.tsAs_Rules : Union_Policy → Option Record_PolicyRules
+def Union_Policy.tsAs_Rules : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy → Option TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules
   | .Rules v => some v
   | _ => none
 /-- `EnumAllOfHasRoleNotRules`: a union of string literals (AllOf | HasRole | Not | Rules). -/
@@ -51,37 +51,37 @@ end TsLeanCorpus.Apps.RulePolicyMutual
 
 namespace TsLeanCorpus.Apps.RulePolicyMutual
 -- generated from apps/rule-policy-mutual.ts — do not edit
-def allOf {ε : Type} (policies : (List Union_Policy)) : TsLean.JsResult ε Union_Policy :=
+def allOf {ε : Type} (policies : (List TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy)) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy :=
   do
-    return (Union_Policy.AllOf ({ policies := policies } : Record_PolicyAllOf))
-def hasRole {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Union_Policy :=
+    return (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.AllOf ({ policies := policies } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf))
+def hasRole {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy :=
   do
-    return (Union_Policy.HasRole ({ role := role } : Record_PolicyHasRole))
-def isRules {ε : Type} (p : Union_Policy) : TsLean.JsResult ε Bool :=
+    return (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.HasRole ({ role := role } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole))
+def isRules {ε : Type} (p : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy) : TsLean.JsResult ε Bool :=
   do
-    if ((Union_Policy.tsTag p) == (TsLean.JsString.ofUtf16 "Rules")) then
+    if ((TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.tsTag p) == (TsLean.JsString.ofUtf16 "Rules")) then
       return true
     else
       return false
-def makeRule {ε : Type} (condition : Union_Policy) (effect : Enum_EnumDenyPermit) : TsLean.JsResult ε Record_Rule :=
+def makeRule {ε : Type} (condition : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy) (effect : TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule :=
   do
-    return ({ condition := condition, effect := effect } : Record_Rule)
-def not {ε : Type} (policy : Union_Policy) : TsLean.JsResult ε Union_Policy :=
+    return ({ condition := condition, effect := effect } : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)
+def not {ε : Type} (policy : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy :=
   do
-    return (Union_Policy.Not ({ policy := policy } : Record_PolicyNot))
-def ruleCount {ε : Type} (p : Union_Policy) : TsLean.JsResult ε TsLean.JsNum :=
+    return (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Not ({ policy := policy } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot))
+def ruleCount {ε : Type} (p : TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy) : TsLean.JsResult ε TsLean.JsNum :=
   do
-    if ((Union_Policy.tsTag p) == (TsLean.JsString.ofUtf16 "Rules")) then
-      let p_Rules_1 ← (Union_Policy.tsAs_Rules p).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    if ((TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.tsTag p) == (TsLean.JsString.ofUtf16 "Rules")) then
+      let p_Rules_1 ← (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.tsAs_Rules p).getDM (TsLean.failModel TsLean.ModelError.unsupported)
       return (TsLean.Array.length p_Rules_1.rules)
     else
       return (TsLean.JsNum.int 0)
-def ruleEffect {ε : Type} (r : Record_Rule) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+def ruleEffect {ε : Type} (r : TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit :=
   do
     return r.effect
-def rules {ε : Type} (rs : (List Record_Rule)) : TsLean.JsResult ε Union_Policy :=
+def rules {ε : Type} (rs : (List TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule)) : TsLean.JsResult ε TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy :=
   do
-    return (Union_Policy.Rules ({ rules := rs } : Record_PolicyRules))
+    return (TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy.Rules ({ rules := rs } : TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules))
 end TsLeanCorpus.Apps.RulePolicyMutual
 
 namespace TsLeanCorpus.Apps.RulePolicyMutual

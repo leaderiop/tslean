@@ -39,14 +39,14 @@ end
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/policy-field-options.ts#hasRole`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      let x1 ← (TsLean.Oracle.decOption dec_Record_FieldOptions) a1
-      pure (TsLean.Oracle.observe enc_Record_RolePolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.hasRole (ε := Empty) x0 x1))
+      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.dec_Record_FieldOptions) a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.enc_Record_RolePolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.hasRole (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
