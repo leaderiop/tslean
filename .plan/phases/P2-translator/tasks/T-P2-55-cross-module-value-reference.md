@@ -39,6 +39,7 @@ touches:
   - "packages/cli/src/corpus.ts"
   - "packages/cli/test/cross-module-ref.test.ts"
   - "lean/TsLeanCorpus/**"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/census/qadi-e2e.json"
   - "spec/components/008-tsl-diagnostics.md"
