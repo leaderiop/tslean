@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
-| `claimed` | 5 |
+| `todo` | 80 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 172 |
+| `done` | 173 |
 | `dropped` | 3 |
-| **total** | **259** |
+| **total** | **260** |
 
-Sizes: S = 92, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 93, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -276,8 +276,9 @@ Sizes: S = 92, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-16](phases/PS-smt/tasks/T-PS-16-smt-name-injective.md) | `smtName` is not injective: `l:x#2`, `l:x_2` and fresh `l:x` names can spell one SMT symbol | smt | S |  | — |  | `todo` | — |
 | [T-PS-17](phases/PS-smt/tasks/T-PS-17-smt-fraction-refinement.md) | SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity | smt | M |  | T-PS-15 |  | `todo` | — |
 | [T-PS-18](phases/PS-smt/tasks/T-PS-18-spec-signal-listener-uninstall.md) | The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn | smt | S |  | T-PS-13 |  | `todo` | — |
-| [T-PS-19](phases/PS-smt/tasks/T-PS-19-check-isolation-timeout-flake.md) | `check-isolation` "short timeout at its end" answers `unknown` under a loaded `pnpm check` | smt | S |  | — |  | `claimed` | claude-impl-ps19 |
+| [T-PS-19](phases/PS-smt/tasks/T-PS-19-check-isolation-timeout-flake.md) | `check-isolation` "short timeout at its end" answers `unknown` under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps19 |
 | [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `todo` | — |
+| [T-PS-21](phases/PS-smt/tasks/T-PS-21-bench-bounded-label.md) | `analyze --bench` labels an entry BOUNDED only when every query of it is bounded | smt | S |  | — |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
