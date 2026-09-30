@@ -3,7 +3,7 @@ id: T-PS-19
 title: "`check-isolation` \"short timeout at its end\" answers `unknown` under a loaded `pnpm check`"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: claude-impl-ps19
 claimed_at: 2026-09-30T12:00:00Z
 size: S
@@ -52,3 +52,13 @@ In `pnpm check` (vitest with every package in parallel) the second check answere
 - Deviations: none (`check.ts` in `touches` but needed no change).
 - Open: none.
 - Next: reviewer can re-run the red check by applying the mutation above.
+
+### 2026-09-30T13:10Z · claude-reviewer-ps19 · review → done
+- Review: approved. Rebased onto main (6a76d95e). Diff is test-only (`check-isolation.test.ts`) plus this file; no budget, timeout or assertion weakened — every `sat` check keeps its 120 s budget, HARD stays in every check that must exhaust a limit (`timeout 1`, `rlimit 1`), and the two new control assertions show MEDIUM answers `unknown` under `rlimit 1` and a trailing `timeout 1`, so the "does not bind the next check" tests keep their sensitivity. MEDIUM measured 0.35–0.7 s here.
+- Isolation (independent read of `check.ts` + probes on one shared instance): `global_param_reset_all()` runs BEFORE each check (also covers checks that threw), fresh context/solver per check, the check's `:timeout` prepended, queue serializes checks of an instance (a check abandoned by solve.ts's 4× wall-clock race keeps the queue until Z3's own timeout ends it; the next check waits, it does not overlap). Probed with no leak: `memory_max_size`, `memory_high_watermark`, `smt/sat.random_seed`, `model.*`, `smt.arith.solver`, `verbose`/`warning`, trailing `timeout`/`rlimit` after `(check-sat)`, options set before a parse error. An Emscripten `exit(101)` (only via `memory_max_size`, which the driver never emits) rejects with a non-Error `ExitStatus`; the instance kept answering correctly afterwards (3 MEDIUM + a 60-check burst, all right); solve.ts maps the rejection to `unknown`.
+- Added test (red-then-green): "a script that sets a limit and then fails to parse does not bind the next check" (rlimit before/after a parse error, pp.decimal before a parse error). Red with the reset moved to the success path only (1/13 fail, only this test); green on current code.
+- Red check reproduced: no reset + no prepended timeout for 120 s checks → 6/13 fail in ms (the 5 named in the handoff + the new one); `-t "short timeout at its end"` alone → `expected 'unknown' to be 'sat'` at `b` after 341 ms.
+- Soundness: solve.ts maps timeout/race/error/`unknown` to `{kind:"unknown"}` and returns it before `bounded`; havoc-sat + exact-undecided gives a non-exact counterexample that is REFUTED only on replay confirmation (reify.ts), else `unconfirmed`; analyze.ts per-function verdicts are per query. Found one label defect outside this task: `analyze --bench` labels an entry BOUNDED when any query is bounded, so a `spec` query `unknown` beside a bounded `no-fail` shows BOUNDED (KPI counts only REFUTED, so not inflated) → filed T-PS-21.
+- Acceptance: `pnpm vitest run packages/smt` 3× (load 30–37) → 103/103 each; `pnpm check` in the worktree → exit 0 (153 files / 4165 tests + 7); `pnpm tsc -p packages/tsconfig.json` → 0; `node scripts/check-plan.mjs` → OK.
+- Open: T-PS-21.
+
