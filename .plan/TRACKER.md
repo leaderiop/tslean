@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 80 |
-| `claimed` | 5 |
+| `todo` | 79 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -198,7 +198,7 @@ Sizes: S = 83, M = 124, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-34](phases/P2-translator/tasks/T-P2-34-cross-module-refusals.md) | Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census | translate | S |  | T-P2-32 |  | `todo` | — |
 | [T-P2-35](phases/P2-translator/tasks/T-P2-35-loop-run-reasoning.md) | Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape | lean | M |  | T-P2-32 |  | `done` | omp-lean-235 |
 | [T-P2-36](phases/P2-translator/tasks/T-P2-36-narrow-translator-refusals.md) | Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let` | translate | M |  | T-P2-32 |  | `todo` | — |
-| [T-P2-37](phases/P2-translator/tasks/T-P2-37-translator-local-types-scope.md) | The translator's declared-type table of locals outlives the block that declared the local | translate | S |  | T-P2-32 |  | `todo` | — |
+| [T-P2-37](phases/P2-translator/tasks/T-P2-37-translator-local-types-scope.md) | The translator's declared-type table of locals outlives the block that declared the local | translate | S |  | T-P2-32 |  | `claimed` | omp-translate-40 |
 | [T-P2-38](phases/P2-translator/tasks/T-P2-38-zero-argument-lambda-call.md) | A call of a zero-parameter local lambda is emitted without its unit argument | translate | S |  | — |  | `todo` | — |
 | [T-P2-39](phases/P2-translator/tasks/T-P2-39-throw-non-record-value.md) | `throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type | translate | S |  | — |  | `todo` | — |
 | [T-P2-40](phases/P2-translator/tasks/T-P2-40-fresh-name-capture.md) | A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation | translate | S | ★ | — |  | `claimed` | omp-translate-40 |

@@ -3,9 +3,9 @@ id: T-P2-37
 title: "The translator's declared-type table of locals outlives the block that declared the local"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-40
+claimed_at: 2026-09-30T14:00Z
 size: S
 priority: normal
 depends_on: [T-P2-32]
@@ -14,7 +14,8 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/funs.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/test/local-types-scope.test.ts"
+  - "packages/translate/test/fixtures/local-types-scope/**"
 kpis: []
 adrs: []
 evidence: []
