@@ -15,6 +15,8 @@ declare module "node:fs" {
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void
   export function unlinkSync(path: string): void
   export function rmdirSync(path: string): void
+  export function lstatSync(path: string): { isFile(): boolean; isSymbolicLink(): boolean }
+  export function symlinkSync(target: string, path: string): void
 }
 
 declare module "node:url" {

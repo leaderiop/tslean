@@ -82,7 +82,11 @@ export function withLeanRoot<T>(root: string, emit: () => T): T {
   const saved = leanRoot
   leanRoot = root
   try {
-    return emit()
+    const result = emit()
+    // The root is restored when `emit` returns: work it left pending (a
+    // promise) would run under whatever root is in force by then.
+    if (typeof (result as { readonly then?: unknown } | null)?.then === "function") throw new Error("withLeanRoot: emit must be synchronous")
+    return result
   } finally {
     leanRoot = saved
   }

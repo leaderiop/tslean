@@ -1,8 +1,8 @@
 import type { Diagnostic as TsirDiagnostic } from "@ts-lean/tsir"
 import { moduleFileName, writeProgram } from "@ts-lean/front/write.ts"
-import { readdirSync, unlinkSync, writeFileSync } from "node:fs"
+import { unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { PROGRAM_INDEX, ProjectRefused, extractTypeValid, formatDiagnostic, tsirGoldenFiles } from "../corpus.ts"
+import { PROGRAM_INDEX, ProjectRefused, extractTypeValid, formatDiagnostic, staleTsirFiles, tsirGoldenFiles } from "../corpus.ts"
 
 /** Exit codes (part of the BDD contract, REQ-EL-011):
  * 0 — all declarations extracted; 1 — some refused; 2 — project refused
@@ -98,12 +98,20 @@ export async function runExtract(argv: readonly string[]): Promise<number> {
     return 2
   }
 
+  // A module document of an earlier run that this program no longer has
+  // would make the directory disagree with its manifest; only files extract
+  // writes are removed or overwritten (`staleTsirFiles` refuses otherwise).
+  const current = new Set([PROGRAM_INDEX, ...result.program.modules.map((m) => moduleFileName(m.path))])
+  let stale
+  try {
+    stale = staleTsirFiles(outDir, current)
+  } catch (error) {
+    console.error(`extract: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
   writeProgram(result.program, outDir)
   writeFileSync(join(outDir, "manifest.json"), manifest, "utf8")
-  // A module document of an earlier run that this program no longer has
-  // would make the directory disagree with its manifest.
-  const current = new Set([PROGRAM_INDEX, ...result.program.modules.map((m) => moduleFileName(m.path))])
-  for (const f of readdirSync(outDir)) if (f.endsWith(".tsir.json") && !current.has(f)) unlinkSync(join(outDir, f))
+  for (const f of stale) unlinkSync(join(outDir, f))
 
   const extracted = result.outcomes.filter((o) => o.status === "extracted").length
   const refused = result.outcomes.filter((o) => o.status === "refused").length

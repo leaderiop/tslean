@@ -18,7 +18,7 @@
  *   project with an error-category TypeScript diagnostic or without `strict`
  *   (TSL-E001/TSL-E002, ADR-EL-006) before anything is lowered. */
 
-import { mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { extractProgram } from "@ts-lean/front"
 import type { ExtractResult } from "@ts-lean/front"
@@ -406,9 +406,60 @@ export function compareTree(
   return { stale: stale.sort(), missing: missing.sort(), orphan: orphan.sort() }
 }
 
+/** The TSIR files of an earlier run in `dir` that a run writing `keep`
+ * (file names) must remove so the directory agrees with its manifest: every
+ * `*.tsir.json` not in `keep`. A file is only ever removed or overwritten
+ * when it is one `ts-lean extract` writes: a module document named after its
+ * own module path (`goldenFileName`), the program index, or a `tsir-goldens`
+ * manifest (`manifest.json`); anything else there (another tool's
+ * `manifest.json`, a symbolic link) refuses the write before anything is
+ * written (T-P2-43 review). */
+export function staleTsirFiles(dir: string, keep: ReadonlySet<string>): readonly string[] {
+  let names: readonly string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return []
+  }
+  const foreign: string[] = []
+  const stale: string[] = []
+  for (const f of [...names].sort()) {
+    if (f !== "manifest.json" && !f.endsWith(".tsir.json")) continue
+    const text = regularFileText(join(dir, f))
+    let doc: Record<string, unknown> | null = null
+    try {
+      doc = text === null || text === undefined ? null : (JSON.parse(text) as Record<string, unknown>)
+    } catch {
+      doc = null
+    }
+    const ours = text !== null && text !== undefined && doc !== null && typeof doc === "object" && (
+      f === "manifest.json"
+        ? typeof doc.goldenVersion === "string" && doc.goldenVersion.startsWith("tsir-goldens/")
+        : f === PROGRAM_INDEX
+          ? Array.isArray(doc.modules) && typeof doc.schemaVersion === "string"
+          : typeof doc.path === "string" && goldenFileName(doc.path) === f && Array.isArray(doc.functions)
+    )
+    if (text === null) continue
+    if (!ours) foreign.push(f)
+    else if (f !== "manifest.json" && !keep.has(f)) stale.push(f)
+  }
+  if (foreign.length > 0) {
+    throw new Error(`${foreign.map((f) => join(dir, f)).join(", ")}: not a file ts-lean extract writes (a TSIR module document named after its module, the program index, a tsir-goldens manifest), where it writes; move ${foreign.length === 1 ? "it" : "them"} away or choose another directory (nothing was written)`)
+  }
+  return stale
+}
+
+/** The marker lines the translator writes into every generated Lean file:
+ * a module's `-- generated from <module> — do not edit`, and the docstring
+ * line of `External.lean`, `Shapes.lean` and the DRT oracles naming their
+ * generator. A bare "do not edit" is not enough: a hand-written file saying
+ * so is not the translator's (T-P2-43 review). */
+const GENERATED_LEAN_MARKER = /^-- generated from .+ — do not edit$|`scripts\/gen-corpus-lean\.mjs`[^\n]*; do not edit\./m
+
 /** Is `text` (a file under the generated tree) one the translator writes?
- * Every generated Lean file says `do not edit` in its header, and every
- * source map is a `tsl-map/1` document. */
+ * A generated Lean file starts with `import TsLean` and carries a
+ * {@link GENERATED_LEAN_MARKER} line; a source map is a `tsl-map/1`
+ * document. */
 function generatedShape(rel: string, text: string): boolean {
   if (rel.endsWith(".sourcemap.json")) {
     try {
@@ -417,20 +468,56 @@ function generatedShape(rel: string, text: string): boolean {
       return false
     }
   }
-  return rel.endsWith(".lean") && text.includes("do not edit")
+  return rel.endsWith(".lean") && text.startsWith("import TsLean") && GENERATED_LEAN_MARKER.test(text)
+}
+
+/** Is `text` a root module `<root>.lean` the translator writes (only
+ * `import <root>.…` lines)? */
+function generatedRootShape(root: string, text: string): boolean {
+  const line = new RegExp(`^import ${root}(?:\\.[A-Za-z0-9_]+)+$`)
+  const lines = text.split("\n").filter((l) => l !== "")
+  return lines.length > 0 && lines.every((l) => line.test(l))
+}
+
+/** The content of the regular file at `path`, `null` when there is none, or
+ * `undefined` for anything else there (a symbolic link, a directory): never
+ * followed, never overwritten, never deleted. */
+function regularFileText(path: string): string | null | undefined {
+  let stat
+  try {
+    stat = lstatSync(path)
+  } catch {
+    return null
+  }
+  return stat.isFile() ? readFileSync(path, "utf8") : undefined
 }
 
 /** Write a generated Lean tree (`leanCorpusFiles`) under `out` and remove
  * the files under `<root>/` it no longer produces (a module deleted or
  * renamed since the last run), so a later `--check` finds no orphan. The
- * tree is the translator's: an orphan that is not a file the translator
- * writes (`generatedShape`) is never deleted; the write is refused before
- * anything is written. Emptied directories under `<root>/` are removed. */
+ * tree is the translator's, but only the files it writes: a file under
+ * `<root>/` that is not one (`generatedShape`), a root module `<root>.lean`
+ * that is not one, or a symbolic link on a path it writes or removes, is
+ * never overwritten or deleted; the write is refused before anything is
+ * written. Emptied directories under `<root>/` are removed. */
 export function writeLeanTree(out: string, files: Readonly<Record<string, string>>, root: string): { readonly written: number; readonly removed: readonly string[] } {
   const orphans = compareTree(out, files, [root]).orphan
-  const foreign = orphans.filter((rel) => !generatedShape(rel, readFileSync(join(out, rel), "utf8")))
+  const foreign: string[] = []
+  for (const rel of [...new Set([...orphans, ...Object.keys(files)])].sort()) {
+    const text = regularFileText(join(out, rel))
+    if (text === null) continue
+    const ours = text !== undefined && (rel === `${root}.lean` ? generatedRootShape(root, text) : generatedShape(rel, text))
+    if (!ours) foreign.push(rel)
+  }
+  for (const dir of [root, ...new Set(Object.keys(files).flatMap((rel) => rel.split("/").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("/"))))]) {
+    try {
+      if (lstatSync(join(out, dir)).isSymbolicLink()) foreign.push(dir)
+    } catch {
+      // not there yet
+    }
+  }
   if (foreign.length > 0) {
-    throw new Error(`${foreign.map((rel) => join(out, rel)).join(", ")}: under ${root}/, which the translator owns, but not a file it generates (a generated Lean file says "do not edit"; a source map is tsl-map/1); move ${foreign.length === 1 ? "it" : "them"} out of ${join(out, root)} (nothing was written)`)
+    throw new Error(`${[...new Set(foreign)].map((rel) => join(out, rel)).join(", ")}: on a path the translator owns (${root}.lean, ${root}/), but not a file it generates (a generated Lean file starts with \`import TsLean\` and carries its "generated … do not edit" line; a source map is tsl-map/1; the root module only imports ${root}.…; never a symbolic link); move ${foreign.length === 1 ? "it" : "them"} away (nothing was written)`)
   }
   for (const [rel, content] of Object.entries(files)) {
     const p = join(out, rel)

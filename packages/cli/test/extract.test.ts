@@ -136,6 +136,26 @@ describe("ts-lean extract CLI", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("--out never overwrites or deletes a file extract does not write: another manifest.json, a stray .tsir.json (exit 2, nothing written)", () => {
+    const dir = makeProject({
+      "tsconfig.json": TSCONFIG,
+      "index.ts": `export function double(n: number): number { return n * 2 }\n`,
+      "out/manifest.json": `{"name": "my-extension"}\n`,
+    })
+    const r = runCli(["extract", "--project", "tsconfig.json", "--out", "out"], dir)
+    expect(r.code, r.stdout + r.stderr).toBe(2)
+    expect(r.stderr).toMatch(/out\/manifest\.json: not a file ts-lean extract writes/)
+    expect(readdirSync(join(dir, "out"))).toEqual(["manifest.json"])
+    expect(readFileSync(join(dir, "out/manifest.json"), "utf8")).toBe(`{"name": "my-extension"}\n`)
+    rmSync(join(dir, "out/manifest.json"))
+    writeFileSync(join(dir, "out/notes.tsir.json"), `{"mine": true}\n`)
+    const stray = runCli(["extract", "--project", "tsconfig.json", "--out", "out"], dir)
+    expect(stray.code, stray.stdout + stray.stderr).toBe(2)
+    expect(stray.stderr).toMatch(/out\/notes\.tsir\.json: not a file ts-lean extract writes/)
+    expect(readdirSync(join(dir, "out"))).toEqual(["notes.tsir.json"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("refuses two modules that map to one TSIR document (TSL-E510), exit 2", () => {
     const dir = makeProject({
       "tsconfig.json": TSCONFIG,

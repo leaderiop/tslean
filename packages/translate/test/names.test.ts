@@ -132,6 +132,9 @@ describe("the root namespace of the generated Lean (T-P2-43)", () => {
       throw new Error("boom")
     })).toThrow("boom")
     expect(currentLeanRoot()).toBe("TsLeanCorpus")
+    // An asynchronous translation would outlive the root it was given.
+    expect(() => withLeanRoot("Other", async () => "late")).toThrow("emit must be synchronous")
+    expect(currentLeanRoot()).toBe("TsLeanCorpus")
   })
 
   it("a source name spelled like the root is named apart, as the default root is", () => {

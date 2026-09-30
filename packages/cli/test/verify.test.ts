@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -381,6 +381,22 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(runCli(["verify", "--project", project, "--proofs", "P"]).stderr).toMatch(/needs both --proofs <LeanLib> and --proof-dir/)
     expect(runCli(["verify", "--project", project, "--lake-root", "."]).code).toBe(2)
     expect(runCli(["verify", "--workspace", "x"]).stderr).toMatch(/--workspace applies to --project only/)
+    // Names compared without case (one file on a case-insensitive file system).
+    expect(runCli(["verify", "--project", project, "--namespace", "TsLeanproofs"]).stderr).toMatch(/--namespace TsLeanproofs is a library of/)
+    expect(runCli(["verify", "--project", project, "--proofs", "TsleanProject", "--proof-dir", "."]).stderr).toMatch(/--proofs TsleanProject is the root namespace/)
+    // The workspace is new or one verify generated: another lakefile or
+    // toolchain there is never overwritten, a lakefile.lean never run.
+    const ws = tempDir("tsl-verify-ws-")
+    const inWs = (name: string, text: string) => {
+      writeFileSync(join(ws, name), text)
+      const r = runCli(["verify", "--project", project, "--workspace", ws, "--report", join(ws, "..", `${ws.split("/").pop()}.json`)])
+      rmSync(join(ws, name))
+      return r
+    }
+    expect(inWs("lakefile.lean", "import Lake\n").stderr).toMatch(/has a lakefile\.lean, which Lake would run/)
+    expect(inWs("lakefile.toml", "name = \"mine\"\n").stderr).toMatch(/its lakefile\.toml would be overwritten/)
+    expect(inWs("lean-toolchain", "leanprover/lean4:v4.0.0\n").stderr).toMatch(/its lean-toolchain would be overwritten/)
+    expect(readdirSync(ws)).toEqual([])
   }, 120000)
 })
 
@@ -472,9 +488,35 @@ describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
     writeFileSync(join(out, "MyProj/Index.lean"), "-- edited\n")
     const foreign = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"])
     expect(foreign.code).toBe(2)
-    expect(foreign.stderr).toMatch(/MyProj\/Notes\.lean: under MyProj\/, which the translator owns, but not a file it generates/)
+    expect(foreign.stderr).toMatch(/MyProj\/Index\.lean, .*MyProj\/Notes\.lean: on a path the translator owns \(MyProj\.lean, MyProj\/\), but not a file it generates/)
     expect(readFileSync(join(out, "MyProj/Notes.lean"), "utf8")).toBe("theorem mine : True := trivial\n")
     expect(readFileSync(join(out, "MyProj/Index.lean"), "utf8")).toBe("-- edited\n")
+    rmSync(join(out, "MyProj/Notes.lean"))
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).code).toBe(2)
+    // A file saying "do not edit" is not therefore the translator's (review):
+    // only its own marker lines make a file generated.
+    writeFileSync(join(out, "MyProj/Index.lean"), "import TsLean\n-- my lemmas; do not edit\n")
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).stderr).toMatch(/MyProj\/Index\.lean: on a path the translator owns/)
+    expect(readFileSync(join(out, "MyProj/Index.lean"), "utf8")).toBe("import TsLean\n-- my lemmas; do not edit\n")
+    writeFileSync(join(out, "MyProj/Extra.lean"), "import TsLean\n/-! Mine. -/ -- do not edit\n")
+    rmSync(join(out, "MyProj/Index.lean"))
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).stderr).toMatch(/MyProj\/Extra\.lean: on a path the translator owns/)
+    expect(readFileSync(join(out, "MyProj/Extra.lean"), "utf8")).toBe("import TsLean\n/-! Mine. -/ -- do not edit\n")
+    rmSync(join(out, "MyProj/Extra.lean"))
+    // A hand-written root module, or a symbolic link on a path it writes, is
+    // not overwritten either.
+    writeFileSync(join(out, "MyProj.lean"), "import MyProj.Index\ntheorem mine : True := trivial\n")
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).stderr).toMatch(/MyProj\.lean: on a path the translator owns/)
+    expect(readFileSync(join(out, "MyProj.lean"), "utf8")).toBe("import MyProj.Index\ntheorem mine : True := trivial\n")
+    rmSync(join(out, "MyProj.lean"))
+    const elsewhere = tempDir("tsl-translate-link-")
+    writeFileSync(join(elsewhere, "keep.lean"), "import TsLean\n-- generated from index.ts — do not edit\n")
+    symlinkSync(join(elsewhere, "keep.lean"), join(out, "MyProj/Index.lean"))
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).stderr).toMatch(/MyProj\/Index\.lean: on a path the translator owns/)
+    expect(readFileSync(join(elsewhere, "keep.lean"), "utf8")).toBe("import TsLean\n-- generated from index.ts — do not edit\n")
+    rmSync(join(out, "MyProj/Index.lean"))
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"]).code).toBe(0)
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj", "--check"]).code).toBe(0)
 
     // The root namespace is a capitalised Lean identifier, never TsLean.
     for (const bad of ["TsLean", "my", "A.B", "Option"]) expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", bad]).code, bad).toBe(2)
