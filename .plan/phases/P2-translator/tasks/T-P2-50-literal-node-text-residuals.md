@@ -26,7 +26,7 @@ touches:
   - "packages/translate/src/externals.ts"
   - "packages/translate/src/refusal.ts"
   - "packages/translate/test/checker-string-fidelity.test.ts"
-  - ".plan/phases/P2-translator/tasks/T-P2-53-refused-owner-lean-errors.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []

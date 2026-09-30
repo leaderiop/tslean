@@ -1,5 +1,5 @@
 ---
-id: T-P2-53
+id: T-P2-54
 title: "Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`)"
 phase: P2
 lane: translate
@@ -23,7 +23,7 @@ evidence: []
 ccr: null
 ---
 
-# T-P2-53 — Lean elaboration errors standing in for refusals (class methods, data-class union narrowing)
+# T-P2-54 — Lean elaboration errors standing in for refusals (class methods, data-class union narrowing)
 
 > **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Found by:** T-P2-50 (claude-impl-p250, 2026-09-30), while writing its Node-vs-Lean rows. Both are LOUD (the module does not elaborate), never silent, and independent of property names.
