@@ -327,20 +327,21 @@ export function moduleContext(module: TsirModule, program?: ProgramFacts): EmitC
  * declaration, a union variant's record. Only those fields: a string
  * literal spelled like an id (`"t:x#y"`) is a value, not a reference. */
 export function referencedIds(value: unknown, out: Set<string> = new Set()): Set<string> {
-  if (value === null || typeof value !== "object") return out
-  if (Array.isArray(value)) {
-    for (const item of value) referencedIds(item, out)
-    return out
-  }
-  const node = value as Record<string, unknown>
-  const add = (id: unknown): void => {
-    if (typeof id === "string" && (id.startsWith("v:") || id.startsWith("t:"))) out.add(id)
-  }
-  if (node.k === "var") add(node.ref)
-  if (node.k === "call") add(node.callee)
-  if (node.k === "ref" || node.k === "object") add(node.decl)
-  if (typeof node.tag === "string" && typeof node.record === "string") add(node.record)
-  for (const child of Object.values(node)) if (child !== null && typeof child === "object") referencedIds(child, out)
+  // Every object under `value` — tagged nodes and untagged records alike
+  // (`{ name, value }` fields, `{ tag, record }` variants) — is visited by the
+  // serializer, so no child is skipped (the T-P0-38 hazard of kind-filtered walks).
+  JSON.stringify(value, (_key, v: unknown) => {
+    if (v === null || typeof v !== "object" || Array.isArray(v)) return v
+    const node = v as Record<string, unknown>
+    const add = (id: unknown): void => {
+      if (typeof id === "string" && (id.startsWith("v:") || id.startsWith("t:"))) out.add(id)
+    }
+    if (node.k === "var") add(node.ref)
+    if (node.k === "call") add(node.callee)
+    if (node.k === "ref" || node.k === "object") add(node.decl)
+    if (typeof node.tag === "string" && typeof node.record === "string") add(node.record)
+    return v
+  })
   return out
 }
 
