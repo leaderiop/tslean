@@ -138,8 +138,13 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
     expect(expectedOf(op("eq", R, op("add", R, n(1))), inputs)).toBeUndefined()
     expect(expectedOf(op("gt", R, e), inputs)).toBeUndefined()
     expect(expectedOf(op("eq", v("a"), e), inputs)).toBeUndefined()
-    // Real JavaScript: a NaN demand is reported as NaN.
-    expect(expectedOf(op("eq", R, op("div", n(0), n(0))), inputs)).toEqual({ value: Number.NaN })
+    // Real JavaScript: `__result === NaN` holds for no result, so NaN is
+    // not a demanded value — no expected (a report reading "returned NaN,
+    // expected NaN" would be false; T-PS-20 review).
+    expect(expectedOf(op("eq", R, op("div", n(0), n(0))), inputs)).toBeUndefined()
+    expect(expectedOf(eqNeg(op("div", n(0), n(0)), R, false), inputs)).toBeUndefined()
+    // The infinities are demandable values.
+    expect(expectedOf(op("eq", R, op("div", n(1), n(0))), inputs)).toEqual({ value: Number.POSITIVE_INFINITY })
   })
 
   it("is evaluated over the replayed inputs with real JavaScript semantics", async () => {

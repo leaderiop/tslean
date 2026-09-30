@@ -1,5 +1,5 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueTypeContext } from "@ts-lean/tsir"
-import { encodeValue, toJson } from "@ts-lean/tsir"
+import { encodeValue, hasLoneSurrogate, toJson } from "@ts-lean/tsir"
 import { extractProgram } from "@ts-lean/front"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
@@ -83,8 +83,11 @@ unconstrained: any value works, replay used the type's default) and
 \`result\` (\`actual\`, plus \`expected\` when the violated ensures is
 \`__result === e\`; or \`threw\`). Values are tsl-value/0 JSON: \`{"int":
 "18"}\`, \`{"frac": "0.5"}\`, \`{"negZero": true}\`, \`"NaN"\`, \`"+Inf"\`,
-\`"-Inf"\`. stdout prints one line per such row; an unconfirmed model is
-labelled as one, not as a bug.
+\`"-Inf"\`; a string spelled like a sentinel is written as \`{"utf16":
+[…]}\`, so every value reads back without the signature. \`expected\` is
+omitted when \`e\` is NaN (no value is \`===\` NaN). Bench reasons name
+the scratch directory as \`<bench>\`. stdout prints one line per such row;
+an unconfirmed model is labelled as one, not as a bug.
 
 smt-analyze/2: no timestamps and no times — the report content is a pure
 function of the corpus and the flags, byte-identical across runs. Times go
@@ -218,12 +221,33 @@ interface FunctionRow {
 export function showValue(value: unknown, type: TsirType | null, ctx?: ValueTypeContext): ShownValue {
   for (const guide of type === null ? [null] : [type, null]) {
     try {
-      return { tsl: encodeValue(value, guide, ctx) }
+      return { tsl: unambiguous(encodeValue(value, guide, ctx)) }
     } catch {
       // try the structural encoding, then give up on tsl-value/0
     }
   }
   return { unencodable: typeof value === "bigint" ? `${value}n` : String(value) }
+}
+
+/** tsl-value/0 spells a string "NaN", "+Inf" or "-Inf" exactly as the
+ * number sentinels, so an untyped reader (`fromJson`, the Lean decoder)
+ * reads it as a number, and a type does not tell them apart in a union or
+ * untyped position. The report writes such a string in the `{utf16}` form,
+ * which both decoders read back as that exact string (spec 009 §3), so every
+ * value in the report reads back without the function signature. */
+const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
+export function unambiguous(v: TslValue): TslValue {
+  switch (v.k) {
+    case "str":
+      return SENTINEL_SPELLINGS.has(v.value) ? { k: "utf16", units: Array.from({ length: v.value.length }, (_, i) => v.value.charCodeAt(i)) } : v
+    case "arr": return { k: "arr", items: v.items.map(unambiguous) }
+    case "rec": return { k: "rec", fields: v.fields.map(([k, x]) => [k, unambiguous(x)] as const) }
+    case "map": return { k: "map", entries: v.entries.map(([k, x]) => [unambiguous(k), unambiguous(x)] as const) }
+    case "set": return { k: "set", values: v.values.map(unambiguous) }
+    case "variant": return { k: "variant", tag: v.tag, value: unambiguous(v.value) }
+    case "shared": return { k: "shared", slots: v.slots.map(unambiguous), root: unambiguous(v.root) }
+    default: return v
+  }
 }
 
 const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : { unencodable: v.unencodable })
@@ -256,7 +280,12 @@ export function formatTsl(v: TslValue): string {
     case "bool": return String(v.value)
     case "undef": return "undefined"
     case "str": return JSON.stringify(v.value)
-    case "utf16": return `"${v.units.map((u) => `\\u${u.toString(16).padStart(4, "0")}`).join("")}"`
+    case "utf16": {
+      // A string the report spells in units only to keep it apart from a
+      // number sentinel prints as the string; a lone surrogate as escapes.
+      const text = String.fromCharCode(...v.units)
+      return hasLoneSurrogate(text) ? `"${v.units.map((u) => `\\u${u.toString(16).padStart(4, "0")}`).join("")}"` : JSON.stringify(text)
+    }
     case "arr": return `[${v.items.map(formatTsl).join(", ")}]`
     case "rec": return v.fields.length === 0 ? "{}" : `{${v.fields.map(([k, x]) => `${k}: ${formatTsl(x)}`).join(", ")}}`
     case "map": return `Map {${v.entries.map(([k, x]) => `${formatTsl(k)} => ${formatTsl(x)}`).join(", ")}}`
@@ -460,6 +489,25 @@ async function analyzeModule(
   return { rows, functions }
 }
 
+/** The bench's scratch directory (`<tmp>/tslean-bench-XXXXXX`, in any
+ * spelling: a path, its real path, a `file://` URL) as a report shows it. */
+const BENCH_DIR = /(?:file:\/\/)?[^\s'"`()]*tslean-bench-[A-Za-z0-9_-]{6}/g
+
+/** A bench label with the scratch directory's random name replaced by
+ * `<bench>` in its reason and thrown message: a runner error names the
+ * module path, and the report must not change from run to run (T-PS-20). */
+export function redactBenchLabel(label: QueryVerdict): QueryVerdict {
+  const redact = (text: string): string => text.replace(BENCH_DIR, "<bench>")
+  const result = label.counterexample?.result
+  return {
+    ...label,
+    ...(label.reason === undefined ? {} : { reason: redact(label.reason) }),
+    ...(label.counterexample === undefined || result?.kind !== "threw"
+      ? {}
+      : { counterexample: { ...label.counterexample, result: { kind: "threw", message: redact(result.message) } } }),
+  }
+}
+
 /** The timings file beside a report: `analyze.json` → `analyze.timings.json`. */
 export function timingsPath(out: string): string {
   return out.endsWith(".json") ? `${out.slice(0, -".json".length)}.timings.json` : `${out}.timings.json`
@@ -538,7 +586,7 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{
         } catch (error) {
           label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
         }
-        entries.push({ bug, label, ms: Number(process.hrtime.bigint() - started) / 1e6 })
+        entries.push({ bug, label: redactBenchLabel(label), ms: Number(process.hrtime.bigint() - started) / 1e6 })
       }
     } finally {
       rmSync(benchDir, { recursive: true, force: true })

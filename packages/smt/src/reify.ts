@@ -444,7 +444,8 @@ function isResultRef(expr: TsirExpr): boolean {
  * `eq`, or a strict `eq` that is not negated) demands of the result: `e`
  * evaluated over `inputs`, the parameter bindings WITHOUT `__result`, so an
  * `e` whose value reads the result throws in evalExpr and has no expected
- * value (T-PS-20). Any other clause, or an evaluation failure: undefined. */
+ * value (T-PS-20). Any other clause, an evaluation failure, or an `e` that
+ * is NaN (no value is `===` to it): undefined. */
 export function expectedOf(clause: TsirExpr, inputs: ReadonlyMap<string, unknown>): { readonly value: unknown } | undefined {
   let sides: readonly [TsirExpr, TsirExpr] | undefined
   if (clause.k === "num" && clause.op === "eq" && clause.args.length === 2) sides = [clause.args[0]!, clause.args[1]!]
@@ -455,11 +456,15 @@ export function expectedOf(clause: TsirExpr, inputs: ReadonlyMap<string, unknown
   if (other === undefined) return undefined
   const withoutResult = new Map(inputs)
   withoutResult.delete("__result")
+  let value: unknown
   try {
-    return { value: evalExpr(other, withoutResult) }
+    value = evalExpr(other, withoutResult)
   } catch {
     return undefined
   }
+  // `__result === NaN` holds for no result: NaN is not what it demands (a
+  // report reading "returned NaN, expected NaN" would be false).
+  return typeof value === "number" && Number.isNaN(value) ? undefined : { value }
 }
 
 export interface ReplayCounterexample {

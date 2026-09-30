@@ -9,14 +9,17 @@ import {
   benchSet,
   counterexampleJson,
   counterexampleLine,
+  formatTsl,
   NO_QUERY_REASON,
+  redactBenchLabel,
   replayedVerdict,
+  showValue,
   summarizeQueries,
   timingsPath,
   type QueryVerdict,
   type SolvedQuery,
 } from "../src/commands/analyze.ts"
-import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
+import { decodeValue, fromJson, type TsirFunction, type TsirModule } from "@ts-lean/tsir"
 import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
@@ -471,9 +474,10 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     const v = replayedVerdict(evidence({ expected: { value: Number.NEGATIVE_INFINITY }, defaulted: ["c"] }), fn, mod)
     expect(v.verdict).toBe("REFUTED")
     expect(counterexampleJson(v.counterexample!)).toEqual({
-      // Parameter order, not sorted: `s` is typed str, so its "NaN" is the
-      // plain string (a number NaN is the sentinel only in a num position).
-      input: { a: "NaN", b: "+Inf", c: { negZero: true }, s: "NaN" },
+      // Parameter order, not sorted. The string "NaN" is written in units:
+      // the plain "NaN" is the number sentinel to an untyped reader (T-PS-20
+      // review).
+      input: { a: "NaN", b: "+Inf", c: { negZero: true }, s: { utf16: [78, 97, 78] } },
       defaulted: ["c"],
       result: { actual: { negZero: true }, expected: "-Inf" },
     })
@@ -481,6 +485,36 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     expect(counterexampleLine({ module: "m.ts", fn: "f", query: "spec", ...v })).toBe(
       '  m.ts f  REFUTED [spec]  input {a: NaN, b: Infinity, c: -0 (unconstrained), s: "NaN"}  returned -0, expected -Infinity',
     )
+    // Every value reads back with the untyped tsl-value/0 decoder alone: the
+    // numbers as numbers, the string as the string.
+    const input = counterexampleJson(v.counterexample!).input!
+    const back = Object.fromEntries(Object.entries(input).map(([k, x]) => [k, decodeValue(fromJson(x), null)]))
+    expect(back).toEqual({ a: Number.NaN, b: Number.POSITIVE_INFINITY, c: -0, s: "NaN" })
+    expect(Object.is(back["c"], -0)).toBe(true)
+  })
+
+  it("keeps a sentinel-spelled string a string in untyped and nested positions", () => {
+    // A num-typed result that is really a string (the type does not guide
+    // it), and strings inside a record and an array.
+    expect(counterexampleJson({ result: { kind: "returned", actual: showValue("+Inf", { k: "num" }) } })).toEqual({ result: { actual: { utf16: [43, 73, 110, 102] } } })
+    const nested = showValue({ tag: "-Inf", xs: ["NaN", "ok", Number.NaN] }, null)
+    expect(counterexampleJson({ result: { kind: "returned", actual: nested } })).toEqual({
+      result: { actual: { rec: [["tag", { utf16: [45, 73, 110, 102] }], ["xs", { arr: [{ utf16: [78, 97, 78] }, "ok", "NaN"] }]] } },
+    })
+    expect(decodeValue(fromJson({ rec: [["tag", { utf16: [45, 73, 110, 102] }]] }), null)).toEqual({ tag: "-Inf" })
+    expect(formatTsl({ k: "utf16", units: [78, 97, 78] })).toBe('"NaN"')
+    expect(formatTsl({ k: "utf16", units: [0xd800] })).toBe('"\\ud800"')
+  })
+
+  it("names the bench scratch directory as <bench>, so a runner error does not change the report between runs", () => {
+    const label = redactBenchLabel({
+      verdict: "unconfirmed",
+      reason: "replay failed: Cannot find module '/private/var/folders/x/T/tslean-bench-a1B2c3/wrong-arithmetic-op.ts' imported from file:///var/folders/x/T/tslean-bench-a1B2c3/x.ts",
+      counterexample: { result: { kind: "threw", message: "Error: at /tmp/tslean-bench-Zz9_-0/m.ts" } },
+    })
+    expect(label.reason).toBe("replay failed: Cannot find module '<bench>/wrong-arithmetic-op.ts' imported from <bench>/x.ts")
+    expect(label.counterexample?.result).toEqual({ kind: "threw", message: "Error: at <bench>/m.ts" })
+    expect(redactBenchLabel({ verdict: "BOUNDED", depth: 3 })).toEqual({ verdict: "BOUNDED", depth: 3 })
   })
 
   it("reports a throw as the result", () => {

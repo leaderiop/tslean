@@ -53,7 +53,7 @@ PROTOCOL §13.
 
 ## Pitfalls
 
-- —
+- Since T-PS-20, the analyze report (`smt-analyze/2`) holds no times. Read the TSL-E5 median from the stdout line `TSL-E5 bench median:` or from `bench.medianMs` in `<out>.timings.json` (`smt-analyze-timings/1`). Read TSL-C6 from the report's `summary` (per function). Read TSL-S8 from `summary.queries.unconfirmed`, not from `summary.unconfirmed` (T-PS-21).
 
 ## Out of scope
 
