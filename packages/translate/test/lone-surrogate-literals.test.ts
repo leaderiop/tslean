@@ -7,6 +7,7 @@ import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
+import { declName, leanName } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-47: a string literal is emitted as the exact UTF-16 code units
@@ -14,13 +15,13 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * a lone surrogate became U+FFFD: `s === "\uD800"` was true in Node and false
  * in Lean, `throw "\uD800x"` threw `"�x"` — silently. Literal TYPES the
  * checker API reports with U+FFFD (its image of a lone surrogate) are taken
- * from the literal's own node when typed there, and refused otherwise. Real
+ * from the source literals of their type (T-P2-48; refused on T-P2-47). Real
  * Lean against FRESH Node runs. */
 
 const DIR = "packages/translate/test/fixtures/lone-surrogate-literals"
 const REL = `${DIR}/input.ts`
 
-type Slot = "s" | "b" | "n" | "set"
+type Slot = "s" | "b" | "n" | "set" | "shape"
 
 const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 
@@ -30,6 +31,13 @@ function term(v: unknown, slot: Slot): string {
     case "b": return v ? "true" : "false"
     case "n": return num(v as number)
     case "set": return `(TsLean.JsSet.ofValues [${(v as readonly string[]).map((k) => `TsLean.JsKey.str ${jsStringTerm(k)}`).join(", ")}])`
+    case "shape": {
+      // A `Shape` value: its variant's constructor over the variant record.
+      const x = v as { readonly kind: string; readonly a?: number; readonly b?: number }
+      const record = declName(`t:${REL}#Shape${x.kind === "plain" ? "Plain" : x.kind}`, "record")
+      const field = x.kind === "plain" ? `b := ${num(x.b!)}` : `a := ${num(x.a!)}`
+      return `(${declName(`t:${REL}#Shape`, "union")}.${leanName(x.kind)} ({ ${field} } : ${record}))`
+    }
   }
 }
 
@@ -54,6 +62,14 @@ const ROWS: readonly Row[] = [
   nullary("reversedPair", "s"), nullary("nul", "s"), nullary("controls", "s"),
   nullary("bomLead", "s"), nullary("bomAfterLone", "s"), ...unary("template", "s"),
   ...[["\uD800"], ["�"], ["\uDC00", "𐀀"], []].map((keys): Row => ({ fn: "hasKey", args: [new Set(keys)], slots: ["set"], result: "b" })),
+  // T-P2-48: the literal union and the tagged union whose members the checker
+  // reports only as U+FFFD are recovered from their source literals.
+  ...unary("markIs", "b"),
+  ...[true, false].map((b): Row => ({ fn: "markOf", args: [b], slots: ["b"], result: "s" })),
+  ...[{ kind: "\uD801", a: 1 }, { kind: "plain", b: 2 }].flatMap((x): readonly Row[] => [
+    { fn: "kindOf", args: [x], slots: ["shape"], result: "s" },
+    { fn: "isOdd", args: [x], slots: ["shape"], result: "b" },
+  ]),
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string>; readonly refused: ReadonlyMap<string, readonly string[]> }> {
@@ -74,7 +90,7 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     const call = (fn: string, args: readonly string[]): string => `(${fn}${generic.has(fn) ? " (ε := Empty)" : ""}${args.map((a) => ` ${a}`).join("")})`
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
-      const c = call(row.fn, row.args.map((a, i) => term(row.slots[i] === "s" ? a : row.slots[i] === "set" ? [...(a as Set<string>)] : a, row.slots[i]!)))
+      const c = call(row.fn, row.args.map((a, i) => term(row.slots[i] === "set" ? [...(a as Set<string>)] : a, row.slots[i]!)))
       return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
     // The thrown value against the DRT's capture of Node's throw (`encodeValue`
@@ -94,18 +110,20 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     }
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
-    expect(guards.length).toBeGreaterThanOrEqual(124)
+    expect(guards.length).toBe(143)
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     // Only the two genuine U+FFFD literals (`eqFffd`, `switchLone`) reach a
-    // Lean string literal as U+FFFD; a lone surrogate never does.
+    // Lean string literal as U+FFFD; a lone surrogate never reaches Lean code.
+    // The docstrings that write a synthesized `decl.name` raw (`Shape\uD801`,
+    // `Enum\uDBFFOk`) are T-P2-50's (comments only).
     expect(emitted.match(/�/g)?.length).toBe(2)
-    expect(isWellFormedUtf16(emitted)).toBe(true)
-    // A literal union and a tagged union whose members the checker reports
-    // only as U+FFFD are refused (loud), never emitted with the wrong units.
-    for (const name of ["Mark", "markIs", "markOf", "Shape", "kindOf", "isOdd"]) expect(refused.get(name), name).toEqual(["TSL-E103"])
-    expect([...refused.keys()].sort()).toEqual(["Mark", "Shape", "isOdd", "kindOf", "markIs", "markOf"])
+    const lines = emitted.split("\n")
+    expect(lines.filter((l) => !isWellFormedUtf16(l) && !l.startsWith("/-- `"))).toEqual([])
+    // T-P2-48: nothing is refused any more (`Mark`, `Shape` and their four
+    // functions were TSL-E103 on T-P2-47).
+    expect([...refused.keys()]).toEqual([])
   })
 
   it("keeps every well-formed literal's text, spells lone surrogates as units", () => {

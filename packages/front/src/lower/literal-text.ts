@@ -22,6 +22,25 @@ export function exactLiteralText(sf: SourceFile, node: Node): string {
   return cook(body, node.kind !== SyntaxKind.StringLiteral) ?? reported
 }
 
+/** The value of a string literal given as its SOURCE text (`"a\"b"`,
+ * `'\uD800'`), cooked as `exactLiteralText` cooks a node; `undefined` when
+ * `raw` is not one whole quoted literal, or holds a legacy octal escape. For
+ * declaration text read without a node (the Schema initializer text of
+ * T-P1-15/17), where the body between the quotes is not the value: `"\uD800"`
+ * is one code unit, not six characters (T-P2-48). */
+export function cookQuotedLiteral(raw: string): string | undefined {
+  const quote = raw[0]
+  if ((quote !== '"' && quote !== "'") || raw.length < 2 || raw[raw.length - 1] !== quote) return undefined
+  const body = raw.slice(1, -1)
+  // One literal: no unescaped quote of its own kind, no raw line break, and
+  // the closing quote not escaped (a trailing lone `\` fails in `cook`).
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] === "\\") i++
+    else if (body[i] === quote || body[i] === "\n" || body[i] === "\r") return undefined
+  }
+  return cook(body, false)
+}
+
 /** The characters between a literal's delimiters (quotes, backticks, `}` and
  * `${`), or `undefined` when `raw` does not have the node kind's shape. */
 function literalBody(kind: SyntaxKind, raw: string): string | undefined {

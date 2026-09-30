@@ -18,7 +18,7 @@ import type {
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
-import { exactLiteralText } from "./lower/literal-text.ts"
+import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 
 /** A checker type. The unstable API's `Type` interface. */
@@ -256,47 +256,185 @@ function mapPropertyField(
  * name) is UTF-8 on the wire: a lone surrogate of the source arrives as
  * U+FFFD (measured: `"\uD801"` arrives as three U+FFFD), so a string holding
  * U+FFFD does not determine the source's code units (T-P2-47). Such a
- * string is refused, never used: a literal tag or member compared against
- * the exact units of an expression literal would silently disagree. The AST
- * text of a literal (`node.text`) is exact and is not affected. */
+ * string is never used as it stands: it is recovered from the node that
+ * determines it (`exactStringLiteralOf`, `exactPropertyName`, T-P2-48) or
+ * refused — a literal tag or member compared against the exact units of an
+ * expression literal would otherwise silently disagree. */
 export function checkerTextIsExact(s: string): boolean {
   return !s.includes("\uFFFD")
 }
 
-/** The exact value of a string literal type typed AT its own literal node (a
- * string literal expression, or a literal type annotation): the node's
- * source text, cooked (`exactLiteralText`), is exact where the checker's
- * value is not — U+FFFD for a lone surrogate, a dropped leading U+FEFF. */
-function exactLiteralAt(sf: SourceFile, at: Node, type: CheckerType): string | undefined {
-  const reported = (type as unknown as { readonly value?: unknown }).value
-  if (typeof reported !== "string") return undefined
-  const literal = at.kind === SyntaxKind.LiteralType ? (at as unknown as { readonly literal: Node }).literal : at
-  if (literal.kind !== SyntaxKind.StringLiteral && literal.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
-  return exactLiteralText(sf, literal)
+/** The checker API's image of an exact string: every lone surrogate becomes
+ * three U+FFFD (its three WTF-8 bytes, each an invalid UTF-8 sequence to the
+ * API's decoder), everything else is unchanged — a leading U+FEFF included
+ * (measured on typescript@7.0.2: `"\uD800"`, `"\uDC00"` and `"\uFFFD\uFFFD\uFFFD"`
+ * are three literal types, each reported as three U+FFFD; `"\uFEFFa"` keeps
+ * its BOM). A recovered string must have this image of the checker's own. */
+export function checkerImage(s: string): string {
+  let out = ""
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff) {
+      out += s.slice(i, i + 2)
+      i++
+    } else if (c >= 0xd800 && c <= 0xdfff) out += "\uFFFD\uFFFD\uFFFD"
+    else out += s[i]
+  }
+  return out
 }
 
-/** A string literal type whose checker value is not exact (`checkerTextIsExact`). */
-function inexactStringLiteral(type: CheckerType): boolean {
+/** A string literal type's handle: its reported value and its fresh/regular
+ * twins (a literal EXPRESSION has the fresh type, a declared member or tag
+ * the regular one; both denote the same value). */
+interface LiteralHandle {
+  readonly id: number
+  readonly value?: unknown
+  getFreshType?: () => { readonly id: number } | undefined
+  getRegularType?: () => { readonly id: number } | undefined
+}
+
+/** Per checker: string literal type id \u2192 the exact value of the source
+ * literals of that type, `null` when two literals of one type disagree. */
+const exactLiteralIndexes = new WeakMap<object, Map<number, string | null>>()
+
+/** Whether a string-literal node is an expression (its checker type is its
+ * own literal type), not a name, a module specifier or a literal type's
+ * inner node — there the checker answers the type of what the node names. */
+function isLiteralExpression(node: Node): boolean {
+  const parent = (node as unknown as { readonly parent?: Node }).parent
+  if (parent === undefined) return false
+  if (parent.kind === SyntaxKind.LiteralType || parent.kind === SyntaxKind.ExternalModuleReference) return false
+  const view = parent as unknown as { readonly name?: Node; readonly propertyName?: Node; readonly moduleSpecifier?: Node }
+  return view.name !== node && view.propertyName !== node && view.moduleSpecifier !== node
+}
+
+/** The index of every string literal the project's source spells whose
+ * checker image is inexact (`checkerTextIsExact`): a literal type node
+ * (`kind: "\uD801"`, a union member) and a literal expression (`"\uD801" as
+ * const`, an inferred tag argument) are typed by the checker as exactly
+ * their own literal, so the checker's type id names their cooked source
+ * value. The checker keeps the exact units (distinct lone surrogates are
+ * distinct types); only the API's report of the value is lossy. Built once
+ * per checker, on the first inexact literal met. */
+function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
+  const cached = exactLiteralIndexes.get(ctx.checker)
+  if (cached !== undefined) return cached
+  const index = new Map<number, string | null>()
+  const record = (id: number | undefined, exact: string): void => {
+    if (id === undefined) return
+    const seen = index.get(id)
+    index.set(id, seen === undefined || seen === exact ? exact : null)
+  }
+  for (const sf of ctx.sourceFiles) {
+    const nodes: Node[] = []
+    const values: string[] = []
+    const visit = (node: Node): void => {
+      if (node.kind === SyntaxKind.LiteralType) {
+        const literal = (node as unknown as { readonly literal: Node }).literal
+        if (literal.kind === SyntaxKind.StringLiteral || literal.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+          const exact = exactLiteralText(sf, literal)
+          if (!checkerTextIsExact(checkerImage(exact))) {
+            nodes.push(node)
+            values.push(exact)
+          }
+        }
+        return
+      }
+      if ((node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral) && isLiteralExpression(node)) {
+        const exact = exactLiteralText(sf, node)
+        if (!checkerTextIsExact(checkerImage(exact))) {
+          nodes.push(node)
+          values.push(exact)
+        }
+      }
+      node.forEachChild(visit)
+    }
+    sf.forEachChild(visit)
+    if (nodes.length === 0) continue
+    const types = ctx.checker.getTypeAtLocation(nodes)
+    for (const [i, type] of types.entries()) {
+      const exact = values[i]!
+      const handle = type as unknown as LiteralHandle | undefined
+      // Only a string literal type whose reported value IS the image of the
+      // node's cooked text is that node's literal.
+      if (handle === undefined || !type!.isLiteralType() || handle.value !== checkerImage(exact)) continue
+      record(handle.id, exact)
+      record(handle.getRegularType?.()?.id, exact)
+      record(handle.getFreshType?.()?.id, exact)
+    }
+  }
+  exactLiteralIndexes.set(ctx.checker, index)
+  return index
+}
+
+/** The exact value of a string literal type: the checker's value when it is
+ * exact, else the cooked text of the source literals of that type
+ * (`exactLiteralIndex`); `undefined` when no source literal determines it
+ * (T-P2-48). Not a string literal type \u2192 `undefined`. */
+export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): string | undefined {
+  if (!type.isLiteralType()) return undefined
+  const value = (type as unknown as LiteralHandle).value
+  if (typeof value !== "string") return undefined
+  if (checkerTextIsExact(value)) return value
+  const exact = exactLiteralIndex(ctx).get((type as unknown as LiteralHandle).id)
+  return exact === null || exact === undefined || checkerImage(exact) !== value ? undefined : exact
+}
+
+/** The exact name of a property symbol: the checker's name when it is exact,
+ * else the cooked text of the name node of EVERY declaration of the symbol
+ * (a quoted name, or a computed name whose expression is a string literal
+ * type — only with a mapping context), which must agree and have the
+ * checker's name as image; `undefined` otherwise — a mapped type's property
+ * has no declaration (T-P2-48). */
+export function exactPropertyName(ctx: TypeMapContext | undefined, prop: { readonly name: string }): string | undefined {
+  if (checkerTextIsExact(prop.name)) return prop.name
+  const handles = (prop as unknown as { readonly declarations?: readonly { resolve?: () => Node | undefined }[] }).declarations ?? []
+  let found: string | undefined
+  for (const handle of handles) {
+    const declaration = handle.resolve?.()
+    const name = (declaration as unknown as { readonly name?: Node } | undefined)?.name
+    if (declaration === undefined || name === undefined) return undefined
+    const sf = (declaration as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+    let exact: string | undefined
+    if (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+      exact = sf === undefined ? undefined : exactLiteralText(sf, name)
+    } else if (name.kind === SyntaxKind.ComputedPropertyName && ctx !== undefined) {
+      const expression = (name as unknown as { readonly expression: Node }).expression
+      const type = ctx.checker.getTypeAtLocation([expression])[0]
+      exact = type === undefined ? undefined : exactStringLiteralOf(ctx, type)
+    }
+    if (exact === undefined || (found !== undefined && found !== exact)) return undefined
+    found = exact
+  }
+  return found !== undefined && checkerImage(found) === prop.name ? found : undefined
+}
+
+/** The refusal of a property whose exact name is unknown (`exactPropertyName`). */
+function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagnostic {
+  return typeDiagnostic(ctx, "TSL-E100", at, `${where}a property name holds U+FFFD, which the checker also reports for a lone surrogate, and no declaration of the property spells it (a mapped or synthesized property), so its exact code units are unknown`)
+}
+
+/** A string literal type whose exact value is unknown: its checker value is
+ * inexact and no source literal of the type determines it. */
+function inexactStringLiteral(ctx: TypeMapContext, type: CheckerType): boolean {
   if (!type.isLiteralType()) return false
   const value = (type as unknown as { readonly value?: unknown }).value
-  return typeof value === "string" && !checkerTextIsExact(value)
+  return typeof value === "string" && exactStringLiteralOf(ctx, type) === undefined
 }
 
-function literalValue(type: CheckerType): string | number | boolean | undefined {
+function literalValue(ctx: TypeMapContext, type: CheckerType): string | number | boolean | undefined {
   if (type.isLiteralType()) {
     const value = (type as unknown as { readonly value?: unknown }).value
-    if (typeof value === "string" && !checkerTextIsExact(value)) return undefined
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-      return value
-    }
+    if (typeof value === "string") return exactStringLiteralOf(ctx, type)
+    if (typeof value === "number" || typeof value === "boolean") return value
   }
   return undefined
 }
 
-function literalParts(parts: readonly CheckerType[]): readonly (string | number | boolean)[] | undefined {
+function literalParts(ctx: TypeMapContext, parts: readonly CheckerType[]): readonly (string | number | boolean)[] | undefined {
   const values: (string | number | boolean)[] = []
   for (const part of parts) {
-    const value = literalValue(part)
+    const value = literalValue(ctx, part)
     if (value === undefined) return undefined
     values.push(value)
   }
@@ -453,7 +591,12 @@ function propertyNameOf(name: Node): string {
   // access works while `in` checks report the property absent. Some
   // acquisition paths hand back handles whose `text` is not served at all
   // (schema-wrapped types) — the source text via getText is the stable
-  // fallback (T-P1-17).
+  // fallback (T-P1-17). A quoted name is cooked from its source: the API's
+  // `text` drops a leading U+FEFF (T-P2-47, T-P2-48).
+  if (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const sf = (name as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+    if (sf !== undefined) return exactLiteralText(sf, name)
+  }
   const text = (name as { text?: unknown }).text
   if (typeof text === "string") return text
   const raw = (name as { getText?: () => string }).getText?.() ?? ""
@@ -530,6 +673,9 @@ function mapAliasTargetNode(
     for (const member of (targetNode as TypeLiteralNode).members) {
       if (member.kind !== SyntaxKind.PropertySignature) return undefined
       const signature = member as PropertySignatureDeclaration
+      // A computed name is not its own text: its checker property carries the
+      // name (the checker path below maps it, T-P2-48).
+      if (signature.name.kind === SyntaxKind.ComputedPropertyName) return undefined
       const memberName = propertyNameOf(signature.name)
       const optional = signature.postfixToken?.kind === SyntaxKind.QuestionToken
       const propShape = { name: memberName, flags: optional ? SymbolFlags.Optional : 0 }
@@ -721,9 +867,9 @@ export function mapType(
   }
 
   if (type.isLiteralType()) {
-    const value = exactLiteralAt(ctx.sourceFile, at, type) ?? literalValue(type)
+    const value = literalValue(ctx, type)
     return value === undefined
-      ? typeDiagnostic(ctx, "TSL-E100", at, typeof (type as unknown as { readonly value?: unknown }).value === "string" ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, so the literal's exact UTF-16 code units are unknown" : "unknown literal value")
+      ? typeDiagnostic(ctx, "TSL-E100", at, typeof (type as unknown as { readonly value?: unknown }).value === "string" ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown" : "unknown literal value")
       : { k: "lit", value }
   }
 
@@ -846,7 +992,7 @@ function mapUnion(
     return { k: "option", some: inner, none }
   }
 
-  const literals = literalParts(rest)
+  const literals = literalParts(ctx, rest)
   if (literals !== undefined) {
     // `boolean` surfaces as the literal union `true | false` on this
     // checker; exactly that pair is the one non-string literal union with
@@ -872,8 +1018,8 @@ function mapUnion(
     return mapDiscriminatedUnion(ctx, rest, at, depth, nameHint, memberNodes)
   }
   const hasObject = rest.some((p) => hasFlag(p, TypeFlags.Object))
-  if (rest.some(inexactStringLiteral)) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, so its exact UTF-16 code units are unknown")
-  const hasLiteral = rest.some((p) => literalValue(p) !== undefined)
+  if (rest.some((p) => inexactStringLiteral(ctx, p))) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
+  const hasLiteral = rest.some((p) => literalValue(ctx, p) !== undefined)
   if (hasObject && hasLiteral) {
     return typeDiagnostic(ctx, "TSL-E117", at, "union mixes literal and object members")
   }
@@ -913,7 +1059,7 @@ function mapDiscriminatedUnion(
       let tagValue: string | undefined
       if (tagSymbol !== undefined) {
         const tagType = ctx.checker.getTypeOfSymbol(tagSymbol)
-        const literal = tagType === undefined ? undefined : literalValue(tagType)
+        const literal = tagType === undefined ? undefined : literalValue(ctx, tagType)
         tagValue = typeof literal === "string" ? literal : undefined
       }
       if (typeof tagValue !== "string") {
@@ -958,7 +1104,7 @@ function mapDiscriminatedUnion(
       const checkerTagSymbol = checkerProps.find((p) => p.name === tagField)
       if (checkerTagSymbol !== undefined) {
         const tagType = ctx.checker.getTypeOfSymbol(checkerTagSymbol)
-        const tagValue = tagType === undefined ? undefined : literalValue(tagType)
+        const tagValue = tagType === undefined ? undefined : literalValue(ctx, tagType)
         if (typeof tagValue === "string") memberTag = tagValue
       }
       if (memberTag === undefined) {
@@ -980,24 +1126,31 @@ function mapDiscriminatedUnion(
         const data = dataClassOfType(ctx.checker, member)
         for (const prop of checkerProps) {
           if (prop.name === tagField) continue
-          if (!checkerTextIsExact(prop.name)) return typeDiagnostic(ctx, "TSL-E100", at, `union ${name}: a property name holds U+FFFD, which the checker also reports for a lone surrogate, so its exact code units are unknown`)
           if (data !== undefined && !data.fields.has(prop.name)) continue
+          const fieldName = exactPropertyName(ctx, prop)
+          if (fieldName === undefined) {
+            // Through the transaction below: the union's pre-registered name
+            // must not survive its refusal.
+            usable = false
+            memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
+            break
+          }
           const propType = ctx.checker.getTypeOfSymbol(prop)
           if (propType === undefined) {
             usable = false
             break
           }
           if (nameHint !== undefined && ctx.checker.typeToString(propType) === nameHint) {
-            fields.push({ name: prop.name, type: { k: "ref", decl: id }, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+            fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
             continue
           }
           const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
           if (isDiagnostic(mapped)) {
             usable = false
-            memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${prop.name}: ${mapped.message}` }
+            memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${fieldName}: ${mapped.message}` }
             break
           }
-          fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+          fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
         }
       }
       if (!usable) break
@@ -1039,13 +1192,13 @@ function mapDiscriminatedUnion(
   const inexactTag = members.some((m) => ctx.checker.getPropertiesOfType(m).some((p) => {
     if (p.name !== "_tag" && p.name !== "kind" && p.name !== "type") return false
     const t = ctx.checker.getTypeOfSymbol(p)
-    return t !== undefined && inexactStringLiteral(t)
+    return t !== undefined && inexactStringLiteral(ctx, t)
   }))
   return typeDiagnostic(
     ctx,
     "TSL-E103",
     at,
-    inexactTag ? "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, so its exact UTF-16 code units are unknown" : "no common string-literal tag property (tried _tag, kind, type)",
+    inexactTag ? "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown" : "no common string-literal tag property (tried _tag, kind, type)",
   )
 }
 
@@ -1064,24 +1217,25 @@ function mapIntersection(
   const merged = new Map<string, TsirField>()
   for (const member of members) {
     for (const prop of ctx.checker.getPropertiesOfType(member)) {
-      if (!checkerTextIsExact(prop.name)) return typeDiagnostic(ctx, "TSL-E100", at, "a property name holds U+FFFD, which the checker also reports for a lone surrogate, so its exact code units are unknown")
+      const fieldName = exactPropertyName(ctx, prop)
+      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = ctx.checker.getTypeOfSymbol(prop)
       if (propType === undefined) {
-        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${prop.name}`)
+        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
       const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
       const optional = (prop.flags & SymbolFlags.Optional) !== 0
-      const existing = merged.get(prop.name)
+      const existing = merged.get(fieldName)
       if (existing === undefined) {
         if (isDiagnostic(mapped)) return mapped
-        merged.set(prop.name, { name: prop.name, type: mapped, optional })
+        merged.set(fieldName, { name: fieldName, type: mapped, optional })
         continue
       }
       if (isDiagnostic(mapped)) return mapped
       if (JSON.stringify(existing.type) !== JSON.stringify(mapped)) {
-        return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${prop.name}`)
+        return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${fieldName}`)
       }
-      merged.set(prop.name, { name: prop.name, type: mapped, optional: existing.optional && optional })
+      merged.set(fieldName, { name: fieldName, type: mapped, optional: existing.optional && optional })
     }
   }
   if (merged.size === 0) {
@@ -1272,13 +1426,15 @@ function mapObject(
   const fields: TsirField[] = []
   try {
     for (const prop of properties) {
+      const fieldName = exactPropertyName(ctx, prop)
+      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = ctx.checker.getTypeOfSymbol(prop)
       if (propType === undefined) {
-        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${prop.name}`)
+        return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
       const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
       if (isDiagnostic(mapped)) return mapped
-      fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+      fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
     }
   } finally {
     expanding.delete(handleId)
@@ -1305,7 +1461,7 @@ function mapObject(
     if (dataClass !== undefined) registerDataClassRecord(ctx, named, dataClass)
     return { k: "ref", decl: named }
   }
-  const names = properties.map((p) => p.name).sort()
+  const names = fields.map((f) => f.name).sort()
   const name = synthesizedName("Record", names)
   const id = declIdFor(ctx, ctx.sourceFile, name)
   ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
@@ -1533,7 +1689,7 @@ export function collectTypeDecls(
         break
       }
       const initType = ctx.checker.getTypeAtLocation([initializer])[0]
-      const value = initType === undefined ? undefined : literalValue(initType)
+      const value = initType === undefined ? undefined : literalValue(ctx, initType)
       if (typeof value !== "string") stringOnly = false
     }
     if (stringOnly) {
@@ -1597,16 +1753,21 @@ export function collectTypeDecls(
       // A data class's instance type also carries the Error/Pipeable members
       // of its base; only the declared data fields are the record (§6).
       if (data !== undefined && !data.fields.has(prop.name)) continue
+      const fieldName = exactPropertyName(ctx, prop)
+      if (fieldName === undefined) {
+        failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
+        break
+      }
       const propType = ctx.checker.getTypeOfSymbol(prop)
       const mapped =
         propType === undefined
-          ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${prop.name}`)
+          ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
           : mapPropertyField(ctx, prop, propType, entry.declaration, 1)
       if (isDiagnostic(mapped)) {
-        failure = { ...mapped, message: `${label} ${entry.name} is refused, field ${prop.name}: ${mapped.message}` }
+        failure = { ...mapped, message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
         break
       }
-      fields.push({ name: prop.name, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+      fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
     }
     if (failure === undefined && data !== undefined && fields.length !== data.fields.size) {
       failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)
@@ -1739,11 +1900,14 @@ function splitTopLevel(text: string): string[] {
   const parts: string[] = []
   let depth = 0
   let inString: string | undefined
+  let escaped = false
   let current = ""
   for (const ch of text) {
     if (inString !== undefined) {
       current += ch
-      if (ch === inString) inString = undefined
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === inString) inString = undefined
       continue
     }
     if (ch === '"' || ch === "'" || ch === "`") {
@@ -1767,10 +1931,13 @@ function splitTopLevel(text: string): string[] {
 function topLevelComma(text: string): number {
   let depth = 0
   let inString: string | undefined
+  let escaped = false
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
     if (inString !== undefined) {
-      if (ch === inString) inString = undefined
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === inString) inString = undefined
       continue
     }
     if (ch === '"' || ch === "'" || ch === "`") {
@@ -1852,11 +2019,17 @@ function schemaStructProperties(structText: string): readonly SchemaStructProper
   const inner = body.slice(1, -1)
   const out: SchemaStructProperty[] = []
   for (const part of splitTopLevel(inner)) {
-    const colon = part.indexOf(":")
-    if (colon === -1) return undefined
-    const name = part.slice(0, colon).trim()
-    const valueText = part.slice(colon + 1).trim()
-    if (name === "" || valueText === "") return undefined
+    // The key is an identifier or ONE quoted literal, cooked (a quoted key
+    // may hold `:`; its body is source text, T-P2-48). Anything else
+    // (computed, numeric, shorthand) is outside the subset.
+    const trimmed = part.trim()
+    const quoted = /^("(?:[^"\\\n\r]|\\[\s\S])*"|'(?:[^'\\\n\r]|\\[\s\S])*')\s*:/.exec(trimmed)
+    const plain = quoted === null ? /^([A-Za-z_$][A-Za-z0-9_$]*)\s*:/.exec(trimmed) : null
+    const keyText = quoted?.[1] ?? plain?.[1]
+    if (keyText === undefined) return undefined
+    const name = quoted === null ? keyText : cookQuotedLiteral(keyText)
+    const valueText = trimmed.slice((quoted ?? plain)![0].length).trim()
+    if (name === undefined || name === "" || valueText === "") return undefined
     out.push({ name, valueText })
   }
   return out
@@ -1870,7 +2043,9 @@ function schemaLiteralValue(literalText: string): string | number | boolean | un
   if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw)
   if (raw === "true") return true
   if (raw === "false") return false
-  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) return raw.slice(1, -1)
+  // The quoted text is SOURCE: cooked, never its body (`"\uD800"` is one code
+  // unit; T-P2-48). Anything not one whole literal is outside the subset.
+  if (raw.startsWith('"') || raw.startsWith("'")) return cookQuotedLiteral(raw)
   return undefined
 }
 

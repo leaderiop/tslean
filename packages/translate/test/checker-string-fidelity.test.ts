@@ -1,0 +1,124 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { errorTypeName, throwingFunctions } from "../src/funs.ts"
+import { namespacePrefix } from "../src/layout.ts"
+import { isWellFormedUtf16, jsStringTerm } from "../src/print.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P2-48: the checker API reports a lone surrogate in a literal type's value
+ * or a property name as three U+FFFD, so `"\uD800"`, `"\uDC00"` and
+ * `"\uFFFD\uFFFD\uFFFD"` read alike, while the checker keeps them apart. T-P2-47
+ * refused every such member, tag and name; they are now recovered from the
+ * source literals of their types (by checker type id) and the declarations of
+ * their properties, and the Schema initializer text is cooked. Every row runs
+ * in the real Lean compiler against FRESH Node; what no source literal spells
+ * stays refused with a located code. */
+
+const DIR = "packages/front/test/fixtures/checker-string-fidelity"
+const INPUT = `${DIR}/input.ts`
+const SCHEMA = `${DIR}/schema.ts`
+
+type Slot = "s" | "b" | "n"
+
+const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+
+function term(v: unknown, slot: Slot): string {
+  switch (slot) {
+    case "s": return jsStringTerm(v as string)
+    case "b": return v ? "true" : "false"
+    case "n": return num(v as number)
+  }
+}
+
+interface Row {
+  readonly module: string
+  readonly fn: string
+  readonly args: readonly unknown[]
+  readonly slots: readonly Slot[]
+  readonly result: Slot
+}
+
+/** Strings every equality is probed with: the members themselves, their
+ * checker images, the other lone surrogates, a BOM-less twin, the empty
+ * string. */
+const PROBES = ["\uD800", "\uDC00", "\uD801", "\uDC01", "\uDC02", "\uFFFD", "\uFFFD\uFFFD\uFFFD", "\uFEFFa", "a", "\uFEFFk", "k", "􏿿", "\u{10FFFF}", "a\"b,c", "\uFEFFx", "x", ""]
+const range = (n: number): readonly number[] => [...Array(n).keys()]
+const on = (module: string) => ({
+  n: (fn: string, count: number, result: Slot): readonly Row[] => range(count).map((i) => ({ module, fn, args: [i], slots: ["n"], result })),
+  ns: (fn: string, count: number, result: Slot): readonly Row[] => range(count).flatMap((i) => PROBES.map((s): Row => ({ module, fn, args: [i, s], slots: ["n", "s"], result }))),
+})
+const input = on(INPUT)
+const schema = on(SCHEMA)
+
+const ROWS: readonly Row[] = [
+  // literal union
+  ...input.n("markText", 8, "s"), ...input.ns("markEq", 7, "b"), ...input.n("markLen", 7, "n"), ...input.n("markIsLow", 7, "b"), ...input.n("markCodeOf", 7, "n"),
+  // discriminated union tags
+  ...input.n("kindOf", 4, "s"), ...input.ns("kindEq", 4, "b"), ...input.n("shapeValue", 4, "n"),
+  // a tag spelled by an `as const` expression
+  ...input.n("taggedTag", 2, "s"),
+  // records whose field names hold lone surrogates / U+FFFD
+  ...input.n("keysZ", 3, "n"), ...input.n("inlineY", 3, "n"),
+  // a generic call inferred through lone-surrogate-named properties
+  ...["\uD800", "\uFFFD", "x"].map((s): Row => ({ module: INPUT, fn: "secondOf", args: [s], slots: ["s"], result: "s" })),
+  // Schema initializer text
+  ...schema.n("pickTag", 3, "s"), ...schema.ns("pickEq", 3, "b"), ...schema.n("pickValue", 3, "n"),
+]
+
+async function fixture(): Promise<{
+  readonly modules: readonly TsirModule[]
+  readonly generic: ReadonlySet<string>
+  readonly refused: ReadonlyMap<string, readonly string[]>
+  readonly diagnostics: readonly { readonly code: string; readonly span: { readonly file: string; readonly line: number } }[]
+}> {
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const modules = [INPUT, SCHEMA].map((path) => program.modules.find((m) => m.path === path) as TsirModule)
+  const generic = new Set<string>()
+  for (const mod of modules) {
+    const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+    const throwers = throwingFunctions(mod)
+    for (const f of mod.functions) if (errorTypeName(f, decls, throwers) === null) generic.add(`${mod.path}#${f.name}`)
+  }
+  const refused = new Map(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split(":")[1]!, o.codes]))
+  return { modules, generic, refused, diagnostics: program.diagnostics as never }
+}
+
+const show = (v: unknown): string => JSON.stringify(v)
+
+describe("checker strings keep their exact UTF-16 code units (T-P2-48)", () => {
+  it("literal-union members, tags, property names and Schema tags agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
+    const { modules, generic, refused, diagnostics } = await fixture()
+    const exports = new Map<string, Record<string, (...xs: unknown[]) => unknown>>()
+    for (const path of [INPUT, SCHEMA]) exports.set(path, (await import(pathToFileURL(join(REPO, path)).href)) as Record<string, (...xs: unknown[]) => unknown>)
+    const guards = ROWS.map((row) => {
+      const node = exports.get(row.module)![row.fn]!(...row.args)
+      const fn = `${namespacePrefix(row.module)}.${row.fn}`
+      const c = `(${fn}${generic.has(`${row.module}#${row.fn}`) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+    })
+    expect(guards.length).toBe(292)
+    const emitted = modules.flatMap((m) => moduleText(m)).join("\n")
+    expect(emitted).not.toMatch(/-- TSL-E5/)
+    // No lone surrogate reaches Lean CODE as U+FFFD (names are ⟪XXXX⟫-quoted,
+    // T-P2-46; strings are `ofUnits`, T-P2-47). The docstrings that write a
+    // synthesized `decl.name` raw are T-P2-50's (comments only).
+    const lines = emitted.split("\n")
+    expect(lines.filter((l) => !isWellFormedUtf16(l) && !l.startsWith("/-- `"))).toEqual([])
+    expect(lines.filter((l) => !isWellFormedUtf16(l)).length).toBe(9)
+    const result = await lean(`${HEADER(modules)}\n${emitted}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    // What no literal of the source spells stays refused, located.
+    expect([...refused].filter(([id]) => id.startsWith(DIR)).sort()).toEqual([
+      [`${INPUT}#Mapped`, ["TSL-E100"]],
+      [`${INPUT}#Spliced`, ["TSL-E100"]],
+      [`${INPUT}#mappedOk`, ["TSL-E100"]],
+      [`${INPUT}#splicedLen`, ["TSL-E100"]],
+    ])
+    const located = diagnostics.filter((d) => d.span.file === INPUT).map((d) => [d.code, d.span.line]).sort()
+    expect(located).toEqual([["TSL-E100", 82], ["TSL-E100", 83], ["TSL-E100", 84], ["TSL-E100", 85]])
+  })
+})

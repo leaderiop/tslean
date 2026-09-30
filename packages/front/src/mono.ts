@@ -2,6 +2,7 @@ import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { Checker, Node, SourceFile } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
+import { exactPropertyName } from "./types.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
 
 /** Generic monomorphization (T-P0-19, review 08 D-10).
@@ -238,6 +239,7 @@ function unifyAgainst(
   }
   const formalProperties = propertiesOf(checker, formal)
   const actualProperties = propertiesOf(checker, actual)
+  if (formalProperties === undefined || actualProperties === undefined) return false
   if (formalProperties.length > 0 && actualProperties.length > 0) {
     let matched = false
     for (const formalProperty of formalProperties) {
@@ -268,10 +270,18 @@ function unionConstituents(type: CheckerType): readonly (CheckerType | undefined
   return undefined
 }
 
-function propertiesOf(checker: Checker, type: CheckerType): readonly { name: string; type: CheckerType | undefined }[] {
+/** The properties of a type by EXACT name: the checker reports a lone
+ * surrogate as three U+FFFD, so `"\uD800"` and `"\uDC00"` would pair with each
+ * other and infer a binding TypeScript never made. A name no declaration
+ * spells leaves the type unpaired (`undefined`): the tuple is not inferred
+ * and the call is refused, never guessed (T-P2-48). */
+function propertiesOf(checker: Checker, type: CheckerType): readonly { name: string; type: CheckerType | undefined }[] | undefined {
   try {
-    return checker.getPropertiesOfType(type).map((symbol) => {
-      const name = (symbol as unknown as { name?: string }).name ?? ""
+    const symbols = checker.getPropertiesOfType(type)
+    const names = symbols.map((symbol) => exactPropertyName(undefined, symbol))
+    if (names.some((name) => name === undefined)) return undefined
+    return symbols.map((symbol, i) => {
+      const name = names[i]!
       let propertyType: CheckerType | undefined
       try {
         propertyType = checker.getTypeOfSymbol(symbol)

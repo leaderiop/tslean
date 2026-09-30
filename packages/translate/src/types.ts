@@ -33,9 +33,15 @@ export interface TypeContext {
 }
 
 /** The Lean name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
- * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. */
+ * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. `<Name>`
+ * keeps `[A-Za-z0-9_]` and spells every other UTF-16 unit `ᵤXXXX` (its hex;
+ * `ᵤ` is a Lean identifier character, so the name stays plain and composes,
+ * `enc_<name>`, `<name>.mk`). The spelling is injective (`ᵤ` itself is
+ * escaped): synthesized names differing only in a lone surrogate, U+FFFD or
+ * punctuation (`Shape\uD801`, `Shape\uDC01`, `Shape\uFFFD`; `a-b`, `a_b`)
+ * are distinct Lean names, where `_` for each merged them (T-P2-48). */
 export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string {
-  const fragment = id.replace(/^t:[^#]*#/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")
+  const fragment = id.replace(/^t:[^#]*#/, "").replaceAll(/[^a-zA-Z0-9_]/g, (c) => `ᵤ${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
   const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
   return `${prefix}_${fragment}`
 }
