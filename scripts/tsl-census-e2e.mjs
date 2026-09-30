@@ -23,7 +23,9 @@
  * Lean status of a translated declaration (never optimistic):
  *   - `lean-failed`: a build error is attributed to it; or its module did not
  *     build with an error the source map cannot attribute (before the first
- *     declaration, or unlocated) — then every declaration of the module.
+ *     declaration, or unlocated) — then every declaration of the module; or,
+ *     after a passing build, it is not in the built environment, or an audit
+ *     finding (forbidden token, disallowed axiom) is located at it.
  *   - `lean-blocked`: its module was not built because a module it imports
  *     failed; or it reaches (through the TSIR references of its body or type:
  *     callees, constants, record types, transitively) a declaration that is
@@ -188,6 +190,28 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
       reason.set(d.id, ms.blockedBy.map((b) => `imports ${b}, which did not build`))
     }
   }
+  // After a passing build: a translated declaration the introspection did not
+  // find in the built environment did not check, and an audit finding (a
+  // forbidden token, a disallowed axiom) fails the declarations it is located
+  // at; an audit finding located nowhere leaves no number to report.
+  if (buildStep?.status === "pass") {
+    for (const d of translated) {
+      if (d.build !== "missing" || status.has(d.id)) continue
+      status.set(d.id, "lean-failed")
+      reason.set(d.id, [`${d.translation.lean} is not in the built environment`])
+    }
+  }
+  for (const f of report.steps.find((s) => s.step === "audit")?.failures ?? []) {
+    if (f.ts.length === 0) {
+      problems.push(`the audit failed with a finding located at no declaration: ${f.message}`)
+      continue
+    }
+    for (const t of f.ts) {
+      status.set(t.decl, "lean-failed")
+      if (!reason.has(t.decl)) reason.set(t.decl, [])
+      reason.get(t.decl).push(`audit: ${f.lean === null ? "" : `${f.lean.file}:${f.lean.line}: `}${clip(f.message)}`)
+    }
+  }
   // Reach: a declaration that refers (transitively) to one that did not check.
   const known = new Set(report.declarations.map((d) => d.id))
   const refs = new Map()
@@ -279,7 +303,7 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
         e2e: "extraction outcome `extracted` (a function or value; not a type, not a re-export), translated by the translator, and lean-checked",
         e2eRate: "e2e / every declaration outcome of the project (the front census's denominator)",
         "lean-checked": "Lean elaborated the declaration and the kernel accepted it, with no build error attributed to it or to any declaration it refers to (transitively)",
-        "lean-failed": "a build error is attributed to the declaration through the source map, or its module failed with an error no declaration can be given",
+        "lean-failed": "a build error is attributed to the declaration through the source map, or its module failed with an error no declaration can be given, or (after a passing build) it is missing from the built environment or an audit finding is located at it",
         "lean-blocked": "its module was not built because an imported module failed, or it refers (transitively) to a lean-failed or lean-blocked declaration",
         "not-reached": "not translated: refused by the front end or the translator, or absent from TSIR",
         audit: "the axiom audit and kernel replay (verify's audit step) run only when the whole library builds; see verify.steps",

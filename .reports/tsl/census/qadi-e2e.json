@@ -12,7 +12,7 @@
     "e2e": "extraction outcome `extracted` (a function or value; not a type, not a re-export), translated by the translator, and lean-checked",
     "e2eRate": "e2e / every declaration outcome of the project (the front census's denominator)",
     "lean-checked": "Lean elaborated the declaration and the kernel accepted it, with no build error attributed to it or to any declaration it refers to (transitively)",
-    "lean-failed": "a build error is attributed to the declaration through the source map, or its module failed with an error no declaration can be given",
+    "lean-failed": "a build error is attributed to the declaration through the source map, or its module failed with an error no declaration can be given, or (after a passing build) it is missing from the built environment or an audit finding is located at it",
     "lean-blocked": "its module was not built because an imported module failed, or it refers (transitively) to a lean-failed or lean-blocked declaration",
     "not-reached": "not translated: refused by the front end or the translator, or absent from TSIR",
     "audit": "the axiom audit and kernel replay (verify's audit step) run only when the whole library builds; see verify.steps"

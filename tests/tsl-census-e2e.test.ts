@@ -114,6 +114,21 @@ describe("e2eCensus: Lean status per declaration (T-P2-12)", () => {
     expect(unlocated.declarations.find((x: { decl: string }) => x.decl === "v:b.ts#importer").lean).toBe("lean-blocked")
   })
 
+  it("after a passing build: a declaration missing from the environment or located by an audit finding is lean-failed; an unlocated finding is an inconsistency", () => {
+    const built = leanModules.map((m) => ({ ...m, built: true }))
+    const passing = report(rows.map((r) => ({ ...r, build: r.id === "v:c.ts#ok" ? "missing" : "built" })), [])
+    const audited = { ...passing, steps: passing.steps.map((s) => (s.step === "audit" ? { ...s, status: "fail", failures: [failure("R/A.lean", 7, ["v:a.ts#fine"], 'forbidden Lean token "sorry"')] } : s)) }
+    const { census, problems } = e2eCensus({ outcomes, report: audited, tsirModules, leanModules: built, header: {} })
+    expect(problems).toEqual([])
+    const lean = (id: string) => census.declarations.find((d: { decl: string }) => d.decl === id)
+    expect(lean("v:c.ts#ok")).toMatchObject({ lean: "lean-failed", leanReason: ["R.c.ts.ok is not in the built environment"] })
+    expect(lean("v:a.ts#fine")).toMatchObject({ lean: "lean-failed", leanReason: ['audit: R/A.lean:7: forbidden Lean token "sorry"'] })
+    expect(lean("v:b.ts#importer").lean).toBe("lean-blocked")
+    expect(lean("v:a.ts#bad").lean).toBe("lean-checked")
+    const nowhere = { ...passing, steps: passing.steps.map((s) => (s.step === "audit" ? { ...s, status: "fail", failures: [{ message: "check-lean-axioms R exited 1", lean: null, theorem: null, ts: [] }] } : s)) }
+    expect(e2eCensus({ outcomes, report: nowhere, tsirModules, leanModules: built, header: {} }).problems).toEqual(["the audit failed with a finding located at no declaration: check-lean-axioms R exited 1"])
+  })
+
   it("reports an inconsistency instead of a number: extract and verify disagree, a built module with an error", () => {
     const disagree = e2eCensus({ outcomes: outcomes.map((o) => (o.decl === "v:c.ts#ok" ? { ...o, status: "refused", codes: ["TSL-E103"] } : o)), report: report(rows, []), tsirModules, leanModules: leanModules.map((m) => ({ ...m, built: true })), header: {} })
     expect(disagree.problems).toEqual(["v:c.ts#ok: refused by extract, not by verify"])
