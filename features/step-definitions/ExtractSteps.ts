@@ -164,16 +164,9 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
     assert.equal(located.split(":")[1], line, `expected line ${line}, got: ${located}`)
   })
 
-  Then('the output contains no "TSL-E001" claim of refusal', function* () {
+  Then("the output directory was not written", function* () {
     assert.ok(lastRun !== undefined, "no extraction ran")
-    // GAP-EXTRACT-PROJECT-ERRORS: once project errors propagate, this
-    // scenario flips to exit 2 + a located TSL-E001 (see the feature file).
-    assert.ok(!lastRun.stdout.includes("TSL-E001"), `unexpected TSL-E001:\n${lastRun.stdout}`)
-  })
-
-  Then('the output contains no "TSL-E002" claim of refusal', function* () {
-    assert.ok(lastRun !== undefined, "no extraction ran")
-    assert.ok(!lastRun.stdout.includes("TSL-E002"), `unexpected TSL-E002:\n${lastRun.stdout}`)
+    assert.ok(!lastRun.wroteProgramJson, "a refused project must not write program.tsir.json")
   })
 
   Then('no diagnostic cites "TSL-E251" or "TSL-E213"', function* () {

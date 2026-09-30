@@ -1,4 +1,5 @@
 import type { TsirModule } from "@ts-lean/tsir"
+import { currentLeanRoot } from "./layout.ts"
 import { declName, leanName, localName } from "./types.ts"
 
 /** Names the translator invents, kept apart from the names of the source
@@ -65,7 +66,14 @@ const TYPE_NAME = /^(?:Record|Enum|Alias|Union|Shape)_/
 
 /** Is `name` (a source spelling) one the emitted Lean uses unqualified? */
 export function isEmitterVocabulary(name: string): boolean {
-  return EMITTER_VOCABULARY.has(name) || TYPE_NAME.test(name)
+  return inVocabulary(name) || TYPE_NAME.test(name)
+}
+
+/** {@link EMITTER_VOCABULARY}, plus the root namespace being emitted under
+ * when it is not the default (`withLeanRoot`, T-P2-43): a cross-module callee
+ * is `<Root>.M.f`, so a local spelled like the root would capture it. */
+function inVocabulary(name: string): boolean {
+  return EMITTER_VOCABULARY.has(name) || name === currentLeanRoot()
 }
 
 /** The Lean name of a module function or constant. A declaration spelled
@@ -127,7 +135,7 @@ export function reservingFresh(fresh: (base: string) => string, reserved: Readon
   // The vocabulary SET only: the type-name pattern would hold for every
   // candidate of a base like `Record_X` (a function of that name), and the
   // module's own type names are in `reserved` already.
-  const collides = (name: string): boolean => reserved.has(name) || prefixes.has(name) || EMITTER_VOCABULARY.has(name)
+  const collides = (name: string): boolean => reserved.has(name) || prefixes.has(name) || inVocabulary(name)
   return (base: string): string => {
     let name = fresh(base)
     while (collides(name)) name = fresh(base)

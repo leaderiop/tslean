@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.21 |
+> | Revision | 1.22 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.22 (2026-09-30): CCR-EL-170 — T-P2-43 registers `TSL-E510`, a whole-project refusal of the generated layout: a module whose Lean module name component is not a plain identifier (`2fa.ts`, `../x.ts`) or is a keyword (`type.ts`), a module mapping to a Lean module the layout reserves (`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`, `<Root>.<M>.Oracle`), two modules mapping to one Lean module (compared without case, as a case-insensitive file system does), or two modules mapping to one TSIR document (`a/b.ts` and `a__b.ts`; `program.ts` and the program index). Before, a project other than the corpus could not reach the translator, and the corpus has none of these; one generated file would have silently overwritten another. Producer `packages/cli/src/corpus.ts` (`leanLayoutProblems`, `tsirGoldenFiles`); negative tests `packages/cli/test/verify.test.ts` and `extract.test.ts`. The loader block is unchanged, but `TSL-E001`/`TSL-E002` now refuse the project in `ts-lean extract` and `ts-lean verify` (exit 2, located), closing GAP-EXTRACT-PROJECT-ERRORS. |
 > | Change History | 1.21 (2026-09-30): CCR-EL-168 — T-P2-39 registers `TSL-E509`. A value thrown by a function whose error type is the opaque carrier `TsLean.TslValue` (the thrown type is not a declared record or union: `throw 7`, `throw "negative"`) was emitted as itself, `throwJs (JsNum.int 7)`, which does not elaborate against `TslValue`, so the whole emitted module failed. The translator now throws the value's `tsl-value/0` encoding (EL-COMP-009) by the library encoders the DRT oracle uses (`TsLean.Oracle.encNum`, `encStr`, `encBool`, `encUnit`, `encList`, `encOption`, `encMap`, `encSet`; a `TslValue` already, such as an opaque library value, as it is), and refuses with `TSL-E509` a thrown value the library cannot encode (a record or union, whose codecs live in the oracle modules; `null`, which is no `tsl-value/0` value; a `bigint`, a function, a tuple). A variant record cast to its union and thrown where the union is the declared error type takes the union's constructor. |
 > | Change History | 1.20 (2026-09-30): CCR-EL-164 — T-P0-52. `TSL-E215` narrows: an assignment, a compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`) or `++`/`--` (prefix or postfix) whose value is discarded — an expression statement, a `for` initialiser or update, an operand of a comma list there — lowers to `assign` (`x = x ± 1` over the checked `JsNum` arithmetic, exact for every number: ToNumeric of a number is the number); it stays refused at a value position (`xs[i++]`, `const y = x++`), on a place that is not a `number` (ToNumeric of a bigint or an object is not modelled), and for `**=`/logical assignments. `TSL-E214` now covers `**` (it lowered to `floorDiv`: `2 ** 3` was 0 in the model, 8 in JavaScript). `TSL-E235` is produced only for a case that can reach its end: a case ending in `continue`, `break L`, `continue L`, `throw`, or an `if` whose branches all leave, cannot fall through; a `break` ends a case of a switch outside any loop (it was `TSL-E230`, "`break` outside a loop"). `TSL-E237` is retired (registered, never produced): the translator carries a `continue` of any enclosing labelled loop out of the inner ones (ADR-EL-010 as amended, T-P2-32), and the loop label stack is now pushed and popped by every loop kind (a `continue outer` at the level of a labelled `while` holding a `for` was refused). New `TSL-E241`: a declaration whose lowering throws is refused with a located diagnostic naming the failure, and the other declarations still lower (a `for` update `i += 1` threw `node.getStart is not a function` out of `extractProgram`, losing every declaration of every module). |
 > | Change History | 1.19 (2026-09-30): CCR-EL-162 — T-P3-11 (human gate H-12, option b): `TSL-E305` is produced by extraction on every program, with no option to turn it off (EL-COMP-007 §6, §13). A first-position spread over a non-exact value of a declared record is admitted under the sixth realm assumption and produces no `TSL-E305`; a widening of a non-exact value to a record type naming a field the value's type does not declare is a new `TSL-E305` case. `TSL-E260` accepts the keyword `exact` (`//@ exact <param>`, one parameter name), and `TSL-E262` covers an `//@ exact` naming no parameter of its function. No code is added. |
@@ -305,5 +306,21 @@ Registered by T-P2-32 (CCR-EL-159). Producers: `packages/translate/src/refusal.t
 Each code has a negative test in `packages/translate/test/`
 (`stmt.test.ts`, `funs.test.ts`, `sourcemap.test.ts`, `alias-groups.test.ts`).
 `TSL-E509` is registered by T-P2-39 (CCR-EL-168), raised from `stmt.ts`
-(negative test: `throw-values.test.ts`). `TSL-E510`–`TSL-E599` are reserved
-for the translator lane and MUST NOT be emitted until registered here.
+(negative test: `throw-values.test.ts`).
+
+`TSL-E510` (T-P2-43, CCR-EL-170) is not a declaration refusal: it refuses a
+whole project whose modules the generated layout cannot hold, before
+anything is written, with one located diagnostic (`<module>:1:1`) per module
+involved. Producer: `packages/cli/src/corpus.ts` (`leanLayoutProblems` for
+the Lean tree, raised by `ts-lean translate` and `ts-lean verify --project`;
+`tsirGoldenFiles` for the TSIR documents, raised by `ts-lean extract --out`
+and `verify --project`). Negative tests: `packages/cli/test/verify.test.ts`
+("refuses modules the generated Lean layout cannot hold") and
+`packages/cli/test/extract.test.ts`.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E510` | translate | The project's modules do not fit the generated layout: a Lean module name component that is not a plain identifier or is a keyword, a module mapping to a Lean module the layout reserves (`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`, `<Root>.<M>.Oracle`), two modules mapping to one Lean module (compared without case), or two modules mapping to one TSIR document. One generated file would overwrite another, or name a module Lean cannot import. | `a-b.ts` and `aB.ts` (both `<Root>.AB`); `oracle.ts`; `2fa.ts`; `program.ts` next to `program.tsir.json` | Rename the file. |
+
+`TSL-E511`–`TSL-E599` are reserved for the translator lane and MUST NOT be
+emitted until registered here.

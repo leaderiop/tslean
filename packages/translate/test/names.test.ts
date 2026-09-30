@@ -11,10 +11,17 @@ import {
 } from "../src/names.ts"
 import {
   checkModuleCollision,
+  currentLeanRoot,
+  leanRootProblem,
   moduleFiles,
   moduleNamespace,
   namespacePrefix,
+  withLeanRoot,
 } from "../src/layout.ts"
+import { declLeanName, isEmitterVocabulary } from "../src/fresh-names.ts"
+import { externalNamespace } from "../src/externals.ts"
+import { shapesNamespace } from "../src/shapes.ts"
+import { oracleModule, oracleNamespace } from "../src/oracle.ts"
 
 describe("name mangling: keywords", () => {
   it("escapes Lean keywords with guillemets", () => {
@@ -98,5 +105,50 @@ describe("module layout", () => {
     expect(namespacePrefix("input.ts")).toBe("TsLeanCorpus.Input")
     const files = moduleFiles("input.ts")
     expect(files.types).toBe("input/Types.lean")
+  })
+})
+
+describe("the root namespace of the generated Lean (T-P2-43)", () => {
+  it("is TsLeanCorpus by default, and every generated name follows withLeanRoot while it runs", () => {
+    expect(currentLeanRoot()).toBe("TsLeanCorpus")
+    expect(externalNamespace()).toBe("TsLeanCorpus.External")
+    const inside = withLeanRoot("MyProj", () => ({
+      prefix: namespacePrefix("lib/util.ts"),
+      external: externalNamespace(),
+      shapes: shapesNamespace(),
+      oracle: oracleNamespace("lib/util.ts"),
+      oracleModule: oracleModule("lib/util.ts"),
+    }))
+    expect(inside).toEqual({
+      prefix: "MyProj.Lib.Util",
+      external: "MyProj.External",
+      shapes: "MyProj.Shapes",
+      oracle: "MyProj.Oracle.Lib.Util",
+      oracleModule: "MyProj.Lib.Util.Oracle",
+    })
+    // Restored afterwards, also when the translation throws.
+    expect(namespacePrefix("lib/util.ts")).toBe("TsLeanCorpus.Lib.Util")
+    expect(() => withLeanRoot("Other", () => {
+      throw new Error("boom")
+    })).toThrow("boom")
+    expect(currentLeanRoot()).toBe("TsLeanCorpus")
+  })
+
+  it("a source name spelled like the root is named apart, as the default root is", () => {
+    expect(isEmitterVocabulary("MyProj")).toBe(false)
+    expect(declLeanName("MyProj")).toBe("MyProj")
+    withLeanRoot("MyProj", () => {
+      expect(isEmitterVocabulary("MyProj")).toBe(true)
+      expect(declLeanName("MyProj")).toBe("MyProj'")
+    })
+    expect(declLeanName("TsLeanCorpus")).toBe("TsLeanCorpus'")
+  })
+
+  it("refuses a root that is not one capitalised identifier, or is reserved", () => {
+    expect(leanRootProblem("MyProj")).toBeNull()
+    for (const bad of ["myProj", "My.Proj", "", "My-Proj", "TsLean", "Lean", "Init", "Option", "Type"]) {
+      expect(leanRootProblem(bad), bad).not.toBeNull()
+      expect(() => withLeanRoot(bad, () => 0), bad).toThrow()
+    }
   })
 })

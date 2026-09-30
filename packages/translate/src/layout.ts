@@ -3,8 +3,9 @@
  *   `<Module>/Types.lean`                    — record/enum/union declarations
  *   `<Module>/Funs.lean`                     — function definitions
  *   `<Module>/FunsExternal_Template.lean`    — extern signatures for the proof side
- * The module namespace is `TsLeanCorpus.<PascalPath>` derived from the
- * module's repository-relative path. */
+ * The module namespace is `<Root>.<PascalPath>` (`TsLeanCorpus.<PascalPath>`
+ * by default, {@link withLeanRoot}) derived from the module's
+ * repository-relative path. */
 
 /** Convert a module's repository-relative path to its PascalCase namespace
  * suffix. `apps/ledger-service.ts` → `AppsLedgerService`. */
@@ -37,9 +38,60 @@ export function moduleFiles(modulePath: string): {
   }
 }
 
-/** The Lean namespace prefix for a module: `TsLeanCorpus.<PascalPath>`. */
+/** The root namespace of the generated Lean when none is chosen: the
+ * repository corpus (`lean/TsLeanCorpus/**`). */
+export const DEFAULT_LEAN_ROOT = "TsLeanCorpus"
+
+/** Root names a generated tree must not take: the TsLean library every
+ * generated file imports and opens, the Lean toolchain's own roots, the
+ * keywords that are capitalised, and the names the emitted Lean uses
+ * unqualified (`Option`, `List`, …: a namespace of that name would change
+ * what they resolve to inside the generated modules). */
+const RESERVED_LEAN_ROOTS: ReadonlySet<string> = new Set([
+  "TsLean", "Init", "Std", "Lean", "Lake", "Type", "Prop", "Sort",
+  "Option", "List", "Bool", "Unit", "Int", "Nat", "String", "Array", "IO", "Except", "ExceptT", "Id",
+])
+
+/** Why `root` cannot be the root namespace of a generated tree, or `null`.
+ * It is one Lean identifier component (the root module `<Root>.lean` and the
+ * directory `<Root>/` hold the tree), capitalised like every module name the
+ * translator derives. */
+export function leanRootProblem(root: string): string | null {
+  if (!/^[A-Z][A-Za-z0-9_]*$/.test(root)) return `the root namespace must be one capitalised Lean identifier ([A-Z][A-Za-z0-9_]*), got ${JSON.stringify(root)}`
+  if (RESERVED_LEAN_ROOTS.has(root)) return `the root namespace ${root} is reserved (the TsLean library, a Lean toolchain root, a keyword, or a name the generated Lean uses unqualified)`
+  return null
+}
+
+let leanRoot: string = DEFAULT_LEAN_ROOT
+
+/** The root namespace the translator is emitting under. */
+export function currentLeanRoot(): string {
+  return leanRoot
+}
+
+/** Run `emit` with every generated name under `root` (`<root>.<PascalPath>`,
+ * `<root>.External`, `<root>.Shapes`, `<root>.Oracle`) instead of
+ * {@link DEFAULT_LEAN_ROOT}, restoring the previous root afterwards. The
+ * translator is synchronous, so the root is in force for exactly the
+ * translation `emit` performs (T-P2-43: a project other than the corpus is
+ * generated under its own root, so a Lake workspace can require this
+ * repository's `TsLean` without two packages providing `TsLeanCorpus`). */
+export function withLeanRoot<T>(root: string, emit: () => T): T {
+  const problem = leanRootProblem(root)
+  if (problem !== null) throw new Error(problem)
+  const saved = leanRoot
+  leanRoot = root
+  try {
+    return emit()
+  } finally {
+    leanRoot = saved
+  }
+}
+
+/** The Lean namespace prefix for a module: `<Root>.<PascalPath>`
+ * (`TsLeanCorpus.<PascalPath>` by default). */
 export function namespacePrefix(modulePath: string): string {
-  return `TsLeanCorpus.${moduleNamespace(modulePath)}`
+  return `${leanRoot}.${moduleNamespace(modulePath)}`
 }
 
 /** Two modules with the same basename produce distinct namespaces because the

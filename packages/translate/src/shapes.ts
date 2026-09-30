@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
+import { currentLeanRoot } from "./layout.ts"
 
 /* ------------------------------------------------------------------ *
  * Structural record identity (T-P2-09-F4).
@@ -31,8 +32,9 @@ import type { TypeDecls } from "./types.ts"
  * where identity is per declaration.
  * ------------------------------------------------------------------ */
 
-/** The namespace `Shapes.lean` declares its structures in. */
-export const SHAPES_NAMESPACE = "TsLeanCorpus.Shapes"
+/** The namespace `Shapes.lean` declares its structures in
+ * (`TsLeanCorpus.Shapes` under the default root). */
+export const shapesNamespace = (): string => `${currentLeanRoot()}.Shapes`
 
 export interface RecordShape {
   /** `Shape_<fields>_<8-hex sha256 of the key>` (unqualified). */
@@ -133,8 +135,8 @@ export function shapeOfRecord(
       }
       return existing
     }
-    const deps = [...key.matchAll(new RegExp(`${SHAPES_NAMESPACE.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
-    const shape: RecordShape = { name, qualified: `${SHAPES_NAMESPACE}.${name}`, lines, deps: [...new Set(deps)].sort() }
+    const deps = [...key.matchAll(new RegExp(`${shapesNamespace().replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
+    const shape: RecordShape = { name, qualified: `${shapesNamespace()}.${name}`, lines, deps: [...new Set(deps)].sort() }
     sink.set(name, shape)
     return shape
   } catch (error) {
@@ -163,7 +165,7 @@ export function collectShapes(modules: readonly TsirModule[]): readonly RecordSh
   return ordered
 }
 
-/** The `lean/TsLeanCorpus/Shapes.lean` file. */
+/** The `<Root>/Shapes.lean` file (`lean/TsLeanCorpus/Shapes.lean`). */
 export function renderShapesFile(shapes: readonly RecordShape[]): string {
   const lines = [
     "import TsLean",
@@ -182,10 +184,10 @@ export function renderShapesFile(shapes: readonly RecordShape[]): string {
     "",
     "open TsLean",
     "",
-    `namespace ${SHAPES_NAMESPACE}`,
+    `namespace ${shapesNamespace()}`,
     "",
   ]
   for (const shape of shapes) lines.push(...shape.lines, "")
-  lines.push(`end ${SHAPES_NAMESPACE}`)
+  lines.push(`end ${shapesNamespace()}`)
   return `${lines.join("\n")}\n`
 }

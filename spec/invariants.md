@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.4 |
+> | Revision       | 1.5 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
 > | Change History | 1.4 (2026-09-30): INV-EL-003 is decided by the kernel, not the text: every declaration outside the toolchain is replayed through the kernel (read from its own module's `.olean`, re-declarations of another module's constant refused, identical theorem copies each replayed, the copies' name prefix `_tslAuditCopy` reserved), axioms are collected from all of them, and compiler overrides and elaboration-time user code are refused; the source scan follows Lean's lexer (interpolated strings) and reads every module outside the toolchain the library imports; the lakefile check refuses option, native-code, target and root keys under any spelling and follows `[[require]]` dependencies, which must pass it too; the trusted base (the toolchain on disk) and what is out of scope (build-time IO, `LEAN_PATH`/elan overrides) are stated; it now covers every audited library, `TsLeanProofs` included (T-P2-45, CCR-EL-169). |
 > | Change History | 1.3 (2026-09-30): INV-EL-008 names the TSIR version range (`tsir/0.1` written, `tsir/0.1` and `tsir/0` read) and the refusal of unknown keys (EL-COMP-005 §8, CCR-EL-161). |
 > | Change History | 1.2 (2026-09-28): INV-EL-006..010 give ADR-EL-002/003/004/005/006 their enforced invariants — workspace boundaries, the single TypeScript API import surface, TSIR validation/determinism, origin-only recognition, and type-valid extracted input — with the merge gates that enforce them (CCR-EL-127). |
@@ -143,8 +144,12 @@ golden manifest's advisory exclusion (T-P0-14, review I4).
 churn destabilizing goldens.
 **Enforcement**: `pnpm check` step 12 (`check-fixture-types`, merge-gate
 14 — baseline must stay empty) and step 72 (goldens exclude advisories,
-merge-gate 27). Recorded gap (GAP-EXTRACT-PROJECT-ERRORS, T-P0-16,
-2026-09-28): the CLI's exit-2 refusal on project errors lands when
-`extractProgram` propagates `loaded.errors`; the fixture-level input
-contract is already enforced.
+merge-gate 27). The CLI refuses a project with project errors: `ts-lean
+extract` and `ts-lean verify` extract through `extractTypeValid`
+(`packages/cli/src/corpus.ts`), which throws on `loaded.errors` (TSL-E001,
+TSL-E002) before anything is lowered, so the command exits 2 with the
+located diagnostics and writes nothing (REQ-EL-011 BDD-S38/S39,
+`packages/cli/test/extract.test.ts`, `verify.test.ts`). The gap recorded as
+GAP-EXTRACT-PROJECT-ERRORS (T-P0-16, 2026-09-28) is closed by T-P2-43
+(CCR-EL-170).
 **Related**: [BEH-EL-009](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-006](./decisions/006-type-valid-input-only.md)

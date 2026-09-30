@@ -1,7 +1,7 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
-import { externalSignature, EXTERNAL_NAMESPACE } from "./externals.ts"
+import { externalSignature, externalNamespace } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { namespacePrefix } from "./layout.ts"
 import { isNilType, isOptionType, leanName, leanType, localName } from "./types.ts"
@@ -725,7 +725,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const applied = [`${EXTERNAL_NAMESPACE}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const applied = [`${externalNamespace()}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }

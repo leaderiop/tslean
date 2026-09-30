@@ -24,7 +24,8 @@
  *   (their constructors), never theorems.
  * - `TSL_DECL`: per corpus Lean declaration named by the source maps: does it
  *   exist in the built environment, the corpus declarations its definition
- *   reaches (the dependency closure through `TsLeanCorpus`/`TsLean`), and
+ *   reaches (the dependency closure through the generated root, `TsLeanCorpus`
+ *   for the corpus, and `TsLean`), and
  *   whether a model fault (`TsLean.JsFault.model`) or an opaque constant is
  *   reachable (a syntactic over-approximation: "none" means no path exists).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
@@ -33,9 +34,12 @@ import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
 
 const lit = (s: string): string => JSON.stringify(s)
 
-export function introspectionProgram(proofLib: string, corpusNames: readonly string[]): string {
-  return `import ${proofLib}
-import TsLeanCorpus
+/** The metaprogram for a proof library (`null`: none, so no theorem is
+ * listed and the kernel replay has nothing to check) over the translated
+ * declarations `corpusNames`, all under the root namespace `root` (the
+ * generated library's name: `TsLeanCorpus` for the corpus, T-P2-43). */
+export function introspectionProgram(proofLib: string | null, corpusNames: readonly string[], root = "TsLeanCorpus"): string {
+  return `${proofLib === null ? "" : `import ${proofLib}\n`}import ${root}
 import Lean
 ${KERNEL_AUDIT_LEAN}
 open Lean Meta Elab Command
@@ -43,17 +47,17 @@ open Lean Meta Elab Command
 namespace TslVerifyIntrospect
 open TslKernelAudit (sortNames moduleOf)
 
-def proofLib : Name := ${lit(proofLib)}.toName
-def corpusPrefix : Name := \`TsLeanCorpus
+def proofLib? : Option Name := ${proofLib === null ? "none" : `some ${lit(proofLib)}.toName`}
+def corpusPrefix : Name := ${lit(root)}.toName
 def libPrefix : Name := \`TsLean
 def modelFault : Name := \`TsLean.JsFault.model
 
 /-- Declared in a module of the proof library (private declarations and
-declarations outside the library's namespace included). -/
+declarations outside the library's namespace included); nothing without one. -/
 def inProofLib (env : Environment) (n : Name) : Bool :=
-  match moduleOf env n with
-  | some m => proofLib.isPrefixOf m
-  | none => false
+  match proofLib?, moduleOf env n with
+  | some lib, some m => lib.isPrefixOf m
+  | _, _ => false
 
 /-- Corpus constants and opaque constants (outside the toolchain) reached from
 \`roots\`, following the proof library's own definitions, inductive types and

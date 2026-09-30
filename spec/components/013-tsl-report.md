@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.1 |
+> | Revision | 1.2 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-09-30): CCR-EL-170 — T-P2-43: `verify --project` runs every step on a project other than the corpus, in a generated Lake workspace (its TSIR and manifest under `tsir/`, the translated tree under a root namespace of its own, a lakefile requiring this repository for `TsLean`, an optional proof library), instead of reporting translate/build/audit/theorems `skipped`; `proofLibrary` is `null` without one and nothing is claimed. `ts-lean translate` reads the output of `ts-lean extract --out` (which now writes the `tsir-goldens/1` manifest), takes `--namespace` (default `TsLeanCorpus`, byte-identical corpus), removes the generated files it no longer produces under the `<Root>/` tree it owns (never a file it does not generate: refused, exit 2), and refuses modules the layout cannot hold (`TSL-E510`, exit 2). Every extraction refuses an ill-typed project or one without `strict` (TSL-E001/TSL-E002, exit 2, located). |
 > | Change History | 1.1 (2026-09-30): CCR-EL-169 — T-P2-45: the **audit** step replays every declaration of the audited libraries outside the toolchain through the kernel (the replay the **theorems** step already ran, now one shared implementation) and refuses compiler overrides and elaboration-time user code; a declaration added without kernel checking fails the audit, not only the theorems step. Both steps read each constant from its declaring module's own `.olean` data and refuse a module that re-declares another module's constant (the kernel result is not `ok` then). |
 > | Change History | 1.0 (2026-09-30): CCR-EL-166 — T-P2-10 establishes `ts-lean translate`, `ts-lean verify` and the `tsl-report/0` document: the pipeline steps and exit codes, the report shape, the PROVEN/UNPROVEN claim levels (BOUNDED, TESTED, REFUTED, ASSUMED reserved), the assumption register, how a theorem is attributed to TypeScript declarations and to the assumptions it rests on, and how failures are located at TypeScript source lines. Reviewer amendment (omp-reviewer): PROVEN also requires the kernel replay of the theorem's dependency closure outside the toolchain (§3, `kernelChecked`); hypotheses are classified by the opaque constants they constrain and `about` follows the proof library's declarations by module (§3); the golden manifest is decoded strictly (§1.1); the corpus golden is the report's digest (§6, `--digest`). |
 
@@ -22,35 +23,66 @@ its axioms; and every theorem lists what it rests on.
 
 ### 1.1 `ts-lean translate`
 
-`ts-lean translate [--tsir <dir>] [--out <dir>] [--check]` reads TSIR goldens
-(`manifest.json` in the `tsir-goldens/1` layout plus one module document per
-module named by the manifest) and writes the Lean workspace
-(`TsLeanCorpus.lean`, `TsLeanCorpus/**`: modules, `tsl-map/1` source maps
-(EL-COMP-004), externals, shapes, DRT oracles). TSIR is consumed only through
-the strict decoder (EL-COMP-005 §8.2): the manifest states the version, and a
-version outside the accepted range, an undeclared key at any depth (in a
-module document or in the manifest and its rows), or a module document the
-manifest does not name is refused. The output is byte
-for byte what `scripts/gen-corpus-lean.mjs` produces (one implementation,
-`packages/cli/src/corpus.ts`).
+`ts-lean translate [--tsir <dir>] [--out <dir>] [--namespace <Root>]
+[--check]` reads TSIR goldens (`manifest.json` in the `tsir-goldens/1` layout
+plus one module document per module named by the manifest: the committed
+corpus goldens, or the output of `ts-lean extract --out`, whose program index
+`program.tsir.json` is not a module document) and writes the Lean workspace
+(`<Root>.lean`, `<Root>/**`: every module the manifest names, `tsl-map/1`
+source maps (EL-COMP-004), externals, shapes, DRT oracles). `<Root>` is
+`--namespace`, one capitalised Lean identifier that is not `TsLean`, a Lean
+toolchain root, a capitalised keyword, or a name the generated Lean uses
+unqualified; every generated name is under it (`<Root>.<PascalPath>.<decl>`,
+`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`). The default,
+`TsLeanCorpus`, is the corpus: the output is byte for byte what
+`scripts/gen-corpus-lean.mjs` produces (one implementation,
+`packages/cli/src/corpus.ts`). TSIR is consumed only through the strict
+decoder (EL-COMP-005 §8.2): the manifest states the version, and a version
+outside the accepted range, an undeclared key at any depth (in a module
+document or in the manifest and its rows), or a module document the manifest
+does not name is refused. Modules the generated layout cannot hold are
+refused as a whole (`TSL-E510`, EL-COMP-008: a module name component that is
+not a Lean identifier, a reserved Lean module, two modules in one Lean module
+compared without case), located at each module, nothing written.
+
+The `<Root>/` tree under `--out` is the translator's. In write mode a file
+under it that the translator no longer produces (a module deleted or renamed)
+is removed, with the directories that empties, so a later `--check` finds no
+orphan. A file there that the translator does not generate (a generated Lean
+file says `do not edit`; a source map is a `tsl-map/1` document) is never
+deleted: the write is refused before anything is written.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | every declaration translated (written, or identical under `--check`) |
 | 1 | a declaration was refused by the translator (listed with its code and TS location; files written) |
-| 2 | input refused: usage error, unreadable or undecodable TSIR |
+| 2 | input refused: usage error, unreadable or undecodable TSIR, modules the layout cannot hold (`TSL-E510`), a file under `<Root>/` the translator does not generate |
 | 3 | `--check`: a stale, missing or orphan file |
+
+`ts-lean extract --project <tsconfig> --out <dir>` writes what `translate`
+reads: one canonical document per module, `program.tsir.json`, and the
+`tsir-goldens/1` manifest (`source`: the tsconfig relative to its directory;
+`scope`: `.`, every module of the project), and removes a module document of
+an earlier run the manifest no longer names. Like every extraction of the
+CLI it first requires the project to type-check (ADR-EL-006, INV-EL-010):
+an error-category TypeScript diagnostic (`TSL-E001`) or a missing `strict`
+(`TSL-E002`) refuses the project before anything is lowered, exit 2 with
+each diagnostic located (`<file>:<line>:<col>: <code> <message>`), nothing
+written.
 
 ### 1.2 `ts-lean verify`
 
 `ts-lean verify [--gate] [--report <file>] [--digest <file>] [--root <dir>]
-[--lake-root <dir>] [--proofs <LeanLib>] [--project <tsconfig>]` runs five
-steps, always in this order, and records each as `pass`, `fail` or
-`skipped`:
+[--lake-root <dir>] [--proofs <LeanLib>]` (the repository corpus) and
+`ts-lean verify --project <tsconfig> [--workspace <dir>] [--namespace <Root>]
+[--proofs <LeanLib> --proof-dir <dir>] …` (any other project, §1.3) run five
+steps, always in this order, and record each as `pass`, `fail` or
+`skipped`. On the corpus:
 
 1. **extract** — the TypeScript project (`fixtures/tsconfig.json`) extracts
    to the committed TSIR goldens, byte for byte. A project that cannot be
-   opened, or whose source no longer extracts to the goldens, fails.
+   opened, that does not type-check (`TSL-E001`/`TSL-E002`, located), or
+   whose source no longer extracts to the goldens, fails.
 2. **translate** — the committed goldens, strictly decoded, translate to the
    committed Lean corpus, byte for byte.
 3. **build** — `lake build TsLeanCorpus <ProofLib>` succeeds.
@@ -76,11 +108,43 @@ never assumed. The verdict is `pass` exactly when every step passed.
 | 2 | usage error, or the project was refused before anything was checked |
 
 `--gate` prints only the step lines and located failures (the per-declaration
-table is in the report). `--digest` also writes the report's digest (§6). `--project` naming a project other than the corpus
-extracts it and reports every other step `skipped` (no committed workspace
-exists for it), so the verdict is `fail`. `--lake-root`/`--proofs` select a
-proof library in another Lake workspace that requires this repository (a
-scratch proof never touches the repository).
+table is in the report). `--digest` also writes the report's digest (§6).
+`--lake-root`/`--proofs` select a proof library in another Lake workspace that
+requires this repository (a scratch proof never touches the repository).
+
+### 1.3 `ts-lean verify --project`
+
+A project other than the corpus has no committed goldens, Lean tree or
+proofs; `verify` generates them in a Lake workspace (`--workspace`, default
+`workspace/` next to `--report`) and runs the same five steps there:
+
+1. **extract** — the project type-checks (`TSL-E001`/`TSL-E002` refuse it:
+   the step fails with each diagnostic at its TypeScript location, every
+   other step is `skipped`, exit 2) and extracts; its TSIR and manifest are
+   written to `<workspace>/tsir` (what `ts-lean extract --out` writes;
+   `TSL-E510` when two modules share a TSIR document).
+2. **translate** — that TSIR, read back through the strict decoder, is
+   translated under the root namespace `--namespace` (default
+   `TsLeanProject`; never a library of `--root`, which the workspace
+   requires) to `<workspace>/<Root>.lean` and `<Root>/**`, with the
+   ownership rule of §1.1 (`TSL-E510` fails the step).
+3. **build** — the generated `lakefile.toml` requires `--root` (this
+   repository, for `TsLean`) by path and declares `<Root>` and, when given,
+   the proof library (`--proofs <LeanLib> --proof-dir <dir>`: the library's
+   source directory, holding `<LeanLib>.lean`); `lake build <Root>
+   [<LeanLib>]` succeeds. The workspace's `lean-toolchain` is the
+   repository's.
+4. **audit** — `check-lean-axioms` on `<Root>` and the proof library, in
+   the workspace (the repository is audited through the `[[require]]`).
+5. **theorems** — as on the corpus (§3). Without a proof library there is
+   no theorem and nothing is claimed; the step still requires every
+   translated declaration in the built environment.
+
+The report's `project` is `{ tsconfig: <the tsconfig relative to its
+directory>, sourceRoot: ".", scope: "." }`: TypeScript locations are
+relative to the project's directory, Lean locations to the workspace, and
+`proofLibrary` is `null` without a proof library. The verdict and exit codes
+are those of §1.2.
 
 ## 2. The report
 
@@ -124,7 +188,11 @@ A failure is `{ message, lean, theorem, ts }`: the message, the Lean location
 (`file`, `line`, `column`, relative to the Lake workspace) or `null`, the
 enclosing Lean declaration or `null`, and the TypeScript declarations it is
 about, each `{ decl, file, line, column }` with `file` relative to the
-repository.
+repository (the project's directory under `--project`, §1.3). A refused
+project's diagnostics are failures of the extract step whose message is the
+located diagnostic (`<file>:<line>:<col>: <code> <message>`).
+`project.proofLibrary` is the proof library's name, or `null` when a project
+is verified without one.
 
 ### 2.1 Declarations
 
@@ -263,3 +331,12 @@ kernel never checked fails the kernel replay; and that hypotheses on opaque
 constants (through a definition of any name, a private definition, a
 structure, a class, a corpus function, a local `opaque`) are external while
 attribution follows private definitions, structures and inductive types.
+For a project other than the corpus (T-P2-43) the same file checks that a
+well-typed project passes every step with no theorem claimed and a
+byte-identical second report; that an ill-typed one exits 2 with `TSL-E001`
+at its TypeScript line and nothing translated; that a kernel-checked theorem
+of a `--proof-dir` library is PROVEN about the TypeScript declaration and a
+proof that does not check fails the build at the TypeScript source line;
+that `translate` reads `extract --out` under a root namespace of its own,
+removes what it no longer generates and refuses to touch a file it does not
+generate; and that modules the layout cannot hold are refused (`TSL-E510`).

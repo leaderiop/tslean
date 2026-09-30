@@ -13,6 +13,8 @@ declare module "node:fs" {
   }
   export function readdirSync(path: string, options: { readonly withFileTypes: true }): readonly CliDirent[]
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void
+  export function unlinkSync(path: string): void
+  export function rmdirSync(path: string): void
 }
 
 declare module "node:url" {
@@ -71,6 +73,7 @@ declare const process: {
   readonly execPath: string
   readonly argv: readonly string[]
   readonly env: Readonly<Record<string, string | undefined>>
+  cwd(): string
   hrtime: { readonly bigint: () => bigint }
   exit(code: number): never
 }

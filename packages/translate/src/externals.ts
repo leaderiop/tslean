@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { TsirExternal, TsirModule, TsirType } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { withHeader } from "./guard.ts"
+import { currentLeanRoot } from "./layout.ts"
 
 /** Render a TSIR type as the Lean type syntax used by external templates.
  * v0 surface: JsNum, String, Bool, record references, arrays. The full type
@@ -81,7 +82,7 @@ export function renderExternalTemplate(externals: readonly TsirExternal[]): stri
  * ------------------------------------------------------------------ */
 
 export interface ExternalSignature {
-  /** The Lean constant name (unqualified; declared in `TsLeanCorpus.External`). */
+  /** The Lean constant name (unqualified; declared in `<Root>.External`). */
   readonly name: string
   /** The full `opaque` declaration text (one line). */
   readonly decl: string
@@ -89,8 +90,9 @@ export interface ExternalSignature {
   readonly id: string
 }
 
-/** The namespace External.lean declares its constants in. */
-export const EXTERNAL_NAMESPACE = "TsLeanCorpus.External"
+/** The namespace External.lean declares its constants in
+ * (`TsLeanCorpus.External` under the default root). */
+export const externalNamespace = (): string => `${currentLeanRoot()}.External`
 
 function generalisedType(type: TsirType, vars: Map<string, string>): string {
   const scalar: Record<string, string> = {
@@ -179,7 +181,7 @@ export function collectExternalSignatures(modules: readonly TsirModule[]): reado
   return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-/** The `lean/TsLeanCorpus/External.lean` file: one `opaque` per signature
+/** The `<Root>/External.lean` file (`lean/TsLeanCorpus/External.lean`): one `opaque` per signature
  * (never `axiom`: an opaque constant elaborates against the `Inhabited
  * (JsResult ε α)` instance, so the axiom gate stays clean). */
 export function renderExternalsFile(signatures: readonly ExternalSignature[]): string {
@@ -199,12 +201,12 @@ export function renderExternalsFile(signatures: readonly ExternalSignature[]): s
     "Types local to a module are generalised to the variables `α0 α1 …`.",
     "-/",
     "",
-    `namespace ${EXTERNAL_NAMESPACE}`,
+    `namespace ${externalNamespace()}`,
     "",
   ]
   for (const sig of signatures) {
     lines.push(`/-- \`${sig.id}\` -/`, sig.decl, "")
   }
-  lines.push(`end ${EXTERNAL_NAMESPACE}`)
+  lines.push(`end ${externalNamespace()}`)
   return `${lines.join("\n")}\n`
 }

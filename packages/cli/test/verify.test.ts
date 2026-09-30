@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -267,21 +267,110 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
   }, 900000)
 })
 
-describe("ts-lean verify on another project (T-P2-10)", () => {
-  it("extracts it and reports every other step skipped: never a pass", () => {
-    const dir = tempDir("tsl-verify-project-")
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
-    writeFileSync(join(dir, "index.ts"), "export function double(n: number): number { return n * 2 }\n")
-    const r = runCli(["verify", "--project", join(dir, "tsconfig.json")])
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
-    expect(r.stdout).toMatch(/verify: extract: pass/)
+const PROJECT_TSCONFIG = JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] })
+
+/** A throwaway TypeScript project (outside the repository). */
+function tsProject(files: Readonly<Record<string, string>>): string {
+  const dir = tempDir("tsl-verify-project-")
+  writeFileSync(join(dir, "tsconfig.json"), PROJECT_TSCONFIG)
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, name, ".."), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
+  return dir
+}
+
+const DOUBLE = "export function double(n: number): number {\n  return n * 2\n}\n"
+
+describe("ts-lean verify --project: any project, in a generated Lake workspace (T-P2-43)", () => {
+  it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic", () => {
+    const project = tsProject({ "index.ts": DOUBLE, "lib/is-pos.ts": "export function isPos(n: number): boolean {\n  return n > 0\n}\n" })
+    const out = tempDir("tsl-verify-out-")
+    const run = (report: string) => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, report)])
+    const r = run("a.json")
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    for (const s of ["extract", "translate", "build", "audit", "theorems"]) expect(r.stdout).toMatch(new RegExp(`verify: ${s}: pass`))
+    expect(r.stdout).toContain("lake build TsLeanProject: ok")
+    expect(r.stdout).toContain("check-lean-axioms TsLeanProject: clean")
+    const text = readFileSync(join(out, "a.json"), "utf8")
+    const report = JSON.parse(text) as Report & { project: Record<string, unknown> }
+    expect(validateReport(report)).toEqual([])
+    expect(report.verdict).toBe("pass")
+    expect(report.project).toMatchObject({ tsconfig: "tsconfig.json", sourceRoot: ".", scope: ".", proofLibrary: null })
+    expect(report.theorems).toEqual([])
+    expect(report.declarations.map((d) => [d.id, d.extraction.status, d.translation.status, d.build])).toEqual([
+      ["v:index.ts#double", "extracted", "translated", "built"],
+      ["v:lib/is-pos.ts#isPos", "extracted", "translated", "built"],
+    ])
+    expect((report.declarations[0] as unknown as { translation: { lean: string } }).translation.lean).toBe("TsLeanProject.Index.double")
+    expect(text).not.toContain(project)
+    expect(text).not.toContain(out)
+    expect(text).not.toContain(REPO)
+    // The workspace is `translate --out` of `extract --out`: the TSIR with its
+    // manifest, the generated tree under its own root, a lakefile requiring
+    // this repository for TsLean.
+    expect(JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8"))).toMatchObject({ goldenVersion: "tsir-goldens/1", modules: ["index.ts", "lib/is-pos.ts"], scope: "." })
+    expect(readFileSync(join(out, "ws/TsLeanProject.lean"), "utf8")).toContain("import TsLeanProject.Lib.IsPos")
+    expect(readFileSync(join(out, "ws/lakefile.toml"), "utf8")).toContain(`path = ${JSON.stringify(REPO)}`)
+    // A second run in the same workspace: byte-identical report.
+    expect(run("b.json").code).toBe(0)
+    expect(readFileSync(join(out, "b.json"), "utf8")).toBe(text)
+  }, 900000)
+
+  it("an ill-typed project is refused: exit 2, the TSL-E001 diagnostic at its TypeScript location, nothing translated", () => {
+    const project = tsProject({ "index.ts": `${DOUBLE}export const broken: number = "not a number"\n` })
+    const out = tempDir("tsl-verify-out-")
+    const r = runCli(["verify", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json")])
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(2)
+    expect(r.stdout).toMatch(/verify: extract: fail — project refused: 1 error diagnostic/)
+    expect(r.stdout).toMatch(/index\.ts:4:14: TSL-E001 Ill-typed file: TS2322: Type 'string' is not assignable to type 'number'\./)
     for (const s of ["translate", "build", "audit", "theorems"]) expect(r.stdout).toContain(`verify: ${s}: skipped`)
-    expect(r.stdout).toContain("verdict fail")
+    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    expect(validateReport(report)).toEqual([])
+    expect(report.verdict).toBe("fail")
+    expect(report.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^index\.ts:4:14: TSL-E001 /)])
+    expect(existsSync(join(out, "ws/tsir"))).toBe(false)
   }, 300000)
 
+  it("with a proof library: a kernel-checked theorem is PROVEN about the TS declaration; a proof that does not check fails at the TS source line", () => {
+    const project = tsProject({ "index.ts": DOUBLE })
+    const proofs = join(project, "proofs")
+    mkdirSync(proofs)
+    const write = (body: string) => writeFileSync(join(proofs, "ProjProofs.lean"), ["import TsLeanProject.Index", "", "namespace ProjProofs", "open TsLean TsLeanProject.Index", "", body, "", "end ProjProofs", ""].join("\n"))
+    const out = tempDir("tsl-verify-out-")
+    const run = () => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json"), "--proofs", "ProjProofs", "--proof-dir", proofs])
+    write("theorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl")
+    const ok = run()
+    expect(ok.code, `${ok.stdout}${ok.stderr}`).toBe(0)
+    expect(ok.stdout).toMatch(/verify: theorems: pass — 1 theorems in ProjProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of \d+ declarations ok/)
+    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    expect(validateReport(report)).toEqual([])
+    expect(report.theorems.map((t) => [t.name, t.status, t.kernelChecked, t.about])).toEqual([["ProjProofs.double_two", "PROVEN", true, ["v:index.ts#double"]]])
+    expect(report.declarations.find((d) => d.id === "v:index.ts#double")!.theorems).toEqual([{ name: "ProjProofs.double_two", status: "PROVEN" }])
+
+    write("theorem double_two_wrong : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 5) := by rfl")
+    const bad = run()
+    expect(bad.code, `${bad.stdout}${bad.stderr}`).toBe(1)
+    expect(bad.stdout).toMatch(/ProjProofs\.lean:6:\d+: .*\[in double_two_wrong\] — at index\.ts:1:1 \(v:index\.ts#double\)/)
+    const failed = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    expect(failed.steps.map((s) => s.status)).toEqual(["pass", "pass", "fail", "skipped", "skipped"])
+    expect(failed.theorems).toEqual([])
+  }, 900000)
+
   it("rejects usage errors with exit 2", () => {
+    const project = join(tempDir("tsl-verify-usage-"), "tsconfig.json")
+    writeFileSync(project, PROJECT_TSCONFIG)
     expect(runCli(["verify", "--bogus"]).code).toBe(2)
     expect(runCli(["verify", "--proofs", "not a lib"]).code).toBe(2)
+    // The root namespace: a Lean identifier, not the corpus's (the workspace
+    // requires this repository), not the TsLean library.
+    expect(runCli(["verify", "--project", project, "--namespace", "TsLeanCorpus"]).stderr).toMatch(/--namespace TsLeanCorpus is a library of/)
+    expect(runCli(["verify", "--project", project, "--namespace", "TsLean"]).code).toBe(2)
+    expect(runCli(["verify", "--project", project, "--namespace", "lower"]).code).toBe(2)
+    expect(runCli(["verify", "--project", project, "--proofs", "TsLeanProofs", "--proof-dir", "."]).stderr).toMatch(/--proofs TsLeanProofs is a library of/)
+    expect(runCli(["verify", "--project", project, "--proofs", "P"]).stderr).toMatch(/needs both --proofs <LeanLib> and --proof-dir/)
+    expect(runCli(["verify", "--project", project, "--lake-root", "."]).code).toBe(2)
+    expect(runCli(["verify", "--workspace", "x"]).stderr).toMatch(/--workspace applies to --project only/)
   })
 })
 
@@ -335,6 +424,68 @@ describe("ts-lean translate (T-P2-10)", () => {
     const orphanDir = make(() => {})
     writeFileSync(join(orphanDir, "apps__nowhere.tsir.json"), "{}")
     expect(runCli(["translate", "--tsir", orphanDir, "--out", tempDir("tsl-x-")]).code).toBe(2)
+  }, 300000)
+})
+
+describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
+  it("translates `extract --out` under a root namespace of its own, and owns the <Root>/ tree it writes", () => {
+    const project = tsProject({ "index.ts": DOUBLE, "lib/util.ts": "export function inc(n: number): number {\n  return n + 1\n}\n" })
+    const tsir = join(project, "tsir")
+    expect(runCli(["extract", "--project", join(project, "tsconfig.json"), "--out", tsir]).code).toBe(0)
+    const out = tempDir("tsl-translate-project-")
+    const r = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"])
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    expect(r.stdout).toMatch(/translate: 2 modules, 2 declarations translated, 0 refused by the translator/)
+    expect(readFileSync(join(out, "MyProj.lean"), "utf8")).toBe("import MyProj.External\nimport MyProj.Shapes\nimport MyProj.Index\nimport MyProj.Lib.Util\n")
+    const index = readFileSync(join(out, "MyProj/Index.lean"), "utf8")
+    expect(index).toContain("namespace MyProj.Index")
+    expect(index).toContain("import MyProj.External")
+    expect(index).not.toContain("TsLeanCorpus")
+    expect(readFileSync(join(out, "MyProj/Oracle.lean"), "utf8")).toContain("def main : IO Unit := TsLean.Oracle.serve MyProj.Oracle.lookup")
+    expect(JSON.parse(readFileSync(join(out, "MyProj/Index.sourcemap.json"), "utf8")).entries[0].lean).toBe("MyProj.Index.double")
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj", "--check"]).code).toBe(0)
+
+    // Write mode removes what it no longer generates (a module gone from the
+    // project), so a later --check finds no orphan; emptied directories go too.
+    rmSync(join(project, "lib"), { recursive: true, force: true })
+    expect(runCli(["extract", "--project", join(project, "tsconfig.json"), "--out", tsir]).code).toBe(0)
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj", "--check"]).stderr).toMatch(/orphan: .*MyProj\/Lib\/Util\.lean/)
+    const pruned = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"])
+    expect(pruned.code, `${pruned.stdout}${pruned.stderr}`).toBe(0)
+    expect(pruned.stdout).toMatch(/removed .*MyProj\/Lib\/Util\.lean \(no longer generated\)/)
+    expect(existsSync(join(out, "MyProj/Lib"))).toBe(false)
+    expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj", "--check"]).code).toBe(0)
+
+    // A file the translator does not generate is never deleted: the write is
+    // refused, nothing written.
+    writeFileSync(join(out, "MyProj/Notes.lean"), "theorem mine : True := trivial\n")
+    writeFileSync(join(out, "MyProj/Index.lean"), "-- edited\n")
+    const foreign = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "MyProj"])
+    expect(foreign.code).toBe(2)
+    expect(foreign.stderr).toMatch(/MyProj\/Notes\.lean: under MyProj\/, which the translator owns, but not a file it generates/)
+    expect(readFileSync(join(out, "MyProj/Notes.lean"), "utf8")).toBe("theorem mine : True := trivial\n")
+    expect(readFileSync(join(out, "MyProj/Index.lean"), "utf8")).toBe("-- edited\n")
+
+    // The root namespace is a capitalised Lean identifier, never TsLean.
+    for (const bad of ["TsLean", "my", "A.B", "Option"]) expect(runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", bad]).code, bad).toBe(2)
+  }, 300000)
+
+  it("refuses modules the generated Lean layout cannot hold, located (TSL-E510, exit 2)", () => {
+    const project = tsProject({
+      "a-b.ts": "export function f(n: number): number {\n  return n\n}\n",
+      "aB.ts": "export function g(n: number): number {\n  return n\n}\n",
+      "oracle.ts": "export function h(n: number): number {\n  return n\n}\n",
+      "2fa.ts": "export function k(n: number): number {\n  return n\n}\n",
+    })
+    const tsir = join(project, "tsir")
+    expect(runCli(["extract", "--project", join(project, "tsconfig.json"), "--out", tsir]).code).toBe(0)
+    const out = tempDir("tsl-translate-layout-")
+    const r = runCli(["translate", "--tsir", tsir, "--out", out, "--namespace", "P"])
+    expect(r.code, `${r.stdout}${r.stderr}`).toBe(2)
+    expect(r.stdout).toMatch(/^2fa\.ts:1:1: TSL-E510 module 2fa\.ts maps to the Lean module <Root>\.2fa, and "2fa" is not a Lean module name component/m)
+    expect(r.stdout).toMatch(/^aB\.ts:1:1: TSL-E510 module aB\.ts maps to the Lean module <Root>\.AB, as does module a-b\.ts/m)
+    expect(r.stdout).toMatch(/^oracle\.ts:1:1: TSL-E510 module oracle\.ts maps to the Lean module <Root>\.Oracle, which the generated layout reserves/m)
+    expect(existsSync(join(out, "P.lean"))).toBe(false)
   }, 300000)
 })
 

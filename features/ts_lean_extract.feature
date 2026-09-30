@@ -6,14 +6,11 @@ Feature: Extract contract of the `ts-lean extract` CLI
   that BDD scenarios and CI assert on — 0 (all extracted), 1 (some
   refused), 2 (project refused).
 
-  # Recorded gaps (dated, per VAL-P7 — a standing gap is recorded, not
-  # discovered). Two project-refusal legs of this contract are not reachable
-  # through the CLI yet, because `extractProgram` does not propagate the
-  # front loader's project errors (`loaded.errors`: TSL-E001 ill-typed file,
-  # TSL-E002 missing strict) into the program or an exit-2 refusal. The
-  # scenarios below pin today's behavior so the moment project errors start
-  # propagating, these scenarios fail loudly and flip to the contract.
-  # GAP-EXTRACT-PROJECT-ERRORS (2026-09-28, T-P0-16).
+  # GAP-EXTRACT-PROJECT-ERRORS (recorded 2026-09-28, T-P0-16) is closed by
+  # T-P2-43 (2026-09-30): the CLI extracts through `extractTypeValid`, which
+  # refuses the project on the front loader's project errors (`loaded.errors`:
+  # TSL-E001 ill-typed file, TSL-E002 missing strict) before anything is
+  # lowered, so S38/S39 assert the contract itself.
 
   Rule: a clean project extracts with exit 0 and a stable summary line
     @BDD-S37 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
@@ -25,25 +22,21 @@ Feature: Extract contract of the `ts-lean extract` CLI
       And the output directory contains "program.tsir.json"
 
   Rule: an ill-typed project is refused with a located TSL-E001
-    @BDD-S38 @UC-TOOL @cmd:extract @verdict:PARTIALLY-VERIFIABLE @EV:cli-extract @criticality:high @oracle:cli @gap:extract-project-errors
-    Scenario: Ill-typed project is not silently verified
+    @BDD-S38 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Ill-typed project is refused
       Given a temp project whose module declares a variable with a type error
-      When extraction runs with "--project <tsconfig>"
-      Then the exit status is 0
-      And the output contains no "TSL-E001" claim of refusal
-      # GAP-EXTRACT-PROJECT-ERRORS: the contract — exit 2 with a located
-      # "index.ts:3: TSL-E001 …" diagnostic — lands with project-error
-      # propagation in the front extraction seam.
+      When extraction runs with "--project <tsconfig> --out <dir>"
+      Then the exit status is 2
+      And the diagnostics list contains "TSL-E001" at file "index.ts" line "1"
+      And the output directory was not written
 
   Rule: a missing strict option refuses the whole project
-    @BDD-S39 @UC-TOOL @cmd:extract @verdict:PARTIALLY-VERIFIABLE @EV:cli-extract @criticality:high @oracle:cli @gap:extract-project-errors
-    Scenario: Project without strict is not silently verified
+    @BDD-S39 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Project without strict is refused
       Given a temp project whose tsconfig omits the "strict" compiler option
       When extraction runs with "--project <tsconfig>"
-      Then the exit status is 0
-      And the output contains no "TSL-E002" claim of refusal
-      # GAP-EXTRACT-PROJECT-ERRORS: the contract — exit 2 with TSL-E002 on
-      # stderr — lands with project-error propagation.
+      Then the exit status is 2
+      And the diagnostics list contains "TSL-E002" at file "tsconfig.json" line "1"
 
   Rule: a renamed Effect import is recognized by origin
     @BDD-S40 @UC-TOOL @cmd:extract @verdict:PARTIALLY-VERIFIABLE @EV:cli-extract @criticality:medium @oracle:cli

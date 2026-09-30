@@ -1,11 +1,21 @@
 import type { Diagnostic as TsirDiagnostic } from "@ts-lean/tsir"
-import { extractProgram } from "@ts-lean/front"
-import { writeProgram } from "@ts-lean/front/write.ts"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { moduleFileName, writeProgram } from "@ts-lean/front/write.ts"
+import { readdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { PROGRAM_INDEX, ProjectRefused, extractTypeValid, formatDiagnostic, tsirGoldenFiles } from "../corpus.ts"
 
-/** Exit codes (part of the BDD contract):
- * 0 — all declarations extracted; 1 — some refused; 2 — project refused. */
+/** Exit codes (part of the BDD contract, REQ-EL-011):
+ * 0 — all declarations extracted; 1 — some refused; 2 — project refused
+ * (an error-category TypeScript diagnostic, TSL-E001; `strict` missing,
+ * TSL-E002; two modules in one TSIR document, TSL-E510), nothing written.
+ *
+ * `--out` receives one canonical module document per module,
+ * `program.tsir.json` (the program index) and `manifest.json`, the
+ * `tsir-goldens/1` manifest (T-P2-43: front refusals, type statement spans,
+ * error diagnostics, realm reliances, the scope: every module of the
+ * project), so `ts-lean translate --tsir <out>` reads it like the corpus
+ * goldens. A module document of an earlier run the manifest no longer names
+ * is removed. */
 
 export interface ExtractArgs {
   project: string
@@ -40,14 +50,18 @@ Usage: ts-lean extract --project <tsconfig> [--out dir] [--json]
 
 Options:
   --project, -p <tsconfig>   Path to the project's tsconfig.json (required)
-  --out, -o <dir>            Output directory for TSIR JSON (default: tsir/)
+  --out, -o <dir>            Output directory for TSIR JSON: one document per
+                             module, program.tsir.json and manifest.json
+                             (tsir-goldens/1, read by ts-lean translate --tsir)
+                             (default: tsir/ next to the tsconfig)
   --json                     Print located diagnostics as JSON
   --help, -h                 Show this help
 
 Exit codes:
   0  all declarations extracted
   1  some declarations refused
-  2  project refused (ill-typed or bad options)`
+  2  project refused (ill-typed: TSL-E001; strict missing: TSL-E002;
+     bad options), with the located diagnostics; nothing written`
 
 export async function runExtract(argv: readonly string[]): Promise<number> {
   const args = parseExtractArgs(argv)
@@ -69,14 +83,27 @@ export async function runExtract(argv: readonly string[]): Promise<number> {
   const outDir = args.out !== undefined ? resolve(args.out) : join(repoRoot, "tsir")
 
   let result
+  let manifest
   try {
-    result = await extractProgram(tsconfigPath, { repoRoot })
+    result = await extractTypeValid(tsconfigPath, repoRoot)
+    manifest = tsirGoldenFiles(result, { prefix: "", source: tsconfigPath, scope: "." }).files["manifest.json"]!
   } catch (error) {
+    if (error instanceof ProjectRefused) {
+      if (args.json) console.log(JSON.stringify({ projectErrors: error.diagnostics }, null, 2))
+      else for (const d of error.diagnostics) console.log(formatDiagnostic(d))
+      console.error(`extract: ${error.what}: ${error.diagnostics.length} error diagnostic(s); nothing written`)
+      return 2
+    }
     console.error(`extract: project refused: ${error instanceof Error ? error.message : String(error)}`)
     return 2
   }
 
   writeProgram(result.program, outDir)
+  writeFileSync(join(outDir, "manifest.json"), manifest, "utf8")
+  // A module document of an earlier run that this program no longer has
+  // would make the directory disagree with its manifest.
+  const current = new Set([PROGRAM_INDEX, ...result.program.modules.map((m) => moduleFileName(m.path))])
+  for (const f of readdirSync(outDir)) if (f.endsWith(".tsir.json") && !current.has(f)) unlinkSync(join(outDir, f))
 
   const extracted = result.outcomes.filter((o) => o.status === "extracted").length
   const refused = result.outcomes.filter((o) => o.status === "refused").length

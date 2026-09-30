@@ -3,7 +3,7 @@ id: T-P2-43
 title: "`ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out`"
 phase: P2
 lane: evidence
-status: claimed
+status: in-progress
 owner: claude-impl-p243
 claimed_at: 2026-09-30T00:00:00Z
 size: M
@@ -19,6 +19,20 @@ touches:
   - "packages/cli/test/extract.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
+  - "packages/cli/src/introspect.ts"
+  - "packages/cli/src/node-cli.d.ts"
+  - "packages/translate/src/layout.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/fresh-names.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/names.test.ts"
+  - "features/ts_lean_extract.feature"
+  - "features/ts_lean_extract.steps.test.ts"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/invariants.md"
 kpis: [TSL-S4, TSL-C3]
 adrs: [ADR-EL-015]
 evidence: []
@@ -27,7 +41,7 @@ ccr: CCR-EL-170
 
 # T-P2-43 — `verify` / `translate` beyond the repository corpus
 
-> **Status:** `claimed` · **Size:** M · **Lane:** evidence · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** evidence · **Priority:** normal
 > **Found by:** T-P2-10 (omp-drt-cli), 2026-09-30.
 
 ## Goal
