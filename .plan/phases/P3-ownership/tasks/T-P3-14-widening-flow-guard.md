@@ -3,7 +3,7 @@ id: T-P3-14
 title: "Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites)"
 phase: P3
 lane: front
-status: review
+status: done
 owner: claude-impl-p314
 claimed_at: 2026-09-30T18:00Z
 size: S
@@ -25,7 +25,7 @@ ccr: CCR-EL-173
 
 # T-P3-14 — Keep the widening check and the translator's conversions in step
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P3-11](T-P3-11-exactness-enforcement.md)
 
 ## Goal
@@ -69,3 +69,11 @@ A test that fails when the translator converts a record at a flow the front-end 
   - `node scripts/check-plan.mjs` → 263 tasks valid, exit 0 (1 warning: spec/README.md overlap with T-P2-12 — the Change History cell is append-only, PROTOCOL §8)
 - Corpus: no TSIR golden or emitted Lean changes (no corpus cast/throw widens a record), so the verify digest was not regenerated.
 - Touches added: the ownership-exact fixture, spec 007, spec/README (CCR).
+
+### 2026-09-30T21:00Z · claude-reviewer-p314 · review → done (approved with a reviewer fix)
+- Rebased onto main `3ffeb797` (T-P2-50, T-PS-20, T-P2-44 merged meanwhile) without conflict; spec/README rev 1.174 and EL-COMP-007 1.6 do not collide. After the rebase: `pnpm check` exit 0 (158 files / 4266 tests + 7; 48 TSIR goldens, 129 corpus Lean files byte-identical; lean determinism green).
+- **Soundness finding (fixed by the reviewer):** an exact origin was wrong for a spread construction NARROWED to a record without one of its own type's fields. `const big: NotedRule = { …, note: "x" }; const r: Rule = { ...big }; const n: NotedRule = r; n.note` was EXTRACTED (the spread counted as exact at `Rule`, so the widening check skipped it): Lean `none`, Node `"x"` — a spread copies every own key and TypeScript does not excess-check a spread's keys. Same one level down (`const h: RuleHolder = { r: { ...big } }` widened to `NotedHolder`: the literal is lowered at `NotedHolder` and narrowed) and as an array element (`[{ ...big }]` as `Rule[]` → `NotedRule[]`), and a function returning such a spread at `Rule` was an exact-result origin (`Object.keys(f())`). Fix in `exact.ts`: `keysWithin` (every field of the spread's own record is a field of the target's; deep: recursively), `spreadInto` on `spreadUpdate`/`spreadMerge`, and nested literal values judged at the slot of the type the literal flows into (`landing`, `slotType`; `Exactness` carries `decls`). Fixtures `spreadNarrowedWidened`/`Nested`/`Array`/`Keys` refused TSL-E305 (all four extracted before the fix: red 4 failed), `spreadSameType` stays extracted; Node witness test. Spec 007 §6 (exact origins) and the 1.6 Change History row amended (same CCR-EL-173). Zero corpus impact (48 TSIR goldens, 129 corpus Lean files byte-identical), so no verify digest.
+- Probes through extract → translate (reviewer scratch `review-T-P3-14/p1..p4`, own harness `zz-review-probe.ts`, not committed; ~60 declarations): refused E305 — generic instantiation (`idg<NotedRule>(r)`, mono instance), `??`, `||`, optional object field, array literal, `rs.map((r): NotedRule => r)`, inline object type, intersection, `Partial`, same-program call arg, nested lambda, `satisfies` + cast, module constant, `find(…) ?? r`, a reassigned local, a pass-through function, closure call, index/for-of/field reads, spread then widen, `switch` return, arrow return, inherited lambda return in `map`, `filter`, array spread concat, narrowing-then-widening of an exact literal (alias, cond, box field, `as`, array, identity call, function result); other codes: union `U` E103, destructuring default / param default E230, `(c ? r : s).note` E100, `try/catch` cast E101, Map/tuple E115. No silent hole remains on these. LOUD (extracted, ill-typed Lean; not silent): `rs.map<NotedRule>(r => r)`, `rs.map(hFn)` with `hFn: (n: NotedRule) => …`, `rs.reduce<NotedRule>(…)`, a variant injection from a separate declaration (`const u: Tag = r`, `r: RA`), `r!.condition` over `Rule | undefined` (emits `r.condition` on an `Option`) → filed **T-P2-57**.
+- Detection robustness: the rebuild is produced only by `expr.ts#coerceValue` (the one `(let x := …; ({ … } : T))` form; no `Coe` instances, no structure field defaults except the empty record's `unit`, and `{ s with }` over another structure without the field is a Lean error), and every `coerceTo` call site is in expr.ts/stmt.ts. A form change there trips the known-sites test (mutation M4 below). A second rebuild helper outside `coerceValue` would go unseen; judged acceptable (documented here).
+- Mutation checks (each reverted, tree restored): M1 drop the `assumeCast` flow → 5 typed cases fail; M2 drop the `throw` flow → 4 fail; M3 lambda inherits `undefined` instead of the enclosing result → 5 bare cases fail; M4 `coerceValue` emits `note := Option.none` → the known-sites test fails; M5 `spreadMerge` props become a `coerceTo` site → 5 typed cases fail (`let.init/spreadMerge.props`, `return/…`, `throw/…`, `assign.value/…`, `const:…`) plus the pin test. The implementer's `assign` mutation was not repeated.
+- Gates: `npx vitest run packages/translate/test/widening-flows.test.ts packages/front/test/ownership-exact.test.ts` → 153 passed; `pnpm vitest run packages/front` → 43 files / 3235 passed; `pnpm check` → exit 0 (157 files / 4252 tests + 7; tsir-goldens 48, corpus Lean 129 byte-identical; lake corpus/regeneration green; tree clean). A first `pnpm check` run failed ONE test by timeout (`ts_lean_extract.steps` "Renamed Effect import", 5 s) at machine load ≈160 from other agents; alone at load ≈40 it passed 4/4, and the full re-run passed. `pnpm tsc -p packages/tsconfig.json` → 0; check-registries/links/ccr (170)/dod-table OK; `node scripts/check-plan.mjs` → valid (overlap warning spec/README with T-P2-12, append-only).
