@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
-| `claimed` | 6 |
+| `todo` | 79 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 155 |
-| `dropped` | 2 |
-| **total** | **239** |
+| `done` | 156 |
+| `dropped` | 3 |
+| **total** | **243** |
 
-Sizes: S = 80, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 82, M = 123, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -103,7 +103,7 @@ Sizes: S = 80, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
 | [T-P0-50](phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md) | The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing | front | S |  | T-P0-41 |  | `todo` | — |
 | [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `todo` | — |
-| [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `claimed` | omp-front-58 |
+| [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `done` | omp-front-58 |
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
 | [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `done` | omp-front-54 |
 | [T-P0-55](phases/P0-front-end/tasks/T-P0-55-loop-updates-and-labels.md) | Lower `x++`/`x--` and compound `for` updates (extraction crash), and fix the loop-label stack (spurious TSL-E237) | front | M | ★ | T-P2-32 |  | `dropped` | — |
@@ -111,7 +111,9 @@ Sizes: S = 80, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-57](phases/P0-front-end/tasks/T-P0-57-externals-from-lowered-calls.md) | A module's externals omit the opaque external a modelled library entry falls back to | front | S |  | T-P0-54 |  | `todo` | — |
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `done` | omp-front-58 |
 | [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `done` | omp-tsir-59 |
-| [T-P0-60](phases/P0-front-end/tasks/T-P0-60-exponent-lowered-as-floor-division.md) | `a ** b` is lowered as floor division (`floorDiv`): a miscompilation and a false BOUNDED | front | S | ★ | — |  | `todo` | — |
+| [T-P0-60](phases/P0-front-end/tasks/T-P0-60-exponent-lowered-as-floor-division.md) | `a ** b` is lowered as floor division (`floorDiv`): a miscompilation and a false BOUNDED | front | S | ★ | — |  | `dropped` | — |
+| [T-P0-61](phases/P0-front-end/tasks/T-P0-61-value-position-updates.md) | Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215 | front | M |  | T-P0-52 |  | `todo` | — |
+| [T-P0-62](phases/P0-front-end/tasks/T-P0-62-exponentiation.md) | Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52) | front | M |  | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -200,6 +202,7 @@ Sizes: S = 80, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-38](phases/P2-translator/tasks/T-P2-38-zero-argument-lambda-call.md) | A call of a zero-parameter local lambda is emitted without its unit argument | translate | S |  | — |  | `todo` | — |
 | [T-P2-39](phases/P2-translator/tasks/T-P2-39-throw-non-record-value.md) | `throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type | translate | S |  | — |  | `todo` | — |
 | [T-P2-40](phases/P2-translator/tasks/T-P2-40-fresh-name-capture.md) | A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation | translate | S | ★ | — |  | `todo` | — |
+| [T-P2-41](phases/P2-translator/tasks/T-P2-41-non-boolean-logic-and-literal-concat.md) | Extracted `&&`/`\|\|`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate | translate | S |  | — |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
@@ -258,6 +261,7 @@ Sizes: S = 80, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-13](phases/PS-smt/tasks/T-PS-13-spec-tempdir-signal-cleanup.md) | The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted | front | S |  | T-PS-12 |  | `todo` | — |
 | [T-PS-14](phases/PS-smt/tasks/T-PS-14-bench-median-soft-kpi.md) | TSL-E5 soft-KPI miss: the seeded-bug bench median is 1.35 s against the < 1 s target | smt | S |  | T-PS-11 |  | `claimed` | omp-smt-2 |
 | [T-PS-15](phases/PS-smt/tasks/T-PS-15-smt-precision-followups.md) | SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model) | smt | M |  | T-PS-11 |  | `claimed` | omp-smt-2 |
+| [T-PS-16](phases/PS-smt/tasks/T-PS-16-smt-name-injective.md) | `smtName` is not injective: `l:x#2`, `l:x_2` and fresh `l:x` names can spell one SMT symbol | smt | S |  | — |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)

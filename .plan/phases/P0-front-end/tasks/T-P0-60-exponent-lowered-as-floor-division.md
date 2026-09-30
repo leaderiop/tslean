@@ -3,7 +3,7 @@ id: T-P0-60
 title: "`a ** b` is lowered as floor division (`floorDiv`): a miscompilation and a false BOUNDED"
 phase: P0
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: S
@@ -63,3 +63,6 @@ No other front-end path produces `floorDiv` today (the "recognized `Math.floor(a
 
 ### 2026-09-30T01:30Z · omp-smt-2 · created
 - Measured with a probe on the T-PS-15 worktree (base eb0ce5f): `pow` spec → `bounded`, Node `pow(0) === 8`. Filed rather than fixed: `packages/front/src/lower/expr.ts` is outside T-PS-15's touches and in the lowering area of the in-flight front tasks (T-P0-52, T-P0-58).
+
+### 2026-09-30 · omp-reviewer · todo → dropped (absorbed by T-P0-52)
+- T-P0-52 (merged in the same `plan(merge)`) refuses `a ** b` with `TSL-E214` in `lowerBinary` (`packages/front/src/lower/expr.ts`), instruction 1's "or refuse it": no `**` lowers to `floorDiv` (front test `power` in `lower-stmt.test.ts`), and `**=` is refused `TSL-E214` too. Reviewer probe on the rebased branch: `pow` (`2 ** 3 + a`) and `powAssign` are `refused`, so they are absent from the TSIR program and never reach `solveQueries` (no BOUNDED). Modelling `**` is T-P0-62 (the `Math.pow` libCall route of instruction 1 is recorded there).
