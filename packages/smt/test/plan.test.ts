@@ -92,12 +92,12 @@ describe("planQueries", () => {
   it("negates the ensures under the requires in the spec query", () => {
     const [spec, noFail] = planQueries(doubleModule, "double", 3)
     expect(spec?.kind).toBe("spec")
-    // x > 0 lowers as 0 < x with its nonIntegral havoc Bool (spec 006 §4),
-    // derived from the one order havoc: 0 < x is !(x <= 0) (T-PS-15).
-    expect(spec?.script).toContain("(assert (numLt (jsInt 0) |v:l:x| (not (hv_le |v:l:x| (jsInt 0)))))")
-    expect(spec?.script).toContain("(assert (not (numEq result (numAdd |v:l:x| |v:l:x| (hv_add |v:l:x| |v:l:x|)) (and (hv_le result ")
+    // x > 0 lowers as 0 < x; its nonIntegral rows compare exact values
+    // (spec 006 §4, T-PS-17), so no order havoc is passed.
+    expect(spec?.script).toContain("(assert (numLt (jsInt 0) |v:l:x|))")
+    expect(spec?.script).toContain("(assert (not (numEq result (numAdd |v:l:x| |v:l:x| (hv_add |v:l:x| |v:l:x|)))))")
     expect(noFail?.kind).toBe("no-fail")
-    expect(noFail?.script).toContain("(assert (numLt (jsInt 0) |v:l:x| (not (hv_le |v:l:x| (jsInt 0)))))")
+    expect(noFail?.script).toContain("(assert (numLt (jsInt 0) |v:l:x|))")
     expect(noFail?.script).toContain("(is-jsInt result)")
   })
 

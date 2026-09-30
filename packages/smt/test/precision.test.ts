@@ -125,7 +125,7 @@ describe("record inputs are decoded for replay (item 2)", () => {
     const model = `(define-fun |v:l:p| () |rec:t:index.ts#P|
   (|mk:t:index.ts#P| (jsInt (- 3)) (seq.++ (seq.unit #x0068) (seq.unit #x0069)) true (seq.unit (jsInt 7))))
 (define-fun |v:l:q| () |rec:t:index.ts#Q|
-  (|mk:t:index.ts#Q| (|mk:t:index.ts#P| jsNaN (as seq.empty (Seq (_ BitVec 16))) false (as seq.empty (Seq JsNum))) (jsFrac 4)))`
+  (|mk:t:index.ts#Q| (|mk:t:index.ts#P| jsNaN (as seq.empty (Seq (_ BitVec 16))) false (as seq.empty (Seq JsNum))) (jsFrac 0 (/ 1.0 4.0))))`
     const inputs = reifyInputs(model, fn, [0.5, 1.5], tsir)
     expect(inputs.args).toEqual([{ x: -3, s: "hi", f: true, xs: [7] }, { inner: { x: Number.NaN, s: "", f: false, xs: [] }, y: 0.5 }])
     expect(inputs.fractions).toHaveLength(1)
@@ -223,9 +223,9 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
 
 describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
   // if ((a > 1 && a < 2 && b === 6) || (a > 0 && a < 1 && b === 5)) return -1
-  // Two classes of havoc models: {a fraction, b = 6} decodes to (0.5, 6) or
-  // (-0.5, 6), which Node does not confirm; {a fraction, b = 5} decodes to
-  // (0.5, 5): Node returns -1.
+  // The forced first model a = 3.5, b = 6 stands in for an over-approximation
+  // artifact: Node does not confirm it with the model's magnitude (3.5) nor
+  // with a representative (±0.5, 6).
   const a = v("a")
   const b = v("b")
   const band = moduleOf("band", [{ name: "a" }, { name: "b" }], earlyMinusOne(or(
@@ -233,29 +233,38 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     and(op("gt", a, lit(0)), op("lt", a, lit(1)), op("eq", b, lit(5))),
   )), [op("gt", R, lit(0))])
   const source = "export function band(a: number, b: number): number {\n  if ((a > 1 && a < 2 && b === 6) || (a > 0 && a < 1 && b === 5)) return -1\n  return 1\n}\n"
-  const classA = "(define-fun |v:l:a| () JsNum\n  (jsFrac 7))\n(define-fun |v:l:b| () JsNum\n  (jsInt 6))"
+  const classA = "(define-fun |v:l:a| () JsNum\n  (jsFrac 3 (/ 1.0 2.0)))\n(define-fun |v:l:b| () JsNum\n  (jsInt 6))"
+  const bandJs = (x: number, y: number): number => ((x > 1 && x < 2 && y === 6) || (x > 0 && x < 1 && y === 5) ? -1 : 1)
 
-  it("the class of a model: every non-fraction value fixed, fractions by identity pattern", () => {
+  it("the class of a model: every bound value fixed, fractions by their exact value (T-PS-17)", () => {
     const fn = band.functions[0]!
-    expect(inputClass(classA, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (= |v:l:b| (jsInt 6)))")
-    const twoFracs = "(define-fun |v:l:a| () JsNum (jsFrac 1))\n(define-fun |v:l:b| () JsNum (jsFrac 1))"
-    expect(inputClass(twoFracs, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (is-jsFrac |v:l:b|) (= (fid |v:l:a|) (fid |v:l:b|)))")
-    const distinct = "(define-fun |v:l:a| () JsNum (jsFrac 1))\n(define-fun |v:l:b| () JsNum (jsFrac 2))"
-    expect(inputClass(distinct, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (is-jsFrac |v:l:b|) (distinct (fid |v:l:a|) (fid |v:l:b|)))")
+    expect(inputClass(classA, fn, band)).toBe("(and (= |v:l:a| (jsFrac 3 (/ 1.0 2.0))) (= |v:l:b| (jsInt 6)))")
     // Unbound parameters are left free; no bound parameter → no class.
     expect(inputClass("(define-fun |v:l:b| () JsNum jsNaN)", fn, band)).toBe("(= |v:l:b| jsNaN)")
     expect(inputClass("", fn, band)).toBeUndefined()
   })
 
-  it("an unconfirmed havoc model is blocked and the query re-solved: the next class confirms (REFUTED, 1 round)", async () => {
+  it("an unconfirmed havoc model is blocked and the query re-solved: the next model confirms (REFUTED, 1 round)", async () => {
     const path = moduleFile(source)
     const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.refinements).toBe(1)
-    expect(evidence.args).toEqual([0.5, 5])
+    const [x, y] = evidence.args as [number, number]
+    expect(bandJs(x, y)).toBe(-1)
     expect(evidence.replay.detail).toBe(-1)
     // The evidence carries the model that confirmed, not the first one.
     expect(evidence.model).not.toBe(classA)
+  }, 120_000)
+
+  it("re-solving tries a second fraction magnitude at the same position (T-PS-17; was unsat: every fraction of `a` was blocked)", async () => {
+    // Only 0.25 < a < 0.5 reaches -1: outside both representative sets.
+    const quarter = moduleOf("quarter", [{ name: "a" }], earlyMinusOne(and(op("gt", a, lit(0.25)), op("lt", a, lit(0.5)))), [op("gt", R, lit(0))])
+    const path = moduleFile("export function quarter(a: number): number {\n  if (a > 0.25 && a < 0.5) return -1\n  return 1\n}\n")
+    const evidence = await replayCounterexample(path, quarter, "quarter", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 3, query: "spec", exact: false })
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.refinements).toBe(1)
+    const [x] = evidence.args as [number]
+    expect(x > 0.25 && x < 0.5).toBe(true)
   }, 120_000)
 
   it("refine: 0 keeps the first answer, unconfirmed", async () => {
@@ -273,12 +282,16 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     expect(evidence.refinements).toBeUndefined()
   }, 120_000)
 
-  it("when every other class is blocked the answer stays unconfirmed, with the rounds recorded (never BOUNDED)", async () => {
-    // 1 < a < 2 only: every model is {a fraction}; after blocking it the
-    // query is unsat, which says nothing about BOUNDED.
-    const only = moduleOf("onlyBand", [{ name: "a" }], earlyMinusOne(and(op("gt", a, lit(1)), op("lt", a, lit(2)))), [op("gt", R, lit(0))])
-    const path = moduleFile("export function onlyBand(a: number): number {\n  if (a > 1 && a < 2) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(path, only, "onlyBand", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3))", depth: 3, query: "spec", exact: false })
+  it("when every other model is blocked the answer stays unconfirmed (never BOUNDED)", async () => {
+    // a === 0.5 fixes the only input; a + a is a havoc, so a + a !== 1 has a
+    // model, which Node does not confirm (0.5 + 0.5 === 1). Blocking it
+    // leaves the query unsat, which says nothing about BOUNDED.
+    const only = moduleOf("onlyHalf", [{ name: "a" }], earlyMinusOne(op("ne", op("add", a, a), lit(1))), [op("gt", R, lit(0))], [op("eq", a, lit(0.5))])
+    const path = moduleFile("export function onlyHalf(a: number): number {\n  if (a + a !== 1) return -1\n  return 1\n}\n")
+    const spec = await specOf(only)
+    expect(spec).toMatchObject({ kind: "counterexample", exact: false })
+    if (spec?.kind !== "counterexample") return
+    const evidence = await replayCounterexample(path, only, "onlyHalf", { model: spec.model, depth: spec.depth, query: "spec", exact: false })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.reason).toMatch(/havoc over-approximation/)
   }, 120_000)

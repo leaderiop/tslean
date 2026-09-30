@@ -86,7 +86,7 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
     const { script } = encodeFunction(earlyReturn([gt0]), "earlyReturn", 3, { requires: [], ensures: [gt0] })
     // No unconditional result assertion: the fall-through is guarded.
     expect(script).not.toContain("(assert (= result")
-    expect(script).toMatch(/\(assert \(=> g_\d+ \(= result \(numNeg \(jsInt 1\) \(fid_neg \(jsInt 1\)\)\)\)\)\)/)
+    expect(script).toMatch(/\(assert \(=> g_\d+ \(= result \(numNeg \(jsInt 1\)\)\)\)\)/)
     expect(script).toMatch(/\(assert \(=> g_\d+ \(= result \(jsInt 1\)\)\)\)/)
   })
 

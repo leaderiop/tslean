@@ -98,7 +98,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     expect(evidence.verdict).toBe("REFUTED")
   }, 60_000)
 
-  it("a fraction counterexample is replayed with a representative and confirmed", async () => {
+  it("a fraction counterexample is replayed with the model's own magnitude and confirmed (T-PS-17)", async () => {
     // if (a > 0 && a < 1) return -1; return 1 — only a fraction reaches -1.
     const body = [iff(and(op("gt", v("a"), n(0)), op("lt", v("a"), n(1))), [ret(n(-1))]), ret(n(1))]
     const source = "export function unit(a: number): number {\n  if (a > 0 && a < 1) return -1\n  return 1\n}\n"
@@ -106,19 +106,22 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const { spec, evidence } = await refute(tsir, path, "unit")
     expect(spec.exact).toBe(false)
     expect(evidence.verdict).toBe("REFUTED")
-    expect(evidence.args).toEqual([0.5])
-    expect(evidence.fractions).toEqual(["a=0.5"])
+    const [a] = evidence.args as [number]
+    expect(a > 0 && a < 1).toBe(true)
+    expect(evidence.fractions).toEqual([`a=${a}`])
   }, 60_000)
 
-  it("a fraction the first representative set does not confirm is retried with the next set", async () => {
-    // if (a < 0 && a > -1) return -1; return 1 — the positive representative
-    // 0.5 does not reach -1, the negative set's -0.5 does.
+  it("a fraction whose model magnitude does not confirm is retried with each representative set", async () => {
+    // if (a < 0 && a > -1) return -1; return 1. The forced model a = 3.5
+    // does not reach -1, nor does the first set's 0.5; the second set's
+    // -0.5 does (no re-solve: refine 0).
     const body = [iff(and(op("lt", v("a"), n(0)), op("gt", v("a"), n(-1))), [ret(n(-1))]), ret(n(1))]
     const source = "export function unitNeg(a: number): number {\n  if (a < 0 && a > -1) return -1\n  return 1\n}\n"
     const { tsir, path } = fixture("unitNeg", ["a"], body, source)
-    const { evidence } = await refute(tsir, path, "unitNeg")
+    const evidence = await replayCounterexample(path, tsir, "unitNeg", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 1, query: "spec", exact: false }, { refine: 0 })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args).toEqual([-0.5])
+    expect(evidence.fractions).toEqual(["a=-0.5"])
   }, 60_000)
 })
 

@@ -420,9 +420,9 @@ export function roundBug(x: number): number {
   return Math.round(x)
 }
 // Adversarial controls: a fraction's floor can be 0; Math.ceil(-0.5) is −0
-// (1 / −0 is −Infinity); no transitivity is claimed (a < b < c < a has only
-// unconfirmable havoc models, never a REFUTED or a BOUNDED); round has no
-// order fact (the true property stays an unconfirmed havoc answer).
+// (1 / −0 is −Infinity); a < b < c < a is unreachable for non-NaN numbers
+// (T-PS-17: the order of the failing rows is the real order, transitive);
+// x + 1 is a havoc (the true property stays an unconfirmed havoc answer).
 //@ requires x > 0 && x < 1
 //@ ensures __result !== 0
 export function floorZero(x: number): number {
@@ -489,9 +489,8 @@ export function rvTotalNaN(a: number, b: number): number {
   if (!(a <= b || b <= a)) return -1
   return 1
 }
-// Transitivity-dependent true claim: without a transitivity axiom the
-// analyzer may only answer an unconfirmed havoc model, never BOUNDED wrongly
-// (the grid re-checks a BOUNDED) and never REFUTED (the evaluator re-checks).
+// Transitivity-dependent true claim: BOUNDED since T-PS-17 (the grid, NaN
+// included, re-checks it; before, an unconfirmed havoc model).
 //@ ensures __result > 0
 export function rvTrans(a: number, b: number, c: number): number {
   if (a < b && b < c && c <= a) return -1
@@ -574,6 +573,77 @@ interface RvO { readonly a?: number; readonly b: number }
 export function rvOpt(o: RvO): number {
   if (o.b === 3) return -1
   return 1
+}
+// --- T-PS-17 precision shapes ------------------------------------------------
+// (1) Fraction magnitudes. The only counterexamples are fractions inside
+// (0.25, 0.5), outside both representative sets: replay decodes the model's
+// own magnitude (Node: Math.round(0.375) === 0).
+//@ requires x > 0.25 && x < 0.5
+//@ ensures __result !== 0
+export function roundQuarter(x: number): number {
+  return Math.round(x)
+}
+// rvRoundNegZero's range with a false claim: 1 / Math.round(-0.25) is
+// −Infinity (Node), reached only by a fraction in (−0.5, 0).
+//@ requires x > -0.5 && x < 0
+//@ ensures __result > 0
+export function negZeroBand(x: number): number {
+  return 1 / Math.round(x)
+}
+// A fraction literal the model now knows exactly (0.1 is not 1/10).
+//@ ensures __result > 0
+export function fracTenth(x: number): number {
+  return x === 0.1 ? -1 : 1
+}
+// Fractions inside an array and a record decode with their magnitudes.
+//@ ensures __result > 0
+export function fracArr(xs: readonly number[], p: P): number {
+  if (xs.length === 1 && xs[0]! > 0.25 && xs[0]! < 0.5 && p.x > 2.25 && p.x < 2.5) return -1
+  return 1
+}
+// (2) Transitivity. NaN is unordered: !(a < b) && !(b < c) does not give
+// !(a < c). With a in (0, 1) and c in (1, 2) the only counterexample has
+// b = NaN (Node: transNaN(0.5, NaN, 1.5) === -1): an order axiom over NaN
+// would make this a false BOUNDED.
+//@ requires a > 0 && a < 1 && c > 1 && c < 2
+//@ ensures __result > 0
+export function transNaN(a: number, b: number, c: number): number {
+  if (!(a < b) && !(b < c) && a < c) return -1
+  return 1
+}
+// The same chain through <=: false for NaN, so the true claim is BOUNDED.
+//@ ensures __result > 0
+export function leChainNaN(a: number, b: number, c: number): number {
+  if (a <= b && b <= c && !(a <= c)) return -1
+  return 1
+}
+// A chain mixing exact integer rows and fraction rows.
+//@ requires b === 2
+//@ ensures __result > 0
+export function mixedCycle(a: number, b: number, c: number): number {
+  if (a < b && b <= c && c < a) return -1
+  return 1
+}
+// (3) A fraction literal against an integer: -0.5 < x < 0.5 holds for x = 0
+// and for fractions only (an unsafe integer is below -0.5), and every such
+// x rounds to ±0 (Node: Math.round(0.49999999999999994) === 0).
+//@ requires x > -0.5 && x < 0.5
+//@ ensures __result === 0
+export function roundSmall(x: number): number {
+  return Math.round(x)
+}
+//@ requires x > -0.5 && x < 0.5
+//@ ensures __result > -1 && __result < 1
+export function fracLitInt(x: number): number {
+  return x
+}
+// Negative literals are exact: -0.1 is below the next double up. Computing
+// -0.1's part in binary64 (-0.1 + 1 rounds) would order them backwards and
+// answer BOUNDED on this false claim (Node: 1). The literal type reaches the
+// encoder as the literal -0.1 (source \`-0.1\` is a negation of 0.1).
+//@ ensures __result < 0
+export function negLit(x: -0.1): number {
+  return x < -0.09999999999999999 ? 1 : -1
 }
 `
 
@@ -670,7 +740,7 @@ const CASES: Readonly<Record<string, Case>> = {
   selfNe: { pinned: { spec: "exact", "no-fail": "bounded" } },
   infMinus: { pinned: { spec: "exact", "no-fail": "bounded" } },
   rounding: { pinned: { spec: "cex", "no-fail": "bounded" } },
-  unitInterval: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  unitInterval: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
   strNe: { pinned: { spec: "exact", "no-fail": "bounded" } },
   orValue: { pinned: { spec: "exact", "no-fail": "cex" } },
   shortCircuit: { pinned: { spec: "bounded", "no-fail": "bounded" } },
@@ -691,14 +761,15 @@ const CASES: Readonly<Record<string, Case>> = {
   negZeroLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
   negZeroCmp: { pinned: { spec: "exact", "no-fail": "bounded" } },
   notLt: { pinned: { spec: "exact", "no-fail": "bounded" } },
-  // T-PS-15: `<`, `>=` and `===` derive from one order havoc (hv_le).
+  // T-PS-15: `<`, `>=` and `===` agree (one order; since T-PS-17 the exact
+  // real order of the operands' values).
   notLtControl: { pinned: { spec: "bounded", "no-fail": "bounded" } },
   strLen: { pinned: { spec: "exact", "no-fail": "bounded" } },
   unsafeAdd: { pinned: { spec: "exact", "no-fail": "bounded" } },
   shadow: { pinned: { spec: "exact", "no-fail": "bounded" } },
   forOfShadow: { pinned: { spec: "bounded", "no-fail": "bounded" } },
   loopBodyShadow: { grid: { n: SMALL }, pinned: { spec: "bounded", "no-fail": "bounded" } },
-  fracLit: { pinned: { spec: "havoc", "no-fail": "bounded" } },
+  fracLit: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
   sumIdx: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   tryFinally: { pinned: { spec: "unknown", "no-fail": "unknown" } },
   randomUse: { pinned: { spec: "unknown", "no-fail": "unknown" } },
@@ -721,14 +792,14 @@ const CASES: Readonly<Record<string, Case>> = {
   floorZero: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
   ceilNegZero: { pinned: { spec: "cex" }, refuted: ["spec"] },
   ltBoth: { pinned: { spec: "bounded", "no-fail": "bounded" } },
-  ltCycle: { grid: { c: [0, 1, 0.5, -0.5, 2] }, pinned: { spec: "havoc", "no-fail": "bounded" } },
+  ltCycle: { grid: { a: [0, 1, 0.5, -0.5, NaN], b: [0, 1, 0.5, -0.5, NaN], c: [0, 1, 0.5, -0.5, 2, NaN] }, pinned: { spec: "bounded", "no-fail": "bounded" } },
   roundNear: { pinned: { spec: "havoc" } },
   rvLeSelfNaN: { pinned: {}, refuted: ["spec"] },
   rvLtSelf: { pinned: {} },
   rvFracSelf: { pinned: {} },
   rvLtAsym: { pinned: {} },
   rvTotalNaN: { pinned: {}, refuted: ["spec"] },
-  rvTrans: { grid: { a: [0, 1, 0.5, -0.5, NaN], b: [0, 1, 0.5, -0.5, NaN], c: [0, 1, 0.5, -0.5, 2, NaN] }, pinned: {} },
+  rvTrans: { grid: { a: [0, 1, 0.5, -0.5, NaN], b: [0, 1, 0.5, -0.5, NaN], c: [0, 1, 0.5, -0.5, 2, NaN] }, pinned: { spec: "bounded", "no-fail": "bounded" } },
   rvTransBug: { pinned: {}, refuted: ["spec"] },
   rvRoundHalf: { grid: { x: [0.5, 0.25, 0.75, 0.49999999999999994] }, pinned: {} },
   rvRoundNegZero: { grid: { x: [-0.25, -0.49999999999999994, -1e-300] }, pinned: {} },
@@ -741,6 +812,17 @@ const CASES: Readonly<Record<string, Case>> = {
   rvNested: { grid: { n: [{ p: { x: 2 }, xs: [7] }, { p: { x: 2 }, xs: [] }, { p: { x: 0 }, xs: [7] }] }, pinned: {}, refuted: ["spec"] },
   rvRecArr: { grid: { ps: [[], [{ x: 5 }], [{ x: 0 }, { x: 5 }], [{ x: 5 }, { x: 0 }]] }, pinned: {}, refuted: ["spec"] },
   rvOpt: { grid: { o: [{ b: 3 }, { a: 1, b: 3 }, { b: 0 }] }, pinned: {} },
+  // T-PS-17: fraction magnitudes (1), transitivity (2), literals vs integers (3).
+  roundQuarter: { grid: { x: [0.3, 0.375, 0.49, 0.26] }, pinned: { spec: "havoc" }, refuted: ["spec"] },
+  negZeroBand: { pinned: { spec: "havoc" }, refuted: ["spec"] },
+  fracTenth: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  fracArr: { grid: { xs: [[0.3], [0.5], []], p: [{ x: 2.3 }, { x: 2 }] }, pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  transNaN: { grid: { a: [0.5, 0.25], b: [NaN, 0, 1, 0.5, 1.5, 2, Infinity, -Infinity], c: [1.5, 1.25] }, pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  leChainNaN: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  mixedCycle: { grid: { a: [0, 1, 0.5, 1.5, 2.5, 3, NaN, Infinity], b: [2], c: [0, 1.5, 2, 2.5, 3, NaN, Infinity] }, pinned: { spec: "bounded", "no-fail": "bounded" } },
+  roundSmall: { grid: { x: [0, -0, 0.25, -0.25, 0.49999999999999994, -0.49999999999999994, 1e-300, -0.5, 0.5] }, pinned: { spec: "bounded" } },
+  negLit: { grid: { x: [-0.1] }, pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  fracLitInt: { grid: { x: [0, -0, 0.25, -0.25, 0.49999999999999994, -0.49999999999999994, 1e-300, -(2 ** 53), 2 ** 53] }, pinned: { spec: "bounded" } },
 }
 
 // --- grid ----------------------------------------------------------------------
