@@ -3,7 +3,7 @@ id: T-P3-15
 title: "Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-p315
 claimed_at: 2026-09-30T22:00Z
 size: S
