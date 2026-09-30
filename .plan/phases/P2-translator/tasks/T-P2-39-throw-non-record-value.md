@@ -3,9 +3,9 @@ id: T-P2-39
 title: "`throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-40
+claimed_at: 2026-09-30T18:00Z
 size: S
 priority: normal
 depends_on: []
@@ -14,13 +14,15 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/refusal.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/throw-values.test.ts"
+  - "packages/translate/test/fixtures/throw-values/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-007]
 evidence: []
-ccr: null
+ccr: CCR-EL-168
 ---
 
 # T-P2-39 — A thrown non-record value emits ill-typed Lean

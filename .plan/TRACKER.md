@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
-| `claimed` | 6 |
+| `todo` | 78 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -200,7 +200,7 @@ Sizes: S = 84, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-36](phases/P2-translator/tasks/T-P2-36-narrow-translator-refusals.md) | Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let` | translate | M |  | T-P2-32 |  | `todo` | — |
 | [T-P2-37](phases/P2-translator/tasks/T-P2-37-translator-local-types-scope.md) | The translator's declared-type table of locals outlives the block that declared the local | translate | S |  | T-P2-32 |  | `claimed` | omp-translate-40 |
 | [T-P2-38](phases/P2-translator/tasks/T-P2-38-zero-argument-lambda-call.md) | A call of a zero-parameter local lambda is emitted without its unit argument | translate | S |  | — |  | `claimed` | omp-translate-40 |
-| [T-P2-39](phases/P2-translator/tasks/T-P2-39-throw-non-record-value.md) | `throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type | translate | S |  | — |  | `todo` | — |
+| [T-P2-39](phases/P2-translator/tasks/T-P2-39-throw-non-record-value.md) | `throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type | translate | S |  | — |  | `claimed` | omp-translate-40 |
 | [T-P2-40](phases/P2-translator/tasks/T-P2-40-fresh-name-capture.md) | A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation | translate | S | ★ | — |  | `claimed` | omp-translate-40 |
 | [T-P2-41](phases/P2-translator/tasks/T-P2-41-non-boolean-logic-and-literal-concat.md) | Extracted `&&`/`\|\|`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate | translate | S |  | — |  | `todo` | — |
 | [T-P2-42](phases/P2-translator/tasks/T-P2-42-unused-monadic-binders.md) | Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code | translate | S |  | — |  | `todo` | — |
