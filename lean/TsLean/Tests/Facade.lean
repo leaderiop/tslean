@@ -116,4 +116,80 @@ theorem finish_sees_lets (k : Int) :
   intro t i
   tsl_finish
 
+/-- The division leaf specs state every `int` row with no premise: an exact
+quotient (`div`, `floorDiv` rounding down, `truncDiv` toward zero), a `frac`
+quotient, and `0 / 0 = NaN`. `7 / 2` is `frac`; `Math.floor(-7 / 2) = -4`;
+`Math.trunc(-7 / 2) = -3`. -/
+theorem div_int_specs :
+    ⦃⌜True⌝⦄ (do
+      let a ← JsNum.div (.int 6) (.int (-3))
+      let b ← JsNum.div (.int 7) (.int 2)
+      let c ← JsNum.floorDiv (.int (-7)) (.int 2)
+      let d ← JsNum.truncDiv (.int (-7)) (.int 2)
+      let e ← JsNum.div (.int 0) (.int 0)
+      pure (a, b, c, d, e) : JsResult Empty (JsNum × JsNum × JsNum × JsNum × JsNum))
+    ⦃⇓ r => ⌜r = (.int (-2), .frac, .int (-4), .int (-3), .nan)⌝⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+/-- A nonzero int over a zero divisor fails `signOfZero` (JavaScript gives
+`±Infinity` by the folded zero's sign), never a value. -/
+theorem div_zero_fails (i : Int) (hi : JsNum.safeInt i) (h0 : i ≠ 0) :
+    ⦃⌜True⌝⦄ (JsNum.div (.int i) (.int 0) : JsResult Empty JsNum)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .signOfZero⌝, fun _ => ⌜False⌝⟩⦄ := by
+  have h0safe : JsNum.safeInt 0 := by decide
+  tsl_vcgen
+  tsl_finish
+
+/-- An unsafe dividend fails `unsafeNumber` through the registered spec
+(JavaScript would round the quotient). -/
+theorem floorDiv_unsafe_fails :
+    ⦃⌜True⌝⦄ (JsNum.floorDiv (.int (JsNum.MAX_SAFE + 1)) (.int 3) : JsResult Empty JsNum)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .unsafeNumber⌝, fun _ => ⌜False⌝⟩⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+/-- Symbolic operands: under the model's safety and divisibility facts,
+`tsl_finish` selects the exact-quotient row of the `if`-form precondition. -/
+theorem div_int_symbolic (i j : Int) (hi : JsNum.safeInt i) (hj : JsNum.safeInt j)
+    (hj0 : j ≠ 0) (hd : j ∣ i) :
+    ⦃⌜True⌝⦄ (JsNum.div (.int i) (.int j) : JsResult Empty JsNum)
+    ⦃⇓ r => ⌜r = .int (Int.tdiv i j)⌝⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+/-- The power leaf spec: `2 ** 10 = 1024`, `(-1) ** 3 = -1`, `0 ** 0 = 1`;
+`2 ** 60` (unsafe result) and `2 ** -1` (negative exponent) fail
+`unsupported`. -/
+theorem pow_int_specs :
+    ⦃⌜True⌝⦄ (do
+      let a ← JsNum.pow (.int 2) (.int 10)
+      let b ← JsNum.pow (.int (-1)) (.int 3)
+      let c ← JsNum.pow (.int 0) (.int 0)
+      pure (a, b, c) : JsResult Empty (JsNum × JsNum × JsNum))
+    ⦃⇓ r => ⌜r = (.int 1024, .int (-1), .int 1)⌝⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+/-- Symbolic exponent: `1 ** j = 1` for every safe non-negative `j`, through
+the registered `pow_int_spec` (the concrete rows above also reduce without
+it; this one does not). -/
+theorem pow_one_symbolic (j : Int) (hj : JsNum.safeInt j) (h0 : 0 ≤ j) :
+    ⦃⌜True⌝⦄ (JsNum.pow (.int 1) (.int j) : JsResult Empty JsNum) ⦃⇓ r => ⌜r = .int 1⌝⦄ := by
+  have h1safe : JsNum.safeInt 1 := by decide
+  tsl_vcgen
+  tsl_finish
+
+theorem pow_unsafe_fails :
+    ⦃⌜True⌝⦄ (JsNum.pow (.int 2) (.int 60) : JsResult Empty JsNum)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .unsupported⌝, fun _ => ⌜False⌝⟩⦄ := by
+  tsl_vcgen
+  tsl_finish
+
+theorem pow_neg_exp_fails :
+    ⦃⌜True⌝⦄ (JsNum.pow (.int 2) (.int (-1)) : JsResult Empty JsNum)
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .unsupported⌝, fun _ => ⌜False⌝⟩⦄ := by
+  tsl_vcgen
+  tsl_finish
+
 end TsLean.Tests.Facade

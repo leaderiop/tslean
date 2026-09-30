@@ -25,14 +25,19 @@ proof machinery moves (EV-12, EV-21, R-1).
   loudly, so users see exactly where manual help is needed.
 - The JsNum leaf specs (`TsLean.JsNum.*_int_spec`, registered `@[tsl_spec]`,
   T-P2-44): `tsl_vcgen` steps over `JsNum.lt/le/gt/ge/strictEq/neg/mod` on
-  `int` operands, and over `JsNum.add/sub/mul` on `int` operands under the
+  `int` operands; over `JsNum.div/floorDiv/truncDiv/pow` on `int` operands
+  with an exact `if`-form precondition that states every row (the
+  `unsafeNumber`, `signOfZero` and `unsupported` failures, `0 / 0 = NaN`, a
+  `frac` quotient); and over `JsNum.add/sub/mul` on `int` operands under the
   EL-COMP-006 §3 safety premises, which it leaves as named goals `hi`, `hj`,
   `hij`. Operands the generator introduced as local definitions are matched
   through them (`i✝ := (JsNum.int k, JsNum.int t).fst` matches `.int k`).
-  Every other row (NaN, the infinities, `frac`, an unsafe operand or result)
-  has no registered spec: the generator stops there and the goal shows the
-  operation. The exact triples `*_int_exact` state the unsafe row too (its
-  `unsafeNumber` model failure); use them with
+  Every other row (NaN, the infinities or `frac` as an operand; an unsafe
+  operand or result of `add/sub/mul`) has no registered spec: the generator
+  stops there and the goal shows the operation. On an unsafe `add/sub/mul`
+  the registered spec still applies and leaves a false `safeInt` goal; the
+  exact triples `*_int_exact` state that row too (its `unsafeNumber` model
+  failure); use them with
   `tsl_vcgen [-TsLean.JsNum.add_int_spec, TsLean.JsNum.add_int_exact]`.
 - Loop bodies: `run_spec` (`TsLean.Loop`) leaves one iteration as the goal
   `hbody` *before* the invariant is known, so the loop state is abstract
@@ -196,7 +201,9 @@ Std.Do's `Spec.pure` and `TsLean.Lib.Effect.succeed_spec`, over the
 
 Registered (`@[tsl_spec]`) are only rows that are exact on `int` operands:
 the comparisons, `neg` and `mod` (no premise — every `int` pair is covered),
-and `add`/`sub`/`mul` under the §1 safety premises, stated as the explicit
+`div`/`floorDiv`/`truncDiv`/`pow` (no premise — an `if`-form precondition
+states every `int` row, failures included), and `add`/`sub`/`mul` under the
+§1 safety premises, stated as the explicit
 hypotheses `hi`, `hj`, `hij` (the model fails `unsafeNumber` outside them;
 that row is never assumed away: it is simply not covered, and the exact
 triples `*_int_exact` state it). NaN, the infinities and `frac` operands have
@@ -341,5 +348,69 @@ theorem mul_int_exact {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
   · rw [ite_eq_right h, show (mul (.int i) (.int j) : JsResult ε JsNum) = failModel .unsafeNumber by
       simp only [mul, ite_eq_right h]]
     exact failModel_spec _
+
+/-- JS `i / j` on integral Numbers, every row (ECMA-262 §13.8.3; EL-COMP-006
+§1, §2, §3), no premise: an unsafe operand fails `unsafeNumber` (JavaScript
+rounds the quotient); a zero divisor gives `NaN` for `0 / 0` and fails
+`signOfZero` otherwise (the folded zero's sign decides `±Infinity`); an exact
+quotient is `Int.tdiv`, anything else is `frac`. -/
+@[tsl_spec] theorem div_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
+      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
+      else if j ∣ i then Q.1 (.int (Int.tdiv i j))
+      else Q.1 .frac⦄ (div (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  simp only [div]
+  repeat' (first
+    | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+    | exact failModel_spec _
+    | contradiction
+    | split)
+
+/-- JS `Math.floor(i / j)` on integral Numbers, every row (EL-COMP-006 §3.1),
+no premise: the `div` rows for an unsafe operand and a zero divisor, and the
+floor of the exact quotient (`Int.fdiv`) otherwise. -/
+@[tsl_spec] theorem floorDiv_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
+      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
+      else Q.1 (.int (Int.fdiv i j))⦄ (floorDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  simp only [floorDiv]
+  repeat' (first
+    | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+    | exact failModel_spec _
+    | contradiction
+    | split)
+
+/-- JS `Math.trunc(i / j)` on integral Numbers, every row (EL-COMP-006 §3.1),
+no premise: the `div` rows for an unsafe operand and a zero divisor, and the
+exact quotient truncated toward zero (`Int.tdiv`) otherwise. -/
+@[tsl_spec] theorem truncDiv_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if ¬safeInt i ∨ ¬safeInt j then Q.2.1 (.model .unsafeNumber)
+      else if j = 0 then (if i = 0 then Q.1 .nan else Q.2.1 (.model .signOfZero))
+      else Q.1 (.int (Int.tdiv i j))⦄ (truncDiv (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  simp only [truncDiv]
+  repeat' (first
+    | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+    | exact failModel_spec _
+    | contradiction
+    | split)
+
+/-- JS `i ** j` / `Math.pow(i, j)` on integral Numbers, every row (ECMA-262
+§13.7.4; EL-COMP-006 §3), no premise: a safe non-negative exponent on a safe
+base with a safe exact result is that result (`0 ** 0 = 1`, `(-1) ** j` by the
+parity of `j`); every other row fails `unsupported`. -/
+@[tsl_spec] theorem pow_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
+    ⦃if safeInt i ∧ safeInt j ∧ 0 ≤ j ∧ (i = 0 ∨ i = 1 ∨ i = -1 ∨ j < 53) then
+        if i = 0 then (if j = 0 then Q.1 (.int 1) else Q.1 (.int 0))
+        else if i = 1 then Q.1 (.int 1)
+        else if i = -1 then Q.1 (.int (if j % 2 = 0 then 1 else -1))
+        else if safeInt (Int.pow i j.toNat) then Q.1 (.int (Int.pow i j.toNat))
+        else Q.2.1 (.model .unsupported)
+      else Q.2.1 (.model .unsupported)⦄ (pow (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
+  simp only [pow]
+  repeat' (first
+    | exact Triple.pure (m := JsResult ε) _ SPred.entails.rfl
+    | exact failModel_spec _
+    | contradiction
+    | split)
 
 end TsLean.JsNum
