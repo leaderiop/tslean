@@ -3,9 +3,9 @@ id: T-P2-35
 title: "Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape"
 phase: P2
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-lean-235
+claimed_at: 2026-09-30T00:00:00Z
 size: M
 priority: normal
 depends_on: [T-P2-32]
