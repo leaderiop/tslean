@@ -459,7 +459,7 @@
                               "k": "item",
                               "value": {
                                 "k": "var",
-                                "ref": "l:v",
+                                "ref": "l:v#2",
                                 "span": {
                                   "column": 58,
                                   "end": 1740,
@@ -509,7 +509,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:v",
+                        "id": "l:v#2",
                         "name": "v",
                         "type": {
                           "k": "num"
@@ -683,7 +683,7 @@
                               "k": "item",
                               "value": {
                                 "k": "var",
-                                "ref": "l:v",
+                                "ref": "l:v#3",
                                 "span": {
                                   "column": 59,
                                   "end": 1837,
@@ -733,7 +733,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:v",
+                        "id": "l:v#3",
                         "name": "v",
                         "type": {
                           "k": "num"

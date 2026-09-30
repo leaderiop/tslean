@@ -8,6 +8,7 @@ import { print } from "./print.ts"
 import { leanName, leanType, localName } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
 import { refuse, refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
 
@@ -136,7 +137,9 @@ export function mutualGroups(module: TsirModule): readonly (readonly string[])[]
 
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence. */
-export function emitFunction(fn: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
+export function emitFunction(source: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
+  // Every local is emitted under a name no visible binding shares (T-P0-58).
+  const fn = withEmissionNames(source)
   // The effect summary is the ownership contract the translator consumes
   // (T-P3-08, spec 007 §4): a write into a parameter's value is an update the
   // caller observes in JavaScript, which a forward `def` returning only the
@@ -325,7 +328,7 @@ export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonl
 /** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
  * (one that needs bindings) is refused. */
 function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext): readonly string[] {
-  const emitted = emitExpr(constant.value, { ...ctx, locals: new Map() })
+  const emitted = emitExpr(exprWithEmissionNames(constant.value), { ...ctx, locals: new Map() })
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return [`def ${leanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`]
 }

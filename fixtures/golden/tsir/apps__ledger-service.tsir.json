@@ -400,7 +400,7 @@
                 "body": {
                   "else": {
                     "k": "var",
-                    "ref": "l:a",
+                    "ref": "l:a#2",
                     "span": {
                       "column": 109,
                       "end": 1635,
@@ -428,7 +428,7 @@
                       "name": "account",
                       "obj": {
                         "k": "var",
-                        "ref": "l:a",
+                        "ref": "l:a#2",
                         "span": {
                           "column": 31,
                           "end": 1557,
@@ -490,7 +490,7 @@
                           "name": "account",
                           "obj": {
                             "k": "var",
-                            "ref": "l:a",
+                            "ref": "l:a#2",
                             "span": {
                               "column": 66,
                               "end": 1592,
@@ -525,7 +525,7 @@
                               "name": "balance",
                               "obj": {
                                 "k": "var",
-                                "ref": "l:a",
+                                "ref": "l:a#2",
                                 "span": {
                                   "column": 86,
                                   "end": 1612,
@@ -605,7 +605,7 @@
                 "k": "lambda",
                 "params": [
                   {
-                    "id": "l:a",
+                    "id": "l:a#2",
                     "name": "a",
                     "type": {
                       "decl": "t:apps/ledger-service.ts#Account",
@@ -694,7 +694,7 @@
           "l:accounts",
           "l:account",
           "l:amount",
-          "l:a"
+          "l:a#2"
         ],
         "ownedLocals": []
       },

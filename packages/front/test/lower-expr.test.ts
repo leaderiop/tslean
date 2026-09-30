@@ -4,7 +4,7 @@ import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
-import { bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
+import { beginDeclaration, bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -81,6 +81,9 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         return hit
       }
       const lowerByName = (name: string, opts?: { clearDecls?: boolean }): TsirExpr | Diagnostic => {
+        // Each fixture constant is its own declaration: local ids are numbered
+        // afresh (T-P0-58).
+        beginDeclaration(ctx)
         let hit: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {
           if (hit !== undefined) return

@@ -4,9 +4,10 @@ import { localName } from "./types.ts"
 
 /** Scope analysis over TSIR statement lists (ADR-EL-010).
  *
- * TSIR local ids are per NAME (`l:x`; `declareLocal` reuses the id of a
- * shadowed name), so which variable an assignment writes is decided by JS
- * block scoping: a `let` declares its name for the rest of its block, a
+ * It runs on a function whose ids are its emitted names (`scoped-names.ts`,
+ * T-P0-58): a name is shared only by bindings in disjoint scopes, so which
+ * variable an assignment writes is decided by the block scoping of the emitted
+ * Lean, which is JS's: a `let` declares its name for the rest of its block, a
  * `for…of` binding and a `for` initialiser for the loop, a catch binding for
  * its handler. */
 

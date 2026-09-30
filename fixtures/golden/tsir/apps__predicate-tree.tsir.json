@@ -1179,7 +1179,7 @@
           "k": "if",
           "then": [
             {
-              "id": "l:results",
+              "id": "l:results#2",
               "init": {
                 "args": [
                   {
@@ -1187,7 +1187,7 @@
                       "args": [
                         {
                           "k": "var",
-                          "ref": "l:c",
+                          "ref": "l:c#2",
                           "span": {
                             "column": 55,
                             "end": 2449,
@@ -1234,7 +1234,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:c",
+                        "id": "l:c#2",
                         "name": "c",
                         "type": {
                           "decl": "t:apps/predicate-tree.ts#PNode",
@@ -1336,7 +1336,7 @@
                       "k": "eq",
                       "l": {
                         "k": "var",
-                        "ref": "l:r",
+                        "ref": "l:r#2",
                         "span": {
                           "column": 32,
                           "end": 2491,
@@ -1380,7 +1380,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:r",
+                        "id": "l:r#2",
                         "name": "r",
                         "type": {
                           "k": "bool"
@@ -1412,7 +1412,7 @@
                 "model": "lib:es/Array#prototype.some",
                 "receiver": {
                   "k": "var",
-                  "ref": "l:results",
+                  "ref": "l:results#2",
                   "span": {
                     "column": 12,
                     "end": 2477,
@@ -1507,7 +1507,7 @@
           "k": "if",
           "then": [
             {
-              "id": "l:results",
+              "id": "l:results#3",
               "init": {
                 "args": [
                   {
@@ -1515,7 +1515,7 @@
                       "args": [
                         {
                           "k": "var",
-                          "ref": "l:c",
+                          "ref": "l:c#3",
                           "span": {
                             "column": 55,
                             "end": 2592,
@@ -1562,7 +1562,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:c",
+                        "id": "l:c#3",
                         "name": "c",
                         "type": {
                           "decl": "t:apps/predicate-tree.ts#PNode",
@@ -1664,7 +1664,7 @@
                       "k": "eq",
                       "l": {
                         "k": "var",
-                        "ref": "l:r",
+                        "ref": "l:r#3",
                         "span": {
                           "column": 39,
                           "end": 2641,
@@ -1708,7 +1708,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:r",
+                        "id": "l:r#3",
                         "name": "r",
                         "type": {
                           "k": "bool"
@@ -1740,7 +1740,7 @@
                 "model": "lib:es/Array#prototype.some",
                 "receiver": {
                   "k": "var",
-                  "ref": "l:results",
+                  "ref": "l:results#3",
                   "span": {
                     "column": 19,
                     "end": 2627,
@@ -1900,7 +1900,9 @@
         "escapingLocals": [
           "l:self",
           "l:field",
-          "l:c"
+          "l:c",
+          "l:c#2",
+          "l:c#3"
         ],
         "ownedLocals": []
       },
@@ -2895,7 +2897,7 @@
                       "args": [
                         {
                           "k": "var",
-                          "ref": "l:c",
+                          "ref": "l:c#2",
                           "span": {
                             "column": 53,
                             "end": 3656,
@@ -2942,7 +2944,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:c",
+                        "id": "l:c#2",
                         "name": "c",
                         "type": {
                           "decl": "t:apps/predicate-tree.ts#PNode",
@@ -3096,7 +3098,7 @@
                       "args": [
                         {
                           "k": "var",
-                          "ref": "l:c",
+                          "ref": "l:c#3",
                           "span": {
                             "column": 60,
                             "end": 3761,
@@ -3143,7 +3145,7 @@
                     "k": "lambda",
                     "params": [
                       {
-                        "id": "l:c",
+                        "id": "l:c#3",
                         "name": "c",
                         "type": {
                           "decl": "t:apps/predicate-tree.ts#PNode",

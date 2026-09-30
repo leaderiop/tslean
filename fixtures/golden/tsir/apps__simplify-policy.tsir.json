@@ -2279,7 +2279,7 @@
             {
               "body": [
                 {
-                  "id": "l:simplified",
+                  "id": "l:simplified#2",
                   "init": {
                     "args": [
                       {
@@ -2287,7 +2287,7 @@
                           "args": [
                             {
                               "k": "var",
-                              "ref": "l:child",
+                              "ref": "l:child#2",
                               "span": {
                                 "column": 66,
                                 "end": 5419,
@@ -2319,7 +2319,7 @@
                         "k": "lambda",
                         "params": [
                           {
-                            "id": "l:child",
+                            "id": "l:child#2",
                             "name": "child",
                             "type": {
                               "decl": "t:apps/simplify-policy.ts#Policy",
@@ -2416,12 +2416,12 @@
                   }
                 },
                 {
-                  "id": "l:flattened",
+                  "id": "l:flattened#2",
                   "init": {
                     "args": [
                       {
                         "k": "var",
-                        "ref": "l:simplified",
+                        "ref": "l:simplified#2",
                         "span": {
                           "column": 38,
                           "end": 5470,
@@ -2528,7 +2528,7 @@
                           "name": "policies",
                           "value": {
                             "k": "var",
-                            "ref": "l:flattened",
+                            "ref": "l:flattened#2",
                             "span": {
                               "column": 38,
                               "end": 5600,
@@ -2609,7 +2609,7 @@
                           "name": "length",
                           "obj": {
                             "k": "var",
-                            "ref": "l:flattened",
+                            "ref": "l:flattened#2",
                             "span": {
                               "column": 14,
                               "end": 5517,
@@ -2670,7 +2670,7 @@
                     "then": {
                       "arr": {
                         "k": "var",
-                        "ref": "l:flattened",
+                        "ref": "l:flattened#2",
                         "span": {
                           "column": 11,
                           "end": 5550,
@@ -2786,7 +2786,10 @@
           "l:rules",
           "l:child",
           "l:simplified",
-          "l:flattened"
+          "l:flattened",
+          "l:child#2",
+          "l:simplified#2",
+          "l:flattened#2"
         ],
         "ownedLocals": []
       },

@@ -514,7 +514,7 @@
           "k": "if",
           "then": [
             {
-              "id": "l:hit",
+              "id": "l:hit#2",
               "init": {
                 "args": [
                   {
@@ -662,7 +662,7 @@
                 "k": "eq",
                 "l": {
                   "k": "var",
-                  "ref": "l:hit",
+                  "ref": "l:hit#2",
                   "span": {
                     "column": 9,
                     "end": 1792,

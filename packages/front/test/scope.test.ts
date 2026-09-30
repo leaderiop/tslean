@@ -216,3 +216,112 @@ describe("T-P0-54 TSIR well-scopedness check", () => {
     await expect(run).rejects.toThrow(/ts-lean internal error: ill-scoped TSIR[\s\S]*l:elsewhere/)
   })
 })
+
+/** T-P0-58: one id per binding. A bare block is spliced into its parent list,
+ * so a shadowing `const x` that shared the outer id outlived the block. */
+describe("T-P0-58 every binding of a declaration has its own id", () => {
+  const refs = (p: TsirProgram) => scopeViolations(p).map((violation) => violation.ref)
+  const whys = (p: TsirProgram) => scopeViolations(p).map((violation) => violation.why)
+  const lambda = (param: string, body: TsirExpr, captures: readonly string[] = []): TsirExpr =>
+    ({ k: "lambda", params: [{ id: param, name: param.slice(2), type: NUM }], body, captures, type: NUM, span: SPAN }) as unknown as TsirExpr
+
+  it("rejects a second binding of an id in one list: the spliced bare block of the reviewer's probe", () => {
+    // `const x = 5; { const x = a * 2 } return x`, spliced with one id per name.
+    const p = program([letS("l:x", v("l:a")), letS("l:x", v("l:a")), ret(v("l:x"))], ["l:a"])
+    expect(refs(p)).toEqual(["l:x"])
+    expect(whys(p)[0]).toMatch(/bound twice in one declaration/)
+  })
+
+  it("rejects a rebinding in a nested scope, a sibling scope, a loop, a catch, a lambda, and of a parameter", () => {
+    const iff = (then: TsirStmt[], els: TsirStmt[] = []): TsirStmt => ({ k: "if", cond: v("l:a"), then, else: els }) as unknown as TsirStmt
+    expect(refs(program([letS("l:x", null), iff([letS("l:x", null)])], ["l:a"]))).toEqual(["l:x"])
+    expect(refs(program([iff([letS("l:t", null)], [letS("l:t", null)])], ["l:a"]))).toEqual(["l:t"])
+    expect(refs(program([letS("l:a", null)], ["l:a"]))).toEqual(["l:a"])
+    expect(refs(program([{ k: "forOf", binding: "l:a", iterable: v("l:a"), body: [], label: null } as unknown as TsirStmt], ["l:a"]))).toEqual(["l:a"])
+    expect(refs(program([{ k: "loop", kind: "for", init: [letS("l:i", null)], cond: null, update: [], body: [letS("l:i", null)], label: null } as unknown as TsirStmt]))).toEqual(["l:i"])
+    expect(refs(program([{ k: "try", body: [], catchBinding: "l:a", handler: [], finalizer: null } as unknown as TsirStmt], ["l:a"]))).toEqual(["l:a"])
+    expect(refs(program([ret(lambda("l:a", v("l:a")))], ["l:a"]))).toEqual(["l:a"])
+    expect(refs(program([{ k: "expr", expr: lambda("l:y", v("l:y")) } as unknown as TsirStmt, ret(lambda("l:y", v("l:y")))]))).toEqual(["l:y"])
+  })
+
+  it("accepts the numbered ids the lowering issues for the same name", () => {
+    const body: TsirStmt[] = [
+      letS("l:x", v("l:a")),
+      letS("l:x#2", v("l:x")),
+      { k: "forOf", binding: "l:x#3", iterable: v("l:x#2"), body: [{ k: "expr", expr: lambda("l:x#4", v("l:x#4")) }], label: null } as unknown as TsirStmt,
+      ret(v("l:x")),
+    ]
+    expect(scopeViolations(program(body, ["l:a"]))).toEqual([])
+  })
+
+  it("an extraction that binds an id twice fails loudly (the validator catches a regression of the lowering)", async () => {
+    const run = extractProgram(`${SILENT}/tsconfig.json`, {
+      repoRoot: repositoryRoot(),
+      annotate: (lowered) => {
+        const keep = lowered.modules.flatMap((m) => m.functions).find((f) => f.name === "keep")!
+        const param = keep.params[0]!.id
+        ;(keep as unknown as { body: TsirStmt[] }).body = [letS(param, v(param)), ret(v(param))]
+      },
+    })
+    await expect(run).rejects.toThrow(/ts-lean internal error: ill-scoped TSIR[\s\S]*bound twice in one declaration/)
+  })
+
+  describe("the lowering: every shadowing shape of the Node-checked fixture", async () => {
+    const FIXTURE = "packages/translate/test/fixtures/shadowing"
+    const x = await extractCached(`${FIXTURE}/tsconfig.json`, repositoryRoot())
+    const fnOf = (name: string): TsirFunction => x.program.modules.find((m) => m.path === `${FIXTURE}/input.ts`)!.functions.find((f) => f.name === name)!
+    const bindings = (value: unknown, out: string[] = []): string[] => {
+      if (Array.isArray(value)) for (const item of value) bindings(item, out)
+      else if (value !== null && typeof value === "object") {
+        const node = value as Record<string, unknown>
+        if (node["k"] === "let") out.push(String(node["id"]))
+        if (node["k"] === "forOf") out.push(String(node["binding"]))
+        if (node["k"] === "try" && node["catchBinding"] !== null) out.push(String(node["catchBinding"]))
+        if (node["k"] === "lambda") out.push(...(node["params"] as { id: string }[]).map((p) => p.id))
+        for (const key of Object.keys(node)) if (key !== "span" && key !== "type") bindings(node[key], out)
+      }
+      return out
+    }
+
+    it("extracts every function, well-scoped, with pairwise distinct binding ids", () => {
+      expect(x.outcomes.filter((o) => o.decl.startsWith(`v:${FIXTURE}/`) && o.status !== "extracted").map((o) => o.decl)).toEqual([])
+      expect(scopeViolations(x.program)).toEqual([])
+      for (const f of x.program.modules.find((m) => m.path === `${FIXTURE}/input.ts`)!.functions) {
+        const all = [...f.params.map((p) => p.id as string), ...bindings(f.body)]
+        expect(new Set(all).size, f.name).toBe(all.length)
+      }
+    })
+
+    it("bareConst: the block's `x` is `l:x#2`, the final return reads the outer `l:x`", () => {
+      const body = fnOf("bareConst").body
+      expect(body.map((s) => s.k)).toEqual(["let", "let", "if", "return"])
+      expect(body[0]).toMatchObject({ k: "let", id: "l:x" })
+      expect(body[1]).toMatchObject({ k: "let", id: "l:x#2", name: "x" })
+      expect(body[2]).toMatchObject({ k: "if", then: [{ k: "return", value: { k: "var", ref: "l:x#2" } }] })
+      expect(body[3]).toMatchObject({ k: "return", value: { k: "var", ref: "l:x" } })
+    })
+
+    it("blockThenOuter: the block's `y` (lowered first) is `l:y`, the outer declaration after it `l:y#2`", () => {
+      const body = fnOf("blockThenOuter").body
+      expect(body[0]).toMatchObject({ k: "let", id: "l:y" })
+      expect(body[body.length - 2]).toMatchObject({ k: "let", id: "l:y#2" })
+      expect(body[body.length - 1]).toMatchObject({ k: "return", value: { k: "var", ref: "l:y#2" } })
+    })
+
+    it("T-P0-56: facts keyed by id never merge a parameter with the binding that shadows it", () => {
+      // On main at T-P0-54 `l:o` was listed both owned (the block's record)
+      // and borrowed (the parameter), against spec 007 §2's disjointness.
+      expect(fnOf("innerOwned").ownership).toEqual({ ownedLocals: ["l:o#2"], borrowedLocals: ["l:o", "l:k"], escapingLocals: [] })
+      // A lambda-local `t` the lambda assigns is not the captured `t` (it was
+      // refused TSL-E302 by name).
+      expect(lambdas(fnOf("lambdaCaptureAndLocal").body)[0]!.captures).toEqual(["l:t"])
+    })
+
+    it("lambdaShadow: the lambda's parameter and its body `const` are numbered, the captures are the outer bindings", () => {
+      const f = fnOf("lambdaShadow")
+      expect(lambdas(f.body)[0]).toEqual({ captures: [], params: ["l:x#2"] })
+      expect(bindings(f.body)).toContain("l:k#2")
+      expect(localRefs(f.body.at(-1))).toEqual(new Set(["l:ys", "l:x", "l:k", "l:a", "l:b"]))
+    })
+  })
+})

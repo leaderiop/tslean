@@ -26,7 +26,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
@@ -549,6 +549,7 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
   for (const statement of topLevelStatements(file)) {
     const before = ctx.diagnostics.length
     const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
+    beginDeclaration(ctx)
     const outcome = lowerTopLevel(ctx, statement, rel, functions, constants, externals)
     // No binding outlives the declaration that made it (T-P0-54).
     if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
@@ -719,6 +720,9 @@ function lowerFunctionLike(
 ): LoweredFunction | Diagnostic {
   // The function's own lexical scope: its parameters and locals end with it
   // (T-P0-54: they used to stay bound for every later declaration).
+  // Local ids are unique per lowered function (T-P0-58): each instance and
+  // each method numbers its bindings afresh.
+  beginDeclaration(ctx)
   if (bindings === undefined) return withLocalScope(ctx, () => lowerFunctionLikeBound(ctx, node, name, rel, self, exported))
   // Monomorphized instance (T-P0-19): the declaration's own type parameters
   // resolve through the instance's bindings for the duration of this body
@@ -758,6 +762,7 @@ function lowerFunctionLikeBound(
   const params: { id: LocalId; name: string; type: TsirType }[] = []
   const paramIds: LocalId[] = []
   if (self !== undefined) {
+    reserveLocalId(ctx, self.selfId)
     params.push({ id: self.selfId, name: "self", type: self.selfType })
     paramIds.push(self.selfId)
   }

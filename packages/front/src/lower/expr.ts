@@ -16,12 +16,12 @@ import type { Node } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin, unalias } from "../origin.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { lateCapturedWrite, scanCaptureMutations, type BindingRef } from "../ownership/captures.ts"
+import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
-import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -1207,7 +1207,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // Captures and the late-write check read the ENCLOSING scope (the lambda's
   // own bindings are gone again).
   const captures = collectCaptures(view.body, ctx)
-  const outerNames = new Set([...ctx.locals.values()].map((id) => String(id).slice(2)))
+  const outerNames = new Set([...ctx.locals.values()].map(localSourceName))
   // The read half of R-Capture (T-P0-34): the enclosing function must not
   // assign a captured local while this closure can still be called.
   const late = lateCapturedWrite(
@@ -1231,12 +1231,16 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   if (blockBody) {
     // Block bodies, unlike expression bodies, can write. Refuse what the emitted
     // `fun … => do …` would mishandle instead of lowering it to a snapshot.
-    // By name first: an assignment `n = …`, `n += …`, `n++` to a captured local
-    // (this also catches a write to an outer name the body shadows elsewhere).
-    const captured = new Set(captures.map((id) => String(id).replace(/^l:/, "")))
-    const write = scanCaptureMutations(view.body as never, captured)[0]
+    // By binding first: an assignment (`n = …`, `n += …`, `n ??= …`, `n++`, a
+    // destructuring or a `for…of` head) whose target's checker symbol is a
+    // local of the enclosing scope (T-P0-56/T-P0-58: by name, a lambda-local
+    // `let t` shadowing a captured `t` was refused when the lambda assigned it).
+    const write = assignedIdentifiers(view.body as never).find((target) => {
+      const ref = bindingOf(ctx, target as unknown as Node)
+      return ref !== undefined && ctx.locals.has(ref.id)
+    })
     if (write !== undefined) {
-      return refuseExpr(ctx, "TSL-E302", view.body, `the lambda assigns the captured local "${write.name}": JS mutates the shared binding, the model would mutate a copy inside the callback`)
+      return refuseExpr(ctx, "TSL-E302", view.body, `the lambda assigns the captured local "${write.text ?? ""}": JS mutates the shared binding, the model would mutate a copy inside the callback`)
     }
     // Then by place, over the lowered body: a write rooted at a local the body
     // does not declare is a write through a capture (`o.n = …`, `a[i] = …`), and
@@ -1244,7 +1248,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     // argument. Neither is an effect the function summary could carry.
     const foreign = foreignWrite(body as readonly TsirStmt[], new Set(params.map((p) => p.id)))
     if (foreign !== undefined) {
-      const name = String(foreign.root).replace(/^l:/, "")
+      const name = localSourceName(foreign.root)
       return foreign.viaParameter
         ? refuseExpr(ctx, "TSL-E230", view.body, `the lambda assigns its own parameter "${name}" or a field of it; bind a new local (\`const y = …\`) and return it`)
         : refuseExpr(ctx, "TSL-E302", view.body, `the lambda writes through the captured local "${name}": JS mutates the shared object, the model would mutate a copy inside the callback`)
@@ -1320,7 +1324,7 @@ function foreignWrite(body: readonly TsirStmt[], own: ReadonlySet<LocalId>): { r
  * or a name some earlier function bound, is never a capture (T-P0-54). */
 function collectCaptures(node: Node, ctx: LowerContext): LocalId[] {
   const captures: LocalId[] = []
-  const outerNames = new Set([...ctx.locals.values()].map((id) => String(id).slice(2)))
+  const outerNames = new Set([...ctx.locals.values()].map(localSourceName))
   node.forEachChild(function visit(child: Node) {
     if (child.kind === SyntaxKind.Identifier) {
       const text = (child as unknown as { text: string }).text

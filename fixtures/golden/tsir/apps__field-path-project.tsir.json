@@ -261,7 +261,7 @@
                             "name": "length",
                             "obj": {
                               "k": "var",
-                              "ref": "l:tail",
+                              "ref": "l:tail#2",
                               "span": {
                                 "column": 68,
                                 "end": 4796,
@@ -321,7 +321,7 @@
                       "then": {
                         "arr": {
                           "k": "var",
-                          "ref": "l:tail",
+                          "ref": "l:tail#2",
                           "span": {
                             "column": 88,
                             "end": 4816,
@@ -400,7 +400,7 @@
                   "k": "lambda",
                   "params": [
                     {
-                      "id": "l:tail",
+                      "id": "l:tail#2",
                       "name": "tail",
                       "type": {
                         "elem": {

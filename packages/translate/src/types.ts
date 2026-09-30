@@ -99,8 +99,12 @@ export function leanName(name: string): string {
   return mangleIdent(name)
 }
 
-/** The local-variable name of a TSIR local/decl id (`l:x`, `v:m.ts#f`). */
+/** The local-variable name of a TSIR local/decl id (`l:x`, `v:m.ts#f`). A
+ * local's name is its id without `l:`: `l:x#2` is `x#2` (emitted `«x#2»`),
+ * the name `scoped-names.ts` kept for a binding that a visible binding of `x`
+ * would otherwise shadow (T-P0-58). */
 export function localName(id: string): string {
+  if (String(id).startsWith("l:")) return String(id).slice(2)
   return String(id)
     .replace(/^l:/, "")
     .replace(/^v:[^#]*#/, "")

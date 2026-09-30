@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirStmt } from "@ts-lean/tsir"
 import type { Node } from "../src/tsapi.ts"
-import { bindLocal, type LowerContext } from "../src/lower/context.ts"
+import { beginDeclaration, bindLocal, type LowerContext } from "../src/lower/context.ts"
 import { lowerFunctionBody } from "../src/lower/stmt.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -51,6 +51,10 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         genDepth: { value: 0 },
       }
       const lowerBodyOf = (fnName: string): readonly TsirStmt[] | Diagnostic => {
+        // Each fixture function is its own declaration: its parameters do not
+        // outlive it, and its local ids are numbered afresh (T-P0-58).
+        ctx.locals.clear()
+        beginDeclaration(ctx)
         let body: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {
           if (body !== undefined) return

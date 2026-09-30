@@ -3,7 +3,7 @@ id: T-P0-58
 title: "A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: omp-front-58
 claimed_at: 2026-09-30T13:00Z
 size: S
@@ -16,14 +16,12 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/tsir-scope.ts"
+  - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/test/lower-stmt.test.ts"
-  - "packages/front/test/tsir-scope.test.ts"
-  - "packages/front/test/shadowing.test.ts"
-  - "packages/front/test/fixtures/shadowing/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/scope.test.ts"
   - "packages/translate/src/**"
   - "packages/translate/test/**"
-  - "packages/smt/src/encode.ts"
-  - "packages/smt/test/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "spec/components/005-tsir-v0.md"

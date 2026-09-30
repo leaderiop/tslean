@@ -513,7 +513,7 @@
                   "name": "applies",
                   "obj": {
                     "k": "var",
-                    "ref": "l:r",
+                    "ref": "l:r#2",
                     "span": {
                       "column": 39,
                       "end": 2046,
@@ -542,7 +542,7 @@
                 "k": "lambda",
                 "params": [
                   {
-                    "id": "l:r",
+                    "id": "l:r#2",
                     "name": "r",
                     "type": {
                       "decl": "t:apps/combining-algorithms.ts#Rule",

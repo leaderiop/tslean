@@ -2,6 +2,7 @@ import type { Diagnostic, Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
 import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
 import { walkExpr, walkStmts } from "../tsir-walk.ts"
+import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
  *
@@ -180,7 +181,7 @@ export interface InteriorAssignment {
 function renderPlace(place: Place, names: ReadonlyMap<string, string>): string {
   switch (place.k) {
     case "local":
-      return names.get(String(place.local)) ?? String(place.local).replace(/^.*[:#]/, "")
+      return names.get(String(place.local)) ?? localSourceName(place.local)
     case "field":
       return `${renderPlace(place.base, names)}.${place.name}`
     case "index":

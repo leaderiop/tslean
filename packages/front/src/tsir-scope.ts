@@ -11,6 +11,16 @@ import { exprParts, placeExprs } from "./tsir-walk.ts"
  * are bound where the lambda is created. Every declaration a body names
  * (`var`/`call` with a `v:` id) is a function or constant of the program.
  *
+ * Every binding of a declaration (its parameters, every `let`, `for…of`
+ * binding, catch binding and lambda parameter, at any depth) has its own id
+ * (T-P0-58): a second binding of an id is a violation, whether it would shadow
+ * the first (a bare block spliced into its parent: the inner `const x`
+ * outlived the block and the rest of the function read it) or sit in a
+ * sibling scope. With one binding per id, a reference that is in scope names
+ * exactly one binding, and the lowering took that id from the checker's symbol
+ * at the reference (`localOf`): the reference resolves to the binding the
+ * checker resolves it to, and to nothing else.
+ *
  * These are the scopes the translator emits (a Lean `let` in a `do` block, a
  * `fun` binder, a loop state), so a reference outside them is a Lean
  * identifier bound to nothing, or worse, to whatever else that spelling means
@@ -40,11 +50,16 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
   for (const module of program.modules) {
     for (const fn of module.functions) {
       const check = new Checker(fn.id, present, out)
+      for (const p of fn.params) check.bind(p.id, fn.span)
       const params = new Set<string>(fn.params.map((p) => p.id))
       check.stmts(fn.body, params)
       if (fn.specs !== null) {
         const specEnv = new Set<string>([...params, RESULT_BINDING])
-        for (const e of [...fn.specs.requires, ...fn.specs.ensures]) check.expr(e, specEnv)
+        // The spec expressions are lowered apart from the body (their own
+        // lowering context, `specs.ts`): their lambda parameters are numbered
+        // apart too, so they are checked as a declaration of their own.
+        const specCheck = new Checker(fn.id, present, out)
+        for (const e of [...fn.specs.requires, ...fn.specs.ensures]) specCheck.expr(e, specEnv)
       }
     }
     for (const constant of module.constants) {
@@ -70,6 +85,8 @@ class Checker {
   readonly #decl: string
   readonly #present: ReadonlySet<string>
   readonly #out: ScopeViolation[]
+  /** Every id bound so far in this declaration (T-P0-58: one binding per id). */
+  readonly #bound = new Set<string>()
   constructor(decl: string, present: ReadonlySet<string>, out: ScopeViolation[]) {
     this.#decl = decl
     this.#present = present
@@ -78,6 +95,13 @@ class Checker {
 
   #violation(ref: string, why: string, span: SourceSpan | undefined): void {
     this.#out.push({ decl: this.#decl, ref, why, span })
+  }
+
+  /** Record a binding of `id`; a second binding of it in the declaration is
+   * a violation. */
+  bind(id: string, span: SourceSpan | undefined): void {
+    if (this.#bound.has(id)) this.#violation(id, "is bound twice in one declaration (EL-COMP-005 §5.1: one id per binding)", span)
+    this.#bound.add(id)
   }
 
   /** A statement list in `env`; returns the environment after it (its `let`s
@@ -92,6 +116,7 @@ class Checker {
     switch (s.k) {
       case "let":
         if (s.init !== null) this.expr(s.init, env)
+        this.bind(s.id, s.init?.span)
         return new Set([...env, s.id])
       case "assign": {
         let place = s.target
@@ -116,6 +141,7 @@ class Checker {
         return env
       case "forOf":
         this.expr(s.iterable, env)
+        this.bind(s.binding, s.iterable.span)
         this.stmts(s.body, new Set([...env, s.binding]))
         return env
       case "loop": {
@@ -136,6 +162,7 @@ class Checker {
         return env
       case "try":
         this.stmts(s.body, env)
+        if (s.catchBinding !== null) this.bind(s.catchBinding, undefined)
         if (s.handler !== null) this.stmts(s.handler, s.catchBinding === null ? env : new Set([...env, s.catchBinding]))
         if (s.finalizer !== null) this.stmts(s.finalizer, env)
         return env
@@ -157,6 +184,7 @@ class Checker {
         break
       case "lambda": {
         for (const capture of e.captures) this.#local(capture, env, e.span, "is captured")
+        for (const p of e.params) this.bind(p.id, e.span)
         const inner = new Set<string>([...env, ...e.params.map((p) => p.id)])
         if (Array.isArray(e.body)) this.stmts(e.body as readonly TsirStmt[], inner)
         else this.expr(e.body as TsirExpr, inner)

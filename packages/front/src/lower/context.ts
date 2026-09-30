@@ -144,16 +144,67 @@ export function makeLowerContext(inputs: {
 }
 
 /** Bind a local declared at `nameNode` (a parameter's or a variable's name)
- * in the current lexical scope, and return its id. The id is spelled from the
- * name (`l:<name>`; an inner binding of the same name shadows the outer one in
- * the TSIR exactly as in JavaScript), the binding is keyed by the checker's
- * symbol of the declaration. A name with no symbol (a binding pattern) binds
- * nothing: a reference to one of its elements does not resolve (TSL-E213). */
+ * in the current lexical scope, and return its id. The id is unique among the
+ * bindings of the declaration being lowered (`l:<name>`, then `l:<name>#2`,
+ * `l:<name>#3`… in lowering order; `#` is not an identifier character, so no
+ * source name spells a numbered id), and the binding is keyed by the checker's
+ * symbol of the declaration: a reference resolves to exactly the binding its
+ * symbol names (`localOf`), whatever other binding of that name is in scope.
+ * A name with no symbol (a binding pattern) binds nothing: a reference to one
+ * of its elements does not resolve (TSL-E213). */
 export function bindLocal(ctx: LowerContext, nameNode: Node, name: string): LocalId {
-  const id: LocalId = `l:${name}`
+  const id = freshLocalId(ctx, name)
   const symbol = ctx.checker.getSymbolAtLocation(nameNode)
   if (symbol !== undefined) ctx.locals.set(symbol.id, id)
   return id
+}
+
+/** Every `LocalId` issued in the declaration being lowered (T-P0-58,
+ * EL-COMP-005 §5.1), per context: a binding takes `l:<name>` when no earlier
+ * binding of the declaration has it, else `l:<name>#<k>` with the least free
+ * `k ≥ 2`. One id per binding, never per name: a block's `const x` shadowing
+ * an outer `x` used to share its id, and a bare block, spliced into its parent
+ * list, then outlived its scope (`bareConst(3)` was 6 in Lean, 5 in Node).
+ * Cleared by `beginDeclaration` at every top-level declaration and function
+ * instance. Kept off `LowerContext` like the label state of `stmt.ts`. */
+const issuedIds = new WeakMap<LowerContext, Set<string>>()
+
+function issued(ctx: LowerContext): Set<string> {
+  let ids = issuedIds.get(ctx)
+  if (ids === undefined) {
+    ids = new Set()
+    issuedIds.set(ctx, ids)
+  }
+  return ids
+}
+
+/** The next unissued id for a binding of `name` in the current declaration. */
+function freshLocalId(ctx: LowerContext, name: string): LocalId {
+  const ids = issued(ctx)
+  let id: LocalId = `l:${name}`
+  for (let k = 2; ids.has(id); k++) id = `l:${name}#${k}`
+  ids.add(id)
+  return id
+}
+
+/** Reserve an id the lowering binds without a source declaration (a method's
+ * `l:self`), so no source binding of that name takes it. */
+export function reserveLocalId(ctx: LowerContext, id: LocalId): void {
+  const ids = issued(ctx)
+  if (ids.has(id)) bug(`local id ${id} reserved twice in one declaration`)
+  ids.add(id)
+}
+
+/** Start lowering a new top-level declaration or function instance: local ids
+ * are unique per declaration, and numbering restarts. */
+export function beginDeclaration(ctx: LowerContext): void {
+  if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) in scope at the start of a declaration`)
+  issued(ctx).clear()
+}
+
+/** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */
+export function localSourceName(id: LocalId | string): string {
+  return String(id).replace(/^l:/, "").replace(/#\d+$/, "")
 }
 
 /** The local a reference names: the binding in scope whose symbol is the

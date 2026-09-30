@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A second binding of an id in one declaration is now a well-scopedness violation (an internal error of the front-end). The id stays a string of the `l:` form, so the schema and the `tsir/0` spelling are unchanged (§8); the id of a binding that shadows nothing and of every parameter is unchanged, and a consumer that derived a Lean or SMT name from the text after the last `#` must now use the text after `l:` (the translator's `localName`). |
 > | Change History | 1.9 (2026-09-30): CCR-EL-162 — T-P3-11 (EL-COMP-007 revision 1.5): §8.1 records that the sixth `realm` assumption `a:realm.6`, the per-declaration reliances on it (`a:realm.6.<name>.<n>`, kind `realm`) and the declared exact boundaries (`a:exact.<fn>.<param>`, kind `cast`) are facts in the existing `assumptions` field with existing kinds: no key, node or kind is added, so the spelling stays `tsir/0.1` (§8.2). |
 > | Change History | 1.8 (2026-09-30): CCR-EL-161 — T-P0-59 follows §8's own rule, as the human owner decided (2026-09-30): the additive changes made since `tsir/0` take the minor spelling `tsir/0.1`, and the three paragraphs that kept the `tsir/0` spelling for them (`extCall.receiver`, `spreadMerge`, the populated `ownership` facts) are withdrawn. §8 now records the version history (what `tsir/0.1` adds) and the accepted-range rule: producers write `tsir/0.1`; every decoder accepts exactly `tsir/0.1` and `tsir/0` (reading `tsir/0` as `tsir/0.1` is lossless, argued in §8), refuses any other version before decoding, and refuses every key the schema does not declare, at any depth, instead of dropping it, so a future additive key fails loudly in an older consumer. §1's `schemaVersion` row states the range. The versions are spelled only in `packages/tsir/src/version.ts`; module documents stored without their envelope (the corpus goldens) take their version from their container (the golden manifest's `schemaVersion`). |
 > | Change History | 1.7 (2026-09-29): CCR-EL-160 — T-P0-54 states the scoping rule every document obeys (§5.1): a function references only the locals its parameters, earlier `let`s, loop/catch bindings and enclosing lambda parameters bind where the reference is, a lambda's `captures` are bound where it is created, and every `v:` reference names a function or constant of the program. The front-end checks it on every extraction (a violation is an internal error, never an `extracted` declaration); before this, a parameter name outlived its function in the lowering, and a later ambient value of that spelling (`declare const none: number \| undefined`) lowered to a reference to it, which the translator emitted as Lean's `Option.none`. Locals and library constants resolve by the checker's symbol (§7). No key, node or kind changes, so the `tsir/0` spelling is kept (§8). [1.8, CCR-EL-161: the rule holds for every accepted version, §8.] |
@@ -160,8 +161,17 @@ numeric expression before serialization.
 
 ### 5.1 Scoping
 
-A `LocalId` is spelled from the source name (`l:<name>`), so an inner binding of a name
-shadows an outer one exactly as the emitted Lean `let` or `fun` binder does. Every local a
+Every binding of a declaration (a parameter, a `let`, a `forOf` binding, a catch binding, a
+lambda parameter, at any depth) has its own `LocalId`: the first binding of a name in the
+declaration is `l:<name>`, a later one `l:<name>#<k>` with the least `k ≥ 2` not yet issued, in
+lowering order (a method's receiver `l:self` is issued first). `#` is not an identifier
+character, so no source name spells a numbered id; the source name is the `name` field (and the
+id without `l:` and the `#<k>` suffix). A declaration binds no id twice, in nested and in
+sibling scopes alike, so an id names exactly one binding; the `requires`/`ensures` expressions
+are lowered apart from the body and number their own lambda parameters. A consumer that names
+locals (the translator's Lean identifiers) must give two bindings visible at once two names:
+a bare block's statements are spliced into the enclosing list, where the block's bindings stay
+visible to the rest of the list, but no reference after the block names them. Every local a
 function references (`var.ref`, `call.callee`, the root of an `assign` place, a lambda's
 `captures`) is bound where it is referenced:
 
@@ -178,8 +188,9 @@ function references (`var.ref`, `call.callee`, the root of an `assign` place, a 
 Each branch of an `if`, each `case` body and the `default` of a `switch`, a `forOf` or `loop`
 body, and each block of a `try` is its own scope: a `let` in it binds nothing after it. Every
 `v:` reference names a function or constant of the program. The front-end resolves a source
-reference to a local by the checker's symbol of its binding, never by its spelling, and checks
-this rule on every extraction (`packages/front/src/tsir-scope.ts`): a violation is a front-end
+reference to a local by the checker's symbol of its binding, never by its spelling (so an in-scope
+reference names the binding the checker resolves it to, the only binding of its id), and checks
+this rule, one binding per id included, on every extraction (`packages/front/src/tsir-scope.ts`): a violation is a front-end
 defect, reported as an internal error, never an extracted declaration. A source reference
 outside the scope its lowered binding has (a local read in its own initializer, or from
 another `case`) and a reference to an ambient value (declared in a `.d.ts` or with `declare`:
