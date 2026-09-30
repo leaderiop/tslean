@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 7 |
+| `todo` | 78 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 160 |
+| `done` | 161 |
 | `dropped` | 3 |
-| **total** | **247** |
+| **total** | **248** |
 
-Sizes: S = 84, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 85, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -261,11 +261,12 @@ Sizes: S = 84, M = 125, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `done` | omp-smt |
 | [T-PS-11](phases/PS-smt/tasks/T-PS-11-replay-unbound-and-nan-inputs.md) | Replay: unconstrained parameters get a value, and non-integer number models are either replayed or excluded | smt | S |  | T-PS-04 |  | `done` | omp-smt |
 | [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `done` | omp-smt |
-| [T-PS-13](phases/PS-smt/tasks/T-PS-13-spec-tempdir-signal-cleanup.md) | The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted | front | S |  | T-PS-12 |  | `claimed` | omp-smt-2 |
+| [T-PS-13](phases/PS-smt/tasks/T-PS-13-spec-tempdir-signal-cleanup.md) | The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted | front | S |  | T-PS-12 |  | `done` | omp-smt-2 |
 | [T-PS-14](phases/PS-smt/tasks/T-PS-14-bench-median-soft-kpi.md) | TSL-E5 soft-KPI miss: the seeded-bug bench median is 1.35 s against the < 1 s target | smt | S |  | T-PS-11 |  | `done` | omp-smt-2 |
 | [T-PS-15](phases/PS-smt/tasks/T-PS-15-smt-precision-followups.md) | SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model) | smt | M |  | T-PS-11 |  | `done` | omp-smt-2 |
 | [T-PS-16](phases/PS-smt/tasks/T-PS-16-smt-name-injective.md) | `smtName` is not injective: `l:x#2`, `l:x_2` and fresh `l:x` names can spell one SMT symbol | smt | S |  | — |  | `todo` | — |
 | [T-PS-17](phases/PS-smt/tasks/T-PS-17-smt-fraction-refinement.md) | SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity | smt | M |  | T-PS-15 |  | `todo` | — |
+| [T-PS-18](phases/PS-smt/tasks/T-PS-18-spec-signal-listener-uninstall.md) | The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn | smt | S |  | T-PS-13 |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
