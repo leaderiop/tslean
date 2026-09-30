@@ -134,23 +134,23 @@ describe("encodeFunction", () => {
 
   it("emits Seq(BitVec 16) for string parameters", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    expect(script).toContain("(declare-const l_from (Seq (_ BitVec 16)))")
-    expect(script).toContain("(declare-const l_to (Seq (_ BitVec 16)))")
+    expect(script).toContain("(declare-const |v:l:from| (Seq (_ BitVec 16)))")
+    expect(script).toContain("(declare-const |v:l:to| (Seq (_ BitVec 16)))")
   })
 
   it("bounds array parameters with seq.len <= N", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    expect(script).toContain("(assert (<= (seq.len l_accounts) 3))")
+    expect(script).toContain("(assert (<= (seq.len |v:l:accounts|) 3))")
   })
 
   it("unrolls the for-of loop to N iterations with nth accesses, each guarded by the length", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    expect(script).toContain("(seq.nth l_accounts 0)")
-    expect(script).toContain("(seq.nth l_accounts 1)")
-    expect(script).toContain("(seq.nth l_accounts 2)")
+    expect(script).toContain("(seq.nth |v:l:accounts| 0)")
+    expect(script).toContain("(seq.nth |v:l:accounts| 1)")
+    expect(script).toContain("(seq.nth |v:l:accounts| 2)")
     // Iteration k only runs on paths where the array has more than k items.
-    expect(script).toContain("(< 2 (seq.len l_accounts))")
-    expect(script).toMatch(/\(assert \(=> \(and \S+ \(< 3 \(seq\.len l_accounts\)\)\) bound-exceeded\)\)/)
+    expect(script).toContain("(< 2 (seq.len |v:l:accounts|))")
+    expect(script).toMatch(/\(assert \(=> \(and \S+ \(< 3 \(seq\.len |v:l:accounts|\)\)\) bound-exceeded\)\)/)
   })
 
   it("reports the EV-13 element write as unsupported instead of dropping the branch (T-PS-10)", () => {
@@ -164,6 +164,6 @@ describe("encodeFunction", () => {
 
   it("declares record datatypes with qualified selectors", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
-    expect(script).toContain("(declare-datatypes ((|rec:Entry| 0)) (((|mk:Entry| (|Entry.name| (Seq (_ BitVec 16))) (|Entry.balance| JsNum)))))")
+    expect(script).toContain("(declare-datatypes ((|rec:t:ledger#Entry| 0)) (((|mk:t:ledger#Entry| (|sel:t:ledger#Entry/name| (Seq (_ BitVec 16))) (|sel:t:ledger#Entry/balance| JsNum)))))")
   })
 })

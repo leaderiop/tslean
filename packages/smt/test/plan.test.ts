@@ -94,10 +94,10 @@ describe("planQueries", () => {
     expect(spec?.kind).toBe("spec")
     // x > 0 lowers as 0 < x with its nonIntegral havoc Bool (spec 006 §4),
     // derived from the one order havoc: 0 < x is !(x <= 0) (T-PS-15).
-    expect(spec?.script).toContain("(assert (numLt (jsInt 0) l_x (not (hv_le l_x (jsInt 0)))))")
-    expect(spec?.script).toContain("(assert (not (numEq result (numAdd l_x l_x (hv_add l_x l_x)) (and (hv_le result ")
+    expect(spec?.script).toContain("(assert (numLt (jsInt 0) |v:l:x| (not (hv_le |v:l:x| (jsInt 0)))))")
+    expect(spec?.script).toContain("(assert (not (numEq result (numAdd |v:l:x| |v:l:x| (hv_add |v:l:x| |v:l:x|)) (and (hv_le result ")
     expect(noFail?.kind).toBe("no-fail")
-    expect(noFail?.script).toContain("(assert (numLt (jsInt 0) l_x (not (hv_le l_x (jsInt 0)))))")
+    expect(noFail?.script).toContain("(assert (numLt (jsInt 0) |v:l:x| (not (hv_le |v:l:x| (jsInt 0)))))")
     expect(noFail?.script).toContain("(is-jsInt result)")
   })
 

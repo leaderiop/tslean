@@ -1,4 +1,5 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
 /** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
  * (spec 010, ADR-EL-015). The encoder is a guarded symbolic executor:
@@ -182,10 +183,6 @@ export function sortFor(
   }
 }
 
-function quoted(text: string): string {
-  return `|${text.replaceAll("|", "_").replaceAll("\\", "_")}|`
-}
-
 function aliasesOf(tsir: TsirModule): ReadonlyMap<string, TsirType> {
   const map = new Map<string, TsirType>()
   for (const decl of tsir.types) if (decl.k === "alias") map.set(decl.id, decl.target)
@@ -211,32 +208,38 @@ export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl>
         fields.push({ name: field.name, sort })
       }
       if (fields.length !== decl.fields.length) continue
-      map.set(decl.id, { id: decl.id, name: decl.name, sort: quoted(`rec:${decl.name}`), fields })
+      map.set(decl.id, { id: decl.id, name: decl.name, sort: recordSortSymbol(decl.id), fields })
       progress = true
     }
   }
   return map
 }
 
-/** The datatype selector of one record field. */
+/** The datatype selector of one record field (names.ts: injective in the
+ * record's declaration id and the field name). */
 export function selectorOf(record: RecordDecl, field: string): string {
-  return quoted(`${record.name}.${field}`)
+  return selectorSymbol(record.id, field)
 }
 
 function recordDeclsText(records: ReadonlyMap<string, RecordDecl>): string {
   const lines: string[] = []
   for (const decl of records.values()) {
     const fields = decl.fields.map((field) => `(${selectorOf(decl, field.name)} ${field.sort})`).join(" ")
-    lines.push(`(declare-datatypes ((${decl.sort} 0)) (((${quoted(`mk:${decl.name}`)} ${fields}))))`)
+    lines.push(`(declare-datatypes ((${decl.sort} 0)) (((${recordCtorSymbol(decl.id)} ${fields}))))`)
   }
   return lines.join("\n")
 }
 
-/** Sanitize a TSIR id for SMT-LIB: `:` and `#` are not valid in simple
- * identifiers (Z3 parses `l:x` as a qualified identifier). */
+/** The SMT symbol of the parameter or local with TSIR id `id`: a quoted
+ * symbol, injective in `id` and disjoint from every symbol the encoder
+ * chooses itself (names.ts, T-PS-16). */
 export function smtName(id: string): string {
-  return id.replaceAll(":", "_").replaceAll("#", "_")
+  return localSymbol(id)
 }
+
+/** What a fresh constant is named after: one of the encoder's own bases
+ * (a simple symbol `<base>_<n>`), or a program local (`localCopySymbol`). */
+type FreshBase = "g" | "fid" | "iter" | "hv_div0" | { readonly local: string }
 
 /** An SMT integer numeral (SMT-LIB has no negative literals). */
 function intLit(value: bigint): string {
@@ -389,16 +392,16 @@ class Encoder {
     return { t: name, s: sort }
   }
 
-  private fresh(base: string, sort: string): string {
+  private fresh(base: FreshBase, sort: string): string {
     this.counter += 1
-    const name = `${smtName(base)}_${this.counter}`
+    const name = typeof base === "string" ? `${base}_${this.counter}` : localCopySymbol(base.local, this.counter)
     this.declarations.push(`(declare-const ${name} ${sort})`)
     return name
   }
 
   /** A fresh constant defined as `term` (definitional: it cannot constrain
    * the inputs, so it is asserted unguarded). Atomic terms are reused. */
-  private define(base: string, term: string, sort: string): string {
+  private define(base: FreshBase, term: string, sort: string): string {
     if (/^[^\s()]+$/.test(term)) return term
     const name = this.fresh(base, sort)
     this.assertions.push(`(assert (= ${name} ${term}))`)
@@ -423,7 +426,9 @@ class Encoder {
       this.declarations.push(`(declare-fun ${fn} (${args.map(() => JS_NUM).join(" ")}) ${sort})`)
     }
     const term = `(${fn} ${args.join(" ")})`
-    const key = `${fn}|${args.join("|")}`
+    // Structured key: terms contain quoted symbols (`|…|`), so a joined
+    // string could spell two argument lists alike.
+    const key = JSON.stringify(["havoc", fn, ...args])
     if (!this.memo.has(key)) {
       this.memo.set(key, term)
       for (const fact of facts(term)) this.assertions.push(`(assert ${fact})`)
@@ -510,13 +515,13 @@ class Encoder {
         const declared = this.sortOf(statement.type)
         let value: Val
         if (statement.init === null) {
-          value = declared === undefined ? OPAQUE : { t: this.fresh(statement.id, declared), s: declared }
+          value = declared === undefined ? OPAQUE : { t: this.fresh({ local: statement.id }, declared), s: declared }
         } else {
           value = this.expr(statement.init, path)
           if (declared !== undefined && value.s !== "" && value.s !== declared) {
             this.reportUnsupported(`let ${statement.name}: initializer sort ${value.s} differs from ${declared}`)
           }
-          if (value.s !== "") value = { t: this.define(statement.id, value.t, value.s), s: value.s }
+          if (value.s !== "") value = { t: this.define({ local: statement.id }, value.t, value.s), s: value.s }
         }
         const env = new Map(path.env)
         env.set(statement.id, value)
@@ -535,7 +540,7 @@ class Encoder {
           this.reportUnsupported(`assignment changes the sort of ${statement.target.local}`)
         }
         const env = new Map(path.env)
-        env.set(statement.target.local, value.s === "" ? OPAQUE : { t: this.define(statement.target.local, value.t, value.s), s: value.s })
+        env.set(statement.target.local, value.s === "" ? OPAQUE : { t: this.define({ local: statement.target.local }, value.t, value.s), s: value.s })
         return { ...none, normal: { g: path.g, env } }
       }
       case "expr":
@@ -613,7 +618,7 @@ class Encoder {
       }
       let term = vals[vals.length - 1]!.t
       for (let i = vals.length - 2; i >= 0; i -= 1) term = `(ite ${paths[i]!.g} ${vals[i]!.t} ${term})`
-      env.set(name, { t: this.define(name, term, first.s), s: first.s })
+      env.set(name, { t: this.define({ local: name }, term, first.s), s: first.s })
     }
     return { g, env }
   }
@@ -701,7 +706,7 @@ class Encoder {
       const has = `(< ${index} (seq.len ${seq}))`
       exits.push({ g: this.guard(and(current.g, not(has))), env: current.env })
       const env = new Map(current.env)
-      const element = this.define(statement.binding, `(seq.nth ${seq} ${index})`, elementSort)
+      const element = this.define({ local: statement.binding }, `(seq.nth ${seq} ${index})`, elementSort)
       env.set(statement.binding, { t: element, s: elementSort })
       const entered = this.guard(and(current.g, has))
       if (elementSort === JS_NUM) this.fail(entered, unrepresentable(element))
@@ -774,7 +779,7 @@ class Encoder {
     if (Number.isInteger(value)) return { t: `(jsInt ${intLit(BigInt(value))})`, s: JS_NUM }
     // A fractional literal: one identity per distinct literal value, and
     // distinct literal values get distinct identities.
-    const key = `lit|${String(value)}`
+    const key = JSON.stringify(["lit", String(value)])
     let id = this.memo.get(key)
     if (id === undefined) {
       id = this.fresh("fid", "Int")

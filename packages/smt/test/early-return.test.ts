@@ -9,7 +9,8 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { encodeFunction } from "../src/encode.ts"
+import { encodeFunction, smtName } from "../src/encode.ts"
+import { canonicalSymbol } from "../src/names.ts"
 import { parseModel, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 
@@ -63,7 +64,7 @@ function moduleOf(
 }
 
 function binding(model: string, name: string): string | undefined {
-  return parseModel(model).find((e) => e.name === `l_${name}`)?.value
+  return parseModel(model).find((e) => canonicalSymbol(e.name) === canonicalSymbol(smtName(`l:${name}`)))?.value
 }
 
 const gt0 = op("gt", R, n(0))

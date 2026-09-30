@@ -23,11 +23,11 @@ afterEach(() => {
 })
 
 const SCALAR_MODEL = [
-  "(define-fun l_input.ts_f_x () Int",
+  "(define-fun |v:l:input.ts_f_x| () Int",
   "  4)",
-  "(define-fun l_input.ts_f_flag () Bool",
+  "(define-fun |v:l:input.ts_f_flag| () Bool",
   "  true)",
-  '(define-fun l_input.ts_f_name () String',
+  '(define-fun |v:l:input.ts_f_name| () String',
   '  "hi")',
 ].join("\n")
 
@@ -54,7 +54,7 @@ const STR = { k: "str" } as const
 describe("parseModel", () => {
   it("extracts name, sort and value from define-fun bindings", () => {
     const entries = parseModel(SCALAR_MODEL)
-    expect(entries.map((e) => e.name)).toEqual(["l_input.ts_f_x", "l_input.ts_f_flag", "l_input.ts_f_name"])
+    expect(entries.map((e) => e.name)).toEqual(["|v:l:input.ts_f_x|", "|v:l:input.ts_f_flag|", "|v:l:input.ts_f_name|"])
     expect(entries.map((e) => e.sort)).toEqual(["Int", "Bool", "String"])
     expect(entries.map((e) => e.value)).toEqual(["4", "true", '"hi"'])
   })
@@ -79,8 +79,8 @@ describe("reifyArgs", () => {
 
   it("decodes the encoder's (jsInt N) and Z3's (- N) model shapes", () => {
     const fn = scalarFn([{ name: "x", type: NUM }])
-    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  (jsInt 4503599627370496))", fn)).toEqual([4503599627370496])
-    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  (- 5))", fn)).toEqual([-5])
+    expect(reifyArgs("(define-fun |v:l:input.ts_f_x| () Int\n  (jsInt 4503599627370496))", fn)).toEqual([4503599627370496])
+    expect(reifyArgs("(define-fun |v:l:input.ts_f_x| () Int\n  (- 5))", fn)).toEqual([-5])
   })
 
   it("decodes bigint as a real BigInt and literal constants by value type", () => {
@@ -88,7 +88,7 @@ describe("reifyArgs", () => {
       { name: "x", type: { k: "bigint" } },
       { name: "tag", type: { k: "lit", value: "fixed" } },
     ])
-    const model = '(define-fun l_input.ts_f_x () Int\n  9)\n(define-fun l_input.ts_f_tag () String\n  "fixed")'
+    const model = '(define-fun |v:l:input.ts_f_x| () Int\n  9)\n(define-fun |v:l:input.ts_f_tag| () String\n  "fixed")'
     const args = reifyArgs(model, fn)
     expect(args[0]).toBe(9n)
     expect(args[1]).toBe("fixed")
@@ -101,9 +101,9 @@ describe("reifyArgs", () => {
       { name: "e", type: STR },
     ])
     const model = [
-      "(define-fun l_input.ts_f_s () (Seq (_ BitVec 16))\n  (seq.++ (seq.unit #x0078) (seq.unit #x0079)))",
-      "(define-fun l_input.ts_f_xs () (Seq JsNum)\n  (seq.++ (seq.unit (jsInt (- 7))) (seq.unit jsNaN) (seq.unit jsPosInf)))",
-      "(define-fun l_input.ts_f_e () (Seq (_ BitVec 16))\n  (as seq.empty (Seq (_ BitVec 16))))",
+      "(define-fun |v:l:input.ts_f_s| () (Seq (_ BitVec 16))\n  (seq.++ (seq.unit #x0078) (seq.unit #x0079)))",
+      "(define-fun |v:l:input.ts_f_xs| () (Seq JsNum)\n  (seq.++ (seq.unit (jsInt (- 7))) (seq.unit jsNaN) (seq.unit jsPosInf)))",
+      "(define-fun |v:l:input.ts_f_e| () (Seq (_ BitVec 16))\n  (as seq.empty (Seq (_ BitVec 16))))",
     ].join("\n")
     expect(reifyArgs(model, fn)).toEqual(["xy", [-7, Number.NaN, Number.POSITIVE_INFINITY], ""])
   })
@@ -118,12 +118,12 @@ describe("reifyArgs", () => {
       { name: "f", type: NUM },
     ])
     const model = [
-      "(define-fun l_input.ts_f_a () JsNum\n  (jsInt (- 1)))",
-      "(define-fun l_input.ts_f_b () JsNum\n  jsNaN)",
-      "(define-fun l_input.ts_f_c () JsNum\n  jsNegInf)",
-      "(define-fun l_input.ts_f_d () JsNum\n  (jsFrac 4))",
-      "(define-fun l_input.ts_f_e () JsNum\n  (jsFrac (- 2)))",
-      "(define-fun l_input.ts_f_f () JsNum\n  (jsFrac 4))",
+      "(define-fun |v:l:input.ts_f_a| () JsNum\n  (jsInt (- 1)))",
+      "(define-fun |v:l:input.ts_f_b| () JsNum\n  jsNaN)",
+      "(define-fun |v:l:input.ts_f_c| () JsNum\n  jsNegInf)",
+      "(define-fun |v:l:input.ts_f_d| () JsNum\n  (jsFrac 4))",
+      "(define-fun |v:l:input.ts_f_e| () JsNum\n  (jsFrac (- 2)))",
+      "(define-fun |v:l:input.ts_f_f| () JsNum\n  (jsFrac 4))",
     ].join("\n")
     // Equal fraction identities get equal representatives, distinct ones
     // distinct representatives; the magnitude is not the model's.
@@ -138,29 +138,31 @@ describe("reifyArgs", () => {
       { name: "s", type: STR },
       { name: "flag", type: BOOL },
     ])
-    expect(reifyInputs("(define-fun l_input.ts_f_x () JsNum\n  (jsInt 3))", fn)).toEqual({ args: [3, 0, "", false], defaulted: ["missing", "s", "flag"], fractions: [] })
+    expect(reifyInputs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (jsInt 3))", fn)).toEqual({ args: [3, 0, "", false], defaulted: ["missing", "s", "flag"], fractions: [] })
   })
 
   it("never defaults a parameter that is present with an undecodable value", () => {
     const fn = scalarFn([{ name: "x", type: NUM }])
-    expect(() => reifyArgs("(define-fun l_input.ts_f_x () JsNum\n  (jsWeird 1))", fn)).toThrow(EncoderBug)
+    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_x| () JsNum\n  (jsWeird 1))", fn)).toThrow(EncoderBug)
   })
 
   it("accepts an unsafe integer binary64 represents and refuses one it does not", () => {
     const fn = scalarFn([{ name: "x", type: NUM }])
-    expect(reifyArgs("(define-fun l_input.ts_f_x () Int\n  2305843009213693952)", fn)).toEqual([2 ** 61])
-    expect(() => reifyArgs("(define-fun l_input.ts_f_x () Int\n  2305843009213693953)", fn)).toThrow(EncoderBug)
+    expect(reifyArgs("(define-fun |v:l:input.ts_f_x| () Int\n  2305843009213693952)", fn)).toEqual([2 ** 61])
+    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_x| () Int\n  2305843009213693953)", fn)).toThrow(EncoderBug)
   })
 
   it("refuses a model value the parameter's literal type cannot hold", () => {
     const fn = scalarFn([{ name: "one", type: { k: "lit", value: 1 } }])
-    expect(() => reifyArgs("(define-fun l_input.ts_f_one () JsNum\n  jsNaN)", fn)).toThrow(/literal type 1 cannot hold/)
-    expect(reifyArgs("(define-fun l_input.ts_f_one () JsNum\n  (jsInt 1))", fn)).toEqual([1])
+    expect(() => reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  jsNaN)", fn)).toThrow(/literal type 1 cannot hold/)
+    expect(reifyArgs("(define-fun |v:l:input.ts_f_one| () JsNum\n  (jsInt 1))", fn)).toEqual([1])
   })
 
-  it("builds the encoder's mangled symbol for a parameter", () => {
-    // smtName replaces `:` and `#` only — separators like `/` and `.` survive
-    expect(symbolForParam({ id: "l:input.ts#f/x", name: "x", type: NUM })).toBe("l_input.ts_f/x")
+  it("builds the encoder's quoted symbol for a parameter (T-PS-16: `/` is escaped, `:` `#` `.` kept)", () => {
+    expect(symbolForParam({ id: "l:input.ts#f/x", name: "x", type: NUM })).toBe("|v:l:input.ts#f%002Fx|")
+    // The old mapping spelled these three alike (`l_x_2`).
+    const spelled = (["l:x#2", "l:x_2", "l:x:2"] as const).map((id) => symbolForParam({ id, name: "x", type: NUM }))
+    expect(new Set(spelled).size).toBe(3)
   })
 })
 
@@ -240,7 +242,7 @@ describe("replayCounterexample", () => {
   }
 
   // the encoder's symbol for `l:index.ts_dec_x` (smtName keeps the dot)
-  const MODEL = "(define-fun l_index.ts_dec_x () Int\n  0)"
+  const MODEL = "(define-fun |v:l:index.ts_dec_x| () Int\n  0)"
 
   it("confirms a real violation: real TS result violates the ensures → REFUTED (EV-13a shape)", async () => {
     // dec(x) = x - 1; ensures: __result < x. The model says x = 0: real
@@ -277,7 +279,7 @@ describe("replayCounterexample", () => {
   it("records reification failure as an unconfirmed encoder bug", async () => {
     const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
-    const badModel = "(define-fun l_index.ts_dec_x () JsNum\n  (jsWeird 1))"
+    const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (jsWeird 1))"
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.reason).toContain("encoder bug")
@@ -295,7 +297,7 @@ describe("replayCounterexample", () => {
 
   it("confirms a no-fail counterexample only when the real result is not a safe integer", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
-    const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun l_index.ts_dec_x () JsNum\n  jsNaN)", depth: 1, query: "no-fail" })
+    const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun |v:l:index.ts_dec_x| () JsNum\n  jsNaN)", depth: 1, query: "no-fail" })
     expect(nan.verdict).toBe("REFUTED")
     expect(nan.replay).toEqual({ status: "ok", detail: Number.NaN })
     const safe = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail", exact: false })

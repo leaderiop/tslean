@@ -13,6 +13,7 @@ import type { TslValue } from "@ts-lean/tsir"
 import { runTs } from "@ts-lean/drt"
 import { resolve } from "node:path"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
+import { canonicalSymbol, recordCtorSymbol, sameSymbol } from "./names.ts"
 import { solveBlocked } from "./solve.ts"
 
 /** A Z3 model could not be turned into real TypeScript inputs. This is an
@@ -38,7 +39,9 @@ export interface ModelEntry {
  * and values may be balanced S-expressions ((Seq Int), seq.++ chains). */
 export function parseModel(model: string): readonly ModelEntry[] {
   const entries: ModelEntry[] = []
-  const pattern = /\(define-fun\s+([^\s()]+)\s+\(\)\s*/g
+  // A name is a quoted symbol `|…|` (any character but `|` and `\`) or a
+  // simple one.
+  const pattern = /\(define-fun\s+(\|[^|\\]*\||[^\s()|]+)\s+\(\)\s*/g
   while (true) {
     const m = pattern.exec(model)
     if (m === null) break
@@ -122,11 +125,14 @@ function recordOf(type: TsirType, types: TypeContext, seen: ReadonlySet<string> 
   return target === undefined ? undefined : recordOf(target, types, new Set([...seen, type.decl]))
 }
 
-/** The field values of a model record value `(|mk:Name| v1 … vn)` (the
- * bare constructor for a record without fields), in declaration order. */
+/** The field values of a model record value `(<ctor> v1 … vn)` (the bare
+ * constructor for a record without fields), in declaration order. The
+ * constructor is the record's own (`recordCtorSymbol` of its declaration
+ * id, T-PS-16): a value of another record of the same name is refused. */
 function recordItems(value: string, record: RecordTypeDecl, what: string): readonly string[] {
   const t = value.trim()
-  const isCtor = (atom: string): boolean => atom === `|mk:${record.name}|` || atom === `mk:${record.name}`
+  const ctor = recordCtorSymbol(record.id)
+  const isCtor = (atom: string): boolean => sameSymbol(atom, ctor)
   if (!t.startsWith("(")) {
     if (record.fields.length === 0 && isCtor(t)) return []
     throw new EncoderBug(`${what}: model value ${value} is not a ${record.name} record`)
@@ -227,9 +233,21 @@ function decodeString(value: string, what: string): string {
   return String.fromCharCode(...sequenceItems(value, what).map((unit) => decodeCodeUnit(unit, what)))
 }
 
-/** The SMT symbol the encoder declared for one parameter (`smtName(param.id)`). */
+/** The SMT symbol the encoder declared for one parameter (`smtName(param.id)`,
+ * the injective map of names.ts). A model binds a parameter only under this
+ * symbol: never under its bare source name, which may be one of the
+ * encoder's own symbols (`result`, a guard `g_4`), T-PS-16. */
 export function symbolForParam(param: TsirParam): string {
-  return param.id.replaceAll(":", "_").replaceAll("#", "_")
+  return smtName(param.id)
+}
+
+/** The model entries by symbol, as SMT-LIB compares symbols (`|s|` is `s`). */
+function entriesBySymbol(model: string): ReadonlyMap<string, ModelEntry> {
+  return new Map(parseModel(model).map((e) => [canonicalSymbol(e.name), e]))
+}
+
+function entryForParam(entries: ReadonlyMap<string, ModelEntry>, param: TsirParam): ModelEntry | undefined {
+  return entries.get(canonicalSymbol(symbolForParam(param)))
 }
 
 /** The decoded inputs of one model. */
@@ -266,14 +284,13 @@ function defaultOf(type: TsirType, what: string, types: TypeContext): unknown {
  * gets its type's default (recorded in `defaulted`); a parameter PRESENT
  * with a value its type cannot hold is an encoder bug — never defaulted. */
 export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readonly number[] = FRACTION_SETS[0]!, tsir?: TsirModule): ReifiedInputs {
-  const entries = parseModel(model)
-  const byName = new Map(entries.map((e) => [e.name, e]))
+  const byName = entriesBySymbol(model)
   const state: DecodeState = { fractions: new Map(), set: fractionSet, types: typeContextOf(tsir) }
   const defaulted: string[] = []
   const fractions: string[] = []
   const args = fn.params.map((param) => {
     const what = `reify ${fn.name}/${param.name}`
-    const entry = byName.get(symbolForParam(param)) ?? byName.get(param.name)
+    const entry = entryForParam(byName, param)
     if (entry === undefined) {
       defaulted.push(param.name)
       return defaultOf(param.type, what, state.types)
@@ -583,7 +600,7 @@ async function replayModel(
  * (replay defaults it): it is left free, so the next model differs in what
  * the query reads. */
 export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): string | undefined {
-  const entries = new Map(parseModel(model).map((e) => [e.name, e]))
+  const entries = entriesBySymbol(model)
   const types = typeContextOf(tsir)
   const decls = recordDeclsOf(tsir)
   const parts: string[] = []
@@ -614,7 +631,7 @@ export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): s
   }
   try {
     for (const param of fn.params) {
-      const entry = entries.get(symbolForParam(param)) ?? entries.get(param.name)
+      const entry = entryForParam(entries, param)
       if (entry !== undefined) visit(smtName(param.id), entry.value, param.type, `block ${fn.name}/${param.name}`)
     }
   } catch {

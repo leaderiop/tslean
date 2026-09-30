@@ -122,10 +122,10 @@ describe("record inputs are decoded for replay (item 2)", () => {
   const fn = tsir.functions[0]!
 
   it("decodes a record datatype value into a plain object with its declared fields (nested records, arrays, strings)", () => {
-    const model = `(define-fun l_p () |rec:P|
-  (|mk:P| (jsInt (- 3)) (seq.++ (seq.unit #x0068) (seq.unit #x0069)) true (seq.unit (jsInt 7))))
-(define-fun l_q () |rec:Q|
-  (|mk:Q| (|mk:P| jsNaN (as seq.empty (Seq (_ BitVec 16))) false (as seq.empty (Seq JsNum))) (jsFrac 4)))`
+    const model = `(define-fun |v:l:p| () |rec:t:index.ts#P|
+  (|mk:t:index.ts#P| (jsInt (- 3)) (seq.++ (seq.unit #x0068) (seq.unit #x0069)) true (seq.unit (jsInt 7))))
+(define-fun |v:l:q| () |rec:t:index.ts#Q|
+  (|mk:t:index.ts#Q| (|mk:t:index.ts#P| jsNaN (as seq.empty (Seq (_ BitVec 16))) false (as seq.empty (Seq JsNum))) (jsFrac 4)))`
     const inputs = reifyInputs(model, fn, [0.5, 1.5], tsir)
     expect(inputs.args).toEqual([{ x: -3, s: "hi", f: true, xs: [7] }, { inner: { x: Number.NaN, s: "", f: false, xs: [] }, y: 0.5 }])
     expect(inputs.fractions).toHaveLength(1)
@@ -138,8 +138,8 @@ describe("record inputs are decoded for replay (item 2)", () => {
   })
 
   it("a value of the wrong constructor or arity is an encoder bug, never defaulted", () => {
-    expect(() => reifyInputs("(define-fun l_p () |rec:P| (|mk:Q| (jsInt 1) (jsInt 2)))", fn, [0.5], tsir)).toThrow(/is not a P record/)
-    expect(() => reifyInputs("(define-fun l_p () |rec:P| (|mk:P| (jsInt 1)))", fn, [0.5], tsir)).toThrow(/declares 4/)
+    expect(() => reifyInputs("(define-fun |v:l:p| () |rec:t:index.ts#P| (|mk:t:index.ts#Q| (jsInt 1) (jsInt 2)))", fn, [0.5], tsir)).toThrow(/is not a P record/)
+    expect(() => reifyInputs("(define-fun |v:l:p| () |rec:t:index.ts#P| (|mk:t:index.ts#P| (jsInt 1)))", fn, [0.5], tsir)).toThrow(/declares 4/)
   })
 
   it("recField(p, q) with p.x === q.y is REFUTED by replay (was 'model sort for ref is not decodable')", async () => {
@@ -195,7 +195,7 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
   it("Math.floor(x) <= x without the requires: exact counterexample x = NaN (Node: NaN <= NaN is false)", async () => {
     const result = await specOf(moduleOf("floorNaN", [{ name: "x" }], [ret(math("floor", x))], [op("le", R, x)]))
     expect(result).toMatchObject({ kind: "counterexample", exact: true })
-    if (result?.kind === "counterexample") expect(result.model).toMatch(/l_x \(\) JsNum\s+jsNaN/)
+    if (result?.kind === "counterexample") expect(result.model).toMatch(/\|v:l:x\| \(\) JsNum\s+jsNaN/)
   }, 120_000)
   it("Math.floor(x) >= x is refuted on a fraction (Node: Math.floor(0.5) === 0 < 0.5), through replay", async () => {
     const tsir = moduleOf("floorBug", [{ name: "x" }], [ret(math("floor", x))], [op("ge", R, x)], [nonNaN("x")])
@@ -233,17 +233,17 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     and(op("gt", a, lit(0)), op("lt", a, lit(1)), op("eq", b, lit(5))),
   )), [op("gt", R, lit(0))])
   const source = "export function band(a: number, b: number): number {\n  if ((a > 1 && a < 2 && b === 6) || (a > 0 && a < 1 && b === 5)) return -1\n  return 1\n}\n"
-  const classA = "(define-fun l_a () JsNum\n  (jsFrac 7))\n(define-fun l_b () JsNum\n  (jsInt 6))"
+  const classA = "(define-fun |v:l:a| () JsNum\n  (jsFrac 7))\n(define-fun |v:l:b| () JsNum\n  (jsInt 6))"
 
   it("the class of a model: every non-fraction value fixed, fractions by identity pattern", () => {
     const fn = band.functions[0]!
-    expect(inputClass(classA, fn, band)).toBe("(and (is-jsFrac l_a) (= l_b (jsInt 6)))")
-    const twoFracs = "(define-fun l_a () JsNum (jsFrac 1))\n(define-fun l_b () JsNum (jsFrac 1))"
-    expect(inputClass(twoFracs, fn, band)).toBe("(and (is-jsFrac l_a) (is-jsFrac l_b) (= (fid l_a) (fid l_b)))")
-    const distinct = "(define-fun l_a () JsNum (jsFrac 1))\n(define-fun l_b () JsNum (jsFrac 2))"
-    expect(inputClass(distinct, fn, band)).toBe("(and (is-jsFrac l_a) (is-jsFrac l_b) (distinct (fid l_a) (fid l_b)))")
+    expect(inputClass(classA, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (= |v:l:b| (jsInt 6)))")
+    const twoFracs = "(define-fun |v:l:a| () JsNum (jsFrac 1))\n(define-fun |v:l:b| () JsNum (jsFrac 1))"
+    expect(inputClass(twoFracs, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (is-jsFrac |v:l:b|) (= (fid |v:l:a|) (fid |v:l:b|)))")
+    const distinct = "(define-fun |v:l:a| () JsNum (jsFrac 1))\n(define-fun |v:l:b| () JsNum (jsFrac 2))"
+    expect(inputClass(distinct, fn, band)).toBe("(and (is-jsFrac |v:l:a|) (is-jsFrac |v:l:b|) (distinct (fid |v:l:a|) (fid |v:l:b|)))")
     // Unbound parameters are left free; no bound parameter → no class.
-    expect(inputClass("(define-fun l_b () JsNum jsNaN)", fn, band)).toBe("(= l_b jsNaN)")
+    expect(inputClass("(define-fun |v:l:b| () JsNum jsNaN)", fn, band)).toBe("(= |v:l:b| jsNaN)")
     expect(inputClass("", fn, band)).toBeUndefined()
   })
 
@@ -278,7 +278,7 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     // query is unsat, which says nothing about BOUNDED.
     const only = moduleOf("onlyBand", [{ name: "a" }], earlyMinusOne(and(op("gt", a, lit(1)), op("lt", a, lit(2)))), [op("gt", R, lit(0))])
     const path = moduleFile("export function onlyBand(a: number): number {\n  if (a > 1 && a < 2) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(path, only, "onlyBand", { model: "(define-fun l_a () JsNum (jsFrac 3))", depth: 3, query: "spec", exact: false })
+    const evidence = await replayCounterexample(path, only, "onlyBand", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3))", depth: 3, query: "spec", exact: false })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.reason).toMatch(/havoc over-approximation/)
   }, 120_000)

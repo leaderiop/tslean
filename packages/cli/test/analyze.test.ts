@@ -282,6 +282,49 @@ describe("ts-lean analyze CLI", () => {
     expect(r.stdout).toContain("spec annotation: index.ts:6:1 TSL-E260")
     expect(readdirSync(dir).sort()).toEqual(["analyze.json", "analyze.timings.json", "index.ts", "tsconfig.json"])
   })
+
+  // T-PS-16, through the real front end. `shadow`'s inner `x` gets the id
+  // `l:x#2` (T-P0-58); its first fresh copy used to spell `l_x_2_1`, the
+  // symbol of the parameter `x_2_1`: Z3 rejected the duplicate and both
+  // queries were `unknown`. `half` never reads `result`, and reify used to
+  // look the parameter up under its bare name, reading the encoder's own
+  // `result` constant: the real bug was an unconfirmed "encoder bug".
+  it("analyzes parameters spelled like numbered locals or encoder symbols (T-PS-16)", { timeout: 60000 }, () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, "tsconfig.json"), TSCONFIG)
+    writeFileSync(
+      join(dir, "index.ts"),
+      [
+        "//@ ensures __result > x",
+        "export function shadow(x: number, x_2_1: number): number {",
+        "  let r = x",
+        "  {",
+        "    const x = r + x_2_1",
+        "    r = x",
+        "  }",
+        "  return r",
+        "}",
+        "export function half(result: boolean, x: number): number {",
+        "  return x / 2",
+        "}",
+        "",
+      ].join("\n"),
+    )
+    const out = join(dir, "analyze.json")
+    const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
+    expect(r.code).toBe(0)
+    const report = JSON.parse(readFileSync(out, "utf8")) as {
+      functions: ReadonlyArray<{ fn: string; query?: string; verdict: string; reason?: string; input?: Record<string, unknown>; defaulted?: readonly string[] }>
+    }
+    const rows = report.functions.map((f) => [f.fn, f.query, f.verdict])
+    expect(rows, JSON.stringify(report.functions)).toEqual([
+      ["half", "no-fail", "REFUTED"],
+      ["shadow", "spec", "REFUTED"],
+      ["shadow", "no-fail", "REFUTED"],
+    ])
+    const half = report.functions.find((f) => f.fn === "half")
+    expect(half).toMatchObject({ input: { result: false }, defaulted: ["result"] })
+  })
 })
 
 describe("analyze bench modules", () => {
