@@ -3,17 +3,18 @@ id: T-PS-20
 title: "`ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ps20
+claimed_at: 2026-09-30T11:37:55Z
 size: S
 priority: critical-path
 depends_on: [T-PS-12]
 human_gate: null
 touches:
   - "packages/cli/src/commands/analyze.ts"
-  - "packages/cli/test/**"
+  - "packages/cli/test/analyze.test.ts"
   - "packages/smt/src/reify.ts"
+  - "packages/smt/test/replay-inputs.test.ts"
 kpis: [TSL-S8, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []
@@ -21,7 +22,7 @@ evidence: []
 
 # T-PS-20 — `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result
 
-> **Status:** `todo` · **Size:** S · **Lane:** smt · **Priority:** critical-path
+> **Status:** `claimed` · **Size:** S · **Lane:** smt · **Priority:** critical-path
 > **Depends on:** [T-PS-12](T-PS-12-wire-spec-annotations.md)
 > **Unblocks:** [T-PS-07](T-PS-07-claim-levels.md)
 
