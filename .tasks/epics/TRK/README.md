@@ -1,0 +1,59 @@
+# TRK — Tracking and programme closure
+
+**Goal.** Fold the `.tasks` root into `scripts/check-plan.mjs` and `pnpm check`: one loader, one dependency graph across both roots, one CCR counter, and two rendered trackers. Order the `.plan` phase exits after the epics that bring the code into line with their ADRs. Close the programme with a re-run of the architecture review, and a code-level proof that every finding is closed.
+
+**Decisions:** D-01 (federation, rules V1–V10, the tracker sections, phase-exit edges, epic and programme exits); D-10 §2/§4/§10 (append-only paths, the H-13 gate row).
+
+## Findings
+
+| Finding | Summary | Task |
+|---|---|---|
+| T1 | `.tasks` is validated outside `pnpm check`: `.plan` agents cannot see `.tasks` claims, and cross-root edges are illegal | T-TRK-01 |
+| T2 | `.plan` phase exits would accept ADR-EL-012/014/015 while the code violates them | T-TRK-01 |
+
+T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
+
+## Task graph
+
+```mermaid
+flowchart LR
+  T01[T-TRK-01<br/>federate .tasks into check-plan]
+  T01 -. adds edge .-> P2X([.plan T-P2-EXIT]) & P3X([.plan T-P3-EXIT]) & P4X([.plan T-P4-EXIT]) & PSX([.plan T-PS-EXIT]) & P53c([.plan T-P5-03c])
+  B04[T-BUG-04] --> P2X
+  FX[T-FLOW-EXIT] --> P3X
+  VX[T-VAL-EXIT] --> P4X
+  RX[T-RUN-EXIT] & CX[T-CLAIM-EXIT] & B01[T-BUG-01] & B02[T-BUG-02] --> PSX
+  R01[T-RUN-01] --> P53c
+  T01 --> BLT09[T-BLT-09]
+  T01 --> TX[T-TRK-EXIT]
+  BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
+```
+
+(The dotted edges show what T-TRK-01 adds. After it merges, the solid edges into the `.plan` exits are ordinary `depends_on` entries in those `.plan` task files.)
+
+## Sequencing
+
+- **T-TRK-01** is wave 0. It touches only plan tooling and `.plan` process files, and overlaps no other `.tasks` task except T-BLT-09, which waits for it because both edit `.plan/PROTOCOL.md` (D-10 §7).
+- **Before T-TRK-01 merges,** tracking runs through `node .tasks/tracker.mjs` (outside `pnpm check`). **After it merges,** tracking is `node scripts/check-plan.mjs [--write] [--check-trackers]`, gated by check step 10.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01 and on all twelve epic exits.
+
+## Expected CCRs
+
+None: T-TRK-01 edits plan tooling and `.plan` process documents, not normative spec text. T-TRK-EXIT writes a report.
+
+## Exit gate (T-TRK-EXIT)
+
+- `node scripts/check-plan.mjs --check-trackers` → exit 0, with every `.tasks` task `done` or justified `dropped`.
+- Every finding row in `.tasks/reports/FINAL.md` carries a code-level proof: an `rg` command or a pinning test.
+- All eight `fulfils` targets are `done`: T-P4-12, T-P3-12, T-P2-34, T-P2-57, T-P2-59, T-P2-58, T-P0-67, T-PS-07.
+- D-10's invariants hold: one TSIR bump, one alias resolver, one `ALLOWED_AXIOMS`, one `smt-analyze` bump.
+- The architecture-review walk is re-run over the touched areas. There are no residuals of type (a), incomplete closures. New candidates (b) are listed for the next review.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Treating a stale tracker as an error would break every task branch (PROTOCOL §6.2 sets `in-progress` on the branch, and §5 regenerates the tracker only on `main`) | T-TRK-01 makes staleness a warning by default and an error only under `--check-trackers` (see its Pitfalls). PROTOCOL wins over D-01 on this point. |
+| The rules drift between the stand-alone tracker and the federated one | T-TRK-01 proves the move with a round-trip test, then deletes `.tasks/tracker.mjs` and the test in the same change. |
+| The new cross-root edges create a cycle | Checked at planning time: no `.tasks` task reaches a `.plan` phase exit. V3 reports any future cycle, and a cycle is resolved by removing the edge with a PROTOCOL §10 finding, never by weakening V3. |
+| The re-walk finds new friction forever | T-TRK-EXIT separates incomplete closures (these block it) from genuinely new candidates (listed for the next review, outside this register). |

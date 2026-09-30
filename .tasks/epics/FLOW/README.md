@@ -1,0 +1,143 @@
+# FLOW — One home for flow positions
+
+**Goal.** A field-role table and one flow-site enumeration in `@ts-lean/tsir`. They are read by three consumers:
+- front exactness (R-Exact);
+- the translator's single conversion point;
+- the SMT encoder.
+
+Opaque call sites (arguments of callees TSIR cannot see into) are built by one constructor and checked by a total relation. When the epic is done:
+- a new flow position is registered in exactly one place, and the compiler forces it;
+- every flow either converts or is refused with a located diagnostic;
+- the five hand-kept lists and the cross-package black-box guard are gone.
+
+**Decision:** [D-02](../../decisions/D-02-flow-positions.md), plus [D-10](../../decisions/D-10-reconciliation-and-task-graph.md):
+- §2: the `@ts-lean/tsir` layout (`walk.ts`, `flows.ts`, `decls.ts`, `builtins/flow-facts.ts`);
+- §5: no TSIR schema change in FLOW;
+- §6: the translator column;
+- §7: the front column, and the new T-FLOW-10/T-FLOW-11;
+- §10: T-P2-57 is fulfilled by T-FLOW-06.
+
+It also uses [D-09](../../decisions/D-09-checker-adapter-and-value-sources.md) (`identitySources`, the checker adapter's `isAssignable`) and [D-03](../../decisions/D-03-builtin-rows.md) (catalogue callback facts, `libTypeFacts`).
+
+D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box guard over "a shared flow table both packages import". That choice was followed by two more T-P3-15 review rounds of missed positions.
+
+## Findings
+
+| Finding | Summary | Closed by |
+|---|---|---|
+| C01.1 | Five hand-kept lists of flow positions (translator `coerceTo` sites, `wideningFlows`, `structuralFlows`, `libraryFlows`, `call-flows.ts`) | T-FLOW-03 (the one enumeration), T-FLOW-04 (front lists), T-FLOW-05 (translator list), T-FLOW-09 (SMT checks) |
+| C01.2 | `wideningFlows`/`lambdaResults` hand-copy the translator's context inheritance | T-FLOW-03, T-FLOW-04 |
+| C01.3 | The walker records no flow role; a new flow field compiles silently | T-FLOW-01, T-FLOW-02 |
+| C01.4 | Argument flows are checked in two places depending on the callee | T-FLOW-04, T-FLOW-06 |
+| C01.5 | Only a cross-package Lean-text guard ties the lists together | T-FLOW-07 |
+| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean (T-P2-57) | T-FLOW-05 (non-library), T-FLOW-06 (library; fulfils T-P2-57) |
+| C01.7 | `call-flows.ts` rebuilds assignability constructor by constructor; the spec 007 §6 residual is open | T-FLOW-11 |
+| C01.8 | `libraryCallFlowRefusal` is wired by hand at two sites | T-FLOW-08 |
+| C01.9 | Assignment into a record-typed field or index place is unchecked (suspected by D-02) | T-FLOW-04 (red, then green) |
+| C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
+| C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
+
+## Task graph
+
+```mermaid
+flowchart TD
+  subgraph plan[".plan (in flight / todo)"]
+    P256["T-P2-56"]:::plan
+    P255["T-P2-55"]:::plan
+    PS17["T-PS-17"]:::plan
+    P257["T-P2-57 (fulfilled by FLOW-06)"]:::plan
+    P3X["T-P3-EXIT (ADR-EL-012)"]:::plan
+  end
+  subgraph ext["other epics"]
+    BUG05["T-BUG-05"]; BUG06["T-BUG-06"]
+    SRC01["T-SRC-01"]; SRC02["T-SRC-02"]; SRC03["T-SRC-03"]
+    OUT01["T-OUT-01"]; VAL04["T-VAL-04"]
+    CHK05["T-CHK-05"]; CHK06["T-CHK-06"]
+    BLT01["T-BLT-01"]; BLT05["T-BLT-05"]
+  end
+  F01["FLOW-01 walker → tsir"] --> F02["FLOW-02 FIELD_ROLES"] --> F03["FLOW-03 programFlows + spec 005"]
+  BUG05 --> F01; BUG06 --> F01; P256 --> F01
+  SRC01 --> F03
+  F03 --> F04["FLOW-04 exactness at every site ★"]; SRC02 --> F04
+  F03 --> F05["FLOW-05 one conversion point ★"]; OUT01 --> F05; P255 --> F05
+  F04 --> F05
+  F04 --> F06["FLOW-06 library flow facts"]; F05 --> F06; BLT01 --> F06; BLT05 --> F06; CHK06 --> F06; P255 --> F06
+  F06 == fulfils ==> P257
+  F04 --> F07["FLOW-07 conversion-point guard"]; F05 --> F07
+  CHK05 --> F08["FLOW-08 lowerOpaqueCall"]
+  F03 --> F09["FLOW-09 SMT sorts at sites ★"]; VAL04 --> F09; PS17 --> F09
+  F04 --> F10["FLOW-10 flowExact via value sources"]; SRC03 --> F10
+  F08 --> F11["FLOW-11 total opaque relation ★"]; CHK06 --> F11; BLT05 --> F11; BLT01 --> F11
+  F01 & F02 & F03 & F04 & F05 & F06 & F07 & F08 & F09 & F10 & F11 --> FX["FLOW-EXIT"]
+  FX -. "T-TRK-01 adds" .-> P3X
+  classDef plan fill:#f5f5f4,stroke:#a8a29e,color:#44403c
+```
+
+★ = `priority: critical-path` (soundness-bearing). The edges SRC-01 → FLOW-03 and FLOW-04 → FLOW-05 were reported by the epic writer and added by the planner.
+
+Later tasks that depend on FLOW:
+
+| Other task | Depends on | Why |
+|---|---|---|
+| T-SRC-02, T-CHK-01, T-OUT-01, T-RUN-05, T-BLT-04 | T-FLOW-01 | the walker in tsir |
+| T-BLT-06 | T-FLOW-03 | the `form` field must be classified in `FIELD_ROLES` |
+| T-VAL-05, T-CHK-06 | T-FLOW-05 | translator column |
+| T-BLT-02 | T-FLOW-10 | `exact.ts` order |
+| T-BLT-03 | T-FLOW-08 | the lowering must use `lowerOpaqueCall` |
+| T-BLT-07 | T-FLOW-09 | `encode.ts` order |
+| T-BLT-08 | T-FLOW-06 | constructor forms after library facts |
+| T-SRC-04 | T-FLOW-11 | census and spec 007 order |
+| T-PIPE-06 | T-FLOW-07 | |
+| T-TRK-EXIT | T-FLOW-EXIT | |
+
+## Sequencing relative to other epics (D-10 §6–§8)
+
+- **tsir column:**
+  - T-FLOW-01 → T-FLOW-02 → T-FLOW-03 run early, right after the wave-0 bug fixes BUG-05/BUG-06 and the in-flight T-P2-56. They are pure additions with no consumer change.
+  - `decls.ts` (T-SRC-01) must exist before T-FLOW-03.
+- **Front column** (`exact.ts`): BUG-05 → FLOW-01 → SRC-02 → **FLOW-04** → **FLOW-10** → BLT-02 → BLT-05 → **FLOW-06**.
+- **`call-flows.ts`:** SRC-02 → CHK-02 → CHK-04 → **FLOW-08** → **FLOW-11**. The CHK migration comes first, so FLOW never touches raw checker calls.
+- **Translator column:** T-P2-55 → BUG-04 → REF-01 → NAME-01 → OUT-01 → { OUT-02 ∥ **FLOW-05** → VAL-05 → CHK-06 → BLT-07 → **FLOW-06** → BLT-08 → OUT-03 }. FLOW-05 is the first non-D-05 translator change after `translate()` exists.
+- **SMT column** (`encode.ts`): T-PS-17 → VAL-04 → **FLOW-09** → BLT-07 → RUN-05.
+- **Spec 005:** **FLOW-03** → BLT-06 → CHK-06.
+- **Spec 007:** BUG-05 → **FLOW-04** → BLT-05 → **FLOW-11** → SRC-04.
+- **Goldens:** … BUG-06 → **FLOW-04** → BLT-03 → BLT-05 → BLT-06 → CHK-06 → **FLOW-11** → SRC-04.
+- **qadi census:** … CHK-06 → **FLOW-11** → SRC-04. T-FLOW-04 measures its delta without committing it.
+
+## Expected CCRs
+
+| Task | Spec | Change |
+|---|---|---|
+| T-FLOW-03 | EL-COMP-005 | new normative §6.x "Flow positions": the rule table, "every flow converts or is refused", the shared-node rule |
+| T-FLOW-04 | EL-COMP-007 §6 | the widening and structural flow lists are replaced by a reference to 005 §6.x; `missingOnWidening`'s conversion list gains `fn` variance and union targets |
+| T-FLOW-05 | EL-COMP-008 | one new translator row (next free code in `TSL-E511`–`TSL-E599`; D-05 takes E511), append-only |
+| T-FLOW-11 | EL-COMP-007 §6 | the residual paragraph is replaced by the relation's rule table R1–R9 and the residual outcomes |
+
+There are no ADR changes and no human gate. FLOW implements ADR-EL-012, and restores ADR-EL-004's intent that TSIR's semantics live in `@ts-lean/tsir`.
+
+## Exit gate (T-FLOW-EXIT; D-02 "Verification")
+
+- **Compile-time totality:** deleting a `FIELD_ROLES` entry, or adding a field to a TSIR node type, fails `pnpm tsc -p packages/tsconfig.json`.
+- **Enumeration totality:** the per-field sweep reaches every `flow` field of every kind, alone and under every block host, exactly once, and no `operand` field. Mutations M1–M4 (T-FLOW-07) are recorded red.
+- **No drift:** the conversion-point guard and the opaque-call guard are green; `conversion`/`applyConversion` have one caller.
+- **Behaviour:**
+  - the T-P3-11/14/15 fixture probes keep their outcomes;
+  - the T-P2-57 probes convert and build, or are refused with a located code;
+  - C01.9 goes red, then green;
+  - the census changes are justified;
+  - the corpus Lean differs only by explicit `some …` and site conversions;
+  - `ts-lean drt --profile pr` shows 0 divergences.
+- **Metric:** hand-kept flow lists go from 5 to 0; places a new flow must be registered go from 5 to 1.
+- **Deletion check:** `wideningFlows`, `lambdaResults`, `structuralFlows`, `libraryFlows`, `ELEMENT_CALLBACKS`, `FOLD_CALLBACKS`, `ELEMENT_CONTAINERS`, `interimLibraryFlowFacts`, `coerceTo`, `coerceValue`, the `*_FIELDS` tables, `front/src/tsir-walk.ts` and `translate/test/widening-flows.test.ts` are all gone.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| **Soundness window.** T-FLOW-05 converts at sites the old front lists do not check, before T-FLOW-04 lands. | Closed by the edge T-FLOW-04 → T-FLOW-05 (added by the planner). Before it existed, the risk was that T-FLOW-05 landed before T-FLOW-04 was `done`, and `widening-flows.test.ts` (still alive until T-FLOW-07) would go red. |
+| **`missingOnWidening` and `convert.ts` drift apart.** A conversion that fills `none` without a matching predicate case is a silent hole. | T-FLOW-04 adds union targets and `fn` variance before the translator converts there. T-FLOW-05's `convert.test.ts` pairs every absent-field fill with the exported predicate. |
+| **Over-refusal** from checking both predicates at sites the old widening list skipped. | Census gates in T-FLOW-04 and T-FLOW-11; every change is justified per declaration with a Node witness. |
+| **Shared subtrees** in in-process TSIR break `targetOf`. | The internal error on conflicting positions, and T-FLOW-03's no-conflict test over every TSIR golden. |
+| **Callback arity** under `fn` eta. | `convert.test.ts` rows for 1-, 2- and 3-parameter callbacks, and the facade form check in T-FLOW-06. |
+| **Value-argument flows** (`reduce` seed, `concat` arguments) have no catalogue fact in D-03's sketch. | T-BLT-01 carries `valueArgs` (added at the planner's request); T-FLOW-06 consumes it and extends it only for a parity-test gap. |
+| **Residual reliances** would need a lowering → `extract.ts` channel through files other tasks own. | T-FLOW-11 refuses residuals by default. The channel (and its touches amendment) is built only if the census shows a justified ASSUMED case. |

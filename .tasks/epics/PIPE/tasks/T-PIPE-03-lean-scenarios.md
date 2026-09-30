@@ -1,0 +1,187 @@
+---
+id: T-PIPE-03
+title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
+phase: PIPE
+lane: evidence
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-PIPE-02]
+human_gate: null
+touches:
+  - "packages/cli/src/lean/**"
+  - "scripts/lean-scenarios.mjs"
+  - "scripts/check-steps/81-lean-scenarios.mjs"
+  - "packages/cli/test/fixtures/lean/**"
+  - "packages/cli/test/lean-scenarios.test.ts"
+  - "spec/process/definitions-of-done.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-07, D-10]
+findings: [C07.2]
+fulfils: []
+relates: []
+---
+
+# T-PIPE-03 — Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate
+
+## Goal
+The `LeanToolchain` port gets its second and third adapters:
+- **`recordedToolchain`** replays a scenario and refuses any call it does not hold.
+- **`recordingToolchain`** wraps a real toolchain and records what it answers.
+
+The pieces around them:
+- **Format.** A self-contained scenario format, `tsl-lean-scenario/0`.
+- **Driver.** `scripts/lean-scenarios.mjs --check | --write`.
+- **Gate.** Check step 81 re-derives every recording from the real toolchain, so a recording can never drift from Lean on `main`.
+- **First scenarios.** Seven, recorded and checked: broken proof, `sorry`, skipKernelTC, external hypothesis, introspection failure, audit source-token finding, and missing library. Tests that used to spawn lake can then run on them in seconds, without Lean.
+
+## Why
+C07.2. The port from T-PIPE-01 has one adapter, so it is a hypothetical seam. Every behaviour test of `verify` other than the report assembler still spawns the whole chain: CLI → `lake build` → `lake env lean` → audit → `lake env lean` (`packages/cli/test/verify.test.ts:141-294`). A second, honest adapter makes the seam real and moves those tests to the interface.
+
+"Honest" means the recorded adapter is trusted only because a `pnpm check` step replays every recording through the real toolchain and fails on any difference (D-07 Decision 6).
+
+## Findings addressed
+- **C07.2:** the "only testable by spawning lake" half. The recorded adapter and its gate exist, and the first scenarios are consumed by tests at the step-sequence interface. T-PIPE-04 moves `verify`'s behaviour tests onto them.
+
+## Decision
+- **D-07 Decision 6** (honest recordings) and the Interface sketch: `recordedToolchain`, `recordingToolchain`, `UnrecordedLeanCall`.
+- **D-07 Open risks:**
+  - The recordings carry `lean-toolchain`, so the gate fails on a toolchain bump until someone re-records deliberately.
+  - Check step 81 is numbered after 50/76, so `TsLean` and the corpus are built before it runs.
+- **D-10 §4:** the location is `packages/cli/src/lean/`.
+
+## Read first
+- T-PIPE-01 and T-PIPE-02 outputs: `packages/cli/src/lean/{toolchain,diagnostics,version,audit,introspect,lakefile}.ts`.
+- `packages/cli/test/verify.test.ts:100-294`: how the scratch proof workspaces are built today (a `lakefile.toml` whose `[[require]] path = <repo>`, `:125`), and the four end-to-end cases.
+- `packages/cli/test/axiom-audit.test.ts:180-190`: the throwaway Lake package pattern.
+- `scripts/check-steps/README.md`: bands. Step modules must not write tracked files.
+- `spec/process/definitions-of-done.md`: the merge-gate table and its append rule.
+
+## Deliverables
+- **`packages/cli/src/lean/scenario.ts`:**
+  - the `LeanScenario` and `RecordedCall` types, `SCENARIO_FORMAT`;
+  - `decodeScenario(json)`, strict: unknown keys refused, format checked;
+  - `encodeScenario(s)` (canonical JSON);
+  - `materializeScenario(s, dir, { repo })`;
+  - `normalizeRun(run, { dir, repo })`;
+  - `UnrecordedLeanCall`.
+- **`packages/cli/src/lean/recorded.ts`:** `recordedToolchain(scenario, dir)`, `recordingToolchain(inner, dir, { repo })` and `checkingToolchain(inner, scenario, dir, { repo })`.
+- **`packages/cli/test/fixtures/lean/drivers.ts`:** the scenario drivers. A driver is a named function that runs a fixed sequence of toolchain operations on a materialized workspace and returns a JSON-serializable result. The first driver, `lean-steps`, is today's `checkLean` order:
+  1. `build(targets)`;
+  2. `introspect(request)` when the build passed;
+  3. `auditLibrary(lib)` for each library when the build passed.
+- **`packages/cli/test/fixtures/lean/<name>.scenario.json`,** seven scenarios, each a scratch proof workspace requiring the repository (`{{repo}}`):
+  - `broken-proof`: a proof about a corpus declaration that does not check; the build fails, located;
+  - `sorry-proof`: builds; the audit gives `source-token` plus `uses-axiom sorryAx`; the introspected theorem's axioms include `sorryAx`;
+  - `skip-kernel`: `debug.skipKernelTC`; the audit gives a `replay` finding, and introspection gives `kernel.ok === false`;
+  - `external-hypothesis`: a theorem with a hypothesis constraining `TsLeanCorpus.External.*`; introspection lists it as external;
+  - `introspection-failure`: a workspace where the build passes but the introspection program exits non-zero, giving the failure text. The implementer finds the smallest reproducible cause by reading `packages/cli/src/lean/introspect.ts`'s program. A missing corpus name is not one, because it yields `present: false`. The cause goes in the scenario's `description`;
+  - `audit-source-token`: a `set_option debug.*` inside a comment-free proof that builds; the audit gives `source-option`;
+  - `missing-library`: `build` of a target not declared in the lakefile gives lake's error, with no diagnostics located in a `.lean` file.
+- **`scripts/lean-scenarios.mjs`:**
+  - `--check [name…]` exits 1 on any difference, listing the scenario, the call index and the first differing field;
+  - `--write [name…]` re-records, overwriting `calls` and `files` of the named scenarios, or of all of them.
+- **`scripts/check-steps/81-lean-scenarios.mjs`:** `title`; `run()` spawns `node scripts/lean-scenarios.mjs --check` with `stdio: "inherit"`.
+- **`packages/cli/test/lean-scenarios.test.ts`** (no Lean): see Tests.
+- **`spec/process/definitions-of-done.md`:** a new merge-gate row, `node scripts/lean-scenarios.mjs --check`, "Recorded Lean scenarios equal the real toolchain's answers (T-PIPE-03; check-step 81-lean-scenarios.mjs)", numbered as the next free live number at merge time.
+
+## Interface
+```ts
+// packages/cli/src/lean/scenario.ts
+export const SCENARIO_FORMAT = "tsl-lean-scenario/0"
+export interface LeanScenario {
+  readonly format: typeof SCENARIO_FORMAT
+  readonly name: string                                  // = file stem
+  readonly description: string
+  readonly driver: string                                // a key of drivers.ts's DRIVERS
+  readonly args: unknown                                 // the driver's JSON arguments
+  readonly toolchain: string                             // the repository's lean-toolchain text when recorded
+  readonly files: Readonly<Record<string, string>>       // every file of the scratch workspace (no .lake), "/"-relative;
+                                                         // the repository path is spelled "{{repo}}"
+  readonly calls: readonly RecordedCall[]                // in call order
+}
+export type RecordedCall =
+  | { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[]; readonly result: LeanRun }
+  | { readonly op: "elaborate"; readonly workspace: string; readonly program: { readonly name: string; readonly file: string; readonly sha256: string }; readonly result: LeanRun }
+  | { readonly op: "version"; readonly workspace: string; readonly result: string }
+// `workspace`: "." (the scenario dir) or "{{repo}}" (the repository); never an absolute path.
+export class UnrecordedLeanCall extends Error { readonly index: number; readonly expected: RecordedCall | null; readonly actual: unknown }
+/** Writes `files` into `dir` with {{repo}} → `repo`; returns `dir`. */
+export function materializeScenario(s: LeanScenario, dir: string, options: { readonly repo: string }): string
+/** The comparison form: absolute dir/repo → "."/"{{repo}}"; lake progress and "Build completed" lines
+ *  dropped from `lines`; `"replayMs":<n>` → `"replayMs":0`; diagnostics sorted by (file,line,column,severity,message)
+ *  (lake builds in parallel, so their order across modules is not semantic). Used by --check and by recording. */
+export function normalizeRun(run: LeanRun, options: { readonly dir: string; readonly repo: string }): LeanRun
+
+// packages/cli/src/lean/recorded.ts
+/** Replays `s.calls` in order; any call whose op, workspace, targets or program sha256 differs,
+ *  or any call past the end, throws UnrecordedLeanCall. Never runs a process, never fabricates. */
+export function recordedToolchain(s: LeanScenario, dir: string, options?: { readonly repo?: string }): LeanToolchain
+/** Delegates to `inner` and records every call (results normalized; stored order kept as produced). */
+export function recordingToolchain(inner: LeanToolchain, dir: string, options: { readonly repo: string }): LeanToolchain & { readonly calls: readonly RecordedCall[] }
+/** Delegates to `inner` and compares each call with `s.calls[i]` (same op/args/program, normalized result equal);
+ *  collects every difference; `differences()` lists them. Used by --check. */
+export function checkingToolchain(inner: LeanToolchain, s: LeanScenario, dir: string, options: { readonly repo: string }): LeanToolchain & { differences(): readonly string[] }
+
+// packages/cli/test/fixtures/lean/drivers.ts
+export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, args: unknown) => unknown>>
+```
+
+## Instructions
+1. **Claim.** No CCR is needed for the code; reserve one because the DoD table changes (a normative process doc).
+2. **Write `scenario.ts`** test-first: decode/encode round trip, strict decoding, `materializeScenario` with `{{repo}}`, and `normalizeRun` on sample runs from T-PIPE-01's tests (progress lines, `replayMs`, absolute paths, diagnostic order).
+3. **Write `recorded.ts`** test-first with stub inner toolchains:
+   - `recordedToolchain` answers recorded calls and throws `UnrecordedLeanCall` on a different target, program sha, op or workspace, and on a call past the end;
+   - `recordingToolchain` records;
+   - `checkingToolchain` reports differences.
+4. **Write `drivers.ts`** with `lean-steps`. Its `args` are `{ targets, proofs, corpusNames, root, audits: [{ workspace, lib }] }` and its result is `{ build: LeanRun, introspection: Introspection | IntrospectionFailure | null, audits: LeanAudit[] }`.
+5. **Write `scripts/lean-scenarios.mjs`:**
+   - For each scenario file under `packages/cli/test/fixtures/lean/`: refuse it when `s.toolchain !== readFileSync("lean-toolchain")` ("re-record after a toolchain bump: node scripts/lean-scenarios.mjs --write").
+   - Materialize into `mkdtemp(tmpdir(), "tsl-scenario-")`.
+   - Run the driver with `checkingToolchain(processToolchain(resolveLake()), …)` (for `--check`) or `recordingToolchain(…)` (for `--write`).
+   - Write back only in `--write`.
+   - Always remove the temp dir.
+6. **Author the seven scenario seeds** (`files`, `driver`, `args`, `calls: []`) from the patterns in `verify.test.ts:100-294`, then run `node scripts/lean-scenarios.mjs --write` and immediately `--check`. Record the elapsed time of `--check` in the handoff; it must stay under 120 s on a warm cache (D-07: the gate needs a built repository, and step 81 runs after 75/76).
+7. **Add check step 81** and its DoD row. Run `node spec/scripts/check-dod-table.mjs`.
+8. **Run `pnpm check`,** then `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+- **New at the interface** (`packages/cli/test/lean-scenarios.test.ts`, no Lean):
+  - the adapter contract of `recordedToolchain`, `recordingToolchain`, `checkingToolchain` and the scenario format, plus `UnrecordedLeanCall` cases;
+  - each committed scenario replayed through its driver under `recordedToolchain`, asserting the typed outcome:
+    - `broken-proof`: the build has a located error in the proof file;
+    - `sorry-proof`: the audit contains `uses-axiom` with `sorryAx`, and the theorem's axioms include `sorryAx`;
+    - `skip-kernel`: the `replay` finding names the injected declaration, and `kernel.ok === false`;
+    - `external-hypothesis`: the hypothesis is `kind: "external"` with the External constant;
+    - `introspection-failure`: an `IntrospectionFailure` whose text holds `<introspection>`;
+    - `audit-source-token`: a `source-option` finding at the right line;
+    - `missing-library`: `exit !== 0` and no `.lean` diagnostic.
+- **Deleted:** none yet. The end-to-end `verify` CLI cases these supersede (`verify.test.ts:141-294`) are deleted by T-PIPE-04, once the pipeline itself runs on scenarios.
+- **Kept unchanged (regression guards):** `axiom-audit.test.ts` (the soundness red gates stay on real Lean), `verify.test.ts`, `lean-audit.test.ts`.
+
+## Acceptance criteria
+- [ ] `pnpm vitest run packages/cli/test/lean-scenarios.test.ts` → all pass. With `TSL_LAKE=/nonexistent` in the environment they still pass: no Lean is touched.
+- [ ] `node scripts/lean-scenarios.mjs --check` → exit 0 on the worktree, in under 120 s warm (time recorded in the handoff).
+- [ ] Tamper test: edit one recorded diagnostic message in a scratch copy of `sorry-proof.scenario.json`. `node scripts/lean-scenarios.mjs --check` → exit 1, naming the scenario and the call index. Restore the file.
+- [ ] Toolchain-bump test: set a scratch scenario's `toolchain` to `leanprover/lean4:0.0.0`. `--check` → exit 1 with the re-record message. Restore.
+- [ ] `node spec/scripts/check-dod-table.mjs` → exit 0 (step 81 has its row).
+- [ ] `pnpm check` exits 0; step 81 runs green.
+- [ ] `node .tasks/tracker.mjs` exits 0.
+
+## Pitfalls
+- **Parallel builds reorder output.** Lake builds in parallel, so the order of diagnostics across modules and the progress lines are not stable. Normalize for comparison, and keep stored results replaying in the stored order, so tests stay deterministic.
+- **Build caches.** Recording and checking materialize into fresh temp dirs, so the scratch library builds cold while the repository's libraries are cached. Nothing in a normalized result may depend on cache state; build job counts and "Replayed" lines are dropped.
+- **Snapshots are not trust.** Never trust a recording that was not produced by `recordingToolchain` on the real toolchain; do not hand-edit results. The gate exists to make hand edits fail.
+- **Scenarios need the corpus built.** Scenarios require `TsLeanCorpus` from the repository, so step 81 must stay numbered after 75 and 76.
+
+## Out of scope
+- Moving `verify`'s steps onto the pipeline and deleting the end-to-end tests → T-PIPE-04.
+- The other packages' Lean probes → T-PIPE-06.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

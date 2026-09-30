@@ -1,0 +1,296 @@
+---
+id: T-PIPE-01
+title: "The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check"
+phase: PIPE
+lane: evidence
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P4-07]
+human_gate: null
+touches:
+  - "packages/cli/src/lean/**"
+  - "packages/cli/test/lean-toolchain.test.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/test/axiom-audit.test.ts"
+  - "scripts/check-lean-axioms.mjs"
+  - "scripts/check-steps/50-lake-tslean.mjs"
+  - "scripts/check-steps/51-lake-tslean-tests.mjs"
+  - "scripts/check-steps/52-lake-tslean-examples.mjs"
+  - "scripts/check-steps/75-lake-corpus.mjs"
+  - "scripts/check-steps/76-lake-proofs.mjs"
+  - "scripts/check-steps/80-lake-oracle.mjs"
+  - "scripts/dpg1-pack.mjs"
+  - "scripts/gen-lean-tokens.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/tsl-census-e2e.mjs"
+  - "scripts/drt-mutation.mjs"
+  - "spec/scripts/extraction-dashboard.ts"
+  - "scripts/check-lean-seam.mjs"
+  - "scripts/check-steps/82-lean-seam.mjs"
+  - "spec/process/definitions-of-done.md"
+  - "spec/components/013-tsl-report.md"
+  - "docs/cli.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-07, D-10]
+findings: [C07.2, C07.10]
+fulfils: []
+relates: []
+---
+
+# T-PIPE-01 — The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check
+
+## Goal
+`packages/cli/src/lean/` (D-10 §4, D-07 Option A′) contains:
+- `resolveLake`, which searches `TSL_LAKE`, then `$ELAN_HOME`, then `~/.elan`, then `PATH`;
+- the `LeanToolchain` port, with `processToolchain`, `parseLeanDiagnostics` and `checkToolchainVersion`.
+
+After this task:
+- every cli and script spelling of `.elan/bin/lake` or `.elan/bin/lean` goes through it;
+- a `lean --version` that differs from `lean-toolchain` is refused;
+- a missing toolchain makes `verify` and `drt` exit 2, naming every place tried;
+- check step 82 forbids new spellings outside the test files that T-PIPE-05 and T-PIPE-06 convert.
+
+## Why
+- **C07.2.** 22 hard-coded `$HOME/.elan/bin/lake` spellings in 21 files, and three private toolchain adapters:
+  - `verify.ts:208-213` (`LAKE` and `runTool`);
+  - `scripts/check-lean-axioms.mjs:599-607` (`runLean`);
+  - `packages/translate/test/support/lean-probe.ts:14-31`.
+
+  There is no seam, so `verify` can only be tested by spawning lake.
+- **C07.10.** Nothing checks that the `lean` that runs is the pinned one. The kernel audit's trusted base is "the running `lean`'s `lib/lean`" (`packages/cli/src/kernel-audit.ts:1-12`). A non-elan `lake` on `PATH` ignores `lean-toolchain` and would audit against another toolchain silently.
+
+## Findings addressed
+- **C07.2**, the discovery and port half:
+  - every cli and script spelling is converted here;
+  - the recorded adapter is T-PIPE-03;
+  - the translate, front and drt test helpers are T-PIPE-05 and T-PIPE-06.
+- **C07.10**, fully: `checkToolchainVersion` runs before every Lean step of `verify` and `drt`, and in check step 50.
+
+## Decision
+- **D-07 Decision 1**, the discovery / port / version-check bullets. It is implemented at the D-10 §4 fallback location `packages/cli/src/lean/`, with the interfaces unchanged.
+- **D-10 §4:**
+  - T-PIPE-01 does not wait for H-13.
+  - It converts every cli and script spelling (`scripts/check-steps/5x/75/76/80-lake-*`, `check-lean-axioms`, `run-check`, `dpg1-pack`, `gen-lean-tokens`, `tsl-census-e2e`, `drt-mutation`, `spec/scripts/extraction-dashboard.ts`).
+  - Check step 82 forbids new spellings.
+- **D-07 §Verification**, the seam check rules. The `extractProgram` rule lands in T-PIPE-04 as a structural test. The "tests import cli" rule lands in T-PIPE-05.
+
+## Read first
+- `.tasks/decisions/D-07-cli-pipeline-and-toolchain.md`: Decision 1, the Interface sketch (`@ts-lean/lean` block), Error modes, Open risks.
+- `.tasks/decisions/D-10-reconciliation-and-task-graph.md` §4 and §8.
+- `packages/cli/src/commands/verify.ts`:
+  - `:206-213` `LAKE`, `runTool`;
+  - `:336-354` `lakeFailures`, which parses lake text;
+  - `:861-885`, the build and introspection spawns;
+  - `:971-998` `runVerify`.
+- `packages/cli/src/commands/drt.ts:189` `lakePath`, and `:213-222`, the `lake build tsl-oracle` spawn.
+- `scripts/check-lean-axioms.mjs:599-607` `runLean`, and `:611-645` `kernelAudit`, which replaces the temp dir with `<audit>`.
+- `scripts/check-steps/{50,51,52,75,76,80}-*.mjs`, `scripts/run-check.mjs:35,210`, `scripts/gen-lean-tokens.mjs:16,49-51`, `scripts/tsl-census-e2e.mjs:53,386`, `scripts/dpg1-pack.mjs:89`, `spec/scripts/extraction-dashboard.ts:30,58`, and `scripts/drt-mutation.mjs` as T-P4-07 leaves it.
+- `packages/cli/test/axiom-audit.test.ts:19,180-190`: `LAKE` and the throwaway package build.
+- `lean-toolchain`, which holds `leanprover/lean4:4.34.0`. `lake env lean --version` prints `Lean (version 4.34.0, <platform>, commit <sha>, Release)`.
+- Spec EL-COMP-013 §1.2 (the exit-code table); `scripts/check-steps/README.md` (the step bands); `spec/process/definitions-of-done.md`, the merge-gate table and its append rule.
+
+## Deliverables
+- **`packages/cli/src/lean/discovery.ts`:** `resolveLake`, `LakeBinary`, `LeanToolchainMissing`.
+- **`packages/cli/src/lean/toolchain.ts`:**
+  - the port types `LeanToolchain`, `LeanProgram`, `LeanRun`, `LeanDiagnostic`;
+  - `LeanToolchainError`, thrown only when the tool could not run: a spawn error, a signal, or output over the buffer limit;
+  - `processToolchain(lake, { timeoutMs? })`.
+- **`packages/cli/src/lean/diagnostics.ts`:** `parseLeanDiagnostics(output, workspace)`.
+- **`packages/cli/src/lean/version.ts`:** `toolchainVersion(leanToolchainText)`, `checkToolchainVersion(tc, workspace)`, `LeanToolchainMismatch`.
+- **`packages/cli/src/lean/index.ts`:** the module's export block (the only import path callers use).
+- **`packages/cli/test/lean-toolchain.test.ts`:** the interface tests below. They need no Lean: fake `lake` executables are temp shell scripts.
+- **`verify.ts`:**
+  - `LAKE` is deleted.
+  - Build and introspection go through `processToolchain(resolveLake())`, and the version is checked once per run.
+  - `LeanToolchainMissing` and `LeanToolchainMismatch` exit 2.
+  - `lakeFailures` reads `LeanRun.diagnostics` / `lines` instead of raw text, with byte-identical failure messages (see Instructions).
+- **`drt.ts`:** `lakePath` is deleted; the `tsl-oracle` build goes through the port, after the version check; a missing or mismatched toolchain exits 2.
+- **Scripts:** each converted to `resolveLake().path`, with its own `spawnSync(..., { stdio: "inherit" })` kept so that `pnpm check` still streams build progress:
+  - check steps 50, 51, 52, 75, 76, 80;
+  - `run-check.mjs:35`;
+  - `gen-lean-tokens.mjs`;
+  - `tsl-census-e2e.mjs`;
+  - `dpg1-pack.mjs`, whose `lean --version` becomes `lake env lean --version`;
+  - `spec/scripts/extraction-dashboard.ts`, whose `lean` becomes `lake env lean <file>`;
+  - `drt-mutation.mjs`;
+  - `check-lean-axioms.mjs` `runLean`.
+- **Check step 50** first calls `checkToolchainVersion(processToolchain(resolveLake()), repoRoot)`, so `pnpm check` fails early on a mismatch.
+- **`packages/cli/test/axiom-audit.test.ts`:** `LAKE` becomes `resolveLake().path`. The retargeting to typed findings is T-PIPE-02.
+- **`scripts/check-lean-seam.mjs` and `scripts/check-steps/82-lean-seam.mjs`:** the seam gate (see Interface).
+- **`spec/process/definitions-of-done.md`:** a new merge-gate row for step 82, numbered as the next free live number at merge time (37 on `main` @ 87316129). Re-point the reserved Planned-gate numbers following the table's rule.
+- **`spec/components/013-tsl-report.md`:**
+  - §1.2 exit-code table, row 2: "usage error, the project was refused before anything was checked, or the Lean toolchain is missing or not the version `lean-toolchain` pins".
+  - §1.2 gets one sentence on discovery order and `TSL_LAKE`.
+  - Change-history cell cites the CCR.
+- **`docs/cli.md`:** a new section "`ts-lean` and the Lean toolchain" covering the discovery order, `TSL_LAKE`, the version check and exit 2.
+
+## Interface
+```ts
+// packages/cli/src/lean/discovery.ts
+export interface LakeBinary { readonly path: string; readonly source: "TSL_LAKE" | "ELAN_HOME" | "HOME" | "PATH" }
+/** TSL_LAKE (must exist; never falls through) → $ELAN_HOME/bin/lake → $HOME/.elan/bin/lake → `lake` on PATH.
+ *  `env` defaults to process.env. Throws LeanToolchainMissing listing every place tried, in order. */
+export function resolveLake(env?: Readonly<Record<string, string | undefined>>): LakeBinary
+export class LeanToolchainMissing extends Error { readonly tried: readonly string[] }
+/** The message every command prints before exiting 2. */
+export function toolchainHint(error: LeanToolchainMissing | LeanToolchainMismatch): string
+// → "the Lean toolchain is missing: tried TSL_LAKE=…, $ELAN_HOME/bin/lake, …; install elan (https://github.com/leanprover/elan) or set TSL_LAKE"
+
+// packages/cli/src/lean/toolchain.ts — the port
+export interface LeanToolchain {
+  readonly id: string                                          // "process:<lake path>" (T-PIPE-03 adds "recorded:<scenario>")
+  /** `lake build <targets…>` in `workspace`. A failing build is data (exit ≠ 0), never an exception. */
+  build(workspace: string, targets: readonly string[]): LeanRun
+  /** `lake env lean <tmp>/<program.file>` in `workspace`. The tmp directory is private to the call and removed
+   *  afterwards; every occurrence of it in the output is replaced by `<${program.name}>`. */
+  elaborate(workspace: string, program: LeanProgram): LeanRun
+  /** `lake env lean --version` in `workspace` (so under its lean-toolchain), trimmed. */
+  version(workspace: string): string
+}
+export interface LeanProgram { readonly name: string; readonly file: string; readonly text: string }
+// name: the placeholder ("audit", "introspection"); file: e.g. "KernelAudit.lean", "Introspect.lean"
+export interface LeanRun {
+  readonly exit: number
+  readonly diagnostics: readonly LeanDiagnostic[]              // in output order
+  readonly lines: readonly string[]                             // every other non-empty output line, in order (#eval / IO.println output, lake progress)
+}
+export interface LeanDiagnostic {
+  readonly file: string          // workspace-relative, "/"-separated, no "./" prefix; `<name>/<file>` for an elaborated program
+  readonly line: number
+  readonly column: number
+  readonly severity: "error" | "warning" | "info"
+  readonly message: string       // a multi-line message kept whole ("\n"-joined)
+}
+export class LeanToolchainError extends Error { readonly command: readonly string[]; readonly cause?: unknown }
+export function processToolchain(lake: LakeBinary, options?: { readonly timeoutMs?: number; readonly maxBuffer?: number }): LeanToolchain
+// defaults: no timeout; maxBuffer 256 MiB (today's verify.ts:211 limit)
+
+// packages/cli/src/lean/diagnostics.ts
+export function parseLeanDiagnostics(output: string, workspace: string): { readonly diagnostics: LeanDiagnostic[]; readonly lines: string[] }
+
+// packages/cli/src/lean/version.ts
+/** "leanprover/lean4:4.34.0" | "leanprover/lean4:v4.34.0" | "leanprover/lean4:v4.34.0-rc1" → "4.34.0" / "4.34.0-rc1". */
+export function toolchainVersion(leanToolchain: string): string
+export class LeanToolchainMismatch extends Error { readonly expected: string; readonly actual: string }
+/** Reads `<workspace>/lean-toolchain`, asks `tc.version(workspace)`, throws LeanToolchainMismatch unless the
+ *  reported version equals toolchainVersion(file) ("Lean (version 4.34.0, …)" → "4.34.0"). */
+export function checkToolchainVersion(tc: LeanToolchain, workspace: string): void
+```
+
+**Seam gate** (`scripts/check-lean-seam.mjs`, run by check step 82; exits 1 and lists each violation as `file:line: reason`). It scans `git ls-files '*.ts' '*.mts' '*.mjs' '*.js' '*.cjs'`; markdown is documentation and is not scanned:
+1. **(a)** No `.elan/bin` outside `packages/cli/src/lean/`. The exemption list is written as a named constant `EXEMPT_UNTIL`, each entry giving the task that removes it:
+   - legacy `src/**` (P7);
+   - `packages/drt/test/run.test.ts` (T-PIPE-05);
+   - `packages/translate/test/{backward,oracle,permission-provenance,recursive,shapes,spread-merge}.test.ts`, `packages/translate/test/support/lean-probe.ts` and `packages/front/test/adapter-effect.test.ts` (T-PIPE-06).
+2. **(b)** No process spawned under the literal command name `lake` or `lean` (`spawn*`, `exec*` or `execFile*` whose first argument is the string `"lake"`/`"lean"`) outside `packages/cli/src/lean/`, with the same exemptions.
+
+## Instructions
+1. **Claim.** Confirm T-P4-07 is `done` (it creates `scripts/drt-mutation.mjs`), then claim and reserve one CCR.
+2. **`version.ts` and `discovery.ts`.** Write them test-first in `lean-toolchain.test.ts`:
+   - The `resolveLake` table uses temp directories and `env` objects:
+     - `TSL_LAKE` set and present;
+     - `TSL_LAKE` set but missing, which throws and does not fall through;
+     - `ELAN_HOME`;
+     - `HOME`;
+     - `PATH` with two entries;
+     - nothing at all, where `tried` lists all four places in order.
+   - `toolchainVersion` cases: `4.34.0`, `v4.34.0`, `v4.34.0-rc1`, and garbage, which throws.
+3. **`diagnostics.ts`.** Capture real samples from the pinned toolchain into the test as string constants:
+   - `lake build` of a package with one type error and one `sorry` warning;
+   - a `lake env lean` run of a file with a `logInfo` (introspection style, `file:l:c: info:` or unlabelled — record exactly what 4.34.0 prints);
+   - an `IO.println` line (audit style);
+   - a multi-line error message;
+   - paths printed `./`-prefixed and absolute;
+   - lake progress lines (`✔ [3/7] Built …`), which go to `lines`, never to diagnostics.
+
+   Implement `parseLeanDiagnostics` to pass them. A continuation line belongs to the preceding diagnostic until the next diagnostic header, lake progress line, or `error:`/`warning:` line without a location.
+4. **`toolchain.ts` `processToolchain`.**
+   - `spawnSync` with `encoding: "utf8"`, `maxBuffer` and optional `timeout`. Map `error`/`signal` to `LeanToolchainError`; a non-zero status is data.
+   - `elaborate` writes `program.text` to `mkdtemp(tmpdir(), "tsl-lean-")/<program.file>`, runs `lake env lean <that path>` in `workspace`, replaces the temp directory with `<${program.name}>` in the combined stdout+stderr before parsing, and removes the directory in `finally`.
+   - Test with a fake `lake` shell script (`#!/bin/sh` echoing canned output and exiting with a chosen code): exit and diagnostics mapping, the temp-path placeholder, and `LeanToolchainError` on a non-executable path.
+5. **`checkToolchainVersion`.** Test with an in-memory `LeanToolchain` whose `version` returns canned strings (match, mismatch, unparseable).
+6. **`verify.ts`.**
+   - Build `const tc = processToolchain(resolveLake())` once in `runVerify` (`:971`), then call `checkToolchainVersion(tc, root)` before `verifyCorpus`/`verifyProject`.
+   - Catch `LeanToolchainMissing`/`LeanToolchainMismatch` → `console.error(toolchainHint(e))`, return 2, write no report.
+   - Pass `tc` into `checkLean` (`:856`):
+     - Build: `tc.build(b.cwd, b.targets)`.
+     - Failures: `lakeFailures` now takes the `LeanRun`. Each error diagnostic becomes a failure whose `message` is the **first line** of `d.message`, trimmed (today's regex at `:340` captures only the rest of the first line). `lean` is `{ file: d.file, line, column }`. Locate with the unchanged `locateLean`.
+     - Fallback: when the run failed with no error diagnostic, today's fallback (`:350-352`) becomes the last 5 of `run.lines` joined with `" | "`.
+     - Introspection: `tc.elaborate(c.lakeRoot, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(...) })`, then `parseIntrospection([...run.diagnostics.map((d) => d.message), ...run.lines].join("\n"))`. The failure detail is the last 5 lines of the same text, so `<introspection>/Introspect.lean` appears exactly as today.
+   - Delete `LAKE` (`:208`). `runTool` stays only for the `node scripts/check-lean-axioms.mjs` spawn (`:893`) until T-PIPE-02.
+   - `pnpm ts-lean verify --gate --report /tmp/r.json --digest /tmp/d.json`, then `diff /tmp/d.json packages/cli/test/golden/corpus.report.digest.json` → identical.
+7. **`drt.ts`.**
+   - Delete `lakePath` (`:189`).
+   - Before `lake build tsl-oracle`: resolve and version-check as in step 6 (exit 2 with the hint).
+   - Build via `tc.build(root, ["tsl-oracle"])`. On failure, print `drt: lake build tsl-oracle failed (exit N):` followed by the diagnostics and lines, and exit 2 (today's contract, `:215-217`).
+8. **Scripts.** Each gets `import { resolveLake } from "<relative>/packages/cli/src/lean/index.ts"` (Node 22.22 strips types by default; `check-lean-axioms.mjs` already imports `.ts`):
+   - `const lake = resolveLake().path` replaces each `path.join(HOME, ".elan/bin/lake")`;
+   - check step 76's `process.env.HOME + "/.elan/bin/lake"` also becomes `resolveLake().path`;
+   - `run-check.mjs` resolves lazily inside the legacy `EffectLean` build branch (`:210`), so a machine without Lean still runs the static pre-steps.
+9. **Check step 50.** Before building, call `checkToolchainVersion(processToolchain(resolveLake()), process.cwd())`. On a throw, print the hint and return 2.
+10. **`axiom-audit.test.ts`.** `LAKE` becomes `resolveLake().path`. Nothing else changes; its behaviour is T-PIPE-02's.
+11. **The seam gate.** Write `scripts/check-lean-seam.mjs` (rules (a) and (b), plus the exemption constant) and `scripts/check-steps/82-lean-seam.mjs` (`title`, `run()` returning the script's status).
+    - Run `rg -n '\.elan/bin' --glob '*.{ts,mts,mjs,js,cjs}' .`: every hit is in `packages/cli/src/lean/` or in `EXEMPT_UNTIL`.
+    - Prove the gate red first by adding a temporary `.elan/bin/lake` string to a scratch file under `scripts/`, then removing it.
+12. **Spec, DoD and docs.** Edit spec 013, add the DoD row and the `docs/cli.md` section, and add the CCR entry to `spec/README.md`. Run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` and `node spec/scripts/check-dod-table.mjs`.
+13. **Finish.** Run `pnpm check` in the worktree, then `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** `packages/cli/test/lean-toolchain.test.ts`, which covers:
+  - the `resolveLake` precedence and error table;
+  - `toolchainVersion`;
+  - `parseLeanDiagnostics` on real 4.34.0 samples;
+  - `processToolchain` against fake `lake` executables;
+  - `checkToolchainVersion` with an in-memory port;
+  - two CLI probes:
+    - `TSL_LAKE=/nonexistent ts-lean verify --report <tmp>` exits 2, stderr contains `/nonexistent`, and no report is written;
+    - `PATH=<dir with a fake lake printing "Lean (version 9.9.9, …)">` with `HOME`/`ELAN_HOME`/`TSL_LAKE` pointing nowhere makes `ts-lean verify` exit 2 with `LeanToolchainMismatch`'s message.
+- **Deleted:** none. The end-to-end verify tests are replaced by scenarios in T-PIPE-04.
+- **Kept unchanged (regression guards):**
+  - `packages/cli/test/verify.test.ts`, whole file, including the corpus digest golden run;
+  - `packages/cli/test/axiom-audit.test.ts` (only its lake path source changes);
+  - `packages/cli/test/drt.test.ts`;
+  - check steps 50–80, green.
+
+## Acceptance criteria
+- [ ] `pnpm vitest run packages/cli/test/lean-toolchain.test.ts` → all pass, with no Lean needed except the two CLI probes, which need none either.
+- [ ] `pnpm ts-lean verify --gate --report /tmp/tsl-r.json --digest /tmp/tsl-d.json && diff /tmp/tsl-d.json packages/cli/test/golden/corpus.report.digest.json` → exit 0, no diff.
+- [ ] `TSL_LAKE=/nonexistent pnpm ts-lean verify --report /tmp/x.json; echo $?` → `2`; stderr names `/nonexistent`; `/tmp/x.json` does not exist.
+- [ ] `TSL_LAKE=/nonexistent pnpm ts-lean drt --profile pr --out /tmp/drt; echo $?` → `2`, with the hint.
+- [ ] `node scripts/check-lean-seam.mjs` → exit 0.
+- [ ] With a scratch `scripts/tmp-seam.mjs` containing `".elan/bin/lake"`, `node scripts/check-lean-seam.mjs` → exit 1 naming it. Delete the scratch file afterwards.
+- [ ] Deletion check: `rg -n 'const LAKE|lakePath|\.elan/bin' packages/cli/src scripts spec/scripts --glob '*.{ts,mjs}' --glob '!packages/cli/src/lean/**'` → no match.
+- [ ] `node spec/scripts/check-dod-table.mjs` → exit 0 (row 82 present).
+- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [ ] `pnpm check` exits 0.
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+
+## Pitfalls
+- **The report must not change a byte.** The digest golden stays identical, so:
+  - build failure messages stay first-line only;
+  - the introspection placeholder stays `<introspection>`;
+  - the audit placeholder, which T-PIPE-02 uses, stays `<audit>`.
+
+  That is why `LeanProgram` has both `name` (the placeholder) and `file`.
+- **Check steps must keep streaming.** They use `stdio: "inherit"` so `pnpm check` streams lake's progress. Do not route them through `processToolchain`, which captures output; they only need `resolveLake().path`.
+- **`TSL_LAKE` never falls through.** A typo in `TSL_LAKE` must be an error, not a silent fallback to `~/.elan`.
+- **`PATH` search.** Do not use a shell. Split `PATH` on `path.delimiter` and test `accessSync(X_OK)`.
+- **`version` must run under the workspace.** It must be `lake env lean --version` in the workspace, not `lean --version` anywhere, or elan's per-directory toolchain selection is bypassed (the C07.10 risk).
+- **The legacy `src/` stays exempt.** Lane legacy, deleted at P7 (PROTOCOL §11.3). Do not edit it.
+
+## Out of scope
+- Moving the audit, introspection and lakefile reading into the module, and `ALLOWED_AXIOMS` → T-PIPE-02.
+- `recordedToolchain`, `recordingToolchain` and scenarios → T-PIPE-03.
+- `prepareWorkspace` (T-P2-58) and the pipeline → T-PIPE-04.
+- drt's tests, and the "tests import cli" rule → T-PIPE-05.
+- translate and front test helpers (`lean-probe.ts`), and the package promotion → T-PIPE-06.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

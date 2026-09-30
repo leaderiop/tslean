@@ -1,0 +1,215 @@
+---
+id: T-BLT-08
+title: "Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused"
+phase: BLT
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55]
+human_gate: null
+touches:
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/collections.ts"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/tsir/test/walk.test.ts"
+  - "packages/tsir/test/support/positions.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/collection-constructors.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/test/collection-constructors.test.ts"
+  - "packages/translate/test/fixtures/collection-constructors/**"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/recursive.test.ts"
+  - "lean/TsLean/Map.lean"
+  - "lean/TsLean/Set.lean"
+  - "lean/TsLean/Tests/GridCollections.lean"
+  - "scripts/grids/collections.mjs"
+  - "lean/TsLeanCorpus/**"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/components/008-tsl-diagnostics.md"
+kpis: []
+adrs: [ADR-EL-004]
+evidence: []
+ccr: null
+decision: [D-03, D-10, D-11]
+findings: [C03.5, C03.11]
+fulfils: [T-P2-59]
+relates: [T-P0-67]
+---
+
+# T-BLT-08 — Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused
+
+## Goal
+Three constructor forms become catalogue forms with `FACADE` rows:
+- `Map.new:copy`: a `Map`/`ReadonlyMap` argument of the same key and value types, emitted as `TsLean.JsMap.copy`;
+- `Map.new:entries`: an array of `[K, V]` tuples, emitted as `ofEntries`/`ofEntriesM` over keys;
+- `Set.new:copy`: a `Set`/`ReadonlySet` of the same element type, emitted as `TsLean.JsSet.copy`.
+
+`JsMap.copy` and `JsSet.copy` are identity definitions with a `@[simp]`/`rfl` lemma, and grid rows compare them with Node on insertion order, duplicate keys (last write wins) and key equality. `new Map(m)`, `new Map(entries)` and `new Set(s)` agree with Node end to end.
+
+`new Set("ab")`, iterator arguments, other iterables and mismatched element types are refused with TSL-E205 and a detail naming the argument kind. This delivers `.plan` **T-P2-59**.
+
+The task also completes T-BLT-06's typing note:
+- `libCall.form` becomes a required TypeScript field;
+- the hand-built `libCall` literals in front, tsir and translate tests carry it;
+- the translator reads `expr.form` directly.
+
+## Why
+**C03.5.** `new Map(m)` is lowered to `libCall lib:es/Map#constructor` with an argument and emitted as `TsLean.JsMap.empty m`, which does not elaborate (T-P2-59). The front made the constructor id inline (`lower/expr.ts:446-455`, before T-BLT-03), and `libcall-rows.test.ts:23` exempted constructors from the row check, so nothing caught it.
+
+**C03.11.** Two unfiled siblings, found by D-03's probe:
+- `new Set(s)` over a set emits `List.map key s` over a `JsSet`;
+- `new Set("ab")` emits `List.map key` over a string term.
+
+Since T-BLT-03, all three are refused with TSL-E205, which is sound but loses coverage. This task models the faithful forms and keeps the refusal for everything else.
+
+## Findings addressed
+- **C03.5 (full):** constructors are catalogue rows with forms (T-BLT-01, T-BLT-03). The two argument forms are modelled here, with Node agreement.
+- **C03.11 (full):** `new Set(s)` is modelled. `new Set("ab")` and other iterables get a located TSL-E205 with a detail.
+
+## Decision
+- **D-03 §4.**
+  - Map constructor forms `Map.new` (no argument, `JsMap.empty`), `Map.new:copy` (the copy is the same value under value semantics; emitted as `JsMap.copy`, an identity def with a `rfl` lemma) and `Map.new:entries` (`ofEntries`/`ofEntriesM` over keys; needs T-P0-67).
+  - Set constructor forms `Set.new`, `Set.new:array` and `Set.new:copy`.
+  - "Any other argument is refused with **TSL-E205** and a detail naming the argument kind: a string, an iterator, a non-array iterable, a mismatched element type."
+- **D-03 §10:** T-P2-59 is absorbed here, together with its two unfiled siblings.
+- **D-10 §10:** `fulfils: T-P2-59`, owned by T-BLT-08. Claim both in one commit, merge both together, and the reviewer re-runs T-P2-59's own acceptance.
+- **D-10 §6 and §7:** the translator column runs … BLT-07 → FLOW-06 → **BLT-08** → OUT-03. `lower/expr.ts` runs … BLT-06 → **BLT-08**. `Map.new:entries` needs tuples, which T-CHK-06 admits (it fulfils T-P0-67).
+- **T-BLT-06's typing note.** The tightening lands here, the first BLT task ordered after every owner of the test files that build `libCall` nodes by hand (T-OUT-01, T-FLOW-01/02/04/06/10, T-BLT-02/04).
+
+## Read first
+- `.plan/phases/P2-translator/tasks/T-P2-59-map-constructor-argument.md`: the goal and acceptance criteria, reproduced below.
+- `.tasks/decisions/D-03-builtin-rows.md` §4, "Inventory → Probe" (rows `new Map(m)`, `new Set(s)`, `new Set("ab")`).
+- `lean/TsLean/Map.lean` (`empty` :67, `ofEntries` :139, `ofEntriesM` :144) and `lean/TsLean/Set.lean` (`empty` :30, `ofValues` :74, `ofValuesM` :81); `spec/components/015-jscollections-semantics.md` §1 (JsKey, SameValueZero), §2 (Map) and §3 (Set).
+- `scripts/grids/collections.mjs` and `scripts/gen-lean-grids.mjs`: how a grid row becomes a Lean `#guard` (`node scripts/gen-lean-grids.mjs --check`).
+- `packages/tsir/src/builtins/forms.ts` and `es/collections.ts` (T-BLT-01/06); `packages/translate/src/facade.ts` (T-BLT-07).
+- An existing Node-vs-Lean e2e suite to copy, for example `packages/translate/test/set-has.test.ts` and its fixture.
+- `packages/tsir/src/schema.ts`'s `libCall` member and `forms.ts#libCallForm` (T-BLT-06's typing note).
+
+## Deliverables
+- **`packages/tsir/src/builtins/forms.ts` and `es/collections.ts`.** The three forms get real `accepts` rules; each rejection reason names the argument kind. The rules:
+
+  | Form | Accepts |
+  |---|---|
+  | `Map.new:copy` | exactly one argument of type `map` with the result's key and value types |
+  | `Map.new:entries` | exactly one argument of type `array` whose element is a `tuple` of two with the result's key and value types, or a `readonly` array of such |
+  | `Set.new:copy` | exactly one argument of type `set` with the result's element type |
+
+  `Set.new:array` is unchanged.
+- **`packages/translate/src/facade.ts`.** Rows for the three forms, replacing T-BLT-07's "not modelled yet" placeholders:
+  - `Map.new:copy` → `TsLean.JsMap.copy m`;
+  - `Map.new:entries` → `TsLean.JsMap.ofEntries (List.map (fun p => (key p.1, p.2)) xs)`, or the fallible `ofEntriesM` for number keys, exactly as `Set.new:array` chooses `ofValuesM`;
+  - `Set.new:copy` → `TsLean.JsSet.copy s`.
+- **`lean/TsLean/Map.lean` and `Set.lean`.**
+  - `def JsMap.copy (m : JsMap α) : JsMap α := m` and `def JsSet.copy (s : JsSet) : JsSet := s`, each with `@[simp] theorem copy_eq : copy m = m := rfl`.
+  - A doc comment citing ECMA-262 §24.1.1.1 / §24.2.1.1 (a copy iterates the source in insertion order; with value semantics the copy is the same value).
+- **`scripts/grids/collections.mjs`.** New rows that Node evaluates:
+  - `new Map(m)` over maps with several entries (order kept);
+  - `new Map(entries)` with duplicate keys (the last write wins, ECMA-262 §24.1.1.1 AddEntriesFromIterable, and the key keeps its first position);
+  - `0`/`-0` keys and `NaN` keys, as the `JsKey` vocabulary represents them (EL-COMP-015 §1; −0 folds into 0, ADR-EL-008);
+  - `new Set(s)` order.
+
+  `lean/TsLean/Tests/GridCollections.lean` is regenerated from them.
+- **Tests.**
+  - `packages/front/test/collection-constructors.test.ts`: extraction through the front. `new Map(m)`, `new Map(entries)` and `new Set(s)` lower to `libCall` with the right `form`. `new Set("ab")`, `new Set(it)` (an iterator), `new Map(iterable)` and a mismatched element type refuse TSL-E205, each with its detail.
+  - `packages/translate/test/collection-constructors.test.ts` with its `fixtures/collection-constructors/**`: the Node-vs-Lean e2e, including T-P2-59's probe `(m: ReadonlyMap<string, Rule>) => new Map<string, Rule>(m).size`.
+- **The typing tightening.**
+  - `packages/tsir/src/schema.ts`: the `libCall` TS member becomes `readonly form: FormId | null` (required). The Schema struct stays `optionalKey` with a comment: a ≤0.2 document has no key, and `validateForms` sets it.
+  - `packages/translate/src/expr.ts`: reads `expr.form` directly, never `libCallForm`.
+  - The hand-built `libCall` literals in `packages/front/test/{ownership-exact,ownership-local,ownership-params,receiver-mutation}.test.ts`, `packages/tsir/test/{walk.test.ts,support/positions.ts}` and `packages/translate/test/{expr,stmt,recursive}.test.ts` get `form`: `null` for probe models (`lib:es/Probe#m`, `lib:es/Array#push`), and the real `FormId` where the test means a modelled call.
+  - `libCallForm` stays exported **only** for `packages/smt/src/encode.ts`, because `packages/smt/test/precision.test.ts` builds `Math.floor` nodes by hand (cast through `unknown`) and is not in this task's `touches` (it is shared with T-RUN-02 and T-RUN-05). Its doc comment names the one remaining caller and **T-RUN-05**, which deletes it (T-RUN-05 depends on this task).
+- **Spec (one CCR).**
+  - `015-jscollections-semantics.md` §2/§3: the three forms, their emission and the refused argument kinds.
+  - `016-construct-coverage.md`: the `NewExpression` row names the modelled constructor forms.
+  - `008-tsl-diagnostics.md` (append-only): the TSL-E205 details for constructor arguments.
+- **`lean/TsLeanCorpus/**`:** regenerated only if a corpus fixture uses the new forms. Otherwise `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` stays byte-identical.
+
+## Interface
+```ts
+// packages/tsir/src/schema.ts (after)
+| ({ readonly k: "libCall"; readonly model: LibModelId; readonly form: FormId | null;
+     readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+```
+```lean
+-- lean/TsLean/Map.lean, lean/TsLean/Set.lean
+def JsMap.copy (m : JsMap α) : JsMap α := m
+@[simp] theorem JsMap.copy_eq (m : JsMap α) : JsMap.copy m = m := rfl
+def JsSet.copy (s : JsSet) : JsSet := s
+@[simp] theorem JsSet.copy_eq (s : JsSet) : JsSet.copy s = s := rfl
+```
+
+## Instructions
+1. **Claim.**
+   - Claim **together with `.plan` T-P2-59**, in one plan commit: set T-P2-59 to `claimed` with the same owner and `claimed_at`, per D-01 §3.
+   - Confirm T-BLT-07, T-CHK-06, T-FLOW-06 and T-P2-55 are done. Tuples must reach TSIR, which is T-CHK-06/T-P0-67's job; check that `[string, number][]` maps to `array(tuple)`.
+   - Run T-P2-59's probe on the base. It must be refused with TSL-E205 (T-BLT-03's behaviour); record the output.
+2. **Grid first.** Add the Node rows to `scripts/grids/collections.mjs`, add `copy` to `Map.lean` and `Set.lean`, then run `node scripts/gen-lean-grids.mjs` and `~/.elan/bin/lake build TsLean.Tests.GridCollections` (after T-PIPE-01, use the toolchain module's discovered `lake`). The grid must agree with Node.
+3. **Forms and facade.** Implement the three `accepts` and the `FACADE` rows, then add `builtins-forms.test.ts` cases, one accepted and one of each refused kind per form.
+4. **Front.** `lowerCall` already refuses an unmodelled constructor with the form's reason (T-BLT-03). Check the reason texts are specific (a string, an iterator, a non-array iterable, a mismatched element type), and adjust `forms.ts` if not. Edit `lower/expr.ts` only if the refusal site needs the argument kind. Then write `packages/front/test/collection-constructors.test.ts`.
+5. **E2E.** Write the Node-vs-Lean suite following `set-has.test.ts`. It must cover T-P2-59's probe with duplicate keys (for example a map built with `set("a", r1)` then `set("a", r2)`, then copied) and `size`, `get` and iteration order after the copy.
+6. **The tightening.**
+   - Make `form` required.
+   - Run `pnpm typecheck:packages` and fix every reported literal in the listed files. If a file outside `touches` is reported, stop, check V8 against in-flight tasks, and amend `touches` under PROTOCOL §6.3.
+   - Switch `translate/src/expr.ts` to `expr.form`.
+   - Leave `libCallForm` for `smt/src/encode.ts` only. **T-RUN-05** owns its removal (add `form: "Math.floor"` to `precision.test.ts`'s hand-built nodes, switch `encode.ts` to `expr.form`, delete `libCallForm`); note in the handoff anything it needs beyond that.
+7. **Spec** (one CCR, reserved at claim). Run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+8. **Final checks.**
+   - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`;
+   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`;
+   - `node scripts/gen-lean-grids.mjs --check`;
+   - `pnpm check`;
+   - `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:**
+  - `packages/front/test/collection-constructors.test.ts` (forms and refusals through extraction);
+  - `packages/translate/test/collection-constructors.test.ts` and its fixtures (Node vs Lean);
+  - grid rows in `scripts/grids/collections.mjs`, which generate `GridCollections.lean` `#guard`s;
+  - new cases in `packages/tsir/test/builtins-forms.test.ts`.
+- **Deleted:** none (T-BLT-07 already deleted `libcall-rows.test.ts`, whose constructor exemption hid this bug).
+- **Rewritten:** the hand-built `libCall` literals listed in "Deliverables" (adding `form`), with no change to what they assert.
+- **Kept unchanged (regression guards):** `set-has.test.ts`, `facade.test.ts` and the TSIR goldens (`new Set()`/`new Set(xs)` over arrays are unchanged, so `Set.new` and `Set.new:array` emit exactly as before).
+
+## Acceptance criteria
+T-P2-59's own acceptance, verbatim (the reviewer re-runs these for the paired `.plan` task):
+- [ ] `new Map<string, Rule>(m)` is either translated to Lean that elaborates and agrees with Node on a few rows (duplicate keys included) or refused with a located code: `pnpm vitest run packages/translate/test/collection-constructors.test.ts` passes. It shows `new Map<string, Rule>(m)` translated, elaborating, and agreeing with Node, including a duplicate-key row.
+- [ ] A test that fails before the change: `collection-constructors.test.ts`'s `new Map(m)` case fails on the base commit (translated-and-agrees is expected, but TSL-E205 is observed). Record the red run in the handoff.
+- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [ ] `pnpm check` exits 0.
+
+This task's own acceptance:
+- [ ] Siblings (C03.11): `new Set<number>(s)` over a set is translated and agrees with Node. `new Set<string>("ab")`, `new Set(it)` over an iterator, and `new Map(iterable)` over a non-array iterable each refuse TSL-E205 with the argument kind in the detail: `pnpm vitest run packages/front/test/collection-constructors.test.ts` passes.
+- [ ] Grid: `node scripts/gen-lean-grids.mjs --check` exits 0, and the `TsLean` test build passes (check step `51-lake-tslean-tests`).
+- [ ] Forms: `pnpm vitest run packages/tsir/test/builtins-forms.test.ts packages/translate/test/facade.test.ts` → pass. No `FACADE` row still refuses with "not modelled yet": `rg -n "not modelled yet" packages/translate/src/facade.ts` → no match.
+- [ ] Tightening: `rg -n "readonly form\?:" packages/tsir/src/schema.ts` → no match. `rg -n "libCallForm" packages/translate/src packages/front/src` → no match (only `packages/smt/src/encode.ts` and `forms.ts` remain, as recorded).
+- [ ] Goldens and corpus: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0 (regenerated only if a fixture uses the new forms, with each diff explained).
+- [ ] Spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- [ ] Paired merge: T-P2-59 is set to `done` in the same merge commit, with a handoff entry pointing to T-BLT-08.
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+
+## Pitfalls
+- **Map construction semantics.** `new Map(entries)` keeps the **first** insertion position of a duplicate key and the **last** value (AddEntriesFromIterable calls `set`, which updates in place). Model it with `ofEntries` exactly as `JsMap.set` folds. The grid proves it: never assume.
+- **Key equality.** Map/Set keys compare by SameValueZero. The model folds −0 into 0 (ADR-EL-008), and NaN keys go through `JsKey` (EL-COMP-015 §1). The number-keyed forms use the fallible `…M` variants for the same reason as `Set.new:array` (two erased `frac` keys cannot be told apart, T-P1-21).
+- **A string is iterable.** `new Set("ab")` builds `{"a","b"}` in JavaScript. It is refused here (TSL-E205, "a string"), because modelling code-unit vs code-point iteration is a separate decision (EL-COMP-012). Don't admit it silently.
+- **`ReadonlyMap` arguments.** The copy form accepts `ReadonlyMap`/`ReadonlySet`, because the resolved TSIR type is `map`/`set` either way. The model id of the constructor stays `lib:es/Map#constructor` (ADR-EL-005).
+- **`libCallForm` survives only for SMT, until T-RUN-05.** Deleting it here would break `packages/smt/test/precision.test.ts`, which is not in this task's `touches` (T-RUN-02 and T-RUN-05 edit it). T-RUN-05 depends on this task and deletes the accessor; T-BLT-EXIT checks that the remaining caller is exactly `smt/src/encode.ts`.
+
+## Out of scope
+- `new Set(string)` iteration semantics (code units vs code points), `new Map(iterator)`, `WeakMap`/`WeakSet` constructors: they stay refused (TSL-E205).
+- Backward functions over the new forms: T-OUT-03.
+- Deleting the parity test and adding the id-literal gate: T-BLT-09.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

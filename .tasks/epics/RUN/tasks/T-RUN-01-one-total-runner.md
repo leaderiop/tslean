@@ -1,0 +1,234 @@
+---
+id: T-RUN-01
+title: "One total TS runner (openTsRunner): every call resolves to an outcome; runTs and tslToJs are deleted"
+phase: RUN
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17]
+human_gate: null
+touches:
+  - "packages/drt/test/run.test.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/drt/test/tsrunner.fixtures.ts"
+  - "packages/drt/test/tsrunner.property.test.ts"
+  - "packages/smt/src/reify.ts"
+  - "packages/smt/src/index.ts"
+  - "packages/smt/test/reify.test.ts"
+  - "packages/smt/test/replay-inputs.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+kpis: [TSL-S8, TSL-S3]
+adrs: [ADR-EL-015, ADR-EL-014]
+evidence: []
+ccr: null
+decision: [D-06, D-10]
+findings: [C06.1, C06.2]
+fulfils: []
+relates: [T-P5-03c]
+---
+
+# T-RUN-01 — One total TS runner (openTsRunner): every call resolves to an outcome; runTs and tslToJs are deleted
+
+## Goal
+
+`packages/drt/src/tsrunner.ts` becomes the only module that executes the user's TypeScript. It exposes `openTsRunner(modulePath, { timeoutMs, isolation, loadTimeoutMs })`, and `run(calls)` resolves every call to a `TsOutcome`:
+
+- `returned` / `threw`, with `argsAfter` and `erased` facts;
+- `stack`;
+- `timeout`;
+- `runner`, with cause `load`, `load-timeout`, `not-callable`, `uncloneable` or `died`.
+
+`run` never rejects, and no handler throws. The runner **does not encode**: it returns structured-clone JS values (bigint allowed) plus what the clone erases.
+
+**Migrated callers:**
+- DRT's lanes, `runSingle`, `investigate` and `captureNode`;
+- `translate/test/oracle.test.ts`;
+- SMT replay, with per-call isolation. smt still imports drt here; T-RUN-02 cuts that edge.
+
+**Deleted:** `runTs`, `TsRunRequest`, `TsRunOutcome`, `decodeArgs`, the per-call `WORKER_SOURCE`, `ModuleWorker` as a separate class, and smt's `tslToJs`.
+
+**Proof and regressions.** A table test and a fast-check property test prove totality. T-BUG-01's CLI regression passes **unchanged**, and the DRT `pr` report stays byte-identical.
+
+## Why
+
+- **C06.1.** Two runners behave differently:
+  - `runTs` (`drt/src/tsrunner.ts:119–178`) starts a fresh worker per call and encodes in the parent;
+  - `ModuleWorker` (`drt/src/run.ts:394–497`, with its own `WORKER_SOURCE` at `:280–355`) pipelines calls, times them from the head of the queue, and detects exotic values, `Error` info and the call-stack `RangeError`.
+
+  SMT replay uses the weaker `runTs`, which caused B1. T-BUG-01 patched it but kept both runners.
+- **C06.2.** Replay then turns the tsl-value result back into JS through a second decoder, `tslToJs` (`smt/src/reify.ts:725–746`). That round trip:
+  - exists only because `runTs` is shaped for DRT;
+  - loses bigint results;
+  - rebuilds unions as `{tag, value}` instead of the real object.
+
+  Replay needs JS values and nothing else (D-06 Rationale, "JS values, not tsl-values, at the runner interface").
+- **One more bug.** `reify.ts:694` reports a thrown value as `String(run.thrown)`, which prints `[object Object]` for a tsl-value. With JS values, the message is the real one.
+
+## Findings addressed
+
+- **C06.1**, closed fully: one runner and one worker source. `ModuleWorker`'s discipline (head-of-queue timeout, load timeout, restart after a fault, ordered pipelining) moves behind `openTsRunner`.
+- **C06.2**, closed fully: `tslToJs` is deleted, and replay evaluates `ensures` on the returned JS value.
+
+## Decision
+
+- **D-06 Decision 1–3.**
+  - The one runner is total and JS-valued. Per-call isolation is an option, not a second runner.
+  - bigint is **not** an erased fact: it survives the clone, and each consumer judges it (DRT's `captureNode`: no tsl-value form, so `unencodable`; replay: a valid SMT value).
+  - Values outside a model become outcomes, never exceptions.
+- **D-06 Interface sketch** for `tsrunner.ts`: `TsCall`, `Erased`, `Thrown`, `TsOutcome`, `TsRunnerOptions`, `TsRunner`, `openTsRunner`.
+- **D-06 Consequences 1**, as reconciled by **D-10 §3 (B1).** The live crash was fixed by T-BUG-01 in `runTs`. This task deletes `runTs` and keeps T-BUG-01's CLI test unchanged.
+  - Replay moves onto `openTsRunner` with `isolation: "per-call"` and still imports drt until T-RUN-02.
+  - The `stack` rule change (outside, never confirms) is T-RUN-02's. Here `stack` maps to today's "thrown" confirmation, to keep verdicts unchanged within this task.
+- **D-10 §6/§8.** `translate/test/oracle.test.ts` moves after T-OUT-01. `drt/src/run.ts` changes in the order VAL-04 → **RUN-01** → RUN-03.
+
+## Read first
+
+- `.tasks/decisions/D-06-ts-runner-and-replay.md`: Question (the runner table), Decision 1–3, 8, the Interface sketch, Tests "Runner interface" / "Runner property test", Migration path 1.
+- `packages/drt/src/tsrunner.ts`, as T-BUG-01 and T-VAL-04 left it.
+- `packages/drt/src/run.ts`:
+  - `:270–497`: `WORKER_SOURCE`, `WorkerReply`, `RawNodeResult`, `ModuleWorker`;
+  - `:581–615`: `captureNode`, which consumes `RawNodeResult`;
+  - `:711–731`: `Lane`, `laneWorker`;
+  - `:752–830`: `runFunction` (the retry on fresh processes);
+  - `:846–852`: `runSingle`;
+  - `:881–948`: `investigate`.
+- `packages/smt/src/reify.ts:650–723` (`replayOnce`) and `:725–746` (`tslToJs`). `packages/smt/src/index.ts:18` exports `tslToJs`.
+- `packages/translate/test/oracle.test.ts:455–480` (`viaRunner`, `compare`).
+- `packages/drt/test/tsrunner.test.ts` (all) and `tsrunner.fixtures.ts`.
+- `packages/cli/test/analyze-bigint.test.ts` (T-BUG-01): must pass unchanged.
+
+## Deliverables
+
+- **`packages/drt/src/tsrunner.ts`:**
+  - The one worker source: `ModuleWorker`'s, with the exotic detector split into `erased` facts (`instance`, `accessor`, `symbol-keys`, `hole`) and bigint no longer among them.
+  - The `TsOutcome` union.
+  - `openTsRunner`: queue, generations, head-of-queue timer, load timer, restart after a fault, and `isolation: "per-call"`, which recycles the worker after every call.
+  - Every `message`/`error`/`exit` handler is total.
+  - A structured-clone failure on post becomes `runner: uncloneable`; `process.exit` in the module becomes `runner: died`; a load that exceeds `loadTimeoutMs` becomes `runner: load-timeout`.
+  - `runTs`, `TsRunRequest`, `TsRunOutcome`, `decodeArgs` and `encodeThrown` are deleted.
+- **`packages/drt/src/run.ts`:**
+  - `WORKER_SOURCE`, `WorkerReply`, `RawNodeResult` and `ModuleWorker` are deleted.
+  - `Lane.workers` holds `TsRunner`s.
+  - `captureNode(fn, c, outcome: TsOutcome, codec)` maps `TsOutcome` exactly as `RawNodeResult` was mapped:
+    - `stack` → `{k:"stack"}`;
+    - `threw` with an `error` → `{k:"error"}`;
+    - `runner: uncloneable` → `unencodable`;
+    - other `runner`/`timeout` → `harness`/`timeout`;
+    - `erased` facts → violations, with the same message texts as today.
+  - `runSingle`, `investigate`'s fresh runs and `runFunction`'s retry take `{ oracle, runner }`.
+- **`packages/drt/src/index.ts`:** exports unchanged in shape (`export *`). Confirm that `openTsRunner` and the types are public, since T-RUN-03's probe and T-PIPE-05 use them.
+- **`packages/smt/src/reify.ts`:**
+  - `replayOnce` opens `openTsRunner(modulePath, { timeoutMs, isolation: "per-call" })` per attempt, runs one call, and closes it in `finally`.
+  - The mapping is:
+    - `returned` → the JS value;
+    - `threw` → `thrown`, with `Thrown.error.message` or `String(value)`;
+    - `stack` → thrown, confirming as today (see Decision);
+    - `timeout` → `timeout`;
+    - `runner` → `error`.
+  - `ensures` are evaluated on the returned JS value, and `tslToJs` is deleted.
+  - `ReplayEvidence` keeps its shape. `replay.detail` for a throw is now the real message, not `[object Object]`.
+- **`packages/smt/src/index.ts`:** the `tslToJs` export is removed.
+- **`packages/drt/test/tsrunner.test.ts`:** rewritten at the runner interface (below); every `runTs`/`decodeArgs` test is deleted. **`tsrunner.fixtures.ts`** gains the fixtures the table needs.
+- **`packages/drt/test/tsrunner.property.test.ts`** (new): the totality property.
+- **`packages/smt/test/reify.test.ts`, `replay-inputs.test.ts`:** assertions on `replay.detail` for throws use the real message. Behaviour is otherwise unchanged; these still spawn workers until T-RUN-02.
+- **`packages/translate/test/oracle.test.ts`:** `viaRunner(runTs(…))` becomes `openTsRunner` + `captureNode`-style mapping to the test's `Outcome`, with `codec.decode` for the arguments. The Node side stays behind the real worker (worker isolation, per-call timeout).
+
+## Interface
+
+```ts
+// packages/drt/src/tsrunner.ts — the only runner (D-06 sketch)
+export interface TsCall { readonly exportName: string; readonly kind: "function" | "constant"; readonly async: boolean; readonly args: readonly unknown[] }
+export interface Erased { readonly path: string; readonly what: "instance" | "accessor" | "symbol-keys" | "hole" }
+export type Thrown = { readonly k: "error"; readonly error: JsErrorInfo } | { readonly k: "value"; readonly value: unknown }
+export type TsOutcome =
+  | { readonly k: "returned"; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
+  | { readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
+  | { readonly k: "stack" }
+  | { readonly k: "timeout"; readonly ms: number }
+  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died"; readonly message: string }
+export interface TsRunnerOptions { readonly timeoutMs: number; readonly isolation: "per-call" | "per-module"; readonly loadTimeoutMs?: number }
+export interface TsRunner {
+  /** One outcome per call, in order. Never rejects, never throws; resolves within loadTimeoutMs + n·timeoutMs. */
+  run(calls: readonly TsCall[]): Promise<TsOutcome[]>
+  readonly restarts: number
+  close(): void
+}
+export function openTsRunner(modulePath: string, options: TsRunnerOptions): TsRunner
+// packages/drt/src/run.ts
+export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec): NodeCapture
+```
+
+## Instructions
+
+1. Claim this task when T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07 and T-PS-17 are `done` (the tracker's "Eligible now" shows it).
+2. **Baseline:**
+   - `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt0`;
+   - `pnpm ts-lean analyze --bench --out /tmp/a0.json`;
+   - `pnpm vitest run packages/smt` wall time;
+   - `node scripts/drt-mutation.mjs` score.
+3. **Write the runner table test** (`tsrunner.test.ts`) against the D-06 interface first. It is red.
+4. Move `ModuleWorker`'s worker and queue into `tsrunner.ts` as `openTsRunner`. Add the `load-timeout`/`uncloneable`/`died` paths, and remove bigint from the exotic list.
+5. Switch `run.ts` to it, and keep `captureNode`'s outputs identical. Delete `ModuleWorker`, `WORKER_SOURCE` and `RawNodeResult` from `run.ts`.
+6. Switch `reify.ts` replay to `openTsRunner` with per-call isolation. Delete `tslToJs` and its export.
+7. Switch `translate/test/oracle.test.ts`.
+8. Delete `runTs`, `decodeArgs`, `TsRunRequest` and `TsRunOutcome`. `rg -n "runTs|decodeArgs|TsRunOutcome|TsRunRequest|tslToJs|ModuleWorker" packages` → empty.
+9. Add the property test.
+10. **Verify:**
+    - `cmp` the new DRT `pr.json` with the baseline;
+    - `cmp` the analyze report with the baseline (differences only in thrown-message detail, which the handoff lists);
+    - T-BUG-01's CLI test passes unchanged;
+    - the mutation score is unchanged.
+11. Run `pnpm check` and `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+
+- **New at the interface** (`packages/drt/test/tsrunner.test.ts`). One table covers every outcome (D-06 "Runner interface"):
+  - a number result; a bigint result and a bigint argument (`returned`, no crash); a symbol or function result (`runner: uncloneable`); a class instance (`returned` with `erased: instance`);
+  - an accessor (`erased: accessor`); a thrown `Error` (`threw`, `k: error` with ctor, name and message); a thrown primitive; a throw after mutating an argument (`argsAfter` shows it);
+  - async return and async throw; stack overflow (`stack`); a hang (`timeout`, and the next call succeeds after the restart);
+  - a missing module, a syntax error and a top-level throw (`runner: load`); a load that hangs (`load-timeout`, with an injected 200 ms budget); a non-function export (`not-callable`); `process.exit(3)` in the module (`died`);
+  - per-call versus per-module state (a module counter).
+- **Also new:** `packages/drt/test/tsrunner.property.test.ts`. fast-check generates random pipelined sequences of those behaviours. Every promise resolves, results come back in order and one per call, and `process.on("uncaughtException")` and `unhandledRejection` never fire. It runs 1000 sequences.
+- **Deleted as waste:**
+  - every `runTs` test in `tsrunner.test.ts`, including `decodeArgs` and "golden corpus decodable through the same seam". Codec round trips belong to T-VAL-02/03;
+  - the `ModuleWorker`-specific assertions, replaced by the table.
+- **Kept unchanged (regression guards):**
+  - `packages/cli/test/analyze-bigint.test.ts` (T-BUG-01), **byte-for-byte**;
+  - the DRT `pr` gate and committed reports;
+  - `packages/cli/test/smt-differential.test.ts`;
+  - `scripts/drt-mutation.mjs`.
+
+## Acceptance criteria
+
+- [ ] `rg -n 'runTs|decodeArgs|TsRunOutcome|TsRunRequest|tslToJs|ModuleWorker|encodeThrown' packages` → no match
+- [ ] `rg -c 'WORKER_SOURCE' packages/drt/src` → exactly one file (`tsrunner.ts`)
+- [ ] `pnpm vitest run packages/drt/test/tsrunner.test.ts packages/drt/test/tsrunner.property.test.ts` → every row passes; property 1000 runs, no uncaught exception
+- [ ] `git diff --exit-code packages/cli/test/analyze-bigint.test.ts` → exit 0, and `pnpm vitest run packages/cli/test/analyze-bigint.test.ts` → pass (REFUTED, `defaulted: ["u"]`)
+- [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
+- [ ] `node scripts/drt-mutation.mjs` → 100 % detected, same counts as the baseline
+- [ ] `pnpm vitest run packages/smt packages/translate/test/oracle.test.ts` → green
+- [ ] `pnpm check` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0
+
+## Pitfalls
+
+- **Totality is the whole point.** Every handler body must be wrapped so nothing it calls can throw into the event loop. The property test attaches `uncaughtException` and fails if it fires. T-BUG-01's class of bug must become impossible by construction.
+- **Timer discipline.** Keep `ModuleWorker`'s generation counter. A late message from a terminated worker must never settle a newer call.
+- **`erased` messages feed report text.** `captureNode` turns them into violation strings, and the DRT report must stay byte-identical, so keep the exact wording ("an instance of X (the model has plain values only)", "an accessor property", "symbol-keyed properties", "an array hole").
+- **bigint.** It is no longer an exotic fact. DRT's `captureNode` still reports a bigint value as `unencodable`, because `codec.encodeAt` fails at every tsl-value form. Check that the report text is unchanged.
+- **`packages/drt/test/run.test.ts` is shared with T-PIPE-05.** It constructs `ModuleWorker` (`:9`, `:131`, `:243`, `:259`), so this task edits it (in `touches`). T-PIPE-05 later moves that file's corpus section to `packages/cli/test/drt-gate.test.ts`; the edge `T-PIPE-05 depends_on T-RUN-01` orders the two, so migrate the constructions here and leave the corpus section in place for T-PIPE-05.
+
+## Out of scope
+
+- The `ReplayTarget` port, and `stack → outside`: T-RUN-02.
+- The differential probe and the Lean side of replay: T-RUN-03.
+- Encoding: the runner never encodes; `captureNode` and the probe do.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

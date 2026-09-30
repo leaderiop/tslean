@@ -1,0 +1,122 @@
+---
+id: T-TRK-EXIT
+title: "Close the programme: re-run the architecture review over the touched areas and prove every finding closed"
+phase: TRK
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-TRK-01, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT]
+human_gate: null
+touches:
+  - ".tasks/reports/FINAL.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-01, D-10, D-11]
+findings: []
+fulfils: []
+relates: []
+---
+
+# T-TRK-EXIT — Close the programme: re-run the architecture review over the touched areas and prove every finding closed
+
+## Goal
+Every epic exit is done, every finding in `.tasks/FINDINGS.md` is closed, and every `fulfils` target is done. The architecture-review walk is re-run over the touched areas, with any new friction recorded. `.tasks/reports/FINAL.md` holds the before/after metrics of each decision's Verification section.
+
+## Why
+D-01 §6 "Programme exit": T-TRK-EXIT closes the programme. It:
+- re-runs the review walk over the touched areas;
+- proves every atomic finding closed (V5);
+- confirms every `fulfils` target done;
+- writes `.tasks/reports/FINAL.md`.
+
+V5 makes this task depend (transitively) on every finding-closing task. The walk checks the **code**, not only the statuses: a task can be `done` while its finding survives in a form the epic exit did not measure.
+
+## Findings addressed
+- None directly (EXIT task). It proves all 83 findings (T1–T2, B1–B4, C01.1 … C11.4, plus the D-10 appendices) closed.
+
+## Decision
+- **D-01 §6 and "Verification":** at T-TRK-EXIT, every finding's closing tasks are done and every `fulfils` target is done.
+- **D-10 "Verification":** one TSIR bump (T-BLT-06), one alias resolver (`decls.ts`), one `ALLOWED_AXIOMS` (the toolchain module), one `smt-analyze` bump (T-RUN-03). Each is re-checked with `rg`.
+- **The review method:** the original architecture review (2026-09-30). The report is `architecture-review-20260930-231838.html`; its walk questions are listed under Instructions.
+
+## Read first
+- `.tasks/FINDINGS.md`; `.tasks/TRACKER.md` §4 (fulfils ledger) and §5 (findings coverage).
+- Every `.tasks/reports/<EPIC>-exit.md` (twelve epic exits: BUG, FLOW, REF, BLT, VAL, NAME, RUN, PIPE, CLAIM, CHK, OUT, SRC).
+- The "Verification" section of each decision D-02 … D-10, the before-metrics each epic exit recorded, and `.tasks/decisions/D-01-plan-integration.md` §6.
+- `.plan/GLOSSARY.md`, as extended by the epic exits.
+
+## Deliverables
+- **`.tasks/reports/FINAL.md`** with these sections:
+  1. **Status.** The output of `node scripts/check-plan.mjs --check-trackers`: exit 0, and every `.tasks` task `done` or `dropped` (a dropped task needs its reason, and its findings closed by another task).
+  2. **Findings.** One row per finding id: the closing tasks, their merge commits, and **a code-level proof**. The proof is an `rg` command with its empty or expected output, or the test file that pins it. Examples:
+     - C01.1: `rg -n 'wideningFlows|structuralFlows|libraryFlows' packages/front/src` → none; `rg -n 'coerceTo\(' packages/translate/src` → only `convert.ts`.
+     - C07.2: `rg -n '\.elan/bin/lake' packages scripts spec` → only the toolchain module.
+     - C08.2: `rg -n 'ALLOWED_AXIOMS\s*[:=]' packages` → exactly one declaration.
+  3. **`fulfils` ledger.** All eight `.plan` targets are `done` (T-P4-12, T-P3-12, T-P2-34, T-P2-57, T-P2-59, T-P2-58, T-P0-67, T-PS-07), and the `.plan` phase exits that waited on the epics (T-TRK-01's edges) are unblocked.
+  4. **Decision verification.** For each of D-02 … D-10, one table row per Verification bullet, with the value at `87316129`, the value now, and pass or fail. D-10's four "one X" invariants are included.
+  5. **Re-walk.** The architecture review walk, re-run over the areas the programme touched:
+     - `packages/tsir/src/**`;
+     - `packages/front/src/{ownership,lower}/**`, `tsapi.ts`, `types.ts`, `value-sources.ts`;
+     - `packages/translate/src/**`;
+     - `packages/drt/src/**`, `packages/smt/src/**`;
+     - `packages/cli/src/**` (including `pipeline/`, `lean/` or `@ts-lean/lean`, and `claims.ts`).
+
+     For each deepened module: its interface today; the deletion test (would deleting it concentrate complexity?); its test surface (which tests cross its interface); and any leak across its seam. It uses the original review's vocabulary: module, interface, depth, seam, adapter, leverage, locality.
+  6. **Residuals.**
+     - (a) Friction that shows an existing finding is **not** fully closed. This blocks this task: file a new task in the owning epic citing the finding id (PROTOCOL §10), re-open the epic exit if needed, and set this task to `blocked`.
+     - (b) Genuinely new candidates outside the 83 findings. List them as input to the next architecture review, in the review's card format: files, problem, solution, recommendation strength. They are not added to this programme's register.
+  7. **Metrics.** Hot-file churn since `87316129` (`git log --oneline <range> -- <file> | wc -l` for the review's hot files), the test counts per package before and after, and the `pnpm check` wall time before and after.
+- An updated architecture-review HTML: `$TMPDIR/architecture-review-<timestamp>.html`, with a before/after card for each of the 11 candidates. It is linked from FINAL.md §5, **not committed**; its path and date are recorded.
+
+## Interface
+None. This is a process task; its interface is the report.
+
+## Instructions
+1. **Precondition.** `node scripts/check-plan.mjs --check-trackers` → exit 0, and `.tasks/TRACKER.md` §5 shows every finding `closed` and §4 every target `done`.
+2. On a clean `main`, write §1–§4 of FINAL.md by running every proof command. Copy the before-values from the epic exit reports; never re-estimate them.
+3. **Re-walk.** Run the walk with the questions of the original review:
+   - Where does understanding one concept still require bouncing between many modules?
+   - Which modules are shallow (interface ≈ implementation)?
+   - Where do pure helpers exist whose bugs hide in how they are called?
+   - Which seams leak?
+   - What is untested, or hard to test, through its interface?
+
+   Apply the deletion test to each module the programme created: `flows.ts`, `decls.ts`, `builtins/`, `value.ts`'s `ValueCodec`, `program.ts`, `lean-names.ts`, `translation.ts`, the runner, `replay-target.ts`, `pipeline/`, the toolchain module, `claims.ts`, `tsapi.ts`, `value-sources.ts`.
+4. **Classify each piece of friction** as residual (a) or (b). An (a) residual stops the task here, per §6(a).
+5. Write §6–§7 and produce the HTML report.
+6. Run `pnpm check`, then hand off for review. The reviewer re-runs every §2 proof command.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** none. This task writes a report only.
+- **Deleted:** none.
+- **Kept unchanged:** everything. This task changes no code.
+
+## Acceptance criteria
+- [ ] `.tasks/reports/FINAL.md` exists with sections 1–7. Every finding id of `.tasks/FINDINGS.md` has a row with a proof command and its output. Check with `node -e` over the file: every id from FINDINGS appears in FINAL §2.
+- [ ] `node scripts/check-plan.mjs --check-trackers` → exit 0, and every `.tasks` task is `done` or `dropped` with its findings covered.
+- [ ] `grep -cE '^status: done$'` over the eight fulfilled `.plan` task files → 8.
+- [ ] Every D-10 "one X" invariant holds:
+  - `rg -n 'tsir/0\.[4-9]' packages/tsir/src` → none;
+  - `rg -ln 'function (resolveDecl|unaliased)\b' packages` → only `packages/tsir/src/decls.ts`;
+  - `rg -n 'ALLOWED_AXIOMS\s*[:=]' packages` → 1;
+  - `rg -n 'smt-analyze/[4-9]' packages` → none.
+- [ ] §6(a) is empty; otherwise this task is `blocked` with the filed tasks named.
+- [ ] Regenerated artifacts (D-11 Verification): `git log --format='%h %s' -- packages/cli/test/golden/corpus.report.digest.json fixtures/golden/tsir lean/TsLeanCorpus` since the programme's first merge shows every change inside a `.tasks`/`.plan` task's own commits or its `<id>: regenerate <artifact> after rebase` commit, never a stand-alone edit; and every change to the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) across the programme is justified in some task's handoff (list them in `reports/FINAL.md`).
+- [ ] `pnpm check` exits 0.
+
+## Pitfalls
+- **A `done` status is not a proof.** The original findings were all shapes that passed review, so each needs a code-level check.
+- **Do not add new findings to this programme's register for genuinely new candidates** (§6(b)), or the programme never terminates. Only a regression, or an incomplete closure of an existing finding, reopens work.
+- **H-13 may still be unresolved.** Then T-PIPE-06 took its re-scoped form (D-10 §4). C07.2's proof must match whichever form landed.
+
+## Out of scope
+- Fixing residuals: each gets a task in its epic (a) or goes to the next review (b).
+- Accepting ADRs in the `.plan` phase exits: those exits' own tasks.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -1,0 +1,139 @@
+---
+id: T-PIPE-05
+title: "DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli"
+phase: PIPE
+lane: evidence
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-PIPE-04, T-RUN-01]
+human_gate: null
+touches:
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/test/drt-gate.test.ts"
+  - "packages/cli/test/drt.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "scripts/check-lean-seam.mjs"
+kpis: []
+adrs: [ADR-EL-002]
+evidence: []
+ccr: null
+decision: [D-07, D-10]
+findings: [C07.7]
+fulfils: []
+relates: [T-RUN-03]
+---
+
+# T-PIPE-05 — DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli
+
+## Goal
+- **Moved code.** `corpusFunctions` and a new `buildOracle(tc, root)` live in `packages/cli/src/pipeline/drt-corpus.ts`. `commands/drt.ts` uses them and the toolchain port.
+- **Moved tests.** The sections of `packages/drt/test/run.test.ts` that need the corpus and the real `tsl-oracle` move to `packages/cli/test/drt-gate.test.ts`. That covers the real oracle behind a mutating proxy, the sentinel strings, and determinism. `drt`'s own tests stop importing `packages/cli`.
+- **Unchanged output.** The DRT reports for the default seed are byte-identical.
+- **New seam rule.** Check step 82 gains the rule that no `packages/*/test` file outside `packages/cli` imports `packages/cli/src`. `packages/drt/test/run.test.ts` leaves the `.elan/bin` exemption list.
+
+## Why
+C07.7. `drt/test/run.test.ts:7-8` imports `corpusFunctions` from `packages/cli/src/commands/drt.ts` and `readTsirGoldens` from `packages/cli/src/corpus.ts`, so knowledge DRT tests depend on lives in a CLI command. That is a reverse edge against ADR-EL-002's package rules.
+
+`corpusFunctions` cannot move into `drt`: it needs the translator's oracle table, and ADR-EL-002 forbids `drt → translate`. So it moves to the CLI pipeline, and the test that needs it moves with it (D-07 Decision 3, `drt-corpus.ts`).
+
+## Findings addressed
+- **C07.7:** fully.
+  - `corpusFunctions` lives in the pipeline.
+  - No test outside `packages/cli` imports `packages/cli/src`, and the seam gate enforces it.
+  - `buildOracle` is the one way to build the oracle; T-RUN-03 and T-RUN-04 use it.
+
+## Decision
+- **D-07 Decision 3** (`drt-corpus.ts`) and D-07's task row PIPE-06 (now T-PIPE-05, per D-10 §12).
+- **D-07 §Verification**, seam rule "any `packages/*/test` file imports from `packages/cli/src/commands/`". It is enforced here, broadened to all of `packages/cli/src`.
+- **D-10 §8:**
+  - `drt.ts` order: … PIPE-04 → PIPE-05 → CLAIM-04.
+  - T-PIPE-05 precedes T-RUN-03 on `drt/test/run.test.ts`.
+  - RUN-03 calls `buildOracle` on the toolchain port.
+
+## Read first
+- `packages/cli/src/commands/drt.ts` as T-OUT-02 and T-PIPE-04 leave it. On `main` @ 87316129:
+  - `corpusFunctions` `:141-178` (after T-OUT-02 it reads `translate(…).oracle` instead of `oracleTable`);
+  - `profileCases` `:180`;
+  - the oracle build `:209-219` (after T-PIPE-01, through the port);
+  - `runShards` `:295`.
+- `packages/drt/test/run.test.ts`, whole file:
+  - the corpus and oracle setup `:29-137` (`LAKE`, `ORACLE`, `corpus`, `proxied`, `baseOptions`, the `beforeAll` build at `:115`);
+  - sections `:141-230` (mutating proxy), `:231-277` (T-P4-12 sentinel strings) and `:278-315` (determinism);
+  - `:316-…` (the fake oracle, which stays in drt).
+- `packages/cli/test/drt.test.ts`: the `corpusFunctions` and `profileCases` tests.
+- T-PIPE-01's `scripts/check-lean-seam.mjs` (the `EXEMPT_UNTIL` list).
+
+## Deliverables
+- **`packages/cli/src/pipeline/drt-corpus.ts`:**
+  - `corpusFunctions(modules, sourceRoot)`, moved;
+  - `profileCases`, moved with it because it is corpus policy;
+  - `buildOracle(tc, root)`.
+- **`packages/cli/src/commands/drt.ts`:** argument parsing, sharding and printing only. It imports from `pipeline/drt-corpus.ts` and builds the oracle through `buildOracle`.
+- **`packages/cli/test/drt-gate.test.ts`:**
+  - the three moved sections, verbatim apart from imports;
+  - the corpus from `CORPUS` + `readTsirGoldens` + `corpusFunctions`;
+  - the oracle from `buildOracle(processToolchain(resolveLake()), REPO)` in `beforeAll`, which replaces the raw `spawnSync(LAKE, …)`.
+- **`packages/drt/test/run.test.ts`:** keeps only what needs no corpus or real oracle, i.e. the fake-oracle section and its helpers. The `../../cli/src/**` imports, `LAKE` and `ORACLE` are gone.
+- **`packages/cli/test/drt.test.ts`:** imports from `pipeline/drt-corpus.ts`.
+- **`scripts/check-lean-seam.mjs`:**
+  - rule (c): no file under `packages/*/test/**` outside `packages/cli/` imports a path containing `packages/cli/src` or `cli/src/`;
+  - `packages/drt/test/run.test.ts` is removed from `EXEMPT_UNTIL`.
+
+## Interface
+```ts
+// packages/cli/src/pipeline/drt-corpus.ts
+/** The corpus as a DRT run sees it (moved verbatim from commands/drt.ts). */
+export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { readonly functions: DrtFunction[]; readonly ctx: ValueTypeContext | TypeTable; readonly literals: Map<string, LiteralPools> }
+// (the `ctx` type is whatever T-VAL-04 left: the codec/type table replaces ValueTypeContext there)
+export function profileCases(profile: "pr" | "nightly", cases: number | null, corpus: readonly DrtFunction[]): number
+/** `lake build tsl-oracle` in `root` through the port (after checkToolchainVersion); the executable's OracleCommand,
+ *  or a failed StepOutcome carrying the build's diagnostics (never throws for a failing build). */
+export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | StepOutcome<never>
+```
+
+## Instructions
+1. **Claim.** No CCR.
+2. **Create `pipeline/drt-corpus.ts`** by moving `corpusFunctions` and `profileCases` out of `commands/drt.ts`. Add `buildOracle`, which is today's build block without the exits: the command maps a failed outcome to its message and exit 2.
+3. **Point `commands/drt.ts`** at them. Run `pnpm ts-lean drt --profile pr --out /tmp/pr-after` and compare `pr.json`/`divergences.json` with a run captured on `main` (`/tmp/pr-before`) → byte-identical.
+4. **Create `packages/cli/test/drt-gate.test.ts`** with the three sections moved from `packages/drt/test/run.test.ts`: `describe` names, `it` names and assertions unchanged. The shared helpers (`PROXY`, `proxied`, `pick`, `baseOptions`, the target constants) move with them.
+5. **Strip `packages/drt/test/run.test.ts`** to the fake-oracle section and its helpers.
+6. **Point `packages/cli/test/drt.test.ts`** at `pipeline/drt-corpus.ts`.
+7. **Extend `scripts/check-lean-seam.mjs`** with rule (c) and drop the exemption. Prove the rule red with a scratch import, then remove the scratch file.
+8. **Run the gates.** `pnpm check`, then `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+- **Moved (not duplicated):** these three sections go from `packages/drt/test/run.test.ts` to `packages/cli/test/drt-gate.test.ts`:
+  - "the real oracle behind a mutating proxy (T-P4-05)";
+  - "strings spelled like number sentinels (T-P4-12)";
+  - "determinism".
+- **New at the interface:** `buildOracle` with an in-memory `LeanToolchain`:
+  - build passes → `OracleCommand` pointing at `.lake/build/bin/tsl-oracle`;
+  - build fails → a failed outcome carrying the diagnostics, with no throw.
+- **Kept unchanged (regression guards):**
+  - `packages/drt/test/run.test.ts`'s fake-oracle section;
+  - `packages/cli/test/drt.test.ts`'s assertions (only its import path changes);
+  - check step 80-drt-pr (merge-gate 36).
+
+## Acceptance criteria
+- [ ] `rg -n "cli/src" packages/drt packages/front packages/translate packages/smt packages/tsir --glob '*.ts'` → no match.
+- [ ] `node scripts/check-lean-seam.mjs` → exit 0. A scratch `packages/drt/test/tmp.test.ts` importing `../../cli/src/pipeline/drt-corpus.ts` → exit 1 naming it. Delete the scratch file afterwards.
+- [ ] `pnpm vitest run packages/cli/test/drt-gate.test.ts packages/cli/test/drt.test.ts packages/drt/test/run.test.ts` → all pass, with the same test count as before the move (record both counts).
+- [ ] `diff -r /tmp/pr-before /tmp/pr-after` → no difference (DRT reports byte-identical for the default seed).
+- [ ] Deletion check: `rg -n "export function corpusFunctions|lake build tsl-oracle" packages/cli/src/commands` → no match.
+- [ ] `pnpm check` exits 0.
+- [ ] `node .tasks/tracker.mjs` exits 0.
+
+## Pitfalls
+- **Sharding.** `runShards` spawns `main.ts drt --shard i/n` children that rebuild nothing (`--no-build`) and receive the oracle path. Keep that contract: `buildOracle` runs once, in the parent.
+- **Keep the gate honest.** The moved tests build the real oracle, so they stay slow. Keep the `beforeAll` budget (900 s) and do not replace them with recordings: they are the DRT gate's own soundness tests.
+
+## Out of scope
+- Replay through the Lean oracle, which uses `buildOracle` → T-RUN-03 / T-RUN-04.
+- Module hashes in DRT reports → T-CLAIM-04.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

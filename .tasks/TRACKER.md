@@ -1,0 +1,348 @@
+# .tasks tracker
+
+> **Generated view** of `.tasks/epics/*/tasks/*.md` front matter (the source of truth, PROTOCOL §2). Regenerate with `node .tasks/tracker.mjs --write`; `node .tasks/tracker.mjs` (check mode) exits 1 on any error or a stale file. Rules: D-01 §2 (V1–V10) and D-11 (regenerated artifacts, §10). T-TRK-01 folds this into `scripts/check-plan.mjs`.
+
+## 1. Totals
+
+| Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
+| [BUG](epics/BUG/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
+| [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
+| [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
+| [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 % |
+| [VAL](epics/VAL/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
+| [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
+| [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
+| [PIPE](epics/PIPE/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
+| [CLAIM](epics/CLAIM/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
+| [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
+| [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
+| [SRC](epics/SRC/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
+| **all** | 79 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 79 | 0 % |
+
+Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 139 agent-days (S = ½, M = 1½, L = 4).
+
+## 2. Eligible now
+
+> `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
+
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-BUG-01](epics/BUG/tasks/T-BUG-01-runts-total-outcome.md) | `runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze` | soundness | S | drt | — |
+| [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | soundness | S | evidence | — |
+| [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | soundness | M | front | T-P3-12 |
+| [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package |  | M | front | — |
+
+## 3. External waits
+
+> `.plan` tasks that `.tasks` work depends on and that are not done.
+
+| .plan task | Status | Owner | Waiting |
+|---|---|---|---|
+| T-P2-55 | `claimed` | claude-impl-p255 | T-BUG-04, T-FLOW-05, T-FLOW-06, T-REF-01, T-BLT-07, T-BLT-08, T-VAL-05, T-NAME-01, T-RUN-06, T-PIPE-04, T-CLAIM-02, T-CHK-06, T-OUT-01, T-OUT-02, T-OUT-03, T-SRC-04 |
+| T-P2-56 | `claimed` | claude-impl-p256 | T-BUG-06, T-FLOW-01, T-BLT-03, T-CHK-01, T-CHK-02, T-CHK-07, T-OUT-01 |
+| T-P4-07 | `claimed` | claude-impl-p407 | T-VAL-01, T-VAL-02, T-VAL-04, T-VAL-06, T-RUN-01, T-RUN-03, T-RUN-06, T-RUN-EXIT, T-PIPE-01, T-PIPE-06, T-CLAIM-04 |
+| T-PS-17 | `claimed` | claude-impl-ps17 | T-FLOW-09, T-BLT-07, T-VAL-02, T-VAL-04, T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-05, T-CLAIM-03 |
+| T-PS-18 | `claimed` | claude-impl-ps18 | T-RUN-05, T-CHK-02 |
+| T-PS-22 | `claimed` | claude-impl-ps18 | T-RUN-05, T-CHK-02 |
+
+## 4. Fulfils ledger
+
+> A `.tasks` task that delivers a `.plan` task's acceptance; both are claimed and merged together (D-01 §3).
+
+| .plan task | .plan status | Fulfilled by | .tasks status |
+|---|---|---|---|
+| T-P0-67 | `todo` | T-CHK-06 | `todo` |
+| T-P2-34 | `todo` | T-REF-01 | `todo` |
+| T-P2-57 | `todo` | T-FLOW-06 | `todo` |
+| T-P2-58 | `todo` | T-PIPE-04 | `todo` |
+| T-P2-59 | `todo` | T-BLT-08 | `todo` |
+| T-P3-12 | `todo` | T-BUG-05 | `todo` |
+| T-P4-12 | `todo` | T-BUG-03 | `todo` |
+| T-PS-07 | `todo` | T-CLAIM-05 | `todo` |
+
+## 5. Findings coverage
+
+> A finding is closed when every task that closes it is done.
+
+| Finding | Summary | Closed by | State |
+|---|---|---|---|
+| T1 | The `.tasks` root is validated by a stand-alone script outside `pnpm check`; `.plan` agen… | T-TRK-01 (`todo`) | open |
+| T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; noth… | T-TRK-01 (`todo`) | open |
+| B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`todo`) | open |
+| B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`todo`) | open |
+| B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`todo`) | open |
+| B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`todo`) | open |
+| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`), T-FLOW-05 (`todo`), T-FLOW-09 (`todo`) | open |
+| C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`) | open |
+| C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`todo`), T-FLOW-02 (`todo`) | open |
+| C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`todo`), T-FLOW-06 (`todo`) | open |
+| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
+| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`todo`), T-FLOW-06 (`todo`) | open |
+| C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
+| C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`todo`) | open |
+| C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`todo`) | open |
+| C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`todo`) | open |
+| C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`todo`) | open |
+| C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`todo`) | open |
+| C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`todo`) | open |
+| C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`todo`), T-OUT-01 (`todo`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`todo`), T-BLT-02 (`todo`), T-BLT-03 (`todo`), T-BLT-04 (`todo`), T-BLT-07 (`todo`) | open |
+| C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`todo`), T-BLT-05 (`todo`), T-BLT-07 (`todo`), T-BLT-09 (`todo`) | open |
+| C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`todo`) | open |
+| C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`todo`) | open |
+| C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`todo`) | open |
+| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`todo`), T-BLT-06 (`todo`), T-BLT-07 (`todo`), T-RUN-05 (`todo`) | open |
+| C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`todo`) | open |
+| C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`todo`) | open |
+| C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`todo`), T-BLT-05 (`todo`) | open |
+| C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`todo`), T-BLT-05 (`todo`) | open |
+| C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`todo`) | open |
+| C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`todo`) | open |
+| C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`todo`), T-VAL-01 (`todo`) | open |
+| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`todo`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
+| C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`todo`) | open |
+| C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`todo`) | open |
+| C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`todo`) | open |
+| C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`todo`), T-VAL-05 (`todo`) | open |
+| C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`todo`) | open |
+| C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`todo`) | open |
+| C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`todo`) | open |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`todo`), T-OUT-02 (`todo`) | open |
+| C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`todo`) | open |
+| C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`todo`) | open |
+| C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
+| C06.1 | Two TypeScript runners behave differently. `runTs` starts a fresh worker per call; `Modul… | T-RUN-01 (`todo`) | open |
+| C06.2 | Replay turns JS values into tsl-value and back into JS through a second decoder, `tslToJs… | T-RUN-01 (`todo`) | open |
+| C06.3 | Replay never asks the Lean oracle, although ADR-EL-015 says counterexamples are "replayed… | T-RUN-03 (`todo`), T-RUN-04 (`todo`) | open |
+| C06.4 | `@ts-lean/smt` imports the DRT runner, although ARCHITECTURE §3 and ADR-EL-002 limit smt … | T-RUN-02 (`todo`) | open |
+| C06.5 | A stack overflow in the real TS confirms a counterexample; it should count as out of mode… | T-RUN-02 (`todo`) | open |
+| C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`todo`) | open |
+| C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
+| C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`todo`) | open |
+| C07.2 | The `lake` path is hard-coded as `~/.elan/bin/lake`: 22 spellings across 21 files. There … | T-PIPE-01 (`todo`), T-PIPE-03 (`todo`), T-PIPE-06 (`todo`) | open |
+| C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`todo`) | open |
+| C07.4 | The lakefile is parsed in three places. | T-PIPE-02 (`todo`) | open |
+| C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`todo`) | open |
+| C07.6 | `verifyCorpus` and `verifyProject` duplicate the extract and translate step bodies and th… | T-PIPE-04 (`todo`) | open |
+| C07.7 | `corpusFunctions` lives in a CLI command, yet drt's `run.test.ts` imports it. | T-PIPE-05 (`todo`) | open |
+| C07.8 | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout, s… | T-PIPE-04 (`todo`) | open |
+| C07.9 | `analyze` derives the project root from the tsconfig path with a regex, so a tsconfig not… | T-BUG-02 (`todo`) | open |
+| C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`todo`) | open |
+| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`todo`), T-CLAIM-02 (`todo`) | open |
+| C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`todo`), T-CLAIM-02 (`todo`) | open |
+| C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
+| C08.4 | No component produces TESTED(K, seed), although ADR-EL-015 and ARCHITECTURE §6 define it. | T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
+| C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`todo`), T-CLAIM-05 (`todo`) | open |
+| C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
+| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`todo`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
+| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`todo`), T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-05 (`todo`), T-CHK-07 (`todo`) | open |
+| C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-06 (`todo`) | open |
+| C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`todo`) | open |
+| C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`todo`) | open |
+| C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`todo`), T-CHK-04 (`todo`) | open |
+| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`todo`), T-OUT-02 (`todo`) | open |
+| C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`todo`) | open |
+| C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`todo`), T-OUT-01 (`todo`) | open |
+| C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`todo`) | open |
+| C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`todo`) | open |
+| C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`todo`) | open |
+| C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`todo`), T-SRC-03 (`todo`), T-SRC-04 (`todo`) | open |
+| C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`todo`) | open |
+| C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`todo`), T-SRC-02 (`todo`) | open |
+| C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`todo`) | open |
+
+## 6. Waves
+
+> wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
+
+- **W0** — T-TRK-01, T-BUG-01, T-BUG-02, T-BUG-04, T-BUG-05, T-PIPE-01, T-SRC-01
+- **W1** — T-BUG-03, T-BUG-06, T-REF-01, T-BLT-01, T-PIPE-02
+- **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01, T-PIPE-03, T-CLAIM-01
+- **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
+- **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
+- **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
+- **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
+- **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
+- **W8** — T-FLOW-05, T-FLOW-08, T-RUN-01, T-CHK-07, T-OUT-02
+- **W9** — T-FLOW-07, T-BLT-03, T-VAL-05, T-PIPE-04
+- **W10** — T-BLT-05, T-RUN-02, T-PIPE-05, T-CLAIM-02
+- **W11** — T-BLT-06, T-RUN-03
+- **W12** — T-RUN-04, T-CLAIM-04, T-CHK-06
+- **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
+- **W14** — T-FLOW-EXIT, T-BLT-08, T-VAL-EXIT, T-CLAIM-05
+- **W15** — T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-SRC-04
+- **W16** — T-BLT-EXIT, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
+- **W17** — T-RUN-EXIT, T-PIPE-EXIT
+- **W18** — T-TRK-EXIT
+
+## 7. Critical path
+
+> Longest open chain by size weight: **41.5 agent-days** (★ in the tables).
+
+T-BUG-02 → T-BUG-03 → T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+
+## 8. Epics
+
+### [TRK — Tracking and programme closure](epics/TRK/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11 | T1, T2 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W18 | T-TRK-01, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11 | — | — |
+
+### [BUG — Confirmed bugs](epics/BUG/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-BUG-01](epics/BUG/tasks/T-BUG-01-runts-total-outcome.md) | `runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze` | `todo` | — | S | soundness | W0 | — | D-01, D-06, D-10 | B1 | — |
+| [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) ★ | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `todo` | — | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
+| [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) ★ | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `todo` | — | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
+| [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `todo` | — | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
+| [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `todo` | — | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
+| [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `todo` | — | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
+| [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
+
+### [FLOW — One home for flow positions](epics/FLOW/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-FLOW-01](epics/FLOW/tasks/T-FLOW-01-walker-into-tsir.md) | Move the total TSIR walker and the position tables into @ts-lean/tsir | `todo` | — | S |  | W2 | T-BUG-05, T-BUG-06, T-P2-56 | D-02, D-10 | C01.3 | — |
+| [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `todo` | — | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
+| [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `todo` | — | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
+| [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `todo` | — | L | soundness | W5 | T-FLOW-03, T-SRC-02 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
+| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) ★ | The translator converts or refuses at every flow site through one conversion point | `todo` | — | L | soundness | W8 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6 | — |
+| [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W13 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
+| [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W9 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
+| [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `todo` | — | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
+| [T-FLOW-09](epics/FLOW/tasks/T-FLOW-09-smt-reads-flow-sites.md) | The SMT encoder checks sort agreement at every flow site | `todo` | — | M | soundness | W6 | T-FLOW-03, T-VAL-04, T-PS-17 | D-02, D-10 | C01.1 | — |
+| [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `todo` | — | S |  | W6 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
+| [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `todo` | — | M | soundness | W13 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W14 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11 | D-02, D-03, D-09, D-10 | — | — |
+
+### [REF — Declaration reference graph](epics/REF/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | `todo` | — | L | soundness | W1 | T-BUG-04, T-P2-55 | D-05, D-10 | C02.1, C02.2, C02.3, C02.4, C02.5, C10.3 | T-P2-34 |
+| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
+
+### [BLT — One row per built-in](epics/BLT/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-BLT-01](epics/BLT/tasks/T-BLT-01-builtin-catalogue.md) | The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test | `todo` | — | L |  | W1 | T-SRC-01 | D-03, D-10 | C03.1, C03.2, C03.3 | — |
+| [T-BLT-02](epics/BLT/tasks/T-BLT-02-ownership-facts-from-catalogue.md) | Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted | `todo` | — | L |  | W7 | T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03 | D-03, D-09, D-10 | C03.1, C03.4 | — |
+| [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `todo` | — | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
+| [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `todo` | — | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
+| [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `todo` | — | M |  | W10 | T-BLT-03, T-BUG-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
+| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `todo` | — | M |  | W11 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
+| [T-BLT-07](epics/BLT/tasks/T-BLT-07-facade-by-form.md) | The translator and SMT emit by form: FACADE replaces the library tables | `todo` | — | M |  | W13 | T-BLT-06, T-CHK-06, T-FLOW-09, T-P2-55, T-PS-17 | D-03, D-10 | C03.1, C03.2, C03.6 | — |
+| [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) ★ | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `todo` | — | M |  | W14 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
+| [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `todo` | — | S |  | W15 | T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09 | D-03, D-09, D-10 | — | — |
+
+### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) ★ | Delete the DRT sentinel workarounds now that the wire is canonical | `todo` | — | S | soundness | W2 | T-BUG-03, T-P4-07 | D-04, D-10 | C04.1 | — |
+| [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) ★ | One in-memory string, strict decoders and the wire laws, in TS and Lean | `todo` | — | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
+| [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) ★ | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `todo` | — | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
+| [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) ★ | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `todo` | — | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
+| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) ★ | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `todo` | — | L |  | W9 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
+| [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `todo` | — | M |  | W13 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
+| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W14 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06 | D-04, D-09, D-10 | — | — |
+
+### [NAME — Lean spelling of a reference](epics/NAME/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-NAME-01](epics/NAME/tasks/T-NAME-01-lean-names.md) ★ | LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir | `todo` | — | L |  | W6 | T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04 | D-05, D-10 | C05.1, C05.2, C05.3, C05.4, C05.5 | — |
+| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
+
+### [RUN — One real-TS runner; replay on TS and the Lean oracle](epics/RUN/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-RUN-01](epics/RUN/tasks/T-RUN-01-one-total-runner.md) | One total TS runner (openTsRunner): every call resolves to an outcome; runTs and tslToJs are deleted | `todo` | — | L | soundness | W8 | T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17 | D-06, D-10 | C06.1, C06.2 | — |
+| [T-RUN-02](epics/RUN/tasks/T-RUN-02-replay-target-port.md) | smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port | `todo` | — | M | soundness | W10 | T-RUN-01, T-PIPE-04, T-PS-17 | D-06, D-10 | C06.4, C06.5 | — |
+| [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `todo` | — | L | soundness | W11 | T-RUN-02, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17 | D-06, D-08, D-10 | C06.3 | — |
+| [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `todo` | — | M | soundness | W12 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
+| [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `todo` | — | M |  | W15 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
+| [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) ★ | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `todo` | — | L | soundness | W16 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55 | D-05, D-06, D-10 | C06.7 | — |
+| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
+
+### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | `todo` | — | M | soundness | W0 | T-P4-07 | D-07, D-10 | C07.2, C07.10 | — |
+| [T-PIPE-02](epics/PIPE/tasks/T-PIPE-02-audit-returns-data.md) | The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell | `todo` | — | L |  | W1 | T-PIPE-01 | D-07, D-10 | C07.3, C07.4, C08.2 | — |
+| [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `todo` | — | M |  | W2 | T-PIPE-02 | D-07, D-10 | C07.2 | — |
+| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `todo` | — | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
+| [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `todo` | — | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10 | C07.7 | — |
+| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-promote-lean-package.md) | Promote the toolchain module to @ts-lean/lean (ADR-EL-002 amendment) and route every package's tests through it | `todo` | — | M |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10 | C07.2 | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06 | D-07, D-10 | — | — |
+
+### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-CLAIM-01](epics/CLAIM/tasks/T-CLAIM-01-claims-module.md) | claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness | `todo` | — | M | soundness | W2 | T-PIPE-02 | D-08, D-10 | C08.1, C08.7 | — |
+| [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `todo` | — | M | soundness | W10 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
+| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W13 | T-CLAIM-01, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
+| [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `todo` | — | S |  | W12 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
+| [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W14 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-OUT-02 | D-08, D-10 | C08.4, C08.5, C08.6 | T-PS-07 |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W15 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05 | D-08, D-10 | — | — |
+
+### [CHK — The checker adapter](epics/CHK/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-CHK-01](epics/CHK/tasks/T-CHK-01-checker-adapter.md) | The checker adapter: branded handles and the full named-query surface; small users migrated; hygiene ratchet | `todo` | — | M |  | W3 | T-FLOW-01, T-P2-56 | D-09, D-10 | C09.1 | — |
+| [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `todo` | — | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
+| [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `todo` | — | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
+| [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `todo` | — | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
+| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `todo` | — | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
+| [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `todo` | — | L | soundness | W12 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
+| [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `todo` | — | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W13 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07 | D-09, D-10 | — | — |
+
+### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) ★ | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `todo` | — | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
+| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `todo` | — | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
+| [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03 | D-05, D-10 | — | — |
+
+### [SRC — Value sources](epics/SRC/README.md)
+
+| ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package | `todo` | — | M |  | W0 | — | D-09, D-04, D-10 | C11.3, C04.3 | — |
+| [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `todo` | — | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
+| [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `todo` | — | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
+| [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `todo` | — | L | soundness | W15 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55 | D-09, D-10, D-11 | C11.1, C11.4 | — |
+| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04 | D-04, D-09, D-10 | — | — |
+
+## 9. Warnings
+
+- T-PIPE-06 waits on human gate H-13
+
+## 10. Regenerated artifacts
+
+> D-11: exempt from the ordering rules; written only by their generator. After rebasing, the reviewer re-runs the generators of every artifact the task lists, in this order, and checks the digest's claims part against the rebased `main` (D-11 R3/R4).
+
+| Artifact | Generator | Gate | Open tasks listing it |
+|---|---|---|---|
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-BUG-05, T-BUG-06, T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-05, T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-SRC-04 |
+| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | — |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-BUG-05, T-BUG-06, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
+| `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 | T-TRK-01 |
+| `.tasks/TRACKER.md` | `node .tasks/tracker.mjs --write` | node .tasks/tracker.mjs | T-TRK-01 |

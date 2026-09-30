@@ -1,0 +1,173 @@
+# CHK — The checker adapter
+
+**Goal.** `packages/front/src/tsapi.ts` becomes the checker adapter ADR-EL-003 describes. It is the only front module that:
+- calls the TypeScript 7 checker;
+- reads a type, symbol or signature handle;
+- decodes a flag;
+- contains a native panic.
+
+Callers hold branded handles and receive project-owned, decoded values. The type mapper owns its caches, and a type can be mapped "detached" without leaving anything behind. Fixed tuples, refused today by a misread of `ElementFlags`, are admitted once every path by which they reach the translator is modelled or refused (fulfils T-P0-67). When the epic closes, the seam is enforced by the compiler (the raw types are not exported) and by `scripts/check-front-hygiene.mjs`.
+
+**Decision:** [D-09](../../decisions/D-09-checker-adapter-and-value-sources.md) ("CHK", "Detached mapping", "T-P0-67 is absorbed by CHK"), as reconciled by [D-10](../../decisions/D-10-reconciliation-and-task-graph.md) §7 and §12.
+
+**ADR:** restores ADR-EL-003 (accepted at T-P0-EXIT); it does not reopen it. No human gate.
+
+## Findings
+
+| Finding | Summary | Closed by |
+|---|---|---|
+| C09.1 | `tsapi.ts` only re-exports; about 113 checker calls sit in 11 front files | T-CHK-01 (adapter, small users, signature ratchet) · T-CHK-03 (`types.ts`) · T-CHK-04 (`lower/expr.ts`, `call-flows.ts`) · T-CHK-05 (`effect.ts`, `mono.ts`) · T-CHK-07 (raw types unexported) |
+| C09.2 | API-shape casts and hand-coded flag bits outside the adapter; T-P0-67's `ElementFlags` misread | T-CHK-03 (`types.ts` casts and flags) · T-CHK-04 (rest-parameter bit, `call-flows.ts` casts) · T-CHK-06 (tuples admitted, T-P0-67) |
+| C09.3 | `withScratch` rolls back mapper caches from outside and forgets two of them | T-CHK-02 |
+| C09.4 | `call-flows.ts` has no test through its own interface | T-CHK-04 |
+| C09.5 | Checker panic containment copied three times | T-CHK-03 (`types.ts`) · T-CHK-04 (`call-flows.ts` ×2) |
+
+## Tasks
+
+| Task | What | Size |
+|---|---|---|
+| [T-CHK-01](tasks/T-CHK-01-checker-adapter.md) | The adapter: full query surface, transitional open brands, the `rawChecker` bridge; small users and every cross-file entry point migrated; hygiene rules with a ratchet; bench baseline | M |
+| [T-CHK-02](tasks/T-CHK-02-detached-type-mapping.md) | Private `TypeMapCaches`, `createTypeMapContext`, `mapTypeDetached`, checkpoint/rollback; `withScratch` deleted; every context construction on the adapter (**front-matter amendment:** `lower/module.ts`, `specs.ts`) | S |
+| [T-CHK-03](tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter; tuples stay refused, now by the decoded kinds | M |
+| [T-CHK-04](tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and `call-flows.ts` through the adapter; `call-flows.test.ts` at its interface | L |
+| [T-CHK-05](tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the adapter | M |
+| [T-CHK-06](tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples; the translator audit (modelled or refused, with Node rows); fulfils T-P0-67 | L |
+| [T-CHK-07](tasks/T-CHK-07-close-the-seam.md) | Close the brands, unexport the raw types, delete the bridge and the ratchet; bench within 10 % (**front-matter amendment:** `lower/context.ts`) | S |
+| [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
+
+★ `priority: critical-path` (soundness-bearing).
+
+## Task graph
+
+```mermaid
+flowchart TD
+  subgraph ext_in[Prerequisites from other epics and .plan]
+    P256[T-P2-56 .plan, in flight]
+    PS18[T-PS-18 / T-PS-22 .plan, in flight]
+    P255[T-P2-55 .plan, in flight]
+    FLOW01[T-FLOW-01 walker into tsir]
+    SRC02[T-SRC-02 front reads the lens]
+    BUG05[T-BUG-05 reflective reads / E310]
+    BLT06[T-BLT-06 tsir/0.3 forms]
+    VAL05[T-VAL-05 Lean codecs from forms]
+    FLOW05[T-FLOW-05 translator converts at flow sites]
+    P067[T-P0-67 .plan, fulfilled by CHK-06]
+  end
+  CHK01[T-CHK-01 adapter + ratchet]
+  CHK02[T-CHK-02 detached mapping]
+  CHK03[T-CHK-03 type mapper]
+  CHK04[T-CHK-04 lowering + call-flows]
+  CHK05[T-CHK-05 Effect adapter + mono]
+  CHK06[T-CHK-06 admit fixed tuples ★]
+  CHK07[T-CHK-07 close the seam]
+  EXIT[T-CHK-EXIT]
+  FLOW01 --> CHK01
+  P256 --> CHK01
+  CHK01 --> CHK02
+  SRC02 --> CHK02
+  P256 --> CHK02
+  PS18 --> CHK02
+  P256 --> CHK07
+  CHK02 --> CHK03
+  CHK03 --> CHK04
+  BUG05 --> CHK04
+  CHK04 --> CHK05
+  CHK05 --> CHK07
+  CHK03 --> CHK06
+  BLT06 --> CHK06
+  VAL05 --> CHK06
+  FLOW05 --> CHK06
+  P255 --> CHK06
+  P067 -. fulfils .- CHK06
+  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 --> EXIT
+  subgraph ext_out[Other epics waiting on CHK]
+    FLOW08[T-FLOW-08 lowerOpaqueCall]
+    FLOW11[T-FLOW-11 total opaque relation]
+    FLOW06[T-FLOW-06 library flow facts]
+    BLT07[T-BLT-07 emit by form]
+    BLT08[T-BLT-08 constructor forms]
+    PIPE06[T-PIPE-06 @ts-lean/lean]
+  end
+  CHK05 --> FLOW08
+  CHK06 --> FLOW11
+  CHK06 --> FLOW06
+  CHK06 --> BLT07
+  CHK06 --> BLT08
+  CHK07 --> PIPE06
+  EXIT --> TRKEXIT[T-TRK-EXIT]
+```
+
+## Sequencing
+
+- **Two chains.** The migration chain CHK-01 → 02 → 03 → 04 → 05 → 07 runs early, on the front column: it only needs FLOW-01, SRC-02, BUG-05 and T-P2-56. CHK-06 waits for the translator to be ready for tuples (T-OUT-01 through T-FLOW-05, T-VAL-05, T-BLT-06) and sits on the programme's critical path (D-10: … → T-VAL-05 → **T-CHK-06** → T-FLOW-06 → T-BLT-08 → …).
+- **Shared files** (D-10 §7):
+
+  | File | Order |
+  |---|---|
+  | `types.ts` | BUG-05 → CHK-01 (entry-point call sites only) → CHK-02 → CHK-03 → CHK-06 |
+  | `lower/call-flows.ts` | SRC-02 → CHK-02 → CHK-04 → FLOW-08 → FLOW-11 |
+  | `lower/expr.ts` | BUG-05 → CHK-01 (origin call sites only) → CHK-02 (declaration reads only) → CHK-04 → FLOW-08 → BLT-03 → BLT-05 → BLT-06 → BLT-08 |
+  | `adapters/effect.ts` | CHK-01 (entry-point signatures) → CHK-02 (cache reads and writer) → CHK-05 → FLOW-08 → BLT-03 |
+  | `tsapi.ts` | CHK-01 → CHK-07 |
+  | `scripts/check-front-hygiene.mjs` | CHK-01 → CHK-02 → CHK-03 → CHK-04 → CHK-05 → CHK-07 |
+
+- **The ratchet shrinks monotonically.** Each migration task removes its `(file, rule)` entries, and a stale entry fails the gate. T-CHK-01's table, with owners:
+
+  | Entry | Removed by |
+  |---|---|
+  | `types.ts` (+ `bridge` from CHK-02) | T-CHK-03 |
+  | `lower/expr.ts`, `lower/call-flows.ts` | T-CHK-04 |
+  | `adapters/effect.ts`, `mono.ts` | T-CHK-05 |
+  | `lower/module.ts`, `specs.ts` | T-CHK-02 |
+  | `lower/context.ts` | T-CHK-07 |
+
+- **Transitional pieces** (T-CHK-01, all removed by T-CHK-07):
+  - open brands (`TypeRef = Type & { [brand]?: … }`);
+  - the `rawChecker` bridge, allowed only in ratcheted pairs;
+  - `LoadedProject.checker` and `LowerContext.checker`;
+  - `makeLowerContext`'s `{ checker }` input.
+  
+  `TypeMapContext.checker` goes in T-CHK-02.
+
+## Files held by in-flight `.plan` claims at planning time
+
+The tracker's rule V10 forbids listing a file of an in-flight `.plan` task without a direct `depends_on` on it. The planner added these paths and edges to the front matter:
+
+| Task | In `touches` | In `depends_on` | Why |
+|---|---|---|---|
+| T-CHK-02 | `packages/front/src/lower/module.ts`, `packages/front/src/specs.ts` | T-P2-56, T-PS-18, T-PS-22 | `module.ts` has a third rollback site over the mapper caches (`containFailure`, 578–620) that D-09 missed, and builds a `TypeMapContext` literal. `specs.ts` builds a `TypeMapContext` literal and `makeLowerContext({ checker })`. The caches cannot become private until both move to the mapper's API. |
+| T-CHK-07 | `packages/front/src/lower/context.ts` | T-P2-56 | Removing `LowerContext.checker` and the legacy input. |
+
+T-CHK-02 was also resized from S to M for the eight-file construction-site migration.
+
+## Expected CCRs
+
+- **Normally none:** these are behaviour-preserving migrations.
+- **T-CHK-06:** spec 005 (reachability of `tuple`), and spec 008 if the translator audit adds a refusal code. One CCR, reserved at claim.
+- **T-CHK-07:** only if the reviewer asks for ADR-EL-003's Consequences to mention the adapter (D-09).
+
+## Exit gate (T-CHK-EXIT, from D-09 "Verification")
+
+- `node scripts/check-front-hygiene.mjs` → ok, with no ratchet; the self-test fires every rule and the planted `Checker` import fails to typecheck.
+- Outside `packages/front/src/tsapi.ts`, none of these match:
+  - `checker.<method>(`;
+  - an `as unknown as { … }` view naming a handle member;
+  - `1 << n` or `flags & <number>`;
+  - a flag enum;
+  - `from "typescript`.
+- T-P0-67:
+  - `(p: readonly [number, string]) => p[0]` extracts to TSIR `tuple`, and its Lean agrees with Node;
+  - `[number, ...string[]]` is refused, naming `rest`;
+  - T-P0-67 is `done`.
+- Detached mapping: no `withScratch`, and `types-detached.test.ts` shows nothing leaks, including a refused enum and a recursive type.
+- Performance: the qadi front bench is within 10 % of the pre-CHK baseline (T-CHK-01 → T-CHK-07).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| The unstable TS 7 API changes a handle member | Exactly what the adapter absorbs; `tsapi.test.ts` pins every query against real projects, so a TS bump fails in one file. |
+| Performance regression (function hops, checkpoint copies) | Batch queries preserved (`typesAt`/`symbolsAt`); T-CHK-02 may switch the checkpoint to a journal; T-CHK-07's 10 % gate is not waivable. |
+| An unaudited tuple position mistranslates silently | T-CHK-06's audit table and position sweep; every modelled position has Node rows; anything uncertain is refused with a located code. |
+| The adapter surface misses a query mid-migration | T-CHK-01 builds a call-site inventory before writing; a missing query later is a PROTOCOL §6.3 amendment on `tsapi.ts`, or §10 if the task cannot proceed. |
+| In-flight claims on `module.ts`, `context.ts` or `specs.ts` stall T-CHK-02/07 | They are already in the closure (T-P2-56) or independent and short (T-PS-18/22); the PROTOCOL §5 stale-claim rule applies. |

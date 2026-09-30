@@ -1,0 +1,129 @@
+---
+id: T-CHK-03
+title: "The type mapper through the adapter, with flags decoded by enum"
+phase: CHK
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-CHK-02]
+human_gate: null
+touches:
+  - "packages/front/src/types.ts"
+  - "packages/front/test/types.test.ts"
+  - "scripts/check-front-hygiene.mjs"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09, D-10]
+findings: [C09.1, C09.2, C09.5]
+fulfils: []
+relates: []
+---
+
+# T-CHK-03 — The type mapper through the adapter, with flags decoded by enum
+
+## Goal
+`packages/front/src/types.ts`, the type mapper and about 40 checker calls, speaks only to the `CheckerAdapter`. What goes:
+- **Handle views:** `CheckerType` becomes `TypeRef`, and the `TypeHandle`/`LiteralHandle` views and every `as unknown as` API view are deleted.
+- **Hard-coded flags:** `OBJECT_FLAG_MAPPED = 1 << 5` becomes `typeFacts(t).has("mapped")`, `flag & 0b11` becomes `tupleElements`, and every `TypeFlags`/`SymbolFlags` test becomes `typeFacts`/`symbolFacts`.
+- **Panic containment:** the copy around `getTypeArguments` goes; the adapter contains it.
+- **Transitional bridge:** the `rawChecker` bridge T-CHK-02 left is gone.
+
+Tuples are **still refused**, behaviour-preserving, now for a stated reason: "tuple types are admitted by T-CHK-06", with the decoded member kinds. `types.ts` leaves the ratchet. Goldens, corpus and census are byte-identical.
+
+## Why
+- **C09.1:** `types.ts` holds about 40 of the 113 direct checker calls.
+- **C09.2:** API shapes are adapted here, not in the adapter:
+  - `as unknown as` handle views (`types.ts:304-307, 357-427, 453-490, 535, 571, 599-602, 709-735, 835, 868, 877, 1074, 1117, 1884, 2144-2152` on 87316129);
+  - hand-coded flags: `OBJECT_FLAG_MAPPED = 1 << 5` (`:578`) and `(flag & 0b11)` (`:1277`), which reads `ElementFlags` Required/Optional as "rest or variadic" (T-P0-67).
+- **C09.5:** the panic containment around `getTypeArguments` (`:452-462`) is one of the three copies.
+- **Why tuples stay refused here** (D-10 §7): admitting them opens the translator to tuples, which must be audited first (T-CHK-06, after T-OUT-01). Admitting here would open a soundness window on `main`.
+
+## Findings addressed
+- **C09.1:** the type mapper's part.
+- **C09.2:** `types.ts`'s casts and flag bits. The rest-parameter bit in `lower/expr.ts` is T-CHK-04's.
+- **C09.5:** the `types.ts` copy. `call-flows.ts`'s two copies are T-CHK-04's.
+
+## Decision
+- **D-09 Rules 2–4:** only `tsapi.ts` touches handle members, flag enums or panics; callers hold refs and decoded facts.
+- **D-10 §7, the split of D-09's CHK-02:** "T-CHK-03 routes the type mapper through the adapter with byte-identical output. Fixed tuples stay refused, with an explicit reason naming T-CHK-06."
+- **D-10 §7 order on `types.ts`:** BUG-05 → CHK-02 → **CHK-03** → CHK-06. On the hygiene script: CHK-01 → CHK-02 → **CHK-03** → CHK-04 → CHK-05 → CHK-07.
+
+## Read first
+- `packages/front/src/tsapi.ts` (T-CHK-01): the query list, and the inventory table in T-CHK-01's handoff that maps each `types.ts` call site to a query.
+- `packages/front/src/types.ts`, all of it. It is the file this task rewrites, as T-CHK-02 left it: `caches(ctx)`, `rawChecker(ctx.adapter)` calls, no cache fields on `TypeMapContext`.
+- `packages/front/test/types.test.ts`, `recursive-types.test.ts`, `union-capability.test.ts`, `checker-string-fidelity.test.ts`, `hardening.test.ts`: the regression guards that exercise the mapper.
+
+## Deliverables
+- **`packages/front/src/types.ts`:** no `rawChecker`, no `.checker`, no flag enum, no numeric mask, and no `as unknown as { … }` naming a handle member. Specifically:
+  - `CheckerType` → `TypeRef` (it stays exported, now an alias of `TypeRef`, for the unmigrated `lower/expr.ts`/`call-flows.ts`/`effect.ts`/`mono.ts` signatures);
+  - `typeHandle`/`TypeHandle`/`LiteralHandle`, `typeArgumentsOf`'s cast and `try`, `signaturesOf`, `indexInfosOf` and `referenceNameOf` → adapter queries (`typeArguments`, `callSignatures`, `indexInfos`, `referenceName`, `aliasDeclaration`, `literalValue`, `typeId`, `typeFacts`, `symbolFacts`, `declarationsOf`, `sourceFileOf`, `nodeText`, `typeText`);
+  - `OBJECT_FLAG_MAPPED` → `typeFacts(t).has("mapped")`;
+  - `mapTuple` → `adapter.tupleElements(type)`.
+    - When the kinds are decoded, the tuple is refused `TSL-E115` "tuple types are admitted by T-CHK-06 (members: <kinds>)".
+    - When the adapter cannot decode the kinds (`undefined`), today's element-wise mapping stays, exactly as today, where the flags were not materialised.
+  - `prop.flags & SymbolFlags.Optional` → `symbolFacts(prop).has("optional")`;
+  - `typeArgumentsOf` stays exported (`mono.ts`, `effect.ts` and `call-flows.ts` import it) but becomes a one-line delegation to `adapter.typeArguments`, with no `try`.
+- **`packages/front/test/types.test.ts`:** two new cases (Instruction 4); the existing cases unchanged.
+- **`scripts/check-front-hygiene.mjs`:** the `types.ts` ratchet entry is removed.
+
+## Interface
+No new interface. `types.ts`'s exports keep their names. Their handle parameter types become `TypeRef` (identical to the raw handle until T-CHK-07 closes the brand).
+
+## Instructions
+1. **Claim**, and record the goldens, corpus and census baselines (T-SRC-02 Instruction 1).
+2. **Rewrite call sites one group at a time**, running `pnpm vitest run packages/front/test/types.test.ts packages/front/test/recursive-types.test.ts packages/front/test/union-capability.test.ts` after each group:
+   - (a) type-at, symbol-at, type-of-symbol and properties;
+   - (b) type arguments, signatures and index infos;
+   - (c) literal handles and `exactStringLiteralOf`/`exactPropertyName`;
+   - (d) reference and alias names (`referenceNameOf`, the alias-symbol declaration reads);
+   - (e) the mapped-type flag;
+   - (f) tuples;
+   - (g) node escapes (`getText`, `getSourceFile`, `parent`).
+3. **Tuples, behaviour-preserving:**
+   - kinds decoded → refuse with the T-CHK-06 message listing the decoded kinds;
+   - kinds undefined → today's element-wise mapping.
+   
+   Today a tuple whose flags are materialised is always refused, except a tuple whose only members are `Rest` (flag 4: `4 & 0b11 === 0`), which today maps silently to a *one-element* tuple, a wrong model. Refusing it is correct, and it is the only admissible behavioural delta. Show with `rg` over the goldens and the census that no such type occurs (`TSL-E115` counts identical), and state it in the handoff.
+4. **Tests** in `types.test.ts`:
+   - "a fixed tuple is refused, naming T-CHK-06 and its member kinds (until T-CHK-06)", on `(p: [number, string]) => p[0]`;
+   - "Record<string, number> maps through the mapped-type fact", asserting today's TSIR for it.
+5. **Hygiene:** delete the `types.ts` ratchet entry, and add nothing new. `node scripts/check-front-hygiene.mjs` → ok (a leftover violation fails, and a stale entry fails).
+6. **Byte-identity:** goldens `--check`, corpus `--check`, census `cmp`. Then `pnpm check` and hand off.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** the two `types.test.ts` cases (Instruction 4).
+- **Deleted:** none.
+- **Kept unchanged (regression guards):** every existing case of `types.test.ts`, `recursive-types.test.ts`, `union-capability.test.ts`, `checker-string-fidelity.test.ts`, `hardening.test.ts` and `adapter-effect.test.ts`; `tsapi.test.ts` (T-CHK-01), which pins every query `types.ts` now relies on.
+
+## Acceptance criteria
+- [ ] `types.ts` is off the checker:
+  - `rg -nE "\.checker\b|checker\s*\.|rawChecker|(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags)\.|1 << [0-9]|0b11" packages/front/src/types.ts` → no match;
+  - `rg -nU "as unknown as \{[^}]*\b(getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|value|flags|declarations|resolve|getText|getSourceFile|parent|getTypeArguments|getSignaturesOfType|getIndexInfosOfType)\b" packages/front/src/types.ts` → no match;
+  - `rg -n "try \{" packages/front/src/types.ts` shows no containment of a checker call (list any remaining `try` in the handoff: `mapObject`'s `finally` for `expanding` stays).
+- [ ] Ratchet shrank: `rg -n "packages/front/src/types.ts" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+- [ ] Byte-identical:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → "goldens byte-identical";
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → "corpus files byte-identical";
+  - census `cmp` → identical, or the only difference is a Rest-only tuple, listed.
+- [ ] `pnpm vitest run packages/front/test/types.test.ts packages/front/test/recursive-types.test.ts packages/front/test/union-capability.test.ts packages/front/test/checker-string-fidelity.test.ts packages/front/test/hardening.test.ts packages/front/test/adapter-effect.test.ts` → all pass.
+- [ ] `pnpm check` exits 0.
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+
+## Pitfalls
+- **The checker reports U+FFFD for a lone surrogate.** `types.ts:877`'s exact-literal fallback must keep refusing TSL-E100 when the adapter's `literalValue` is the typed miss. `checker-string-fidelity.test.ts` pins it.
+- **Recursion guards key by type id.** `expanding` uses `typeId(ref)`, never the ref object (D-09 Open risks, "Branding friction").
+- **`referenceName` falls back to the own symbol** for instantiated aliases of generic builtins (`Record<…>`). A mapped-type test must keep mapping `Record<string, number>` to today's TSIR.
+- **Do not admit tuples.** Any golden gaining a `"k":"tuple"` type is a failure of this task.
+
+## Out of scope
+- Admitting fixed tuples and the translator audit: T-CHK-06.
+- `lower/expr.ts`/`call-flows.ts`: T-CHK-04.
+- `effect.ts`/`mono.ts`: T-CHK-05.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -1,0 +1,194 @@
+---
+id: T-SRC-04
+title: "Freshness and unique ownership through value sources; every newly admitted shape agrees with Node"
+phase: SRC
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55]
+human_gate: null
+touches:
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/src/ownership/local.ts"
+  - "packages/front/src/ownership/params.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/effects.ts"
+  - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/src/value-sources.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/ownership-local.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/value-sources.test.ts"
+  - "packages/front/test/fixtures/fresh-shapes/**"
+  - "packages/translate/test/fresh-shapes.test.ts"
+  - "packages/translate/test/fixtures/fresh-shapes/**"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - ".reports/tsl/census/qadi.json"
+  - "spec/components/007-ownership-tier1.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09, D-10, D-11]
+findings: [C11.1, C11.4]
+fulfils: []
+relates: []
+---
+
+# T-SRC-04 — Freshness and unique ownership through value sources; every newly admitted shape agrees with Node
+
+## Goal
+The three freshness predicates collapse into two named queries of `value-sources.ts`: `isAllocation` (`local.ts`), `isFreshTemporary` (`receiver-mutation.ts`) and `isFreshAllocation` (`params.ts`) become `isFreshStorage` and `isUniquelyOwned`. `local.ts#scanExpr`'s value-carrying cases read `valueRoots`, and the conservative clauses T-SRC-03 kept are removed.
+
+This **widens acceptance**. Each shape that stops being refused gets three things:
+- a front test;
+- a Node-vs-Lean row that agrees;
+- a place in a clean DRT run.
+
+Spec 007 lists the fresh shapes by the one rule, and every census and golden change is explained. No shape becomes newly *refused* unless it is an explained bug.
+
+## Why
+- **C11.1:** after T-SRC-03 the relation lives in one module, but three predicates still hand-list cases:
+  - `isAllocation` misses `cond`/`logic`/`assumeCast` and fresh-container results;
+  - `isFreshTemporary` misses `logic`;
+  - `isFreshAllocation` misses constructors, `cond` and casts (D-09 Rationale).
+- **C11.4:** those omissions refuse sound programs. `const t = c ? [] : []; t.push(1)` is refused today. D-09 verified that every current divergence over-refuses (loud); none is silent. Removing them is safe only when each newly accepted shape is shown to agree with JavaScript (D-09 Open risks: "Any disagreement blocks the task; it is not waived").
+- **Why `critical-path`:** this task widens an ownership rule (ADR-EL-012). A wrong acceptance is a silent mistranslation.
+
+## Findings addressed
+- **C11.1:** closed. With T-SRC-03 and T-FLOW-10, every one of the seven places reads `value-sources.ts`.
+- **C11.4:** closed. The over-refusals are removed, each backed by Node agreement.
+
+## Decision
+- **D-09 "Consequences", SRC-03** (final id T-SRC-04, D-10 §12): predicates → `isFreshStorage`/`isUniquelyOwned`; `scanExpr` value cases → `valueRoots`. Evaluation order, call retention and `resultDiscarded` stay in `local.ts`: they are escape policy, not value relations. Every newly accepted shape gets a front test, a Node-vs-Lean row and DRT.
+- **D-09 "Spec/CCR impact":** spec 007 is updated where it enumerates fresh shapes (§1 "every reaching definition allocates"; §4 R-UniqueParam's fresh allocation; §4a's fresh temporaries). A CCR is required.
+- **D-10 §7:** this task is last on `ownership/local.ts`, `ownership/params.ts`, `lower/receiver-mutation.ts`, the goldens, spec 007 and the census. It follows T-BLT-02 (value sources read the catalogue), T-BLT-08 (constructor forms) and T-FLOW-11.
+
+## Read first
+- `packages/front/src/value-sources.ts` (T-SRC-03, with T-BLT-02's catalogue-backed `resultRelation`): `isFreshStorage`, `isUniquelyOwned`, `valueRoots`, and the `// kept conservative until T-SRC-04` clauses T-SRC-03 left in `local.ts`/`effects.ts`.
+- `packages/front/src/ownership/local.ts`:
+  - `isAllocation` (`:142` on 87316129) and its callers (`:715`, `:736` — the "locally allocated" rule, spec 007 §1);
+  - `scanExpr` (`:563`).
+- `packages/front/src/lower/receiver-mutation.ts#isFreshTemporary` (`:48`) and `chainsFresh`; `refuseReceiverMutation` (TSL-E313, spec 007 §4a).
+- `packages/front/src/ownership/params.ts#isFreshAllocation` (`:94`) and its caller at `:619` (R-UniqueParam, TSL-E301).
+- The other `isFreshTemporary` users: `packages/front/src/effects.ts:312` (parameter mutation facts) and `packages/front/src/ownership/exact.ts:368` (T-FLOW-04 may have moved it; locate with `rg`).
+- `spec/components/007-ownership-tier1.md` §1 (terms), §4, §4a (fresh temporaries), §11 (codes).
+- `packages/translate/test/array-index-callbacks.test.ts`: the Node-vs-Lean pattern. It imports the fixture module, computes each expected value by running it in Node, and `#guard`s the emitted Lean. The helpers are in `packages/translate/test/support/lean-probe.ts`, as T-OUT-01 left them.
+
+## Deliverables
+- **`value-sources.ts`:** `isFreshStorage`/`isUniquelyOwned` are final. Add `freshnessWitness(expr)`, a one-line human reason naming the source that makes a value non-fresh; diagnostics use it in place of the three predicates' ad hoc messages.
+- **`ownership/local.ts`:**
+  - `isAllocation` is deleted; "locally allocated" is `isFreshStorage`;
+  - `scanExpr`'s `var`/`field`/`index`/`lambda`/`cond`/`logic`/`assumeCast`/literal cases escape the roots `valueRoots` reports (`same ∪ part ∪ view` escape the value; `held` escapes what it holds);
+  - T-SRC-03's conservative clauses are removed;
+  - `holdsSharedValue` is deleted.
+- **`lower/receiver-mutation.ts`:** `isFreshTemporary` and `chainsFresh` are deleted. The TSL-E313 check calls `isFreshStorage`; the returns-the-receiver chain is covered by `is` sources.
+- **`ownership/params.ts`:** `isFreshAllocation` is deleted; R-UniqueParam's fresh case is `isUniquelyOwned(arg)`.
+- **`effects.ts`, `ownership/exact.ts`:** their `isFreshTemporary` calls become `isFreshStorage`.
+- **`packages/front/test/fixtures/fresh-shapes/`** (`input.ts`, `tsconfig.json`) holds one exported function per newly admitted shape. Test fixtures under `packages/*/test/fixtures` carry no `fixtures/README.md` provenance row, as for every existing one.
+- **`packages/translate/test/fixtures/fresh-shapes/input.ts` and `tsconfig.json`, and `packages/translate/test/fresh-shapes.test.ts`:** the Node-vs-Lean rows.
+- **Regenerated artefacts, each delta listed:** `fixtures/golden/tsir/**` (`node --experimental-strip-types scripts/gen-tsir-goldens.mjs`), `lean/TsLeanCorpus/**` (`node --experimental-strip-types scripts/gen-corpus-lean.mjs`) and `.reports/tsl/census/qadi.json` (`node scripts/tsl-census.mjs`).
+- **`spec/components/007-ownership-tier1.md`:**
+  - §1 defines *fresh storage* and *uniquely owned* by the value-sources rule;
+  - §4 and §4a list the shapes by that rule;
+  - a Change History row carries the CCR reserved at claim.
+
+## Interface
+```ts
+// packages/front/src/value-sources.ts (final)
+export function isFreshStorage(expr: TsirExpr): boolean     // allocates, or every "is" source (casts included) is fresh storage
+export function isUniquelyOwned(expr: TsirExpr): boolean    // isFreshStorage(expr) && no held local and no opaque in valueRoots(expr)
+export function freshnessWitness(expr: TsirExpr): string | undefined  // undefined when fresh; else e.g. "the local `xs`", "the result of a user call"
+```
+
+## Instructions
+1. **Claim.** Reserve a CCR (PROTOCOL §8), because spec 007 changes. Record the claim-point baselines:
+   - census, as in T-SRC-02 Instruction 1;
+   - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --report > "$TMPDIR/T-SRC-04-parity-base.md"`, the fixtures/apps refusal table.
+2. **Enumerate the widening before coding.** Run the old and new predicates side by side over:
+   - (a) every expression of every golden;
+   - (b) every position-table probe (`packages/tsir/test/support/positions.ts`) with a fresh literal and with a shared local placed in each position;
+   - (c) the shapes below.
+   
+   The list of inputs where a new predicate says fresh or owned and the old one did not is the **admitted set**. Record it in the handoff. It must include at least:
+
+   | Shape | Old predicate that refused it | Code today |
+   |---|---|---|
+   | `const t = c ? [] : []; t.push(1)` | `isAllocation` (no `cond`) | TSL-E300 |
+   | `const t = xs.slice(); t.push(1)` | `isAllocation` (no fresh-container result) | TSL-E300 |
+   | `const t = [1, 2] as number[]; t.push(3)` | `isAllocation` (no `assumeCast`) | TSL-E300 |
+   | `(c ? [] : [1]).push(2)` used as a value | none (`isFreshTemporary` has `cond`): negative control, stays accepted | — |
+   | `([] as number[] \|\| [1]).push(2)` | `isFreshTemporary` (no `logic`) | TSL-E313 |
+   | `touch(new Map())` with `touch` mutating its parameter | `isFreshAllocation` (no constructor) | TSL-E301 |
+   | `touch(c ? [] : [1])` | `isFreshAllocation` (no `cond`) | TSL-E301 |
+   | `touch([1] as number[])` | `isFreshAllocation` (no cast) | TSL-E301 |
+   | `touch({ inner: a })` | none: stays **refused** (holds `a`: 55baac12), negative control | TSL-E301 |
+
+   Any admitted input that is **not** a fresh top-level allocation holding only fresh or primitive values is a bug: stop and fix it.
+3. **Implement the migration.** Follow the Deliverables:
+   - `isAllocation` → `isFreshStorage`;
+   - `isFreshTemporary` → `isFreshStorage`;
+   - `isFreshAllocation` → `isUniquelyOwned`;
+   - `scanExpr`'s value cases → `valueRoots`.
+   
+   Remove T-SRC-03's conservative clauses one at a time. Each removal is a widening, so it joins the admitted set and needs the same probes.
+4. **Front tests.** In `packages/front/test/fixtures/fresh-shapes/input.ts`, write one exported function per admitted shape plus the two negative controls. Assert through extraction outcomes (`extractProgram`) in the owning test file:
+   - `ownership-local.test.ts` for TSL-E300;
+   - `receiver-mutation.test.ts` for TSL-E313;
+   - `ownership-params.test.ts` for TSL-E301.
+   
+   Each test is named "admits <shape> (T-SRC-04; was <code>)". Each fails on `main` and passes on the branch.
+5. **Node-vs-Lean rows.** In `packages/translate/test/fixtures/fresh-shapes/input.ts`, write the same shapes as functions that return an observable value, for example the pushed array or the mutated map's size. `fresh-shapes.test.ts` extracts and translates the fixture, imports the fixture module, computes each expected value in Node, emits one `#guard` per row (at least three rows per shape, including an empty input) and runs `lean` from `support/lean-probe.ts`.
+   - **Required:** every guard holds, and the translation of every admitted shape elaborates.
+   - **If a shape disagrees:** revert that shape's widening (keep it refused), record why, and continue. A disagreement is never waived (D-09).
+6. **DRT.** Run `pnpm ts-lean drt --profile pr` → exit 0 (0 divergences, 0 flaky, 0 harness errors) over the regenerated corpus. If a corpus declaration newly extracts (a census/golden delta), also run `pnpm ts-lean drt --profile pr --only <its v: id>` for each one and record the case counts.
+7. **The position sweep** (D-09 Open risks, T-P3-14 style). In `packages/front/test/value-sources.test.ts`, add a sweep over every position of `packages/tsir/test/support/positions.ts`. It places a fresh literal and a shared local in each position and asserts `isFreshStorage`/`isUniquelyOwned` against an expectation table keyed by kind. A new kind fails to compile.
+8. **Regenerate** the goldens, the corpus and the census. For every delta against the claim-point baselines (not against a stale committed census: T-P0-64), write one line in the handoff: declaration, old outcome, new outcome, and which admitted shape explains it. Any newly *refused* declaration must be explained as a found bug, with a new finding filed.
+9. **Spec 007:** define the two terms in §1, rewrite the fresh-shape lists of §4 and §4a to reference them, and add the Change History row with the CCR.
+10. **Deletion checks,** then `pnpm check`, then hand off.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:**
+  - `value-sources.test.ts`: the position sweep, and a row per admitted shape for `isFreshStorage`/`isUniquelyOwned`;
+  - the "admits …" outcome tests in `ownership-local.test.ts`, `receiver-mutation.test.ts` and `ownership-params.test.ts`;
+  - `packages/translate/test/fresh-shapes.test.ts` (Node-vs-Lean).
+- **Deleted as waste:** `receiver-mutation.test.ts`'s direct `isFreshTemporary` checks (the per-call census at `:153-166` that calls `isFreshTemporary(operand)`, and any other direct predicate case). Their inputs move to `value-sources.test.ts` as `isFreshStorage` rows; the corpus-wide "every receiver-mutating call of every extracted declaration is on fresh storage" assertion moves with them. The analysis-outcome tests stay.
+- **Kept unchanged (regression guards):** the refusals the negative controls pin (`touch({ inner: a })`, shared locals and parameters as receivers); every `ownership-*.test.ts` case not about an admitted shape; `effects-trust.test.ts`.
+
+## Acceptance criteria
+- [ ] The old predicates are gone: `rg -n "\b(isAllocation|isFreshTemporary|isFreshAllocation|holdsSharedValue|chainsFresh)\b" packages/front/src packages/front/test` → no match. `rg -n "kept conservative until T-SRC-04" packages/front/src` → no match.
+- [ ] One rule: `rg -n "isFreshStorage|isUniquelyOwned" packages/front/src` shows definitions only in `value-sources.ts`, with callers in `local.ts`, `params.ts`, `receiver-mutation.ts`, `effects.ts` and `exact.ts`.
+- [ ] The admitted set is recorded in the handoff, and every entry has:
+  - (a) an "admits …" front test that fails on `main` and passes here — `pnpm vitest run packages/front/test/ownership-local.test.ts packages/front/test/receiver-mutation.test.ts packages/front/test/ownership-params.test.ts` → all pass;
+  - (b) Node agreement — `pnpm vitest run packages/translate/test/fresh-shapes.test.ts` → all pass, with every `#guard` holding;
+  - (c) `pnpm vitest run packages/front/test/value-sources.test.ts` → all pass, including the position sweep.
+- [ ] Negative controls stay refused: the `touch({ inner: a })` test and the shared-receiver tests pass unchanged.
+- [ ] DRT is clean: `pnpm ts-lean drt --profile pr` → exit 0, 0 divergences. Every newly extracted corpus declaration is listed with its `--only` run.
+- [ ] Every golden, corpus and census delta is listed and explained:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → byte-identical to the committed regenerated goldens;
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical;
+  - re-running `node scripts/tsl-census.mjs` reproduces the committed `qadi.json`;
+  - no newly refused declaration unless it is filed as a finding.
+- [ ] Spec 007 updated with a CCR: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [ ] `pnpm check` exits 0.
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+
+## Pitfalls
+- **The contents of fresh storage are tracked separately.** `store(…, contents)` records what a fresh local holds. `isFreshStorage` says only that the *top-level* storage is new. Never use it where "holds nothing shared" is meant; that is `isUniquelyOwned` (R-UniqueParam; 55baac12).
+- **A fresh-container result holds its source's *elements*.** `const t = xs.slice(); t[0].n = 1` writes into `xs`'s element. The contents rule must still see `xs` in `held` (a `held` source). Probe it as a negative control if the admitted set includes `xs.slice()`.
+- **A returns-the-operand mutator's result IS its operand** (`is`, not `held`): `const y = arr.sort()` aliases `arr` (T-P0-49). `isFreshStorage(arr.sort())` is true only when `arr` is itself fresh.
+- **The census baseline may be stale on `main`** (T-P0-64). Compare against the claim-point run, never the committed file, unless T-P0-64 is done.
+- **Lean-side failures matter.** A widening that makes a declaration extract but not elaborate is a translator gap. Revert that shape and file a finding; never ship a corpus that does not build (`pnpm check` runs lake).
+
+## Out of scope
+- `flowExact` (T-FLOW-10, done earlier).
+- The catalogue fact reader (T-BLT-02, done earlier).
+- New ownership rules beyond the freshness predicates (Tier 2, P8).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

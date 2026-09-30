@@ -1,0 +1,110 @@
+---
+id: T-CHK-EXIT
+title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
+phase: CHK
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07]
+human_gate: null
+touches:
+  - ".tasks/reports/CHK-exit.md"
+  - ".plan/GLOSSARY.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09, D-10]
+findings: []
+fulfils: []
+relates: []
+---
+
+# T-CHK-EXIT — Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms
+
+## Goal
+Every CHK task is done. D-09's Verification section for CHK is measured on `main`, and the deletion check proves with `rg` that the checker's API shapes are handled only in `tsapi.ts`. Test replacement is verified. T-P0-67 is confirmed `done` through its fulfilment. The epic's domain terms are appended to `.plan/GLOSSARY.md`, and `.tasks/reports/CHK-exit.md` records every measurement. The task changes no code.
+
+## Why
+- **D-01 §6 "Epic closing tasks":** an epic is closed when its decision's Verification holds on `main`.
+- **ADR-EL-003 was accepted at T-P0-EXIT.** This epic restores compliance with it, not a new decision, so the exit report states that the ADR's "API-shape adaptation lives in `tsapi.ts`" is now true and enforced (D-01 §3, "ADRs already accepted … get no edges; … CHK restore compliance … each of those tasks' handoff says so").
+
+## Findings addressed
+- None directly (EXIT task). It certifies that C09.1–C09.5 are closed.
+
+## Decision
+- **D-01 §6.**
+- **D-09 "Verification"**, the CHK items: the hygiene gate and its self-test, the counts, T-P0-67, detached mapping, performance.
+- **D-10 "Verification".**
+
+## Read first
+- The handoff logs of T-CHK-01…07: the inventory, the bench baseline and after, the tuple audit table, census and golden deltas.
+- `.tasks/decisions/D-09-checker-adapter-and-value-sources.md`, "Verification".
+- `.plan/templates/PHASE-EXIT-REPORT.md`, and `.plan/GLOSSARY.md` (row format, alphabetical).
+
+## Deliverables
+- **`.tasks/reports/CHK-exit.md`**, with sections:
+  1. Gate results: each check below, with its command and output.
+  2. Tasks: id, merge commit, and the one-line outcome of each.
+  3. Deletion check.
+  4. Test replacement.
+  5. Tuple admission: T-CHK-06's audit table and its evidence, plus T-P0-67's status.
+  6. Performance: the T-CHK-01 baseline, the T-CHK-07 after, and the ratio.
+  7. ADR-EL-003 compliance statement.
+  8. Honest residuals.
+- **`.plan/GLOSSARY.md`**, four rows appended in alphabetical position:
+  - **Branded handle** — "a ticket only the adapter can read" / `TypeRef`/`SymbolRef`/`SignatureRef`: opaque types that hide the TS 7 handle.
+  - **Checker adapter** — "the one door to the TypeScript checker" / `packages/front/src/tsapi.ts` `CheckerAdapter`: named queries, decoded flags, panic containment, batching (ADR-EL-003).
+  - **Detached type mapping** — "look at a type without writing anything down" / `mapTypeDetached`: maps and rolls back every mapper cache.
+  - **Hygiene ratchet** — "a list of known exceptions that can only shrink" / the retired migration allowlist of `scripts/check-front-hygiene.mjs` (T-CHK-01…07). Kept as a term because the pattern is reusable.
+
+## Interface
+None.
+
+## Instructions
+1. Claim, and work in a worktree of `main` with every CHK task merged.
+2. Run each gate check below, and paste the command and its output into the report.
+3. Run the deletion check. Verify each task's "Tests replaced" against `main` (`git log --stat` of each merge).
+4. Confirm the fulfils ledger: `node .tasks/tracker.mjs` §4 (after T-TRK-01: `.tasks/TRACKER.md` §4) shows T-P0-67 ← T-CHK-06, both `done`.
+5. Append the glossary rows, write the report, run `pnpm check` and hand off.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** none. This task verifies that the interface tests exist:
+  - `packages/front/test/tsapi.test.ts`, `front-hygiene.test.ts`, `types-detached.test.ts`, `call-flows.test.ts`, `tuple-types.test.ts`;
+  - `packages/translate/test/tuples.test.ts`.
+- **Deleted:** none here. This task verifies that the ratchet cases of `front-hygiene.test.ts` and T-CHK-03's interim tuple case in `types.test.ts` are gone.
+
+## Acceptance criteria
+- [ ] Hygiene gate: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm vitest run packages/front/test/front-hygiene.test.ts` → all pass, with one planted case per rule and the planted-import typecheck case.
+- [ ] Counts (D-09 Verification):
+  - `rg -nE 'checker\.[a-zA-Z]+\(' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
+  - `rg -nU 'as unknown as \{[^}]*\b(getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|hasRestParameter|flags|valueDeclaration|declarations|intrinsicName)\b' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
+  - `rg -nE '1 << [0-9]|flags[^&;]*& *(0[bx])?[0-9]' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
+  - `rg -nE '\b(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags|SignatureFlags|SignatureKind|NodeFlags)\.' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match.
+- [ ] Only the adapter imports TypeScript: `rg -ln 'from "typescript' packages/front/src` → `packages/front/src/tsapi.ts` only.
+- [ ] T-P0-67 behaviour:
+  - `(p: readonly [number, string]) => p[0]` extracts to TSIR `tuple`, and its Lean agrees with Node;
+  - `[number, ...string[]]` is refused, naming `rest`;
+  
+  `pnpm vitest run packages/front/test/tuple-types.test.ts packages/translate/test/tuples.test.ts` → all pass. T-P0-67 has `status: done`.
+- [ ] Detached mapping: `rg -n 'withScratch|scratchMap' packages/front/src` → no match; `pnpm vitest run packages/front/test/types-detached.test.ts` → all pass.
+- [ ] Panic containment exists once: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` lists no containment of a checker call. Any other `catch` is listed in the report with its purpose.
+- [ ] Performance: the report quotes T-CHK-07's before and after medians, both ratios ≤ 1.10.
+- [ ] `pnpm vitest run packages/front/test` → all pass on `main`.
+- [ ] The four glossary rows are present: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches.
+- [ ] `.tasks/reports/CHK-exit.md` exists with the eight sections.
+- [ ] `pnpm check` exits 0.
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+
+## Pitfalls
+- A `catch` outside `tsapi.ts` may be legitimate, for example `containFailure`'s lowering rollback. The check is that none *contains a checker call*. Read each one.
+- A failed gate is not fixed here. It reopens the owning task (PROTOCOL §9, "changes requested") or becomes a new finding (FINDINGS.md, next C09 id).
+
+## Out of scope
+- Any code change.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

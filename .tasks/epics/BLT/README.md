@@ -1,0 +1,140 @@
+# BLT — One row per built-in
+
+## Goal
+One **built-in catalogue** of ES built-ins lives in `@ts-lean/tsir/builtins`, keyed by resolved origin and canonicalised in one place (`ref.ts`). Its readers:
+- lowering, which selects a **call form** once;
+- the four ownership passes and value sources, which read **facts**;
+- the translator, which emits by form through `FACADE`, complete by type;
+- SMT, which reads rounding by form.
+
+Constructors and constants are ordinary rows. TSIR records the selected form (`libCall.form`, `tsir/0.3`, the programme's only schema bump). Effect stays a library adapter in front (ADR-EL-016).
+
+When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry, the Lean facade and a grid row, against 5–7 places in two packages today (T-P2-30). The gaps between tables, where bugs sat (T-P2-59, the owner-blind callbacks, the dead Number/Object rows, the text-keyed realm table), cannot recur: a check step (T-BLT-09) keeps `builtins/ref.ts` the only id parser.
+
+## Findings
+| Finding | Summary | Closed by |
+|---|---|---|
+| C03.1 | 26 built-in fact tables across front, ownership, translator and SMT | T-BLT-01 (catalogue), T-BLT-02 (ownership tables), T-BLT-03 (lowering tables), T-BLT-04 (verified single source), T-BLT-07 (translator and SMT tables); T-FLOW-11 deletes the last one (`ELEMENT_CONTAINERS`) |
+| C03.2 | 12 hand-written id-string parsing idioms | T-BLT-01 (one parser), T-BLT-05 (`exact.ts`, `realm.ts`), T-BLT-07 (translator literals), T-BLT-09 (gate) |
+| C03.3 | Owner aliases handled in 12 places | T-BLT-01 (`ref.ts`) |
+| C03.4 | `ELEMENT_CALLBACKS`/`FOLD_CALLBACKS` ignore the owner | T-BLT-02 |
+| C03.5 | Constructors outside the registry; `new Map(m)` → `JsMap.empty m` (T-P2-59) | T-BLT-08 (fulfils T-P2-59) |
+| C03.6 | The shape decision is made twice (front shape functions vs translator `libRow`) | T-BLT-03 (front), T-BLT-06 (recorded in TSIR), T-BLT-07 (translator reads it) |
+| C03.7 | Adding a built-in touches two packages and several commits | T-BLT-09 (measured, process documents updated) |
+| C03.8 | Dead `arity`, six never-matching Number/Object rows, a stale comment | T-BLT-03 |
+| C03.9 | Reflective reads on non-exact values extract | T-BUG-05 (live fix), T-BLT-05 (re-expressed through facts) |
+| C03.10 | TSL-E310 never enforced (text-keyed, dead) | T-BUG-05 (live fix), T-BLT-05 (re-expressed through facts) |
+| C03.11 | `new Set(s)` and `new Set("ab")`, the unfiled siblings of T-P2-59 | T-BLT-08 |
+| C03.12 | The externals register leaves out registered opaque calls | T-BUG-06 (BUG epic) |
+
+## Decisions
+- **D-03, the catalogue design (Option A′).**
+  - The catalogue lives in `@ts-lean/tsir/builtins`, and TSIR records the form.
+  - Its row shape: `facts`, `forms`, `spec`.
+  - It owns both owner canonicalisation and the constants.
+- **D-10, the reconciliation.**
+  - §2 fixes the `@ts-lean/tsir` layout; `builtins/ref.ts` is the only parser of `lib:es/` and `x:es/` ids.
+  - §3 makes T-BUG-05 and T-BUG-06 the live fixes.
+  - §5 makes T-BLT-06 the only schema bump.
+  - §6–§7 fix the per-file orders.
+  - §10 gives T-BLT-08 ownership of T-P2-59.
+  - §12 maps D-03's provisional ids to these ids.
+- **D-09.**
+  - The row carries a result relation, `fresh | operand | view | part | value | opaque`.
+  - Rows replace the one fact reader in `value-sources.ts`, while `value-sources.test.ts` stays unchanged.
+  - `callShapeFacts` comes from the checker adapter.
+- **D-02.** The rows carry `CallbackFlow` facts and **`valueArgs`** (where each non-callback argument lands: the `reduce` seed into the accumulator, `concat` arguments into the result's element type, `push`/`unshift`/`fill`/`splice` items into the receiver's element type, `Map#set` keys and values, `Set#add` values, and constructor iterables, all stated over the receiver's or result's type parameters). T-FLOW-06 builds the production `LibraryFlowFacts.parameterTypes` from both. `valueArgs` was added at the coordinator's request, after the FLOW writer found that D-03's row sketch covered only callbacks.
+
+**Typing note, recorded here because it spans three tasks.** `libCall.form` enters the TypeScript type as optional in T-BLT-06. It becomes required in T-BLT-08, the first BLT task ordered after every owner of the test files that build `libCall` nodes by hand. SMT keeps the tolerant accessor `libCallForm` until **T-RUN-05** (ordered after T-BLT-08) adds `form` to `packages/smt/test/precision.test.ts`'s hand-built nodes, switches `smt/src/encode.ts` to `expr.form` and deletes the accessor. T-BLT-EXIT checks that SMT is its only remaining caller.
+
+## Task graph
+```mermaid
+flowchart TD
+  SRC01[T-SRC-01 declaration lens] --> B01
+  FLOW01[T-FLOW-01 walker into tsir] --> B04
+  B01[T-BLT-01 catalogue + parity test] --> B04[T-BLT-04 exhaustive lib test]
+  B01 --> B02
+  B04 --> B02[T-BLT-02 ownership facts from rows]
+  FLOW10[T-FLOW-10 flowExact identity sources] --> B02
+  SRC03[T-SRC-03 value-sources.ts] --> B02
+  B02 --> B03[T-BLT-03 lowering from rows]
+  FLOW08[T-FLOW-08 lowerOpaqueCall] --> B03
+  BUG06[T-BUG-06 externals register] --> B03
+  P256[.plan T-P2-56] --> B03
+  B03 --> B05[T-BLT-05 reflective + realm facts]
+  BUG05[T-BUG-05 reflective + realm live fix] --> B05
+  B05 --> B06[T-BLT-06 tsir/0.3 libCall.form]
+  FLOW03[T-FLOW-03 programFlows] --> B06
+  B06 --> B07[T-BLT-07 FACADE by form]
+  CHK06[T-CHK-06 fixed tuples, fulfils T-P0-67] --> B07
+  FLOW09[T-FLOW-09 SMT flow sites] --> B07
+  P255[.plan T-P2-55] --> B07
+  PS17[.plan T-PS-17] --> B07
+  B07 --> B08[T-BLT-08 constructor forms, fulfils T-P2-59]
+  CHK06 --> B08
+  FLOW06[T-FLOW-06 library flow facts] --> B08
+  P255 --> B08
+  B08 --> B09[T-BLT-09 id gate, parity test deleted]
+  TRK01[T-TRK-01 federation] --> B09
+  B09 --> EXIT[T-BLT-EXIT]
+  B01 --> FLOW06
+  B05 --> FLOW06
+  B01 --> FLOW11[T-FLOW-11 total opaque relation]
+  B05 --> FLOW11
+  B06 --> CHK06
+  B02 --> SRC04[T-SRC-04 freshness through sources]
+  B08 --> SRC04
+  B08 --> OUT03[T-OUT-03 backward mode]
+  B07 --> RUN05[T-RUN-05 encoder/replay contract]
+  B08 --> RUN05
+  classDef ext fill:#f5f5f4,stroke:#a8a29e,color:#44403c
+  class SRC01,FLOW01,FLOW10,SRC03,FLOW08,BUG06,P256,BUG05,FLOW03,CHK06,FLOW09,P255,PS17,FLOW06,TRK01,FLOW11,SRC04,OUT03,RUN05 ext
+```
+Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which later tasks consume BLT's modules.
+
+## Sequencing
+- **Front column (D-10 §7).** BLT-01 → BLT-04 → BLT-02 → BLT-03 → BLT-05 → BLT-06 is serial, because these tasks share:
+  - `ownership/exact.ts`, ordered BUG-05 → FLOW-01 → SRC-02 → FLOW-04 → FLOW-10 → **BLT-02 → BLT-05** → FLOW-06;
+  - `lower/expr.ts`, ordered BUG-05 → CHK-04 → FLOW-08 → **BLT-03 → BLT-05 → BLT-06 → BLT-07 → BLT-08**;
+  - the goldens, ordered BUG-05 → BUG-06 → FLOW-04 → **BLT-03 → BLT-05 → BLT-06** → CHK-06 → FLOW-11 → SRC-04;
+  - the parity test, which each switching task shrinks.
+- **Translator column (D-10 §6).** … CHK-06 → **BLT-07** → FLOW-06 → **BLT-08** → OUT-03. BLT-07 and BLT-08 need T-P2-55 merged, and BLT-07 needs T-PS-17 (`smt/src/encode.ts`).
+- **Parity until the end.** T-BLT-01's parity test runs until each table's switch deletes its section; T-BLT-09 deletes the file. Every switch keeps the goldens and corpus byte-identical, and the listed deltas are sound corrections: the C03.4 callbacks, the constructors refused and then modelled, and the reflective additions.
+- **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.
+
+## Expected CCRs
+One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
+
+| Task | Spec | Change |
+|---|---|---|
+| T-BLT-05 | `007-ownership-tier1.md` §4a, §6, §10 | The mutation, reflective and realm lists reference the catalogue |
+| T-BLT-06 | `005-tsir-v0.md` §6, §7, §8; `014-jsarray-semantics.md` §6.3; `015-jscollections-semantics.md` §2–§4 | `tsir/0.3`, `libCall.form`, forms named |
+| T-BLT-07 | `014-jsarray-semantics.md` §6.3 | The facade table is keyed by the recorded form |
+| T-BLT-08 | `015-jscollections-semantics.md` §2/§3; `016-construct-coverage.md`; `008-tsl-diagnostics.md` (append-only) | Constructor forms; TSL-E205 details |
+
+T-BLT-09 edits only process documents (`.plan/PROTOCOL.md`, `.plan/CONVENTIONS.md`, a merge-gate row in `spec/process/definitions-of-done.md`). No ADR changes (D-03 "Spec and ADR impact").
+
+## Exit gate (T-BLT-EXIT)
+Taken from D-03 "Verification":
+- **Tables.** 26 fact tables become the catalogue, `FACADE` and `EFFECT_ROWS`. Id-parsing idioms go from 12 to 1 (gated by step 83), and owner-alias sites from 12 to 1.
+- **Byte identity.**
+  - TSIR goldens after BLT-02 and BLT-03, except the listed constructor refusals.
+  - The Lean corpus after BLT-07.
+  - After BLT-06, golden diffs are only the added `form` keys.
+- **The D-03 probe re-run:**
+  - `hasOwn`/`Reflect.has` on a non-exact operand → TSL-E305/E310;
+  - `new Map(m)`/`new Set(s)` → translated and agreeing with Node;
+  - `new Set("ab")` → TSL-E205;
+  - opaque registered calls → listed in `module.externals`.
+- **Compile-time completeness.** A missing `FACADE` row fails `tsc`, and an unclassified lib member fails `builtins-lib.test.ts`.
+- **Cost of a new built-in.** Measured by T-BLT-09's dry run.
+- **The deletion check** (`rg`, listed in T-BLT-EXIT), T-P2-59 `done`, and `libCallForm` left only for SMT, whose removal **T-RUN-05** owns.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Canonicalisation merges owners whose facts differ | T-BLT-04 checks per **spelled** owner; a divergence is a test failure, never a silent merge (D-03 "Open risks") |
+| T-BLT-05 or T-BLT-04 refuses more than T-BUG-05 did | The extra refusals are sound (ADR-EL-012) and each is listed with its ECMA-262 section; the census delta is reported; `//@ exact` remains the escape hatch |
+| `selectForm` without checker facts disagrees with the front | T-BLT-06's `form-migration.test.ts` (b) re-derives every golden call's form without checker facts, and a disagreement is fixed in `selectForm`'s TSIR rules |
+| `.plan` T-P2-53, T-P2-26 or T-P0-45 add rows to the deleted tables | BLT-01/03/07 port merged rows. If one of those tasks is claimed while a BLT task is todo, V10 forces the edge and its rows reach the catalogue first |
+| A second schema change is needed | Stop under PROTOCOL §10: a superseding decision and a separate `tsir/0.4` after T-BLT-06 (D-10 §5) |

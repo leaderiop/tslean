@@ -1,0 +1,254 @@
+---
+id: T-RUN-03
+title: "Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings"
+phase: RUN
+lane: drt
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-RUN-02, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17]
+human_gate: null
+touches:
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/drt/test/probe.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/cli/test/replay-target.test.ts"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/test/analyze.test.ts"
+  - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/analyze-bigint.test.ts"
+  - "packages/cli/test/fixtures/analyze-lean-replay/**"
+  - "packages/smt/src/reify.ts"
+  - "packages/smt/src/replay-target.ts"
+  - "packages/smt/test/replay-rules.test.ts"
+  - "spec/components/010-smt-analyzer.md"
+  - "spec/components/009-drt-encoding.md"
+  - "docs/cli.md"
+kpis: [TSL-S8, TSL-S3]
+adrs: [ADR-EL-015, ADR-EL-014]
+evidence: []
+ccr: null
+decision: [D-06, D-08, D-10]
+findings: [C06.3]
+fulfils: []
+relates: [T-PS-07]
+---
+
+# T-RUN-03 — Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings
+
+## Goal
+
+**The probe.** `packages/drt/src/probe.ts` runs one input on the TS runner and on the Lean oracle, and classifies the pair. It is the generalisation of `runSingle`. DRT's confirmation, shrinking and time-sensitive retries use it, with per-call isolation and a fresh oracle process, and the DRT reports stay byte-identical.
+
+**Both sides in analyze.** `ts-lean analyze` asks both sides on **every** replay attempt: every fraction set, every block-and-re-solve round, exact and havoc alike. The production adapter maps the probe's Lean side onto `LeanReplay`.
+
+**Oracle build and flags.**
+- In corpus mode `tsl-oracle` is built lazily, on the first replay of a run, through the pipeline's `buildOracle` on the toolchain port.
+- `--oracle <exe>` overrides the oracle, which is also the test seam.
+- `--lean-replay auto|off` controls replay (default `auto`).
+- Every skip records its reason: no oracle entry (with the translator's refusal), an argument with no tsl-value form (for example `u: bigint`), the oracle unavailable (with the build's first error), or disabled.
+
+**Evidence and findings.**
+- `ReplayEvidence` gains `lean`, from the confirming or last attempt, and `findings`, from every attempt.
+- A TS/Lean disagreement is a **translation-divergence finding**. It never changes the verdict, and it carries the tsl-value request line and a `ts-lean drt --only <fn>` replay command.
+
+**Report format.** `smt-analyze/3` is the one bump (D-10 §8). It carries the Lean side and the findings per row, plus `modules: [{path, tsirHash}]` from `moduleHash`.
+
+**Specs.** Spec 010 §7 and spec 009 §7 are revised.
+
+## Why
+
+- **C06.3.** ADR-EL-015: "Counterexamples are replayed on the real TypeScript and Lean oracle before they are reported."
+  - No code sends a replay to the Lean oracle today (`reify.ts:682` calls only the TS runner).
+  - A TS/Lean disagreement at an attempted input is a translator or model defect of the same class as a DRT divergence. Today it disappears silently, whether or not the TS side confirms the violation (D-06 Decision 6, "Why both, every time").
+
+## Findings addressed
+
+- **C06.3**, the corpus-mode half: both sides on every attempt, explicit skip reasons, findings, flags and report fields. T-RUN-04 closes the `--project`/`--bench` oracle build.
+
+## Decision
+
+- **D-06 Decision 6.** Every attempt runs on both sides, and the oracle is built lazily. In corpus mode that is `lake build tsl-oracle` at the repo root, through D-07's `buildOracle` (T-PIPE-05). The flags are `--oracle`/`--lean-replay`, and the skip reasons are the four listed above.
+- **D-06 Decision 7, binding.** The TS/Lean table:
+
+  | TS side | Lean side | Verdict | Finding |
+  |---|---|---|---|
+  | confirms | `agree` | REFUTED | none |
+  | confirms | `diverge` | REFUTED | translation divergence |
+  | confirms | `outside` | REFUTED | none (recorded) |
+  | confirms | `skipped` | REFUTED | none (reason recorded) |
+  | does not confirm | `diverge` | unconfirmed | translation divergence |
+  | does not confirm | anything else | unconfirmed | as today |
+  | `outside` / `failed` | any | unconfirmed | a divergence only when Lean diverges from a captured TS value |
+  | any | `harness` | as by TS | harness finding, never agreement |
+
+- **D-06 Interface sketch.** `probe.ts` (`ProbeEnv`, `LeanSide`, `ProbeRun`, `DifferentialProbe`, `openDifferentialProbe`), `ReplayFinding`, and the cli adapter mapping `ProbeRun → LeanReplay`.
+  - `ProbeEnv.ctx` becomes `codec: ValueCodec` after T-VAL-04.
+  - Request arguments are encoded with `codec.encodeAt` and written with plain `toJson`, since after T-VAL-05 no workaround exists (D-10 §8).
+- **D-08.** `claims` owns how a translation divergence gates a report. This task lands the fields; T-CLAIM-03/05 judge them. Level words are unchanged here.
+- **D-10 §8.** The single `smt-analyze/3` bump happens here, with module hashes; that is why this task depends on T-CLAIM-01 for `moduleHash`. T-CLAIM-03 changes no format.
+
+## Read first
+
+- `.tasks/decisions/D-06-ts-runner-and-replay.md`: Decision 6–7, the Interface sketch (probe, ReplayFinding, cli adapter mapping), Tests "Probe" and "CLI Lean-side tests", Migration path 3, Open risks.
+- `.tasks/decisions/D-08-claim-levels.md`: `ReplayOutcome` and the `smt-analyze/3` row in its report table. That is where these fields go next.
+- `packages/drt/src/run.ts`, as T-RUN-01 and T-PIPE-05 left it: `OracleProcess` (`:157`), `syncProbe`, `runSingle`, `investigate`, `runFunction`'s retry, `describeNode`/`describeLean`.
+- `packages/drt/src/compare.ts`: `classify`, `parseLeanLine`.
+- `packages/cli/src/pipeline/drt-corpus.ts` (T-PIPE-05): `corpusFunctions`, `buildOracle(tc, root)`.
+- `packages/cli/src/replay-target.ts` and `packages/smt/src/replay-target.ts` (T-RUN-02).
+- `packages/cli/src/commands/analyze.ts`: the args, `runAnalyze`, `rowJson`, the summary and stdout.
+- `packages/tsir/src/canonical.ts#moduleHash` (T-CLAIM-01).
+- `packages/cli/test/analyze-bigint.test.ts` (T-BUG-01); the fake/proxy oracle in `packages/cli/test/drt-gate.test.ts` (moved there by T-PIPE-05 from `drt/test/run.test.ts:141–230, :300–360`).
+- `spec/components/010-smt-analyzer.md` §7; `spec/components/009-drt-encoding.md` §7.
+
+## Deliverables
+
+- **`packages/drt/src/probe.ts`** (new): `openDifferentialProbe(env, isolation)`. For each call it:
+  - encodes the request from the JS args with `codec.encodeAt` per `fn.params`. A failure makes the Lean side `skipped: "argument <name> (<path>): <reason>"`, and the TS side still runs;
+  - skips the Lean side with the refusal reason when `fn.refused !== null`;
+  - runs the TS side on an `openTsRunner` (T-RUN-01) and the Lean side on an `OracleProcess`;
+  - builds `node = captureNode(...)`, then `verdict = classify(node, lean, sig, types)` when Lean answered.
+
+  It never rejects.
+- **`packages/drt/src/run.ts`:** `runSingle` is replaced by the probe. `investigate` (confirm, shrink, final re-run) and `runFunction`'s time-sensitive retry open a probe with `isolation: "per-call"` and a fresh oracle process, the same semantics as today. The DRT reports are byte-identical.
+- **`packages/drt/src/index.ts`:** exports `probe.ts`.
+- **`packages/smt/src/replay-target.ts`:** adds `ReplayFinding`.
+- **`packages/smt/src/reify.ts`:**
+  - Every attempt records `run.lean` and appends findings per the Decision 7 table.
+  - `ReplayEvidence` gains `lean: LeanReplay` (confirming or last attempt) and `findings: readonly ReplayFinding[]` (all attempts, in order), plus the request line of the reported attempt.
+  - The verdict logic is unchanged: the Lean side never upgrades or downgrades.
+- **`packages/cli/src/replay-target.ts`:**
+  - `openReplayTarget({ timeoutMs, functions, oracle })` wraps `openDifferentialProbe`.
+  - Its Lean side is mapped: `skipped` → `skipped`; an `agree` verdict → `agree`; `divergence` → `diverge` (kind, `describeNode`, `describeLean`); `outside` → `outside`; `harness` → `harness`.
+  - `oracle` is resolved **lazily**: the first `replay` call triggers `buildOracle(tc, root)` unless `--oracle` was given. A build failure makes every Lean side `skipped: "oracle unavailable: <first build error>"`.
+  - The T-RUN-02 placeholder skip is removed.
+- **`packages/cli/src/commands/analyze.ts`:**
+  - `--oracle <exe>` and `--lean-replay auto|off`, parsed and described in `ANALYZE_HELP`.
+  - In corpus mode the adapter is given `corpusFunctions` for the analyzed modules and the lazy oracle. In `--project`/`--bench` mode the Lean side is `skipped: "project/bench oracle build: T-RUN-04"` until T-RUN-04 replaces it.
+  - The report is `smt-analyze/3` and **conforms to T-CLAIM-01's `AnalyzeReportView` / `AnalyzeRowView`** (`packages/cli/src/claims.ts`), the contract `claimInvariants` checks. See the next bullet for the field list.
+  - The report stays byte-identical across runs (no timestamps; oracle build time goes to the timings file).
+- **The `smt-analyze/3` contract**, with exact names and shapes:
+  - **Report fields:**
+    - `reportVersion: "smt-analyze/3"`;
+    - `modules: [{ path, tsirHash }]`: one per analyzed module, `tsirHash = moduleHash(m)` (64 lower-case hex), sorted by `path`, unique;
+    - `summary.{functions, refuted, unconfirmed, bounded, unknown}`: the per-function counts, names and meanings unchanged from `smt-analyze/2`;
+    - `functions`: the rows.
+  - **Row fields** (`AnalyzeRowView`), in the existing key order: `module, fn, verdict, depth?, query?, reason?, input?, defaulted?, result?`.
+    - A REFUTED row carries `input` and `result` (the replay record, T-PS-20).
+    - An `unconfirmed` row carries `reason`.
+    - A BOUNDED row carries `depth` and neither `input` nor `result`.
+    - `verdict` keeps today's words (`REFUTED | unconfirmed | BOUNDED | unknown`). Turning the replay record into the raw `confirmed` fact that `claims` judges is T-CLAIM-03's (D-08; T-CLAIM-01's `ReplayOutcome` doc comment).
+  - **Keys added after `result` on every REFUTED/unconfirmed row.** They are not part of the view, but the view permits them:
+    - `lean`: exactly the `ReplayOutcome.lean` union of T-CLAIM-01, which is D-06's `LeanReplay`: `{k:"agree"}`, `{k:"diverge", kind, ts, lean}`, `{k:"outside", reason}`, `{k:"harness", detail}` or `{k:"skipped", reason}`;
+    - `findings`: `[{ k, args (tsl-value/0 JSON), request, kind, ts, lean, replay: "pnpm ts-lean drt --only <fn>" }]`, `k` ∈ `translation-divergence | harness`.
+  - **Keys added to `summary`:** `queries` (kept from `/2`), `translationDivergences`, and `leanSkipped` (a count per skip-reason class). `claimInvariants` ignores keys outside the view.
+  - stdout prints one line per finding.
+- **Tests** (below), including the fixture `packages/cli/test/fixtures/analyze-lean-replay/`:
+  - `tsconfig.json`;
+  - `src/m.ts`, with one function whose `ensures` is false at a known input and one correct function;
+  - `fake-oracle.mjs`, a JSON-lines oracle that answers a scripted wrong `ok` for one function and delegates nothing else.
+- **`packages/cli/test/analyze-bigint.test.ts`:** extended **only** with the expected `lean` field: `skipped`, with a reason naming `u` and `bigint` (D-06 Consequences 1). Every other assertion stays byte-identical.
+- **`spec/components/010-smt-analyzer.md` §7:** replay through the port on both sides, the Decision 7 table, skip reasons, findings, the `smt-analyze/3` fields, and `stack → outside` (if T-RUN-02 did not already land it). **`spec/components/009-drt-encoding.md` §7:** the differential probe as the one "one input on both sides" operation, used by DRT confirmation and SMT replay. One CCR.
+- **`docs/cli.md`:** `analyze --oracle`, `--lean-replay`, the new report fields and the finding lines.
+
+## Interface
+
+```ts
+// packages/drt/src/probe.ts (D-06 sketch; ctx → codec after T-VAL-04)
+export interface ProbeEnv { readonly codec: ValueCodec; readonly timeoutMs: number; readonly oracle: OracleCommand | { readonly unavailable: string } }
+export type LeanSide = { readonly k: "answered"; readonly answer: LeanAnswer } | { readonly k: "skipped"; readonly reason: string }
+export interface ProbeRun { readonly ts: TsOutcome; readonly node: NodeCapture; readonly lean: LeanSide; readonly verdict: Verdict | null; readonly request: string | null }
+export interface DifferentialProbe { run(fn: DrtFunction, args: readonly unknown[]): Promise<ProbeRun>; close(): void }   // never rejects
+export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "per-module"): DifferentialProbe
+
+// packages/smt/src/replay-target.ts (added)
+export type ReplayFinding =
+  | { readonly k: "translation-divergence"; readonly args: readonly unknown[]; readonly request: string | null; readonly kind: string; readonly ts: string; readonly lean: string }
+  | { readonly k: "harness"; readonly args: readonly unknown[]; readonly detail: string }
+// ReplayEvidence gains: readonly lean: LeanReplay; readonly findings: readonly ReplayFinding[]; readonly request: string | null
+
+// packages/cli/src/replay-target.ts
+export function openReplayTarget(options: {
+  readonly timeoutMs: number
+  readonly functions: (fnId: string) => DrtFunction | { readonly refused: string }
+  readonly oracle: () => OracleCommand | { readonly unavailable: string }   // lazy; built at most once per run
+}): ReplayTarget & { close(): void }
+```
+
+## Instructions
+
+1. Claim this task when T-RUN-02, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07 and T-PS-17 are `done`.
+2. **Baseline:**
+   - `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt0`;
+   - `pnpm ts-lean analyze --out /tmp/a0.json` and `--bench --out /tmp/b0.json`;
+   - the list of REFUTED/unconfirmed rows over `fixtures/apps`.
+3. Write `probe.test.ts` (red) with the fake/proxy oracle:
+   - agree;
+   - diverge (the oracle answers a different value);
+   - outside (the oracle answers `{"fail":…}`);
+   - harness (a garbled or error answer);
+   - skipped, when the function has no oracle entry;
+   - skipped, for a bigint argument (the TS side still runs and returns).
+4. Implement `probe.ts`. Switch `investigate`, the retry and confirmation to it, and delete `runSingle`. Check that DRT `pr` is byte-identical to the baseline.
+5. Extend `reify.ts` with `lean`/`findings`/`request`. Extend `replay-rules.test.ts` with the Decision 7 rows through the scripted target, and check that findings accumulate across block-and-re-solve attempts.
+6. Extend the cli adapter with the Lean side and the lazy oracle. Extend `replay-target.test.ts` so every `Verdict` bucket and `LeanSide` variant maps exhaustively (`satisfies never`).
+7. Add the analyze flags, the `smt-analyze/3` report fields and module hashes, the summary counters and the stdout lines. Update `analyze.test.ts` (report shape, determinism) and `analyze-bigint.test.ts` (the `lean` field only).
+8. Add `analyze-lean-replay.test.ts`:
+   - (a) `analyze --project <fixture> --oracle <fixture>/fake-oracle.mjs` gives a translation-divergence finding on the scripted function, while the verdict stays as the TS side decides;
+   - (b) against the real `tsl-oracle` (built once in `beforeAll` through the toolchain port), a corpus fixture with a false `ensures` gives `lean: agree`;
+   - (c) `--lean-replay off` makes every row `lean: skipped: "disabled"`;
+   - (d) with no toolchain (`TSL_LAKE=/nonexistent`) and no `--oracle`, every row is `lean: skipped: "oracle unavailable: …"` and the exit code is unchanged.
+9. **ADR-EL-015 audit.** `pnpm ts-lean analyze --out /tmp/a1.json`: every REFUTED/unconfirmed row over `fixtures/apps` has a `lean` field. Record the counts by `lean.k` in the handoff.
+10. Update the specs and the docs, then run `pnpm check` and `node .tasks/tracker.mjs`.
+
+## Tests replaced (deleted / moved)
+
+- **New at the interface:**
+  - `packages/drt/test/probe.test.ts`;
+  - `packages/cli/test/analyze-lean-replay.test.ts` (fake oracle, real oracle, disabled, unavailable);
+  - the Decision 7 rows in `packages/smt/test/replay-rules.test.ts`;
+  - the `Verdict`/`LeanSide` exhaustiveness in `packages/cli/test/replay-target.test.ts`.
+- **Deleted as waste:** the `runSingle`-specific tests, now covered by `probe.test.ts`. Their fake-oracle fixtures are reused.
+- **Kept unchanged (regression guards):**
+  - the DRT `pr` gate and reports, byte-identical;
+  - `packages/cli/test/analyze-bigint.test.ts` except the added `lean` field;
+  - `packages/cli/test/smt-differential.test.ts`;
+  - `scripts/drt-mutation.mjs`.
+
+## Acceptance criteria
+
+- [ ] `rg -n 'runSingle' packages` → no match
+- [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
+- [ ] `pnpm vitest run packages/drt/test/probe.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze-bigint.test.ts packages/cli/test/analyze.test.ts` → green
+- [ ] `pnpm ts-lean analyze --out /tmp/a1.json` → `reportVersion` is `smt-analyze/3`; `modules` lists every analyzed module with its `tsirHash`; every REFUTED and unconfirmed row has a `lean` field (a jq check in the handoff: `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.lean == null)] | length'` → `0`)
+- [ ] T-CLAIM-01's view parses a RUN-03 report. A test in `packages/cli/test/analyze.test.ts`:
+  - types the parsed `/tmp/a1.json` (and a `--bench` report) as `AnalyzeReportView` (a compile-time check: the test file imports the type from `packages/cli/src/claims.ts`);
+  - asserts `claimInvariants(report)` → `[]`;
+  - asserts every REFUTED/unconfirmed row's `lean` satisfies T-CLAIM-01's `ReplayOutcome["lean"]` union exactly, `k` included.
+- [ ] Two runs of `pnpm ts-lean analyze --bench --out …` → byte-identical reports
+- [ ] `node scripts/drt-mutation.mjs` → 100 % detected (the probe did not weaken confirmation)
+- [ ] Spec 010 §7 and 009 §7 revised; spec scripts → exit 0; `docs/cli.md` documents the flags
+- [ ] `pnpm check` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0
+
+## Pitfalls
+
+- **Oracle build cost.** A cold `lake build tsl-oracle` takes minutes. Build lazily, at most once per run, and only when a counterexample reaches replay. Most corpus functions end BOUNDED with no replay at all. Record the build time in the timings file, never in the report.
+- **Fake-oracle drift.** Keep at least one real-oracle end-to-end test, (b) above (D-06 Open risks).
+- **The request line must be the probe's own.** Encode it from the JS args with `codec.encodeAt` at the parameter types. Never re-read inputs from a report through a type.
+- **The verdict is never changed by the Lean side.** A `diverge` with a TS confirmation is REFUTED **plus** a finding. The replay-rules table pins this. Gating the report on findings is D-08's job (T-CLAIM-03/05), not this task's.
+- **Keep `stack` → outside** from T-RUN-02. A Lean `fail`/`none`/timeout/crash is `outside` too (ADR-EL-014).
+
+## Out of scope
+
+- Building an oracle for `--project` and for the bench's scratch modules: T-RUN-04.
+- Judging claim levels and gating on findings: T-CLAIM-03 and T-CLAIM-05.
+- The wire contract (`__result`, dual bindings): T-RUN-05.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

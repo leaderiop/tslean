@@ -1,0 +1,137 @@
+---
+id: T-BLT-09
+title: "Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated"
+phase: BLT
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-BLT-08, T-TRK-01]
+human_gate: null
+touches:
+  - "packages/front/test/builtins-parity.test.ts"
+  - "scripts/check-builtin-ids.mjs"
+  - "scripts/check-steps/83-builtin-ids.mjs"
+  - "tests/check-builtin-ids.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "scripts/check-plan.mjs"
+  - ".plan/PROTOCOL.md"
+  - ".plan/CONVENTIONS.md"
+kpis: []
+adrs: [ADR-EL-005]
+evidence: []
+ccr: null
+decision: [D-03, D-10]
+findings: [C03.2, C03.7]
+fulfils: []
+relates: []
+---
+
+# T-BLT-09 — Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated
+
+## Goal
+Four things close the catalogue work:
+- **Parity test.** The temporary parity test is deleted.
+- **Check step 83, `scripts/check-builtin-ids.mjs`.** It fails `pnpm check` on:
+  - a `lib:es/` or `x:es/` string literal, a `#prototype` regex, or a `#constructor` suffix test anywhere in `packages/*/src/**` outside `packages/tsir/src/builtins/**`;
+  - a `FormId` that spec 014 §6.3 and spec 015 do not name, or a spec form that is not a `FormId`.
+- **Process docs.** PROTOCOL §8, CONVENTIONS §4/§8 and the federated append-only list name the catalogue's area files as the append-only built-in files.
+- **Recorded cost.** Adding a dry-run built-in (`Array#prototype.findIndex`) is measured and recorded.
+
+## Why
+- **C03.2.** Twelve id-parsing idioms existed because nothing stopped a thirteenth. T-BLT-02/03/05/07 deleted them. Without a gate, the next consumer that needs "is this `Array#map`?" will write a regex again. The gate makes `builtins/ref.ts` the only parser structurally, the way `check-front-hygiene` keeps TS AST knowledge in the front end.
+- **C03.7.** "Adding one built-in touches two packages and several commits" (T-P2-30: ff09f81b, 20d72576). The measurement proves the new cost, and the process documents make the new path the documented one.
+
+## Findings addressed
+- **C03.2 (full):** gated, so the single parser stays single.
+- **C03.7 (full):** the dry-run cost is measured (target: a catalogue row + a `FACADE` entry + the Lean facade + a grid row, against today's 5–7 places), and the extension point is re-documented.
+
+## Decision
+- **D-03 "Consequences", BLT-09 (same id per D-10 §12).**
+  - Delete the parity test.
+  - Add `scripts/check-steps/NN-builtin-ids.mjs`: no `lib:es/`/`x:es/` literal, `#prototype` regex or `#constructor` suffix test outside `packages/tsir/src/builtins/**`, tests and goldens.
+  - Add a spec check that every `FormId` appears in spec 014 §6.3/015.
+  - Update PROTOCOL §8 and CONVENTIONS §4/§8: the append-only per-area file becomes `packages/tsir/src/builtins/es/<area>.ts` plus the `es/index.ts` import block.
+- **D-03 "Verification":** the cost of adding a built-in is counted for a dry-run row such as `Array#prototype.findIndex`.
+- **D-10 §2:** "No other module parses an id string. T-BLT-09's gate and T-OUT-02's deep-import gate enforce the parts they can." Step number 83 is fixed by D-10 (82 is PIPE's seam gate, 84 is OUT-02's import gate).
+- **D-01 §6:** process documents are edited by a normal task with review. This task depends on T-TRK-01, which federated `.tasks` into `scripts/check-plan.mjs`, so the append-only list lives there now.
+
+## Read first
+- `scripts/check-front-hygiene.mjs` and `scripts/check-steps/70-front-hygiene.mjs`: the pattern for a source-scan gate and its step module.
+- `scripts/check-steps/README.md`: step bands (`80`–`89` DRT/SMT checks; a front/TSIR gate numbered 83 per D-10).
+- `spec/process/definitions-of-done.md`: the merge-gate table (append a row with the next free live number; reservations are re-pointed like every task since T-M0-16 did, `check-dod-table` enforces it).
+- `.plan/PROTOCOL.md` §8 (the append-only list naming `packages/front/src/registry/<area>.ts`) and `.plan/CONVENTIONS.md` §4 and §8 ("A library model (front-end) | a new `packages/front/src/registry/<area>.ts`").
+- `scripts/check-plan.mjs` after T-TRK-01: its append-only list (the successor of `.tasks/tracker.mjs`'s `APPEND_ONLY`).
+- `packages/tsir/src/builtins/forms.ts` (`FORM_IDS`); `spec/components/014-jsarray-semantics.md` §6.3 and `015-jscollections-semantics.md` §2–§4 (FormIds added by T-BLT-06 and T-BLT-08).
+
+## Deliverables
+- **Deleted:** `packages/front/test/builtins-parity.test.ts`, with whatever sections T-BLT-02/03/05 left.
+- **`scripts/check-builtin-ids.mjs`.** The rules:
+  - **(a)** It scans `packages/*/src/**/*.ts` except `packages/tsir/src/builtins/**` for:
+    - the string literals `lib:es/` and `x:es/`;
+    - the regex fragments `#prototype` and `Array#`;
+    - `endsWith("#constructor")` and `includes("#prototype.")`.
+  - **(b)** It reads `FORM_IDS` and checks each appears in backticks in spec 014 §6.3 or spec 015. Every backticked token in those sections shaped like a form id (`<Owner>.<member>[:variant]`) must be a `FormId`.
+  - **(c)** `packages/tsir/src/builtins/**` imports no `node:` or `typescript` module and names no `effect`.
+  - It exits 1 with `file:line: rule` lines. A `--self-test` mode runs the rules on in-memory samples, so the gate is testable.
+- **`scripts/check-steps/83-builtin-ids.mjs`:** `title = "built-in ids parsed only by the catalogue"`; `run()` spawns `node scripts/check-builtin-ids.mjs`.
+- **`tests/check-builtin-ids.test.ts`:** each rule red on a planted sample and green on the repository.
+- **`spec/process/definitions-of-done.md`:** a new merge-gate row (append-only) for step 83.
+- **`scripts/check-plan.mjs`:** add `packages/tsir/src/builtins/es/index.ts` (the area import block) to the append-only list.
+- **`.plan/PROTOCOL.md` §8:** the built-in extension point is "`packages/tsir/src/builtins/es/<area>.ts` (one file per area) plus one import line in `packages/tsir/src/builtins/es/index.ts` (append-only)". `packages/front/src/registry/<area>.ts` remains for **library adapters only** (Effect, ADR-EL-016).
+- **`.plan/CONVENTIONS.md` §4/§8:** the same, plus "a modelled built-in form is a catalogue form + a `FACADE` row + the Lean facade + a grid row".
+
+## Interface
+```sh
+node scripts/check-builtin-ids.mjs              # exit 0 = clean; exit 1 = one "file:line: rule" line per finding
+node scripts/check-builtin-ids.mjs --self-test  # runs rules (a)–(c) on built-in samples; exit 0 when every sample behaves
+```
+
+## Instructions
+1. **Claim.** Confirm T-BLT-08 and T-TRK-01 are done. `node scripts/check-plan.mjs` now gates `.tasks`, and `.tasks/tracker.mjs` is gone.
+2. **Scan before writing the gate.** Run `rg -n 'lib:es/|x:es/|#prototype|#constructor' packages/*/src --glob '!packages/tsir/src/builtins/**'`. Every hit is either a leftover from an earlier BLT task or a legitimate non-parsing mention. A leftover must be removed in a separate commit, citing the task that should have removed it. A legitimate mention, such as a comment, gets a narrow exemption (comments are skipped by the scanner).
+
+   `libCallForm` in `packages/smt/src/encode.ts` (removed later by T-RUN-05) is **not** an id literal and is not flagged.
+3. **Write the gate, its self-test, the step module and the test.** Then run `node scripts/check-builtin-ids.mjs` → exit 0 and `pnpm vitest run tests/check-builtin-ids.test.ts` → pass.
+4. **Delete the parity test.**
+5. **Process documents.** Update PROTOCOL §8, CONVENTIONS §4/§8, the check-plan append-only list, and the DoD merge-gate row.
+
+   Run `node scripts/check-dod-table.mjs` (via `pnpm check`) and `node scripts/check-plan.mjs`.
+6. **Dry-run cost.** On a scratch branch that is **not** merged:
+   - add `Array#prototype.findIndex` as a modelled form, with its catalogue row form, `FACADE` row, Lean `findIndexM` facade and one grid row;
+   - run the gates;
+   - record the files touched (`git diff --stat`) and the elapsed steps in the handoff;
+   - delete the branch.
+
+   The numbers go into T-BLT-EXIT's report as the C03.7 measurement.
+7. `pnpm check`, then `node scripts/check-plan.mjs`.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** `tests/check-builtin-ids.test.ts` (each rule red on a planted sample, green on the repository), and `--self-test`.
+- **Deleted:** `packages/front/test/builtins-parity.test.ts`. It was temporary by design (D-03 "Migration path"). The catalogue's own tests (`builtins-ref`, `builtins-catalogue`, `builtins-forms`, `builtins-lib`) and the byte-identical goldens and corpus of each switch replace it.
+- **Kept unchanged (regression guards):** every catalogue, facade and e2e suite.
+
+## Acceptance criteria
+- [ ] Gate green: `node scripts/check-builtin-ids.mjs` exits 0 on the repository, and `node scripts/check-builtin-ids.mjs --self-test` exits 0.
+- [ ] Gate red on a plant: `pnpm vitest run tests/check-builtin-ids.test.ts` → pass. The test plants `"x:es/Array#prototype.map"` in a temp copy of a `packages/front/src` file and expects exit 1 with that `file:line`.
+- [ ] Form-to-spec: rule (b) passes, and removing one `FormId` from spec 014 §6.3 makes it fail (shown in the test).
+- [ ] Parity test gone: `test ! -e packages/front/test/builtins-parity.test.ts` exits 0.
+- [ ] Step wired: `pnpm check` runs step 83 (visible in its output) and exits 0. `check-dod-table` accepts the new merge-gate row.
+- [ ] Process docs: `rg -n "packages/front/src/registry/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` shows the line qualified as "library adapters only". `rg -n "builtins/es/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` → matches in both.
+- [ ] C03.7 measured: the handoff records the dry-run's `git diff --stat` (expected: 1 catalogue data file, `facade.ts`, 1 Lean facade file, 1 grid script, plus generated grid output and tests).
+- [ ] `node scripts/check-plan.mjs` exits 0.
+
+## Pitfalls
+- **Tests and goldens are exempt on purpose.** They must spell real ids to test the parser (D-03's gate wording: "outside … tests and goldens"). Scan only `packages/*/src`.
+- **Comments.** Source comments cite ids (for example `// x:es/ObjectConstructor#keys`). Skip comments with a real tokenizer pass, the way `check-lean-axioms.mjs` is "lexer-faithful" (T-P2-45), rather than a line regex, or the gate is noisy and gets weakened.
+- **Don't widen the gate to `pkg:` ids.** Adapter rows (Effect) legitimately spell `pkg:effect/…` in `packages/front/src/registry/effect.ts` and the adapter (ADR-EL-016).
+- **Step numbering.** 82 is PIPE's `82-lean-seam.mjs` and 84 is OUT-02's `84-translate-imports.mjs` (D-10). Take 83 even if one of them has not landed yet.
+
+## Out of scope
+- Removing `libCallForm` from SMT: **T-RUN-05**, which edits `packages/smt/test/precision.test.ts` and `smt/src/encode.ts` and depends on T-BLT-08.
+- New built-in forms, beyond the dry run, which is never merged.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

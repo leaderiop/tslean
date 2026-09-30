@@ -1,0 +1,75 @@
+# `.tasks/` — the architecture-deepening programme
+
+> **What this is.** This directory plans the resolution of everything the architecture review of 2026-09-30 found: 11 deepening candidates (C01–C11) and 4 confirmed bugs (B1–B4), plus the findings the decision records added. It is a **federated task root of the `.plan/` system** (D-01), not a second plan. It uses the same protocol, the same claim lock, one dependency graph across both roots, and one CCR counter.
+>
+> **Binding order of authority:** `.plan/PROTOCOL.md` > the decision records in `decisions/` > the task files. When a task and a decision disagree, the decision wins. When a decision is wrong, follow PROTOCOL §10 and propose a superseding `D-NN`; never improvise.
+
+## Map
+
+```text
+.tasks/
+├── README.md                this file: map, epics, and what differs from .plan/PROTOCOL.md
+├── FINDINGS.md              the finding register (T1–T2, B1–B4, C01.1 … C11.n); every finding is closed by ≥1 task
+├── TRACKER.md               generated view: never edit by hand
+├── tracker.mjs              validator + generator (rules V1–V10 of D-01); deleted by T-TRK-01
+├── decisions/D-NN-*.md      binding design records (D-01 … D-11)
+├── epics/<EPIC>/README.md   the epic: goal, findings, decisions, task graph, exit gate
+├── epics/<EPIC>/tasks/T-<EPIC>-NN-<slug>.md
+├── reports/                 <EPIC>-exit.md written by each T-<EPIC>-EXIT; FINAL.md by T-TRK-EXIT
+└── templates/               TASK.md, DECISION.md
+```
+
+## Epics
+
+| Epic | Goal | Findings | Decision |
+|---|---|---|---|
+| [TRK](epics/TRK/README.md) | Fold `.tasks` into `check-plan.mjs` and `pnpm check`; order `.plan` phase exits after the epics that bring the code into line with their ADRs; close the programme | T1, T2 | D-01 |
+| [BUG](epics/BUG/README.md) | The four confirmed bugs, each fixed with a regression test at a public interface the deepening keeps | B1–B4 | D-01 §4 (+ D-04, D-05, D-06, D-07) |
+| [FLOW](epics/FLOW/README.md) | One home for flow positions: a field-role table and flow enumeration in `@ts-lean/tsir`, read by exactness, the translator's conversions and SMT | C01.* | D-02 |
+| [REF](epics/REF/README.md) | One declaration reference graph for the whole program, keyed by declaration id | C02.* | D-05 |
+| [BLT](epics/BLT/README.md) | One row per built-in, keyed by resolved origin, read by lowering, ownership and the translator | C03.* | D-03 |
+| [VAL](epics/VAL/README.md) | A round-trip-safe tsl-value/0 codec that alone decides encodability | C04.* | D-04 |
+| [NAME](epics/NAME/README.md) | One owner for the Lean spelling of any reference, with no global state | C05.* | D-05 |
+| [RUN](epics/RUN/README.md) | One real-TS runner; SMT replay through a port, on the real TS **and** the Lean oracle | C06.* | D-06 |
+| [PIPE](epics/PIPE/README.md) | One pipeline module under every CLI command; the Lean toolchain behind a seam with two adapters | C07.* | D-07 |
+| [CLAIM](epics/CLAIM/README.md) | One claim-level judgement; TESTED and ASSUMED producers; the combined per-property report | C08.* | D-08 |
+| [CHK](epics/CHK/README.md) | `tsapi.ts` becomes the checker adapter ADR-EL-003 describes; a detached-mapping mode for the type mapper | C09.* | D-09 |
+| [OUT](epics/OUT/README.md) | The translator returns per-declaration outcomes behind one `translate()` interface | C10.* | D-05 |
+| [SRC](epics/SRC/README.md) | One value-sources module shared by the ownership analyses | C11.* | D-09 |
+
+## Working a task
+
+The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9. Substitute the task path, and regenerate `.tasks/TRACKER.md` where the protocol regenerates `.plan/TRACKER.md`:
+
+```sh
+until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
+git switch main
+grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rmdir .git/tsl-main.lock; exit 1; }
+# edit ONLY the task file (status: claimed, owner, claimed_at, ccr if spec/ changes)
+# if the task has `fulfils: [T-…]`, set that .plan task to claimed with the SAME owner in the same commit
+node .tasks/tracker.mjs --write          # after T-TRK-01: node scripts/check-plan.mjs --write
+git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file> .plan/TRACKER.md] .tasks/TRACKER.md
+rmdir .git/tsl-main.lock
+git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
+```
+
+## What differs from `.plan/PROTOCOL.md` (D-01)
+
+| Topic | `.tasks` rule |
+|---|---|
+| Ids | `T-<EPIC>-NN` (two digits, optional letter), plus `T-<EPIC>-EXIT`. `phase` holds the epic code. |
+| Extra fields | `decision` (≥1 decided D-NN), `findings` (≥1 finding id except in EXIT tasks), `fulfils` (.plan tasks delivered by this task), `relates` (informational). |
+| `priority` | `critical-path` = soundness-bearing: a miss is a silent wrong translation, a false claim level, or a spurious or missed DRT divergence. `normal` = structural. |
+| Shared files | Two open `.tasks` tasks that touch the same file (other than an append-only or regenerated one) **must** be ordered by `depends_on` (V8). The order is decided in the plan, not by whoever claims first. |
+| Regenerated artifacts (D-11) | Files a generator writes and a `pnpm check` gate checks for staleness: `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**` + `lean/TsLeanCorpus.lean`, `packages/cli/test/golden/corpus.report.digest.json`, and both TRACKER files. A task lists one in `touches` when it changes it and names the generator in its acceptance. They never force an ordering edge (like append-only files). After rebasing, the reviewer re-runs the generators (TSIR goldens → Lean corpus → digest) and requires a handoff justification for every change in the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`). Never hand-edit them; the class is closed. See `TRACKER.md` §10 for each artifact's generator and the open tasks that list it. |
+| In-flight `.plan` claims | A `.tasks` task that touches a file of a claimed, in-progress or in-review `.plan` task must depend on it (V10). `.tasks` never edits those files and never re-claims those tasks, except under the PROTOCOL §5 stale-claim rule. |
+| `fulfils` | Paired claim and paired merge. The reviewer also re-runs the `.plan` task's acceptance commands. If a `.plan` agent claims the target first, a plan commit converts the edge to `depends_on`. |
+| Tests | Replace, don't layer. Each task lists new interface tests, deleted waste tests, and the regression guards that stay untouched. |
+| Epic exits | `T-<EPIC>-EXIT` measures the decision's Verification section, runs the deletion check (`rg`), verifies that tests were replaced, appends new domain terms to `.plan/GLOSSARY.md`, and writes `reports/<EPIC>-exit.md`. |
+| Programme exit | `T-TRK-EXIT` re-runs the architecture review over the touched areas, proves every finding is closed and every `fulfils` target is done, and writes `reports/FINAL.md`. |
+
+## Tracking
+
+- `node .tasks/tracker.mjs` validates everything (schema, ids, dependencies across both roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering, in-flight waits). It exits 1 on any error or a stale `TRACKER.md`.
+- `node .tasks/tracker.mjs --write` regenerates [`TRACKER.md`](TRACKER.md): totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables and warnings.
+- After T-TRK-01 the same rules live in `scripts/check-plan.mjs`, which `pnpm check` runs; this script is deleted.

@@ -1,0 +1,211 @@
+---
+id: T-FLOW-04
+title: "Exactness checks every flow site; the four hand-kept lists are deleted"
+phase: FLOW
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: critical-path
+depends_on: [T-FLOW-03, T-SRC-02]
+human_gate: null
+touches:
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/fixtures/ownership-exact/**"
+  - "fixtures/golden/tsir/**"
+  - "spec/components/007-ownership-tier1.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-02, D-10, D-11]
+findings: [C01.1, C01.2, C01.4, C01.9]
+fulfils: []
+relates: []
+---
+
+# T-FLOW-04 — Exactness checks every flow site; the four hand-kept lists are deleted
+
+## Goal
+`exact.ts` checks `nonRecordFlow` and a variance-aware `missingOnWidening` at every `programFlows` site. An interim library provider holds today's `libraryFlows` logic verbatim. The field/index place probe (C01.9) goes red then green, `wideningFlows`/`lambdaResults`/`structuralFlows`/`libraryFlows` are deleted, every census change is justified, and spec 007 §6 references the table.
+
+## Why
+R-Exact (ADR-EL-012, spec 007 §6) is sound only if both predicates run at every place a value lands in a declared type:
+- `missingOnWidening`: a conversion would read a field the value's type lacks, which an excess own key would supply;
+- `nonRecordFlow`: a non-record value lands at a declared record.
+
+Today exactness enumerates those places by hand, in three lists inside `packages/front/src/ownership/exact.ts`:
+- `wideningFlows` (600–651) with `lambdaResults` (575–588);
+- `structuralFlows` (879–949);
+- `libraryFlows` (828–870).
+
+Each review round of T-P3-14 and T-P3-15 found a place they missed (C01.1). `lambdaResults` hand-copies the translator's context rules (C01.2). Argument flows are checked in two different places depending on the callee (C01.4). And `structuralFlows` looks only at `assign` to a **whole local** (`statement.target.k === "local"`, l. 897), so `o.f = xs` and `a[i] = xs` into record-typed slots are unchecked (C01.9, found by reading in D-02).
+
+This task makes exactness read the one enumeration T-FLOW-03 built.
+
+## Findings addressed
+- **C01.1** (part): the three front lists are deleted; exactness has no position list of its own.
+- **C01.2**, front half: `lambdaResults` and `returnValues`-based result sites are deleted. The translator half closes in T-FLOW-05.
+- **C01.4** (part): same-program, local-function-value and modelled library arguments are all `parameter` sites of one enumeration. The lowering relation stays only for opaque sites (T-FLOW-08, T-FLOW-11).
+- **C01.9**, fully: probed red on `main`, green here.
+
+## Decision
+- **D-02 Decision 5:**
+  - `exact.ts` deletes `wideningFlows`, `lambdaResults`, `structuralFlows` and the `libraryFlows` hand list.
+  - At every site it checks `nonRecordFlow(site.value.type, site.to)` and `missingOnWidening(site.value.type, site.to)`, the latter excused as today by `flowExact` on the value.
+  - Both predicates become variance-aware over `fn` targets: parameters contravariant, results covariant.
+- **D-02 Decision 4:** until the catalogue rows land (T-FLOW-06), front exactness uses an **interim `LibraryFlowFacts`**: today's `libraryFlows` logic moved verbatim.
+- **D-02 "Consequences":** `ELEMENT_CALLBACKS`/`FOLD_CALLBACKS` become the interim provider. D-10 §7 then has T-BLT-02 re-key it on catalogue callback facts (C03.4) and T-FLOW-06 replace it.
+- **D-10 §7:**
+  - `exact.ts` order: BUG-05 → FLOW-01 → SRC-02 → **FLOW-04** → FLOW-10 → BLT-02 → BLT-05 → FLOW-06.
+  - spec 007 order: BUG-05 → **FLOW-04** → BLT-05 → FLOW-11 → SRC-04.
+  - TSIR goldens: … BUG-06 → **FLOW-04** → BLT-03 ….
+
+## Read first
+- `packages/front/src/ownership/exact.ts`:
+  - `analyzeExactness` (965–1115), especially `checkBody` and the two loops at ~1030 (`structuralOf` → `nonRecordFlow`) and ~1045 (`widenings` → `missingOnWidening` excused by `flowExact`);
+  - `missingOnWidening` (545–573), which handles records, arrays and options only: **no `fn`, no union target**;
+  - `nonRecordFlow` (713–778), which already handles `fn` variance and unions;
+  - `flowExact` (291–330);
+  - `describeValue`, `describeType`, `REALM_SIX`, `realmSixGap`.
+- `packages/tsir/src/flows.ts` (T-FLOW-03): `programFlows`, `FlowSite` (`checkOnly`), `LibraryFlowFacts`.
+- `packages/tsir/src/decls.ts` and the T-SRC-02 changes in `exact.ts` (`unaliased`/`recordOf`/`fieldValueType` from the lens).
+- `packages/front/test/ownership-exact.test.ts` (836 lines) and `packages/front/test/fixtures/ownership-exact/{input.ts,effect/}`: the observable behaviour of T-P3-04/08/11/14/15. Every probe there must keep its outcome.
+- `packages/translate/src/expr.ts:338-411` (`coerceTo`/`coerceValue`): the conversions `missingOnWidening` mirrors, and T-FLOW-05's added catalogue (D-02 Decision 6: `fn` eta, variant injection from a separately declared record, non-null unwrap, optional-slot wrap).
+- `.plan/phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md` and `T-P3-15-non-record-structural-flow.md`, handoff logs (the review findings and the census method).
+
+## Deliverables
+- **`packages/front/src/ownership/exact.ts`:**
+  - **Deleted:** `wideningFlows`, `lambdaResults`, `structuralFlows`, `libraryFlows`, `StructuralFlow`, `returnValues` (if unused after), `ELEMENT_CALLBACKS`, `FOLD_CALLBACKS`.
+  - **Added:** `interimLibraryFlowFacts: LibraryFlowFacts`, one clearly delimited function holding `libraryFlows`' rules as parameter types (below). T-BLT-02 re-keys it and T-FLOW-06 deletes it.
+  - **Changed:** `analyzeExactness` computes `programFlows(program, interimLibraryFlowFacts)` once, and for every declaration checks both predicates at every site (`checkOnly` sites included).
+  - **Changed:** `missingOnWidening` becomes **exported** and gains:
+    - (a) `fn` variance: parameters contravariant (`to.params[i]` → `from.params[i]`), result covariant;
+    - (b) **union targets**: a record `from` into a union `to` whose variant record (matched by the `_tag`-style discriminant the translator's variant injection uses, `variantOf`/`unionOf` semantics) is a different declaration. Every absent optional field of that variant is a widening path.
+  - `nonRecordFlow` stays exported and unchanged except for any `fn` edge case the tests find.
+- **`packages/front/test/ownership-exact.test.ts`:**
+  - rewritten over synthetic sites: the synthetic tests feed `analyzeExactness` programs built with `packages/tsir/test/support/positions.ts` and assert findings per site;
+  - the fixture-driven describes stay;
+  - new red-then-green probes (Instructions 5–6).
+- **`packages/front/test/fixtures/ownership-exact/input.ts`:** new probe functions for C01.9 and for the positions the old lists skipped.
+- **`fixtures/golden/tsir/**`:** regenerated only if a corpus declaration's outcome changes, and each change is listed and justified in the handoff (expected: none).
+- **`spec/components/007-ownership-tier1.md` §6:**
+  - The enumerations of "widening flows" and "structural flows" are replaced by a reference to spec 005 §6.x ("Flow positions"; T-FLOW-03), and a statement that both predicates run at every flow site, with `missingOnWidening`'s conversion list (records across declarations, variant injection, options, arrays element-wise, functions with variance).
+  - The *Non-record values* paragraph is kept for **opaque** sites (the lowering relation).
+  - Change History row with the reserved CCR; `spec/README.md` Document History (PROTOCOL §8).
+
+## Interface
+```ts
+// packages/front/src/ownership/exact.ts (unchanged entry point)
+export function analyzeExactness(program: TsirProgram, options?: ExactnessOptions): ExactnessAnalysis
+export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly kind: string } | undefined
+/** Now exported (T-FLOW-05's convert.test.ts pairs every absent-field fill with it). Variance-aware over `fn`;
+ *  handles union targets the translator injects into. `nested`: the missing field is below the value. */
+export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly path: string; readonly nested: boolean } | undefined
+/** Interim (deleted by T-FLOW-06): today's libraryFlows rules as parameter types. */
+export const interimLibraryFlowFacts: LibraryFlowFacts
+```
+**`interimLibraryFlowFacts.parameterTypes(call)`** reproduces `libraryFlows` (828–870) verbatim, as `fn` calling types. With the receiver type `self`, the element `e` and the call's result type `R`:
+
+| Member (receiver kind) | `args[0]` | Other args |
+|---|---|---|
+| element callbacks: `map`, `filter`, `find`, `findIndex`, `findLast`, `findLastIndex`, `some`, `every`, `forEach`, `flatMap` (array or tuple) | `fn(e, num, self) → ρ`. `ρ` is `R.elem` for `map` when `R` is an array (map's callback result lands in the result element), else the callback argument's own declared result, so that no result site arises. | — |
+| `sort`, `toSorted` (array or tuple) | `fn(e, e) → own result` | — |
+| `reduce`, `reduceRight` (array or tuple) | `fn(R, e, num, self) → R` | `args[1]` (seed): `R` |
+| `concat` (array or tuple) | — | each argument: `R` if the argument's type is an array or tuple, else `{ k: "array", elem: argType, readonly: true }` compared to `R` (today's wrap) |
+| `forEach` (`map` receiver) | `fn(value, key, self) → own result` | — |
+| `forEach` (`set` receiver) | `fn(elem, elem, self) → own result` | — |
+
+  - A **tuple** receiver whose element types are not all equal (canonical key) returns `undefined` for the callback argument, which makes it an opaque site: the lowering relation checks it against the resolved signature.
+  - Every other argument, and every other member, is `undefined` (opaque).
+  - The member name is parsed from the id exactly as `libraryFlows` does today (`lastIndexOf("#")`/`"."`). The owner-blindness (C03.4) is preserved **verbatim** and fixed by T-BLT-02, not here.
+
+## Instructions
+1. **Check prerequisites and start the probe.** Check that T-FLOW-03 and T-SRC-02 are `done`. Reserve the CCR (spec 007 changes) in the claim commit.
+2. **Record the red state on `main` first** (keep the output for the handoff):
+   - (a) C01.9, field place: add to `fixtures/ownership-exact/input.ts`:
+     ```ts
+     export function fieldPlaceNonRecord(xs: readonly number[]): Len {
+       const box: { f: Len } = { f: { length: 0 } }
+       box.f = xs
+       return { ...box.f }
+     }
+     ```
+     `interface Len { readonly length: number }` exists or is added. Also add an `a[i] = xs` variant over a local array of `Len`, and a nested `a[i].f = xs`.
+   - (b) the widening variants: `box.n = r` with `n: NotedRule` and `r: Rule` a parameter, then read `box.n.note`, as a field place and as an index place.
+   - (c) the positions the old widening list skipped:
+     - a logic operand `r || fallback` flowing into `NotedRule`;
+     - an array item `[r]` at `NotedRule[]`;
+     - an **optional** literal slot `{ inner: r }` with `inner?: NotedRule`;
+     - a `spreadMerge` props field `{ ...(c ? {k:1} : {k:2}), m: r }` with `m: NotedRule`;
+     - a whole-local `assign` (`let n: NotedRule = seed; n = r`).
+   - (d) a variant injection `const u: Tag = r` with `r: RA`, `interface RA { _tag: "A" }`, `type Tag = { _tag: "A"; note?: string } | { _tag: "B" }` (T-P2-57 `qTag`).
+
+   Run the fixture through `analyzeExactness` (the `analyzed()` helper uses `reportOwnershipOnly`) on the unchanged `exact.ts`. Record which probes produce **no** TSL-E305. Expected red: (a), (b), the field and index cases; (c) the optional slot, the logic operand, the array item, `spreadMerge` props and whole-local `assign` for the **widening** predicate; (d).
+3. **Switch `analyzeExactness` to sites.** Compute `const flows = programFlows(program, interimLibraryFlowFacts)` once. In `checkBody`, replace `flowsOf`/`structuralOf` by `flows.get(decl)!.sites`. For each site:
+   - `nonRecordFlow(site.value.type, site.to, decls)`: a finding with today's message format (`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: …`), deduplicated as today (`reported`).
+   - `missingOnWidening(site.value.type, site.to, decls)`: excused when `flowExact(site.value, undefined, missing.nested ? deepCtx : shallowCtx)`, else a finding with today's message format (`widening of … reads \`<path>\` …`).
+   - Keep the reflective-read and spread-site walk (`visit({ expr: … })`) exactly as it is. It is not a flow list.
+4. **Extend `missingOnWidening`** with `fn` variance and union targets (Interface). Unit-test both directly with synthetic types. Keep `depth > 16` and `typeKey` equality.
+5. **Implement `interimLibraryFlowFacts`** (Interface table). Delete `libraryFlows`, `ELEMENT_CALLBACKS`, `FOLD_CALLBACKS` and `StructuralFlow`, then `wideningFlows`, `lambdaResults` and `structuralFlows`. Run `rg -n "wideningFlows|lambdaResults|structuralFlows|libraryFlows|ELEMENT_CALLBACKS|FOLD_CALLBACKS" packages`; only comments pointing to the history (T-P3-14/15) may remain, rewritten to point to `programFlows`.
+6. **Green.** Every probe of Instruction 2 yields a located TSL-E305, and no existing fixture outcome changes. Add the probes to `ownership-exact.test.ts` as named tests, and the matching **exact-value** controls that must stay accepted:
+   - `box.f = { length: 1 }` (a fresh literal);
+   - `const lit: Rule = {…}; n = lit` (an exact local);
+   - `const ra: RA = { _tag: "A" }; const u: Tag = ra`.
+7. **Rewrite the synthetic describes over sites.** Replace the tests that built flows implicitly through the old lists with a sweep over `fieldPositions` (T-FLOW-02): a non-exact probe at every `flow` field is a TSL-E305 finding when its type widens (`Src` → `Dst`) and when it is non-record into a record, alone and under every block host. Delete assertions that pinned the old lists' internal shape.
+8. **Census.**
+   - (a) `fixtures/apps`: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` must be byte-identical. If not, run `--report` and list every changed declaration in the handoff with the reason (a real unsound flow now refused, with a Node witness), then regenerate the goldens.
+   - (b) qadi: run `node scripts/tsl-census.mjs` into a scratch copy (do not commit `.reports/tsl/census/qadi.json`; D-10 §7 gives the next committed census to T-BLT-05) and record the outcome delta in the handoff.
+9. **Spec 007 §6** (Deliverables), CCR rows, then `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+10. **Gate:** `pnpm check`. Also run `pnpm vitest run packages/translate/test/widening-flows.test.ts`, which must stay green: every translator rebuild is still refused.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:**
+  - `analyzeExactness` over synthetic programs: the per-field sweep with `Src`/`Dst` and non-record probes;
+  - direct `missingOnWidening` tests for `fn` and union targets;
+  - fixture probes for C01.9 (field, index and nested places), the skipped widening positions, and `qTag`, each with its exact-value control.
+- **Deleted (waste once the interface tests exist):** tests in `ownership-exact.test.ts` that only pinned which positions `wideningFlows`/`structuralFlows` enumerated (their property is now `packages/tsir/test/flows.test.ts`'s). List each deleted test name in the handoff.
+- **Kept unchanged (regression guards):**
+  - every fixture-driven test of T-P3-04/08/11/14/15 (`castWidened`, `castWidenedOption`, `castOfLiteral`, `spreadNarrowedWidened*`, `spreadSameType`, the T-P3-15 non-record probes, the realm-6 reliances `simplify`/`withStoredReceipt`);
+  - `packages/translate/test/widening-flows.test.ts`, until T-FLOW-07.
+
+## Acceptance criteria
+- [ ] Red on main recorded — the handoff lists each Instruction-2 probe with its outcome on `main` (no TSL-E305) and on the branch (TSL-E305, message quoted)
+- [ ] Exactness tests pass — `pnpm vitest run packages/front/test/ownership-exact.test.ts` → all pass, including the new probes and controls
+- [ ] Lists gone — `rg -n "\b(wideningFlows|lambdaResults|structuralFlows|libraryFlows|ELEMENT_CALLBACKS|FOLD_CALLBACKS)\b" packages --glob '!**/*.md'` → no match outside history comments
+- [ ] Guard still green — `pnpm vitest run packages/translate/test/widening-flows.test.ts` → all pass
+- [ ] Census — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → byte-identical, or every changed declaration is justified in the handoff with a Node witness; the qadi delta is recorded in the handoff
+- [ ] Spec — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; spec 007 §6 cites spec 005 §6.x and no longer lists flow positions
+- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [ ] `pnpm check` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0
+
+## Pitfalls
+- **`missingOnWidening` must mirror every conversion that fills a field with `none`.** T-FLOW-05 adds variant injection from a separately declared record and `fn` eta. If the predicate misses a conversion kind, that conversion becomes a silent hole: Lean gives `none` where Node reads the excess key (the T-P3-11 witness).
+  - That is why the union-target case lands here, before the translator converts at those sites.
+  - T-FLOW-05 pins the pairing with a parity test that imports this exported function.
+- **Keep messages stable.** `ownership-exact.test.ts` and the goldens match on message text. Keep today's two message templates; adding the site `rule` or `path` to a message is a golden change that needs justification.
+- **Deduplication.** Two sites can report the same message; the `reported` set exists for that reason. The per-field sweep may create more duplicates, so keep it.
+- **Over-refusal risk** (D-02 Open risks). `missingOnWidening` now runs at sites the old widening list skipped:
+  - logic operands;
+  - array items;
+  - optional slots;
+  - `spreadMerge` props;
+  - `assign` places;
+  - library `parameter` sites.
+
+  Such flows either emit ill-typed Lean today, or the predicate returns nothing. The census gate decides; justify any change per declaration.
+- **Owner-blind callbacks (C03.4)** are preserved in the interim provider on purpose, so that no behaviour change sneaks in. Do not fix them here; T-BLT-02 owns that.
+- **`checkOnly` sites** (`castTo`) are checked by both predicates, exactly as `wideningFlows` pushed both `type` and `to` for an `assumeCast` (T-P3-14 fix 1).
+
+## Out of scope
+- `flowExact`'s pass-through cases through value sources: T-FLOW-10.
+- The catalogue-backed provider and translator conversions of library arguments: T-FLOW-06.
+- The lowering-time relation at opaque sites and its constructor: T-FLOW-08, T-FLOW-11.
+- Committing a regenerated qadi census: T-BLT-05 (D-10 §7).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

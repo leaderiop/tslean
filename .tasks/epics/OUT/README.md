@@ -1,0 +1,140 @@
+# OUT — Per-declaration translator outcomes
+
+**Goal.** The translator's only interface is `translate(modules, { root }) → Translation`. It returns:
+- every generated file;
+- one outcome per declaration: Lean name, line, error type, recursion flag, invented names, or the refusal and its cause;
+- each module's identity and imports;
+- the project refusals;
+- the oracle table.
+
+Consumers read outcomes instead of re-parsing Lean or deep-importing translator internals. `EmitContext` becomes `DeclarationScope`, whose fields are all required. Backward functions (ADR-EL-012) become a mode of the main emitter, and the dormant `backward.ts` is deleted.
+
+**Decisions:**
+- [D-05](../../decisions/D-05-translator-linking.md): Decisions 1, 5, 6, 7; the Consequences "Tests" and "OUT-2 in detail"; Migration steps 5–6; Verification.
+- [D-10](../../decisions/D-10-reconciliation-and-task-graph.md):
+  - §6: the translator column. T-OUT-01 migrates every translator test, and T-OUT-02 removes the old exports.
+  - §8: the order of the shared CLI files.
+  - §9: backward functions are rebuilt here.
+  - §12: ids. D-05's OUT-1 is T-OUT-01, OUT-2 is T-OUT-02, and NAME-2 is T-OUT-03.
+
+## Findings
+
+| Finding | Summary | Closed by |
+|---|---|---|
+| C10.1 | `translateProgram` is close to a pass-through; `cli/corpus.ts` fakes a program and assembles what ships | T-OUT-01 + T-OUT-02 |
+| C10.2 | `sourcemap.ts` re-parses `def` lines and refusal comments out of Lean text | T-OUT-02 |
+| C10.3 | `translatorRefusals` re-runs emission | T-REF-01 + T-OUT-01 |
+| C10.4 | `EmitContext`: 13 fields (12 optional), built by hand in 9+ places; silent defaults | T-OUT-01 |
+| C10.5 | Unit tests pass `{fresh}` only and assert substrings | T-OUT-01 |
+| C10.6 | Other packages and scripts deep-import `translate/src/*` | T-OUT-02 |
+| C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
+| C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
+| C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
+
+## Tasks
+
+| Task | Size | Pri | What |
+|---|---|---|---|
+| [T-OUT-01](tasks/T-OUT-01-translate-outcomes.md) | L | | `translate()`, outcomes, assembly in the translator, `DeclarationScope`, every test through `translate()` or `translate-one.ts`; corpus byte-identical |
+| [T-OUT-02](tasks/T-OUT-02-consumers-read-outcomes.md) | M | | Source maps from outcomes; cli, drt, verify, scripts and census on `translate()`; exports pruned to D-05's interface; deep-import gate (check step 84); spec 004 and ARCHITECTURE §2 |
+| [T-OUT-03](tasks/T-OUT-03-backward-mode.md) | L | | Backward mode (result and post-state on both channels, caller write-back, `TsLean.Backward.settle`/`lift`); `backward.ts` deleted; TSL-E501 narrowed |
+| [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
+
+```mermaid
+flowchart LR
+  P255["T-P2-55 (.plan)"]:::plan
+  P256["T-P2-56 (.plan)"]:::plan
+  NAME01["T-NAME-01"]:::ext
+  FLOW01["T-FLOW-01"]:::ext
+  VAL04["T-VAL-04"]:::ext
+  BLT08["T-BLT-08"]:::ext
+  OUT01["T-OUT-01<br/>translate() + outcomes"]
+  OUT02["T-OUT-02<br/>consumers read outcomes"]
+  OUT03["T-OUT-03<br/>backward mode"]
+  OUTX["T-OUT-EXIT"]
+  FLOW05["T-FLOW-05"]:::ext
+  RUN01["T-RUN-01"]:::ext
+  PIPE04["T-PIPE-04"]:::ext
+  CLAIM05["T-CLAIM-05"]:::ext
+  PIPE06["T-PIPE-06"]:::ext
+  TRKX["T-TRK-EXIT"]:::ext
+  NAME01 --> OUT01
+  FLOW01 --> OUT01
+  P255 --> OUT01
+  P256 --> OUT01
+  OUT01 --> OUT02
+  VAL04 --> OUT02
+  OUT01 --> OUT03
+  BLT08 --> OUT03
+  OUT01 --> FLOW05
+  OUT01 --> RUN01
+  OUT02 --> PIPE04
+  OUT02 --> CLAIM05
+  OUT03 --> PIPE06
+  OUT01 --> OUTX
+  OUT02 --> OUTX
+  OUT03 --> OUTX --> TRKX
+  RUN06["T-RUN-06<br/>DRT post-state channel"]:::ext
+  OUT03 --> RUN06
+  classDef plan fill:#eef,stroke:#88a
+  classDef ext fill:#f6f6f6,stroke:#aaa,stroke-dasharray: 3 3
+```
+
+## Sequencing
+- **Translator column** (D-10 §6):
+
+  T-P2-55 → T-BUG-04 → T-REF-01 → T-NAME-01 → **T-OUT-01** → { **T-OUT-02** ∥ T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-BLT-07 → T-FLOW-06 → T-BLT-08 → **T-OUT-03** } → T-PIPE-06.
+
+  T-OUT-01 and T-OUT-03 are on the programme's critical path (36 agent-days; `.tasks/TRACKER.md` §7).
+- **After T-OUT-01.** The other epics' translator halves code against `translate()` and `DeclarationScope`:
+  - FLOW's `convert.ts`
+  - VAL's codec rendering
+  - BLT's `FACADE`
+  - CHK's tuple audit
+- **T-OUT-02 runs in parallel** with that chain; it touches none of its files. Its places in the shared-file orders (D-10 §8):
+  - `verify.ts`: PIPE-01 → PIPE-02 → NAME-01 → **OUT-02** → PIPE-04 → CLAIM-02
+  - `drt.ts`: PIPE-01 → VAL-04 → **OUT-02** → PIPE-04 → PIPE-05 → CLAIM-04
+  - `cli/src/corpus.ts`: NAME-01 → OUT-01 → **OUT-02** → PIPE-04
+  - `.plan/ARCHITECTURE.md`: **OUT-02** → CLAIM-05 → PIPE-06
+- **In-flight waits.**
+  - T-P2-55: every task here waits for it.
+  - T-P2-56: T-OUT-01 migrates its `module-statements.test.ts`.
+- **Exports stay until T-OUT-02.** T-OUT-01 keeps each export that a consumer outside the package still uses, as a transitional view. T-OUT-02 switches those consumers and deletes the views (D-10 §6 supersedes D-05 OUT-1's removal step).
+
+## Expected CCRs
+- **T-OUT-02** — spec 004: the translator writes the module file and records every declaration's line, and maps are built from outcomes. `.plan/ARCHITECTURE.md` §2 is fixed too; it is not normative, so it needs no CCR. A new DoD merge-gate row for check step 84 goes in the append-only rows.
+- **T-OUT-03** — spec 008: the TSL-E501 row narrows to "not proven uniquely owned or escaping"; this is an append-only file.
+- **No TSIR schema change, and no census change.** The corpus stays byte-identical, so spec 013 and the census counts are unchanged.
+
+## Exit gate (T-OUT-EXIT)
+
+Measured on `main`, over REF + NAME + OUT (D-05 §Verification):
+
+| # | Check | Target | Command |
+|---|---|---|---|
+| 1 | Behaviour preserved | Corpus, maps, emitted examples byte-identical; order-independent; PROVEN count unchanged | `gen-corpus-lean.mjs --check`, `check-corpus-sourcemaps.mjs`, `gen-loop-examples.mjs --check`, `check-determinism.mjs --lean`, the theorem count |
+| 2 | Outcome completeness | every TSIR declaration has exactly one outcome; `leanLine` holds its name or refusal code | `pnpm vitest run packages/translate/test/translation.test.ts` |
+| 3 | Single emission | one emitter entry per declaration per `translate()` | the counter test in `translation.test.ts` |
+| 4 | No hand-built scope | `fresh: (`, `EmitContext`, `resultName` → 0 hits | `rg -n "EmitContext\|resultName\|scopeNames\|fresh: \(" packages/translate` |
+| 5 | No text parsing | `findDeclLine\|REFUSAL_COMMENT` → 0 hits | `rg` in `sourcemap.ts` |
+| 6 | No deep imports | 0 hits; the gate passes | `node scripts/check-translate-imports.mjs` (check step 84) |
+| 7 | Interface | exactly D-05's plus `DEFAULT_LEAN_ROOT`; no `@deprecated transitional` left | the export list of `packages/translate/src/index.ts` |
+| 8 | Backward mode | probe rows 1–8 agree with Node in real Lean; rows 9–12 refused with the stated codes; `backward.ts` gone | `pnpm vitest run packages/translate/test/backward-mode.test.ts` |
+| 9 | Assertions kept | the `expect(` total is ≥ the pre-REF baseline | `rg -c "expect\(" packages/translate/test` |
+| 10 | DRT post-state gap | owned by T-RUN-06 (C06.7), status recorded | report section 6 |
+
+## Follow-on owned elsewhere
+- **DRT post-state channel for backward functions** (ADR-EL-014: DRT compares "post-state of mutated arguments").
+  - **State after T-OUT-03:** the translator emits backward functions, but the `tsl-oracle` protocol answers no post-state. So the oracle refuses those entries, and the DRT harness does not run declarations with mutated parameters (`drt/src/run.ts` around l.600 and l.980).
+  - **Owner:** **T-RUN-06** (finding C06.7), created by the planner from this epic's report. It depends on T-OUT-03 and extends `lean/TsLean/Oracle.lean`, `packages/drt/src/{run,compare}.ts` and spec 009 in the VAL/RUN/CLAIM columns (D-10 §8).
+  - **When it is needed:** before any `.plan` task (T-P3-10, T-P0-48, T-P2-31) lets the front end admit a backward function.
+  - **Gate:** T-OUT-EXIT records T-RUN-06's status. It does not wait for it, since D-05's Verification section needs no DRT post-state evidence.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Test migration loses coverage (about 15 files build contexts by hand) | File-by-file migration with per-file `expect(` counts in the handoff. An assertion is deleted only when it becomes a type error, and each deletion is listed with its replacement |
+| The fresh-counter order changes the corpus | `forDeclaration` enforces the order; byte-identical checks after each commit |
+| `gen-loop-examples.mjs` output drifts (proofs depend on the exact text) | T-OUT-02 derives the blocks from `Translation.files` with exact header stripping; `--check` must pass, and a regeneration is never allowed |
+| A throw site in a backward function is missed | The `E × P` throw channel makes a missed site a Lean type error. Probe rows 5–8 cover `throw`, forward throwing calls, loops and chained backward calls |
+| Other epics' translator halves collide with OUT-01 | D-10 §6's column, enforced by V8 |
