@@ -14,10 +14,17 @@ touches:
   - "scripts/check-lean-axioms.mjs"
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/src/introspect.ts"
+  - "packages/cli/src/kernel-audit.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "scripts/check-steps/76-lake-proofs.mjs"
+  - "spec/README.md"
+  - "spec/invariants.md"
+  - "spec/process/definitions-of-done.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S4]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-169
 ---
 
 # T-P2-45 — The axiom audit replays the kernel
