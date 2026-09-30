@@ -3,7 +3,7 @@ id: T-P2-30
 title: "Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: claude-impl-p230
 claimed_at: 2026-09-30T16:00Z
 size: M
@@ -42,7 +42,7 @@ ccr: CCR-EL-175
 
 # T-P2-30 — index-callback `every`/`some` and `slice` are facade calls, not externals
 
-> **Status:** `review` · **Size:** M · **Lane:** translate
+> **Status:** `done` · **Size:** M · **Lane:** translate
 > **Depends on:** [T-P2-11i](T-P2-11i-proof-port-i.md) (the named premises), [T-P2-22](T-P2-22-rebase-proofs-array-facade.md) (the facade for index-free callbacks)
 
 ## Goal
@@ -99,3 +99,30 @@ ccr: CCR-EL-175
   - `spec/components/013-tsl-report.md` §… still names `ExtEvery`/`ExtSlice` (like `SortSpec`, T-P2-29) as example external hypotheses. That is a stale example only; 013 is outside touches.
   - A callback with a default index param `(x, i = 0)` is refused TSL-E230 (lambda default params, pre-existing), not lowered.
   - The callback's third `array` argument stays the opaque external.
+
+### 2026-09-30T19:10Z · claude-reviewer-p230 · review → done
+- Verdict: approved. Rebased onto main twice (4ae5596c, then f5711644, plan-only); spec/README Change History conflict resolved append-only, T-P2-30's entry renumbered 1.176 after T-P2-12's 1.175.
+- Probes (scratch project extracted, translated, elaborated and `#guard`-evaluated in Lean against Node; 108 rows, all equal; a control that shifts 4 expected values fails):
+  - `reduce((a, x, i) => ..., init)`: the index starts at 0 with an initial value. `reduce` without an initial value stays the external (args ≠ 2), so the JS "index starts at 1" and empty-array TypeError cases are never modelled.
+  - `find`/`map`/`filter`/`reduce` with an index and a throwing callback: the throw happens at exactly Node's position.
+  - The callback type is an alias (`type Pred = (x, i) => boolean`): still modelled, correct.
+  - `x > i && y` (boolean): modelled. `(x || i) as unknown as boolean`: E101. `xs.filter(Boolean)`: E213. An `any` predicate: E100. `unknown`: E101. `number`-valued predicates (`truthyIndex`/`truthyValue` in the branch's test): opaque external. No non-boolean result reaches a boolean row.
+  - `concat` of `number[][]` with `number[][]`: `++` (spreads one level), agrees with Node. `concat(scalar)`: external. `includes` over strings: external. `slice(b?)`: external.
+  - Purity: a callback that mutates the receiver (`xs.push` / `xs[i+1] = 0`) or a captured array is refused (E313 / E302), so the index is always the position in the unchanged receiver.
+  - The index is always an integer in `[0, length)`. The `nonIntegral` rows come only from a `frac` ELEMENT compared with the index (`1.5 < i`), which is correct.
+  - NaN/−0 for `includes` vs `indexOf` are covered by the e2e test (keys `0, −0, 1, NaN, ∞, 9` over rows that contain NaN, ±∞ and 0) and by the existing SEARCH grid.
+  - `slice` bounds cover fractional (nonIntegral), NaN, −0, ±∞ and ±2^60.
+- Scope expansion (map/filter/find/reduce with an index, read-only concat/includes/indexOf): each is gridded against Node (grid rows and/or the e2e test's Node-computed guards).
+- Red-before re-checked: with main's `packages/{front,translate}/src`, `array-index-callbacks.test.ts` fails 2 of 3.
+- PROVEN accounting re-checked from the gate report: 586 PROVEN, 20 under external hypotheses (all `NumberGuardErasure`). No FieldPathShape theorem has an external hypothesis (only premises). The diff removes `hE`/`hS` from exactly 21 theorems. Removed: `extEvery_satisfiable`, `extSlice_satisfiable`, `everyFrom_pure`, `everyFrom_cb`. Added: `everyIdxFromM_cb`. That is −3. The kept `compareShapes_nan_symm_fails`/`_nan_reach_refl` statements differ only by `(ε := ε)` (spot-checked 3 statements). The `verify.test.ts` probe still tests attribution meaningfully: every closed or wrapped hypothesis must list exactly `ext_es_NumberConstructor_isNaN_0da01d74`, and `clampDepth` reaches it.
+- Review fixes: `spec/components/013-tsl-report.md` revision 1.3 (CCR-EL-175; no in-flight task touches it) no longer names the stale `ExtEvery`/`ExtSlice`/`SortSpec`. Its closed-hypothesis example is now `∀ a, clampDepth a = pure a`. Added to touches; spec/README 1.176 cites it.
+- Filed: T-P0-66. `function (this: void, x, i)` callbacks (and any function expression with a `this` parameter) are extracted with `this` as a real lambda parameter, and the emitted Lean does not elaborate. This is pre-existing and loud, not a wrong answer.
+- Commands (final branch):
+  - `pnpm check` → 0 (163 files, 4291 tests). A first run hit two 5 s timeouts in the untouched `packages/cli/test/extract.test.ts` at load average ≈ 100; that file passes 9/9 alone, and the full rerun is green.
+  - `pnpm tsc -p packages/tsconfig.json` → 0.
+  - gen-corpus-lean/gen-tsir-goldens/gen-lean-grids/gen-loop-examples/gen-lean-tokens `--check` → 0.
+  - `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 241 jobs ok.
+  - check-lean-axioms on TsLean/TsLeanCorpus/TsLeanProofs/TsLean.Examples/TsLeanCorpus.Oracle → 0.
+  - `ts-lean verify --gate --digest` → pass, 586 PROVEN, digest unchanged.
+  - check-registries/links/ccr/dod-table → 0; check-plan → 0.
+- T-P2-55 (claimed, not merged): whichever of T-P2-55/T-P2-30 merges second regenerates corpus, goldens and digest. T-P2-30 merges first, so T-P2-55 must rebase and regenerate.
