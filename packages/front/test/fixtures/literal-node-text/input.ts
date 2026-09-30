@@ -121,6 +121,15 @@ export const elemOptional = (n: number): number => {
   return v === undefined ? -1 : v
 }
 
+// An element of a record written through its key is that field.
+export interface MPQ { p: number; q: number }
+export const assignElem = (n: number): number => {
+  const o: MPQ = { p: 0, q: 0 }
+  o[p] = n
+  o["p"] += n + 1
+  return o.q * 10 + o.p
+}
+
 // T-P2-49's probes: a field whose name is no identifier is read by its key.
 export type Knobs = { readonly "with space": number; readonly "a»b": number; readonly mut: number; readonly "\uD800": number }
 export const knobs = (n: number): number => {

@@ -328,19 +328,9 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; argumentExpression: Node; questionDotToken?: unknown }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
-  const holder = declaredHolder(ctx, arr.type.k === "option" ? arr.type.some : arr.type)
-  if (holder !== undefined) {
-    // A record (or a tagged union) is read by property KEY, never by
-    // position: `o["q"]`, `o[k]` with `const k = "q"` is the field `q`
-    // (T-P2-50; the array/string reads below would not elaborate on it).
-    if (holder.k === "enum") return refuseExpr(ctx, "TSL-E214", node, "element access on a string-enum value")
-    const name = literalKeyOf(ctx, view.argumentExpression, "element access key on a record")
+  const name = recordElementKey(ctx, node, arr, view.argumentExpression)
+  if (name !== undefined) {
     if (typeof name !== "string") return name
-    if (holder.k === "record" && !holder.fields.some((field) => field.name === name)) {
-      return refuseExpr(ctx, "TSL-E214", view.argumentExpression, `element access reads the key ${JSON.stringify(name)}, which the record ${holder.name} does not declare`)
-    }
-    const dataMember = refuseDataClassMember(ctx, node, arr, name)
-    if (dataMember !== undefined) return dataMember
     const optionalChain = view.questionDotToken !== undefined
     return { k: "field", obj: arr, name, optionalChain, type: typeAt(ctx, node), span: ctxSpan(ctx, node) }
   }
@@ -348,6 +338,25 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(index)) return index
   const type = typeAt(ctx, node)
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+/** An element access `o[e]` on a record (or a tagged union) reads the field
+ * whose KEY `e` denotes, never a position: `o["q"]`, `o[k]` with `const k =
+ * "q"` is the field `q` (T-P2-50; the array/string reads would not elaborate
+ * on a record). The field name, a located refusal (a key its type does not
+ * fix, a key the record does not declare, an enum value), or `undefined` when
+ * `obj` is not a record, union or enum value. Shared by reads and by
+ * assignment targets (`o["q"] = v`, `stmt.ts`). */
+export function recordElementKey(ctx: LowerContext, node: Node, obj: TsirExpr, keyNode: Node): string | Diagnostic | undefined {
+  const holder = declaredHolder(ctx, obj.type.k === "option" ? obj.type.some : obj.type)
+  if (holder === undefined) return undefined
+  if (holder.k === "enum") return refuseExpr(ctx, "TSL-E214", node, "element access on a string-enum value")
+  const name = literalKeyOf(ctx, keyNode, "element access key on a record")
+  if (typeof name !== "string") return name
+  if (holder.k === "record" && !holder.fields.some((field) => field.name === name)) {
+    return refuseExpr(ctx, "TSL-E214", keyNode, `element access reads the key ${JSON.stringify(name)}, which the record ${holder.name} does not declare`)
+  }
+  return refuseDataClassMember(ctx, node, obj, name) ?? name
 }
 
 /** The record, union or enum declaration a value of `type` is (through

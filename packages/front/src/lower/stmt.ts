@@ -5,7 +5,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { lowerExpr, type Lowered } from "./expr.ts"
+import { lowerExpr, recordElementKey, type Lowered } from "./expr.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -385,6 +385,15 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
       if (objectNode === undefined || indexNode === undefined) return undefined
       const base = placeOf(ctx, objectNode)
       if (base === undefined) return undefined
+      // A record's element is its field (`o["q"] = v` is `o.q = v`), T-P2-50.
+      const key = recordElementKey(ctx, node, base.read, indexNode)
+      if (key !== undefined) {
+        if (typeof key !== "string") return undefined
+        return {
+          place: { k: "field", base: base.place, name: key },
+          read: { k: "field", obj: base.read, name: key, optionalChain: false, type, span: location },
+        }
+      }
       const index = lowerExpr(ctx, indexNode)
       if ("code" in index) return undefined
       return {

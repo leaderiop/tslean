@@ -105,13 +105,15 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
   })
 
   it("refuses, located, a key whose value its type does not fix or whose evaluation can run code", async () => {
-    const { moduleOf, status, located } = await fixture()
+    const { program, moduleOf, status, located } = await fixture()
     const refused = [...status].filter(([, s]) => s.status === "refused").map(([id, s]) => [id.slice(DIR.length + 1), s.codes] as const).sort()
     expect(refused).toEqual([
       ["classes.ts#Computed", ["TSL-E121"]],
       // Effect computations are withheld until T-P5-03b (TSL-E400).
       ["effect.ts#catchBommed", ["TSL-E400"]],
       ["effect.ts#readClock", ["TSL-E400"]],
+      // `o[p] = n` is the interior assignment `o.q = n` (TSL-E314, as `o.q = n` is).
+      ["input.ts#assignElem", ["TSL-E314"]],
       ["input.ts#callKey", ["TSL-E214"]],
       ["input.ts#elemUnion", ["TSL-E214"]],
       ["input.ts#lamDestr", ["TSL-E230"]],
@@ -120,12 +122,17 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
     expect(located.filter(([file, code]) => code !== "TSL-E400" && (file !== "classes.ts" || code !== "TSL-E107"))).toEqual([
       // a method named `[p]`
       ["classes.ts", "TSL-E121", 17, 3],
+      // `o[p] = n`: the field write `o.q = n`, refused by the ownership pass
+      ["input.ts", "TSL-E314", 128, 10],
       // `[k]` with `k: "p" | "q"`; `[pick()]` (a call); `o[k]`; `({ p: a }) =>`
-      ["input.ts", "TSL-E214", 140, 28],
-      ["input.ts", "TSL-E214", 145, 20],
-      ["input.ts", "TSL-E214", 148, 61],
-      ["input.ts", "TSL-E230", 150, 14],
+      ["input.ts", "TSL-E214", 149, 28],
+      ["input.ts", "TSL-E214", 154, 20],
+      ["input.ts", "TSL-E214", 157, 61],
+      ["input.ts", "TSL-E230", 159, 14],
     ])
+    // The written place is the FIELD the key denotes (`o[p]` with `p = "q"`).
+    const written = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).find((d) => d.code === "TSL-E314")
+    expect(written?.message).toContain("`o.q` is assigned in place")
     // An enum member and a class member are named by their keys.
     const e = moduleOf(INPUT).types.find((d) => d.id === `t:${INPUT}#E`)
     expect(e?.k === "enum" ? e.members : []).toEqual(["X", "\uFEFFY"])
