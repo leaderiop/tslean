@@ -115,7 +115,7 @@ binding, a `delete`, a call (or a use as a value) of a built-in member that
 mutates an operand (EL-COMP-007 §4a's table, by member name, also through a
 string-literal-typed computed key), or a call of a member read through any
 other computed string key, except a write one level into an object the same
-code allocated and bound to a local `const`, or into `this` in a constructor
+code allocated and bound to a local `const` (for `Reflect.set`, its receiver argument too), or into `this` in a constructor
 whose class has no base or a base that allocates. An object the code allocates
 is a literal, the result of a built-in member that returns a new container, or
 a `new` of a built-in constructor other than `Proxy` and `Object` (which return

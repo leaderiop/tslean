@@ -468,7 +468,11 @@ class ModuleInitAnalysis {
     }
     const receiver = strip((access as unknown as { readonly expression: Node }).expression)
     if (receiver.kind === SyntaxKind.Identifier && STATIC_OWNERS.has(textOf(receiver) ?? "") && this.isGlobal(receiver)) {
-      const first = (call as unknown as { readonly arguments: readonly Node[] }).arguments[0]
+      const args = (call as unknown as { readonly arguments: readonly Node[] }).arguments
+      const first = args[0]
+      // `Reflect.set(o, k, v, receiver)` writes the receiver when `o` has no setter for `k`.
+      const receiverArg = textOf(receiver) === "Reflect" && textOf((access as unknown as { readonly name: Node }).name) === "set" ? args[3] : undefined
+      if (receiverArg !== undefined && !this.isFreshBase(strip(receiverArg), inConstructor)) return false
       return first !== undefined && this.isFreshBase(strip(first), inConstructor)
     }
     return this.isFreshBase(receiver, inConstructor)

@@ -37,3 +37,7 @@ export const f9Val = (n: number): number => F9.A + n
 const F10: { A: number } = { A: 1 }
 { const box = [{ A: 0 }]; box[0]!.A = 11; const m = new Map<string, { A: number }>(); m.set("k", { A: 0 }); m.get("k")!.A = 12; void F10.A }
 export const f10Val = (n: number): number => F10.A + n
+// `Reflect.set(o, k, v, receiver)` defines the property on the receiver.
+const F11: { A: number } = { A: 1 }
+{ const o = {}; Reflect.set(o, "A", 11, F11) }
+export const f11Val = (n: number): number => F11.A + n
