@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 5 |
+| `todo` | 79 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 178 |
+| `done` | 179 |
 | `dropped` | 3 |
-| **total** | **263** |
+| **total** | **265** |
 
-Sizes: S = 95, M = 130, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 97, M = 130, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -255,6 +255,7 @@ Sizes: S = 95, M = 130, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `todo` | — |
 | [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `done` | omp-drt-cli |
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
+| [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
@@ -280,8 +281,9 @@ Sizes: S = 95, M = 130, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-17](phases/PS-smt/tasks/T-PS-17-smt-fraction-refinement.md) | SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity | smt | M |  | T-PS-15 |  | `todo` | — |
 | [T-PS-18](phases/PS-smt/tasks/T-PS-18-spec-signal-listener-uninstall.md) | The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn | smt | S |  | T-PS-13 |  | `todo` | — |
 | [T-PS-19](phases/PS-smt/tasks/T-PS-19-check-isolation-timeout-flake.md) | `check-isolation` "short timeout at its end" answers `unknown` under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps19 |
-| [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `claimed` | claude-impl-ps20 |
+| [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `done` | claude-impl-ps20 |
 | [T-PS-21](phases/PS-smt/tasks/T-PS-21-bench-bounded-label.md) | `analyze --bench` labels an entry BOUNDED only when every query of it is bounded | smt | S |  | — |  | `done` | claude-impl-ps21 |
+| [T-PS-22](phases/PS-smt/tasks/T-PS-22-sigkill-spec-dir-test-race.md) | specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check` | smt | S |  | — |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
