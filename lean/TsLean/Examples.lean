@@ -2,6 +2,8 @@ import TsLean.Examples.Loop
 import TsLean.Examples.EarlyReturn
 import TsLean.Examples.Throw
 import TsLean.Examples.While
+import TsLean.Examples.EmittedLoops
+import TsLean.Examples.EmittedLoopProofs
 
 /-!
 Import-only aggregator for `TsLean` example proofs. Built by the

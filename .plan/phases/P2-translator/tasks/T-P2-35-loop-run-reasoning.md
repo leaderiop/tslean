@@ -3,7 +3,7 @@ id: T-P2-35
 title: "Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape"
 phase: P2
 lane: lean
-status: claimed
+status: in-progress
 owner: omp-lean-235
 claimed_at: 2026-09-30T00:00:00Z
 size: M
@@ -15,6 +15,10 @@ touches:
   - "lean/TsLean/Tests/Loop.lean"
   - "lean/TsLean/Examples/**"
   - "lean/TsLean/Examples.lean"
+  - "scripts/gen-loop-examples.mjs"
+  - "scripts/check-steps/53-loop-examples.mjs"
+  - ".plan/phases/P2-translator/tasks/T-P2-41-*.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-42-*.md"
 kpis: [TSL-C1]
 adrs: [ADR-EL-007, ADR-EL-010]
 evidence: []

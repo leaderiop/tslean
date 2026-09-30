@@ -1,4 +1,6 @@
+import Std.Tactic.Do
 import TsLean.Result
+import TsLean.Spec
 /-!
 Structured control flow of translated statements (ADR-EL-007, ADR-EL-010,
 T-P2-32).
@@ -25,7 +27,9 @@ finalizer that throws (or diverges) replaces the outcome. Model failures are
 not JavaScript exceptions and propagate unchanged, like `tryCatch`.
 
 The monotonicity lemmas let a `partial_fixpoint` function recurse from inside
-a loop body or a `try` block.
+a loop body or a `try` block. The reasoning principles (T-P2-35: termination
+by a measure, the invariant/value rule, early exits, divergence, and the
+`tsl_vcgen` loop rule) follow `monotone_run`.
 -/
 namespace TsLean
 
@@ -122,6 +126,489 @@ theorem monotone_run {γ ε σ ρ : Type} [PartialOrder γ]
         | done c s' => exact PartialOrder.rel_refl
       · exact MonoBind.bind_mono_left (monotone_apply s body hmono g₁ g₂ hg)
   exact key s
+
+/-! ## Reasoning principles (T-P2-35)
+
+How to prove things about an emitted loop `run body s`. Every rule is about
+the real `run` above (no re-definition); the step-indexed `runSpec` is a
+separate structural function that `run` is proved EQUAL to.
+
+* **Unfolding and early exits.** `run_unfold` is the one-step equation;
+  `run_next` / `run_done` (above) take one iteration that continues or leaves
+  (`Ctl.normal` = the test failed or `break`, `Ctl.ret v` = `return v`,
+  `Ctl.brk`/`Ctl.cont` = `break`/`continue` of an enclosing loop);
+  `run_eq_throwJs_of_body` / `run_eq_failModel_of_body` /
+  `run_of_body_fault` say a throw or a
+  model failure in an iteration leaves the loop with that fault (the loop
+  state is dropped); `run_of_body_diverges` says a diverging iteration
+  diverges the loop.
+* **Termination by a measure / well-founded relation.** When every
+  `continue` outcome (`Step.next s'`) from an invariant state lands in the
+  invariant strictly below (`μ s' < μ s`, or `r s' s` for a well-founded
+  `r`), the loop equals its step-indexed unfolding (`run_eq_runSpec`), it
+  terminates whenever each iteration does (`run_run_ne_none`;
+  `run_bind_run_ne_none` under `>>= k`), and it returns
+  a value whenever each iteration does (`run_eq_pure`).
+* **Value / invariant (Hoare) rule.** `run_sat_of_wf` (total correctness)
+  and `run_sat_partial` (partial correctness, no measure, by fixpoint
+  induction): an invariant established at entry and preserved by every
+  `next`, plus a postcondition `ok` met by every `done`, gives `ok` of the
+  loop's result; faults satisfy `err` and divergence `div`, exactly as they
+  do for one iteration. `run_bind_eq_of_measure` and `run_bind_sat_of_wf` are
+  the same rules in the shape emitted code has — `run body s >>= k`, the
+  code after the loop dispatching on the outcome — so a proof `apply`s them
+  directly to an unfolded emitted function.
+* **Divergence.** `run_eq_none_of_invariant` (above), and
+  `run_bind_eq_none_of_invariant` for the emitted `run body s >>= k` shape.
+* **The `TsLean.Spec` triple form.** `triple_iff_sat` reads a `Std.Do`
+  triple over `JsResult` as `Sat`; `run_triple` / `run_triple_wf` are the
+  loop rule as triples, and `run_spec` (registered `@[tsl_spec]`) is the
+  form `tsl_vcgen` applies to every `run` in an emitted function, leaving the
+  loop's `Variant` (invariant + measure), its entry, and one iteration as
+  goals.
+
+Worked examples on emitted code: `TsLean/Examples/EmittedLoopProofs.lean`.
+
+Why measure induction and not `run.fixpoint_induct` for termination: see
+`TsLean.Fixpoint` — "`run ≠ none`" is not admissible on the flat order, so
+fixpoint induction proves only partial correctness (`run_sat_partial`).
+-/
+
+section reasoning
+
+variable {ε σ ρ α β : Type}
+
+/-- The one-step unfolding of `run`: run one iteration, then either the
+next one or leave with the outcome (ECMA-262 §14.7.2–§14.7.4, one pass of
+the loop evaluation). -/
+theorem run_unfold (body : σ → JsResult ε (Step σ ρ)) (s : σ) :
+    run body s = bind (body s) fun step =>
+      match step with
+      | .next s' => run body s'
+      | .done c s' => pure (c, s') := by
+  rw [run.eq_def]
+
+/-- A `throw` in an iteration leaves the loop with the thrown value
+(ECMA-262 §14.7.1.1: LoopContinues is false for a throw completion); the
+loop state is dropped. -/
+@[simp] theorem run_eq_throwJs_of_body (body : σ → JsResult ε (Step σ ρ)) (s : σ) (error : ε)
+    (h : body s = throwJs error) : run body s = throwJs error := by
+  rw [run.eq_def, h]
+  rfl
+
+/-- A model failure in an iteration is the loop's result (not a JavaScript
+completion: it is never caught and ends the loop). -/
+@[simp] theorem run_eq_failModel_of_body (body : σ → JsResult ε (Step σ ρ)) (s : σ) (error : ModelError)
+    (h : body s = failModel error) : run body s = failModel error := by
+  rw [run.eq_def, h]
+  rfl
+
+/-- Any fault of an iteration is the loop's fault. -/
+theorem run_of_body_fault (body : σ → JsResult ε (Step σ ρ)) (s : σ) (fault : JsFault ε)
+    (h : TsLean.run (body s) = some (.error fault)) :
+    TsLean.run (run body s) = some (.error fault) := by
+  rw [run.eq_def]
+  simp only [TsLean.run_bind, h]
+  rfl
+
+/-- An iteration that diverges diverges the loop. -/
+theorem run_of_body_diverges (body : σ → JsResult ε (Step σ ρ)) (s : σ)
+    (h : TsLean.run (body s) = none) :
+    TsLean.run (run body s) = none := by
+  rw [run.eq_def]
+  simp only [TsLean.run_bind, h]
+  rfl
+
+/-- **Divergence, in the shape of emitted code**: the code after a loop that
+never leaves never runs (`run_eq_none_of_invariant` under `>>= k`). -/
+theorem run_bind_eq_none_of_invariant (body : σ → JsResult ε (Step σ ρ)) (P : σ → Prop)
+    (hstep : ∀ s, P s → ∃ s', P s' ∧ body s = pure (.next s'))
+    (s : σ) (hs : P s) (k : Ctl ρ × σ → JsResult ε β) :
+    TsLean.run (run body s >>= k) = none := by
+  rw [run_eq_none_of_invariant body P hstep s hs]
+  rfl
+
+/-! ### The three-way postcondition -/
+
+/-- `Sat ok err div m`: the computation `m` completes normally with a value
+satisfying `ok`, or faults with a fault satisfying `err`, or diverges only
+if `div` holds. JS counterpart: none (a statement about a completion record,
+ECMA-262 §6.2.4: normal, throw, or no completion at all). Taking `err` and
+`div` to be `False` makes `Sat ok (fun _ => False) False m` total
+correctness (`Sat_total_iff`). -/
+def Sat (ok : α → Prop) (err : JsFault ε → Prop) (div : Prop) (m : JsResult ε α) : Prop :=
+  match m.run with
+  | some (.ok a) => ok a
+  | some (.error f) => err f
+  | none => div
+
+@[simp] theorem Sat_pure {ok : α → Prop} {err : JsFault ε → Prop} {div : Prop} (a : α) :
+    Sat ok err div (pure a : JsResult ε α) ↔ ok a := Iff.rfl
+
+@[simp] theorem Sat_throwJs {ok : α → Prop} {err : JsFault ε → Prop} {div : Prop} (e : ε) :
+    Sat ok err div (throwJs e : JsResult ε α) ↔ err (.thrown e) := Iff.rfl
+
+@[simp] theorem Sat_failModel {ok : α → Prop} {err : JsFault ε → Prop} {div : Prop}
+    (e : ModelError) :
+    Sat ok err div (failModel e : JsResult ε α) ↔ err (.model e) := Iff.rfl
+
+/-- `Sat` of a sequence: the head satisfies "the continuation satisfies the
+postcondition" (the weakest-precondition rule for `bind`, ECMA-262 §6
+left-to-right evaluation). -/
+theorem Sat_bind {ok : β → Prop} {err : JsFault ε → Prop} {div : Prop}
+    (m : JsResult ε α) (f : α → JsResult ε β) :
+    Sat ok err div (m >>= f) ↔ Sat (fun a => Sat ok err div (f a)) err div m := by
+  cases m with
+  | none => exact Iff.rfl
+  | some r => cases r <;> exact Iff.rfl
+
+/-- `Sat` is monotone in all three postconditions. -/
+theorem Sat.imp {ok ok' : α → Prop} {err err' : JsFault ε → Prop} {div div' : Prop}
+    {m : JsResult ε α} (hok : ∀ a, ok a → ok' a) (herr : ∀ f, err f → err' f)
+    (hdiv : div → div') : Sat ok err div m → Sat ok' err' div' m := by
+  unfold Sat
+  cases m.run with
+  | none => exact hdiv
+  | some r => cases r with
+    | ok a => exact hok a
+    | error f => exact herr f
+
+/-- Total correctness as an equation: `Sat ok (fun _ => False) False m` is
+"`m` returns a value satisfying `ok`". -/
+theorem Sat_total_iff {ok : α → Prop} (m : JsResult ε α) :
+    Sat ok (fun _ => False) False m ↔ ∃ a, m = pure a ∧ ok a := by
+  unfold Sat
+  cases m with
+  | none => exact ⟨False.elim, fun ⟨_, h, _⟩ => nomatch h⟩
+  | some r =>
+    cases r with
+    | error f => exact ⟨False.elim, fun ⟨_, h, _⟩ => nomatch h⟩
+    | ok a =>
+      refine ⟨fun h => ⟨a, rfl, h⟩, ?_⟩
+      rintro ⟨b, hb, hq⟩
+      cases hb
+      exact hq
+
+/-- What one iteration must establish in the loop rule: a `continue`
+(`next s'`) lands in the invariant `I`, strictly below `s` in `r`; a `done`
+satisfies the loop's postcondition `ok`. -/
+def StepPost (I : σ → Prop) (r : σ → σ → Prop) (s : σ) (ok : Ctl ρ × σ → Prop) :
+    Step σ ρ → Prop
+  | .next s' => I s' ∧ r s' s
+  | .done c s' => ok (c, s')
+
+@[simp] theorem StepPost_next {I : σ → Prop} {r : σ → σ → Prop} {s s' : σ}
+    {ok : Ctl ρ × σ → Prop} : StepPost I r s ok (.next s') ↔ I s' ∧ r s' s := Iff.rfl
+
+@[simp] theorem StepPost_done {I : σ → Prop} {r : σ → σ → Prop} {s s' : σ} {c : Ctl ρ}
+    {ok : Ctl ρ × σ → Prop} : StepPost I r s ok (.done c s') ↔ ok (c, s') := Iff.rfl
+
+/-! ### Termination and value: the well-founded loop rule -/
+
+/-- **The loop rule (total correctness).** Invariant `I`, well-founded `r`:
+if from every invariant state one iteration satisfies `StepPost I r s ok`
+(continuing into the invariant strictly `r`-below, or leaving with `ok`),
+faults with `err`, or diverges only if `div`, then the loop from any
+invariant state satisfies `ok`/`err`/`div`. Proved by well-founded induction
+on the state, through the unfolding equation. -/
+theorem run_sat_of_wf {r : σ → σ → Prop} (hwf : WellFounded r) (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (ok : Ctl ρ × σ → Prop) (err : JsFault ε → Prop) (div : Prop)
+    (hbody : ∀ s, I s → Sat (StepPost I r s ok) err div (body s)) :
+    ∀ s, I s → Sat ok err div (run body s) := by
+  intro s
+  induction s using hwf.induction with
+  | _ s ih =>
+  intro hs
+  have hb := hbody s hs
+  rw [run.eq_def, Sat_bind]
+  revert hb
+  unfold Sat
+  cases body s with
+  | none => exact id
+  | some res =>
+    cases res with
+    | error f => exact id
+    | ok step =>
+      cases step with
+      | next s' => intro h; exact ih s' h.2 h.1
+      | done c s' => exact id
+
+/-- The loop rule with a natural-number measure (`μ s' < μ s` on every
+`continue`). -/
+theorem run_sat_of_measure (μ : σ → Nat) (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (ok : Ctl ρ × σ → Prop) (err : JsFault ε → Prop) (div : Prop)
+    (hbody : ∀ s, I s → Sat (StepPost I (fun a b => μ a < μ b) s ok) err div (body s)) :
+    ∀ s, I s → Sat ok err div (run body s) :=
+  run_sat_of_wf (InvImage.wf μ Nat.lt_wfRel.wf) body I ok err div hbody
+
+/-- **Value rule, in the shape of emitted code.** The translator emits a
+loop as `run body s >>= k`: the code after the loop (`k`) receives the
+outcome and the final state and dispatches on it (a `return` outcome returns,
+`normal` falls through). If every iteration from the invariant returns
+(`body s = pure step`) and satisfies `StepPost` for the measure `μ`, and `k`
+maps every outcome satisfying `ok` to `R`, the whole thing is `R`.
+Designed to be `apply`d to an unfolded emitted function: `body`, `s` and `k`
+are read off the goal. -/
+theorem run_bind_eq_of_measure (μ : σ → Nat) (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (ok : Ctl ρ × σ → Prop) (s : σ) (k : Ctl ρ × σ → JsResult ε β)
+    (R : JsResult ε β)
+    (hbody : ∀ s, I s → ∃ step, body s = pure step ∧ StepPost I (fun a b => μ a < μ b) s ok step)
+    (hk : ∀ v, ok v → k v = R) (hs : I s) : run body s >>= k = R := by
+  have hsat := run_sat_of_measure μ body I ok (fun _ => False) False (fun s hs => by
+    obtain ⟨step, hstep, hpost⟩ := hbody s hs
+    rw [hstep]
+    exact hpost) s hs
+  obtain ⟨v, hv, hq⟩ := (Sat_total_iff _).1 hsat
+  rw [hv]
+  exact hk v hq
+
+/-- The loop rule for `run body s >>= k` with a general three-way
+postcondition (faults and divergence of the iterations and of `k` flow into
+`err`/`div`). -/
+theorem run_bind_sat_of_wf {r : σ → σ → Prop} (hwf : WellFounded r)
+    (body : σ → JsResult ε (Step σ ρ)) (I : σ → Prop) (ok : Ctl ρ × σ → Prop)
+    (err : JsFault ε → Prop) (div : Prop) (s : σ) (k : Ctl ρ × σ → JsResult ε β)
+    (post : β → Prop)
+    (hbody : ∀ s, I s → Sat (StepPost I r s ok) err div (body s))
+    (hk : ∀ v, ok v → Sat post err div (k v)) (hs : I s) :
+    Sat post err div (run body s >>= k) := by
+  rw [Sat_bind]
+  exact Sat.imp hk (fun _ h => h) id (run_sat_of_wf hwf body I ok err div hbody s hs)
+
+/-- **Partial correctness** (the invariant rule without a measure): if every
+iteration from the invariant continues into the invariant or leaves with
+`ok`, and faults with `err`, then whatever the loop returns satisfies `ok`
+and whatever it throws satisfies `err` — divergence is allowed. By fixpoint
+induction: the predicate holds of `⊥ = none` and is admissible on the flat
+order. -/
+theorem run_sat_partial (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (ok : Ctl ρ × σ → Prop) (err : JsFault ε → Prop)
+    (hbody : ∀ s, I s → Sat (StepPost I (fun _ _ => True) s ok) err True (body s)) :
+    ∀ s, I s → Sat ok err True (run body s) := by
+  apply run.fixpoint_induct body (fun f => ∀ s, I s → Sat ok err True (f s))
+  · apply Lean.Order.admissible_pi_apply (fun s v => I s → Sat ok err True v)
+    intro s
+    apply Lean.Order.admissible_flatOrder
+    intro _
+    exact trivial
+  · intro f ih s hs
+    have hb := hbody s hs
+    show Sat ok err True (body s >>= _)
+    rw [Sat_bind]
+    revert hb
+    unfold Sat
+    cases body s with
+    | none => exact id
+    | some res =>
+      cases res with
+      | error e => exact id
+      | ok step =>
+        cases step with
+        | next s' => intro h; exact ih s' h.1
+        | done c s' => exact id
+
+/-- Partial correctness, as the fact proofs usually want: IF the loop
+returned `v`, then `ok v`. -/
+theorem ok_of_run_eq_pure (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (ok : Ctl ρ × σ → Prop) (err : JsFault ε → Prop)
+    (hbody : ∀ s, I s → Sat (StepPost I (fun _ _ => True) s ok) err True (body s))
+    (s : σ) (hs : I s) (v : Ctl ρ × σ) (h : run body s = pure v) : ok v := by
+  have := run_sat_partial body I ok err hbody s hs
+  rw [h] at this
+  exact this
+
+/-! ### The step-indexed unfolding (the `TsLean.Fixpoint` pattern) -/
+
+/-- Step-indexed, structurally recursive unfolding of `run`:
+`runSpec body k s` is what the loop computes in at most `k` iterations;
+exhausted fuel is `none` (the `k`-th Kleene approximant of the fixpoint).
+JS counterpart: the loop of ECMA-262 §14.7 cut off after `k` iterations. -/
+def runSpec (body : σ → JsResult ε (Step σ ρ)) : Nat → σ → JsResult ε (Ctl ρ × σ)
+  | 0, _ => ExceptT.mk none
+  | k + 1, s => bind (body s) fun step =>
+    match step with
+    | .next s' => runSpec body k s'
+    | .done c s' => pure (c, s')
+
+/-- **Measure-based correctness**: from an invariant state, a loop whose
+every `continue` lands in the invariant with a strictly smaller measure
+EQUALS its step-indexed unfolding at any fuel above the measure. A throwing
+or diverging iteration satisfies the hypothesis vacuously (it is not a
+`continue`): it is the same on both sides. -/
+theorem run_eq_runSpec (body : σ → JsResult ε (Step σ ρ)) (μ : σ → Nat) (I : σ → Prop)
+    (hdec : ∀ s s', I s → body s = pure (.next s') → I s' ∧ μ s' < μ s) :
+    ∀ k s, I s → μ s < k → run body s = runSpec body k s := by
+  intro k
+  induction k with
+  | zero => intro s _ h; omega
+  | succ k ih =>
+    intro s hs hk
+    rw [run.eq_def, runSpec]
+    cases hb : body s with
+    | none => rfl
+    | some res =>
+      cases res with
+      | error e => rfl
+      | ok step =>
+        cases step with
+        | next s' =>
+          obtain ⟨hs', hlt⟩ := hdec s s' hs hb
+          exact ih s' hs' (by omega)
+        | done c s' => rfl
+
+/-- **Termination**: every iteration from the invariant terminates and every
+`continue` decreases the measure into the invariant ⇒ the loop terminates
+(normally or with a fault). -/
+theorem run_run_ne_none (body : σ → JsResult ε (Step σ ρ)) (μ : σ → Nat) (I : σ → Prop)
+    (hdec : ∀ s s', I s → body s = pure (.next s') → I s' ∧ μ s' < μ s)
+    (hbody : ∀ s, I s → TsLean.run (body s) ≠ none) (s : σ) (hs : I s) :
+    TsLean.run (run body s) ≠ none := by
+  have hsat := run_sat_of_measure μ body I (fun _ => True) (fun _ => True) False (fun s hs => by
+    have hb := hbody s hs
+    unfold Sat
+    cases hbs : body s with
+    | none => rw [hbs] at hb; exact hb rfl
+    | some res =>
+      cases res with
+      | error e => trivial
+      | ok step =>
+        cases step with
+        | next s' => exact hdec s s' hs hbs
+        | done c s' => trivial) s hs
+  unfold Sat at hsat
+  intro h
+  unfold TsLean.run at h
+  rw [h] at hsat
+  exact hsat
+
+/-- **Total correctness** (termination + a value): every iteration from the
+invariant returns (no fault) and every `continue` decreases the measure into
+the invariant ⇒ the loop returns an outcome and a final state. -/
+theorem run_eq_pure (body : σ → JsResult ε (Step σ ρ)) (μ : σ → Nat) (I : σ → Prop)
+    (hdec : ∀ s s', I s → body s = pure (.next s') → I s' ∧ μ s' < μ s)
+    (hbody : ∀ s, I s → ∃ step, body s = pure step) (s : σ) (hs : I s) :
+    ∃ v, run body s = pure v := by
+  have hsat := run_sat_of_measure μ body I (fun _ => True) (fun _ => False) False (fun s hs => by
+    obtain ⟨step, hstep⟩ := hbody s hs
+    rw [hstep]
+    cases step with
+    | next s' => exact hdec s s' hs hstep
+    | done c s' => trivial) s hs
+  obtain ⟨v, hv, _⟩ := (Sat_total_iff _).1 hsat
+  exact ⟨v, hv⟩
+
+/-- Termination in the shape of emitted code (`run body s >>= k`): the loop
+terminates by `run_run_ne_none` and the code after it terminates on every
+outcome. -/
+theorem run_bind_run_ne_none (body : σ → JsResult ε (Step σ ρ)) (μ : σ → Nat) (I : σ → Prop)
+    (hdec : ∀ s s', I s → body s = pure (.next s') → I s' ∧ μ s' < μ s)
+    (hbody : ∀ s, I s → TsLean.run (body s) ≠ none) (s : σ) (k : Ctl ρ × σ → JsResult ε β)
+    (hk : ∀ v, TsLean.run (k v) ≠ none) (hs : I s) :
+    TsLean.run (run body s >>= k) ≠ none := by
+  have h := run_run_ne_none body μ I hdec hbody s hs
+  rw [TsLean.run_bind]
+  cases hr : TsLean.run (run body s) with
+  | none => exact absurd hr h
+  | some res =>
+    cases res with
+    | error f => simp
+    | ok v => simpa using hk v
+
+/-! ### The `TsLean.Spec` triple form -/
+
+open Std.Do in
+/-- The `Std.Do` weakest precondition of a `JsResult` computation, by cases
+on its outcome (`JsResult = ExceptT (JsFault ε) Option`: the first exception
+slot is the fault, the second is divergence). -/
+theorem wp_apply (m : JsResult ε α)
+    (Q : PostCond α (.except (JsFault ε) (.except PUnit .pure))) :
+    (wp⟦m⟧ Q) = (match m.run with
+      | some (.ok a) => Q.1 a
+      | some (.error f) => Q.2.1 f
+      | none => Q.2.2.1 ⟨⟩) := by
+  cases m with
+  | none => rfl
+  | some r => cases r <;> rfl
+
+open Std.Do in
+/-- A facade triple over `JsResult` is `Sat` of its three postconditions:
+`⦃⌜P⌝⦄ m ⦃⇓ r => ⌜Q r⌝⦄` is `P → Sat Q (fun _ => False) False m` (total
+correctness). -/
+theorem triple_iff_sat (m : JsResult ε α) (P : Prop)
+    (Q : PostCond α (.except (JsFault ε) (.except PUnit .pure))) :
+    ⦃⌜P⌝⦄ m ⦃Q⦄ ↔
+      (P → Sat (fun a => (Q.1 a).down) (fun f => (Q.2.1 f).down) (Q.2.2.1 ⟨⟩).down m) := by
+  rw [Triple.iff, wp_apply]
+  unfold Sat
+  cases m with
+  | none => exact Iff.rfl
+  | some r => cases r <;> exact Iff.rfl
+
+open Std.Do in
+/-- **The loop rule as a facade triple** (well-founded relation): from the
+invariant, one iteration continues into the invariant strictly `r`-below
+or leaves satisfying the loop's postcondition `Q`; the fault and divergence
+conditions of `Q` are shared by the iteration and the loop. -/
+theorem run_triple_wf {r : σ → σ → Prop} (hwf : WellFounded r) (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (Q : PostCond (Ctl ρ × σ) (.except (JsFault ε) (.except PUnit .pure)))
+    (hbody : ∀ s, ⦃⌜I s⌝⦄ body s ⦃(fun step => match step with
+      | .next s' => ⌜I s' ∧ r s' s⌝
+      | .done c s' => Q.1 (c, s'), Q.2)⦄) :
+    ∀ s, ⦃⌜I s⌝⦄ run body s ⦃Q⦄ := by
+  intro s
+  rw [triple_iff_sat]
+  intro hs
+  apply run_sat_of_wf hwf body I _ _ _ _ s hs
+  intro s hs
+  have := (triple_iff_sat _ _ _).1 (hbody s) hs
+  revert this
+  unfold Sat
+  cases body s with
+  | none => exact id
+  | some res =>
+    cases res with
+    | error f => exact id
+    | ok step => cases step <;> exact id
+
+open Std.Do in
+/-- **The loop rule as a facade triple** (natural-number measure). -/
+theorem run_triple (μ : σ → Nat) (body : σ → JsResult ε (Step σ ρ))
+    (I : σ → Prop) (Q : PostCond (Ctl ρ × σ) (.except (JsFault ε) (.except PUnit .pure)))
+    (hbody : ∀ s, ⦃⌜I s⌝⦄ body s ⦃(fun step => match step with
+      | .next s' => ⌜I s' ∧ μ s' < μ s⌝
+      | .done c s' => Q.1 (c, s'), Q.2)⦄) :
+    ∀ s, ⦃⌜I s⌝⦄ run body s ⦃Q⦄ :=
+  run_triple_wf (r := fun a b => μ a < μ b) (InvImage.wf μ Nat.lt_wfRel.wf) body I Q hbody
+
+/-- A loop's proof data for `tsl_vcgen`: the invariant and the measure that
+every `continue` decreases. A structure (not two loose arguments) so that the
+verification-condition generator leaves it as ONE goal (`case V`) for the
+user instead of instantiating the invariant with the entry state. -/
+structure Variant (σ : Type) where
+  /-- Holds at entry and after every `continue`. -/
+  inv : σ → Prop
+  /-- Strictly decreases on every `continue`. -/
+  measure : σ → Nat
+
+open Std.Do in
+/-- **The loop rule, registered for `tsl_vcgen`** (`@[tsl_spec]`,
+ADR-EL-011): `tsl_vcgen` on an emitted function applies it at each
+`TsLean.Loop.run` and leaves three goals — `V` (the invariant and measure,
+`case V => exact ⟨inv, measure⟩`), `hinit` (the precondition establishes the
+invariant at entry) and `hbody` (one iteration from the invariant continues
+into it with a smaller measure, or leaves satisfying what the code after the
+loop needs). -/
+@[tsl_spec] theorem run_spec (V : Variant σ) {body : σ → JsResult ε (Step σ ρ)} {s : σ}
+    {P : Assertion (.except (JsFault ε) (.except PUnit .pure))}
+    {Q : PostCond (Ctl ρ × σ) (.except (JsFault ε) (.except PUnit .pure))}
+    (hinit : P ⊢ₛ ⌜V.inv s⌝)
+    (hbody : ∀ s, ⦃⌜V.inv s⌝⦄ body s ⦃(fun step => match step with
+      | .next s' => ⌜V.inv s' ∧ V.measure s' < V.measure s⌝
+      | .done c s' => Q.1 (c, s'), Q.2)⦄) :
+    ⦃P⦄ run body s ⦃Q⦄ :=
+  SPred.entails.trans hinit ((Triple.iff).1 (run_triple V.measure body V.inv Q hbody s))
+
+end reasoning
 
 end Loop
 
