@@ -88,8 +88,8 @@ export const FRACTION_SETS: readonly (readonly number[])[] = [
 ]
 
 /** How replay turns the model's fractions into JavaScript numbers: `"model"`
- * decodes each `(jsFrac r)` to the binary64 number nearest to the model's
- * real `r` (T-PS-17), a set maps the distinct values to representatives. */
+ * decodes each `(jsFrac k f)` to the binary64 number nearest to the model's
+ * value k + f (T-PS-17), a set maps the distinct values to representatives. */
 export type FractionDecoding = "model" | readonly number[]
 
 /** The decodings replay tries, in order: the model's own magnitudes first
@@ -600,7 +600,8 @@ type Attempt =
  * the real run throws, or (spec) the real result violates an ensures, or
  * (no-fail) the real result is not a safe integer. A model with fractions
  * is replayed with each fraction decoding (FRACTION_DECODINGS: the model's
- * own magnitudes, then the representative sets) until one confirms. Anything else is `unconfirmed` with the reason recorded
+ * own magnitudes, then the representative sets) until one confirms.
+ * Anything else is `unconfirmed` with the reason recorded
  * (TSL-S8): an encoder bug for an exact counterexample, a possible
  * over-approximation artifact for a havoc one. */
 export async function replayCounterexample(
@@ -673,12 +674,17 @@ async function replayModel(
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
 ): Promise<ReplayEvidence> {
-  let hasFractions = false
-  try {
-    hasFractions = reifyInputs(cex.model, fn, FRACTION_SETS[0]!, tsir).fractions.length > 0
-  } catch {
-    // Undecodable: the first attempt reports why.
+  // Whether some input is a fraction: by any decoding that succeeds (the
+  // model's value may have no fractional double, a set may be too small);
+  // when none does, every attempt reports why.
+  const probe = (decoding: FractionDecoding): boolean | undefined => {
+    try {
+      return reifyInputs(cex.model, fn, decoding, tsir).fractions.length > 0
+    } catch {
+      return undefined
+    }
   }
+  const hasFractions = probe("model") ?? probe(FRACTION_SETS[0]!) ?? /\(jsFrac\s/.test(cex.model)
   let last: ReplayEvidence | undefined
   for (const decoding of hasFractions ? FRACTION_DECODINGS : FRACTION_DECODINGS.slice(0, 1)) {
     const attempt = await replayOnce(modulePath, tsir, fn, cex, query, decoding)
