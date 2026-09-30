@@ -3,7 +3,7 @@ id: T-P2-12
 title: "End-to-end census and BDD scenarios for translate/verify"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-p212
 claimed_at: 2026-09-30T14:00:00Z
 size: M
@@ -19,6 +19,11 @@ touches:
   - "spec/README.md"
   - "features/step-definitions/VerifySteps.ts"
   - "features/README.md"
+  - "scripts/tsl-census-e2e.mjs"
+  - "tests/tsl-census-e2e.test.ts"
+  - "packages/cli/src/main.ts"
+  - "packages/cli/src/node-cli.d.ts"
+  - "packages/cli/test/main.test.ts"
 kpis: [TSL-C1, TSL-M1]
 adrs: []
 evidence: []
@@ -27,7 +32,7 @@ ccr: CCR-EL-172
 
 # T-P2-12 — End-to-end census and BDD scenarios for translate/verify
 
-> **Status:** `claimed` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Depends on:** [T-P2-10](T-P2-10-cli-verify-report.md), [T-P0-13](../../P0-front-end/tasks/T-P0-13-census-v2.md)
 > **Unblocks:** [T-P2-EXIT](T-P2-EXIT-p2-exit.md), [T-P6-02](../../P6-generality/tasks/T-P6-02-generality-census.md), [T-P2-17](T-P2-17-p217-normative.md)
 

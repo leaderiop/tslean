@@ -78,6 +78,8 @@ declare const process: {
   cwd(): string
   hrtime: { readonly bigint: () => bigint }
   exit(code: number): never
+  readonly stdout: { write(chunk: string, callback: () => void): boolean }
+  readonly stderr: { write(chunk: string, callback: () => void): boolean }
 }
 
 interface ImportMeta {

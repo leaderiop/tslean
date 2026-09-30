@@ -179,6 +179,53 @@ function gitSha(dir) {
 }
 const qadiSha = gitSha(qadiRoot)
 
+// --- end-to-end census (T-P2-12): extract → translate → Lean-typecheck ------
+
+if (args.includes("--translate")) {
+  const { measureE2e } = await import(`file://${path.join(SCRIPT_DIR, "tsl-census-e2e.mjs")}`)
+  // qadi's own project file for its core package, through the real CLI:
+  // `extract` / `verify --project` refuse an ill-typed project (TSL-E001),
+  // so the census measures exactly what a user running ts-lean gets. The
+  // whole core is ONE project (the whole-program analyses see every module);
+  // declaration ids are relative to packages/core (`v:src/Policy.ts#…`).
+  const project = "packages/core/tsconfig.src.json"
+  const namespace = "TsLeanQadi"
+  const started = performance.now()
+  const { census, problems, log } = await measureE2e({
+    tsconfig: path.join(qadiRoot, project),
+    // Gitignored in the qadi checkout; the generated Lake workspace in it
+    // keeps its `.lake`: Lake's content-hash traces are the build cache (an
+    // unchanged TSIR module translates to the same Lean text, not rebuilt).
+    cacheDir: path.join(qadiRoot, "node_modules", ".cache", "tsl-census", "e2e"),
+    namespace,
+    header: {
+      corpus: "qadi",
+      qadi: { project, sha: qadiSha },
+      namespace,
+      leanToolchain: fs.readFileSync(path.join(REPO_ROOT, "lean-toolchain"), "utf8").trim(),
+    },
+  })
+  for (const line of log) console.log(`  ${line}`)
+  if (census === null || problems.length > 0) {
+    for (const p of problems) console.error(`tsl-census --translate: ${p}`)
+    console.error("tsl-census --translate: no census written")
+    process.exit(1)
+  }
+  const outDir = path.join(REPO_ROOT, ".reports", "tsl", "census")
+  fs.mkdirSync(outDir, { recursive: true })
+  const out = path.join(outDir, "qadi-e2e.json")
+  fs.writeFileSync(out, JSON.stringify(census, null, 2) + "\n")
+  const s = census.summary
+  console.log(`tsl-census --translate: ${s.e2e}/${s.declarations} declarations extract, translate and Lean-typecheck (TSL-C1 end to end ${(s.e2eRate * 100).toFixed(2)} %) — qadi @ ${qadiSha ?? "unknown sha"}`)
+  console.log(`  functions/values: ${s.extracted} extracted → ${s.values.translated} translated (${s.values.translationRefused} refused by the translator) → ${s.values.leanChecked} lean-checked, ${s.values.leanFailed} lean-failed, ${s.values.leanBlocked} lean-blocked`)
+  console.log(`  types: ${s.typeOnly} type-only → ${s.types.translated} translated → ${s.types.leanChecked} lean-checked, ${s.types.leanFailed} lean-failed, ${s.types.leanBlocked} lean-blocked`)
+  console.log(`  front end: ${s.refused} refused, ${s.reexport} re-exports; Lean modules: ${s.leanModules.built}/${s.leanModules.total} built, ${s.leanModules.failed} failed, ${s.leanModules.blocked} blocked`)
+  for (const d of census.declarations.filter((x) => x.lean === "lean-failed")) console.log(`  lean-failed ${d.decl}: ${d.leanReason.join("; ")}`)
+  console.log(`  (${Math.round(performance.now() - started)} ms)`)
+  console.log(`wrote ${path.relative(REPO_ROOT, out)}`)
+  process.exit(0)
+}
+
 const files = fs
   .readdirSync(qadiSrc)
   .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))

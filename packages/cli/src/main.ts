@@ -46,5 +46,12 @@ Commands: ${commandNames().join(", ")}`)
   return entry.run(rest)
 }
 
+/** Resolves once everything written to `stream` before it is flushed. On a
+ * pipe, Node writes stdout/stderr asynchronously, and `process.exit` drops
+ * whatever is still queued: `ts-lean extract --json | …` lost everything past
+ * the first 64 KiB (found by T-P2-12's census, which reads that JSON). */
+const drained = (stream: typeof process.stdout): Promise<void> => new Promise((done) => stream.write("", () => done()))
+
 const exitCode = await main(process.argv.slice(2))
+await Promise.all([drained(process.stdout), drained(process.stderr)])
 process.exit(exitCode)
