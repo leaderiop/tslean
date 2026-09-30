@@ -419,6 +419,37 @@ export function truncBug(x: number): number {
 export function roundBug(x: number): number {
   return Math.round(x)
 }
+// Adversarial controls: a fraction's floor can be 0; Math.ceil(-0.5) is −0
+// (1 / −0 is −Infinity); no transitivity is claimed (a < b < c < a has only
+// unconfirmable havoc models, never a REFUTED or a BOUNDED); round has no
+// order fact (the true property stays an unconfirmed havoc answer).
+//@ requires x > 0 && x < 1
+//@ ensures __result !== 0
+export function floorZero(x: number): number {
+  return Math.floor(x)
+}
+//@ requires x < 0 && x > -1
+//@ ensures __result > 0
+export function ceilNegZero(x: number): number {
+  return 1 / Math.ceil(x)
+}
+//@ requires a === a && b === b
+//@ ensures __result > 0
+export function ltBoth(a: number, b: number): number {
+  if (a < b && b < a) return -1
+  return 1
+}
+//@ requires a === a && b === b && c === c
+//@ ensures __result > 0
+export function ltCycle(a: number, b: number, c: number): number {
+  if (a < b && b < c && c < a) return -1
+  return 1
+}
+//@ requires x - x === 0
+//@ ensures __result <= x + 1
+export function roundNear(x: number): number {
+  return Math.round(x)
+}
 // Block and re-solve: {a fraction, b = 6} decodes to inputs Node does not
 // confirm, {a fraction, b = 5} to (0.5, 5), which it does.
 //@ ensures __result > 0
@@ -569,6 +600,11 @@ const CASES: Readonly<Record<string, Case>> = {
   truncBug: { pinned: { spec: "exact", "no-fail": "exact" } },
   roundBug: { pinned: { spec: "exact", "no-fail": "exact" } },
   band: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  floorZero: { pinned: { spec: "havoc", "no-fail": "bounded" }, refuted: ["spec"] },
+  ceilNegZero: { pinned: { spec: "cex" }, refuted: ["spec"] },
+  ltBoth: { pinned: { spec: "bounded", "no-fail": "bounded" } },
+  ltCycle: { grid: { c: [0, 1, 0.5, -0.5, 2] }, pinned: { spec: "havoc", "no-fail": "bounded" } },
+  roundNear: { pinned: { spec: "havoc" } },
 }
 
 // --- grid ----------------------------------------------------------------------
