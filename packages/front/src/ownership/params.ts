@@ -2,7 +2,7 @@ import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, Ts
 import { paramMutationFacts } from "../effects.ts"
 import { parseBuiltinMember } from "../mutating-members.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { argumentOwnershipOracle, externalRetainsArgs, type ArgumentOwnership } from "./local.ts"
+import { argumentOwnershipOracle, externalRetainsArgs, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
 import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
@@ -86,9 +86,14 @@ interface CallSite {
   readonly argRefs: Set<string>
 }
 
-/** Allocations in the caller: fresh values no other reference can reach. */
+/** Allocations in the caller: fresh values no other reference can reach. A
+ * literal that HOLDS another name's value (`{ inner: a }`, `[a]`, `{ ...p }`) is
+ * fresh storage around a shared value: a write below the argument's own slots
+ * reaches `a`, while the backward function's updated literal is dropped
+ * (reviewer of T-P0-44; the local-argument case is T-P0-43's `holdsShared`). */
 function isFreshAllocation(expr: TsirExpr): boolean {
-  return expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
+  const literal = expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
+  return literal && !holdsSharedValue(expr)
 }
 
 function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<LocalId, number[]>): void {

@@ -793,6 +793,23 @@ describe("uniqueness of a last-use argument (T-P0-43)", () => {
     expect(codes([letW(obj(11)), touchCall([w(50), obj(52)], 49)])).toEqual([])
   })
 
+  // Reviewer of T-P0-44: the same holds for an argument that IS a fresh literal.
+  // Node: `const a = { n: 0 }; touch({ inner: a }); a.n` is 1 when `touch` writes
+  // `w.inner.n`, and `bumpAll([a])` (a write through a for-of binding over the
+  // parameter, pending since T-P0-44) makes `a.n` 1; the backward function's
+  // updated literal is dropped, so the model keeps 0.
+  it("a fresh literal argument that holds a value another name holds: TSL-E301; fresh contents accepted", () => {
+    expect(codes([letX, touchCall([obj(50, [{ name: "inner", value: x(51) }]), obj(52)], 49)])).toEqual(["TSL-E301"])
+    const items = (values: readonly TsirExpr[]): TsirExpr => ({ k: "array", items: values.map((value) => ({ k: "item", value })), type: arrT, span: at(50) }) as TsirExpr
+    expect(codes([letX, touchCall([items([x(51)]), obj(52)], 49)])).toEqual(["TSL-E301"])
+    const moduleValue: TsirExpr = { k: "var", ref: "v:input.ts#SHARED" as never, type: ref, span: at(51) }
+    expect(codes([touchCall([obj(50, [{ name: "inner", value: moduleValue }]), obj(52)], 49)])).toEqual(["TSL-E301"])
+    // Controls: fresh contents; a primitive read of another name.
+    expect(codes([touchCall([obj(50, [{ name: "inner", value: obj(51) }]), obj(52)], 49)])).toEqual([])
+    const readN: TsirExpr = { k: "field", obj: x(51), name: "n", optionalChain: false, type: num, span: at(51) } as TsirExpr
+    expect(codes([letX, touchCall([obj(50, [{ name: "n", value: readN }]), obj(52)], 49)])).toEqual([])
+  })
+
   it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a retaining store of the argument in statement position %s before the call: TSL-E301", (_name, mk) => {
     expect(codes([letX, letBag, mk(push(x(10), 9)), touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
   })

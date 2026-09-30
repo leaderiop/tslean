@@ -848,4 +848,59 @@ describe("interior aliases of a held value (T-P0-44)", () => {
     expect(codesOf([letW, deepW, selfStore, ret(W)])).toEqual([])
     expect(codesOf([letXs, { k: "expr", expr: ext("x:es/Array#prototype.push", v(XS, ARR), [obj()], { k: "num" }) }, deepXs, ret(XS, ARR)])).toEqual([])
   })
+
+  // Reviewer of T-P0-44: an iterator (`xs.values()`, `m.keys()`, `s.entries()`)
+  // is a LIVE view of its receiver's storage, not a copy of its values. Node:
+  // `const xs = [1, 2]; const it = xs.values(); xs[0] = 9; [...it]` is [9, 2];
+  // `const m = new Map([["a", 1]]); for (const k of m.keys()) m.set(k + "x", 1)`
+  // visits the new keys (the model iterates a snapshot).
+  it("a kept live view observes a write into the receiver's own slots: TSL-E300", () => {
+    const it = "l:f_it"
+    const view = (member: string, receiver: string = XS, type: TsirType = ARR): TsirExpr => ext(`x:es/Array#prototype.${member}`, v(receiver, type), [], { k: "ref", decl: "t:es#ArrayIterator" as never })
+    for (const member of ["values", "keys", "entries"]) {
+      expect(codesOf([letXs, letOf(it, view(member)), slotXs, ret(it)]), member).toEqual(["TSL-E300"])
+    }
+    const M = "l:f_m"
+    const MAP: TsirType = { k: "map", key: { k: "str" }, value: REF } as TsirType
+    const letM = letOf(M, { k: "libCall", model: "lib:es/Map#constructor" as never, receiver: null, args: [], type: MAP, span } as TsirExpr, MAP)
+    const setM: TsirStmt = { k: "expr", expr: ext("x:es/Map#prototype.set", v(M, MAP), [lit(1), obj()], MAP) }
+    expect(codesOf([letM, letOf(it, ext("x:es/Map#prototype.keys", v(M, MAP), [], REF)), setM, ret(it)])).toEqual(["TSL-E300"])
+    // `valueOf` returns an object receiver itself.
+    expect(codesOf([letXs, letOf(it, ext("x:es/Array#prototype.valueOf", v(XS, ARR), [], ARR), ARR), slotXs, ret(it, ARR)])).toEqual(["TSL-E300"])
+    // Controls: a copy is not live; a write before the view.
+    expect(codesOf([letXs, letOf(it, ext("x:es/Array#prototype.slice", v(XS, ARR), [], ARR), ARR), slotXs, ret(it, ARR)])).toEqual([])
+    expect(codesOf([letXs, slotXs, letOf(it, view("values")), ret(it)])).toEqual([])
+  })
+
+  // Reviewer of T-P0-44: a parameter rebound to another name's value no longer
+  // names the caller's argument. Node: `const f = (o, p) => { o = p; o.n = 1 };
+  // const a = { n: 0 }; f({ n: 5 }, a); a.n` is 1, while the backward function
+  // would update the fresh first argument (pending `o`) and leave `a` alone.
+  it("a write through a parameter rebound to another value: TSL-E300, directly or through a for-of binding", () => {
+    const O = "l:f_o"
+    const P = "l:f_p"
+    const rebindO: TsirStmt = { k: "assign", target: { k: "local", local: O as never }, value: v(P) }
+    const writeO: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: O as never }, name: "n" }, value: lit(1) }
+    const run = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string; type?: TsirType }>) => analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }]))
+    expect(run([rebindO, writeO], [{ name: "o" }, { name: "p" }]).violations.map((x) => x.code)).toEqual(["TSL-E300"])
+    const rebindXs: TsirStmt = { k: "assign", target: { k: "local", local: "l:f_xs" as never }, value: v("l:f_ys", ARR) }
+    const bump: TsirStmt = { k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:f_it" as never }, name: "n" }, value: lit(1) }], label: null }
+    expect(run([rebindXs, bump], [{ name: "xs", type: ARR }, { name: "ys", type: ARR }]).violations.map((x) => x.code)).toEqual(["TSL-E300"])
+    // Controls: the rebinding follows the write; a rebinding in a loop precedes the next pass.
+    const after = run([writeO, rebindO], [{ name: "o" }, { name: "p" }])
+    expect(after.violations).toEqual([])
+    expect(after.pendingParams.get("v:input.ts#f" as never)).toEqual([O])
+    expect(run([{ k: "loop", kind: "while", init: [], cond: lit(1), update: [], body: [writeO, rebindO], label: null }], [{ name: "o" }, { name: "p" }]).violations.map((x) => x.code)).toEqual(["TSL-E300"])
+  })
+
+  it("a for-of over a live view of a local is live iteration: TSL-E306 for a structural write of the receiver", () => {
+    const loop = (iterable: TsirExpr, body: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_x" as never, iterable, body, label: null })
+    const values = ext("x:es/Array#prototype.values", v(XS, ARR), [], { k: "ref", decl: "t:es#ArrayIterator" as never })
+    const pushXs: TsirStmt = { k: "expr", expr: ext("x:es/Array#prototype.push", v(XS, ARR), [obj()], { k: "num" }) }
+    const analysis = (body: readonly TsirStmt[]) => analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "bag", type: ARR }], body }])).violations.map((x) => x.code)
+    expect(analysis([letXs, loop(values, [pushXs]), ret(XS, ARR)])).toContain("TSL-E306")
+    expect(analysis([letXs, loop(values, [slotXs]), ret(XS, ARR)])).toContain("TSL-E306")
+    // Control: the loop consumes the view; a write after the loop is not observed by it.
+    expect(analysis([letXs, loop(values, []), pushXs, ret(XS, ARR)])).toEqual([])
+  })
 })

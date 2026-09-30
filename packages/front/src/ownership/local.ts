@@ -8,7 +8,7 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
-import { mutatingCallOf, mutatingMemberOf, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
+import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "../tsir-walk.ts"
 
@@ -60,7 +60,11 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * whose root is a parameter is marked pending (the parameter's interior,
  * T-P3-05's backward functions, `mutatesParams` of T-P0-40); one whose root is
  * a local array, a function value's parameter, or a binding over an iterable
- * with no local root (a call result, a copy) stays refused (TSL-E300).
+ * with no local root (a call result, a copy) stays refused (TSL-E300), and so
+ * does any write through a parameter that a rebinding to another value can
+ * precede (reviewer of T-P0-44). A live view (`xs.values()`, `m.keys()`) is
+ * the receiver's storage, not a copy: kept, it is a whole escape; iterated by a
+ * `for...of`, it is live iteration over the receiver (TSL-E306).
  *
  * A call's RESULT type says nothing about what the call KEEPS (T-P0-39):
  * `arr.push(item)` returns a number and still stores the reference. Whether
@@ -147,6 +151,31 @@ const isAllocation = (expr: TsirExpr): boolean => {
 const SLOT_DUPLICATING: ReadonlySet<string> = new Set(["fill", "copyWithin"])
 
 const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
+
+/** Collection owners whose iterator members return a LIVE view of the receiver's
+ * storage, not a copy (reviewer of T-P0-44): a slot written after the view is
+ * made is seen through it (`const it = xs.values(); xs[0] = 9; [...it]` is
+ * `[9, …]`), and a loop over it is live iteration. */
+const LIVE_VIEW_OWNERS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
+const LIVE_VIEW_MEMBERS: ReadonlySet<string> = new Set(["values", "keys", "entries"])
+
+/** The local whose storage a live-view call (`xs.values()`, `p.m.keys()`) looks
+ * into, or `undefined`. */
+function liveViewRoot(expr: TsirExpr): LocalId | undefined {
+  if ((expr.k !== "extCall" && expr.k !== "libCall") || expr.receiver === undefined || expr.receiver === null) return undefined
+  const parsed = parseBuiltinMember(String(expr.k === "extCall" ? expr.ext : expr.model))
+  if (parsed === undefined || !parsed.instance || !LIVE_VIEW_OWNERS.has(parsed.owner) || !LIVE_VIEW_MEMBERS.has(parsed.member)) return undefined
+  return exprRoot(expr.receiver)
+}
+
+/** Whether a kept result of this receiver call reaches the receiver's own slots:
+ * a live view, or `valueOf`, which returns an object receiver itself. */
+function resultSharesReceiverSlots(expr: TsirExpr): boolean {
+  if (liveViewRoot(expr) !== undefined) return true
+  if (expr.k !== "extCall" && expr.k !== "libCall") return false
+  const parsed = parseBuiltinMember(String(expr.k === "extCall" ? expr.ext : expr.model))
+  return parsed !== undefined && parsed.instance && parsed.member === "valueOf"
+}
 
 /** ES built-in owners whose members never keep a reference to an argument,
  * except the members of the mutating-member table (`mutating-members.ts`). Callbacks they take run
@@ -282,6 +311,15 @@ function contentsOf(expr: TsirExpr): Contents {
     default:
       return joinContents(parts())
   }
+}
+
+/** Whether a value of `expr` may hold, by reference, a value another name (or
+ * the outside) also holds: a local, a closure's capture, a call result, a
+ * module constant (T-P0-42 contents). R-UniqueParam asks it of a fresh literal
+ * argument (reviewer of T-P0-44): `touch({ inner: a })` hands the callee `a`. */
+export function holdsSharedValue(expr: TsirExpr): boolean {
+  const held = contentsOf(expr)
+  return held.locals.size > 0 || held.unknown
 }
 
 /** Field / index steps from an operand expression to its root local. */
@@ -569,7 +607,8 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (expr.receiver !== undefined) {
         const receiverRoot = exprRoot(expr.receiver)
         if (receiverRoot === undefined) scanExpr(expr.receiver, except)
-        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, true)
+        // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots.
+        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, !resultSharesReceiverSlots(expr))
       }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
       // `mutating-members.ts` `returnsOperand`) hands the operand ITSELF to
@@ -722,10 +761,20 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // An index expression in the place still runs.
         scanCalls(statement.iterable, undefined)
       } else {
+        // A live view of a local (`xs.values()`, `m.keys()`): the loop
+        // consumes it, so it aliases the receiver's storage only while the
+        // loop runs — live iteration over the receiver (reviewer of T-P0-44).
+        const viewed = liveViewRoot(statement.iterable)
+        if (viewed !== undefined) {
+          forOfs.push({ root: viewed, body: statement.body })
+          escape(viewed, statement.iterable, true)
+          // An index expression in the receiver's place still runs.
+          scanCalls(statement.iterable, undefined)
+        }
         // Any other iterable expression is scanned like an operand. Its
         // elements may still be those of locals (`xs.slice()`, `m.values()`):
         // an escape of the binding is one of theirs.
-        scanExpr(statement.iterable, undefined)
+        else scanExpr(statement.iterable, undefined)
         const sources = [...contentsOf(statement.iterable).locals]
         if (sources.length > 0) elementSources.set(statement.binding, sources)
       }
@@ -1027,7 +1076,12 @@ function escapeFinding(
   }
   if (!attributed) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
 
+  const rebound = facts.rebinds.filter((r) => r.root === root).map((r) => r.anchor)
   if (isParam) {
+    // A parameter rebound to another value before the write (`o = p; o.n = 1`)
+    // writes THAT value, which its own holder observes, not the caller's
+    // argument the backward function would update (reviewer of T-P0-44).
+    if (precedes(root, rebound)) return `mutation of parameter ${root} after it was rebound to a value allocated elsewhere (spec 007 R-Escape)`
     // Uniqueness at the call sites is T-P3-05's; the escape rule is not
     // (spec 007 §3 counterexample: `result.push(o); o.timeout = 0` with `o` a
     // parameter): a write that a store / capture / retaining call of the
@@ -1052,7 +1106,6 @@ function escapeFinding(
   // twice, `fill`, a copy's elements) is not tracked per element: loud.
   if (chain.length > 0) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
   if (!facts.locals.has(root)) return undefined // captures: T-P3-06
-  const rebound = facts.rebinds.filter((r) => r.root === root).map((r) => r.anchor)
   if (!facts.allocatedInit.has(root) || precedes(root, rebound)) {
     return `mutation of ${root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
   }
