@@ -17,6 +17,8 @@ touches:
   - "lean/TsLean/Examples.lean"
   - "scripts/gen-loop-examples.mjs"
   - "scripts/check-steps/53-loop-examples.mjs"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
   - ".plan/phases/P2-translator/tasks/T-P2-41-*.md"
   - ".plan/phases/P2-translator/tasks/T-P2-42-*.md"
 kpis: [TSL-C1]

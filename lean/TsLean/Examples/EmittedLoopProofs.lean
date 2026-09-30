@@ -15,7 +15,7 @@ translator's output for `packages/translate/test/fixtures/loops/input.ts`
 | termination by a measure | `run_bind_run_ne_none` | `sumBelow_terminates` |
 | step-indexed unfolding | `run_eq_runSpec` | `sumBelow_four` |
 | partial correctness | `run_sat_partial` | `firstAbove_returns_above` |
-| early exits: `break`/`return`/fault | `run_unfold`, `run_eq_failModel_of_body` | `breakContinue_*`, `firstAbove_eq` (`return`), `breakContinue_frac` |
+| early exits: `break`/`return`/fault | `run_unfold`, `run_eq_failModel_of_body` | `sumBelow_nonpos`, `breakContinue_spec` (`break`, and the fault at `frac`), `firstAbove_eq` (`return`), `forever_nan`, `forever_frac` |
 | divergence | `run_bind_eq_none_of_invariant` | `firstAbove_zero_diverges`, `forever_diverges` |
 
 The JavaScript meaning of each statement is checked against fresh Node runs
