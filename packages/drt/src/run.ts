@@ -1,0 +1,1035 @@
+import { spawn } from "node:child_process"
+import type { DrtChild, DrtSpawn } from "node:child_process"
+import { Worker } from "node:worker_threads"
+import { pathToFileURL } from "node:url"
+import * as fc from "fast-check"
+import { decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import type { TslValue, TsirModule, TsirType, ValueTypeContext } from "@ts-lean/tsir"
+import { arbitraryFor, encodingInhabits, inhabits } from "./arbitrary.ts"
+import type { LiteralPools } from "./arbitrary.ts"
+import { classify, parseLeanLine, retype, undeclaredFields, verdictLabel } from "./compare.ts"
+import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
+
+/* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
+ * `tsl-oracle`) → compare, per exported function, seeded and deterministic
+ * (ADR-EL-014, EL-COMP-009 §7–§8).
+ *
+ * - Inputs come from the T-P4-03 deriver (`arbitraryFor`, with the module's
+ *   literal pools) under a per-function seed derived from the run seed and
+ *   the declaration id, so one function's cases never depend on which other
+ *   functions ran, in which order, or on how many lanes ran them.
+ * - Both sides receive the SAME serialized `tsl-value/0` input: Lean the
+ *   request line, Node the value decoded from it.
+ * - Node runs in a worker thread per module (the module is imported once;
+ *   the effect summary says no corpus function mutates module state — a
+ *   module whose function does runs every call in a fresh worker), with a
+ *   per-call timeout. Lean runs in one long-lived oracle process per lane,
+ *   pipelined: answers come back in request order, and a request with no
+ *   answer within the timeout is `div?` — the process is restarted and the
+ *   requests after it are re-sent (EL-COMP-009 §7.2).
+ * - A divergence is confirmed by re-running it on a fresh worker and a
+ *   fresh oracle process (a divergence that does not reproduce is `flaky`
+ *   and fails the gate), then shrunk with fast-check's replay (`seed` +
+ *   `path`) under a property that holds unless the SAME divergence kind
+ *   recurs, so every shrink step is itself a re-run divergence; the minimal
+ *   input is re-run once more before it is reported. */
+
+/* ---------------- inputs ---------------- */
+
+/** One dispatchable declaration (the `OracleEntry` of `@ts-lean/translate`
+ * plus what the Node side needs). */
+export interface DrtFunction {
+  /** The TSIR declaration id, `v:<module path>#<name>` (the oracle key). */
+  readonly key: string
+  readonly module: string
+  readonly name: string
+  readonly kind: "function" | "constant"
+  readonly exported: boolean
+  readonly params: readonly TsirType[]
+  readonly result: TsirType
+  readonly throws: TsirType | "opaque" | null
+  /** Why the oracle has no entry for it (it is not run; the report says why). */
+  readonly refused: string | null
+  /** The TypeScript file Node imports (absolute). */
+  readonly modulePath: string
+  /** Parameter indices the effect summary says the function mutates. The
+   * oracle protocol answers no post-state, so these are a reported blind
+   * spot; every OTHER argument must be unchanged by the call. */
+  readonly mutatesParams: readonly number[]
+  /** The function writes module-level state: its module runs every call in
+   * a fresh worker. */
+  readonly mutatesCaptures: boolean
+  readonly async: boolean
+}
+
+export interface OracleCommand {
+  readonly command: string
+  readonly args: readonly string[]
+  readonly cwd: string
+}
+
+export interface DrtOptions {
+  readonly functions: readonly DrtFunction[]
+  readonly ctx: ValueTypeContext
+  readonly oracle: OracleCommand
+  readonly seed: number
+  /** Cases per function with parameters (a constant or a nullary function
+   * is one case: it has one input). */
+  readonly casesPerFunction: number
+  /** Per-call timeout on each side (ms). */
+  readonly timeoutMs: number
+  /** Literal pools per module path (`literalPools`). */
+  readonly literals?: ReadonlyMap<string, LiteralPools>
+  /** Parallel lanes (an oracle process and module workers each). Results do
+   * not depend on it. */
+  readonly jobs?: number
+  /** Upper bound on fast-check shrink steps per divergence. */
+  readonly maxShrinks?: number
+  readonly profile: string
+  /** Progress lines (stderr in the CLI); never part of the report. */
+  readonly log?: (line: string) => void
+}
+
+/** The string and number literals of a module's code and types, plus
+ * boundary values: mixed into `str`/`num` leaves so literal-guarded branches
+ * (`tag === "compare"`) are reached. Sorted, so pools are deterministic. */
+export function literalPools(mod: TsirModule): LiteralPools {
+  // "NaN", "+Inf", "-Inf" and "Infinity": strings spelled like the number
+  // sentinels of tsl-value/0 (T-P4-12) are exercised in every run.
+  const strings = new Set<string>(["", "a", "b", "x.y", "a.b.c", "é", "😀", "\uD800", "NaN", "+Inf", "-Inf", "Infinity"])
+  const numbers = new Set<number>([0, -0, 1, -1, 2, 3, 5, 7, 42, -5, 9007199254740991, 9007199254740992, 0.5, -2.5, NaN, Infinity, -Infinity])
+  JSON.stringify([mod.functions, mod.constants, mod.types], (_k, v: unknown) => {
+    if (v !== null && typeof v === "object") {
+      const o = v as { k?: unknown; value?: unknown; members?: unknown }
+      if (o.k === "lit" && typeof o.value === "string") strings.add(o.value)
+      if (o.k === "lit" && typeof o.value === "number") {
+        numbers.add(o.value)
+        numbers.add(o.value + 1)
+        numbers.add(o.value - 1)
+      }
+      if (o.k === "enum" && Array.isArray(o.members)) for (const m of o.members) strings.add(String(m))
+    }
+    return v
+  })
+  const numberKey = (x: number): string => (Object.is(x, -0) ? "-0" : String(x))
+  return {
+    strings: [...strings].sort(),
+    numbers: [...numbers].sort((a, b) => (numberKey(a) < numberKey(b) ? -1 : numberKey(a) > numberKey(b) ? 1 : 0)),
+  }
+}
+
+/** The per-function seed: FNV-1a of the declaration id mixed with the run
+ * seed (a 31-bit integer, as fast-check expects). */
+export function functionSeed(seed: number, key: string): number {
+  let h = 0x811c9dc5 ^ (seed >>> 0)
+  for (let i = 0; i < key.length; i += 1) {
+    h ^= key.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b) >>> 0
+  h ^= h >>> 13
+  return h & 0x7fffffff
+}
+
+/** The generator of one function's inputs (the argument tuple). */
+export function caseArbitrary(fn: DrtFunction, ctx: ValueTypeContext, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
+  const options = literals === undefined ? {} : { literals }
+  return fc.tuple(...fn.params.map((p) => arbitraryFor(p, ctx, options))) as unknown as fc.Arbitrary<unknown[]>
+}
+
+/* ---------------- the Lean side: a pipelined oracle process ---------------- */
+
+interface Pending {
+  readonly line: string
+  readonly done: (answer: LeanAnswer) => void
+}
+
+/** A long-lived `tsl-oracle` process answering pipelined requests in order.
+ * A request with no answer within `timeoutMs` of becoming the head of the
+ * queue is `div?`; a process that exits with requests pending answers the
+ * head `crash`. Either way the process is replaced and the requests behind
+ * the head are re-sent (answers carry no request id, so a late answer must
+ * never be paired with a later request). */
+export class OracleProcess {
+  private child: DrtChild | null = null
+  private generation = 0
+  private readonly queue: Pending[] = []
+  private buffer = ""
+  private stderrTail = ""
+  private timer: ReturnType<typeof setTimeout> | null = null
+  /** Restarts after a timeout or a crash (reported with the run). */
+  restarts = 0
+
+  private readonly spec: OracleCommand
+  private readonly timeoutMs: number
+
+  constructor(spec: OracleCommand, timeoutMs: number) {
+    this.spec = spec
+    this.timeoutMs = timeoutMs
+  }
+
+  private start(): void {
+    const gen = ++this.generation
+    const child = (spawn as unknown as DrtSpawn)(this.spec.command, this.spec.args, { cwd: this.spec.cwd, stdio: ["pipe", "pipe", "pipe"] })
+    this.child = child
+    this.buffer = ""
+    this.stderrTail = ""
+    child.stdout.setEncoding("utf8")
+    child.stdout.on("data", (chunk: string) => {
+      if (gen !== this.generation) return
+      this.buffer += chunk
+      let nl = this.buffer.indexOf("\n")
+      while (nl >= 0) {
+        const line = this.buffer.slice(0, nl)
+        this.buffer = this.buffer.slice(nl + 1)
+        this.answer(parseLeanLine(line))
+        nl = this.buffer.indexOf("\n")
+      }
+    })
+    child.stderr.setEncoding("utf8")
+    child.stderr.on("data", (chunk: string) => {
+      if (gen === this.generation) this.stderrTail = (this.stderrTail + chunk).slice(-400)
+    })
+    child.on("exit", (code: number | null, signal: string | null) => {
+      if (gen !== this.generation) return
+      this.child = null
+      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle exited (code ${code}, signal ${signal})${this.stderrTail === "" ? "" : `: ${this.stderrTail.trim()}`}` })
+    })
+    child.stdin.on("error", () => {
+      // EPIPE after a crash: the exit handler classifies the head request.
+    })
+  }
+
+  private armTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    if (this.queue.length === 0) return
+    const gen = this.generation
+    this.timer = setTimeout(() => {
+      if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
+    }, this.timeoutMs)
+  }
+
+  private answer(a: LeanAnswer): void {
+    const head = this.queue.shift()
+    if (head === undefined) return
+    head.done(a)
+    this.armTimer()
+  }
+
+  /** The head request gets `a`; the process is replaced and the rest re-sent. */
+  private fault(a: LeanAnswer): void {
+    const head = this.queue.shift()
+    this.kill()
+    this.restarts += 1
+    head?.done(a)
+    if (this.queue.length > 0) {
+      this.start()
+      for (const p of this.queue) this.child!.stdin.write(`${p.line}\n`)
+    }
+    this.armTimer()
+  }
+
+  private kill(): void {
+    this.generation += 1
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    const child = this.child
+    this.child = null
+    if (child !== null) {
+      child.stdin.end()
+      child.kill("SIGKILL")
+    }
+  }
+
+  /** Send every request (one JSON line each) and resolve with the answers in
+   * request order. */
+  ask(lines: readonly string[]): Promise<LeanAnswer[]> {
+    if (lines.length === 0) return Promise.resolve([])
+    if (this.child === null) this.start()
+    const wasIdle = this.queue.length === 0
+    const answers = lines.map((line) => new Promise<LeanAnswer>((done) => this.queue.push({ line, done })))
+    this.child!.stdin.write(lines.map((l) => `${l}\n`).join(""))
+    if (wasIdle) this.armTimer()
+    return Promise.all(answers)
+  }
+
+  close(): void {
+    this.kill()
+  }
+}
+
+/* ---------------- the Node side: a pipelined worker per module ---------------- */
+
+/** The worker: imports the module once, then runs calls in arrival order.
+ * It classifies what only it can see before the structured clone erases
+ * it: a thrown `Error` (constructor, name, message), the engine's call-stack
+ * `RangeError`, and exotic objects (class instances, functions, symbol keys)
+ * in the result, the thrown value and the arguments after the call. */
+const WORKER_SOURCE = `
+const { workerData, parentPort } = require("node:worker_threads")
+const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
+function exotics(v, path, out, depth) {
+  if (depth > 64 || out.length > 8) return
+  if (typeof v === "function") { out.push(path + ": a function value"); return }
+  if (typeof v === "symbol") { out.push(path + ": a symbol value"); return }
+  if (typeof v === "bigint") { out.push(path + ": a bigint value"); return }
+  if (v === null || typeof v !== "object") return
+  const proto = Object.getPrototypeOf(v)
+  if (!PLAIN.has(proto)) {
+    const ctor = proto && proto.constructor && proto.constructor.name
+    out.push(path + ": an instance of " + (ctor || "an anonymous class") + " (the model has plain values only)")
+    return
+  }
+  if (Object.getOwnPropertySymbols(v).length > 0) out.push(path + ": symbol-keyed properties")
+  if (v instanceof Map) { let i = 0; for (const [k, x] of v) { exotics(k, path + "<key #" + i + ">", out, depth + 1); exotics(x, path + "<value #" + i + ">", out, depth + 1); i += 1 } return }
+  if (v instanceof Set) { let i = 0; for (const x of v) { exotics(x, path + "{#" + i + "}", out, depth + 1); i += 1 } return }
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i += 1) { if (!(i in v)) out.push(path + "[" + i + "]: an array hole"); else exotics(v[i], path + "[" + i + "]", out, depth + 1) } return }
+  for (const key of Object.keys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, key)
+    if (d && (d.get || d.set)) { out.push(path + "." + key + ": an accessor property"); continue }
+    exotics(v[key], path + "." + key, out, depth + 1)
+  }
+}
+function errorInfo(e) {
+  let ctor = "Error"
+  try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
+  return { ctor, name: String(e.name), message: String(e.message) }
+}
+let mod
+let loadError = null
+const queue = []
+let busy = false
+async function drain() {
+  if (busy) return
+  busy = true
+  while (queue.length > 0) {
+    const call = queue.shift()
+    let reply
+    if (loadError !== null) {
+      reply = { id: call.id, harness: loadError }
+    } else {
+      let outcome
+      try {
+        const target = mod[call.exportName]
+        if (call.constant) outcome = { ok: true, value: target }
+        else if (typeof target !== "function") outcome = { harness: "export " + JSON.stringify(call.exportName) + " is not a function" }
+        else {
+          const r = target(...call.args)
+          outcome = { ok: true, value: call.async ? await r : r }
+        }
+      } catch (thrown) {
+        if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
+        else if (thrown instanceof Error) outcome = { error: errorInfo(thrown) }
+        else outcome = { ok: false, value: thrown }
+      }
+      const exotic = []
+      if (outcome.value !== undefined) exotics(outcome.value, "$" + (outcome.ok ? "" : "<thrown>"), exotic, 0)
+      call.args.forEach((a, i) => exotics(a, "$arg" + i, exotic, 0))
+      reply = { id: call.id, ...outcome, args: call.args, exotic }
+    }
+    try {
+      parentPort.postMessage(reply)
+    } catch (failure) {
+      parentPort.postMessage({ id: call.id, uncloneable: failure instanceof Error ? failure.message : String(failure) })
+    }
+  }
+  busy = false
+}
+parentPort.on("message", (call) => { queue.push(call); void drain() })
+import(workerData.moduleUrl).then(
+  (m) => { mod = m; parentPort.postMessage({ ready: true }) },
+  (failure) => { loadError = "cannot load module: " + (failure instanceof Error ? failure.message : String(failure)); parentPort.postMessage({ ready: true }) },
+)
+`
+
+const LOAD_TIMEOUT_MS = 60000
+
+interface WorkerReply {
+  readonly id?: number
+  readonly ready?: boolean
+  readonly harness?: string
+  readonly uncloneable?: string
+  readonly stack?: boolean
+  readonly error?: JsErrorInfo
+  readonly ok?: boolean
+  readonly value?: unknown
+  readonly args?: readonly unknown[]
+  readonly exotic?: readonly string[]
+}
+
+/** The raw result of one Node call, before encoding. */
+export type RawNodeResult =
+  | { readonly k: "reply"; readonly reply: WorkerReply }
+  | { readonly k: "timeout"; readonly ms: number }
+  | { readonly k: "died"; readonly message: string }
+
+interface NodeCall {
+  readonly exportName: string
+  readonly constant: boolean
+  readonly async: boolean
+  readonly args: readonly unknown[]
+}
+
+interface QueuedCall {
+  readonly id: number
+  readonly call: NodeCall
+  readonly done: (r: RawNodeResult) => void
+}
+
+/** A worker thread serving one module's calls in order, with the same
+ * head-of-queue timeout discipline as `OracleProcess`. `isolate` recycles
+ * the worker after every call (module state never survives a call). */
+export class ModuleWorker {
+  private worker: Worker | null = null
+  private ready = false
+  private generation = 0
+  private nextId = 0
+  private readonly queue: QueuedCall[] = []
+  private timer: ReturnType<typeof setTimeout> | null = null
+  restarts = 0
+
+  private readonly modulePath: string
+  private readonly timeoutMs: number
+  private readonly isolate: boolean
+
+  constructor(modulePath: string, timeoutMs: number, isolate: boolean) {
+    this.modulePath = modulePath
+    this.timeoutMs = timeoutMs
+    this.isolate = isolate
+  }
+
+  private start(): void {
+    const gen = ++this.generation
+    this.ready = false
+    const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: pathToFileURL(this.modulePath).href } })
+    this.worker = worker
+    // A module that never finishes loading is a runner defect, not a timeout of the call.
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = setTimeout(() => {
+      if (gen === this.generation && !this.ready) this.fault({ k: "died", message: `module did not load within ${LOAD_TIMEOUT_MS} ms` })
+    }, LOAD_TIMEOUT_MS)
+    worker.on("message", (payload: unknown) => {
+      if (gen !== this.generation) return
+      const reply = payload as WorkerReply
+      if (reply.ready === true) {
+        this.ready = true
+        for (const q of this.queue) worker.postMessage({ id: q.id, ...q.call })
+        this.armTimer()
+        return
+      }
+      const head = this.queue[0]
+      if (head === undefined || head.id !== reply.id) return
+      this.queue.shift()
+      head.done({ k: "reply", reply })
+      if (this.isolate) this.recycle()
+      else this.armTimer()
+    })
+    worker.on("error", (payload: unknown) => {
+      if (gen === this.generation) this.fault({ k: "died", message: `worker error: ${(payload as Error)?.message ?? String(payload)}` })
+    })
+    worker.on("exit", (payload: unknown) => {
+      if (gen === this.generation && this.queue.length > 0) this.fault({ k: "died", message: `worker exited with code ${String(payload)}` })
+    })
+  }
+
+  private armTimer(): void {
+    if (!this.ready) return // the load timer is running
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    if (this.queue.length === 0) return
+    const gen = this.generation
+    this.timer = setTimeout(() => {
+      if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
+    }, this.timeoutMs)
+  }
+
+  private stop(): void {
+    this.generation += 1
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    const w = this.worker
+    this.worker = null
+    this.ready = false
+    if (w !== null) void w.terminate()
+  }
+
+  private recycle(): void {
+    this.stop()
+    if (this.queue.length > 0) this.start()
+  }
+
+  private fault(r: RawNodeResult): void {
+    const head = this.queue.shift()
+    this.restarts += 1
+    this.stop()
+    head?.done(r)
+    if (this.queue.length > 0) this.start()
+  }
+
+  run(calls: readonly NodeCall[]): Promise<RawNodeResult[]> {
+    if (calls.length === 0) return Promise.resolve([])
+    if (this.worker === null) this.start()
+    const wasIdle = this.queue.length === 0
+    const results = calls.map((call) => new Promise<RawNodeResult>((done) => {
+      const q: QueuedCall = { id: this.nextId++, call, done }
+      this.queue.push(q)
+      if (this.ready) this.worker!.postMessage({ id: q.id, ...call })
+    }))
+    if (wasIdle) this.armTimer()
+    return Promise.all(results)
+  }
+
+  close(): void {
+    this.stop()
+  }
+}
+
+/* ---------------- one case ---------------- */
+
+/** A generated case: the encoded input both sides receive. */
+export interface DrtCase {
+  readonly index: number
+  readonly args: readonly TslValue[]
+  /** The oracle request line. */
+  readonly request: string
+  /** The sample itself was ill-typed (a generator defect: harness). */
+  readonly illTyped: boolean
+  /** Some string in the input is spelled like a number sentinel (T-P4-12). */
+  readonly sentinelStrings: boolean
+}
+
+const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
+
+/** Does the value hold a string spelled like a tsl-value/0 number sentinel? */
+export function hasSentinelString(v: TslValue): boolean {
+  switch (v.k) {
+    case "str": return SENTINEL_SPELLINGS.has(v.value)
+    case "arr": return v.items.some(hasSentinelString)
+    case "set": return v.values.some(hasSentinelString)
+    case "rec": return v.fields.some(([, x]) => hasSentinelString(x))
+    case "map": return v.entries.some(([a, b]) => hasSentinelString(a) || hasSentinelString(b))
+    case "variant": return hasSentinelString(v.value)
+    case "shared": return v.slots.some(hasSentinelString) || hasSentinelString(v.root)
+    default: return false
+  }
+}
+
+/** Classify one case: `classify`, except that the oracle's rejection of an
+ * input holding a sentinel-spelled string (its JSON decoder reads the
+ * number, T-P4-12) is outside the model (`input:sentinel-string`), not a
+ * harness failure. Only that rejection: any other answer to such an input
+ * is compared as usual. */
+export function classifyCase(c: DrtCase, node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, ctx: ValueTypeContext): Verdict {
+  if (c.illTyped) return { bucket: "harness", detail: "the generated sample does not inhabit its declared parameter types (generator defect)" }
+  if (c.sentinelStrings && lean.k === "error" && lean.message.startsWith("malformed argument")) return { bucket: "outside", reason: "input:sentinel-string" }
+  return classify(node, lean, sig, ctx)
+}
+
+export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number, ctx: ValueTypeContext): DrtCase {
+  let illTyped = !fn.params.every((p, i) => inhabits(raw[i], p, ctx))
+  let args: TslValue[] = []
+  try {
+    args = fn.params.map((p, i) => encodeValue(raw[i], p, ctx))
+    if (!args.every((a, i) => encodingInhabits(a, fn.params[i]!, ctx))) illTyped = true
+  } catch {
+    illTyped = true
+    args = fn.params.map(() => ({ k: "undef" }))
+  }
+  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped, sentinelStrings: args.some(hasSentinelString) }
+}
+
+/** The Node call of a case: the arguments decoded from the same tsl-value
+ * the oracle's request line serializes. The typed values are decoded
+ * directly, not re-read from the JSON line: that line spells the string
+ * "NaN" like the number NaN (T-P4-12), which the oracle resolves by the
+ * parameter types (EL-COMP-009 §7.3) and `argsFromJson` resolves the same
+ * way. */
+function nodeCall(fn: DrtFunction, c: DrtCase, ctx: ValueTypeContext): NodeCall {
+  return {
+    exportName: fn.name,
+    constant: fn.kind === "constant",
+    async: fn.async,
+    args: c.args.map((a, i) => decodeValue(a, fn.params[i] ?? null, ctx)),
+  }
+}
+
+/** Arguments read back from their JSON form (a reported input, a replay),
+ * resolved by the parameter types exactly like the oracle decodes them. */
+export function argsFromJson(json: readonly unknown[], params: readonly TsirType[], ctx: ValueTypeContext): TslValue[] {
+  return json.map((j, i) => retype(fromJson(j), params[i] ?? null, ctx))
+}
+
+/** A kind-exact serialization (the internal form: the string "NaN" and the
+ * number NaN differ, unlike their JSON spellings). */
+const canonical = (v: TslValue): string => JSON.stringify(v)
+
+/** Encode what the worker saw into a `NodeCapture` (type-guided), with the
+ * Node-side observations the model has no counterpart for as violations. */
+export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, ctx: ValueTypeContext): NodeCapture {
+  if (raw.k === "timeout") return { k: "timeout", ms: raw.ms }
+  if (raw.k === "died") return { k: "harness", message: raw.message }
+  const r = raw.reply
+  if (r.harness !== undefined) return { k: "harness", message: r.harness }
+  if (r.uncloneable !== undefined) return { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${r.uncloneable}` }
+  if (r.stack === true) return { k: "stack" }
+  if (r.error !== undefined) return { k: "error", error: r.error }
+  const violations = [...(r.exotic ?? [])]
+  const thrown = r.ok !== true
+  const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
+  let value: TslValue
+  try {
+    value = encodeValue(r.value, ty, ctx)
+  } catch (failure) {
+    return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+  }
+  violations.push(...undeclaredFields(r.value, ty, ctx, thrown ? "$<thrown>" : "$"))
+  // Post-state (ADR-EL-014): an argument the effect summary does not declare
+  // mutated must be unchanged; a declared one is a reported blind spot (the
+  // oracle protocol answers no post-state).
+  fn.params.forEach((p, i) => {
+    if (fn.mutatesParams.includes(i)) return
+    const after = r.args?.[i]
+    let changed: string | null = null
+    try {
+      if (canonical(encodeValue(after, p, ctx)) !== canonical(c.args[i]!)) changed = "its encoding changed"
+    } catch (failure) {
+      changed = `it no longer encodes (${failure instanceof Error ? failure.message : String(failure)})`
+    }
+    const extra = undeclaredFields(after, p, ctx, `$arg${i}`)
+    if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the effect summary declares no mutation`)
+    violations.push(...extra)
+  })
+  return thrown ? { k: "throw", value, violations } : { k: "ok", value, violations }
+}
+
+export const signatureOf = (fn: DrtFunction): CompareSignature => ({ result: fn.result, throws: fn.throws })
+
+/* ---------------- the report ---------------- */
+
+export interface FunctionReport {
+  readonly key: string
+  readonly seed: number
+  readonly cases: number
+  readonly distinctInputs: number
+  /** Agreeing normal completions and agreeing throws. */
+  readonly ok: number
+  readonly throw: number
+  readonly outOfModel: number
+  readonly outside: Readonly<Record<string, number>>
+  readonly outOfModelRatio: number
+  readonly divergences: number
+  readonly harness: number
+}
+
+export interface DivergenceRecord {
+  readonly key: string
+  readonly kind: DivergenceKind
+  readonly functionSeed: number
+  readonly caseIndex: number
+  /** How many of the function's cases diverged with this kind. */
+  readonly occurrences: number
+  readonly input: readonly unknown[]
+  readonly detail: string
+  /** `confirmed`: the re-run on a fresh worker and oracle reproduced it;
+   * `flaky`: it did not (a harness defect: the gate fails either way). */
+  readonly status: "confirmed" | "flaky"
+  readonly minimal: {
+    readonly input: readonly unknown[]
+    readonly detail: string
+    readonly node: string
+    readonly lean: string
+    readonly shrinks: number
+    readonly path: string
+  } | null
+  readonly replay: string
+}
+
+export interface HarnessRecord {
+  readonly key: string
+  readonly caseIndex: number
+  readonly input: readonly unknown[]
+  readonly detail: string
+}
+
+export interface DrtReport {
+  readonly format: "tsl-drt-report/0"
+  readonly profile: string
+  readonly seed: number
+  readonly casesPerFunction: number
+  readonly timeoutMs: number
+  readonly verdict: "pass" | "fail"
+  readonly totals: {
+    readonly functions: number
+    readonly cases: number
+    readonly agree: number
+    readonly ok: number
+    readonly throw: number
+    readonly outOfModel: number
+    readonly outside: Readonly<Record<string, number>>
+    readonly divergences: number
+    readonly flaky: number
+    readonly harness: number
+  }
+  readonly functions: readonly FunctionReport[]
+  readonly notRun: readonly { readonly key: string; readonly reason: string }[]
+  readonly warnings: readonly string[]
+  readonly blindSpots: readonly string[]
+  readonly divergences: readonly DivergenceRecord[]
+  readonly harness: readonly HarnessRecord[]
+}
+
+const sortedRecord = (m: ReadonlyMap<string, number>): Record<string, number> => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+
+/** The blind spots every report states (ADR-EL-014: "reports state … known
+ * blind spots"). */
+export const BLIND_SPOTS: readonly string[] = [
+  "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
+  "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7); undeclared mutation of any other argument IS detected",
+  "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
+  "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): tsl-value/0 spells them like the numbers (T-P4-12); the oracle rejects such an input at a string parameter (counted outside as input:sentinel-string), a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
+  "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
+  "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
+  "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
+  "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
+  "only exported declarations run: the rest are reached only through the exported ones",
+]
+
+/* ---------------- the run ---------------- */
+
+interface FunctionRun {
+  readonly report: FunctionReport
+  readonly divergent: Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>
+  readonly harness: HarnessRecord[]
+}
+
+interface Lane {
+  readonly oracle: OracleProcess
+  readonly workers: Map<string, ModuleWorker>
+}
+
+const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModules: ReadonlySet<string>): ModuleWorker => {
+  let w = lane.workers.get(fn.module)
+  if (w === undefined) {
+    w = new ModuleWorker(fn.modulePath, timeoutMs, isolateModules.has(fn.module))
+    lane.workers.set(fn.module, w)
+  }
+  return w
+}
+
+/** The number of cases a function gets (one for a nullary function or a
+ * constant: it has exactly one input). */
+export const casesFor = (fn: DrtFunction, perFunction: number): number => (fn.kind === "constant" || fn.params.length === 0 ? 1 : perFunction)
+
+/** Generate a function's cases: sample `i` is fast-check's run `i` under the
+ * function seed, so `path: String(i)` replays it (shrinking). */
+export function generateCases(fn: DrtFunction, seed: number, n: number, ctx: ValueTypeContext, literals: LiteralPools | undefined): DrtCase[] {
+  if (fn.params.length === 0) return Array.from({ length: n }, (_, i) => makeCase(fn, [], i, ctx))
+  const samples = fc.sample(caseArbitrary(fn, ctx, literals), { seed, numRuns: n })
+  return samples.map((raw, i) => makeCase(fn, raw, i, ctx))
+}
+
+const CHUNK = 2000
+/** A timed-out or crashed case is re-run once with this many times the budget. */
+export const RETRY_FACTOR = 6
+
+const timeSensitive = (v: Verdict): boolean =>
+  (v.bucket === "outside" && (v.reason === "div?" || v.reason === "crash")) || (v.bucket === "divergence" && (v.kind === "timeout/ok" || v.kind === "timeout/throw"))
+/** Functions in flight per lane. */
+const WINDOW = 4
+
+async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun> {
+  const seed = functionSeed(opts.seed, fn.key)
+  const n = casesFor(fn, opts.casesPerFunction)
+  const cases = generateCases(fn, seed, n, opts.ctx, opts.literals?.get(fn.module))
+  const worker = laneWorker(lane, fn, opts.timeoutMs, isolateModules)
+  const sig = signatureOf(fn)
+  const outside = new Map<string, number>()
+  const divergent = new Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>()
+  const harness: HarnessRecord[] = []
+  let ok = 0
+  let thrown = 0
+  let divergences = 0
+  let outOfModel = 0
+  for (let start = 0; start < cases.length; start += CHUNK) {
+    const chunk = cases.slice(start, start + CHUNK)
+    const [leans, nodes] = await Promise.all([
+      lane.oracle.ask(chunk.map((c) => c.request)),
+      worker.run(chunk.map((c) => nodeCall(fn, c, opts.ctx))),
+    ])
+    const verdicts: Verdict[] = chunk.map((c, i) => classifyCase(c, captureNode(fn, c, nodes[i]!, opts.ctx), leans[i]!, sig, opts.ctx))
+    // A timeout or a crash on either side may be the machine, not the
+    // program: such a case is re-run once on fresh processes with a
+    // RETRY_FACTOR× longer budget, and that verdict is the case's verdict (a
+    // program that really does not terminate times out again). This keeps
+    // the report independent of machine load.
+    for (let i = 0; i < chunk.length; i += 1) {
+      if (!timeSensitive(verdicts[i]!)) continue
+      const fresh = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs * RETRY_FACTOR, true) }
+      try {
+        verdicts[i] = (await runSingle(fn, chunk[i]!, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, fresh)).verdict
+      } finally {
+        fresh.oracle.close()
+        fresh.worker.close()
+      }
+    }
+    chunk.forEach((c, i) => {
+      const verdict = verdicts[i]!
+      switch (verdict.bucket) {
+        case "agree":
+          if (verdict.outcome === "ok") ok += 1
+          else thrown += 1
+          break
+        case "outside":
+          outOfModel += 1
+          outside.set(verdict.reason, (outside.get(verdict.reason) ?? 0) + 1)
+          break
+        case "divergence": {
+          divergences += 1
+          const seen = divergent.get(verdict.kind)
+          if (seen === undefined) divergent.set(verdict.kind, { first: c, firstVerdict: verdict, count: 1 })
+          else seen.count += 1
+          break
+        }
+        case "harness":
+          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(toJson), detail: verdict.detail })
+          else harness.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
+          break
+      }
+    })
+  }
+  const report: FunctionReport = {
+    key: fn.key,
+    seed,
+    cases: cases.length,
+    distinctInputs: new Set(cases.map((c) => c.request)).size,
+    ok,
+    throw: thrown,
+    outOfModel,
+    outside: sortedRecord(outside),
+    outOfModelRatio: cases.length === 0 ? 0 : Math.round((outOfModel / cases.length) * 10000) / 10000,
+    divergences,
+    harness: harness.length,
+  }
+  return { report, divergent, harness }
+}
+
+/** Run one case on fresh processes (confirmation / shrinking). */
+export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "ctx">, fresh: { oracle: OracleProcess; worker: ModuleWorker }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
+  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.worker.run([nodeCall(fn, c, opts.ctx)])])
+  const node = captureNode(fn, c, nodes[0]!, opts.ctx)
+  const lean = leans[0]!
+  const verdict = classifyCase(c, node, lean, signatureOf(fn), opts.ctx)
+  return { verdict, node, lean }
+}
+
+const describeNode = (n: NodeCapture): string => {
+  switch (n.k) {
+    case "ok": return `ok ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "throw": return `throw ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}`
+    case "stack": return "RangeError: call stack exhausted"
+    case "timeout": return `timeout after ${n.ms} ms`
+    case "unencodable": return `unencodable ${n.what}: ${n.message}`
+    case "harness": return `runner error: ${n.message}`
+  }
+}
+
+const describeLean = (a: LeanAnswer): string => {
+  switch (a.k) {
+    case "ok": return `{"ok":${JSON.stringify(toJson(a.value))}}`
+    case "throw": return `{"throw":${JSON.stringify(toJson(a.value))}}`
+    case "fail": return `{"fail":${JSON.stringify(a.reason)}}`
+    case "none": return `{"none":${JSON.stringify(a.reason)}}`
+    case "error": return `{"error":${JSON.stringify(a.message)}}`
+    case "timeout": return `(no answer within ${a.ms} ms)`
+    case "crash": return `(crash: ${a.detail})`
+    case "garbled": return `(garbled: ${a.problem})`
+  }
+}
+
+/** Confirm a divergence on fresh processes, then shrink it under a property
+ * that fails exactly when the same divergence kind recurs. */
+async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions): Promise<DivergenceRecord> {
+  const seed = functionSeed(opts.seed, fn.key)
+  const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --only ${fn.key}`
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
+  const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, true) })
+  const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
+  const confirmer = fresh()
+  try {
+    const again = await runSingle(fn, first, opts, confirmer)
+    if (!sameKind(again.verdict)) return { ...base, status: "flaky", minimal: null }
+  } finally {
+    confirmer.oracle.close()
+    confirmer.worker.close()
+  }
+  if (fn.params.length === 0) {
+    return { ...base, status: "confirmed", minimal: null }
+  }
+  // Shrink: fast-check replays run `caseIndex` (`path`) under the function
+  // seed and shrinks while the property fails, i.e. while the same kind of
+  // divergence recurs, so every accepted step is a re-run divergence.
+  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, false) }
+  const last: { v: { verdict: Verdict; node: NodeCapture; lean: LeanAnswer } | null } = { v: null }
+  try {
+    const arb = fc.limitShrink(caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
+    const details = await fc.check(
+      fc.asyncProperty(arb, async (raw) => {
+        const c = makeCase(fn, raw, first.index, opts.ctx)
+        const r = await runSingle(fn, c, opts, shrinker)
+        if (sameKind(r.verdict)) {
+          last.v = r
+          return false
+        }
+        return true
+      }),
+      { seed, path: String(first.index), numRuns: first.index + 1 },
+    )
+    if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
+    const minimalCase = makeCase(fn, details.counterexample[0] as unknown[], first.index, opts.ctx)
+    // The reported minimum is re-run once more on fresh processes.
+    const finalRun = fresh()
+    try {
+      const r = await runSingle(fn, minimalCase, opts, finalRun)
+      const confirmed = sameKind(r.verdict) ? r : last.v
+      if (confirmed === null || !sameKind(confirmed.verdict)) return { ...base, status: "confirmed", minimal: null }
+      return {
+        ...base,
+        status: "confirmed",
+        minimal: {
+          input: minimalCase.args.map(toJson),
+          detail: confirmed.verdict.bucket === "divergence" ? confirmed.verdict.detail : "",
+          node: describeNode(confirmed.node),
+          lean: describeLean(confirmed.lean),
+          shrinks: details.numShrinks,
+          path: details.counterexamplePath ?? String(first.index),
+        },
+      }
+    } finally {
+      finalRun.oracle.close()
+      finalRun.worker.close()
+    }
+  } finally {
+    shrinker.oracle.close()
+    shrinker.worker.close()
+  }
+}
+
+/** Run the DRT gate over `functions`. The report is deterministic for a
+ * given seed, corpus and oracle: it holds no timings. */
+export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
+  const log = opts.log ?? (() => {})
+  const sorted = [...opts.functions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  const notRun: { key: string; reason: string }[] = []
+  const runnable: DrtFunction[] = []
+  for (const fn of sorted) {
+    if (!fn.exported) notRun.push({ key: fn.key, reason: "not exported: Node cannot call it (reached through the exported functions)" })
+    else if (fn.refused !== null) notRun.push({ key: fn.key, reason: `no oracle: ${fn.refused}` })
+    else {
+      try {
+        if (fn.params.length > 0) caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module))
+        runnable.push(fn)
+      } catch (failure) {
+        notRun.push({ key: fn.key, reason: `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
+      }
+    }
+  }
+  const isolateModules = new Set(runnable.filter((f) => f.mutatesCaptures).map((f) => f.module))
+  const jobs = Math.max(1, Math.min(opts.jobs ?? 1, runnable.length))
+  const byModule = new Map<string, DrtFunction[]>()
+  for (const fn of runnable) byModule.set(fn.module, [...(byModule.get(fn.module) ?? []), fn])
+  // Lanes take whole modules (one worker per module per lane), round-robin
+  // by descending size: the result does not depend on the partition.
+  const modules = [...byModule.keys()].sort()
+  const laneOf = new Map<string, number>()
+  const load = Array.from({ length: jobs }, () => 0)
+  for (const m of [...modules].sort((a, b) => byModule.get(b)!.length - byModule.get(a)!.length || (a < b ? -1 : 1))) {
+    const lane = load.indexOf(Math.min(...load))
+    laneOf.set(m, lane)
+    load[lane] = load[lane]! + byModule.get(m)!.length
+  }
+  const runs = new Map<string, FunctionRun>()
+  const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map() }))
+  try {
+    await Promise.all(lanes.map(async (lane, li) => {
+      // A small window of functions in flight keeps both pipes full across
+      // function boundaries; each function's cases stay in order.
+      const mine = modules.filter((m) => laneOf.get(m) === li).flatMap((m) => byModule.get(m)!)
+      const remaining = new Map<string, number>()
+      for (const fn of mine) remaining.set(fn.module, (remaining.get(fn.module) ?? 0) + 1)
+      let next = 0
+      const pump = async (): Promise<void> => {
+        while (next < mine.length) {
+          const fn = mine[next++]!
+          const r = await runFunction(fn, lane, opts, isolateModules)
+          runs.set(fn.key, r)
+          log(`${fn.key}: ${r.report.cases} cases, ok ${r.report.ok}, throw ${r.report.throw}, outside ${r.report.outOfModel}, divergences ${r.report.divergences}, harness ${r.report.harness}`)
+          const left = remaining.get(fn.module)! - 1
+          remaining.set(fn.module, left)
+          if (left === 0) {
+            lane.workers.get(fn.module)?.close()
+            lane.workers.delete(fn.module)
+          }
+        }
+      }
+      await Promise.all(Array.from({ length: WINDOW }, pump))
+    }))
+  } finally {
+    for (const lane of lanes) {
+      lane.oracle.close()
+      for (const w of lane.workers.values()) w.close()
+    }
+  }
+  const functions = runnable.map((f) => runs.get(f.key)!.report)
+  const divergenceRecords: DivergenceRecord[] = []
+  for (const fn of runnable) {
+    const run = runs.get(fn.key)!
+    for (const [kind, d] of [...run.divergent].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      log(`investigating ${fn.key} ${kind} (case ${d.first.index})`)
+      divergenceRecords.push(await investigate(fn, kind, d.first, d.firstVerdict.bucket === "divergence" ? d.firstVerdict.detail : "", d.count, opts))
+    }
+  }
+  const harness = runnable.flatMap((f) => runs.get(f.key)!.harness)
+  const outside = new Map<string, number>()
+  for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
+  const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
+  const warnings: string[] = []
+  for (const f of functions) {
+    if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
+    if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
+  }
+  const flaky = divergenceRecords.filter((d) => d.status === "flaky").length
+  const totals = {
+    functions: functions.length,
+    cases: sum((f) => f.cases),
+    agree: sum((f) => f.ok + f.throw),
+    ok: sum((f) => f.ok),
+    throw: sum((f) => f.throw),
+    outOfModel: sum((f) => f.outOfModel),
+    outside: sortedRecord(outside),
+    divergences: sum((f) => f.divergences),
+    flaky,
+    harness: harness.length,
+  }
+  const pass = totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + totals.harness
+  return {
+    format: "tsl-drt-report/0",
+    profile: opts.profile,
+    seed: opts.seed,
+    casesPerFunction: opts.casesPerFunction,
+    timeoutMs: opts.timeoutMs,
+    verdict: pass ? "pass" : "fail",
+    totals,
+    functions,
+    notRun,
+    warnings,
+    blindSpots: BLIND_SPOTS,
+    divergences: divergenceRecords,
+    harness,
+  }
+}
+
+/** The one-line label of a verdict (re-exported for the CLI table). */
+export { verdictLabel }

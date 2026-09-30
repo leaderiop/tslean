@@ -12,8 +12,31 @@ declare module "node:worker_threads" {
   export class Worker {
     constructor(source: string, options?: WorkerOptions)
     on(event: string, listener: (payload: unknown) => void): this
+    postMessage(value: unknown): void
     terminate(): Promise<number>
   }
+}
+
+// T-P4-05: the DRT run drives the `tsl-oracle` process through pipes. The
+// run casts `spawn` to `DrtSpawn` (other stubs declare narrower overloads).
+declare module "node:child_process" {
+  export interface DrtReadable {
+    setEncoding(encoding: "utf8"): void
+    on(event: "data", listener: (chunk: string) => void): unknown
+  }
+  export interface DrtChild {
+    readonly stdin: { write(data: string): boolean; end(): void; on(event: "error", listener: (error: unknown) => void): unknown }
+    readonly stdout: DrtReadable
+    readonly stderr: DrtReadable
+    on(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown
+    kill(signal: "SIGKILL"): boolean
+  }
+  export type DrtSpawn = (
+    command: string,
+    args: readonly string[],
+    options: { readonly cwd: string; readonly stdio: readonly ["pipe", "pipe", "pipe"] },
+  ) => DrtChild
+  export function spawn(command: string, args: readonly string[], options: { readonly cwd: string; readonly stdio: readonly ["pipe", "pipe", "pipe"] }): unknown
 }
 
 declare module "node:url" {

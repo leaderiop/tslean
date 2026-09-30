@@ -8,7 +8,22 @@ import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from 
 export interface ArbitraryOptions {
   readonly maxDepth?: number
   readonly maxLength?: number
+  /** Literal pools (T-P4-05): the string and number literals the code under
+   * test compares against (`tag === "compare"`, `n === 42`). When given, a
+   * `str`/`num` leaf draws from its pool with weight `LITERAL_WEIGHT` %, so
+   * literal-guarded branches are reached; the random leaf keeps the rest.
+   * Absent or empty pools leave the distributions unchanged. */
+  readonly literals?: LiteralPools
 }
+
+/** String and number literals mixed into `str`/`num` leaves (T-P4-05). */
+export interface LiteralPools {
+  readonly strings?: readonly string[]
+  readonly numbers?: readonly number[]
+}
+
+/** The share (per 100 draws) of a `str`/`num` leaf taken from its literal pool. */
+export const LITERAL_WEIGHT = 25
 
 const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_MAX_LENGTH = 4
@@ -197,6 +212,16 @@ interface Builder {
   readonly ranks: ReadonlyMap<TypeId, number>
   readonly smallest: Map<TypeId, fc.Arbitrary<unknown>>
   readonly maxLength: number
+  readonly literals: LiteralPools
+}
+
+/** A leaf arbitrary mixed with its literal pool (unchanged without one). */
+function withPool<T>(random: fc.Arbitrary<T>, pool: readonly T[] | undefined): fc.Arbitrary<T> {
+  if (pool === undefined || pool.length === 0) return random
+  return fc.oneof(
+    { weight: LITERAL_WEIGHT, arbitrary: fc.constantFrom(...pool) },
+    { weight: 100 - LITERAL_WEIGHT, arbitrary: random },
+  )
 }
 
 const finite = (ty: TsirType, b: Builder): boolean => typeRank(ty, b.ranks) !== undefined
@@ -223,10 +248,10 @@ function noneOf(ty: Extract<TsirType, { k: "option" }>): fc.Arbitrary<unknown> {
       : fc.constantFrom(undefined, null)
 }
 
-function leafArb(ty: TsirType): fc.Arbitrary<unknown> | undefined {
+function leafArb(ty: TsirType, b: Builder): fc.Arbitrary<unknown> | undefined {
   switch (ty.k) {
-    case "num": return numberArb()
-    case "str": return stringArb()
+    case "num": return withPool(numberArb(), b.literals.numbers)
+    case "str": return withPool(stringArb(), b.literals.strings)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
     case "null": return fc.constant(null)
@@ -249,7 +274,7 @@ function leafArb(ty: TsirType): fc.Arbitrary<unknown> | undefined {
  * Collections are empty, options are none, and a declaration is built by
  * `smallestDecl`. Primitives stay random (they add no nesting). */
 function smallestType(ty: TsirType, b: Builder): fc.Arbitrary<unknown> {
-  const leaf = leafArb(ty)
+  const leaf = leafArb(ty, b)
   if (leaf !== undefined) return leaf
   switch (ty.k) {
     case "array": return emptyArray()
@@ -307,7 +332,7 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
  * type has no finite value is never generated: its array/set/map stays
  * empty, its option none. */
 function buildTypeAt(ty: TsirType, level: number, b: Builder): fc.Arbitrary<unknown> {
-  const leaf = leafArb(ty)
+  const leaf = leafArb(ty, b)
   if (leaf !== undefined) return leaf
   switch (ty.k) {
     case "array":
@@ -402,7 +427,7 @@ export function arbitraryFor(
   return fc
     .letrec(
       (tie) => {
-        const b: Builder = { tie, decls, ranks, smallest: new Map(), maxLength }
+        const b: Builder = { tie, decls, ranks, smallest: new Map(), maxLength, literals: options.literals ?? {} }
         const nodes: Record<string, fc.Arbitrary<unknown>> & {
           __root: fc.Arbitrary<unknown>
         } = { __root: fc.constant(undefined) }
