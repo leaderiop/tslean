@@ -3,9 +3,9 @@ id: T-P4-07
 title: "DRT harness mutation check (seeded translator bugs)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p407
+claimed_at: 2026-09-30T18:13:30Z
 size: M
 priority: normal
 depends_on: [T-P4-05]
@@ -19,11 +19,12 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: [EV-04, EV-11]
+ccr: CCR-EL-180
 ---
 
 # T-P4-07 — DRT harness mutation check (seeded translator bugs)
 
-> **Status:** `todo` · **Size:** M · **Lane:** drt · **Priority:** normal
+> **Status:** `claimed` · **Size:** M · **Lane:** drt · **Priority:** normal
 > **Depends on:** [T-P4-05](T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P4-EXIT](T-P4-EXIT-p4-exit.md), [T-PS-EXIT](../../PS-smt/tasks/T-PS-EXIT-ps-exit.md), [T-P4-09](T-P4-09-p409-normative.md)
 
