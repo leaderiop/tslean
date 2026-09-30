@@ -5,7 +5,9 @@
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import * as childProcess from "node:child_process"
+import * as os from "node:os"
 import { tmpdir } from "node:os"
+import * as workerThreads from "node:worker_threads"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
@@ -193,6 +195,10 @@ const spawn = (childProcess as unknown as { spawn(cmd: string, args: readonly st
 const nodeFs = fs as unknown as { utimesSync(path: string, atime: number, mtime: number): void; symlinkSync(target: string, path: string): void }
 const nodeProcess = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly pid: number; readonly ppid: number } }).process
 
+const DEAD_PID = 2 ** 22 + 12345
+const hostname = (os as unknown as { hostname(): string }).hostname
+const { threadId } = workerThreads as unknown as { readonly threadId: number }
+
 const EXTRACT_URL = pathToFileURL(decodeURIComponent(new URL("../src/extract.ts", import.meta.url).pathname)).href
 
 /** A project whose spec pass lasts long enough to be interrupted: many
@@ -253,21 +259,76 @@ describe("the spec directory never outlives the pass (T-PS-13)", () => {
       mkdirSync(join(dir, name))
       for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, name, file), text)
     }
-    make(".ts-lean-specs-dead01", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }), "specs.ts": "" })
-    make(".ts-lean-specs-alive1", { "owner.json": JSON.stringify({ pid: nodeProcess.ppid }), "specs.ts": "" })
-    make(".ts-lean-specs-extra1", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }), "notes.txt": "user file" })
+    const owner = (fields: Readonly<Record<string, unknown>>): string => JSON.stringify({ host: hostname(), pid: DEAD_PID, thread: threadId, ...fields })
+    make(".ts-lean-specs-dead01", { "owner.json": owner({}), "specs.ts": "" })
+    make(".ts-lean-specs-alive1", { "owner.json": owner({ pid: nodeProcess.ppid }), "specs.ts": "" })
+    // Our own pid: this thread's leftover is stale, another thread's is live
+    // (worker_threads share the pid; reviewer amendment).
+    make(".ts-lean-specs-self01", { "owner.json": owner({ pid: nodeProcess.pid }), "specs.ts": "" })
+    make(".ts-lean-specs-thrd01", { "owner.json": owner({ pid: nodeProcess.pid, thread: threadId + 1 }), "specs.ts": "" })
+    // Another host on a shared filesystem cannot be judged.
+    make(".ts-lean-specs-host01", { "owner.json": owner({ host: `${hostname()}-other` }) })
+    make(".ts-lean-specs-nohost", { "owner.json": JSON.stringify({ pid: DEAD_PID, thread: threadId }) })
+    make(".ts-lean-specs-extra1", { "owner.json": owner({}), "notes.txt": "user file" })
     make(".ts-lean-specs-fresh1", { "specs.ts": "" })
-    make(".ts-lean-specs-stale1", { "tsconfig.json": "{}" })
+    // A user's directory holding only files named like the pass's, without
+    // an owner, is never removed, however old (reviewer amendment).
+    make(".ts-lean-specs-user01", { "tsconfig.json": "{}" })
+    make(".ts-lean-specs-user02", { "specs.ts": "export {}", "tsconfig.json": "{}" })
+    // An empty ownerless directory (a pass killed between mkdtemp and its
+    // owner file) is removed once old.
+    make(".ts-lean-specs-empty1", {})
+    make(".ts-lean-specs-empty2", {})
     make(".ts-lean-specs-badpid", { "owner.json": "{\"pid\":\"x\"}" })
-    make(".ts-lean-specs-toolong7", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }) })
-    make("specs-dir", { "owner.json": JSON.stringify({ pid: 2 ** 22 + 12345 }) })
+    make(".ts-lean-specs-toolong7", { "owner.json": owner({}) })
+    make("specs-dir", { "owner.json": owner({}) })
     nodeFs.symlinkSync(join(dir, ".ts-lean-specs-dead01"), join(dir, ".ts-lean-specs-link01"))
+    // A symlink to a directory elsewhere that looks stale is not followed.
+    const elsewhere = mkdtempSync(join(tmpdir(), "tslean-sweep-target-"))
+    tempDirs.push(elsewhere)
+    writeFileSync(join(elsewhere, "owner.json"), owner({}))
+    nodeFs.symlinkSync(elsewhere, join(dir, ".ts-lean-specs-link02"))
     const old = Date.now() / 1000 - 3600
-    nodeFs.utimesSync(join(dir, ".ts-lean-specs-stale1"), old, old)
+    for (const name of [".ts-lean-specs-user01", ".ts-lean-specs-user02", ".ts-lean-specs-empty1"]) nodeFs.utimesSync(join(dir, name), old, old)
     const removed = sweepStaleSpecDirs(dir)
-    expect([...removed].sort()).toEqual([".ts-lean-specs-dead01", ".ts-lean-specs-stale1"])
-    expect(readdirSync(dir).sort()).toEqual([".ts-lean-specs-alive1", ".ts-lean-specs-badpid", ".ts-lean-specs-extra1", ".ts-lean-specs-fresh1", ".ts-lean-specs-link01", ".ts-lean-specs-toolong7", "index.ts", "specs-dir", "tsconfig.json"])
+    expect([...removed].sort()).toEqual([".ts-lean-specs-dead01", ".ts-lean-specs-empty1", ".ts-lean-specs-self01"])
+    expect(readdirSync(dir).sort()).toEqual([
+      ".ts-lean-specs-alive1", ".ts-lean-specs-badpid", ".ts-lean-specs-empty2", ".ts-lean-specs-extra1", ".ts-lean-specs-fresh1",
+      ".ts-lean-specs-host01", ".ts-lean-specs-link01", ".ts-lean-specs-link02", ".ts-lean-specs-nohost", ".ts-lean-specs-thrd01",
+      ".ts-lean-specs-toolong7", ".ts-lean-specs-user01", ".ts-lean-specs-user02", "index.ts", "specs-dir", "tsconfig.json",
+    ])
+    expect(readdirSync(elsewhere)).toEqual(["owner.json"])
   })
+
+  it("a host with its own SIGINT listener keeps control: the listener runs, nothing is re-raised, the pass completes and its directory is gone", async () => {
+    const dir = bigAnnotatedProject()
+    const script = join(dir, "..", `${dir.split("/").pop()!}-host.mjs`)
+    writeFileSync(script, `let got = 0\nprocess.on("SIGINT", () => { got += 1 })\nconst { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nconst { program } = await extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\nconst n = program.modules[0].functions.filter((f) => f.specs !== null).length\nawait new Promise((r) => setTimeout(r, 50))\nprocess.exit(got === 1 && n === 300 ? 7 : 8)\n`)
+    tempDirs.push(script)
+    const child = spawn(nodeProcess.execPath, ["--experimental-strip-types", "--no-warnings", script], { stdio: "ignore" })
+    const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("exit", (code, sig) => resolve({ code, signal: sig })))
+    let done = false
+    void exited.then(() => { done = true })
+    while (!done && specDirs(dir).length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
+    expect(done, "the extraction ended before its spec directory was observed").toBe(false)
+    child.kill("SIGINT")
+    expect(await exited).toEqual({ code: 7, signal: null })
+    expect(specDirs(dir)).toEqual([])
+  }, 300_000)
+
+  it("two processes extracting the same root at once: neither removes the other's live directory", async () => {
+    const dir = bigAnnotatedProject()
+    const script = join(dir, "..", `${dir.split("/").pop()!}-pair.mjs`)
+    writeFileSync(script, `const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nconst { program } = await extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\nconst n = program.modules[0].functions.filter((f) => f.specs !== null).length\nconst bad = program.diagnostics.filter((d) => /^TSL-E26/.test(d.code)).length\nprocess.exit(n === 300 && bad === 0 ? 0 : 3)\n`)
+    tempDirs.push(script)
+    const run = (): Promise<number | null> => new Promise((resolve) => {
+      const child = spawn(nodeProcess.execPath, ["--experimental-strip-types", "--no-warnings", script], { stdio: "ignore" })
+      child.on("exit", (code) => resolve(code))
+    })
+    const codes = await Promise.all([run(), run(), run()])
+    expect(codes).toEqual([0, 0, 0])
+    expect(specDirs(dir)).toEqual([])
+  }, 300_000)
 
   it("stays under the root: a tsconfig naming `types` resolves them from the root's node_modules (moved to the OS temp dir it fails TS2688)", async () => {
     // The project fails to load at all when `types` cannot be resolved, so

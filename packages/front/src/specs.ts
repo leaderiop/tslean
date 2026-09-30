@@ -1,6 +1,7 @@
 import * as fs from "node:fs"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import * as os from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
@@ -730,10 +731,19 @@ export function attachSpecAnnotations(
 //   still undelivered would drop that signal (the pass is synchronous, so a
 //   signal that arrived during it is only delivered afterwards).
 // - SIGKILL and crashes cannot be caught: each directory records its owner
-//   pid (`owner.json`), and every pass first removes the spec directories of
-//   the root whose owner is dead (or, without an owner file, older than a
-//   minute), touching nothing else: only `.ts-lean-specs-XXXXXX` directories
-//   (not symlinks) that hold nothing but the files the pass writes.
+//   (`owner.json`: host, pid and thread), and every pass first removes the
+//   spec directories of the root whose owner is provably gone, touching
+//   nothing else: only `.ts-lean-specs-XXXXXX` directories (not symlinks)
+//   that hold nothing but the files the pass writes. An owner is gone when
+//   it is this very thread (the pass is synchronous, so a directory of this
+//   thread that is not live was left by an earlier pass or by an earlier
+//   process with a reused pid) or a process of this host that no longer
+//   exists. Another thread of this process (worker_threads, e.g. a test
+//   runner's pool) and another host (a shared filesystem) cannot be judged,
+//   so their directories are kept. Without an owner file only an EMPTY
+//   directory older than a minute is removed: the pass writes owner.json
+//   right after mkdtemp, so a non-empty ownerless directory is not one the
+//   pass left (reviewer amendment, omp-reviewer-2).
 
 const SPEC_DIR_PREFIX = ".ts-lean-specs-"
 const SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
@@ -754,7 +764,8 @@ interface NodeProcess {
 }
 const nodeProcess = (globalThis as unknown as { readonly process: NodeProcess }).process
 const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number } }
-const isMainThread = (workerThreads as unknown as { readonly isMainThread: boolean }).isMainThread
+const { isMainThread, threadId } = workerThreads as unknown as { readonly isMainThread: boolean; readonly threadId: number }
+const host = (os as unknown as { hostname(): string }).hostname()
 
 const liveSpecDirs = new Set<string>()
 let signalCleanupInstalled = false
@@ -780,7 +791,7 @@ function createSpecDir(root: string): string {
   installSignalCleanup()
   const dir = mkdtempSync(join(root, SPEC_DIR_PREFIX))
   liveSpecDirs.add(dir)
-  writeFileSync(join(dir, OWNER_FILE), `${JSON.stringify({ pid: nodeProcess.pid })}\n`)
+  writeFileSync(join(dir, OWNER_FILE), `${JSON.stringify({ host, pid: nodeProcess.pid, thread: threadId })}\n`)
   return dir
 }
 
@@ -821,11 +832,12 @@ export function sweepStaleSpecDirs(root: string, now: number = Date.now()): read
       if (files.some((file) => !SPEC_DIR_FILES.has(file))) continue
       let stale: boolean
       if (files.includes(OWNER_FILE)) {
-        const pid = (JSON.parse(readFileSync(join(dir, OWNER_FILE), "utf8")) as { pid?: unknown }).pid
-        if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) continue
-        stale = pid === nodeProcess.pid || !processAlive(pid)
+        const owner = JSON.parse(readFileSync(join(dir, OWNER_FILE), "utf8")) as { host?: unknown; pid?: unknown; thread?: unknown }
+        const { pid, thread } = owner
+        if (owner.host !== host || typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || typeof thread !== "number") continue
+        stale = pid === nodeProcess.pid ? thread === threadId : !processAlive(pid)
       } else {
-        stale = now - stat.mtimeMs > OWNERLESS_STALE_MS
+        stale = files.length === 0 && now - stat.mtimeMs > OWNERLESS_STALE_MS
       }
       if (!stale) continue
       rmSync(dir, { recursive: true, force: true })
