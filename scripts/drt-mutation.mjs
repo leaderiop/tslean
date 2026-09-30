@@ -173,7 +173,24 @@ export const MODEL_MUTANTS = [
  * mutant that is killed fails the run (the argument was wrong); an unlisted
  * survivor counts against the score. Ids are stable across regenerations
  * that keep the declaration (module#declaration:operator:occurrence). */
-export const EQUIVALENT = {}
+export const EQUIVALENT = {
+  "model:nat-sub":
+    "The corpus's only `JsNum.sub` is `shapeOf`'s `segments.length - 1` with `segments = spec.split(\".\")`. `JsString.split` with a non-empty separator and no limit returns at least one piece (both `splitGo` branches yield a list with the current piece; ECMA-262 §22.1.3.22 likewise), so the difference is an integer >= 0 and saturating it at 0 changes nothing.",
+  "apps/field-path-shape.ts#compareShapes:rel-flip:lt->le:0":
+    "`a.reach < b.reach` is evaluated only after `a.reach === b.reach` answered false. `JsNum.lt` and `JsNum.le` differ only on operands the model orders as equal (the same `int`, or the same infinity), and on exactly those `strictEq` answered true and the function returned \"Equal\"; NaN makes both false; a `frac` pair fails `nonIntegral` at `strictEq` first.",
+  "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0":
+    "`isStrictPrefix` is not exported; its only callers (`compareShapes`, through `compareFieldPaths`) call it after `samePath(a.path, b.path)` answered false. `<` and `<=` on the lengths differ only for equal lengths, and two equal-length paths that are not `samePath` differ at some index, so the `every` over the segments answers false either way (for both argument orders).",
+  "apps/label-lattice.ts#joinLabel:rel-flip:ge->gt:0":
+    "`a.level >= b.level ? a.level : b.level`: `>=` and `>` differ only when the model orders the operands as equal (the same `int` or the same infinity), where both branches yield the same model number; NaN makes both false (same branch); a `frac` operand fails `nonIntegral` in both.",
+  "apps/label-lattice.ts#meetLabel:rel-flip:ge->gt:0":
+    "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
+  "apps/security-label.ts#covers:const-1:0":
+    "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
+  "apps/simplify-policy.ts#simplify:const-1:1":
+    "`flattened[0]` becomes `flattened[-1]` only inside the `flattened.length === 1` branch; `TsLean.Array.atIndex` counts a negative index from the end (`.at()` semantics), so on a one-element list index -1 is index 0. (That `a[i]` lowers to `.at()` semantics, which JavaScript's `a[-1]` does not share, is a translator finding filed separately; no corpus index can be negative.)",
+  "apps/simplify-policy.ts#simplify:const-1:3":
+    "The `AnyOf` twin of `simplify:const-1:1`: `flattened[-1]` inside `flattened.length === 1` reads the only element under `atIndex`'s `.at()` semantics.",
+}
 
 /* ------------------------------------------------------------------------ */
 /* Enumeration.                                                              */
@@ -452,7 +469,7 @@ function editsOf(mutant, byFile) {
 }
 
 /** Run one mutant in scratch tree `dir`; the tree is restored afterwards. */
-async function runMutant(root, dir, mutant, byFile, reach, args) {
+async function runMutant(root, dir, mutant, byFile, reach, args, baseline) {
   const edits = editsOf(mutant, byFile)
   const modules = [...new Set(edits.flatMap((e) => reach(e.file)))].sort()
   try {
@@ -477,16 +494,24 @@ async function runMutant(root, dir, mutant, byFile, reach, args) {
       }
     }
     if (t.flaky > 0 || t.harness > 0) return { status: "error", modules, run: summary, detail: `the gate failed on flaky/harness records only (not a confirmed divergence): ${[...r.report.harness.map((h) => h.detail), ...r.report.divergences.map((d) => `${d.status} ${d.kind}`)].slice(0, 2).join("; ")}` }
-    // A survivor in a declaration of which no case was compared (every case
-    // outside the model, e.g. `none:external`: it reaches an opaque external)
-    // is invisible to the gate whatever the inputs: `uncompared`, with why.
-    if (t.agree + t.divergences === 0) {
-      const own = r.report.notRun.find((n) => mutant.kind === "translator" && n.key === `v:${mutant.module}#${mutant.decl}`)
-      return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared${own === undefined ? "" : ` (${own.key}: ${own.reason})`}` }
+    // Survivors are split by what the UNMUTATED run (`baseline`) shows:
+    // - `uncompared`: no case of the modules that can reach the mutant was
+    //   compared in the baseline (every case outside the model, e.g.
+    //   `none:external`, or no runnable declaration): the gate cannot see it
+    //   whatever the inputs;
+    // - `outside-only`: the mutant changed which cases fall outside the model
+    //   (a model failure where the original answered, or the reverse) and
+    //   nothing else: the gate observed it but, by EL-COMP-009 §8.1, counts
+    //   outside cases without comparing them.
+    const before = modules.flatMap((m) => baseline.functions.filter((f) => f.key.startsWith(`v:${m}#`)))
+    if (before.every((f) => f.ok + f.throw === 0)) {
+      const reasons = [...new Set([...before.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => modules.some((m) => n.key.startsWith(`v:${m}#`))).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)])]
+      return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
     }
-    const own = mutant.kind === "translator" ? r.report.functions.find((f) => f.key === `v:${mutant.module}#${mutant.decl}`) : undefined
-    if (own !== undefined && own.ok + own.throw + own.divergences === 0) {
-      return { status: "uncompared", modules, run: summary, detail: `no case of v:${mutant.module}#${mutant.decl} is compared: ${Object.entries(own.outside).map(([k, n]) => `${k} ${n}`).join(", ")}` }
+    const after = new Map(r.report.functions.map((f) => [f.key, f]))
+    const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
+    if (shifted.length > 0) {
+      return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).join("; ") }
     }
     return { status: "survived", modules, run: summary }
   } finally {
@@ -542,7 +567,7 @@ async function main() {
         if (m.kind === "model" && m.edits.length === 0) {
           results.set(m.id, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
         } else {
-          results.set(m.id, await runMutant(root, dir, m, byFile, reach, args))
+          results.set(m.id, await runMutant(root, dir, m, byFile, reach, args, baseline.report))
         }
         finished += 1
         const r = results.get(m.id)
@@ -578,12 +603,16 @@ async function main() {
         survived,
         equivalent,
         uncompared: count((m) => m.status === "uncompared"),
+        outsideOnly: count((m) => m.status === "outside-only"),
         unreachable: count((m) => m.status === "unreachable"),
         stillborn: count((m) => m.status === "stillborn"),
         errors,
         wrongEquivalenceClaims: wrongClaims.length,
         staleEquivalenceClaims: staleClaims.length,
         score: killed + survived === 0 ? null : Math.round((killed / (killed + survived)) * 10000) / 100,
+        // Every applicable mutant (not unreachable or stillborn), the
+        // uncompared and outside-only ones counted as missed.
+        killRate: Math.round((killed / Math.max(1, mutants.length - count((m) => ["unreachable", "stillborn"].includes(m.status)) - equivalent)) * 10000) / 100,
       },
       byOperator: Object.fromEntries([...new Set(mutants.map((m) => m.op.replace(/:.*/, "")))].sort().map((op) => {
         const of = mutants.filter((m) => m.op.replace(/:.*/, "") === op)
@@ -591,13 +620,14 @@ async function main() {
       })),
       survivors: mutants.filter((m) => m.status === "survived").map((m) => ({ id: m.id, equivalence: m.equivalence })),
       uncompared: mutants.filter((m) => m.status === "uncompared").map((m) => ({ id: m.id, detail: m.detail })),
+      outsideOnly: mutants.filter((m) => m.status === "outside-only").map((m) => ({ id: m.id, detail: m.detail })),
       mutants,
     }
     const out = resolve(root, args.out)
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
     const t = report.totals
-    console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed}, survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} % (${relative(root, out)})`)
+    console.log(`drt-mutation: ${t.mutants} mutants: killed ${t.killed}, survived ${t.survived}, equivalent ${t.equivalent}, uncompared ${t.uncompared}, outside-only ${t.outsideOnly}, unreachable ${t.unreachable}, stillborn ${t.stillborn}, errors ${t.errors}; score ${t.score} %, kill rate ${t.killRate} % (${relative(root, out)})`)
     for (const s of report.survivors) console.log(`drt-mutation: SURVIVED ${s.id}${s.equivalence === null ? "" : " (equivalent)"}`)
     for (const id of wrongClaims) console.log(`drt-mutation: WRONG EQUIVALENCE CLAIM: ${id} was killed`)
     for (const id of staleClaims) console.log(`drt-mutation: STALE EQUIVALENCE CLAIM: ${id} is not a mutant of the current corpus`)

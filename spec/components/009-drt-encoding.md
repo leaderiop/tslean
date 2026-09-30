@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -268,8 +268,9 @@ re-run once, on fresh processes, with six times the per-call budget, and
 that verdict is the case's: machine load does not change a report, and a
 program that does not terminate times out again. Each `(declaration,
 divergence kind)` is confirmed by re-running its first case on a fresh
-worker and oracle process; a divergence that does not reproduce is `flaky`
-and fails the gate. A confirmed divergence is shrunk by fast-check replay of
+worker and oracle process (a confirmation that times out or crashes is
+re-run once with six times the budget, like a case); a divergence that does
+not reproduce is `flaky` and fails the gate. A confirmed divergence is shrunk by fast-check replay of
 its case (the declaration's seed and the case index as the replay path)
 under a property that fails exactly when the same divergence kind recurs, so
 every accepted shrink step is itself a re-run divergence; the minimal input
@@ -293,3 +294,73 @@ both are byte-identical for one seed and corpus (`--bench` writes timings to
 `bench.json`). The gate passes only with zero divergences, zero flaky
 divergences and zero harness failures; the nightly profile also requires at
 least 10⁶ cases.
+
+### 8.7 Generator power and the harness mutation check
+
+A translation defect is visible only on an input that reaches it: a
+boundary operator (`<` emitted as `<=`) differs from its sibling only where
+its operands are equal, a literal-guarded branch only where a field holds
+that literal. Independent draws almost never meet either, so the inputs of
+every declaration (`argumentsArbitrary`, `packages/drt/src/arbitrary.ts`)
+are drawn as follows, under the declaration's seed (§8.6), and every sample
+still inhabits its declared types (a sample that does not is a `harness`
+failure, §8.1):
+
+- **Directed literal pools.** For every comparison in a declaration's
+  module of a record field or a parameter with a literal (`self.tag ===
+  "compare"`, `op === "Eq"`, `t.level >= 3`), the literal joins that field's
+  pool (by field name) or that parameter's pool; a number joins with its
+  neighbours ±1, and a string pool also holds one string equal to none of
+  its literals (the fall-through branch). A `string`/`number` position with a
+  directed pool draws from it in 85 % of the samples; every other leaf keeps
+  the module pool (every literal of the module, 25 %; for strings, half of
+  those are composites: one or two literals and a last part, mostly a literal
+  the module compares anything against, joined by a one-character
+  punctuation literal of the module, e.g. `"a.b.*"` for `split(".")` and
+  `=== "*"`) and the random draw. An optional value is present in two
+  samples out of three.
+- **Correlated values (ties).** In 75 % of the cases, one to four ties are
+  applied to a copy of the drawn arguments: a tie picks a group of
+  positions of one type across all parameters, fields and elements (numbers
+  weigh most), and gives a target the value of a source in the group, a
+  number shifted by 0 or ±1; a broadcast tie gives every position of a leaf
+  group the source's value. A tie never writes a literal-typed position, a
+  union's tag, a map key, a set member, or a string field with a directed
+  pool.
+- **Numbers and strings.** Numbers mix the special and boundary values
+  (30 %), small integers (30 %: a random double is almost never integral,
+  and the model compares no fraction with an integer) and doubles; strings
+  mix ASCII, astral, lone-surrogate and high-BMP characters (a code-unit
+  and a code-point order disagree only where an astral character meets one
+  above the surrogate block, EV-11).
+
+`node scripts/drt-mutation.mjs` measures whether the gate catches the
+defects it exists to catch (TSL-S3, the P4 harness mutation score). It
+seeds one defect at a time into a scratch copy of the Lean tree — never the
+repository —, rebuilds `tsl-oracle` there and runs the PR profile (§8.6) on
+every declaration of the modules that can reach the defect; a confirmed
+divergence kills the mutant. Translator mutants rewrite one site of the
+generated corpus: a relational operator flipped to its strict/non-strict
+sibling and reversed, an integer literal ±1, one `if` negated, a number
+`===` emitted as `!==`, a string `==` outside an `if` condition as `!=`, one
+operand of `&&`/`||` dropped. Model mutants redirect every corpus reference
+of one `TsLean` definition to a buggy copy: number as `Nat` (subtraction,
+addition and negation saturating at 0, EV-04), code-point string order
+(EV-11), `Int.emod` for `%`, an off-by-one `slice` end, `includes` with
+strict NaN, `??` lowered like `||`, right-to-left `find`. The report
+`.reports/tsl/drt/mutation.json` (`tsl-drt-mutation/0`, no timings) states
+each mutant's status: `killed` (with the first divergence and the case
+index that found it), `survived`, `uncompared` (in the unmutated run no
+case of the modules that can reach it is compared: every case is outside
+the model, e.g. `none:external`, or the module has no runnable
+declaration), `outside-only` (it changed only which cases fall outside the
+model — a model failure where the original answered —, which §8.1 counts
+without comparing), `unreachable` (its target does not occur in the
+corpus) or `stillborn` (it does not compile). A survivor counts against the
+score unless the script's equivalence register gives the argument that no
+input distinguishes it; a registered mutant that is killed, or a register
+entry that names no current mutant, fails the run. The score is killed /
+(killed + unregistered survivors) and must be 100 %; the report also
+states the kill rate over every applicable non-equivalent mutant, with
+`uncompared` and `outside-only` counted as missed (they are the gate's
+coverage limits, not generator power).

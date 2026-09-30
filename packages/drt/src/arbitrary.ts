@@ -40,6 +40,10 @@ export interface LiteralPools extends LeafPool {
    * by parameter position: the literals the function compares that
    * parameter against. */
   readonly params?: Readonly<Record<string, readonly (LeafPool | null)[]>>
+  /** Every string literal the module compares anything against (a local
+   * such as `terminal === "*"` included): the last part of a composite
+   * string is drawn from them. */
+  readonly compared?: readonly string[]
 }
 
 /** The share (per 100 draws) of a `str`/`num` leaf taken from its literal pool. */
@@ -257,13 +261,33 @@ interface Builder {
   readonly literals: LiteralPools
 }
 
-/** A leaf arbitrary mixed with a literal pool at `weight` % (unchanged without one). */
-function withPool<T>(random: fc.Arbitrary<T>, pool: readonly T[] | undefined, weight = LITERAL_WEIGHT): fc.Arbitrary<T> {
+/** A leaf arbitrary mixed with a literal pool at `weight` % (unchanged
+ * without one); `extra` (composite strings) shares the pool's weight. */
+function withPool<T>(random: fc.Arbitrary<T>, pool: readonly T[] | undefined, weight = LITERAL_WEIGHT, extra?: fc.Arbitrary<T>): fc.Arbitrary<T> {
   if (pool === undefined || pool.length === 0) return random
+  const literal = extra === undefined ? fc.constantFrom(...pool) : fc.oneof(fc.constantFrom(...pool), extra)
   return fc.oneof(
-    { weight, arbitrary: fc.constantFrom(...pool) },
+    { weight, arbitrary: literal },
     { weight: 100 - weight, arbitrary: random },
   )
+}
+
+/** Composite strings (T-P4-07): one or two literals of the pool and a last
+ * part (mostly a literal the module compares against), joined by one of the
+ * pool's one-character punctuation literals — the separator the code splits
+ * or joins on. `spec.split(".")` followed by `terminal === "*"` needs
+ * `"a.b.*"`, which no single literal and no random string is. Undefined when
+ * the pool has no separator. */
+function composite(pool: readonly string[] | undefined, compared: readonly string[] | undefined): fc.Arbitrary<string> | undefined {
+  if (pool === undefined) return undefined
+  const separators = pool.filter((s) => s.length === 1 && /[^\p{L}\p{N}\s]/u.test(s))
+  const parts = pool.filter((s) => s.length > 0)
+  if (separators.length === 0 || parts.length === 0) return undefined
+  const lasts = (compared ?? []).filter((s) => s.length > 0)
+  const last = lasts.length === 0 ? fc.constantFrom(...parts) : fc.oneof({ weight: 3, arbitrary: fc.constantFrom(...lasts) }, { weight: 1, arbitrary: fc.constantFrom(...parts) })
+  return fc
+    .tuple(fc.constantFrom(...separators), fc.array(fc.constantFrom(...parts), { minLength: 1, maxLength: 2 }), last)
+    .map(([sep, xs, end]) => [...xs, end].join(sep))
 }
 
 const finite = (ty: TsirType, b: Builder): boolean => typeRank(ty, b.ranks) !== undefined
@@ -295,7 +319,7 @@ function noneOf(ty: Extract<TsirType, { k: "option" }>): fc.Arbitrary<unknown> {
 function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknown> | undefined {
   switch (ty.k) {
     case "num": return withPool(withPool(numberArb(), b.literals.numbers), pool?.numbers, DIRECTED_WEIGHT)
-    case "str": return withPool(withPool(stringArb(), b.literals.strings), pool?.strings, DIRECTED_WEIGHT)
+    case "str": return withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.strings, DIRECTED_WEIGHT)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
     case "null": return fc.constant(null)
@@ -386,7 +410,9 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
       return fc.tuple(...ty.elems.map((elem) => buildTypeAt(elem, level, b)))
     case "option":
       if (!finite(ty.some, b)) return noneOf(ty)
-      return fc.oneof(noneOf(ty), buildTypeAt(ty.some, level, b, pool))
+      // The present side twice as often (T-P4-07): a recursive structure
+      // behind options (`left?: Node`) is otherwise mostly empty.
+      return fc.oneof({ weight: 1, arbitrary: noneOf(ty) }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
     case "map":
       if (!finite(ty.key, b) || !finite(ty.value, b)) return emptyMap()
       return fc
@@ -513,7 +539,7 @@ export interface Tie {
 const GROUP_WEIGHT: Readonly<Record<string, number>> = { num: 4 }
 
 /** The share (per 100 cases) of cases with at least one tie. */
-export const TIE_WEIGHT = 90
+export const TIE_WEIGHT = 75
 /** At most this many ties per case. */
 export const MAX_TIES = 4
 
@@ -607,11 +633,12 @@ function slotsOf(args: unknown[], params: readonly TsirType[], ctx: ValueTypeCon
 }
 
 /** Apply `ties` to a COPY of `args` (fast-check keeps the original for
- * shrinking). Each tie picks a group of same-typed positions (leaf groups
- * weigh twice), a target and a distinct source in it, and copies the
- * source's value into the target; a number is shifted by `delta`. The
- * result inhabits the same types: a position only receives a value of its
- * own type. */
+ * shrinking). Each tie picks a group of same-typed positions (weighted by
+ * `GROUP_WEIGHT`), a target (never a pinned position) and a distinct source
+ * in it, and copies the source's value into the target, or into every
+ * unpinned position of a leaf group for a broadcast; a number is shifted by
+ * `delta`. The result inhabits the same types: a position only receives a
+ * value of its own type. */
 export function correlate(args: readonly unknown[], params: readonly TsirType[], ctx: ValueTypeContext, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
   if (ties.length === 0) return [...args]
   const value = structuredClone(args) as unknown[]

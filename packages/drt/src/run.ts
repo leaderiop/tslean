@@ -124,8 +124,9 @@ const COMPARISONS: ReadonlySet<string> = new Set(["lt", "le", "gt", "ge", "eq", 
  * `op === "Eq"`, `t.level >= 3`), the literal is added to that field's
  * (by field name) or that parameter's pool, a number with its neighbours
  * ±1 (the boundary of `<`/`<=`). */
-function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params: Map<string, Map<number, PoolSets>> } {
+function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params: Map<string, Map<number, PoolSets>>; compared: Set<string> } {
   const fields = new Map<string, PoolSets>()
+  const compared = new Set<string>()
   const params = new Map<string, Map<number, PoolSets>>()
   const addTo = (pool: PoolSets, lit: unknown): void => {
     if (typeof lit === "string") pool.strings.add(lit)
@@ -142,6 +143,7 @@ function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params
         const l = lit as { k?: unknown; value?: unknown }
         const o = other as { k?: unknown; name?: unknown; ref?: unknown }
         if (l?.k !== "lit" || o === null || typeof o !== "object") continue
+        if (typeof l.value === "string") compared.add(l.value)
         if (o.k === "field" && typeof o.name === "string") {
           if (!fields.has(o.name)) fields.set(o.name, newPool())
           addTo(fields.get(o.name)!, l.value)
@@ -167,7 +169,7 @@ function directedPools(mod: TsirModule): { fields: Map<string, PoolSets>; params
     }
     walk(fn.body)
   }
-  return { fields, params }
+  return { fields, params, compared }
 }
 
 /** The string and number literals of a module's code and types, plus
@@ -198,6 +200,7 @@ export function literalPools(mod: TsirModule): LiteralPools {
   return {
     strings: [...strings].sort(),
     numbers: sortNumbers(numbers),
+    compared: [...directed.compared].sort(),
     fields: Object.fromEntries(byName(directed.fields).map(([name, pool]) => [name, freeze(pool)] as const)),
     params: Object.fromEntries(byName(directed.params).map(([fn, byIndex]) => {
       const n = Math.max(...byIndex.keys()) + 1
