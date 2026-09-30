@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "schema.ts"]
+  "files": ["input.ts", "schema.ts", "escapes.ts"]
 }
