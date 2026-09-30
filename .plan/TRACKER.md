@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
-| `claimed` | 3 |
+| `todo` | 78 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -255,7 +255,7 @@ Sizes: S = 78, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-12](phases/PS-smt/tasks/T-PS-12-wire-spec-annotations.md) | Wire `//@ requires` / `//@ ensures` into extraction so `ts-lean analyze` checks them | front | M | ★ | T-PS-02, T-PS-03 |  | `done` | omp-smt |
 | [T-PS-13](phases/PS-smt/tasks/T-PS-13-spec-tempdir-signal-cleanup.md) | The spec pass leaves its `.ts-lean-specs-*` directory in the user's project when the process is interrupted | front | S |  | T-PS-12 |  | `todo` | — |
 | [T-PS-14](phases/PS-smt/tasks/T-PS-14-bench-median-soft-kpi.md) | TSL-E5 soft-KPI miss: the seeded-bug bench median is 1.35 s against the < 1 s target | smt | S |  | T-PS-11 |  | `todo` | — |
-| [T-PS-15](phases/PS-smt/tasks/T-PS-15-smt-precision-followups.md) | SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model) | smt | M |  | T-PS-11 |  | `todo` | — |
+| [T-PS-15](phases/PS-smt/tasks/T-PS-15-smt-precision-followups.md) | SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model) | smt | M |  | T-PS-11 |  | `claimed` | omp-smt-2 |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)

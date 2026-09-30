@@ -3,9 +3,9 @@ id: T-PS-15
 title: "SMT precision: unconfirmed-but-sound answers found by the T-PS-10 review (fraction order duality, record inputs in replay, re-solve after an unconfirmed havoc model)"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-smt-2
+claimed_at: 2026-09-30T09:00:00Z
 size: M
 priority: normal
 depends_on: [T-PS-11]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-C6]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-165
 ---
 
 # T-PS-15 — SMT precision follow-ups from the T-PS-10 review
