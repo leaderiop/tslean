@@ -3,9 +3,9 @@ id: T-P2-47
 title: "A string literal holding a lone surrogate is emitted as a Lean string literal, where the surrogate becomes U+FFFD: a silent miscompilation"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-47
+claimed_at: "2026-09-30T12:00:00Z"
 size: S
 priority: critical-path
 depends_on: []
