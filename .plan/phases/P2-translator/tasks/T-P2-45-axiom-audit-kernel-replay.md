@@ -3,7 +3,7 @@ id: T-P2-45
 title: "`check-lean-axioms` replays the kernel: a declaration added without kernel checking passes the axiom audit today"
 phase: P2
 lane: lean
-status: claimed
+status: review
 owner: omp-lean-245
 claimed_at: 2026-09-30T00:00Z
 size: S
@@ -15,6 +15,7 @@ touches:
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/src/introspect.ts"
   - "packages/cli/src/kernel-audit.ts"
+  - "packages/cli/src/node-cli.d.ts"
   - "packages/cli/test/verify.test.ts"
   - "scripts/check-steps/76-lake-proofs.mjs"
   - "spec/README.md"
@@ -46,10 +47,18 @@ The audit (DoD row "no `axiom`, `sorry`, `admit`, `native_decide`") scans tokens
 
 ## Acceptance criteria
 
-- [ ] the scratch `skipKernelTC` library fails `check-lean-axioms`, with the declaration named
-- [ ] `check-lean-axioms` on TsLean, TsLean.Examples, TsLeanCorpus, TsLeanCorpus.Oracle, TsLeanProofs passes
-- [ ] `pnpm check` exits 0
+- [x] the scratch `skipKernelTC` library fails `check-lean-axioms`, with the declaration named
+- [x] `check-lean-axioms` on TsLean, TsLean.Examples, TsLeanCorpus, TsLeanCorpus.Oracle, TsLeanProofs passes
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-09-30T06:50Z · omp-lean-245 · claimed → review
+- Did: `packages/cli/src/kernel-audit.ts` (new): `KERNEL_AUDIT_LEAN`, the one Lean implementation of the trusted base (toolchain modules by `.olean` path, toolchain-name shadowing check) and of `Lean.Kernel.Environment.replay` into an environment importing only the toolchain; `kernelAuditProgram(lib)` imports the BUILT library with `importModules … (loadExts := false)` (no code of the audited library runs in the auditor) and reports: kernel-replay rejection (innermost `while replaying declaration`, with module), axioms declared outside the toolchain, transitive disallowed axioms from EVERY declaration outside the toolchain (private/non-namespaced/aux included; before, only `<Lib>.`-prefixed names), `unsafe` constants (except a `partial def`'s `_unsafe_rec`), forbidden environment extensions per module (implemented_by, extern, export, csimp, regular/builtin init, command/term/tactic elaborators, simprocs, delaborators), shadowed toolchain modules. `introspect.ts` (`ts-lean verify`) now uses the same closure + replay (+ shadow check). `scripts/check-lean-axioms.mjs`: source scan extended (keywords `unsafe implemented_by extern csimp run_cmd run_elab run_meta run_tac by_elab elab elab_rules initialize builtin_initialize simproc dsimproc …`, API names qualified or not `addDecl* addAndCompile* modifyEnv setEnv skipKernelTC sorryAx ofReduceBool ofReduceNat trustCompiler reduceBool reduceNat`, `#eval`, `+native`, `native :=`; forbidden attributes in `@[…]`/`attribute […]`; `set_option` allowlist: maxHeartbeats, maxRecDepth, synthInstance.maxHeartbeats/maxSize, autoImplicit, relaxedAutoImplicit, linter.*, pp.*, trace.*); stripper fixed so char literals (`\'"\'`), raw strings (`r"\"`, `r#"…"#`) and «keyword» identifiers neither hide code nor raise false positives; `lakefile.lean` and lakefile options/plugins (`leanOptions`, `moreLeanArgs`, `weakLeanArgs`, `moreServer*`, `plugins`, `dynlibs`) refused. Allowlist principle: syntax-only extensions (`syntax`, `macro`, `macro_rules`, `notation`) stay allowed, since whatever they expand to is elaborated and replayed; anything that runs user meta code or makes compiled code differ from the kernel definition is refused. Check-step 76 now audits `TsLeanProofs` (it had no audit in `pnpm check`). Tests: `packages/cli/test/axiom-audit.test.ts` (14 tests); `verify.test.ts` skipKernelTC case now expects `audit: fail` naming `ScratchProofs.false_claim`. Spec (CCR-EL-169): README 1.170, INV-EL-003 (invariants 1.4), DoD 1.99 row 30, EL-COMP-013 1.1.
+- Red-gate evidence (each injected in a scratch Lake package, gate exit 1; `pnpm vitest run packages/cli/test/axiom-audit.test.ts` → 14 passed): skipKernelTC + addDecl False → `kernel replay rejected SkipKernel.false_claim (module SkipKernel): … declaration type mismatch` + option/token lines; run_cmd injection with the option name built from string pieces (no forbidden option in the text) → replay names `RunCmdInject.hidden`; `native_decide` / `decide +native` → aux axiom `…._native.….ax_1_1` declared + `depends on disallowed axiom`; local `axiom` → declared-axiom + dependents; `sorry` → `depends on disallowed axiom sorryAx`; `implemented_by` + native → `Lean.Compiler.implementedByAttr` + axiom; `unsafe def` used in a proof → unsafe constant + `kernel replay rejected UnsafeProof.t: unknown constant 'UnsafeProof.cheat'`; opaque with fake inhabitant → `kernel replay rejected FakeOpaque.proof: declaration type mismatch`; extern/csimp/export → extension findings; initialize/elab/simproc → extension findings; char-literal/raw-string hiding `run_cmd` → both lines reported; `moreLeanArgs` in lakefile → refused; a local module named `Lake.Util.Casing` → shadowing finding. Clean scratch lib using the whole allowlist → exit 0.
+- Acceptance: scratch skipKernelTC lib fails with the declaration named (above); `node scripts/check-lean-axioms.mjs <L>` for TsLean / TsLean.Examples / TsLeanCorpus / TsLeanCorpus.Oracle / TsLeanProofs → clean (1698 / 2075 / 4085 / 4527 / 5621 declarations kernel-replayed); `pnpm check` → exit 0 (second run; the first stopped at vitest on `packages/smt/test/check-isolation.test.ts` "short timeout … next check" returning `unknown` under load avg ~90, passes alone 12/12, unrelated file); `pnpm tsc -p packages/tsconfig.json` → 0; `lake build TsLean TsLean.Tests TsLean.Examples TsLeanCorpus TsLeanProofs tsl-oracle` → ok; spec gates (registries, links, ccr) → 0; check-dod-table → 35 rows agree; `node scripts/check-plan.mjs` → 0. Golden verify digest unchanged (verify.test.ts 12/12).
+- Timings (load avg 50–90): per library old gate 3.5–4.8 s, new gate 6.8–9.0 s (import + toolchain base import ≈ 3 s, replay 0.4–3.7 s); `pnpm check` adds ≈ 4×3.5 s + ≈ 9 s for the new TsLeanProofs audit; axiom-audit.test.ts ≈ 80–110 s wall (runs in parallel with other vitest files).
+- Deviations: touches extended (CCR reserved on main in 9b9a21e): `packages/cli/src/kernel-audit.ts` (the shared implementation), `packages/cli/test/verify.test.ts` (its skipKernelTC case asserted `audit: pass`, the hole this task closes), `scripts/check-steps/76-lake-proofs.mjs`, four spec docs; plus `packages/cli/src/node-cli.d.ts` (declares `execFile` for the parallel test runner; added here, not reserved on main). The replay skips `partial`/`unsafe` constants (Lean's `replay` does); sound because the kernel forbids a safe constant to reference either — shown by the UnsafeProof case.
+- Open: none filed. Residual: the trusted base is the running toolchain binary and its `lib/lean` oleans (by design).
