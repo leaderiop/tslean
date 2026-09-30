@@ -3,9 +3,9 @@ id: T-P2-48
 title: "Literal-union members, tags and property names the checker reports with U+FFFD are refused (T-P2-47): recover their exact units from the declaring nodes"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-48
+claimed_at: "2026-09-30T18:00:00Z"
 size: M
 priority: normal
 depends_on: [T-P2-47]
