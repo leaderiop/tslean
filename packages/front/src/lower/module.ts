@@ -575,7 +575,21 @@ function containFailure(
   externals: TsirExternal[],
   lower: () => DeclarationOutcome[],
 ): DeclarationOutcome[] {
-  const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value }
+  const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value, assumeCounter: ctx.assumeCounter.n, diagnostics: ctx.diagnostics.length }
+  // The type mapper registers declarations lazily and in transactions that
+  // restore only on a refusal, not on a throw: without this snapshot a failed
+  // declaration left its types (and, mid-transaction, an id with no
+  // declaration) to every later declaration of the module (reviewer, T-P0-52).
+  const types = {
+    decls: new Map(ctx.types.decls),
+    ids: new Map(ctx.types.ids),
+    aliases: new Map(ctx.types.aliases),
+    refusedEnums: new Set(ctx.types.refusedEnums),
+    namedAliases: ctx.types.namedAliases === undefined ? undefined : new Set(ctx.types.namedAliases),
+    expanding: ctx.types.expanding === undefined ? undefined : new Set(ctx.types.expanding),
+    typeBindings: ctx.types.typeBindings,
+    diagnostics: ctx.types.diagnostics.length,
+  }
   try {
     return lower()
   } catch (error) {
@@ -584,6 +598,25 @@ function containFailure(
     externals.length = marks.externals
     ctx.assumptions.length = marks.assumptions
     ctx.genDepth.value = marks.genDepth
+    ctx.assumeCounter.n = marks.assumeCounter
+    ctx.diagnostics.length = marks.diagnostics
+    const restore = <K, V>(target: Map<K, V>, saved: ReadonlyMap<K, V>): void => {
+      target.clear()
+      for (const [k, v] of saved) target.set(k, v)
+    }
+    const restoreSet = <V>(target: Set<V> | undefined, saved: ReadonlySet<V> | undefined): void => {
+      if (target === undefined) return
+      target.clear()
+      for (const v of saved ?? []) target.add(v)
+    }
+    restore(ctx.types.decls, types.decls)
+    restore(ctx.types.ids, types.ids)
+    restore(ctx.types.aliases, types.aliases)
+    restoreSet(ctx.types.refusedEnums, types.refusedEnums)
+    restoreSet(ctx.types.namedAliases, types.namedAliases)
+    restoreSet(ctx.types.expanding, types.expanding)
+    ctx.types.typeBindings = types.typeBindings
+    ctx.types.diagnostics.length = types.diagnostics
     ctx.locals.clear()
     resetLabelState(ctx)
     const message = error instanceof Error ? error.message : String(error)

@@ -43,4 +43,37 @@ describe("a lowering failure refuses its declaration only (T-P0-52)", () => {
     expect(diagnostic?.span).toMatchObject({ file: `${DIR}/input.ts`, line: 4 })
     expect(program.modules.flatMap((m) => m.functions).map((f) => f.name).sort()).toEqual(["after", "before"])
   })
+
+  it("rolls back everything the failed declaration registered: the program is the one without it (reviewer)", async () => {
+    // The body of `boom` lowers for real (a lambda, an `as` cast assumption, a
+    // lazily mapped anonymous record type), THEN the failure is raised. The
+    // extraction must equal the one of the same file without `boom` (b/),
+    // except for `boom`'s own refusal: no type, assumption id, counter or
+    // diagnostic of the failed attempt may reach another declaration.
+    const ROLLBACK = "containment-rollback-probe"
+    vi.doMock("../src/lower/stmt.ts", async (original) => {
+      const actual = await original<typeof import("../src/lower/stmt.ts")>()
+      return {
+        ...actual,
+        lowerFunctionBody: (ctx: Parameters<typeof actual.lowerFunctionBody>[0], body: Node) => {
+          const lowered = actual.lowerFunctionBody(ctx, body)
+          if ((body as unknown as { getText(): string }).getText().includes(ROLLBACK)) throw new TypeError("raised after the body lowered")
+          return lowered
+        },
+      }
+    })
+    vi.resetModules()
+    const { extractProgram } = await import("../src/extract.ts")
+    const base = `${DIR}-rollback`
+    const a = await extractProgram(`${base}/a/tsconfig.json`, { repoRoot: REPO })
+    const b = await extractProgram(`${base}/b/tsconfig.json`, { repoRoot: REPO })
+    const status = Object.fromEntries(a.outcomes.filter((o) => o.decl.startsWith(`v:${base}/`)).map((o) => [o.decl.split("#")[1], [o.status, o.codes]]))
+    expect(status).toEqual({ before: ["extracted", []], boom: ["refused", ["TSL-E241"]], after: ["extracted", []] })
+    // Spans differ (b/ lacks boom's lines): compare everything else.
+    const moduleOf = (p: typeof a.program, dir: string): unknown =>
+      JSON.parse(JSON.stringify(p.modules.find((m) => m.path === `${dir}/input.ts`)).replaceAll(`${dir}/`, `${base}/x/`), (key, value: unknown) => (key === "span" ? undefined : value))
+    expect(moduleOf(a.program, `${base}/a`)).toEqual(moduleOf(b.program, `${base}/b`))
+    expect(a.program.diagnostics.map((d) => d.code)).toEqual(["TSL-E241"])
+    expect(b.program.diagnostics).toEqual([])
+  })
 })
