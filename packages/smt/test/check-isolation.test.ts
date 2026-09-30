@@ -65,6 +65,18 @@ describe("runCheck isolation under a shared solver instance", () => {
 // queue, `:pp.decimal` changed the next model's text and `:rlimit 1` made
 // every later check of the instance `unknown` (5 of these 6 failed).
 const HARD = "(declare-const x (_ BitVec 32))\n(declare-const y (_ BitVec 32))\n(assert (bvugt x #x00000001))\n(assert (bvugt y #x00000001))\n(assert (= (bvmul ((_ zero_extend 32) x) ((_ zero_extend 32) y)) #x000000e8d6ca6163))"
+// T-PS-19: HARD takes ≈ 18 s of solver time (Z3 wasm, idle machine), so a
+// check that must answer `sat` with it within 120 s failed whenever load
+// slowed the solver more than ≈ 6.7× (a loaded `pnpm check`). Measured: the
+// `unknown` came from that check's OWN budget (reason "timeout", after the
+// full budget, the same whether the check before it set `:timeout 1` or
+// not), never from a leaked parameter. A check that must answer `sat` now
+// uses MEDIUM (≈ 0.43 s, same 120 s budget: ≈ 280× headroom instead of
+// ≈ 6.7×). HARD stays where a check must run out of time or resources. Each
+// test that asserts "the previous script's limit does not bind this check"
+// also asserts that MEDIUM itself cannot be solved under that limit, so the
+// test still fails if the limit leaks.
+const MEDIUM = "(declare-const x (_ BitVec 24))\n(declare-const y (_ BitVec 24))\n(assert (bvugt x #x000001))\n(assert (bvugt y #x000001))\n(assert (= (bvmul ((_ zero_extend 24) x) ((_ zero_extend 24) y)) #x000000ff800f))"
 const valueOf = (model: string | undefined, name: string): string => new RegExp(`define-fun ${name} \\(\\) \\w+\\s+([^\\n]+)\\)`).exec(model ?? "")?.[1]?.trim() ?? ""
 
 describe("runCheck isolation of global parameters and interrupted checks", () => {
@@ -78,8 +90,10 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
   })
 
   it("an rlimit set by one script does not starve the next", async () => {
+    // The limit binds MEDIUM: were it to leak, b could not be sat.
+    expect((await runCheck(`(set-option :rlimit 1)\n${MEDIUM}`)).status).toBe("unknown")
     const a = await runCheck(`(set-option :rlimit 1)\n${HARD}`)
-    const b = await runCheck(HARD, 120_000)
+    const b = await runCheck(MEDIUM, 120_000)
     expect(a.status).toBe("unknown")
     expect(b.status).toBe("sat")
   }, 200_000)
@@ -90,7 +104,7 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
     expect(a.status).toBe("unknown")
     expect(b.status).toBe("sat")
     expect(valueOf(b.model, "z")).toBe("41")
-    const c = await runCheck(HARD, 120_000)
+    const c = await runCheck(MEDIUM, 120_000)
     expect(c.status).toBe("sat")
     const [d, e] = await Promise.all([runCheck(HARD, 1), runCheck("(declare-const z Int)\n(assert (= z 42))")])
     expect(d.status).toBe("unknown")
@@ -99,8 +113,10 @@ describe("runCheck isolation of global parameters and interrupted checks", () =>
   }, 300_000)
 
   it("a script that sets a short timeout at its end does not bind the next check", async () => {
+    // The limit binds MEDIUM: were it to leak, b could not be sat.
+    expect((await runCheck(`${MEDIUM}\n(set-option :timeout 1)`)).status).toBe("unknown")
     const a = await runCheck(`${HARD}\n(set-option :timeout 1)`)
-    const b = await runCheck(HARD, 120_000)
+    const b = await runCheck(MEDIUM, 120_000)
     expect(a.status).not.toBe("sat")
     expect(b.status).toBe("sat")
   }, 300_000)

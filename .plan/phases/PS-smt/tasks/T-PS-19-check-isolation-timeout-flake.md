@@ -3,7 +3,7 @@ id: T-PS-19
 title: "`check-isolation` \"short timeout at its end\" answers `unknown` under a loaded `pnpm check`"
 phase: PS
 lane: smt
-status: claimed
+status: review
 owner: claude-impl-ps19
 claimed_at: 2026-09-30T12:00:00Z
 size: S
@@ -33,10 +33,22 @@ In `pnpm check` (vitest with every package in parallel) the second check answere
 
 ## Acceptance criteria
 
-- [ ] root cause recorded (isolation leak vs. load budget) with a reproduction
-- [ ] the test passes in 5 consecutive `pnpm check` runs
-- [ ] `pnpm check` exits 0
+- [x] root cause recorded (isolation leak vs. load budget) with a reproduction
+- [x] the test passes in 5 consecutive `pnpm check` runs
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-09-30T12:30Z · claude-impl-ps19 · claimed → review
+- Root cause: **load budget, not an isolation leak.** `HARD` (64-bit product of two 32-bit factors) takes ≈ 18 s of Z3-wasm solver time on an idle machine (probe: 17.8–18.0 s, 6 samples); the check that must answer `sat` gave it 120 s, i.e. only ≈ 6.7× headroom, so any load that slowed the solver more than that (full `pnpm check`, load 42–90) made it answer `unknown` from its OWN `:timeout`. The same exposure was in two sibling tests (`rlimit` and "timed-out check", both `runCheck(HARD, 120_000)` → `sat`); T-P2-40/46/47 handoffs all record "timed out at 120 s".
+- Evidence (scratch probe replicating runCheck's steps on one shared instance, with `reasonUnknown` and `global_param_get("timeout")`): after `A = HARD + (set-option :timeout 1)` the global `timeout` is `1` (so the option IS a Z3 global parameter), yet the next check B with budget T answered `unknown` at T ms (T = 1000/3000/8000/30000 → 1040/3007/8008/30091 ms, reason "timeout", global `timeout` = T), identical to a control where a neutral check ran before B (1011/3009/8011/30016 ms). A leaked 1 ms limit would answer in ≈ 3 ms. Controlled load reproduction: B = HARD with a 30 s budget → `sat` in 17.9 s idle, `unknown` after 30.09 s (reason "timeout") with 24 `yes` busy loops (12 cores); the neutral-before control behaves identically. `check.ts` isolates correctly: `global_param_reset_all()` then a fresh context/solver per check, the check's own `(set-option :timeout N)` prepended, checks of one instance serialized by the queue, other instances are separate wasm memories.
+- Soundness of the timeout path: `runCheck` maps `Z3_L_UNDEF` to `unknown`; `solve.ts` `runTier` maps `unknown`, the wall-clock race and solver errors to `{kind: "unknown"}` and `solveOne` returns it before any `bounded` (the only exception, havoc-sat then exact-undecided, reports a non-exact counterexample that is REFUTED only after replay confirms it, reify.ts). No timeout path yields BOUNDED/PROVEN/REFUTED. `check.ts` unchanged.
+- Did: `packages/smt/test/check-isolation.test.ts` — new `MEDIUM` (24-bit factoring of #xff800f, ≈ 0.43 s idle) for every check that must answer `sat` within its unchanged 120 s budget (≈ 280× headroom); `HARD` kept where a check must run out of time/resources (`timeout 1`, `rlimit 1`). No timeout, budget or assertion weakened; added control assertions that MEDIUM itself answers `unknown` under `(set-option :rlimit 1)` and under a trailing `(set-option :timeout 1)`, so the "does not bind the next check" tests prove their own sensitivity. Rationale comment above `MEDIUM`.
+- Red check: mutating `check.ts` to leak (no `global_param_reset_all`, no prepended timeout for 120 s checks) → 5/12 fail in ms (pp, rlimit, timed-out, short-timeout, retirement); `-t "short timeout at its end"` alone → fails at `expect(b.status).toBe("sat")` after 136 ms. Reverted.
+- Acceptance: `pnpm vitest run packages/smt` 20× sequential (load 5–12) → 102/102 each; 5× under 36 extra busy loops (load 62–134) → 102/102 each (30–44 s). `pnpm check` 5 consecutive runs in the worktree → exit 0 each (152 files / 4142 tests + 7; run 1 started at load 98). `pnpm tsc -p packages/tsconfig.json` → 0. `node scripts/check-plan.mjs` → OK. No spec change, no CCR.
+- Evidence: scratch probes and logs (`probe1/2/3.mts`, `runs20.log`, `runs-load.log`, `check-runs.log`) in the session scratchpad; figures above.
+- Deviations: none (`check.ts` in `touches` but needed no change).
+- Open: none.
+- Next: reviewer can re-run the red check by applying the mutation above.
