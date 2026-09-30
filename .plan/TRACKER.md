@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 77 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 152 |
+| `done` | 153 |
 | `dropped` | 1 |
 | **total** | **234** |
 
@@ -110,7 +110,7 @@ Sizes: S = 75, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-56](phases/P0-front-end/tasks/T-P0-56-shadowed-local-ids.md) | Shadowed bindings share one LocalId: the per-function analyses keyed by LocalId conflate an inner binding with the outer one | front | M |  | T-P0-54 |  | `todo` | — |
 | [T-P0-57](phases/P0-front-end/tasks/T-P0-57-externals-from-lowered-calls.md) | A module's externals omit the opaque external a modelled library entry falls back to | front | S |  | T-P0-54 |  | `todo` | — |
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `claimed` | omp-front-58 |
-| [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `claimed` | omp-tsir-59 |
+| [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `done` | omp-tsir-59 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
