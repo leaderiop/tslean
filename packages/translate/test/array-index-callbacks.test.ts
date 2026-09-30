@@ -149,7 +149,7 @@ describe("index callbacks and read-only slice through the facade (T-P2-30)", () 
     for (const fn of ["everyIdxM", "someIdxM", "findIdxM", "filterIdxM", "mapIdxM", "reduceIdxM", "slice", "concat", "includesM", "indexOfM"]) {
       expect(emitted).toContain(`TsLean.Array.${fn} `)
     }
-    expect(emitted).toContain("TsLean.Array.everyIdxM positiveAtEven xs")
+    expect(emitted).toContain(`TsLean.Array.everyIdxM ${namespacePrefix(INPUT)}.positiveAtEven xs`)
     expect(emitted).not.toContain("ext_es_")
     const rows = guards()
     expect(rows.length).toBeGreaterThan(1500)

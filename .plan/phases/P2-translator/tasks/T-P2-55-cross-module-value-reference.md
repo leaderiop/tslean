@@ -26,6 +26,7 @@ touches:
   - "packages/translate/src/refusal.ts"
   - "packages/translate/test/alias-groups.test.ts"
   - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/array-index-callbacks.test.ts"
   - "packages/translate/test/expr.test.ts"
   - "packages/translate/test/funs.test.ts"
   - "packages/translate/test/name-capture.test.ts"
