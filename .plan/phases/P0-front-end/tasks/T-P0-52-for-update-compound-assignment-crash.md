@@ -3,24 +3,31 @@ id: T-P0-52
 title: "A compound assignment in a `for` update crashes extraction instead of lowering or refusing"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-front-58
+claimed_at: 2026-09-30T14:50Z
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/lower-module.test.ts"
+  - "packages/front/test/update-expr.test.ts"
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/fixtures/**"
   - "packages/translate/test/fixtures/loops/input.ts"
   - "packages/translate/test/loops.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/fixtures/oracle/**"
 kpis: [TSL-S1, TSL-C1]
 adrs: []
 evidence: []
+ccr: CCR-EL-164
 ---
 
 # T-P0-52 — A compound assignment in a `for` update crashes extraction instead of lowering or refusing

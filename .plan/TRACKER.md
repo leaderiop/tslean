@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 3 |
+| `todo` | 77 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -103,7 +103,7 @@ Sizes: S = 75, M = 121, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
 | [T-P0-50](phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md) | The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing | front | S |  | T-P0-41 |  | `todo` | — |
 | [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `todo` | — |
-| [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `todo` | — |
+| [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `claimed` | omp-front-58 |
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `todo` | — |
 | [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `done` | omp-front-54 |
 | [T-P0-55](phases/P0-front-end/tasks/T-P0-55-loop-updates-and-labels.md) | Lower `x++`/`x--` and compound `for` updates (extraction crash), and fix the loop-label stack (spurious TSL-E237) | front | M | ★ | T-P2-32 |  | `dropped` | — |
