@@ -3,16 +3,18 @@ id: T-P2-41
 title: "Extracted `&&`/`||`/`!` on numbers and a string concatenation with a number literal emit Lean that does not elaborate"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-40
+claimed_at: 2026-09-30T19:00Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/truthiness.test.ts"
+  - "packages/translate/test/fixtures/truthiness/**"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
