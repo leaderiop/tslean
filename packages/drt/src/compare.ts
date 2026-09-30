@@ -418,11 +418,6 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
 /** Why a case is outside the verified model (neither a pass nor a failure). */
 export type OutsideReason =
   | `fail:${string}`
-  /** The input holds a string spelled like a number sentinel ("NaN",
-   * "+Inf", "-Inf"), which the oracle's JSON decoder reads as the number
-   * and rejects at a string parameter (T-P4-12): the input cannot enter
-   * the model faithfully, like `fail: input:<reason>` (EL-COMP-009 §7.2). */
-  | "input:sentinel-string"
   | "none:external"
   | "none:divergence"
   | "div?"

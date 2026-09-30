@@ -496,34 +496,35 @@ export interface DrtCase {
   readonly request: string
   /** The sample itself was ill-typed (a generator defect: harness). */
   readonly illTyped: boolean
-  /** Some string in the input is spelled like a number sentinel (T-P4-12). */
-  readonly sentinelStrings: boolean
 }
 
 const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
 
-/** Does the value hold a string spelled like a tsl-value/0 number sentinel? */
-export function hasSentinelString(v: TslValue): boolean {
-  switch (v.k) {
-    case "str": return SENTINEL_SPELLINGS.has(v.value)
-    case "arr": return v.items.some(hasSentinelString)
-    case "set": return v.values.some(hasSentinelString)
-    case "rec": return v.fields.some(([, x]) => hasSentinelString(x))
-    case "map": return v.entries.some(([a, b]) => hasSentinelString(a) || hasSentinelString(b))
-    case "variant": return hasSentinelString(v.value)
-    case "shared": return v.slots.some(hasSentinelString) || hasSentinelString(v.root)
-    default: return false
+/** A tsl-value/0 JSON form no decoder can misread: a string spelled like a
+ * number sentinel ("NaN", "+Inf", "-Inf") is written in its `{utf16}` form,
+ * which both decoders read as that exact string (EL-COMP-009 §3), instead
+ * of the plain form they read as the number (T-P4-12; the same workaround
+ * as the analyze report's). Every other value is its canonical `toJson`. */
+export function unambiguousJson(v: TslValue): unknown {
+  const walk = (x: TslValue): TslValue => {
+    switch (x.k) {
+      case "str": return SENTINEL_SPELLINGS.has(x.value) ? { k: "utf16", units: Array.from({ length: x.value.length }, (_, i) => x.value.charCodeAt(i)) } : x
+      case "arr": return { k: "arr", items: x.items.map(walk) }
+      case "set": return { k: "set", values: x.values.map(walk) }
+      case "rec": return { k: "rec", fields: x.fields.map(([n, y]) => [n, walk(y)] as const) }
+      case "map": return { k: "map", entries: x.entries.map(([a, b]) => [walk(a), walk(b)] as const) }
+      case "variant": return { k: "variant", tag: x.tag, value: walk(x.value) }
+      case "shared": return { k: "shared", slots: x.slots.map(walk), root: walk(x.root) }
+      default: return x
+    }
   }
+  return toJson(walk(v))
 }
 
-/** Classify one case: `classify`, except that the oracle's rejection of an
- * input holding a sentinel-spelled string (its JSON decoder reads the
- * number, T-P4-12) is outside the model (`input:sentinel-string`), not a
- * harness failure. Only that rejection: any other answer to such an input
- * is compared as usual. */
+/** Classify one case: a sample that does not inhabit its declared types is
+ * a generator defect (harness), never compared silently. */
 export function classifyCase(c: DrtCase, node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, ctx: ValueTypeContext): Verdict {
   if (c.illTyped) return { bucket: "harness", detail: "the generated sample does not inhabit its declared parameter types (generator defect)" }
-  if (c.sentinelStrings && lean.k === "error" && lean.message.startsWith("malformed argument")) return { bucket: "outside", reason: "input:sentinel-string" }
   return classify(node, lean, sig, ctx)
 }
 
@@ -537,7 +538,7 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
     illTyped = true
     args = fn.params.map(() => ({ k: "undef" }))
   }
-  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped, sentinelStrings: args.some(hasSentinelString) }
+  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(unambiguousJson) }), illTyped }
 }
 
 /** The Node call of a case: the arguments decoded from the same tsl-value
@@ -688,7 +689,7 @@ export const BLIND_SPOTS: readonly string[] = [
   "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
   "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7); undeclared mutation of any other argument IS detected",
   "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
-  "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): tsl-value/0 spells them like the numbers (T-P4-12); the oracle rejects such an input at a string parameter (counted outside as input:sentinel-string), a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
+  "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): canonical tsl-value/0 spells them like the numbers (T-P4-12); inputs are sent in their {utf16} form, a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
   "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
@@ -793,7 +794,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           break
         }
         case "harness":
-          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(toJson), detail: verdict.detail })
+          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(unambiguousJson), detail: verdict.detail })
           else harness.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
           break
       }
@@ -854,7 +855,7 @@ const describeLean = (a: LeanAnswer): string => {
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --only ${fn.key}`
-  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(unambiguousJson), detail, replay }
   const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, true) })
   const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
   const confirmer = fresh()
@@ -899,7 +900,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
         ...base,
         status: "confirmed",
         minimal: {
-          input: minimalCase.args.map(toJson),
+          input: minimalCase.args.map(unambiguousJson),
           detail: confirmed.verdict.bucket === "divergence" ? confirmed.verdict.detail : "",
           node: describeNode(confirmed.node),
           lean: describeLean(confirmed.lean),

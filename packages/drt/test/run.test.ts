@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
 import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
-import { ModuleWorker, OracleProcess, argsFromJson, hasSentinelString, makeCase, runDrt, runSingle } from "../src/run.ts"
+import { ModuleWorker, OracleProcess, argsFromJson, makeCase, runDrt, runSingle } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
 /* T-P4-05: the DRT gate end to end.
@@ -126,7 +126,7 @@ afterAll(() => {
 async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptions["oracle"]): Promise<string> {
   const d = report.divergences.find((x) => x.key === fn.key)!
   const input = argsFromJson(d.minimal!.input, fn.params, corpus.ctx)
-  const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, sentinelStrings: input.some(hasSentinelString) }
+  const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false }
   const fresh = { oracle: new OracleProcess(oracle, 5000), worker: new ModuleWorker(fn.modulePath, 5000, true) }
   try {
     const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
@@ -224,11 +224,26 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
   const PARSE = "v:apps/field-path-shape.ts#parseFieldPath"
   const ANON = "v:apps/decisions-fail-closed.ts#resolverAnonymous"
 
-  it("an input the oracle cannot decode (\"NaN\" at a string parameter) is outside, never agreement or a harness pass", async () => {
+  it("a string input spelled \"NaN\"/\"+Inf\"/\"-Inf\" reaches the oracle as the string ({utf16}) and is compared", async () => {
     const report = await runDrt(baseOptions(pick(PARSE, ANON), { command: ORACLE, args: [], cwd: REPO }, 200))
     expect(report.verdict).toBe("pass")
-    expect(report.totals.outside["input:sentinel-string"]).toBeGreaterThan(0)
-    expect(report.totals.harness + report.totals.divergences).toBe(0)
+    expect(report.totals.harness + report.totals.divergences + report.totals.outOfModel).toBe(0)
+    const [anon] = pick(ANON)
+    for (const s of ["NaN", "+Inf", "-Inf"]) {
+      const c = makeCase(anon!, [s], 0, corpus.ctx)
+      expect(c.request).toContain('{"utf16":[')
+      const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(anon!.modulePath, 5000, false) }
+      try {
+        const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
+        expect(r.verdict, s).toEqual({ bucket: "agree", outcome: "ok" })
+      } finally {
+        fresh.oracle.close()
+        fresh.worker.close()
+      }
+    }
+    // The generated inputs included the spellings (the literal pool holds them).
+    const pool = corpus.literals.get("apps/field-path-shape.ts")!.strings!
+    expect(pool).toEqual(expect.arrayContaining(["NaN", "+Inf", "-Inf"]))
   }, 120000)
 
   it("a Lean string answer spelled \"NaN\"/\"+Inf\" is read as the string at a string-typed position, and agrees with Node's string", async () => {
