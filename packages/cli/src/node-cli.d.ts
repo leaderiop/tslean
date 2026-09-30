@@ -7,6 +7,11 @@
 declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string
   export function readdirSync(path: string): readonly string[]
+  export interface CliDirent {
+    readonly name: string
+    isDirectory(): boolean
+  }
+  export function readdirSync(path: string, options: { readonly withFileTypes: true }): readonly CliDirent[]
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void
 }
 
@@ -31,6 +36,19 @@ declare module "node:child_process" {
     readonly stderr?: string
   }
 
+  export interface CliSpawnResult {
+    readonly status: number | null
+    readonly stdout: string
+    readonly stderr: string
+    readonly error?: Error
+  }
+
+  export function spawnSync(
+    command: string,
+    args: readonly string[],
+    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number },
+  ): CliSpawnResult
+
   export function execFileSync(
     file: string,
     args: readonly string[],
@@ -41,6 +59,7 @@ declare module "node:child_process" {
 declare const process: {
   readonly execPath: string
   readonly argv: readonly string[]
+  readonly env: Readonly<Record<string, string | undefined>>
   hrtime: { readonly bigint: () => bigint }
   exit(code: number): never
 }

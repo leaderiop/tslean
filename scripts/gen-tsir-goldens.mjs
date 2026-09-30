@@ -11,84 +11,21 @@
 //
 // Run: node --experimental-strip-types scripts/gen-tsir-goldens.mjs [--check]
 
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
+import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { extractProgram } from "../packages/front/src/index.ts"
-import { SCHEMA_VERSION, toCanonicalJson } from "../packages/tsir/src/index.ts"
+import { goldenFileName, tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
+
+export { goldenFileName }
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
-const APPS_PREFIX = "apps/"
 
-/** Golden file name for one module path (`apps/ledger-service.ts` →
- * `apps__ledger-service.tsir.json`, the canonical module file pattern). */
-export function goldenFileName(modulePath) {
-  return `${modulePath.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`
-}
-
-/** Build the full golden payload (per-module canonical JSON + manifest). */
+/** Build the full golden payload (per-module canonical JSON + manifest). The
+ * layout is `tsirGoldenFiles` (`packages/cli/src/corpus.ts`), shared with
+ * `ts-lean verify`'s extraction step (T-P2-10). */
 export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
-  const { program, outcomes, realmReliances: reliances } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
-
-  /** @type {Map<string, Array<{ decl: string, status: string, codes: string[] }>>} */
-  const outcomesByModule = new Map()
-  for (const o of outcomes) {
-    const sep = o.decl.indexOf("#")
-    const withPrefix = o.decl.slice(0, sep)
-    const modulePath = withPrefix.slice(withPrefix.indexOf(":") + 1)
-    const entry = { decl: o.decl, status: o.status, codes: o.codes.map((c) => String(c)) }
-    const arr = outcomesByModule.get(modulePath)
-    if (arr === undefined) outcomesByModule.set(modulePath, [entry])
-    else arr.push(entry)
-  }
-
-  /** @type {Record<string, string>} */
-  const files = {}
-  /** @type {string[]} */
-  const covered = []
-  for (const mod of program.modules) {
-    if (!mod.path.startsWith(APPS_PREFIX)) continue
-    files[goldenFileName(mod.path)] = `${toCanonicalJson(mod)}\n`
-    covered.push(mod.path)
-  }
-
-  const refused = outcomes
-    .filter((o) => o.status === "refused" && o.decl.slice(o.decl.indexOf(":") + 1, o.decl.indexOf("#")).startsWith(APPS_PREFIX))
-    .map((o) => ({ decl: o.decl, codes: o.codes.map((c) => String(c)), span: o.span }))
-  // Type-only declarations carry the only span a named type has (TSIR type
-  // declarations are span-less); the source maps (T-P2-08) resolve named
-  // types through it. Synthesized types (inline literals, literal unions)
-  // have no source statement and are absent.
-  const typeSpans = outcomes
-    .filter((o) => o.status === "typeOnly" && o.span !== undefined && o.decl.slice(o.decl.indexOf(":") + 1, o.decl.indexOf("#")).startsWith(APPS_PREFIX))
-    .map((o) => ({ decl: o.decl, span: o.span }))
-  const errorDiagnostics = program.diagnostics.filter((d) => d.category === "error")
-  // T-P3-11: the declarations whose extraction relies on realm assumption 6
-  // (spec 007 §6/§10), each with its located assumption id; every theorem
-  // about one of them holds under that assumption.
-  const realmReliances = reliances
-    .filter((r) => r.decl.slice(r.decl.indexOf(":") + 1, r.decl.indexOf("#")).startsWith(APPS_PREFIX))
-    .map((r) => ({ decl: r.decl, assumption: r.assumption, id: r.id, span: r.span }))
-
-  const manifest = {
-    goldenVersion: "tsir-goldens/1",
-    // The module goldens are envelope-less TSIR modules: this is the version
-    // they were written under, which every reader states back to the decoder
-    // (`decodeTsirModule`, EL-COMP-005 §8) instead of assuming one.
-    schemaVersion: SCHEMA_VERSION,
-    source: "fixtures/tsconfig.json",
-    scope: "fixtures/apps",
-    modules: covered.sort(),
-    refused,
-    typeSpans,
-    errorDiagnostics: errorDiagnostics.map((d) => ({ code: d.code, span: d.span })),
-    realmReliances,
-    // contentHash deliberately NOT recorded: it covers the in-memory program
-    // (incl. advisory diagnostics, which depend on the local TypeScript patch
-    // per review I4) and would make the committed manifest environment-
-    // sensitive. The per-module goldens + manifest above are the contract.
-  }
-  files["manifest.json"] = `${JSON.stringify(manifest, null, 2)}\n`
-  return { files, manifest }
+  const result = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
+  return tsirGoldenFiles(result, { prefix: "apps/", source: "fixtures/tsconfig.json", scope: "fixtures/apps" })
 }
 
 async function main() {

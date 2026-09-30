@@ -50,3 +50,6 @@ entries:
   - id: "EL-COMP-011"
     file: "011-effect-adapter.md"
     title: "Effect adapter semantics: the EffM carrier, typed failures vs defects, gen blocks, combinators, service ports, layers, Data/Schema, sequential-only"
+  - id: "EL-COMP-013"
+    file: "013-tsl-report.md"
+    title: "The verification report (tsl-report/0): translate/verify steps and exit codes, PROVEN/UNPROVEN claim levels, the assumption register, theorem attribution and located failures"

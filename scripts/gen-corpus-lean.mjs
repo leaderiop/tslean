@@ -27,102 +27,33 @@
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
 
-import { createHash } from "node:crypto"
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { decodeTsirProgram } from "../packages/tsir/src/index.ts"
-import { moduleDependencies, translateProgram } from "../packages/translate/src/emit.ts"
-import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
-import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
-import { buildSourceMap, renderSourceMap } from "../packages/translate/src/sourcemap.ts"
-import { oracleFiles } from "../packages/translate/src/oracle.ts"
+import { leanCorpusFiles, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 
 const CORPUS_DIR = "lean/TsLeanCorpus"
 const GOLDEN_DIR = "fixtures/golden/tsir"
-const HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
-const pascal = (segment) =>
-  segment
-    .split(/[-_.]/)
-    .map((w) => (w === "" ? "" : w[0].toUpperCase() + w.slice(1)))
-    .join("")
-
-function goldenModuleFiles(reverse = false) {
-  const names = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json"))
-  // `reverse` is the determinism gate's (T-P2-14) order perturbation: the
-  // output must not depend on the order modules are visited.
-  return reverse ? names.sort().reverse() : names
-}
 
 /** Translate the golden modules (one Lean file per app module — lake maps a
- * module name to exactly one file). */
+ * module name to exactly one file). The goldens are read through the strict
+ * decoder at the manifest's version; the translation itself is
+ * `leanCorpusFiles` (`packages/cli/src/corpus.ts`), shared with
+ * `ts-lean translate` / `ts-lean verify` (T-P2-10). Keys are relative to
+ * `lean/TsLeanCorpus`, except the root `TsLeanCorpus.lean`. */
 export function buildCorpus({ reverse = false } = {}) {
-  const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
-  const files = {}
-  const modules = []
-  const covered = []
-  for (const name of goldenModuleFiles(reverse)) {
-    const rawModule = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
-    // The goldens' version is the manifest's (T-P0-59): the envelope carries
-    // it, so a golden set outside the accepted range is refused here.
-    let program
-    try {
-      program = decodeTsirProgram({
-        schemaVersion: manifest.schemaVersion,
-        project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-        dependencies: {},
-        modules: [rawModule],
-        diagnostics: [],
-        contentHash: HASH,
-      })
-    } catch (e) {
-      throw new Error(`gen-corpus-lean: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
-    }
-    const modulePath = program.modules[0]?.path ?? ""
-    if (!modulePath.startsWith("apps/")) continue
-    const segments = modulePath
-      .replace(/\.ts$/, "")
-      .split("/")
-      .map(pascal)
-    covered.push(program.modules[0])
-    const depImports = moduleDependencies(program.modules[0]).map((d) => `import TsLeanCorpus.${d.replace(/\.ts$/, "").split("/").map(pascal).join(".")}`)
-    const facadeImports = ["import TsLean", "import TsLean.Value", "import TsLeanCorpus.External", "import TsLeanCorpus.Shapes", ...depImports, "", "open TsLean", ""].join("\n")
-    const merged = `${facadeImports}\n${translateProgram(program)
-      .map((file) => file.content)
-      .join("\n")}`
-    files[`${segments.join("/")}.lean`] = merged
-    // Type declarations carry no span in TSIR; the manifest's statement spans
-    // (front-end census outcomes) locate the named ones. Refused declarations
-    // come from the same manifest.
-    const ofModule = (row) => row.decl.slice(row.decl.indexOf(":") + 1, row.decl.indexOf("#")) === modulePath
-    files[`${segments.join("/")}.sourcemap.json`] = renderSourceMap(
-      buildSourceMap({
-        module: program.modules[0],
-        leanText: merged,
-        frontRefused: manifest.refused.filter(ofModule),
-        typeSpans: manifest.typeSpans.filter(ofModule),
-      }),
-    )
-    modules.push(modulePath)
+  let golden
+  try {
+    golden = readTsirGoldens(resolve(GOLDEN_DIR))
+  } catch (e) {
+    throw new Error(`gen-corpus-lean: ${e instanceof Error ? e.message : String(e)}`)
   }
-  modules.sort()
-  files["External.lean"] = renderExternalsFile(collectExternalSignatures(covered))
-  // One canonical structure per structural record shape (T-P2-09-F4): every
-  // module's `Record_X` is an abbrev of a shape declared here.
-  files["Shapes.lean"] = renderShapesFile(collectShapes(covered))
-  // The DRT oracles (T-P4-02): not imported by the library root, so
-  // `lake build TsLeanCorpus` is unaffected; `lake build tsl-oracle` builds them.
-  Object.assign(files, oracleFiles(covered).files)
-  const imports = ["import TsLeanCorpus.External", "import TsLeanCorpus.Shapes", ...modules
-    .map((m) => {
-      const p = m
-        .replace(/\.ts$/, "")
-        .split("/")
-        .map(pascal)
-        .join(".")
-      return `import TsLeanCorpus.${p}`
-    })]
-  return { files: { "TsLeanCorpus.lean": `${imports.join("\n")}\n`, ...files }, modules }
+  const generated = leanCorpusFiles(golden.manifest, golden.modules, { reverse })
+  const files = {}
+  for (const [rel, content] of Object.entries(generated)) {
+    files[rel === "TsLeanCorpus.lean" ? rel : rel.slice("TsLeanCorpus/".length)] = content
+  }
+  const modules = golden.modules.map((m) => m.path).filter((p) => p.startsWith("apps/")).sort()
+  return { files, modules }
 }
 
 async function main() {

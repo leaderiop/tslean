@@ -3,7 +3,7 @@ id: T-P2-10
 title: "`ts-lean translate` / `verify` commands and the tsl-report/0 skeleton"
 phase: P2
 lane: evidence
-status: claimed
+status: in-progress
 owner: omp-drt-cli
 claimed_at: 2026-09-30T16:20Z
 size: M
@@ -14,6 +14,13 @@ touches:
   - "packages/cli/src/commands/translate.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/golden/corpus.report.json"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/src/introspect.ts"
+  - "packages/cli/src/node-cli.d.ts"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-tsir-goldens.mjs"
+  - ".plan/phases/P2-translator/tasks/T-P2-43-verify-any-project.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/index.yaml"
   - "spec/README.md"

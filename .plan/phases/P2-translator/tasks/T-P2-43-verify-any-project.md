@@ -1,0 +1,58 @@
+---
+id: T-P2-43
+title: "`ts-lean verify` / `translate` for a project other than the corpus: a generated Lake workspace, and a manifest from `extract --out`"
+phase: P2
+lane: evidence
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P2-10]
+human_gate: null
+touches:
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/commands/translate.ts"
+  - "packages/cli/src/commands/extract.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/extract.test.ts"
+  - "spec/components/013-tsl-report.md"
+  - "spec/README.md"
+kpis: [TSL-S4, TSL-C3]
+adrs: [ADR-EL-015]
+evidence: []
+---
+
+# T-P2-43 — `verify` / `translate` beyond the repository corpus
+
+> **Status:** `todo` · **Size:** M · **Lane:** evidence · **Priority:** normal
+> **Found by:** T-P2-10 (omp-drt-cli), 2026-09-30.
+
+## Goal
+
+`ts-lean verify --project <tsconfig>` on any project runs every step (extract → translate → build → audit → theorems) in a generated Lake workspace, and `ts-lean translate` consumes the output of `ts-lean extract --out`.
+
+## Why
+
+T-P2-10 verifies the repository corpus, the only project with committed TSIR goldens, a Lean corpus and proofs. For any other project `verify` extracts it and reports translate/build/audit/theorems `skipped` (exit 1, never a pass): honest, but a user project cannot be checked end to end. Two gaps:
+
+1. `extract --out` writes `program.tsir.json` + module documents but no manifest (front refusals, type statement spans, realm reliances), which `translate` needs for the source maps and the report's refused rows.
+2. The translator's output is namespaced `TsLeanCorpus.*`, which collides with this repository's own `TsLeanCorpus` library when a generated workspace requires it. A per-project root namespace (or a workspace that does not require the corpus) is needed before `lake build` can run on generated output.
+
+## Deliverables
+
+- `extract --out` writes the `tsir-goldens/1` manifest next to the modules (`tsirGoldenFiles`), with the scope stated.
+- `translate --tsir <extract out>` works on it; a configurable root namespace for the generated Lean (default `TsLeanCorpus`, byte-identical corpus).
+- `verify --project` generates a Lake workspace (lakefile requiring this repository for `TsLean`, the translated modules, an optional proof library), builds and audits it, and reports theorems (none unless a proof library is given).
+
+## Acceptance criteria
+
+- [ ] `verify --project <tmp project>` exits 0 on a well-typed project with every step `pass` and no theorem claimed
+- [ ] an ill-typed project exits 2 with the diagnostic located
+- [ ] the corpus report and golden are unchanged
+- [ ] `pnpm check` exits 0
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
