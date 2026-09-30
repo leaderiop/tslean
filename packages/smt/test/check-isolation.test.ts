@@ -47,4 +47,14 @@ describe("runCheck isolation under a shared solver instance", () => {
     await expect(runCheck("(assert (undeclared-symbol))")).rejects.toThrow()
     expect((await runCheck("(declare-const z Int)\n(assert (= z 1))")).status).toBe("sat")
   })
+
+  it("instances are retired and replaced: long and concurrent runs keep answering (no WebAssembly OOM)", async () => {
+    // A shared instance never frees its contexts; before retirement a test
+    // file's worth of checks aborted with "Cannot enlarge memory arrays".
+    const script = (i: number): string => `(declare-const y Int)\n(assert (= y ${i}))${i % 3 === 0 ? `\n(assert (= y ${i + 1}))` : ""}`
+    const expected = (i: number): string => (i % 3 === 0 ? "unsat" : "sat")
+    for (let i = 0; i < 110; i += 1) expect((await runCheck(script(i))).status).toBe(expected(i))
+    const burst = await Promise.all(Array.from({ length: 110 }, (_, i) => runCheck(script(i))))
+    expect(burst.map((r) => r.status)).toEqual(Array.from({ length: 110 }, (_, i) => expected(i)))
+  }, 300_000)
 })

@@ -15,37 +15,72 @@ type Z3Api = Awaited<ReturnType<typeof init>>
  * threads are terminated, so a process that is done solving can exit. */
 const IDLE_MS = 250
 
-let shared: Promise<Z3Api> | undefined
-let inFlight = 0
+/** An instance is retired once Z3 reports this much allocated memory. The
+ * high-level API never deletes a context (measured ≈ 8 MB per bench-sized
+ * check), and the instance's memory is fixed at 2 GiB: an instance that
+ * served a whole test file aborted with "Cannot enlarge memory arrays"
+ * (OOM). A retired instance takes no new check and is terminated once its
+ * checks are done; the next check starts a fresh one. */
+const RETIRE_BYTES = 512 * 1024 * 1024
+/** Belt over the byte count: at most this many checks per instance. */
+const RETIRE_USES = 48
+
+interface Instance {
+  readonly api: Promise<Z3Api>
+  inFlight: number
+  uses: number
+  retired: boolean
+  terminated: boolean
+}
+
+let current: Instance | undefined
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 
-function acquire(): Promise<Z3Api> {
+function terminate(instance: Instance): void {
+  if (instance.terminated) return
+  instance.terminated = true
+  instance.api.then((api) => killThreads(api.em)).catch(() => undefined)
+}
+
+function retire(instance: Instance): void {
+  instance.retired = true
+  if (current === instance) current = undefined
+  if (instance.inFlight === 0) terminate(instance)
+}
+
+function acquire(): Instance {
   if (idleTimer !== undefined) {
     clearTimeout(idleTimer)
     idleTimer = undefined
   }
-  inFlight += 1
-  if (shared === undefined) {
-    const created = init()
-    // A failed initialization is not kept: the next call tries again.
-    created.catch(() => {
-      if (shared === created) shared = undefined
+  if (current === undefined) {
+    const instance: Instance = { api: init(), inFlight: 0, uses: 0, retired: false, terminated: false }
+    // A failed initialization is not kept: the next call starts again.
+    instance.api.catch(() => {
+      if (current === instance) current = undefined
     })
-    shared = created
+    current = instance
   }
-  return shared
+  const instance = current
+  instance.inFlight += 1
+  instance.uses += 1
+  // The last check an instance takes; it is terminated when that is done.
+  if (instance.uses >= RETIRE_USES) retire(instance)
+  return instance
 }
 
-function release(): void {
-  inFlight -= 1
-  if (inFlight > 0) return
+function release(instance: Instance, api: Z3Api | undefined): void {
+  instance.inFlight -= 1
+  if (!instance.retired && api !== undefined && Number(api.Z3.get_estimated_alloc_size()) >= RETIRE_BYTES) retire(instance)
+  if (instance.retired) {
+    if (instance.inFlight === 0) terminate(instance)
+    return
+  }
+  if (instance.inFlight > 0) return
   idleTimer = setTimeout(() => {
     idleTimer = undefined
-    const retiring = shared
-    // Detached first: a check that starts while the threads are terminated
-    // gets a fresh instance, never the retiring one.
-    shared = undefined
-    if (retiring !== undefined) retiring.then((api) => killThreads(api.em)).catch(() => undefined)
+    // Detached first: a check that starts now gets a fresh instance.
+    if (current === instance && instance.inFlight === 0) retire(instance)
   }, IDLE_MS)
 }
 
@@ -53,15 +88,16 @@ function release(): void {
  * rendered as SMT-LIB text. The solver timeout is 5 seconds by default.
  *
  * Isolation (T-PS-14): calls made close together share the WebAssembly
- * instance, but every call builds its own Z3 context (`Context` →
+ * instance (retired by memory, see RETIRE_BYTES), but every call builds its own Z3 context (`Context` →
  * `Z3_mk_context_rc`) and solver, so no declaration or assertion of one
  * script is visible to another (`packages/smt/test/check-isolation.test.ts`),
  * and z3-solver serializes the checks of one instance. Every script the
  * driver sends sets its own `:timeout` first. */
 export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckResult> {
-  const pending = acquire()
+  const instance = acquire()
+  let api: Z3Api | undefined
   try {
-    const api = await pending
+    api = await instance.api
     const { Solver } = new api.Context("main")
     const solver = new Solver()
     // The parameter is now applied: Z3's :timeout is milliseconds, and a
@@ -74,6 +110,6 @@ export async function runCheck(script: string, timeoutMs = 5000): Promise<CheckR
     solver.reset()
     return { status, model }
   } finally {
-    release()
+    release(instance, api)
   }
 }
