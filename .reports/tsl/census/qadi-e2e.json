@@ -18,7 +18,7 @@
     "audit": "the axiom audit and kernel replay (verify's audit step) run only when the whole library builds; see verify.steps"
   },
   "verify": {
-    "verdict": "fail",
+    "verdict": "pass",
     "steps": [
       {
         "step": "extract",
@@ -32,18 +32,18 @@
       },
       {
         "step": "build",
-        "status": "fail",
-        "detail": "lake build TsLeanQadi: 1 error(s)"
+        "status": "pass",
+        "detail": "lake build TsLeanQadi: ok"
       },
       {
         "step": "audit",
-        "status": "skipped",
-        "detail": "skipped: the build did not pass"
+        "status": "pass",
+        "detail": "check-lean-axioms TsLeanQadi: clean"
       },
       {
         "step": "theorems",
-        "status": "skipped",
-        "detail": "skipped: the build did not pass, so no theorem can be read from the environment"
+        "status": "pass",
+        "detail": "no proof library: 0 theorems, nothing is claimed; 152 of 152 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
@@ -58,9 +58,9 @@
       "translated": 31,
       "translationRefused": 5,
       "translationAbsent": 0,
-      "leanChecked": 29,
-      "leanFailed": 1,
-      "leanBlocked": 1
+      "leanChecked": 31,
+      "leanFailed": 0,
+      "leanBlocked": 0
     },
     "types": {
       "total": 136,
@@ -71,8 +71,8 @@
       "leanFailed": 0,
       "leanBlocked": 0
     },
-    "e2e": 29,
-    "e2eRate": 0.0514,
+    "e2e": 31,
+    "e2eRate": 0.055,
     "synthesizedTypes": {
       "total": 80,
       "translated": 80,
@@ -84,8 +84,8 @@
     },
     "leanModules": {
       "total": 42,
-      "built": 41,
-      "failed": 1,
+      "built": 42,
+      "failed": 0,
       "blocked": 0
     },
     "translatorCodeRanking": [
@@ -338,11 +338,11 @@
     {
       "source": "src/Evaluate.ts",
       "lean": "TsLeanQadi.Src.Evaluate",
-      "leanStatus": "failed",
+      "leanStatus": "built",
       "declared": 46,
       "extracted": 4,
       "translated": 4,
-      "leanChecked": 2
+      "leanChecked": 4
     },
     {
       "source": "src/EvaluationId.ts",
@@ -2297,10 +2297,7 @@
       "decl": "v:src/Evaluate.ts#MAX_RELATIONSHIP_DEPTH",
       "extraction": "extracted",
       "translation": "translated",
-      "lean": "lean-failed",
-      "leanReason": [
-        "TsLeanQadi/Src/Evaluate.lean:28:45: Unknown identifier `DEFAULT_MAX_DEPTH`"
-      ]
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Evaluate.ts#NO_CHILDREN",
@@ -2384,10 +2381,7 @@
       "decl": "v:src/Evaluate.ts#clampRelationshipDepth",
       "extraction": "extracted",
       "translation": "translated",
-      "lean": "lean-blocked",
-      "leanReason": [
-        "refers to v:src/Evaluate.ts#MAX_RELATIONSHIP_DEPTH, which is lean-failed"
-      ]
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Evaluate.ts#decisionsAllowedTotal",
