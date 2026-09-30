@@ -202,9 +202,13 @@ describe("ts-lean verify on a broken proof (T-P2-10)", () => {
     const report = join(lake, "report.json")
     const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
     expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
-    // The build and the axiom audit accept it: only the replay does not.
+    // The build accepts it. The audit (check-lean-axioms, T-P2-45) replays
+    // every declaration through the kernel and names the one it rejects, and
+    // the theorems' own replay still claims nothing.
     expect(r.stdout).toMatch(/verify: build: pass/)
-    expect(r.stdout).toMatch(/verify: audit: pass/)
+    expect(r.stdout).toMatch(/verify: audit: fail/)
+    expect(r.stdout).toMatch(/kernel replay rejected ScratchProofs\.false_claim \(module ScratchProofs\): while replaying declaration 'ScratchProofs\.false_claim'/)
+    expect(r.stdout).toMatch(/ScratchProofs\.lean:\d+:\d+: forbidden Lean option "debug\.skipKernelTC"/)
     expect(r.stdout).toMatch(/verify: theorems: fail .*kernel replay FAILED/)
     expect(r.stdout).toMatch(/kernel replay failed, so no theorem is PROVEN: while replaying declaration 'ScratchProofs\.false_claim'/)
     const doc = JSON.parse(readFileSync(report, "utf8")) as Report

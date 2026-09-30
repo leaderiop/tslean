@@ -29,26 +29,24 @@
  *   reachable (a syntactic over-approximation: "none" means no path exists).
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
+import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
+
 const lit = (s: string): string => JSON.stringify(s)
 
 export function introspectionProgram(proofLib: string, corpusNames: readonly string[]): string {
   return `import ${proofLib}
 import TsLeanCorpus
 import Lean
-
+${KERNEL_AUDIT_LEAN}
 open Lean Meta Elab Command
 
 namespace TslVerifyIntrospect
+open TslKernelAudit (sortNames moduleOf)
 
 def proofLib : Name := ${lit(proofLib)}.toName
 def corpusPrefix : Name := \`TsLeanCorpus
 def libPrefix : Name := \`TsLean
 def modelFault : Name := \`TsLean.JsFault.model
-
-def sortNames (xs : Array Name) : Array Name := xs.qsort (·.toString < ·.toString)
-
-def moduleOf (env : Environment) (n : Name) : Option Name :=
-  (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
 
 /-- Declared in a module of the proof library (private declarations and
 declarations outside the library's namespace included). -/
@@ -120,21 +118,9 @@ def strs (xs : Array Name) : Json := Json.arr (xs.map (Json.str ·.toString))
 
 def dedup (xs : Array Name) : Array Name := sortNames (xs.foldl (·.insert ·) ({} : NameSet)).toList.toArray
 
-/-- The modules of the Lean toolchain (their \`.olean\` is under the running
-\`lean\`'s \`lib/lean\`): trusted, never replayed. -/
-def toolchainModules (env : Environment) : IO NameSet := do
-  let sysroot := (← IO.appDir).parent.getD "."
-  let libDir ← IO.FS.realPath (sysroot / "lib" / "lean")
-  let pre := libDir.toString ++ System.FilePath.pathSeparator.toString
-  let mut out : NameSet := {}
-  for m in env.header.moduleNames do
-    let path ← IO.FS.realPath (← findOLean m)
-    if path.toString.startsWith pre then out := out.insert m
-  return out
-
 def run : CommandElabM Unit := do
   let env ← getEnv
-  let trusted ← toolchainModules env
+  let trusted ← TslKernelAudit.toolchainModules env
   let untrusted (n : Name) : Bool := match moduleOf env n with
     | some m => !trusted.contains m
     | none => false
@@ -145,31 +131,15 @@ def run : CommandElabM Unit := do
         if (← findDeclarationRanges? n).isSome then names := names.push n
   names := sortNames names
   -- Kernel replay of the theorems and of everything they depend on outside
-  -- the toolchain, into an environment holding only the toolchain.
-  let mut consts : Std.HashMap Name ConstantInfo := {}
-  let mut seen : NameSet := {}
-  let mut work := names.toList
-  repeat
-    match work with
-    | [] => break
-    | n :: rest =>
-      work := rest
-      if seen.contains n then continue
-      seen := seen.insert n
-      if !untrusted n then continue
-      let some ci := env.find? n | continue
-      consts := consts.insert n ci
-      let mut more := ci.getUsedConstantsAsSet.toList
-      match ci with
-      | .inductInfo i => more := i.all ++ i.ctors ++ more
-      | .ctorInfo c => more := c.induct :: more
-      | .recInfo r => more := r.all ++ more
-      | _ => pure ()
-      work := more ++ work
-  let base ← importModules (trusted.toList.toArray.qsort (·.toString < ·.toString) |>.map ({ module := · })) {} (loadExts := false)
-  let kernel ← match ← (base.toKernelEnv.replay consts).toBaseIO with
-    | .ok _ => pure (Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)])
-    | .error err => pure (Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (toString ((toString err).take 2000)))])
+  -- the toolchain, into an environment holding only the toolchain (the one
+  -- implementation shared with check-lean-axioms: kernel-audit.ts).
+  let consts := TslKernelAudit.closureOutside env untrusted names.toList
+  let shadowed ← TslKernelAudit.shadowedModules env trusted
+  let err? ← if shadowed.isEmpty then TslKernelAudit.replay trusted consts
+    else pure (some s!"modules outside the toolchain carry toolchain module names: {shadowed}")
+  let kernel := match err? with
+    | none => Json.mkObj [("ok", Json.bool true), ("checked", toJson consts.size), ("error", Json.null)]
+    | some err => Json.mkObj [("ok", Json.bool false), ("checked", toJson consts.size), ("error", Json.str (String.ofList (err.toList.take 2000)))]
   logInfo m!"TSL_KERNEL {kernel.compress}"
   let mut hypDefs : NameSet := {}
   for n in names do

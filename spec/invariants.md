@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.3 |
+> | Revision       | 1.4 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.4 (2026-09-30): INV-EL-003 is decided by the kernel, not the text: every declaration outside the toolchain is replayed through the kernel, axioms are collected from all of them, and compiler overrides and elaboration-time user code are refused; it now covers every audited library, `TsLeanProofs` included (T-P2-45, CCR-EL-169). |
 > | Change History | 1.3 (2026-09-30): INV-EL-008 names the TSIR version range (`tsir/0.1` written, `tsir/0.1` and `tsir/0` read) and the refusal of unknown keys (EL-COMP-005 §8, CCR-EL-161). |
 > | Change History | 1.2 (2026-09-28): INV-EL-006..010 give ADR-EL-002/003/004/005/006 their enforced invariants — workspace boundaries, the single TypeScript API import surface, TSIR validation/determinism, origin-only recognition, and type-valid extracted input — with the merge gates that enforce them (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): INV-EL-001..005 give ADR-EL-007/008/009/011 their enforced invariants — Node grid agreement, fault-channel distinguishability, axiom hygiene, and the monotone-combinator registration — with the Lean gates that enforce them (CCR-EL-108). |
@@ -47,10 +48,10 @@ Every committed Array, Map, Set, Math, and Object grid row equals the JavaScript
 **Related**: [BEH-EL-001](./behaviors/001-tslean-foundation.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
 
 ## INV-EL-003: Axiom hygiene of the Lean libraries
-`TsLean` and `TsLean.Examples` contain no `axiom`, `sorry`, `admit`, or `native_decide`, and every declaration's axiom basis is within `propext`, `Classical.choice`, `Quot.sound`.
-**Source**: `scripts/check-lean-axioms.mjs` over the `lean/` sources, via per-declaration `#print axioms`
+The audited Lean libraries (`TsLean`, `TsLean.Examples`, `TsLeanCorpus`, `TsLeanCorpus.Oracle`, `TsLeanProofs`) contain no `axiom`, `sorry`, `admit`, `native_decide` or other compiler trust, no declaration the kernel rejects when it is replayed into an environment holding only the Lean toolchain, no axiom declared outside the toolchain, no compiler override (`implemented_by`, `extern`, `export`, `csimp`) and no user code run while they are elaborated or imported; every declaration's axiom basis is within `propext`, `Classical.choice`, `Quot.sound`.
+**Source**: `scripts/check-lean-axioms.mjs`: a source scan (file and line), then a metaprogram over the BUILT library (`packages/cli/src/kernel-audit.ts`) that imports it without running its code, replays every declaration outside the toolchain through the kernel, and collects axioms from all of them
 **Implication**: Forecloses unverified claims entering the library and untrusted evaluation masquerading as proof
-**Enforcement**: `pnpm check` step 51 runs the audit after the test build; any foreign axiom fails the gate
+**Enforcement**: `pnpm check` steps 51, 52, 75, 76 and 80 run the audit after each library's build; any finding fails the gate. A declaration added without kernel checking (`set_option debug.skipKernelTC true`, `addDecl` from a `run_cmd`) is named by the replay
 **Related**: [BEH-EL-004](./behaviors/001-tslean-foundation.md), [ADR-EL-011](./decisions/011-tslean-spec-facade.md)
 
 ## INV-EL-004: Fault channels are distinguishable

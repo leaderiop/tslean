@@ -54,6 +54,17 @@ declare module "node:child_process" {
     args: readonly string[],
     options?: ExecFileSyncOptions,
   ): string
+
+  export interface ExecFileException extends Error {
+    readonly code?: number | string
+  }
+
+  export function execFile(
+    file: string,
+    args: readonly string[],
+    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number },
+    callback: (error: ExecFileException | null, stdout: string, stderr: string) => void,
+  ): unknown
 }
 
 declare const process: {

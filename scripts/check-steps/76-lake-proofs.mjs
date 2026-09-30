@@ -1,9 +1,15 @@
 import { spawnSync } from "node:child_process"
 
-export const title = "lake build TsLeanProofs (the proof scaffold compiles, axiom-clean by construction)"
+export const title = "lake build TsLeanProofs (the proof scaffold compiles) + proof axiom audit and kernel replay"
 
+/** The proofs are what a PROVEN claim rests on, so they get the same merge
+ * gate as the libraries (T-P2-45): forbidden tokens, disallowed axioms, and a
+ * kernel replay of every declaration outside the toolchain. */
 export function run() {
-  const result = spawnSync(process.env.HOME + "/.elan/bin/lake", ["build", "TsLeanProofs"], { stdio: "inherit" })
-  if (result.error !== undefined) throw result.error
-  return result.status ?? 1
+  const build = spawnSync(process.env.HOME + "/.elan/bin/lake", ["build", "TsLeanProofs"], { stdio: "inherit" })
+  if (build.error !== undefined) throw build.error
+  if ((build.status ?? 1) !== 0) return build.status ?? 1
+  const audit = spawnSync(process.execPath, ["scripts/check-lean-axioms.mjs", "TsLeanProofs"], { stdio: "inherit" })
+  if (audit.error !== undefined) throw audit.error
+  return audit.status ?? 1
 }

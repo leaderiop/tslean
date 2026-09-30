@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-09-30): CCR-EL-169 — T-P2-45: the **audit** step replays every declaration of the audited libraries outside the toolchain through the kernel (the replay the **theorems** step already ran, now one shared implementation) and refuses compiler overrides and elaboration-time user code; a declaration added without kernel checking fails the audit, not only the theorems step. |
 > | Change History | 1.0 (2026-09-30): CCR-EL-166 — T-P2-10 establishes `ts-lean translate`, `ts-lean verify` and the `tsl-report/0` document: the pipeline steps and exit codes, the report shape, the PROVEN/UNPROVEN claim levels (BOUNDED, TESTED, REFUTED, ASSUMED reserved), the assumption register, how a theorem is attributed to TypeScript declarations and to the assumptions it rests on, and how failures are located at TypeScript source lines. Reviewer amendment (omp-reviewer): PROVEN also requires the kernel replay of the theorem's dependency closure outside the toolchain (§3, `kernelChecked`); hypotheses are classified by the opaque constants they constrain and `about` follows the proof library's declarations by module (§3); the golden manifest is decoded strictly (§1.1); the corpus golden is the report's digest (§6, `--digest`). |
 
 This document specifies what `ts-lean verify` checks and what its report may
@@ -56,7 +57,10 @@ steps, always in this order, and records each as `pass`, `fail` or
 4. **audit** — `scripts/check-lean-axioms.mjs` passes on `TsLeanCorpus` and
    on the proof library: no `axiom`, `sorry`, `admit` or `native_decide`
    token, no declaration depending on an axiom outside `propext`,
-   `Classical.choice`, `Quot.sound`.
+   `Classical.choice`, `Quot.sound`, no declaration (of the library or of
+   anything it imports outside the Lean toolchain) that the kernel rejects
+   on replay into an environment holding only the toolchain, and no
+   compiler override or elaboration-time user code (INV-EL-003).
 5. **theorems** — every theorem of the proof library is read from the BUILT
    environment and replayed through the kernel (§3); the step fails if the
    replay fails, if any theorem is UNPROVEN, or if a translated declaration

@@ -1,0 +1,299 @@
+/** The environment side of the Lean merge gate (T-P2-45): what is proved is
+ * decided by what the KERNEL accepts, not by what the source text says.
+ *
+ * `KERNEL_AUDIT_LEAN` is the one implementation of the kernel replay, shared
+ * by `scripts/check-lean-axioms.mjs` (every declaration of an audited
+ * library) and `ts-lean verify` (`introspect.ts`: the theorems' dependency
+ * closure). Its trusted base is the Lean toolchain: a module is trusted iff
+ * its `.olean` is under the running `lean`'s `lib/lean` and no module outside
+ * it carries a toolchain module's name. Everything else is replayed with
+ * `Lean.Kernel.Environment.replay` into an environment importing only the
+ * trusted modules, so a declaration that reached an `.olean` without the
+ * kernel checking it (`set_option debug.skipKernelTC true`, a raw `addDecl`
+ * under `withOptions` in a `run_cmd`, an edited `.olean`) is rejected there
+ * and named. `replay` leaves out `partial` and `unsafe` constants; the kernel
+ * forbids a safe constant (every theorem) to mention either, so a proof that
+ * reaches one fails the replay with an unknown constant.
+ *
+ * `kernelAuditProgram` is the audit of one library: it imports the library
+ * PROGRAMMATICALLY with `loadExts := false`, so no code of the audited
+ * library (an `initialize`, an attribute handler, an environment extension)
+ * runs inside the auditor, and reports, one `TSL_AUDIT` JSON line each:
+ *
+ * - `shadow`: a module outside the toolchain that carries a toolchain module's
+ *   name (it would be loaded in place of the trusted one);
+ * - `replay`: the declaration the kernel rejected on replay, with its module;
+ * - `axiom`: an axiom declared outside the toolchain (any name);
+ * - `uses-axiom`: a declaration outside the toolchain that depends,
+ *   transitively and through the toolchain, on an axiom other than `propext`,
+ *   `Classical.choice`, `Quot.sound` (`sorryAx`, `Lean.ofReduceBool` from
+ *   `native_decide` / `decide +native`, `Lean.trustCompiler`, …);
+ * - `unsafe`: an `unsafe` constant outside the toolchain other than the
+ *   `_unsafe_rec` auxiliary Lean itself generates for a `partial def`;
+ * - `extension`: a module outside the toolchain that populates an environment
+ *   extension on the denylist below (code the compiler runs instead of the
+ *   kernel definition, or user code the elaborator runs);
+ *
+ * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
+ * time). An empty finding list with exactly one summary is a clean audit. */
+
+/** The axioms a proof may depend on (CONVENTIONS §3). */
+export const ALLOWED_AXIOMS: readonly string[] = ["propext", "Classical.choice", "Quot.sound"]
+
+/** Environment extensions a module of an audited library must not populate,
+ * with why. Syntax-level extensions (`syntax`, `macro`, `macro_rules`,
+ * `notation`: `Lean.Parser.parserExtension`, `Lean.Elab.macroAttribute`) stay
+ * allowed: a macro only rewrites syntax, and whatever it expands to is
+ * elaborated, kernel-checked and replayed like any other declaration. */
+export const FORBIDDEN_EXTENSIONS: ReadonlyArray<readonly [string, string]> = [
+  ["Lean.Compiler.implementedByAttr", "@[implemented_by]: compiled code differs from the kernel definition"],
+  ["Lean.externAttr", "@[extern]: compiled code differs from the kernel definition"],
+  ["Lean.exportAttr", "@[export]: a definition exposed to foreign code"],
+  ["Lean.Compiler.CSimp.ext", "@[csimp]: the compiler replaces a definition"],
+  ["Lean.regularInitAttr", "initialize / @[init]: code run when the module is imported"],
+  ["Lean.builtinInitAttr", "builtin_initialize: code run when the module is imported"],
+  ["Lean.Elab.Command.commandElabAttribute", "a command elaborator (elab / @[command_elab]): user code run by the elaborator"],
+  ["Lean.Elab.Term.termElabAttribute", "a term elaborator (elab / elab_rules / @[term_elab]): user code run by the elaborator"],
+  ["Lean.Elab.Tactic.tacticElabAttribute", "a tactic elaborator (elab / elab_rules / @[tactic]): user code run by the elaborator"],
+  ["Lean.Meta.Simp.simprocExtension", "a simproc: user code run by simp"],
+  ["Lean.Meta.Simp.simprocDeclExt", "a simproc: user code run by simp"],
+  ["Lean.PrettyPrinter.Delaborator.delabAttribute", "a delaborator: user code run by the pretty printer"],
+]
+
+const lit = (s: string): string => JSON.stringify(s)
+
+/** Shared Lean: the trusted base and the replay. Needs `import Lean`. */
+export const KERNEL_AUDIT_LEAN = `
+namespace TslKernelAudit
+open Lean
+
+def sortNames (xs : Array Name) : Array Name := xs.qsort (·.toString < ·.toString)
+
+def moduleOf (env : Environment) (n : Name) : Option Name :=
+  (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
+
+/-- The running toolchain's library directory (\`<sysroot>/lib/lean\`). -/
+def toolchainLibDir : IO System.FilePath := do
+  let sysroot := (← IO.appDir).parent.getD "."
+  IO.FS.realPath (sysroot / "lib" / "lean")
+
+/-- The modules of the Lean toolchain: their \`.olean\` is under the running
+\`lean\`'s \`lib/lean\`. Trusted, never replayed. -/
+def toolchainModules (env : Environment) : IO NameSet := do
+  let pre := (← toolchainLibDir).toString ++ System.FilePath.pathSeparator.toString
+  let mut out : NameSet := {}
+  for m in env.header.moduleNames do
+    let path ← IO.FS.realPath (← findOLean m)
+    if path.toString.startsWith pre then out := out.insert m
+  return out
+
+/-- Modules loaded from outside the toolchain under a name the toolchain also
+has: such a module replaces the trusted one, so nothing is trusted. -/
+def shadowedModules (env : Environment) (trusted : NameSet) : IO (Array Name) := do
+  let dir ← toolchainLibDir
+  let mut out := #[]
+  for m in env.header.moduleNames do
+    if !trusted.contains m && (← (modToFilePath dir m "olean").pathExists) then out := out.push m
+  return out
+
+/-- Every constant outside the toolchain reached from \`roots\` (roots
+included), following used constants, mutual blocks, constructors and
+recursors: what the replay must re-check for the roots to be kernel-checked. -/
+def closureOutside (env : Environment) (untrusted : Name → Bool) (roots : List Name) : Std.HashMap Name ConstantInfo := Id.run do
+  let mut consts : Std.HashMap Name ConstantInfo := {}
+  let mut seen : NameSet := {}
+  let mut work := roots
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if seen.contains n then continue
+      seen := seen.insert n
+      if !untrusted n then continue
+      let some ci := env.find? n | continue
+      consts := consts.insert n ci
+      let mut more := ci.getUsedConstantsAsSet.toList
+      match ci with
+      | .inductInfo i => more := i.all ++ i.ctors ++ more
+      | .ctorInfo c => more := c.induct :: more
+      | .recInfo r => more := r.all ++ more
+      | _ => pure ()
+      work := more ++ work
+  return consts
+
+/-- The declaration named in the innermost \`while replaying declaration '…'\`
+of a replay error: the one the kernel rejected (its dependencies are replayed
+first, so the innermost name is the culprit, not a dependent). -/
+def rejectedName (err : String) : String :=
+  match (err.splitOn "while replaying declaration '").getLast? with
+  | some tail => if err.startsWith tail then "" else String.ofList (tail.toList.takeWhile (· != '\\''))
+  | none => ""
+
+/-- Replay \`consts\` through the kernel into a fresh environment importing only
+the \`trusted\` modules. \`none\`: every constant was accepted. -/
+def replay (trusted : NameSet) (consts : Std.HashMap Name ConstantInfo) : IO (Option String) := do
+  let base ← importModules (sortNames trusted.toList.toArray |>.map ({ module := · })) {} (loadExts := false)
+  for m in base.header.moduleNames do
+    if !trusted.contains m then
+      return some s!"the replay base imports {m}, which is not a toolchain module"
+  match ← (base.toKernelEnv.replay consts).toBaseIO with
+  | .ok _ => return none
+  | .error err => return some (toString err)
+
+end TslKernelAudit
+`
+
+/** The audit metaprogram for one library (run with `lake env lean` in the
+ * package root; see the module comment for what it reports). */
+export function kernelAuditProgram(library: string): string {
+  return `import Lean
+${KERNEL_AUDIT_LEAN}
+namespace TslKernelAudit
+open Lean
+
+def allowedAxioms : NameSet := [${ALLOWED_AXIOMS.map((a) => `\`${a}`).join(", ")}].foldl (·.insert ·) {}
+def forbiddenExtensions : Array (Name × String) := #[${FORBIDDEN_EXTENSIONS.map(([e, why]) => `(${lit(e)}.toName, ${lit(why)})`).join(", ")}]
+
+def finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) : IO Unit :=
+  IO.println s!"TSL_AUDIT {(Json.mkObj [("kind", Json.str kind),
+    ("decl", match decl with | some d => Json.str d.toString | none => Json.null),
+    ("module", match module with | some m => Json.str m.toString | none => Json.null),
+    ("detail", Json.str detail)]).compress}"
+
+/-- What \`collectAxioms\` follows: type and value, plus an inductive's constructors. -/
+def edges (ci : ConstantInfo) : List Name :=
+  let used := ci.getUsedConstantsAsSet.toList
+  match ci with
+  | .inductInfo i => i.ctors ++ used
+  | _ => used
+
+def audit (lib : Name) : IO Unit := do
+  initSearchPath (← findSysroot)
+  let env ← importModules #[{ module := lib }] {} (loadExts := false)
+  let trusted ← toolchainModules env
+  for m in ← shadowedModules env trusted do
+    finding "shadow" none (some m) "a module outside the toolchain carries a toolchain module's name"
+  let untrustedMods := env.header.moduleNames.filter (!trusted.contains ·)
+  let untrusted (n : Name) : Bool := match moduleOf env n with
+    | some m => !trusted.contains m
+    | none => false
+  let mut consts : Std.HashMap Name ConstantInfo := {}
+  for (n, ci) in env.constants.toList do
+    if untrusted n then consts := consts.insert n ci
+  let names := sortNames (consts.toList.map (·.1)).toArray
+  -- Axioms declared, and unsafe constants, outside the toolchain.
+  let mut skipped := 0
+  for n in names do
+    let ci := consts[n]!
+    if let .axiomInfo _ := ci then
+      finding "axiom" n (moduleOf env n) "an axiom declared outside the Lean toolchain"
+    if ci.isUnsafe || ci.isPartial then skipped := skipped + 1
+    if ci.isUnsafe then
+      -- The one legitimate source: the auxiliary of a \`partial def f\`.
+      let partialAux := match n with
+        | .str p "_unsafe_rec" => match consts[p]? with
+          | some (.defnInfo d) => d.safety == .partial
+          | _ => false
+        | _ => false
+      if !partialAux then finding "unsafe" n (moduleOf env n) "an unsafe constant outside the Lean toolchain"
+  -- Environment extensions that let code other than the kernel definitions run.
+  for m in untrustedMods do
+    let some i := env.getModuleIdx? m | continue
+    let some md := env.header.moduleData[i.toNat]? | continue
+    for (ext, entries) in md.entries do
+      if entries.size == 0 then continue
+      if let some (_, why) := forbiddenExtensions.find? (·.1 == ext) then
+        finding "extension" none (some m) s!"{ext} ({entries.size} entr{if entries.size == 1 then "y" else "ies"}): {why}"
+  -- Axioms reached from every declaration outside the toolchain (through
+  -- the toolchain too, as \`#print axioms\` does).
+  let mut seen : NameSet := {}
+  let mut bad : NameSet := {}
+  let mut work := names.toList
+  repeat
+    match work with
+    | [] => break
+    | n :: rest =>
+      work := rest
+      if seen.contains n then continue
+      seen := seen.insert n
+      let some ci := env.find? n | continue
+      if let .axiomInfo _ := ci then
+        if !allowedAxioms.contains n then bad := bad.insert n
+      work := edges ci ++ work
+  if !bad.isEmpty then
+    -- Attribution: walk the reversed edges back from each disallowed axiom.
+    let mut rev : Std.HashMap Name (Array Name) := {}
+    for n in seen do
+      let some ci := env.find? n | continue
+      for d in edges ci do
+        rev := rev.insert d ((rev.getD d #[]).push n)
+    for ax in sortNames bad.toList.toArray do
+      let mut reached : NameSet := {}
+      let mut queue := [ax]
+      repeat
+        match queue with
+        | [] => break
+        | n :: rest =>
+          queue := rest
+          for p in rev.getD n #[] do
+            if !reached.contains p then
+              reached := reached.insert p
+              queue := p :: queue
+      for n in sortNames reached.toList.toArray do
+        if untrusted n then finding "uses-axiom" n (moduleOf env n) ax.toString
+  -- The kernel replay of everything outside the toolchain.
+  let t0 ← IO.monoMsNow
+  let err? ← replay trusted consts
+  let ms := (← IO.monoMsNow) - t0
+  if let some err := err? then
+    let culprit := rejectedName err
+    let decl? := names.find? (·.toString == culprit)
+    let detail := String.intercalate " | " ((err.splitOn "\\n").filter (!·.trimAscii.isEmpty) |>.map (·.trimAscii.toString))
+    finding "replay" (decl?.getD culprit.toName) (decl?.bind (moduleOf env ·)) (String.ofList (detail.toList.take 2000))
+  IO.println s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson untrustedMods.size), ("declarations", toJson names.size),
+    ("replayed", toJson (names.size - skipped)), ("skipped", toJson skipped), ("replayMs", toJson ms)]).compress}"
+
+end TslKernelAudit
+
+#eval TslKernelAudit.audit ${lit(library)}.toName
+`
+}
+
+export interface AuditFinding {
+  readonly kind: "shadow" | "replay" | "axiom" | "uses-axiom" | "unsafe" | "extension"
+  readonly decl: string | null
+  readonly module: string | null
+  readonly detail: string
+}
+
+export interface AuditSummary {
+  readonly modules: number
+  readonly declarations: number
+  readonly replayed: number
+  readonly skipped: number
+  readonly replayMs: number
+}
+
+export interface KernelAudit {
+  readonly findings: readonly AuditFinding[]
+  /** `null` when the program did not report exactly one summary: then the
+   * audit did not complete and is a failure. */
+  readonly summary: AuditSummary | null
+}
+
+/** Parse the audit program's `TSL_AUDIT` / `TSL_AUDIT_SUMMARY` lines. */
+export function parseKernelAudit(output: string): KernelAudit {
+  const findings: AuditFinding[] = []
+  const summaries: AuditSummary[] = []
+  for (const line of output.split(/\r?\n/)) {
+    const s = line.indexOf("TSL_AUDIT_SUMMARY ")
+    if (s >= 0) {
+      summaries.push(JSON.parse(line.slice(s + "TSL_AUDIT_SUMMARY ".length)) as AuditSummary)
+      continue
+    }
+    const f = line.indexOf("TSL_AUDIT ")
+    if (f >= 0) findings.push(JSON.parse(line.slice(f + "TSL_AUDIT ".length)) as AuditFinding)
+  }
+  return { findings, summary: summaries.length === 1 ? summaries[0]! : null }
+}
