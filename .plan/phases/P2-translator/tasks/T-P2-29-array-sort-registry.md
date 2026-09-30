@@ -3,9 +3,9 @@ id: T-P2-29
 title: "`Array#sort` (comparator-less on `string[]`/`number[]`, and with a comparator) lowers to the facade instead of an opaque external"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p229
+claimed_at: 2026-09-30T10:08Z
 size: M
 priority: normal
 depends_on: []
@@ -23,6 +23,7 @@ touches:
 kpis: [TSL-E3]
 adrs: []
 evidence: [EV-11]
+ccr: CCR-EL-171
 ---
 
 # T-P2-29 — `Array#sort` lowers to the facade
