@@ -18,6 +18,7 @@ touches:
 kpis: [TSL-C1]
 adrs: [ADR-EL-007, ADR-EL-010]
 evidence: []
+ccr: CCR-EL-167
 ---
 
 # T-P2-35 — Proving things about emitted loops
