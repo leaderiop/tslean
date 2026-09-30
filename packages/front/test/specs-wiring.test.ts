@@ -5,6 +5,7 @@
 import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import * as childProcess from "node:child_process"
+import * as crypto from "node:crypto"
 import * as os from "node:os"
 import { tmpdir } from "node:os"
 import * as workerThreads from "node:worker_threads"
@@ -198,6 +199,9 @@ const nodeProcess = (globalThis as unknown as { readonly process: { readonly exe
 const DEAD_PID = 2 ** 22 + 12345
 const hostname = (os as unknown as { hostname(): string }).hostname
 const { threadId } = workerThreads as unknown as { readonly threadId: number }
+/** The host tag of spec directory names: 12 hex digits of SHA-256(hostname). */
+const hostTag = (crypto as unknown as { createHash(algorithm: "sha256"): { update(data: string): { digest(encoding: "hex"): string } } })
+  .createHash("sha256").update(hostname()).digest("hex").slice(0, 12)
 
 const EXTRACT_URL = pathToFileURL(decodeURIComponent(new URL("../src/extract.ts", import.meta.url).pathname)).href
 
@@ -215,7 +219,7 @@ const specDirs = (dir: string): readonly string[] => readdirSync(dir).filter((na
  * spec directory exists, and return how it ended. No fixed delay: the
  * directory's appearance is the trigger, and a pass that ended before the
  * signal fails the test (exit code 0 instead of the signal). */
-async function interruptedExtraction(dir: string, signal: string): Promise<{ readonly code: number | null; readonly signal: string | null }> {
+async function interruptedExtraction(dir: string, signal: string): Promise<{ readonly pid: number; readonly code: number | null; readonly signal: string | null }> {
   const script = join(dir, "..", `${dir.split("/").pop()!}-child.mjs`)
   writeFileSync(script, `const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nawait extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\n`)
   tempDirs.push(script)
@@ -227,7 +231,49 @@ async function interruptedExtraction(dir: string, signal: string): Promise<{ rea
   while (!done && specDirs(dir).length === 0) await new Promise((resolve) => setTimeout(resolve, 2))
   expect(done, "the extraction ended before its spec directory was observed").toBe(false)
   child.kill(signal)
-  return exited
+  return { pid: child.pid, ...(await exited) }
+}
+
+interface PipedChild extends Child {
+  readonly stdout: { on(event: "data", listener: (chunk: unknown) => void): unknown }
+}
+const spawnPiped = (childProcess as unknown as { spawn(cmd: string, args: readonly string[], options: { readonly stdio: readonly ["ignore", "pipe", "inherit"] }): PipedChild }).spawn
+
+/** Child-script prelude: `hook(name, after)` wraps a `node:fs` function so
+ * `after(result, ...args)` runs right after each call (the ESM named imports
+ * of `specs.ts` see the wrapper: `syncBuiltinESMExports`); `counts()` is the
+ * process's SIGINT,SIGTERM,SIGHUP listener counts. */
+const HOOK_PRELUDE = `import fs from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
+const isSpecDir = (p) => /[\\\\/]\\.ts-lean-specs-[^\\\\/]*$/.test(String(p))
+const hook = (name, after) => {
+  const original = fs[name]
+  fs[name] = (...args) => { const out = original(...args); after(out, ...args); return out }
+  syncBuiltinESMExports()
+}
+const counts = () => ["SIGINT", "SIGTERM", "SIGHUP"].map((s) => process.listenerCount(s)).join(",")
+`
+
+/** Placeholder in a host script for an extraction of its project, binding
+ * `program` and `attached` (the number of functions with specs). */
+const EXTRACT = "/*EXTRACT*/"
+
+/** Spawn a host script (`source`, with `EXTRACT` expanded for `dir`) in a
+ * child process; its stdout is captured. */
+function spawnHost(dir: string, tag: string, source: string): {
+  readonly child: Child
+  readonly exited: Promise<{ readonly code: number | null; readonly signal: string | null }>
+  readonly stdout: () => string
+} {
+  const script = join(dir, "..", `${dir.split("/").pop()!}-${tag}.mjs`)
+  const extract = `const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})\nconst { program } = await extractProgram(${JSON.stringify(join(dir, "tsconfig.json"))}, { repoRoot: ${JSON.stringify(dir)} })\nconst attached = program.modules[0].functions.filter((f) => f.specs !== null).length`
+  writeFileSync(script, source.replace(EXTRACT, extract))
+  tempDirs.push(script)
+  const child = spawnPiped(nodeProcess.execPath, ["--experimental-strip-types", "--no-warnings", script], { stdio: ["ignore", "pipe", "inherit"] })
+  let out = ""
+  child.stdout.on("data", (chunk) => { out += String(chunk) })
+  const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.on("exit", (code, sig) => resolve({ code, signal: sig })))
+  return { child, exited, stdout: () => out }
 }
 
 describe("the spec directory never outlives the pass (T-PS-13)", () => {
@@ -247,10 +293,34 @@ describe("the spec directory never outlives the pass (T-PS-13)", () => {
     expect(ended.signal).toBe("SIGKILL")
     const left = specDirs(dir)
     expect(left).toHaveLength(1)
-    expect(JSON.parse(readFileSync(join(dir, left[0]!, "owner.json"), "utf8"))).toMatchObject({ pid: expect.any(Number) })
+    // Its name records its owner (host tag, the child's pid, main thread 0),
+    // whenever the kill landed (T-PS-22: no owner file to wait for).
+    expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-${hostTag}-${String(ended.pid)}-0-[A-Za-z0-9]{6}$`))
     const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
     expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
     expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
+  }, 300_000)
+
+  it("SIGKILL the instant the spec directory is created, before anything is written in it: the next extraction sweeps it (T-PS-22)", async () => {
+    // The T-PS-22 flake made deterministic: the child kills itself right
+    // after the syscall that creates its spec directory returns — the window
+    // a SIGKILL under load hit (the directory existed, its owner record did
+    // not yet).
+    const dir = bigAnnotatedProject()
+    const { child, exited } = spawnHost(dir, "kill-at-create", `${HOOK_PRELUDE}
+hook("mkdtempSync", (created) => { if (isSpecDir(created)) process.kill(process.pid, "SIGKILL") })
+${EXTRACT}
+process.exit(9)
+`)
+    expect(await exited).toEqual({ code: null, signal: "SIGKILL" })
+    const left = specDirs(dir)
+    expect(left).toHaveLength(1)
+    expect(readdirSync(join(dir, left[0]!))).toEqual([])
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(program.modules[0]!.functions.filter((f) => f.specs !== null)).toHaveLength(300)
+    expect(readdirSync(dir).sort()).toEqual(["index.ts", "tsconfig.json"])
+    // Its owner was known from the moment it existed: the name records it.
+    expect(left[0]).toMatch(new RegExp(`^\\.ts-lean-specs-[0-9a-f]{12}-${String(child.pid)}-0-[A-Za-z0-9]{6}$`))
   }, 300_000)
 
   it("the sweep removes only spec directories whose owner is gone, never anything else", () => {
@@ -300,6 +370,49 @@ describe("the spec directory never outlives the pass (T-PS-13)", () => {
     expect(readdirSync(elsewhere)).toEqual(["owner.json"])
   })
 
+  it("the sweep judges a directory by the owner its name records (T-PS-22), never anything else", () => {
+    const dir = project("export const x = 1\n")
+    const make = (name: string, files: Readonly<Record<string, string>>): string => {
+      mkdirSync(join(dir, name))
+      for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, name, file), text)
+      return name
+    }
+    const named = (fields: { readonly tag?: string; readonly pid?: number; readonly thread?: number }, suffix: string): string =>
+      `.ts-lean-specs-${fields.tag ?? hostTag}-${String(fields.pid ?? DEAD_PID)}-${String(fields.thread ?? threadId)}-${suffix}`
+    const removedExpected = [
+      // A dead owner, empty (killed the instant its directory was created —
+      // the T-PS-22 window; no age condition) or holding the pass's files.
+      make(named({}, "dead01"), {}),
+      make(named({}, "dead02"), { "specs.ts": "", "tsconfig.json": "{}" }),
+      // This very thread (not live): an earlier pass or a reused pid.
+      make(named({ pid: nodeProcess.pid }, "self01"), { "specs.ts": "" }),
+    ]
+    const keptExpected = [
+      // A live owner (the parent process), another thread of this process,
+      // another host (a shared filesystem).
+      make(named({ pid: nodeProcess.ppid }, "alive1"), {}),
+      make(named({ pid: nodeProcess.pid, thread: threadId + 1 }, "thrd01"), {}),
+      make(named({ tag: hostTag === "000000000000" ? "111111111111" : "000000000000" }, "host01"), {}),
+      // Anything the pass does not write: a user file, or an owner file (a
+      // directory of this layout never has one).
+      make(named({}, "extra1"), { "notes.txt": "user file" }),
+      make(named({}, "owner1"), { "owner.json": "{}" }),
+      // Names that are not exactly this layout.
+      make(`.ts-lean-specs-${hostTag.toUpperCase()}-${String(DEAD_PID)}-${String(threadId)}-upper1`, {}),
+      make(`.ts-lean-specs-${hostTag}-0${String(DEAD_PID)}-${String(threadId)}-zero01`, {}),
+      make(`${named({}, "long01")}x`, {}),
+      make(named({}, "dead01").slice(1), {}),
+    ]
+    // A symlink named like a dead owner's directory is not followed.
+    const elsewhere = mkdtempSync(join(tmpdir(), "tslean-sweep-target-"))
+    tempDirs.push(elsewhere)
+    nodeFs.symlinkSync(elsewhere, join(dir, named({}, "link01")))
+    keptExpected.push(named({}, "link01"))
+    expect([...sweepStaleSpecDirs(dir)].sort()).toEqual([...removedExpected].sort())
+    expect(readdirSync(dir).sort()).toEqual([...keptExpected, "index.ts", "tsconfig.json"].sort())
+    expect(readdirSync(elsewhere)).toEqual([])
+  })
+
   it("a host with its own SIGINT listener keeps control: the listener runs, nothing is re-raised, the pass completes and its directory is gone", async () => {
     const dir = bigAnnotatedProject()
     const script = join(dir, "..", `${dir.split("/").pop()!}-host.mjs`)
@@ -341,4 +454,126 @@ describe("the spec directory never outlives the pass (T-PS-13)", () => {
     expect(specDiagnostics(program)).toEqual([])
     expect(fn(program, "g").specs?.ensures).toHaveLength(1)
   }, 60_000)
+})
+
+// --- T-PS-18: the signal listener lives only as long as the pass needs it ---
+//
+// Every test runs a host in a child process (the test pool's worker threads
+// never install the listener: signals reach the main thread only).
+
+describe("the spec pass's signal listener is installed only while the pass needs it (T-PS-18)", () => {
+  it("installed while the directory exists, gone once the extraction has resolved: the host's listener counts are unchanged", async () => {
+    const dir = bigAnnotatedProject()
+    const { exited, stdout } = spawnHost(dir, "counts", `${HOOK_PRELUDE}
+console.log("before " + counts())
+hook("mkdtempSync", (created) => { if (isSpecDir(created)) console.log("during " + counts()) })
+${EXTRACT}
+console.log("after " + counts() + " " + attached)
+`)
+    expect(await exited).toEqual({ code: 0, signal: null })
+    expect(stdout().trim().split("\n")).toEqual(["before 0,0,0", "during 1,1,1", "after 0,0,0 300"])
+  }, 300_000)
+
+  it("gone also when the pass throws", async () => {
+    const dir = bigAnnotatedProject()
+    const { exited, stdout } = spawnHost(dir, "throws", `${HOOK_PRELUDE}
+hook("mkdtempSync", (created) => { if (isSpecDir(created)) { fs.rmdirSync(created); throw new Error("injected") } })
+try {
+  ${EXTRACT}
+  console.log("resolved " + attached)
+} catch (error) {
+  console.log("rejected " + error.message + " " + counts())
+}
+`)
+    expect(await exited).toEqual({ code: 0, signal: null })
+    expect(stdout().trim()).toBe("rejected injected 0,0,0")
+    expect(specDirs(dir)).toEqual([])
+  }, 300_000)
+
+  // The pass runs in whatever event-loop phase the host calls it from: at
+  // the top level of its main module, or in an I/O callback (the poll phase,
+  // after which the check phase runs before any new poll).
+  for (const [entry, before] of [["the main module", ""], ["an I/O callback", "await new Promise((resolve) => fs.readFile(import.meta.filename, resolve))\n"]] as const) {
+    it(`a signal that arrives during the pass is not dropped (called from ${entry}): a host without a listener ends by it once the pass has cleaned up`, async () => {
+      const dir = bigAnnotatedProject()
+      // Raised at the pass's last step (the removal of its directory): the
+      // pass is synchronous, so the signal is still undelivered when it
+      // returns — removing the listener then would drop it and the host would
+      // run on.
+      const { exited, stdout } = spawnHost(dir, "late-signal", `${HOOK_PRELUDE}
+hook("rmSync", (_, path) => { if (isSpecDir(path)) process.kill(process.pid, "SIGINT") })
+${before}${EXTRACT}
+console.log("survived " + attached)
+process.exit(9)
+`)
+      expect(await exited).toEqual({ code: null, signal: "SIGINT" })
+      expect(stdout()).toBe("")
+      expect(specDirs(dir)).toEqual([])
+    }, 300_000)
+  }
+
+  it("a signal right after the pass takes the default action at once, inside synchronous code", async () => {
+    const dir = bigAnnotatedProject()
+    const { exited, stdout } = spawnHost(dir, "after-signal", `${HOOK_PRELUDE}
+${EXTRACT}
+console.log("extracted " + attached)
+process.kill(process.pid, "SIGINT")
+const until = Date.now() + 2000
+while (Date.now() < until) {}
+console.log("survived")
+process.exit(9)
+`)
+    expect(await exited).toEqual({ code: null, signal: "SIGINT" })
+    expect(stdout().trim()).toBe("extracted 300")
+  }, 300_000)
+
+  it("a host without a listener, busy in a synchronous loop after the pass, is killed by an external SIGINT without yielding", async () => {
+    const dir = bigAnnotatedProject()
+    const { child, exited, stdout } = spawnHost(dir, "busy", `${HOOK_PRELUDE}
+${EXTRACT}
+console.log("busy " + attached)
+const until = Date.now() + 60_000
+while (Date.now() < until) {}
+console.log("survived")
+process.exit(9)
+`)
+    let done = false
+    void exited.then(() => { done = true })
+    while (!done && !stdout().includes("busy")) await new Promise((resolve) => setTimeout(resolve, 2))
+    expect(done, "the host ended before its busy loop").toBe(false)
+    child.kill("SIGINT")
+    expect(await exited).toEqual({ code: null, signal: "SIGINT" })
+    expect(stdout().trim()).toBe("busy 300")
+  }, 300_000)
+
+  it("concurrent passes in one process: installed while any runs, gone once all have resolved", async () => {
+    const a = bigAnnotatedProject()
+    const b = bigAnnotatedProject()
+    const { exited, stdout } = spawnHost(a, "concurrent", `${HOOK_PRELUDE}
+hook("mkdtempSync", (created) => { if (isSpecDir(created)) console.log("during " + counts()) })
+const { extractProgram } = await import(${JSON.stringify(EXTRACT_URL)})
+const run = (dir) => extractProgram(dir + "/tsconfig.json", { repoRoot: dir }).then(({ program }) => program.modules[0].functions.filter((f) => f.specs !== null).length)
+const results = await Promise.all([run(${JSON.stringify(a)}), run(${JSON.stringify(b)}), run(${JSON.stringify(a)})])
+console.log("after " + counts() + " " + results.join(","))
+`)
+    expect(await exited).toEqual({ code: 0, signal: null })
+    expect(stdout().trim().split("\n")).toEqual(["during 1,1,1", "during 1,1,1", "during 1,1,1", "after 0,0,0 300,300,300"])
+    expect(specDirs(a)).toEqual([])
+    expect(specDirs(b)).toEqual([])
+  }, 300_000)
+
+  it("a host's own listener stays and keeps receiving signals after the pass", async () => {
+    const dir = bigAnnotatedProject()
+    const { exited, stdout } = spawnHost(dir, "host-listener", `${HOOK_PRELUDE}
+let got = 0
+process.on("SIGTERM", () => { got += 1 })
+${EXTRACT}
+console.log("after " + counts() + " " + attached)
+process.kill(process.pid, "SIGTERM")
+await new Promise((r) => setTimeout(r, 50))
+console.log("got " + got)
+`)
+    expect(await exited).toEqual({ code: 0, signal: null })
+    expect(stdout().trim().split("\n")).toEqual(["after 0,1,0 300", "got 1"])
+  }, 300_000)
 })
