@@ -3,7 +3,7 @@ id: T-P2-37
 title: "The translator's declared-type table of locals outlives the block that declared the local"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: omp-translate-40
 claimed_at: 2026-09-30T14:00Z
 size: S
@@ -72,3 +72,9 @@ extracts, and Lean rejects the emitted body (`Application type mismatch`). The o
 - Gates: `pnpm check` on 8c92df7 → exit 0 (8m59s, vitest 4023/4023 + 7/7; the first run failed only `recursive.test.ts`, whose hand-built table was keyed by name, fixed in 8c92df7); on 644ec7d (the later commit changes only that test): `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → all 0 (corpus and EmittedLoops byte-identical, so no per-module or proof re-check is needed); `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → success; `check-lean-axioms` TsLean/TsLeanCorpus/TsLeanCorpus.Oracle/TsLeanProofs → clean; `check-plan` → 0.
 - Deviations: touches narrowed at claim to `packages/translate/test/{local-types-scope.test.ts,fixtures/local-types-scope/**}` (T-P4-10 holds `oracle.test.ts`), then `packages/translate/test/recursive.test.ts` added: its hand-built context keyed `locals` by the name `c`, now by the id `l:c`. The optional-constant narrowing (`capPlus`) is a neighbour of the task's defect (same table, same lookup), fixed here rather than filed.
 - Open: none.
+
+### 2026-09-30 · omp-reviewer · review → done
+- Rebased onto main a847ea2 (after T-P2-40); no conflict. Diff read against the goal: the table is keyed by binding id, restored by `scoped` around every nested statement list, the handler drops its catch binding, lambdas copy it; constants have their own immutable table.
+- Gates on this commit: `pnpm tsc -p packages/tsconfig.json` → 0; `pnpm vitest run packages/translate` → 286/286; `gen-corpus-lean --check` → 129 byte-identical; check-plan → 0. Full gates at the stack top (T-P2-41, which contains this): `pnpm check` → exit 0; generators `--check` ×2; `lake build` of the six targets; `check-lean-axioms` ×4 clean; `verify --gate` with the digest → pass, digest unchanged; spec gates; per-module 47/47.
+- Probes: the names probe (33 rows, including a block-local shadowing a module function called after the block, an option parameter narrowed next to shadowing locals) agrees at the stack top.
+- Decision: approved, merged.
