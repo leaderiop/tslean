@@ -132,7 +132,7 @@ describe("unions in expressions (T-P0-29)", () => {
   const decls = declsOf(m)
   const ctx = () => {
     let n = 0
-    return { fresh: (b: string) => `${b}_${++n}`, decls, locals: new Map<string, TsirType>([["c", COND]]) }
+    return { fresh: (b: string) => `${b}_${++n}`, decls, locals: new Map<string, TsirType>([["l:c", COND]]) }
   }
 
   it("the tag of a union value is its tag function; a test compares it with the literal", () => {
