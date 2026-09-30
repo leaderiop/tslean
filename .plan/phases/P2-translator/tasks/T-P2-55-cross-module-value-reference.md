@@ -3,9 +3,9 @@ id: T-P2-55
 title: "A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p255
+claimed_at: 2026-09-30T16:00:00Z
 size: S
 priority: critical-path
 depends_on: [T-P2-50]
@@ -13,11 +13,28 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/emit.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/unions.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/fresh-names.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/translate/src/layout.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/census/qadi-e2e.json"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-C1, TSL-S1, TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-179
 ---
 
 # T-P2-55 — Cross-module constant references
