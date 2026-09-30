@@ -6,7 +6,7 @@
  * construct outside the emitted subset raises a {@link TranslatorRefusal};
  * `funs.ts` catches it at the declaration, emits the registered refusal line
  * `-- TSL-E5NN: …` in place of the whole declaration (no `def`), and refuses
- * every declaration of the module that uses it (`TSL-E507`), so the emitted
+ * every declaration of the program that uses it (`TSL-E507`), so the emitted
  * Lean still elaborates and the source map (`sourcemap.ts`) and the oracle
  * (`oracle.ts`) report the refusal with its code. Every code has a row in
  * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */

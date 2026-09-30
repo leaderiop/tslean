@@ -196,8 +196,8 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
 
   it("is independent of the order the modules come in", async () => {
     const modules = await fixture()
-    const forward = translateModules(modules).modules.map((t) => [t.module.path, t.files, t.dependencies] as const)
-    const backward = translateModules([...modules].reverse()).modules.map((t) => [t.module.path, t.files, t.dependencies] as const)
+    const forward = translateModules(modules).modules.map((t) => [t.module.path, { files: t.files, dependencies: t.dependencies }] as const)
+    const backward = translateModules([...modules].reverse()).modules.map((t) => [t.module.path, { files: t.files, dependencies: t.dependencies }] as const)
     expect(new Map(backward)).toEqual(new Map(forward))
   })
 })

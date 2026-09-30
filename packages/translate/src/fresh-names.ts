@@ -51,8 +51,9 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
   // `some v`, `none`, `(Option T)`, `(List T)`, `Bool`, `Unit`, `(n : Int)`,
   // `Option.map`, `List.map`).
   "pure", "some", "none", "Option", "List", "Bool", "Unit", "Int",
-  // The library and corpus namespaces (`TsLean.JsNum.add`, a cross-module
-  // callee `TsLeanCorpus.Apps.M.f`) and the library's `throwJs`.
+  // The library and corpus namespaces (`TsLean.JsNum.add`; every reference
+  // to a module declaration, `TsLeanCorpus.Apps.M.f`, T-P2-55) and the
+  // library's `throwJs`.
   "TsLean", "TsLeanCorpus", "throwJs",
   // The error type of a generic `def` (`{ε : Type}`), named in lambda and
   // loop types and in `TsLean.Loop.run (ε := ε)`.

@@ -43,6 +43,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/census/qadi-e2e.json"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/013-tsl-report.md"
   - "spec/README.md"
 kpis: [TSL-C1, TSL-S1, TSL-S2]
 adrs: []

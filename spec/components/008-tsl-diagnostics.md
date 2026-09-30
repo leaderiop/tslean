@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-10-01): CCR-EL-179 — T-P2-55. The translator emitted a reference to a module declaration as its bare name and imported another module only for a call, so a constant read from another module was `Unknown identifier` — or, where the reading module declared a constant of the same name, silently THAT constant (`import { LIMIT as A_LIMIT }` next to `export const LIMIT = 3`: `def OTHER := LIMIT` was 3 where JavaScript gives 64, and `verify` passed every step; found by the T-P2-12 census and review). Every reference to a declaration is now qualified by its owning module and the module imports every module it names, and the modules of a project are translated as one program. Three rows follow: `TSL-E507` covers a declaration that uses a refused declaration of ANY module, or a declaration the translated program does not contain (before: the same module only; another module's refused declaration was named in the Lean text and failed the build); `TSL-E510` also refuses a Lean module name component spelled like the root namespace or `TsLean` (a qualified reference resolves inside the namespaces enclosing it first, so `lib/tsLean/jsNum.ts` declaring `add` would become the `TsLean.JsNum.add` of every module under `<Root>.Lib`); and `TSL-E511` registers the import cycle: TypeScript resolves cyclic imports, a Lean `import` cannot be cyclic, so every declaration that mentions a declaration of another module of the same cycle is refused (and its users, `TSL-E507`), or, for a cycle made by type declarations alone (which no declaration refusal breaks; the front end never produces one), the project is refused. |
 > | Change History | 1.24 (2026-10-01): CCR-EL-182 — T-BUG-05/T-P3-12 produces `TSL-E310` (EL-COMP-007 §10 rev 1.8), registered by T-P3-01 but not yet produced: a reflected realm operation or a user data type with an accessor/`valueOf`/`toString`/`[Symbol.toPrimitive]` member, both recognised by resolved origin only (ADR-EL-005). See EL-COMP-007 revision 1.8's Change History for the full account. |
 > | Change History | 1.23 (2026-09-30): CCR-EL-177 — T-P3-15: `TSL-E305` also refuses the structural flow of a value whose runtime kind is not an object record (an array, a string, a `Map`, a `Set`, a function, a number, …) into a declared record type (EL-COMP-007 §6 *Non-record values*): its message names the flow, the target type and the value's runtime kind. No code is added. The lowering also produces it, located at the argument, for a non-record argument of a library, external or adapter call (or a `new` on a library constructor) whose resolved parameter type is a record (review of T-P3-15). |
 > | Change History | 1.22 (2026-09-30): CCR-EL-170 — T-P2-43 registers `TSL-E510`, a whole-project refusal of the generated layout: a module whose Lean module name component is not a plain identifier (`2fa.ts`, `../x.ts`) or is a keyword (`type.ts`), a module mapping to a Lean module the layout reserves (`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`, `<Root>.<M>.Oracle`), two modules mapping to one Lean module (compared without case, as a case-insensitive file system does), or two modules mapping to one TSIR document (`a/b.ts` and `a__b.ts`; `program.ts` and the program index). Before, a project other than the corpus could not reach the translator, and the corpus has none of these; one generated file would have silently overwritten another. Producer `packages/cli/src/corpus.ts` (`leanLayoutProblems`, `tsirGoldenFiles`); negative tests `packages/cli/test/verify.test.ts` and `extract.test.ts`. The loader block is unchanged, but `TSL-E001`/`TSL-E002` now refuse the project in `ts-lean extract` and `ts-lean verify` (exit 2, located), closing GAP-EXTRACT-PROJECT-ERRORS. |
@@ -298,13 +299,16 @@ and the DRT oracle has no entry for it.
 | `TSL-E504` | translate | `return`, `break` or `continue` inside a `finally` block: it overrides the completion of the `try` statement, which is not modeled. | `try { … } finally { return 0 }` | Move the exit after the `try` statement. |
 | `TSL-E505` | translate | A `try` statement assigns a local declared outside it: an assignment made before a throw would be lost on the throw path (the body and the handler are separate `do` terms). | `let r = 0; try { r = f() } catch { r = -1 }` | Compute the value in a helper function and assign it after the `try`, or declare the local inside the `try`. |
 | `TSL-E506` | translate | A `break` leaves a `switch` case before its end from a position the translator cannot restructure (an early `break` under `if` is restructured: the rest of the case moves into the other branch). | `case 1: try { if (c) break } catch {} …` | End the case with its `break`, or move the early exit into an `if`/`else`. |
-| `TSL-E507` | translate | The declaration uses a function or constant of the same module that the translator refused. | `user` calls `touch`, refused under `TSL-E501` | Make the used declaration translatable, or inline what is needed. |
+| `TSL-E507` | translate | The declaration uses a function or constant the translator refused, of its own module or of another (the refusal closes over the whole program), or a declaration the translated program does not contain: its Lean text would name a constant that is not emitted. | `user` calls `touch`, refused under `TSL-E501`; `export const USES_BAD = BAD` where `a.ts`'s `BAD = LIMIT * 4` is refused under `TSL-E502` | Make the used declaration translatable, or inline what is needed. |
 | `TSL-E508` | translate | A local is declared without an initialiser and its type has no `undefined`: the model has no value to start it from. | `let n: number; if (c) n = 1; else n = 2` | Initialise it at the declaration (`let n = c ? 1 : 2`), or declare it `number \| undefined`. |
 | `TSL-E509` | translate | A value thrown under the opaque error carrier `TsLean.TslValue` has no exact `tsl-value/0` encoding in the library: a record or union (its codec lives in the oracle modules), `null`, a `bigint`, a function or a tuple. A number, string, boolean, `undefined`, an array, an option, a map or a set of such values is thrown as its encoding. | `throw null`; `throw [{ _tag: "A", n } as A]` | Throw a declared record type of its own (the function's error type is then that record), or a number or string. |
 
 Registered by T-P2-32 (CCR-EL-159). Producers: `packages/translate/src/refusal.ts`
 (the code table), raised from `stmt.ts`, `expr.ts`, `funs.ts` and `emit.ts`;
-`funs.ts` places the refusal line and closes `TSL-E507` over the module.
+`funs.ts` places the refusal line and closes `TSL-E507` over the module, and
+(`programFacts`, T-P2-55, CCR-EL-179) over the whole program: a use of
+another module's refused declaration, or of a declaration the translated
+program does not contain (negative test: `cross-module-ref.test.ts`).
 Each code has a negative test in `packages/translate/test/`
 (`stmt.test.ts`, `funs.test.ts`, `sourcemap.test.ts`, `alias-groups.test.ts`).
 `TSL-E509` is registered by T-P2-39 (CCR-EL-168), raised from `stmt.ts`
@@ -322,7 +326,28 @@ and `verify --project`). Negative tests: `packages/cli/test/verify.test.ts`
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E510` | translate | The project's modules do not fit the generated layout: a Lean module name component that is not a plain identifier or is a keyword, a module mapping to a Lean module the layout reserves (`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`, `<Root>.<M>.Oracle`), two modules mapping to one Lean module (compared without case), or two modules mapping to one TSIR document. One generated file would overwrite another, or name a module Lean cannot import. | `a-b.ts` and `aB.ts` (both `<Root>.AB`); `oracle.ts`; `2fa.ts`; `program.ts` next to `program.tsir.json` | Rename the file. |
+| `TSL-E510` | translate | The project's modules do not fit the generated layout: a Lean module name component that is not a plain identifier or is a keyword, a component spelled like the root namespace or `TsLean` (every reference the generated Lean makes is qualified, `<Root>.<M>.x` or `TsLean.JsNum.add`, and Lean resolves such a name inside the namespaces enclosing it first; T-P2-55), a module mapping to a Lean module the layout reserves (`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`, `<Root>.<M>.Oracle`), two modules mapping to one Lean module (compared without case), or two modules mapping to one TSIR document. One generated file would overwrite another, or name a module Lean cannot import. | `a-b.ts` and `aB.ts` (both `<Root>.AB`); `oracle.ts`; `2fa.ts`; `program.ts` next to `program.tsir.json`; `lib/tsLean/jsNum.ts` | Rename the file. |
 
-`TSL-E511`–`TSL-E599` are reserved for the translator lane and MUST NOT be
+`TSL-E511` (T-P2-55, CCR-EL-179) refuses the references an import cycle
+makes. Each module is one Lean module that imports every module whose
+declarations its Lean text names (every reference is qualified by its owning
+module), and a Lean `import` cannot be cyclic, while TypeScript resolves
+cyclic imports. Every module constant and function that mentions a
+declaration of another module of the same cycle (a strongly connected
+component of the module graph) is refused, located at its declaration, none
+preferred over another; `TSL-E507` then refuses its users, and the imports
+that remain are acyclic. A cycle made by type declarations alone cannot be
+broken by a declaration refusal (the front end synthesizes the types a module
+uses in that module, so it never produces one): the project is refused, with
+one located diagnostic (`<module>:1:1`) per module of the cycle, nothing
+written. Producers: `packages/translate/src/funs.ts` (`programFacts`),
+`packages/cli/src/corpus.ts` (`leanCorpusFiles`, the project refusal).
+Negative tests: `packages/translate/test/cross-module-ref.test.ts` and
+`packages/cli/test/cross-module-ref.test.ts`.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E511` | translate | The declaration mentions a declaration of another module of the same import cycle (a Lean import cannot be cyclic); or, as a project refusal, the modules' type declarations alone import one another. | `a.ts`'s `f` calls `b.ts`'s `g`, and `b.ts`'s `g` calls `a.ts`'s `f` (both refused, and `b.ts`'s `readK`, which reads `a.ts`'s `K`) | Move the declarations the modules share into one of them (or into a third module both import), so the imports form no cycle. |
+
+`TSL-E512`–`TSL-E599` are reserved for the translator lane and MUST NOT be
 emitted until registered here.
