@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
+| `todo` | 80 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 167 |
 | `dropped` | 3 |
-| **total** | **253** |
+| **total** | **254** |
 
-Sizes: S = 89, M = 126, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 90, M = 126, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -259,7 +259,7 @@ Sizes: S = 89, M = 126, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `done` | omp-lean-p1-04 |
 | [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `done` | omp-lean-p1-06 |
 | [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `done` | omp-lean-p1-06 |
-| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-PS-10, T-PS-12, T-P2-10, T-P4-05 |  | `todo` | — |
+| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-PS-10, T-PS-12, T-PS-20, T-P2-10, T-P4-05 |  | `todo` | — |
 | [T-PS-08](phases/PS-smt/tasks/T-PS-08-analyze-cli.md) | `ts-lean analyze` CLI, bench and analyze report | smt | M |  | T-PS-04, T-PS-05 |  | `done` | omp-lean-p1-04 |
 | [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
 | [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `done` | omp-smt |
@@ -272,6 +272,7 @@ Sizes: S = 89, M = 126, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-PS-17](phases/PS-smt/tasks/T-PS-17-smt-fraction-refinement.md) | SMT precision after T-PS-15: re-solve cannot try a second fraction magnitude, and order havocs have no transitivity | smt | M |  | T-PS-15 |  | `todo` | — |
 | [T-PS-18](phases/PS-smt/tasks/T-PS-18-spec-signal-listener-uninstall.md) | The spec pass's signal listener stays installed for the process lifetime: a host without its own listener is killed only at the next event-loop turn | smt | S |  | T-PS-13 |  | `todo` | — |
 | [T-PS-19](phases/PS-smt/tasks/T-PS-19-check-isolation-timeout-flake.md) | `check-isolation` "short timeout at its end" answers `unknown` under a loaded `pnpm check` | smt | S |  | — |  | `todo` | — |
+| [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
