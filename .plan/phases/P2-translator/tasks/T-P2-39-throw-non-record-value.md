@@ -3,7 +3,7 @@ id: T-P2-39
 title: "`throw 7` (a thrown non-record value) emits ill-typed Lean: `throwJs (JsNum.int 7)` against the `TslValue` error type"
 phase: P2
 lane: translate
-status: claimed
+status: done
 owner: omp-translate-40
 claimed_at: 2026-09-30T18:00Z
 size: S
@@ -74,3 +74,9 @@ Loud (the module does not elaborate), not silent — but one such function makes
 - Gates (f3afe58): `pnpm check` → exit 0 (7m06s, vitest 4026/4026 + 7/7); `pnpm tsc -p packages/tsconfig.json` → 0; `gen-corpus-lean`/`gen-tsir-goldens`/`gen-lean-grids`/`gen-loop-examples` `--check` twice → all 0; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → success; `check-lean-axioms` ×4 → clean; `check-registries`, `check-links`, `check-ccr` → 0; `check-plan` → 0.
 - Deviations: touches narrowed at claim (`throw-values.test.ts` + fixture instead of `packages/translate/test/**`) and `packages/translate/src/expr.ts` added (the `thrownType` context field and the `assumeCast` coercion). The oracle-codec reuse the deliverable suggests is done with the library encoders (`TsLean.Oracle`), which the corpus can import; the record/union codecs live in the per-module oracle files, which the corpus cannot, hence `TSL-E509` for those.
 - Open: none.
+
+### 2026-09-30 · omp-reviewer · review → done
+- Front matter still said `claimed`; set to `done`. spec/README 1.170 and EL-COMP-008 1.21 need no renumbering (main at 1.169 / 1.20); CCR-EL-168 unique (T-P2-45 holds 169).
+- Probes (reviewer harness, thrown values compared as `(TslValue.toJson v).compress` with the DRT capture encoder's JSON of Node's thrown value, EL-COMP-009 §4 comparator: `negZero` = `int 0`, any `frac` = `frac ""`): 20 agree — `-0` (Node `{"negZero":true}`, Lean `{"int":"0"}`, equal by the comparator) from `-n` and from a parameter, `NaN`, `+Inf`/`-Inf`, `frac` (0.25, 2.5), `-(2^53-1)`, a nested array `[[1,2],[],[3]]`, `""`, an absent and a present option, a literal-union member `""`, lone-surrogate strings from a parameter (`["\uD800x","\uD800x"]`, `"a\uDC00😀"` → `{"utf16":[…]}` exact), a caller catching a thrown array (-1) and not (0). Refused by the FRONT END (so not reachable here): a thrown `Map`/`Set` (`TSL-E313`), `catch (e) { throw e }` and a handler inspecting `e` (`TSL-E101` unknown, `TSL-E303`): a catch that inspects the thrown value cannot be written in the subset today. Mismatches: a thrown string LITERAL holding a lone surrogate (`"\uD800x"`, and inside an array) and `s === "\uD800"` (Node true, Lean false, SILENT): string literals are emitted as Lean string literals where the surrogate becomes U+FFFD — pre-existing (`expr.ts` `case "str"`, not in this diff); filed T-P2-47 (critical-path).
+- Gates on this commit: tsc → 0; `pnpm vitest run packages/translate` → 289/289; `gen-corpus-lean --check` → 129 byte-identical; check-plan → 0; spec gates at the stack top: check-registries/links/ccr (166 registered, 166 cited)/dod-table → 0. Full gates at the stack top (see T-P2-37 entry).
+- Decision: approved, merged.
