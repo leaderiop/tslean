@@ -3,16 +3,18 @@ id: T-P2-40
 title: "A translator temporary can take the name of a source local (`let add_1 ← …` shadows `const add_1`): a silent miscompilation"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: omp-translate-40
+claimed_at: 2026-09-30T12:00Z
 size: S
 priority: critical-path
 depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/**"
-  - "packages/translate/test/**"
+  - "packages/translate/test/name-capture.test.ts"
+  - "packages/translate/test/fixtures/name-capture/**"
+  - "packages/translate/test/support/**"
   - "lean/TsLeanCorpus/**"
 kpis: [TSL-S1]
 adrs: []
