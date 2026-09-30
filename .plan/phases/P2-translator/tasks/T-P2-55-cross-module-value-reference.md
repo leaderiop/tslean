@@ -35,6 +35,7 @@ touches:
   - "packages/translate/test/wellformed.test.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
   - "packages/translate/test/cross-module-ref.test.ts"
+  - "packages/translate/test/fixtures/cross-module-ref/**"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/test/cross-module-ref.test.ts"
   - "lean/TsLeanCorpus/**"
