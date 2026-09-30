@@ -650,7 +650,7 @@ class ModuleInitAnalysis {
     if (parent !== undefined && parent.kind === SyntaxKind.QualifiedName) return
     if (parent !== undefined && parent.kind === SyntaxKind.PropertyAssignment && same((parent as unknown as { name: Node }).name, identifier)) return
     const name = textOf(identifier)
-    if ((name === "eval" || name === "Function") && this.isGlobal(identifier)) {
+    if ((name === "eval" || (name === "Function" && invoked(identifier))) && this.isGlobal(identifier)) {
       // Code built at run time can name, import and write anything — unless it
       // is a direct `eval` of a string literal that can neither assign nor call.
       if (!(name === "eval" && inertEvalCall(identifier))) out.universal = true
@@ -849,7 +849,10 @@ class ModuleInitAnalysis {
         for (const unit of units) {
           if (tainted.has(unit.key) || readers.has(unit.key)) continue
           const summary = this.summary(unit)
-          const via = [...summary.refs].sort().find((ref) => tainted.has(ref) || readers.has(ref))
+          const named = (ref: string): boolean => tainted.has(ref) || readers.has(ref)
+          // A namespace object used as a value names every declaration of its module.
+          const viaModule = [...summary.modules].sort().flatMap((rel) => (this.unitsByFile.get(rel) ?? []).map((u) => u.key)).find(named)
+          const via = [...summary.refs].sort().find(named) ?? viaModule
           if (via === undefined) continue
           readers.set(unit.key, { via, root: tainted.has(via) ? via : (readers.get(via) as { root: string }).root })
           grew = true
@@ -917,6 +920,12 @@ class ModuleInitAnalysis {
     }
     return out.sort()
   }
+}
+
+/** `f(…)` or `new f(…)` for the identifier `f`. */
+function invoked(identifier: Node): boolean {
+  const parent = identifier.parent
+  return parent !== undefined && (parent.kind === SyntaxKind.CallExpression || parent.kind === SyntaxKind.NewExpression) && same(strip((parent as unknown as { readonly expression: Node }).expression), identifier)
 }
 
 /** `eval("…")` whose literal code has no assignment, update, call, `new`,

@@ -1207,7 +1207,8 @@ function lowerClass(
   // user class inheritance).
   // A decorator runs when the module loads and may replace the class or the
   // member it decorates: the model would describe the undecorated one (T-P2-56).
-  const decorator = [statement, ...view.members].flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
+  const decorated = [statement, ...view.members, ...view.members.flatMap((m) => (m as unknown as { readonly parameters?: readonly Node[] }).parameters ?? [])]
+  const decorator = decorated.flatMap((node) => ((node as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).filter((m) => m.kind === SyntaxKind.Decorator))[0]
   if (decorator !== undefined) {
     const diagnostic = refuseStmt(ctx, "TSL-E242", decorator, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
