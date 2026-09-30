@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 4 |
+| `todo` | 77 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -174,7 +174,7 @@ Sizes: S = 94, M = 129, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of 
 | [T-P2-11k](phases/P2-translator/tasks/T-P2-11k-proof-port-k.md) | Proof port: GroupByHead, IterativeRoleNames | translate | L |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-D |
 | [T-P2-11l](phases/P2-translator/tasks/T-P2-11l-proof-port-l.md) | Proof port: RecordUnknownWidening, NumberGuardErasure | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-D |
 | [T-P2-11m](phases/P2-translator/tasks/T-P2-11m-proof-port-m.md) | Proof port: FieldPathProject, PermissionProvenance (if landed by H-2) | translate | M |  | T-P2-13, T-P1-10 |  | `done` | omp-proof-D |
-| [T-P2-12](phases/P2-translator/tasks/T-P2-12-census-e2e-bdd.md) | End-to-end census and BDD scenarios for translate/verify | translate | M |  | T-P2-10, T-P0-13 |  | `todo` | — |
+| [T-P2-12](phases/P2-translator/tasks/T-P2-12-census-e2e-bdd.md) | End-to-end census and BDD scenarios for translate/verify | translate | M |  | T-P2-10, T-P0-13 |  | `claimed` | claude-impl-p212 |
 | [T-P2-13](phases/P2-translator/tasks/T-P2-13-proofs-scaffold.md) | TsLeanProofs scaffold and proof gates | translate | M |  | T-P2-09, T-P2-07 |  | `done` | omp-lean-p1-04 |
 | [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `done` | omp-translate-08 |
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `todo` | — |
