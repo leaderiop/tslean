@@ -3,9 +3,9 @@ id: T-P2-50
 title: "An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = \"q\"`, `q = \"p\"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-p250
+claimed_at: 2026-09-30T10:48:02Z
 size: M
 priority: critical-path
 depends_on: [T-P2-47, T-P2-46, T-P2-48]
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P2-50 — Literal node texts and checker property names: the T-P2-47 residuals
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
+> **Status:** `claimed` · **Size:** M · **Lane:** front · **Priority:** critical-path (a silent wrong-meaning bug, step 0)
 > **Found by:** the T-P2-47/T-P2-46 review (omp-reviewer-3, 2026-09-30), reviewer probe on the T-P2-46 stack (extract → emit → real Lean vs fresh Node). Step 0 found by T-P2-48 (claude-impl-48) and shown silent by its review (claude-reviewer-48, 2026-09-30).
 
 ## Goal
