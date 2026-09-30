@@ -60,3 +60,13 @@ export function loopThenOuter(xs: readonly number[], y: number | undefined): num
   const v = s * 10
   return v + (y ?? 0)
 }
+
+const flag: boolean = true
+export const CAP: number | undefined = flag ? 5 : undefined
+
+/** A module constant of an option type, read at its narrowed type (it was
+ * not in the table at all: `JsNum.add CAP a` on an `Option`, no elaboration). */
+export function capPlus(a: number): number {
+  if (CAP === undefined) return a
+  return CAP + a
+}

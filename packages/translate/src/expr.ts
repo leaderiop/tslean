@@ -192,6 +192,9 @@ export interface EmitContext {
    * of emission, whose ids are pairwise distinct (T-P2-37). A module
    * declaration (`v:`) is never in it. */
   readonly locals?: Map<string, TsirType>
+  /** Declared types of the module's constants, by `v:` id: a constant is
+   * immutable, so a narrowing the checker proved on it holds at every read. */
+  readonly constants?: ReadonlyMap<string, TsirType>
   /** The enclosing function's (or lambda's) result type, for `return` coercion. */
   readonly resultType?: TsirType
   /** Signatures of the module's functions, by name (argument coercion). */
@@ -367,10 +370,10 @@ function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { r
   return decl?.k === "record" ? decl : undefined
 }
 
-/** The declared type of the local `id` refers to, when it is a local in
- * scope (a module declaration, `v:`, never is). */
+/** The declared type of what `id` refers to: a local in scope (by its
+ * binding id), or a constant of the module. */
 function localType(id: string, ctx: EmitContext): TsirType | undefined {
-  return id.startsWith("l:") ? ctx.locals?.get(id) : undefined
+  return id.startsWith("l:") ? ctx.locals?.get(id) : ctx.constants?.get(id)
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
@@ -384,12 +387,12 @@ function narrow(id: string, useType: TsirType, ctx: EmitContext): Emission | nul
   const variant = declared === undefined ? undefined : variantOf(useType, ctx.decls)
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, ctx.decls)
   if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${leanName(name)}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${refLeanName(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
-  const bound = bindMonadic(`${name}_some`, `${leanName(name)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${refLeanName(id)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 

@@ -12,7 +12,10 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * block that declares the binding. It was one function-wide map keyed by
  * NAME: a block-local option named like a module constant made the later read
  * of the constant unwrap it (`LIMIT.getDM` on a `JsNum`: `staleConst` did not
- * elaborate). Real Lean against FRESH Node runs. */
+ * elaborate). A module constant is looked up in the constants' declared
+ * types instead, so an optional constant read at its narrowed type is
+ * unwrapped (`capPlus` did not elaborate either). Real Lean against FRESH
+ * Node runs. */
 
 const DIR = "packages/translate/test/fixtures/local-types-scope"
 const REL = `${DIR}/input.ts`
@@ -45,6 +48,7 @@ const ROWS: readonly Row[] = [
   { fn: "siblingTypes", args: [-3, undefined], slots: "no", node: -5 },
   { fn: "loopThenOuter", args: [[1, 2, 3], 4], slots: "lo", node: 34 },
   { fn: "loopThenOuter", args: [[], undefined], slots: "lo", node: 0 },
+  { fn: "capPlus", args: [2], slots: "n", node: 7 },
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {

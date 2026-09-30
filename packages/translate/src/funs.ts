@@ -238,7 +238,7 @@ function declUses(value: unknown, module: TsirModule, out: Set<string>): void {
 }
 
 function emitModule(module: TsirModule, baseCtx: EmitContext): { readonly emission: ModuleEmission; readonly ctx: EmitContext } {
-  const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module) }
+  const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module), constants: new Map(module.constants.map((c) => [c.id as string, c.type])) }
   const constants = new Map<string, readonly string[] | DeclRefusal>()
   for (const constant of module.constants) constants.set(constant.name, attempt(() => emitConstant(constant, ctx, module)))
   const functions = new Map<string, readonly string[] | DeclRefusal>()
