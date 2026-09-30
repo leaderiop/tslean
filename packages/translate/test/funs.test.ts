@@ -170,7 +170,16 @@ describe("the acceptance grep", () => {
     const { readdirSync, readFileSync } = await import("node:fs")
     const srcDir = join(import.meta.dirname, "../src")
     const banned = ["termination_by", "decreasing_by"]
-    for (const file of readdirSync(srcDir).filter((f) => f.endsWith(".ts"))) {
+    // `lean-tokens.ts` is the generated table of the toolchain's tokens, which
+    // lists `termination_by` and `decreasing_by` precisely so a source name so
+    // spelled is quoted (T-P2-46). It is exempt only while it stays pure data:
+    // one `export const` of a set of string literals and nothing else.
+    const tokens = readFileSync(join(srcDir, "lean-tokens.ts"), "utf8")
+    const code = tokens.split("\n").filter((l) => l !== "" && !l.startsWith("//") && !/^\s*(\/\*\*| \*)/.test(l))
+    expect(code[0]).toBe("export const LEAN_IDENT_TOKENS: ReadonlySet<string> = new Set([")
+    expect(code.at(-1)).toBe("])")
+    for (const line of code.slice(1, -1)) expect(line, "lean-tokens.ts holds only string entries").toMatch(/^  "[^"\\]*",$/)
+    for (const file of readdirSync(srcDir).filter((f) => f.endsWith(".ts") && f !== "lean-tokens.ts")) {
       const text = readFileSync(join(srcDir, file), "utf8")
       for (const marker of banned) {
         expect(text.includes(marker), `${file} contains ${marker}`).toBe(false)

@@ -17,6 +17,8 @@ touches:
   - "scripts/gen-lean-tokens.mjs"
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/names.test.ts"
+  - "packages/translate/test/funs.test.ts"
+  - ".plan/phases/P2-translator/tasks/T-P2-49-record-string-key-access.md"
   - "lean/TsLeanCorpus/Apps/TaggedDataUnion.lean"
   - "packages/translate/test/lean-reserved-names.test.ts"
   - "packages/translate/test/fixtures/lean-reserved-names/**"
