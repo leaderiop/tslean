@@ -377,7 +377,8 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
  * astral characters and lone surrogates, records keep declaration order with
  * absent-vs-undefined optional corners, unions dispatch by tag, collections
  * are size-bounded, and `{ref}` types recurse through `fc.letrec` under
- * `maxDepth`: each ref hop consumes one level, and a ref at the bound yields
+ * `maxDepth`: each ref hop consumes one level (a union and the record of
+ * its chosen variant share one), and a ref at the bound yields
  * the smallest values of its declaration (required fields only, empty
  * collections, none, the lowest-ranked variants; T-P4-10), so every sample
  * inhabits `ty`. Random expansion never exceeds `maxDepth` hops; the

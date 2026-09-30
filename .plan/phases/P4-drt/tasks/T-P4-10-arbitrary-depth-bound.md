@@ -3,7 +3,7 @@ id: T-P4-10
 title: "Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: omp-drt-cli
 claimed_at: 2026-09-30T15:00Z
 size: S
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P4-10 — Arbitrary deriver: depth-exhausted refs generate ill-typed `undefined`
 
-> **Status:** `todo` · **Size:** S · **Lane:** drt · **Priority:** critical-path (blocks a meaningful T-P4-05 gate)
+> **Status:** `done` · **Size:** S · **Lane:** drt · **Priority:** critical-path (blocks a meaningful T-P4-05 gate)
 > **Found by:** T-P4-02 (the Lean DRT oracle rejects the samples as malformed), 2026-09-29, omp-drt-p402.
 
 ## Goal
@@ -66,3 +66,14 @@ Probe: `packages/translate/test/oracle.test.ts` ("agrees with Node on every expo
 - Open: none.
 
 - Rebased onto main 9436f3d2 (after T-P0-58, tsir/0.2): `pnpm vitest run packages/drt/test/arbitrary.test.ts packages/translate/test/oracle.test.ts` → 42 passed, differential unchanged (1995 cases, 0 ill-typed, 0 disagreements); `pnpm check` → exit 0 (142 files / 4028 tests + 7); `pnpm tsc -p packages/tsconfig.json` → 0.
+
+### 2026-09-30T04:45Z · omp-reviewer · review → done
+- Decision: **approved**, merged ff-only.
+- Rebase: onto main aee04eba, then 07d783c2 (plan-only drift); no conflicts, no generated file, spec, CCR or README revision involved (no collision possible). Follow-up id **T-P4-11** checked free on main, every `tsl/*` branch and every worktree.
+- Rank fixpoint probes (scratch `p410-rank-probe.ts`; `finiteRanks` against an independent Knuth/Dijkstra minimum-height computation): Policy↔Rule mutual recursion (3 unions/records deep, the smallest route Policy→leaf→Rule→Cond.atom) → rank 5, every depth-0 sample exactly rank 5; corpus-shaped `Rule{condition: Policy}` → `{condition:{kind:"allOf",policies:[]},effect}`; finite only through an optional field (`P{child?: Q}`, `Q{parent: P}`) → `{parent:{v}}`; all-recursive union (directly and through a tuple) → refused `tsl-value: type U has no finite value`; union with one finite variant 4 hops deep → that variant; alias cycles `A=B,B=A` / `A=A` / `A=[A,number]` → refused, `A=A[]` → `[]`; plus **400 random declaration graphs** (records/unions/aliases/enums, optional/array/option/tuple fields): refusal ⇔ no finite value in every graph, every depth-0 sample's height = the independent rank, every sample at depths 0..3 `inhabits`, `encodingInhabits` after a JSON round-trip, 90 655 checks, 0 real failures (2 probe-side measurement artefacts inspected: a none-valued alias counted by the rank, and a non-ref root).
+- `encodingInhabits` vs the real oracle (`p410-enc-probe.ts`): (A) the built `tsl-oracle` on 12 corpus functions: 36 well-typed samples + 36 mutated encodings (dropped required field, undeclared/duplicate field, undeclared tag, unwrapped variant, enum non-member, wrong-kind leaf, rec for array, bool for option, other literal) → **72/72 agree** (every mutation rejected as `malformed` by both); (B) the `TsLean.Oracle` combinators directly (`lake env lean --run`) for types the corpus lacks, plus targeted corpus cases: before the reviewer fix **12 of 24 disagreed** — `-0` for the literal `0`, an enum member / string literal as `{utf16}`, a `{shared}` envelope (oracle accepts, TS rejected), duplicate set/map keys incl. `0`/`-0` (oracle malformed, TS accepted), and the three below; after it 21/24 agree and the 3 left are deliberate and documented: a fractional literal given another fraction (the model has one `frac`), an enum-typed set element / map key that is not a member (the oracle checks only `KeyKind.str`: follow-up **T-P4-11**).
+- Differential, different seed (0x7e410d1f = 2118192415 vs the implementer's 0x5eed4020; `TSL_ORACLE_REPORT`): 1995 cases over 86 exported functions/constants, 0 ill-typed, **0 disagreements**, 0 oracle errors, 0 skipped/refused; agree 1638 · outside:fail:nonIntegral 166 · outside:fail:unsafeNumber 39 · outside:none:external 152 (number-guard-erasure 96, field-path-shape 49, visible-fields 7: opaque externals), all documented model boundaries (EL-COMP-009 §7.4). The seed edit was local only and reverted.
+- Reviewer fixes (commit "reviewer: encodingInhabits follows the oracle decoders at the edges"): `encodingInhabits` — `-0` inhabits the literal `0` (as `inhabits` already said), `{utf16}` enum members / string literals, SameValueZero key distinctness (integers exact via BigInt, `frac` pairs count as distinct = the oracle's `outside`), `{shared}` = its resolved root; docstring states the remaining stricter cases. `arbitraryFor` doc: a union and its variant's record share one depth level (sample height ≤ 2·maxDepth + rank in declaration hops, confirmed by the probe). +3 tests (all-recursive union / alias cycle refused, `A=A[]`, optional-only path; each oracle edge; the stricter cases).
+- Code: `finiteRanks` is Kleene iteration from ∞ (the greatest fixpoint in ℕ∪{∞}, i.e. the minimal heights — correct); `smallestDecl` descends strictly in rank; no skip-and-count left (`grep -n "skipped\|continue" oracle.test.ts` section 2: none; `illTyped` asserted `[]`). DoD met: acceptance re-run, tests fail on the old deriver (implementer's swap check), touches respected.
+- Gates (worktree, rebased; load avg in brackets): `pnpm check` → exit 0, 142 files / 4031 tests + 7 [10.7→6.7]; `pnpm tsc -p packages/tsconfig.json` → 0 [6.5]; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids`, `gen-loop-examples` `--check` ×2 → all 0 [9.3→8.1]; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 241 jobs OK [8.8]; `check-lean-axioms` TsLean 1465 / TsLean.Examples 290 / TsLeanCorpus 2398 / TsLeanCorpus.Oracle 495 / TsLeanProofs 900 → clean [9.3]; check-registries/links/ccr/dod-table → 0; `check-plan` → 245 tasks valid (3 unrelated overlap warnings) [8.7].
+- Findings: (medium, fixed) `encodingInhabits` did not mirror the oracle at 9 edges (above); (medium, follow-up T-P4-11) the oracle's key decoders admit enum non-members; (low, in T-P4-11) `inhabits`/`encodingInhabits` recurse without bound on an alias-only cycle (unreachable today: the translator and `arbitraryFor` refuse such types); (low, fixed) depth-bound doc.
