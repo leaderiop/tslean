@@ -36,14 +36,12 @@
     "a:trust-9": "numberInput",
     "b:model-fault": "model-boundary",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
-    "h:TsLeanProofs.FieldPathShape.ExtEvery": "external-hypothesis",
-    "h:TsLeanProofs.FieldPathShape.ExtSlice": "external-hypothesis",
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1104183,
+    "bytes": 1088426,
     "format": "tsl-report/0",
-    "sha256": "d86c050eb8c7772f558113e7c471b54d62adc236a29315a8357625dd40dbcb6d"
+    "sha256": "2131558911c7089231306de5805c5c3bbfe1cf9eb1715886158497ce6d7f2b7a"
   },
   "steps": {
     "audit": "pass",
@@ -58,10 +56,10 @@
     "declarationsWithProvenTheorems": 155,
     "extracted": 248,
     "extractionRefused": 75,
-    "proven": 589,
-    "theorems": 589,
-    "theoremsAboutNoDeclaration": 119,
-    "theoremsWithExternalHypotheses": 41,
+    "proven": 586,
+    "theorems": 586,
+    "theoremsAboutNoDeclaration": 116,
+    "theoremsWithExternalHypotheses": 20,
     "translated": 248,
     "translationRefused": 0,
     "unproven": 0
@@ -194,10 +192,7 @@
     "TsLeanProofs.FieldPathShape.compareShapes_same_path_int": "PROVEN",
     "TsLeanProofs.FieldPathShape.compareShapes_symm": "PROVEN",
     "TsLeanProofs.FieldPathShape.compareShapes_unfold": "PROVEN",
-    "TsLeanProofs.FieldPathShape.everyFrom_cb": "PROVEN",
-    "TsLeanProofs.FieldPathShape.everyFrom_pure": "PROVEN",
-    "TsLeanProofs.FieldPathShape.extEvery_satisfiable": "PROVEN",
-    "TsLeanProofs.FieldPathShape.extSlice_satisfiable": "PROVEN",
+    "TsLeanProofs.FieldPathShape.everyIdxFromM_cb": "PROVEN",
     "TsLeanProofs.FieldPathShape.isStrictPrefix_eq": "PROVEN",
     "TsLeanProofs.FieldPathShape.isStrictPrefix_not_both": "PROVEN",
     "TsLeanProofs.FieldPathShape.lt_asymm_of_ne": "PROVEN",

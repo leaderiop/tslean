@@ -24,10 +24,4 @@ opaque ext_es_NumberConstructor_isInteger_0da01d74 {ε : Type} (p0 : TsLean.JsNu
 /-- `x:es/NumberConstructor#isNaN` -/
 opaque ext_es_NumberConstructor_isNaN_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
 
-/-- `x:es/ReadonlyArray#prototype.every` -/
-opaque ext_es_ReadonlyArray_prototype_every_6b4deab0 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : (TsLean.JsString → TsLean.JsNum → TsLean.JsResult ε Bool)) : TsLean.JsResult ε Bool
-
-/-- `x:es/ReadonlyArray#prototype.slice` -/
-opaque ext_es_ReadonlyArray_prototype_slice_06b01382 {ε : Type} (p0 : (List TsLean.JsString)) (p1 : TsLean.JsNum) (p2 : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsString)
-
 end TsLeanCorpus.External

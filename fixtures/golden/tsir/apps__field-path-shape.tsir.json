@@ -74,24 +74,7 @@
     }
   ],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/ReadonlyArray#prototype.slice",
-      "origin": {
-        "k": "lib",
-        "name": "es/ReadonlyArray#prototype.slice"
-      },
-      "params": [],
-      "result": {
-        "elem": {
-          "k": "str"
-        },
-        "k": "array",
-        "readonly": false
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -183,7 +166,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -224,13 +207,7 @@
         "start": 2873
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -966,7 +943,7 @@
         "libEffects": [],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/field-path-shape.ts#compareShapes",
@@ -1009,13 +986,7 @@
         "start": 2393
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1228,8 +1199,8 @@
                   }
                 }
               ],
-              "ext": "x:es/ReadonlyArray#prototype.every",
-              "k": "extCall",
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.every",
               "receiver": {
                 "k": "var",
                 "ref": "l:shorter",
@@ -1274,10 +1245,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.every"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": false,
       "id": "v:apps/field-path-shape.ts#isStrictPrefix",
@@ -1325,13 +1298,7 @@
         "start": 1942
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -1645,8 +1612,8 @@
                   }
                 }
               ],
-              "ext": "x:es/ReadonlyArray#prototype.every",
-              "k": "extCall",
+              "k": "libCall",
+              "model": "lib:es/ReadonlyArray#prototype.every",
               "receiver": {
                 "k": "var",
                 "ref": "l:a",
@@ -1691,10 +1658,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.every"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": false,
       "id": "v:apps/field-path-shape.ts#samePath",
@@ -1742,13 +1711,7 @@
         "start": 1784
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -2009,8 +1972,8 @@
                           }
                         }
                       ],
-                      "ext": "x:es/ReadonlyArray#prototype.slice",
-                      "k": "extCall",
+                      "k": "libCall",
+                      "model": "lib:es/ReadonlyArray#prototype.slice",
                       "receiver": {
                         "k": "var",
                         "ref": "l:segments",
@@ -2185,8 +2148,8 @@
                           }
                         }
                       ],
-                      "ext": "x:es/ReadonlyArray#prototype.slice",
-                      "k": "extCall",
+                      "k": "libCall",
+                      "model": "lib:es/ReadonlyArray#prototype.slice",
                       "receiver": {
                         "k": "var",
                         "ref": "l:segments",
@@ -2316,10 +2279,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.slice"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/field-path-shape.ts#shapeOf",
@@ -2354,13 +2319,7 @@
         "start": 1403
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],
