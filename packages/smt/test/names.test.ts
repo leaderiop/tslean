@@ -308,7 +308,7 @@ describe("injectivity over adversarial names (property)", () => {
       [localSymbol(name), localCopySymbol(name, 3), recordSortSymbol(name), recordCtorSymbol(name), selectorSymbol(name, name)].filter((symbol) => internal.test(canonicalSymbol(symbol))),
     )
     expect(clashes).toEqual([])
-    for (const internalName of ["result", "bound-exceeded", "model-fail", "model-escape", "g_4", "fid_2", "iter_3", "hv_div0_5", "hv_le", "JsNum", "jsInt"]) {
+    for (const internalName of ["result", "bound-exceeded", "model-fail", "model-escape", "g_4", "fid_2", "iter_3", "hv_div0_5", "hv_le", "hv_fdiv", "fint", "fpart", "wf", "ordLt", "ordLe", "numFloor", "JsNum", "jsInt"]) {
       expect(decodeSymbol(internalName)).toBeUndefined()
     }
   })

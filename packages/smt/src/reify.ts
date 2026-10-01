@@ -78,22 +78,31 @@ function readSexpr(text: string, start: number): { readonly text: string; readon
   return { text: text.slice(begin, i), end: i }
 }
 
-/** The representative values replay gives a model fraction. The JsNum
- * model erases a fraction's magnitude (spec 006 §1): `(jsFrac id)` only says
- * "some finite non-integer", and equal ids denote equal values. Replay never
- * invents a magnitude the model claims: it maps each distinct id to a
- * distinct representative of one set, tries the sets in order, and a
- * verdict is REFUTED only when real execution confirms it with one of them
- * (spec 010 §7). */
+/** The representative values replay gives a model fraction when the
+ * model's own magnitude does not confirm (spec 010 §7): each distinct
+ * fraction value gets a distinct representative of one set, equal values
+ * the same one. */
 export const FRACTION_SETS: readonly (readonly number[])[] = [
   [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5],
   [-0.5, -1.5, -2.5, -3.5, -4.5, -5.5, -6.5, -7.5],
 ]
 
+/** How replay turns the model's fractions into JavaScript numbers: `"model"`
+ * decodes each `(jsFrac k f)` to the binary64 number nearest to the model's
+ * value k + f (T-PS-17), a set maps the distinct values to representatives. */
+export type FractionDecoding = "model" | readonly number[]
+
+/** The decodings replay tries, in order: the model's own magnitudes first
+ * (they satisfy the model's order constraints, e.g. `0.25 < x < 0.5`), then
+ * the representative sets. Replay confirms or rejects each; none of them is
+ * trusted without execution. */
+export const FRACTION_DECODINGS: readonly FractionDecoding[] = ["model", ...FRACTION_SETS]
+
 interface DecodeState {
-  /** Fraction id → representative, in first-seen order. */
+  /** Fraction value (a normalized rational `p/q`) → decoded number, in
+   * first-seen order. */
   readonly fractions: Map<string, number>
-  readonly set: readonly number[]
+  readonly set: FractionDecoding
   /** The module's type declarations, for record inputs (T-PS-15). */
   readonly types: TypeContext
 }
@@ -178,18 +187,101 @@ function decodeNum(rawValue: string, what: string, state: DecodeState): number {
     }
     return n === 0 ? 0 : n
   }
-  const frac = /^\(jsFrac\s+(.+)\)$/.exec(t)
-  if (frac !== null) {
-    const id = frac[1]!.trim()
-    let value = state.fractions.get(id)
+  if (/^\(jsFrac\s/.test(t)) {
+    const real = fractionValue(t)
+    if (real === undefined) throw new EncoderBug(`${what}: model fraction ${rawValue} has no rational value`)
+    const key = `${real.p}/${real.q}`
+    let value = state.fractions.get(key)
     if (value === undefined) {
-      value = state.set[state.fractions.size]
-      if (value === undefined) throw new EncoderBug(`${what}: more distinct fractions than representatives`)
-      state.fractions.set(id, value)
+      if (state.set === "model") {
+        value = rationalToNumber(real.p, real.q)
+        // The nearest binary64 value must itself be a fraction (a model real
+        // within half an ulp of an integer has none; wf keeps the model's
+        // reals non-integral, not their rounding).
+        if (!Number.isFinite(value) || Number.isInteger(value)) {
+          throw new EncoderBug(`${what}: model fraction ${rawValue} has no non-integral binary64 value near it`)
+        }
+      } else {
+        value = state.set[state.fractions.size]
+        if (value === undefined) throw new EncoderBug(`${what}: more distinct fractions than representatives`)
+      }
+      state.fractions.set(key, value)
     }
     return value
   }
   throw new EncoderBug(`${what}: model assigned ${rawValue}, which is not a JsNum value, to a num input`)
+}
+
+/** The exact value of a model fraction `(jsFrac k f)` (T-PS-17: its floor k
+ * and its part f) as a normalized rational, or undefined when it is not one. */
+export function fractionValue(term: string): { readonly p: bigint; readonly q: bigint } | undefined {
+  const t = term.trim()
+  if (!t.startsWith("(jsFrac") || !t.endsWith(")")) return undefined
+  const inner = t.slice(0, -1)
+  const head = readSexpr(inner, 1)
+  const k = readSexpr(inner, head.end)
+  const f = readSexpr(inner, k.end)
+  if (head.text !== "jsFrac" || readSexpr(inner, f.end).text !== "") return undefined
+  const floor = parseReal(k.text)
+  const part = parseReal(f.text)
+  if (floor === undefined || part === undefined || floor.q !== 1n) return undefined
+  return normalize(floor.p * part.q + part.p, part.q)
+}
+
+/** A model Real as a normalized rational (q > 0, gcd 1): numerals `3`,
+ * `0.25`, `3.0`, and `(- x)`, `(/ x y)` of those (Z3's rendering of a
+ * linear-arithmetic model). Undefined for anything else. */
+export function parseReal(text: string): { readonly p: bigint; readonly q: bigint } | undefined {
+  const t = text.trim()
+  const numeral = /^(\d+)(?:\.(\d+))?$/.exec(t)
+  if (numeral !== null) {
+    const decimals = numeral[2] ?? ""
+    return normalize(BigInt(numeral[1]! + decimals), 10n ** BigInt(decimals.length))
+  }
+  if (!t.startsWith("(") || !t.endsWith(")")) return undefined
+  const head = readSexpr(t, 1)
+  const args: string[] = []
+  let i = head.end
+  while (true) {
+    const part = readSexpr(t.slice(0, -1), i)
+    if (part.text === "") break
+    args.push(part.text)
+    i = part.end
+  }
+  const values = args.map(parseReal)
+  if (values.some((v) => v === undefined)) return undefined
+  const [x, y] = values as { p: bigint; q: bigint }[]
+  if (head.text === "-" && values.length === 1) return normalize(-x!.p, x!.q)
+  if (head.text === "/" && values.length === 2 && y!.p !== 0n) return normalize(x!.p * y!.q, x!.q * y!.p)
+  return undefined
+}
+
+function normalize(p: bigint, q: bigint): { readonly p: bigint; readonly q: bigint } {
+  if (q < 0n) return normalize(-p, -q)
+  let a = p < 0n ? -p : p
+  let b = q
+  while (b !== 0n) [a, b] = [b, a % b]
+  return a === 0n ? { p: 0n, q: 1n } : { p: p / a, q: q / a }
+}
+
+/** The binary64 number nearest to p / q (q > 0): the quotient's first 21
+ * significant decimal digits, read by JavaScript's correctly rounded number
+ * parser. The truncation moves the value by less than 10^-20 relative, far
+ * below half an ulp (≈ 1.1 · 10^-16), so the result is the nearest double
+ * unless p / q lies that close to a rounding tie; a candidate either way,
+ * since replay confirms or rejects what it runs. */
+export function rationalToNumber(p: bigint, q: bigint): number {
+  if (p === 0n) return 0
+  const negative = p < 0n
+  const a = negative ? -p : p
+  const DIGITS = 21n
+  let shift = DIGITS - BigInt(a.toString().length - q.toString().length)
+  const scaled = (s: bigint): bigint => (s >= 0n ? (a * 10n ** s) / q : a / (q * 10n ** -s))
+  let m = scaled(shift)
+  while (m >= 10n ** DIGITS) m = scaled(--shift)
+  while (m < 10n ** (DIGITS - 1n)) m = scaled(++shift)
+  const value = Number(`${m}e${-shift}`)
+  return negative ? -value : value
 }
 
 function decodeBool(value: string, what: string): boolean {
@@ -256,7 +348,7 @@ export interface ReifiedInputs {
   /** Parameters the model does not bind: the query never constrains them,
    * so any value works; they get their type's deterministic default. */
   readonly defaulted: readonly string[]
-  /** Fraction representatives chosen, as `param=value` (see FRACTION_SETS). */
+  /** Fraction values chosen, as `param=value` (see FRACTION_DECODINGS). */
   readonly fractions: readonly string[]
 }
 
@@ -283,7 +375,7 @@ function defaultOf(type: TsirType, what: string, types: TypeContext): unknown {
  * order (T-PS-11). A parameter ABSENT from the model is unconstrained and
  * gets its type's default (recorded in `defaulted`); a parameter PRESENT
  * with a value its type cannot hold is an encoder bug — never defaulted. */
-export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readonly number[] = FRACTION_SETS[0]!, tsir?: TsirModule): ReifiedInputs {
+export function reifyInputs(model: string, fn: TsirFunction, fractionSet: FractionDecoding = "model", tsir?: TsirModule): ReifiedInputs {
   const byName = entriesBySymbol(model)
   const state: DecodeState = { fractions: new Map(), set: fractionSet, types: typeContextOf(tsir) }
   const defaulted: string[] = []
@@ -305,9 +397,10 @@ export function reifyInputs(model: string, fn: TsirFunction, fractionSet: readon
   return { args, defaulted, fractions }
 }
 
-/** The decoded argument values (see `reifyInputs`). */
+/** The decoded argument values, fractions at the model's magnitudes (see
+ * `reifyInputs`). */
 export function reifyArgs(model: string, fn: TsirFunction, tsir?: TsirModule): readonly unknown[] {
-  return reifyInputs(model, fn, FRACTION_SETS[0]!, tsir).args
+  return reifyInputs(model, fn, "model", tsir).args
 }
 
 function decodeValue(value: string, type: TsirType, what: string, state: DecodeState): unknown {
@@ -506,8 +599,9 @@ type Attempt =
  * the requires under real JavaScript; REFUTED then requires confirmation:
  * the real run throws, or (spec) the real result violates an ensures, or
  * (no-fail) the real result is not a safe integer. A model with fractions
- * is replayed with each representative set (FRACTION_SETS) until one
- * confirms. Anything else is `unconfirmed` with the reason recorded
+ * is replayed with each fraction decoding (FRACTION_DECODINGS: the model's
+ * own magnitudes, then the representative sets) until one confirms.
+ * Anything else is `unconfirmed` with the reason recorded
  * (TSL-S8): an encoder bug for an exact counterexample, a possible
  * over-approximation artifact for a havoc one. */
 export async function replayCounterexample(
@@ -569,8 +663,10 @@ export interface ReplayOptions {
   readonly timeoutMs?: number
 }
 
-/** Replay one model with each fraction representative set until one
- * confirms. */
+/** Replay one model with each fraction decoding (FRACTION_DECODINGS: the
+ * model's own magnitudes, then the representative sets) until one
+ * confirms. A model without fractions decodes alike under all of them: one
+ * attempt. */
 async function replayModel(
   modulePath: string,
   tsir: TsirModule,
@@ -578,13 +674,22 @@ async function replayModel(
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
 ): Promise<ReplayEvidence> {
+  // Whether some input is a fraction: by any decoding that succeeds (the
+  // model's value may have no fractional double, a set may be too small);
+  // when none does, every attempt reports why.
+  const probe = (decoding: FractionDecoding): boolean | undefined => {
+    try {
+      return reifyInputs(cex.model, fn, decoding, tsir).fractions.length > 0
+    } catch {
+      return undefined
+    }
+  }
+  const hasFractions = probe("model") ?? probe(FRACTION_SETS[0]!) ?? /\(jsFrac\s/.test(cex.model)
   let last: ReplayEvidence | undefined
-  for (const set of FRACTION_SETS) {
-    const attempt = await replayOnce(modulePath, tsir, fn, cex, query, set)
+  for (const decoding of hasFractions ? FRACTION_DECODINGS : FRACTION_DECODINGS.slice(0, 1)) {
+    const attempt = await replayOnce(modulePath, tsir, fn, cex, query, decoding)
     if (attempt.kind === "confirmed") return attempt.evidence
     last = attempt.evidence
-    // Without fractions every set decodes the same inputs: one attempt.
-    if ((attempt.evidence.fractions ?? []).length === 0) break
   }
   return last!
 }
@@ -593,31 +698,24 @@ async function replayModel(
  * as an SMT Bool term over the parameter constants (T-PS-15), or undefined
  * when the model binds no parameter (every model then decodes alike).
  *
- * Replay decodes a number exactly except a fraction, which only keeps its
- * identity pattern: equal ids get equal representatives, distinct ids
- * distinct ones. So the class fixes every non-fraction value, and for the
- * fraction positions only "is a fraction" plus which positions share an
- * identity. A parameter the model leaves unbound is unread by the query
- * (replay defaults it): it is left free, so the next model differs in what
- * the query reads. */
+ * Replay decodes every value exactly, fractions included: the first
+ * decoding uses the model's own fraction magnitudes (T-PS-17), and the
+ * representative sets depend only on which fractions are equal, which the
+ * values fix too. So the class fixes every value the model gives a bound
+ * parameter: the models it excludes are exactly those whose every decoding
+ * was replayed, and the next model may keep a position fractional with
+ * another magnitude (before T-PS-17 the class fixed only "is a fraction",
+ * so re-solving never tried a second magnitude). A parameter the model
+ * leaves unbound is unread by the query (replay defaults it): it is left
+ * free, so the next model differs in what the query reads. */
 export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): string | undefined {
   const entries = entriesBySymbol(model)
   const types = typeContextOf(tsir)
   const decls = recordDeclsOf(tsir)
   const parts: string[] = []
-  const fracGroups = new Map<string, string[]>()
   const visit = (term: string, value: string, type: TsirType, what: string): void => {
     const record = recordOf(type, types)
-    if (type.k === "num" || (type.k === "lit" && typeof type.value === "number")) {
-      const frac = /^\(jsFrac\s+(.+)\)$/.exec(value.trim())
-      if (frac === null) {
-        parts.push(`(= ${term} ${value})`)
-        return
-      }
-      parts.push(`(is-jsFrac ${term})`)
-      const id = frac[1]!.trim()
-      fracGroups.set(id, [...(fracGroups.get(id) ?? []), term])
-    } else if (type.k === "array") {
+    if (type.k === "array") {
       const items = sequenceItems(value, what)
       parts.push(`(= (seq.len ${term}) ${items.length})`)
       items.forEach((item, i) => visit(`(seq.nth ${term} ${i})`, item, type.elem, what))
@@ -627,7 +725,7 @@ export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): s
       const items = recordItems(value, record, what)
       record.fields.forEach((field, i) => visit(`(${selectorOf(decl, field.name)} ${term})`, items[i]!, field.type, `${what}.${field.name}`))
     } else {
-      parts.push(`(= ${term} ${value})`)
+      parts.push(`(= ${term} ${value.trim()})`)
     }
   }
   try {
@@ -638,11 +736,6 @@ export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): s
   } catch {
     return undefined
   }
-  const groups = [...fracGroups.values()]
-  for (const group of groups) {
-    for (const other of group.slice(1)) parts.push(`(= (fid ${group[0]!}) (fid ${other}))`)
-  }
-  if (groups.length > 1) parts.push(`(distinct ${groups.map((g) => `(fid ${g[0]!})`).join(" ")})`)
   if (parts.length === 0) return undefined
   return parts.length === 1 ? parts[0]! : `(and ${parts.join(" ")})`
 }
@@ -653,7 +746,7 @@ async function replayOnce(
   fn: TsirFunction,
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
-  fractionSet: readonly number[],
+  fractionSet: FractionDecoding,
 ): Promise<Attempt> {
   let inputs: ReifiedInputs
   try {

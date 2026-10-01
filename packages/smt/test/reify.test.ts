@@ -121,13 +121,16 @@ describe("reifyArgs", () => {
       "(define-fun |v:l:input.ts_f_a| () JsNum\n  (jsInt (- 1)))",
       "(define-fun |v:l:input.ts_f_b| () JsNum\n  jsNaN)",
       "(define-fun |v:l:input.ts_f_c| () JsNum\n  jsNegInf)",
-      "(define-fun |v:l:input.ts_f_d| () JsNum\n  (jsFrac 4))",
-      "(define-fun |v:l:input.ts_f_e| () JsNum\n  (jsFrac (- 2)))",
-      "(define-fun |v:l:input.ts_f_f| () JsNum\n  (jsFrac 4))",
+      "(define-fun |v:l:input.ts_f_d| () JsNum\n  (jsFrac 4 (/ 1.0 4.0)))",
+      "(define-fun |v:l:input.ts_f_e| () JsNum\n  (jsFrac (- 3) (/ 3.0 8.0)))",
+      "(define-fun |v:l:input.ts_f_f| () JsNum\n  (jsFrac 4 0.25))",
     ].join("\n")
-    // Equal fraction identities get equal representatives, distinct ones
-    // distinct representatives; the magnitude is not the model's.
-    expect(reifyInputs(model, fn)).toEqual({ args: [-1, Number.NaN, Number.NEGATIVE_INFINITY, 0.5, 1.5, 0.5], defaulted: [], fractions: ["d=0.5", "e=1.5", "f=0.5"] })
+    // A fraction (jsFrac k f) is k + f (T-PS-17): by default the model's own
+    // value, 4.25 and -2.625.
+    expect(reifyInputs(model, fn)).toEqual({ args: [-1, Number.NaN, Number.NEGATIVE_INFINITY, 4.25, -2.625, 4.25], defaulted: [], fractions: ["d=4.25", "e=-2.625", "f=4.25"] })
+    // The representative sets: equal values get equal representatives,
+    // distinct ones distinct representatives.
+    expect(reifyInputs(model, fn, FRACTION_SETS[0]).args.slice(3)).toEqual([0.5, 1.5, 0.5])
     expect(reifyInputs(model, fn, FRACTION_SETS[1]).args.slice(3)).toEqual([-0.5, -1.5, -0.5])
   })
 

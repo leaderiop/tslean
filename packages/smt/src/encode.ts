@@ -13,17 +13,21 @@ import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selec
  *   Definitional equalities of fresh constants are asserted unguarded: they
  *   cannot constrain the inputs.
  * - **JsNum (spec 006 via spec 010 §2).** A five-way datatype; `jsFrac`
- *   carries no magnitude, only an identity witness `fid` (same `fid` ⇒ same
- *   JavaScript value; distinct `fid`s say nothing). Every operator follows
- *   the spec 006 tables. Where the model *fails* (unsafe integer operand or
- *   result, a comparison that depends on an erased fraction, a zero's sign),
- *   the operator returns a **havoc** value: an uninterpreted function of the
- *   operand values (sound because equal JsNum values — fraction identities
- *   included — denote equal JavaScript values), constrained only by facts
- *   that hold for every JavaScript outcome of that case. Havoc over-approximates, so an
- *   unsat answer stays sound; each failing occurrence is also recorded in
- *   the `model-fail` flag so the driver can first look for counterexamples
- *   that never touch a havoc value (those must replay exactly).
+ *   carries the fraction's exact value, split into its floor (Int) and its
+ *   part in (0, 1) (Real) (T-PS-17; equal values are the same JavaScript
+ *   number). Every operator follows the spec
+ *   006 tables. Where the model *fails* (unsafe integer operand or result,
+ *   rounded fraction arithmetic, a zero's sign), the operator returns a
+ *   **havoc** value: an uninterpreted function of the operand values (sound
+ *   because equal JsNum values denote equal JavaScript values), constrained
+ *   only by facts that hold for every JavaScript outcome of that case.
+ *   Order questions over fractions compare exact values (real order: total
+ *   and transitive, and only asked of finite non-NaN operands). Havoc
+ *   over-approximates, so an unsat answer stays sound; each failing
+ *   occurrence (fraction comparisons and rounding included: the solver's
+ *   real need not be a double) is also recorded in the `model-fail` flag so
+ *   the driver can first look for counterexamples that never touch a havoc
+ *   value (those must replay exactly).
  * - **Model escapes.** An execution state the sorts cannot represent (an
  *   out-of-bounds array read yields `undefined`) is recorded in the
  *   `model-escape` flag instead of being dropped; the driver must not report
@@ -81,7 +85,10 @@ const PA = "(payload a)"
 const PB = "(payload b)"
 const NAN_EITHER = "(or (is-jsNaN a) (is-jsNaN b))"
 const INT_BOTH = "(and (is-jsInt a) (is-jsInt b))"
-const SAME_FRAC = "(and (is-jsFrac a) (is-jsFrac b) (= (fid a) (fid b)))"
+const SAME_FRAC = "(and (is-jsFrac a) (is-jsFrac b) (= a b))"
+/** 2^52: every binary64 value at least this large in magnitude is an
+ * integer, so a fraction lies strictly inside (−2^52, 2^52). */
+const FRAC_BOUND = "4503599627370496"
 
 /** The JsNum datatype and the spec 006 operator tables. Each `*Fail`
  * predicate is exactly the "fail e" rows of the operator's table (plus the
@@ -90,19 +97,31 @@ const SAME_FRAC = "(and (is-jsFrac a) (is-jsFrac b) (= (fid a) (fid b)))"
 export const PRELUDE = [
   `(declare-datatypes ((${JS_NUM} 0)) ((
   (jsInt (payload Int))
-  (jsFrac (fid Int))
+  (jsFrac (fint Int) (fpart Real))
   jsNaN
   jsPosInf
   jsNegInf
 )))`,
   `(define-fun safeInt ((i Int)) Bool (and (<= (- ${MAX_SAFE}) i) (<= i ${MAX_SAFE})))`,
+  // A fraction is its exact value split at its floor (T-PS-17): the
+  // integer `fint` and the part `fpart` in (0, 1). Integers and reals then
+  // never meet in one constraint (Z3 does not decide mixed ones such as
+  // k < p < k + 1 over cast integers). Well-formed: every non-integral
+  // binary64 value lies strictly inside (−2^52, 2^52).
+  `(define-fun wf ((a ${JS_NUM})) Bool (=> (is-jsFrac a) (and (< 0.0 (fpart a)) (< (fpart a) 1.0) (<= (- ${FRAC_BOUND}) (fint a)) (< (fint a) ${FRAC_BOUND}))))`,
+  // The real order of two finite, non-NaN numbers (exact values; a
+  // fraction never equals an integer): integers by payload, a fraction
+  // against an integer by its floor, two fractions lexicographically.
+  `(define-fun ordLt ((a ${JS_NUM}) (b ${JS_NUM})) Bool (ite ${INT_BOTH} (< ${PA} ${PB}) (ite (is-jsInt a) (<= ${PA} (fint b)) (ite (is-jsInt b) (< (fint a) ${PB}) (or (< (fint a) (fint b)) (and (= (fint a) (fint b)) (< (fpart a) (fpart b))))))))`,
+  `(define-fun ordLe ((a ${JS_NUM}) (b ${JS_NUM})) Bool (ite ${INT_BOTH} (<= ${PA} ${PB}) (ite (is-jsInt a) (<= ${PA} (fint b)) (ite (is-jsInt b) (< (fint a) ${PB}) (or (< (fint a) (fint b)) (and (= (fint a) (fint b)) (<= (fpart a) (fpart b))))))))`,
   `(define-fun isInf ((a ${JS_NUM})) Bool (or (is-jsPosInf a) (is-jsNegInf a)))`,
   `(define-fun isZero ((a ${JS_NUM})) Bool (and (is-jsInt a) (= (payload a) 0)))`,
   `(define-fun isPos ((a ${JS_NUM})) Bool (or (is-jsPosInf a) (and (is-jsInt a) (> (payload a) 0))))`,
   `(define-fun numTruthy ((a ${JS_NUM})) Bool (not (or (is-jsNaN a) (isZero a))))`,
   // -a: int negates (a zero folds to int 0), infinities swap, NaN stays; a
-  // negated fraction is a different value, so it takes a fresh identity f.
-  `(define-fun numNeg ((a ${JS_NUM}) (f Int)) ${JS_NUM} (ite (is-jsInt a) (jsInt (- ${PA})) (ite (is-jsPosInf a) jsNegInf (ite (is-jsNegInf a) jsPosInf (ite (is-jsFrac a) (jsFrac f) a)))))`,
+  // fraction's negation is exact (binary64 negation is): −(k + f) is
+  // (−k − 1) + (1 − f).
+  `(define-fun numNeg ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsInt a) (jsInt (- ${PA})) (ite (is-jsPosInf a) jsNegInf (ite (is-jsNegInf a) jsPosInf (ite (is-jsFrac a) (jsFrac (- (- (fint a)) 1) (- 1.0 (fpart a))) a)))))`,
   // a + b (spec 006 §3): unsafe int operand/result → unsafeNumber; a
   // remaining case with a fraction → nonIntegral.
   `(define-fun addFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (not (and (safeInt ${PA}) (safeInt ${PB}) (safeInt (+ ${PA} ${PB})))) (and (not (isInf a)) (not (isInf b))))))`,
@@ -110,10 +129,15 @@ export const PRELUDE = [
   // a * b.
   `(define-fun mulFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (not (and (safeInt ${PA}) (safeInt ${PB}) (safeInt (* ${PA} ${PB})))) (ite (or (isInf a) (isInf b)) (or (is-jsFrac a) (is-jsFrac b)) (not (or (isZero a) (isZero b)))))))`,
   `(define-fun numMul ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (mulFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (jsInt (* ${PA} ${PB})) (ite (or (isInf a) (isInf b)) (ite (or (isZero a) (isZero b)) jsNaN (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf)) (jsInt 0))))))`,
-  // a / b: a non-divisible safe quotient is a fraction (fresh identity f);
-  // a nonzero value over zero depends on the zero's sign (signOfZero).
+  // Floor of the quotient of two ints (SMT-LIB div is Euclidean).
+  `(define-fun idivFloor ((i Int) (j Int)) Int (ite (> j 0) (div i j) (div (- i) (- j))))`,
+  // a / b: a non-divisible safe quotient is a fraction: the rounded quotient
+  // has the floor of a / b and a part f in (0, 1) (a havoc Real, see
+  // Encoder.numArith); a nonzero value over zero depends on the zero's sign
+  // (signOfZero).
   `(define-fun divFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (ite ${INT_BOTH} (or (not (safeInt ${PA})) (not (safeInt ${PB})) (and (= ${PB} 0) (not (= ${PA} 0)))) (ite (and (isInf a) (isInf b)) false (ite (and (isInf a) (is-jsInt b)) (= ${PB} 0) (ite (and (is-jsInt a) (isInf b)) false true))))))`,
-  `(define-fun numDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM}) (f Int)) ${JS_NUM} (ite (divFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (ite (= ${PB} 0) jsNaN (ite (= (mod ${PA} ${PB}) 0) (jsInt (div ${PA} ${PB})) (jsFrac f))) (ite (and (isInf a) (isInf b)) jsNaN (ite (isInf a) (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf) (jsInt 0)))))))`,
+  `(define-fun divFrac ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and ${INT_BOTH} (not (divFail a b)) (not (= ${PB} 0)) (not (= (mod ${PA} ${PB}) 0))))`,
+  `(define-fun numDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM}) (f Real)) ${JS_NUM} (ite (divFail a b) h (ite ${NAN_EITHER} jsNaN (ite ${INT_BOTH} (ite (= ${PB} 0) jsNaN (ite (= (mod ${PA} ${PB}) 0) (jsInt (div ${PA} ${PB})) (jsFrac (idivFloor ${PA} ${PB}) f))) (ite (and (isInf a) (isInf b)) jsNaN (ite (isInf a) (ite (= (isPos a) (isPos b)) jsPosInf jsNegInf) (jsInt 0)))))))`,
   // a % b: ECMAScript remainder truncates (Int.tmod); x % 0 is NaN for every x;
   // a finite x % ±Infinity is x itself, fractions included (exact).
   `(define-fun tmod ((i Int) (j Int)) Int (ite (>= i 0) (mod i (abs j)) (- (mod (- i) (abs j)))))`,
@@ -122,21 +146,28 @@ export const PRELUDE = [
   // Math.floor(a / b) recognized as floor division (spec 006 §3.1): exact
   // for safe ints with a nonzero divisor; every other case is havoc.
   `(define-fun floorDivFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (not (and ${INT_BOTH} (safeInt ${PA}) (safeInt ${PB}) (not (= ${PB} 0)))))`,
-  `(define-fun numFloorDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (floorDivFail a b) h (jsInt (ite (> ${PB} 0) (div ${PA} ${PB}) (div (- ${PA}) (- ${PB}))))))`,
+  `(define-fun numFloorDiv ((a ${JS_NUM}) (b ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (floorDivFail a b) h (jsInt (idivFloor ${PA} ${PB}))))`,
   // Math.floor/ceil/trunc/round of one number (spec 006 §3.1): an integer
   // (unsafe ones included: every binary64 value that large is integral),
-  // NaN and the infinities are fixpoints; a fraction's result depends on its
-  // erased magnitude (nonIntegral) and is the havoc h (T-PS-15).
-  `(define-fun numRound ((a ${JS_NUM}) (h ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) h a))`,
-  // Ordering (spec 006 §4): NaN is unordered, infinities are ordered, a
-  // fraction against an int or a different fraction is nonIntegral.
+  // NaN and the infinities are fixpoints; a fraction k + f rounds exactly
+  // (T-PS-17): floor k, ceil k + 1, trunc towards zero, round k + 1 when
+  // f >= 1/2 (ties up). −0 results (Math.ceil(-0.5)) fold into jsInt 0
+  // like every zero.
+  `(define-fun numFloor ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (jsInt (fint a)) a))`,
+  `(define-fun numCeil ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (jsInt (+ (fint a) 1)) a))`,
+  `(define-fun numTrunc ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (jsInt (ite (>= (fint a) 0) (fint a) (+ (fint a) 1))) a))`,
+  `(define-fun numRound ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (jsInt (ite (>= (fpart a) 0.5) (+ (fint a) 1) (fint a))) a))`,
+  // Ordering (spec 006 §4): NaN is unordered, infinities are ordered. A
+  // fraction against an int or a different fraction (the nonIntegral rows)
+  // compares the exact values (ordLt/ordLe): on these rows both operands
+  // are finite and not NaN, where JavaScript's order is the real order
+  // (T-PS-17).
   `(define-fun cmpFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (not ${NAN_EITHER}) (not (isInf a)) (not (isInf b)) (or (is-jsFrac a) (is-jsFrac b)) (not ${SAME_FRAC})))`,
-  `(define-fun numLt ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (cmpFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (< ${PA} ${PB}) (ite ${SAME_FRAC} false (ite (is-jsNegInf a) (not (is-jsNegInf b)) (ite (is-jsPosInf a) false (is-jsPosInf b))))))))`,
-  `(define-fun numLe ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (cmpFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (<= ${PA} ${PB}) (ite ${SAME_FRAC} true (ite (is-jsNegInf a) true (is-jsPosInf b)))))))`,
-  // Strict equality: NaN equals nothing; a fraction equals only a fraction
-  // with the same identity; two distinct identities are nonIntegral.
-  `(define-fun eqFail ((a ${JS_NUM}) (b ${JS_NUM})) Bool (and (is-jsFrac a) (is-jsFrac b) (not (= (fid a) (fid b)))))`,
-  `(define-fun numEq ((a ${JS_NUM}) (b ${JS_NUM}) (h Bool)) Bool (ite (eqFail a b) h (ite ${NAN_EITHER} false (ite ${INT_BOTH} (= ${PA} ${PB}) (= a b)))))`,
+  `(define-fun numLt ((a ${JS_NUM}) (b ${JS_NUM})) Bool (ite (cmpFail a b) (ordLt a b) (ite ${NAN_EITHER} false (ite ${INT_BOTH} (< ${PA} ${PB}) (ite ${SAME_FRAC} false (ite (is-jsNegInf a) (not (is-jsNegInf b)) (ite (is-jsPosInf a) false (is-jsPosInf b))))))))`,
+  `(define-fun numLe ((a ${JS_NUM}) (b ${JS_NUM})) Bool (ite (cmpFail a b) (ordLe a b) (ite ${NAN_EITHER} false (ite ${INT_BOTH} (<= ${PA} ${PB}) (ite ${SAME_FRAC} true (ite (is-jsNegInf a) true (is-jsPosInf b)))))))`,
+  // Strict equality: NaN equals nothing; a fraction equals exactly the
+  // fractions of the same value.
+  `(define-fun numEq ((a ${JS_NUM}) (b ${JS_NUM})) Bool (ite ${NAN_EITHER} false (ite ${INT_BOTH} (= ${PA} ${PB}) (= a b))))`,
 ].join("\n")
 
 export interface RecordDecl {
@@ -239,11 +270,50 @@ export function smtName(id: string): string {
 
 /** What a fresh constant is named after: one of the encoder's own bases
  * (a simple symbol `<base>_<n>`), or a program local (`localCopySymbol`). */
-type FreshBase = "g" | "fid" | "iter" | "hv_div0" | { readonly local: string }
+type FreshBase = "g" | "iter" | "hv_div0" | { readonly local: string }
 
 /** An SMT integer numeral (SMT-LIB has no negative literals). */
 function intLit(value: bigint): string {
   return value < 0n ? `(- ${String(-value)})` : String(value)
+}
+
+/** A finite binary64 number as an exact dyadic rational m / 2^k (k ≥ 0):
+ * every such number is one. `0.1` is 3602879701896397 / 2^55, not 1/10. */
+function dyadic(value: number): { readonly m: bigint; readonly k: number } {
+  if (!Number.isFinite(value)) throw new Error(`dyadic: ${value} is not finite`)
+  let scaled = value
+  let k = 0
+  // Doubling is exact: no overflow (a non-integral double is below 2^52 in
+  // magnitude, and an integral one needs no doubling).
+  while (!Number.isInteger(scaled)) {
+    scaled *= 2
+    k += 1
+  }
+  return { m: BigInt(scaled), k }
+}
+
+function realTerm(m: bigint, k: number): string {
+  const magnitude = k === 0 ? `${m < 0n ? -m : m}.0` : `(/ ${m < 0n ? -m : m}.0 ${2n ** BigInt(k)}.0)`
+  return m < 0n ? `(- ${magnitude})` : magnitude
+}
+
+/** The exact value of a finite binary64 number as an SMT Real term. */
+export function exactReal(value: number): string {
+  const { m, k } = dyadic(value)
+  return realTerm(m, k)
+}
+
+/** A fraction literal as the model's `(jsFrac k f)`: its floor k and its
+ * part f = value − k in (0, 1), both exact (T-PS-17). The part is computed
+ * over the rationals: in binary64, `-0.1 - Math.floor(-0.1)` rounds (0.9 has
+ * a coarser ulp than 0.1). */
+export function fractionTerm(value: number): string {
+  if (!Number.isFinite(value) || Number.isInteger(value)) throw new Error(`fractionTerm: ${value} is not a fraction`)
+  const { m, k } = dyadic(value)
+  const scale = 2n ** BigInt(k)
+  // Floor division of m by 2^k (BigInt division truncates towards zero).
+  const floor = m >= 0n ? m / scale : -((-m + scale - 1n) / scale)
+  return `(jsFrac ${intLit(floor)} ${realTerm(m - floor * scale, k)})`
 }
 
 interface Val {
@@ -313,7 +383,6 @@ class Encoder {
   private readonly failTerms: string[] = []
   private readonly memo = new Map<string, string>()
   private readonly havocFns = new Set<string>()
-  private readonly fracLiterals: string[] = []
   private readonly records: ReadonlyMap<string, RecordDecl>
   private readonly aliases: ReadonlyMap<string, TsirType>
   private readonly depth: number
@@ -322,6 +391,8 @@ class Encoder {
   /** Number inputs, and those already read (see `expr`, case "var"). */
   private readonly numInputs = new Set<string>()
   private readonly readInputs = new Set<string>()
+  /** Well-formedness facts of each input, asserted at its first read. */
+  private readonly inputFacts = new Map<string, readonly string[]>()
 
   constructor(tsir: TsirModule, depth: number) {
     this.records = recordDeclsOf(tsir)
@@ -351,7 +422,6 @@ class Encoder {
       for (const ens of specs.ensures) ensures.push(this.truthy(this.expr(ens, path), "ensures"))
     }
 
-    if (this.fracLiterals.length > 1) this.assertions.push(`(assert (distinct ${this.fracLiterals.join(" ")}))`)
     this.declarations.push("(declare-const model-fail Bool)")
     this.assertions.push(`(assert (= model-fail ${or(...this.failTerms)}))`)
     this.declarations.push("(declare-const model-escape Bool)")
@@ -385,11 +455,38 @@ class Encoder {
     this.declarations.push(`(declare-const ${name} ${sort})`)
     if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${this.depth}))`)
     if (sort === JS_NUM) this.numInputs.add(name)
+    // Every JavaScript input is well-formed (a fraction's part lies in
+    // (0, 1), its floor inside [−2^52, 2^52)): true of every input, so
+    // unguarded, and asserted at the first read like the model failure of
+    // an unsafe input (an unread parameter stays unbound and is defaulted).
+    const facts = this.wellFormed(name, sort, 0)
+    if (facts.length > 0) this.inputFacts.set(name, facts)
     if (type.k === "lit") {
       const lit = this.literal(type.value)
       if (lit !== undefined) this.assertions.push(`(assert (= ${name} ${lit.t}))`)
     }
     return { t: name, s: sort }
+  }
+
+  /** The well-formedness facts of an input value of sort `sort`: its
+   * numbers, the first N elements of its arrays, its records' fields. */
+  private wellFormed(term: string, sort: string, nesting: number): readonly string[] {
+    if (sort === JS_NUM) return [`(wf ${term})`]
+    // Record declarations are acyclic (recordDeclsOf); the nesting cap only
+    // bounds arrays of arrays.
+    if (nesting > 4) return []
+    const seq = /^\(Seq (.+)\)$/.exec(sort)
+    if (seq !== null && sort !== STR) {
+      const facts: string[] = []
+      for (let i = 0; i < this.depth; i += 1) {
+        const inner = this.wellFormed(`(seq.nth ${term} ${i})`, seq[1]!, nesting + 1)
+        if (inner.length > 0) facts.push(`(=> (< ${i} (seq.len ${term})) ${and(...inner)})`)
+      }
+      return facts
+    }
+    const record = [...this.records.values()].find((decl) => decl.sort === sort)
+    if (record === undefined) return []
+    return record.fields.flatMap((field) => this.wellFormed(`(${selectorOf(record, field.name)} ${term})`, field.sort, nesting + 1))
   }
 
   private fresh(base: FreshBase, sort: string): string {
@@ -416,10 +513,11 @@ class Encoder {
 
   /** The havoc value of a failing operator: an uninterpreted function of
    * the operands, declared once per operator. Congruence is sound because
-   * the operands are JsNum *values* — a fraction carries its identity, so
+   * the operands are JsNum *values* — a fraction carries its exact value, so
    * equal SMT values denote equal JavaScript values — and it keeps
    * `x + x === x + x` (and a result bound to `x` versus `x` itself) exact.
-   * `facts` are asserted for this application only. */
+   * `facts` are asserted for this application only; a JsNum result is also
+   * well-formed (every JavaScript result is). */
   private havoc(fn: string, args: readonly string[], sort: string, facts: (h: string) => readonly string[] = () => []): string {
     if (!this.havocFns.has(fn)) {
       this.havocFns.add(fn)
@@ -432,14 +530,9 @@ class Encoder {
     if (!this.memo.has(key)) {
       this.memo.set(key, term)
       for (const fact of facts(term)) this.assertions.push(`(assert ${fact})`)
+      if (sort === JS_NUM) this.assertions.push(`(assert (wf ${term}))`)
     }
     return term
-  }
-
-  /** The identity of a fraction an operator produces (a negation, a
-   * non-divisible quotient): also a function of the operand values. */
-  private fracId(fn: string, args: readonly string[]): string {
-    return this.havoc(fn, args, "Int")
   }
 
   private reportUnsupported(detail: string): void {
@@ -777,16 +870,10 @@ class Encoder {
     if (value === Number.POSITIVE_INFINITY) return { t: "jsPosInf", s: JS_NUM }
     if (value === Number.NEGATIVE_INFINITY) return { t: "jsNegInf", s: JS_NUM }
     if (Number.isInteger(value)) return { t: `(jsInt ${intLit(BigInt(value))})`, s: JS_NUM }
-    // A fractional literal: one identity per distinct literal value, and
-    // distinct literal values get distinct identities.
-    const key = JSON.stringify(["lit", String(value)])
-    let id = this.memo.get(key)
-    if (id === undefined) {
-      id = this.fresh("fid", "Int")
-      this.memo.set(key, id)
-      this.fracLiterals.push(id)
-    }
-    return { t: `(jsFrac ${id})`, s: JS_NUM }
+    // A fractional literal is its exact binary64 value (T-PS-17): distinct
+    // literals are distinct values, and a literal is ordered against every
+    // integer (`-1 < -0.5 < 0`).
+    return { t: fractionTerm(value), s: JS_NUM }
   }
 
   /** JavaScript truthiness of a value as a Bool term. */
@@ -821,40 +908,25 @@ class Encoder {
     return "false"
   }
 
-  /** The havoc of `a <= b` on its failing rows: one uninterpreted function
-   * for every order question (T-PS-15). On those rows both operands are
-   * finite, non-NaN numbers, which JavaScript orders totally: `a < b` is
-   * `!(b <= a)`, `a === b` is `a <= b && b <= a`, `a <= b || b <= a`, and
-   * a fraction and a non-fraction (never equal) are strictly ordered.
-   * Deriving `<` and `===` from `<=` keeps those identities in the model
-   * (independent `hv_lt`/`hv_le` let `!(a < b) && !(a >= b)` hold for a
-   * fraction `a` and a number `b`: an unconfirmable counterexample). */
-  private leHavoc(a: string, b: string): string {
-    return this.havoc("hv_le", [a, b], BOOL, (h) => [
-      `(or ${h} (hv_le ${b} ${a}))`,
-      // A fraction and a non-fraction are never equal, so they are strictly
-      // ordered. Only on the failing rows: equal values (hv_le x x) must
-      // stay consistent with totality.
-      `(=> (and (cmpFail ${a} ${b}) (not (and (is-jsFrac ${a}) (is-jsFrac ${b})))) (not (and ${h} (hv_le ${b} ${a}))))`,
-    ])
-  }
-
+  /** `a < b`, `a <= b`, `a === b` (spec 006 §4). The rows with a fraction
+   * (cmpFail) compare the exact values in the reals (T-PS-17): there both
+   * operands are finite and not NaN, and JavaScript compares finite numbers
+   * by their exact values, so the real order is the JavaScript order — total
+   * and transitive, which the model now knows (`a < b && b < c && c <= a`
+   * is unsat). NaN and the infinities never reach it: their rows are
+   * decided exactly by the tables, and NaN stays unordered (`!(a < b)` is
+   * not `b <= a`). */
   private numCompare(op: "lt" | "le" | "eq", a: string, b: string, guard: string): string {
     if (op === "eq" && a === b) return `(not (is-jsNaN ${a}))`
-    const h =
-      op === "le" ? this.leHavoc(a, b)
-      : op === "lt" ? not(this.leHavoc(b, a))
-      : `(and ${this.leHavoc(a, b)} ${this.leHavoc(b, a)})`
-    // Two fractions compare exactly in the model only through equal
-    // identities, and the solver chooses which identities coincide (a
-    // quotient's `fid_div` with a literal's, an input's with a literal's),
-    // which replay cannot reproduce: `x === 1.5` became an "exact"
-    // counterexample decoded as x = 0.5 (reviewer finding on T-PS-10).
-    // Such a comparison is a model failure: the answer stays sound (the
-    // value is unchanged), only the exact tier stops trusting it.
-    this.fail(guard, or(op === "eq" ? `(eqFail ${a} ${b})` : `(cmpFail ${a} ${b})`, `(and (is-jsFrac ${a}) (is-jsFrac ${b}))`))
+    // A comparison with a fraction is exact over the model's reals, but the
+    // solver's real need not be a binary64 value, and which fractions it
+    // makes equal (a quotient's value and a literal's) replay cannot
+    // reproduce: `x === 1.5` became an "exact" counterexample decoded as
+    // x = 0.5 (reviewer finding on T-PS-10). Such a comparison is a model
+    // failure: the answer stays sound, only the exact tier stops trusting it.
+    this.fail(guard, or(op === "eq" ? "false" : `(cmpFail ${a} ${b})`, `(and (is-jsFrac ${a}) (is-jsFrac ${b}))`))
     const fn = op === "lt" ? "numLt" : op === "le" ? "numLe" : "numEq"
-    return `(${fn} ${a} ${b} ${h})`
+    return `(${fn} ${a} ${b})`
   }
 
   /** The havoc of a quotient whose divisor may be zero. `jsInt 0` folds +0
@@ -866,32 +938,20 @@ class Encoder {
    * divisor takes its own unconstrained value instead. */
   private zeroDivisorHavoc(divisor: string, congruent: string, notNaN: boolean): string {
     const own = this.fresh("hv_div0", JS_NUM)
+    this.assertions.push(`(assert (wf ${own}))`)
     if (notNaN) this.assertions.push(`(assert (not (is-jsNaN ${own})))`)
     return `(ite (isZero ${divisor}) ${own} ${congruent})`
   }
 
   /** `Math.floor/ceil/trunc/round(a)` (T-PS-15). Exact on integers, NaN and
-   * the infinities; on a fraction the result is the havoc of the member,
-   * constrained by what holds for every fraction: the result is a safe
-   * integer (a non-integral binary64 value is below 2^52 in magnitude), and
-   * for floor/ceil/trunc it lies strictly on the matching side of `a`
-   * (`Math.floor(0.5) < 0.5`, `Math.trunc(-0.5) > -0.5`); `round` goes
-   * either way. `−0` results (`Math.ceil(-0.5)`) fold into `jsInt 0` like
-   * every zero (spec 010 §2). */
+   * the infinities; on a fraction the prelude rounds its exact value
+   * (T-PS-17: `Math.floor(0.3) === 0`, `Math.round(-0.25)` is −0, folded
+   * into `jsInt 0`). A fraction operand is still a model failure: the
+   * solver's real need not be a binary64 value replay can pass. */
   private numRound(kind: RoundKind, a: string, guard: string): string {
-    const below = (h: string): string => and(this.leHavoc(h, a), not(this.leHavoc(a, h)))
-    const above = (h: string): string => and(this.leHavoc(a, h), not(this.leHavoc(h, a)))
-    const side = (h: string): string => {
-      switch (kind) {
-        case "floor": return below(h)
-        case "ceil": return above(h)
-        case "trunc": return `(ite ${this.leHavoc(a, "(jsInt 0)")} ${above(h)} ${below(h)})`
-        case "round": return "true"
-      }
-    }
-    const h = this.havoc(`hv_${kind}`, [a], JS_NUM, (h) => [`(=> (is-jsFrac ${a}) ${and(`(is-jsInt ${h})`, `(safeInt (payload ${h}))`, side(h))})`])
     this.fail(guard, `(is-jsFrac ${a})`)
-    return `(numRound ${a} ${h})`
+    const fn = kind === "floor" ? "numFloor" : kind === "ceil" ? "numCeil" : kind === "trunc" ? "numTrunc" : "numRound"
+    return `(${fn} ${a})`
   }
 
   /** Arithmetic with the spec 006 failure rows as havoc. Every failing row
@@ -902,7 +962,7 @@ class Encoder {
     switch (op) {
       case "add":
       case "sub": {
-        const rhs = op === "sub" ? `(numNeg ${b} ${this.fracId("fid_neg", [b])})` : b
+        const rhs = op === "sub" ? `(numNeg ${b})` : b
         const h = this.havoc("hv_add", [a, rhs], JS_NUM, notNaN)
         this.fail(guard, `(addFail ${a} ${rhs})`)
         return `(numAdd ${a} ${rhs} ${h})`
@@ -915,7 +975,13 @@ class Encoder {
       case "div": {
         const h = this.zeroDivisorHavoc(b, this.havoc("hv_div", [a, b], JS_NUM, notNaN), true)
         this.fail(guard, `(divFail ${a} ${b})`)
-        return `(numDiv ${a} ${b} ${h} ${this.fracId("fid_div", [a, b])})`
+        // A non-divisible quotient of safe ints is the rounded quotient, a
+        // fraction strictly between the neighbouring integers of a / b: its
+        // distance to them is at least 1/|b|, more than half an ulp of
+        // |a / b| < 2^53 / |b|, and rounding is monotone. The prelude gives
+        // it the floor of a / b; its part is this havoc Real in (0, 1).
+        const f = this.havoc("hv_fdiv", [a, b], "Real", (f) => [`(=> (divFrac ${a} ${b}) (and (< 0.0 ${f}) (< ${f} 1.0)))`])
+        return `(numDiv ${a} ${b} ${h} ${f})`
       }
       case "mod": {
         const h = this.havoc("hv_mod", [a, b], JS_NUM, notNaN)
@@ -962,9 +1028,10 @@ class Encoder {
         // model that uses one is not exact (replay refuses to decode it).
         // Recorded at the first read, so an unused parameter stays out of
         // the script and replay defaults it (T-PS-11).
-        if (this.numInputs.has(bound.t) && !this.readInputs.has(bound.t)) {
+        if (!this.readInputs.has(bound.t)) {
           this.readInputs.add(bound.t)
-          this.fail("true", unrepresentable(bound.t))
+          if (this.numInputs.has(bound.t)) this.fail("true", unrepresentable(bound.t))
+          for (const fact of this.inputFacts.get(bound.t) ?? []) this.assertions.push(`(assert ${fact})`)
         }
         return bound
       }
@@ -1018,7 +1085,7 @@ class Encoder {
         const b = args[1]?.t ?? "jsNaN"
         switch (expr.op) {
           case "neg":
-            return { t: `(numNeg ${a} ${this.fracId("fid_neg", [a])})`, s: JS_NUM }
+            return { t: `(numNeg ${a})`, s: JS_NUM }
           case "lt":
             return { t: this.numCompare("lt", a, b, path.g), s: BOOL }
           case "le":

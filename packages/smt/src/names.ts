@@ -2,12 +2,13 @@
  *
  * The encoder declares two families of symbols:
  *
- * - **Internal** symbols it chooses itself: the prelude (`JsNum`, `numAdd`,
- *   …), `result`, `bound-exceeded`, `model-fail`, `model-escape`, the havoc
- *   functions (`hv_add`, `fid_div`, …) and its own fresh constants
- *   (`g_<n>`, `fid_<n>`, `iter_<n>`, `hv_div0_<n>`). Every one is a *simple*
- *   symbol over `[A-Za-z0-9_-]`; the fresh ones carry the encoder's unique
- *   counter, so they are distinct among themselves.
+ * - **Internal** symbols it chooses itself: the prelude (`JsNum`, `fint`,
+ *   `fpart`, `wf`, `ordLt`, `numAdd`, …), `result`, `bound-exceeded`,
+ *   `model-fail`, `model-escape`, the havoc functions (`hv_add`, `hv_fdiv`,
+ *   …) and its own fresh constants (`g_<n>`, `iter_<n>`, `hv_div0_<n>`).
+ *   Every one is a *simple* symbol over `[A-Za-z0-9_-]`; the fresh ones
+ *   carry the encoder's unique counter, so they are distinct among
+ *   themselves.
  * - **Program** symbols spelled from a TSIR id or a record field name: a
  *   parameter or local (`v`), the numbered copies of a local the encoder
  *   defines (`v` with a counter), a record's sort (`rec`), constructor

@@ -128,8 +128,8 @@ describe("encodeFunction", () => {
     const { script } = encodeFunction(moduleWithTransfer, "transfer", 3)
     expect(script).toContain("(declare-datatypes ((JsNum 0))")
     expect(script).toContain("(jsInt (payload Int))")
-    // A fraction carries no magnitude, only an identity witness (spec 010 §2).
-    expect(script).toContain("(jsFrac (fid Int))")
+    // A fraction carries its exact value, split at its floor (spec 010 §2).
+    expect(script).toContain("(jsFrac (fint Int) (fpart Real))")
   })
 
   it("emits Seq(BitVec 16) for string parameters", () => {
