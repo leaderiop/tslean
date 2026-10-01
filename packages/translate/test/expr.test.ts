@@ -97,7 +97,8 @@ describe("evaluation order (ANF)", () => {
     const doBody = emitExprDo(e, ctx())
     // The fallible right operand is bound INSIDE the branch that reaches it.
     expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
-    expect(doBody).toMatch(/^ {4}let f_1 ← f$/m)
+    // A module function is referenced by its qualified name (T-P2-55).
+    expect(doBody).toMatch(/^ {4}let f_1 ← TsLeanCorpus\.M\.f$/m)
     expect(doBody).toMatch(/^ {2}else do$/m)
     expect(doBody).not.toMatch(/^let f_1 ←/m)
   })
@@ -120,7 +121,7 @@ describe("emission shapes", () => {
   it("emits optional chaining as Option.map over the projection", () => {
     const e = expr({ k: "field", obj: X, name: "next", optionalChain: true })
     const t = text(e)
-    expect(t).toBe("(Option.map (fun o => o.next) x)")
+    expect(t).toBe("(_root_.Option.map (fun o => o.next) x)")
   })
 
   it("emits optional chaining over an optional field as Option.bind with the option FIRST (Lean core argument order)", () => {
@@ -131,7 +132,7 @@ describe("emission shapes", () => {
       ["t:input.ts#R", { k: "record", id: "t:input.ts#R", name: "R", exact: true, fields: [{ name: "next", type: NUM, optional: true }] }],
     ])
     const { doc } = emitExpr(e, { ...ctx(), decls } as never)
-    expect(print(doc)).toBe("(Option.bind o (fun o => o.next))")
+    expect(print(doc)).toBe("(_root_.Option.bind o (fun o => o.next))")
   })
 
   it("emits a spread update as a record update", () => {

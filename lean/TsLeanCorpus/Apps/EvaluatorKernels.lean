@@ -17,8 +17,8 @@ end TsLeanCorpus.Apps.EvaluatorKernels
 
 namespace TsLeanCorpus.Apps.EvaluatorKernels
 -- generated from apps/evaluator-kernels.ts — do not edit
-def historyUnknown : Enum_EnumActedNotActedUnknown := (TsLean.JsString.ofUtf16 "Unknown")
-def ERROR_CODES : (List Record_ErrorCode) := (TsLean.List.ofArray [({ tag := (TsLean.JsString.ofUtf16 "AuthorizationDenied"), code := (TsLean.JsNum.int 1001) } : Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "AttributeStoreOutage"), code := (TsLean.JsNum.int 1002) } : Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "HistoryUnknown"), code := (TsLean.JsNum.int 1003) } : Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "ObligationUndischarged"), code := (TsLean.JsNum.int 1004) } : Record_ErrorCode)])
+def historyUnknown : TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown := (TsLean.JsString.ofUtf16 "Unknown")
+def ERROR_CODES : (List TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode) := (TsLean.List.ofArray [({ tag := (TsLean.JsString.ofUtf16 "AuthorizationDenied"), code := (TsLean.JsNum.int 1001) } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "AttributeStoreOutage"), code := (TsLean.JsNum.int 1002) } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "HistoryUnknown"), code := (TsLean.JsNum.int 1003) } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode), ({ tag := (TsLean.JsString.ofUtf16 "ObligationUndischarged"), code := (TsLean.JsNum.int 1004) } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode)])
 def allOf {ε : Type} (applies : (List Bool)) : TsLean.JsResult ε Bool :=
   do
     let findM_1 ← TsLean.Array.findM (fun (a : Bool) => do
@@ -35,19 +35,19 @@ def anyOf {ε : Type} (applies : (List Bool)) : TsLean.JsResult ε Bool :=
     if (first).isNone then
       return false
     return true
-def hasActedPolicy {ε : Type} (answer : Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+def hasActedPolicy {ε : Type} (answer : TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit :=
   do
     if (answer == (TsLean.JsString.ofUtf16 "Acted")) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def hasNotActedPolicy {ε : Type} (answer : Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+def hasNotActedPolicy {ε : Type} (answer : TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit :=
   do
     if (answer == (TsLean.JsString.ofUtf16 "NotActed")) then
       return (TsLean.JsString.ofUtf16 "Permit")
     return (TsLean.JsString.ofUtf16 "Deny")
-def notHasActedNaive {ε : Type} (answer : Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε Enum_EnumDenyPermit :=
+def notHasActedNaive {ε : Type} (answer : TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown) : TsLean.JsResult ε TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit :=
   do
-    let hasActedPolicy_3 ← hasActedPolicy answer
+    let hasActedPolicy_3 ← TsLeanCorpus.Apps.EvaluatorKernels.hasActedPolicy answer
     let acted := hasActedPolicy_3
     if (acted == (TsLean.JsString.ofUtf16 "Permit")) then
       return (TsLean.JsString.ofUtf16 "Deny")

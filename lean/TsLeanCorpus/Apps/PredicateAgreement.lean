@@ -21,10 +21,10 @@ end TsLeanCorpus.Apps.PredicateAgreement
 
 namespace TsLeanCorpus.Apps.PredicateAgreement
 -- generated from apps/predicate-agreement.ts — do not edit
-def compileLeaf {ε : Type} (c : Record_Compare) : TsLean.JsResult ε Record_RowFilter :=
+def compileLeaf {ε : Type} (c : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter :=
   do
-    return ({ op := c.op, value := c.bound } : Record_RowFilter)
-def evalMatcher {ε : Type} (c : Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+    return ({ op := c.op, value := c.bound } : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter)
+def evalMatcher {ε : Type} (c : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
     if (c.op == (TsLean.JsString.ofUtf16 "Eq")) then
       let eq_1 ← TsLean.JsNum.strictEq c.bound field
@@ -37,54 +37,54 @@ def evalMatcher {ε : Type} (c : Record_Compare) (field : TsLean.JsNum) : TsLean
       return ge_3
     let lt_4 ← TsLean.JsNum.lt field c.bound
     return lt_4
-def evalAll2 {ε : Type} (p : Record_Compare) (q : Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def evalAll2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let evalMatcher_5 ← evalMatcher p field
+    let evalMatcher_5 ← TsLeanCorpus.Apps.PredicateAgreement.evalMatcher p field
     let a := evalMatcher_5
-    let evalMatcher_6 ← evalMatcher q field
+    let evalMatcher_6 ← TsLeanCorpus.Apps.PredicateAgreement.evalMatcher q field
     let b := evalMatcher_6
     if (a == false) then
       return false
     return b
-def evalAny2 {ε : Type} (p : Record_Compare) (q : Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def evalAny2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let evalMatcher_7 ← evalMatcher p field
+    let evalMatcher_7 ← TsLeanCorpus.Apps.PredicateAgreement.evalMatcher p field
     let a := evalMatcher_7
     if (a == true) then
       return true
-    let evalMatcher_8 ← evalMatcher q field
+    let evalMatcher_8 ← TsLeanCorpus.Apps.PredicateAgreement.evalMatcher q field
     return evalMatcher_8
-def evalNegate {ε : Type} (p : Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def evalNegate {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let evalMatcher_9 ← evalMatcher p field
+    let evalMatcher_9 ← TsLeanCorpus.Apps.PredicateAgreement.evalMatcher p field
     let a := evalMatcher_9
     if (a == false) then
       return true
     return false
-def explainCompare {ε : Type} (c : Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
+def explainCompare {ε : Type} (c : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
     let str_10 ← TsLean.JsNum.toJsString c.bound
     return (TsLean.List.ofArray [(TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.ofUtf16 "Compare ") c.op) (TsLean.JsString.ofUtf16 " ")) (TsLean.JsString.ofUtf16 str_10))])
-def explainAll2 {ε : Type} (p : Record_Compare) (q : Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
+def explainAll2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
     let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "AllOf")])
-    let explainCompare_11 ← explainCompare p
+    let explainCompare_11 ← TsLeanCorpus.Apps.PredicateAgreement.explainCompare p
     let withLeft := (self ++ explainCompare_11)
-    let explainCompare_12 ← explainCompare q
+    let explainCompare_12 ← TsLeanCorpus.Apps.PredicateAgreement.explainCompare q
     return (withLeft ++ explainCompare_12)
-def explainAny2 {ε : Type} (p : Record_Compare) (q : Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
+def explainAny2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
     let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "AnyOf")])
-    let explainCompare_13 ← explainCompare p
+    let explainCompare_13 ← TsLeanCorpus.Apps.PredicateAgreement.explainCompare p
     let withLeft := (self ++ explainCompare_13)
-    let explainCompare_14 ← explainCompare q
+    let explainCompare_14 ← TsLeanCorpus.Apps.PredicateAgreement.explainCompare q
     return (withLeft ++ explainCompare_14)
-def explainNegate {ε : Type} (p : Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
+def explainNegate {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε (List TsLean.JsString) :=
   do
     let self := (TsLean.List.ofArray [(TsLean.JsString.ofUtf16 "Negate")])
-    let explainCompare_15 ← explainCompare p
+    let explainCompare_15 ← TsLeanCorpus.Apps.PredicateAgreement.explainCompare p
     return (self ++ explainCompare_15)
-def runFilter {ε : Type} (p : Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def runFilter {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
     if (p.op == (TsLean.JsString.ofUtf16 "Eq")) then
       let eq_16 ← TsLean.JsNum.strictEq p.value field
@@ -97,26 +97,26 @@ def runFilter {ε : Type} (p : Record_RowFilter) (field : TsLean.JsNum) : TsLean
       return ge_18
     let lt_19 ← TsLean.JsNum.lt field p.value
     return lt_19
-def runAll2 {ε : Type} (p : Record_RowFilter) (q : Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def runAll2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let runFilter_20 ← runFilter p field
+    let runFilter_20 ← TsLeanCorpus.Apps.PredicateAgreement.runFilter p field
     let a := runFilter_20
-    let runFilter_21 ← runFilter q field
+    let runFilter_21 ← TsLeanCorpus.Apps.PredicateAgreement.runFilter q field
     let b := runFilter_21
     if (a == false) then
       return false
     return b
-def runAny2 {ε : Type} (p : Record_RowFilter) (q : Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def runAny2 {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (q : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let runFilter_22 ← runFilter p field
+    let runFilter_22 ← TsLeanCorpus.Apps.PredicateAgreement.runFilter p field
     let a := runFilter_22
     if (a == true) then
       return true
-    let runFilter_23 ← runFilter q field
+    let runFilter_23 ← TsLeanCorpus.Apps.PredicateAgreement.runFilter q field
     return runFilter_23
-def runNegate {ε : Type} (p : Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def runNegate {ε : Type} (p : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let runFilter_24 ← runFilter p field
+    let runFilter_24 ← TsLeanCorpus.Apps.PredicateAgreement.runFilter p field
     let a := runFilter_24
     if (a == false) then
       return true

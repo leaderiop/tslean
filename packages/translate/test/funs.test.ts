@@ -69,7 +69,7 @@ describe("error type names", () => {
 
   it("uses the thrown union decl when the thrown value is one type", () => {
     const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } })])
-    expect(errorTypeName(m.functions[0]!)).toBe("Record_AuthError")
+    expect(errorTypeName(m.functions[0]!)).toBe("TsLeanCorpus.Input.Record_AuthError")
   })
 
   it("uses TslValue for opaque thrown values (one error type composes across calls)", () => {
@@ -99,7 +99,7 @@ describe("pure-vs-monadic discipline", () => {
       fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } }),
     ])
     const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("TsLean.JsResult Record_AuthError")
+    expect(lines.join("\n")).toContain("TsLean.JsResult TsLeanCorpus.Input.Record_AuthError")
   })
 })
 

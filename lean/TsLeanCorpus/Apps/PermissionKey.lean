@@ -15,13 +15,13 @@ end TsLeanCorpus.Apps.PermissionKey
 
 namespace TsLeanCorpus.Apps.PermissionKey
 -- generated from apps/permission-key.ts — do not edit
-def permissionKey {ε : Type} (p : Record_Permission) : TsLean.JsResult ε TsLean.JsString :=
+def permissionKey {ε : Type} (p : TsLeanCorpus.Apps.PermissionKey.Record_Permission) : TsLean.JsResult ε TsLean.JsString :=
   do
     return (TsLean.JsString.append (TsLean.JsString.append p.resource (TsLean.JsString.ofUtf16 ":")) p.action)
-def grantOf {ε : Type} (p : Record_Permission) (allowed : Bool) : TsLean.JsResult ε Record_Grant :=
+def grantOf {ε : Type} (p : TsLeanCorpus.Apps.PermissionKey.Record_Permission) (allowed : Bool) : TsLean.JsResult ε TsLeanCorpus.Apps.PermissionKey.Record_Grant :=
   do
-    let permissionKey_1 ← permissionKey p
-    return ({ key := permissionKey_1, allowed := allowed } : Record_Grant)
+    let permissionKey_1 ← TsLeanCorpus.Apps.PermissionKey.permissionKey p
+    return ({ key := permissionKey_1, allowed := allowed } : TsLeanCorpus.Apps.PermissionKey.Record_Grant)
 end TsLeanCorpus.Apps.PermissionKey
 
 namespace TsLeanCorpus.Apps.PermissionKey

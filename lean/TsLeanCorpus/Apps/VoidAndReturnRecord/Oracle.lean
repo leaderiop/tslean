@@ -22,7 +22,7 @@ end
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe enc_Record_RecordFields TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.VoidAndReturnRecord.enc_Record_RecordFields TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

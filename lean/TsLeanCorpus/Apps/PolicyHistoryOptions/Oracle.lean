@@ -60,14 +60,14 @@ end
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyHistoryOptions.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/policy-history-options.ts#hasActed`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      let x1 ← (TsLean.Oracle.decOption dec_Record_HistoryOptions) a1
-      pure (TsLean.Oracle.observe enc_Record_HistoryPolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyHistoryOptions.hasActed (ε := Empty) x0 x1))
+      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.PolicyHistoryOptions.dec_Record_HistoryOptions) a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyHistoryOptions.enc_Record_HistoryPolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyHistoryOptions.hasActed (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

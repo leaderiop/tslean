@@ -10,12 +10,12 @@ namespace TsLeanCorpus.Apps.PolicyTrees
 structure Record_PChain where
   op : TsLean.JsString
   bound : TsLean.JsNum
-  left : (Option Record_PChain)
+  left : (Option TsLeanCorpus.Apps.PolicyTrees.Record_PChain)
 end TsLeanCorpus.Apps.PolicyTrees
 
 namespace TsLeanCorpus.Apps.PolicyTrees
 -- generated from apps/policy-trees.ts — do not edit
-def evalChain {ε : Type} (t : (Option Record_PChain)) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+def evalChain {ε : Type} (t : (Option TsLeanCorpus.Apps.PolicyTrees.Record_PChain)) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
     if (t).isNone then
       return false
@@ -56,7 +56,7 @@ def evalChain {ε : Type} (t : (Option Record_PChain)) (field : TsLean.JsNum) : 
     if and_16 then
       return true
     let t_some_17 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    let evalChain_18 ← evalChain t_some_17.left field
+    let evalChain_18 ← TsLeanCorpus.Apps.PolicyTrees.evalChain t_some_17.left field
     return evalChain_18
 partial_fixpoint
 end TsLeanCorpus.Apps.PolicyTrees

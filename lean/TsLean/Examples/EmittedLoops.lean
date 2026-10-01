@@ -144,31 +144,31 @@ def caseJumps {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
     s := loop_9_st.1
     pure ()
     return s
-def caseThrow (k : TsLean.JsNum) : TsLean.JsResult Record_Zero TsLean.JsNum :=
+def caseThrow (k : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let mut r := (TsLean.JsNum.int 0)
     if (k == (TsLean.JsNum.int 0)) then
       -- assumeCast a:cast.3
-      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Zero") } : Record_Zero)
+      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Zero") } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero)
     else if (k == (TsLean.JsNum.int 1)) then
       r := (TsLean.JsNum.int 10)
     else
       r := k
     return r
-def failWith (n : TsLean.JsNum) : TsLean.JsResult Record_Err TsLean.JsNum :=
+def failWith (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err TsLean.JsNum :=
   do
     let gt_21 ← TsLean.JsNum.gt n (TsLean.JsNum.int 0)
     if gt_21 then
       -- assumeCast a:cast.2
-      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Err"), code := n } : Record_Err)
+      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Err"), code := n } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err)
     return (TsLean.JsNum.int 0)
-def catchShadow (n : TsLean.JsNum) : TsLean.JsResult Record_Err TsLean.JsNum :=
+def catchShadow (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err TsLean.JsNum :=
   do
     let neg_22 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
-    let e := ({ _tag := (TsLean.JsString.ofUtf16 "Err"), code := neg_22 } : Record_Err)
+    let e := ({ _tag := (TsLean.JsString.ofUtf16 "Err"), code := neg_22 } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err)
     let try_24 ← TsLean.tryCatch
         (do
-            let failWith_23 ← failWith n
+            let failWith_23 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failWith n
             pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl TsLean.JsNum)
           )
         (fun _ => do
@@ -369,23 +369,23 @@ def doOnce {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
     k := loop_74_st
     pure ()
     return k
-def guard (i : TsLean.JsNum) : TsLean.JsResult Record_Zero TsLean.JsNum :=
+def guard (i : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let eq_77 ← TsLean.JsNum.strictEq i (TsLean.JsNum.int 0)
     if eq_77 then
       -- assumeCast a:cast.1
-      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Zero") } : Record_Zero)
+      throwJs ({ _tag := (TsLean.JsString.ofUtf16 "Zero") } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero)
     return i
-def finallyThrows (n : TsLean.JsNum) : TsLean.JsResult Record_Zero TsLean.JsNum :=
+def finallyThrows (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let try_81 ← TsLean.tryFinally
         (do
-            let guard_78 ← guard n
+            let guard_78 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard n
             return (TsLean.Loop.Ctl.ret guard_78)
           )
         (do
           let sub_79 ← TsLean.JsNum.sub n (TsLean.JsNum.int 1)
-          let guard_80 ← guard sub_79
+          let guard_80 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard sub_79
           pure ()
         )
     match try_81 with
@@ -434,11 +434,11 @@ def firstPairs {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLea
     hits := loop_87_st.1
     pure ()
     return hits
-def firstZeroAt (xs : (List TsLean.JsNum)) : TsLean.JsResult Record_Zero TsLean.JsNum :=
+def firstZeroAt (xs : (List TsLean.JsNum)) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
     for x in xs do
-      let guard_92 ← guard x
+      let guard_92 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard x
       let add_93 ← TsLean.JsNum.add s guard_92
       s := add_93
     return s
@@ -720,7 +720,7 @@ def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         let lt_150 ← TsLean.JsNum.lt i n
         if !lt_150 then
           return (TsLean.Loop.Step.done .normal (s, i))
-        let pow2_151 ← pow2 i
+        let pow2_151 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.pow2 i
         let add_152 ← TsLean.JsNum.add s pow2_151
         s := add_152
         let add_153 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
@@ -942,14 +942,14 @@ def switchInLoop {ε : Type} (n : TsLean.JsNum) (flag : Bool) : TsLean.JsResult 
     s := loop_193_st.1
     pure ()
     return s
-def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult Record_Zero TsLean.JsNum :=
+def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
     let mut s := (TsLean.JsNum.int 0)
     let loop_199_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
       )
-    let (loop_199_ctl, loop_199_st) ← TsLean.Loop.run (ε := Record_Zero) (ρ := TsLean.JsNum) (fun (loop_199 : type_of% loop_199_s0) => do
+    let (loop_199_ctl, loop_199_st) ← TsLean.Loop.run (ε := TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero) (ρ := TsLean.JsNum) (fun (loop_199 : type_of% loop_199_s0) => do
         let mut s := loop_199.1
         let mut i := loop_199.2
         let lt_200 ← TsLean.JsNum.lt i n
@@ -970,7 +970,7 @@ def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult Record_Zero TsLean.JsNum :=
                 if and_205 then
                   let mul_206 ← TsLean.JsNum.mul s (TsLean.JsNum.int 100)
                   return (TsLean.Loop.Ctl.ret mul_206)
-                let guard_207 ← guard i
+                let guard_207 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard i
                 pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl TsLean.JsNum)
               )
             (fun _ => do

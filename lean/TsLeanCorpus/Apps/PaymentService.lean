@@ -23,15 +23,15 @@ abbrev Record_RecordStored := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_st
 abbrev Record_RecordCharged := TsLeanCorpus.Shapes.Shape_chargesIssued_receipt_state_f12a4877
 /-- `UnionStoredCharged`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
 inductive Union_UnionStoredCharged where
-  | Stored (v : Record_RecordStored)
-  | Charged (v : Record_RecordCharged)
-def Union_UnionStoredCharged.tsTag : Union_UnionStoredCharged → TsLean.JsString
+  | Stored (v : TsLeanCorpus.Apps.PaymentService.Record_RecordStored)
+  | Charged (v : TsLeanCorpus.Apps.PaymentService.Record_RecordCharged)
+def Union_UnionStoredCharged.tsTag : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredCharged → TsLean.JsString
   | .Stored _ => (TsLean.JsString.ofUtf16 "Stored")
   | .Charged _ => (TsLean.JsString.ofUtf16 "Charged")
-def Union_UnionStoredCharged.tsAs_Stored : Union_UnionStoredCharged → Option Record_RecordStored
+def Union_UnionStoredCharged.tsAs_Stored : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredCharged → Option TsLeanCorpus.Apps.PaymentService.Record_RecordStored
   | .Stored v => some v
   | _ => none
-def Union_UnionStoredCharged.tsAs_Charged : Union_UnionStoredCharged → Option Record_RecordCharged
+def Union_UnionStoredCharged.tsAs_Charged : TsLeanCorpus.Apps.PaymentService.Union_UnionStoredCharged → Option TsLeanCorpus.Apps.PaymentService.Record_RecordCharged
   | .Charged v => some v
   | _ => none
 /-- `RecordPaymentIdReceipt`: the canonical shape `Shape_paymentId_receipt_42c429e9` (structural identity, T-P2-09-F4). -/
@@ -40,10 +40,10 @@ end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
-def initialPaymentState : Record_PaymentState := ({ charges := (TsLean.List.ofArray []), payments := (TsLean.List.ofArray []) } : Record_PaymentState)
-def findReceipt {ε : Type} (state : Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
+def initialPaymentState : TsLeanCorpus.Apps.PaymentService.Record_PaymentState := ({ charges := (TsLean.List.ofArray []), payments := (TsLean.List.ofArray []) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
+def findReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
   do
-    let findM_1 ← TsLean.Array.findM (fun (p : Record_PaymentRecord) => do
+    let findM_1 ← TsLean.Array.findM (fun (p : TsLeanCorpus.Apps.PaymentService.Record_PaymentRecord) => do
         pure (p.paymentId == paymentId)) state.payments
     let hit := findM_1
     if (hit).isNone then
@@ -54,9 +54,9 @@ def makeReceipt {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsStr
   do
     let str_3 ← TsLean.JsNum.toJsString n
     return (TsLean.JsString.append (TsLean.JsString.ofUtf16 "R-") (TsLean.JsString.ofUtf16 str_3))
-def withStoredReceipt {ε : Type} (state : Record_PaymentState) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε Record_PaymentState :=
+def withStoredReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) (receipt : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.PaymentService.Record_PaymentState :=
   do
-    return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : Record_RecordPaymentIdReceipt)])) } : Record_PaymentState)
+    return ({ state with payments := (state.payments ++ (TsLean.List.ofArray [({ paymentId := paymentId, receipt := receipt } : TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceipt)])) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
 end TsLeanCorpus.Apps.PaymentService
 
 namespace TsLeanCorpus.Apps.PaymentService

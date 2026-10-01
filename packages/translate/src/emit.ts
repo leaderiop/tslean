@@ -4,10 +4,10 @@ import type { LeanDoc } from "./leandoc.ts"
 import { raw } from "./leandoc.ts"
 import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitFunctions } from "./funs.ts"
-import { declName, leanName, leanType } from "./types.ts"
+import { emitFunctions, moduleContext, programFacts, referencedIds } from "./funs.ts"
+import { declName, leanName, leanType, moduleOfId } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import type { EmitContext } from "./expr.ts"
+import type { ProgramFacts } from "./expr.ts"
 import { moduleFiles, namespacePrefix } from "./layout.ts"
 import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
@@ -35,25 +35,53 @@ function header(comment: string): readonly string[] {
 }
 
 export function translateProgram(program: TsirProgram): readonly TranslatedFile[] {
-  const files: TranslatedFile[] = []
-  for (const mod of program.modules) {
+  return translateModules(program.modules).modules.flatMap((t) => t.files)
+}
+
+/** One module's translation: its three files and the other modules its Lean
+ * text imports ({@link moduleDependencies}). */
+export interface ModuleTranslation {
+  readonly module: TsirModule
+  readonly files: readonly TranslatedFile[]
+  readonly dependencies: readonly string[]
+}
+
+/** Translate `modules` as ONE program (T-P2-55): every reference to a
+ * declaration is emitted qualified by its owning module (`valueRef`,
+ * `declRef`), and each module is emitted under the program's facts
+ * (`programFacts`: signatures, constant types and type declarations of the
+ * other modules, throwers and refusals closed across modules, import cycles
+ * refused), so every declaration it emits names only declarations that are
+ * emitted, in modules it imports. `cycles` are the program's import cycles
+ * no declaration refusal breaks (type declarations only): the caller refuses
+ * the project (`TSL-E511`). */
+export function translateModules(modules: readonly TsirModule[]): { readonly modules: readonly ModuleTranslation[]; readonly cycles: readonly (readonly string[])[] } {
+  const facts = programFacts(modules)
+  const out: ModuleTranslation[] = []
+  for (const mod of modules) {
     const prefix = namespacePrefix(mod.path)
     const layout = moduleFiles(mod.path)
     const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
     const body: string[] = [
       ...header(`generated from ${mod.path} — do not edit`),
-      ...emitTypeDecls(mod, decls),
+      ...emitTypeDecls(mod, decls, facts.types),
     ]
-    const funs: string[] = [...header(`generated from ${mod.path} — do not edit`), ...emitFunctions(mod, freshCtx(mod, decls))]
+    const funs: string[] = [...header(`generated from ${mod.path} — do not edit`), ...emitFunctions(mod, moduleContext(mod, facts))]
     const externals: string[] = [
       ...header(`extern signatures for ${mod.path} (T-P2-07 regeneration)`),
       ...mod.externals.map((e) => `-- extern ${lineCommentText(e.id)}`),
     ]
-    files.push({ path: layout.types, content: `${namespaceBlock(prefix, body).join("\n")}\n` })
-    files.push({ path: layout.funs, content: `${namespaceBlock(prefix, funs).join("\n")}\n` })
-    files.push({ path: layout.externals, content: `${namespaceBlock(prefix, externals).join("\n")}\n` })
+    out.push({
+      module: mod,
+      files: [
+        { path: layout.types, content: `${namespaceBlock(prefix, body).join("\n")}\n` },
+        { path: layout.funs, content: `${namespaceBlock(prefix, funs).join("\n")}\n` },
+        { path: layout.externals, content: `${namespaceBlock(prefix, externals).join("\n")}\n` },
+      ],
+      dependencies: moduleDependencies(mod, facts),
+    })
   }
-  return files
+  return { modules: out, cycles: facts.cycles }
 }
 
 /** Type declarations for the module (T-P2-09-F3): function parameters,
@@ -72,13 +100,15 @@ export function translateProgram(program: TsirProgram): readonly TranslatedFile[
  * nested occurrences through `List`/`Option`/`×` (measured, T-P0-29
  * frontier report); `deriving` cannot see through a recursive family and is
  * never requested for one. */
-export function emitTypeDecls(mod: TsirModule, decls: TypeDecls): readonly string[] {
+export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeDecls): readonly string[] {
   const lines: string[] = []
   const emitted = new Set<string>()
   const byId = new Map(mod.types.map((d) => [d.id as string, d]))
   const graph = new Map(mod.types.map((d) => [d.id, d]))
   const groups = declarationGroups(graph)
-  const tctx = { decls, err: "TsLean.TslValue" }
+  // Every type a declaration mentions is a qualified reference (`declRef`,
+  // T-P2-55); `program` names the kind of another module's declaration.
+  const tctx = { decls, program, err: "TsLean.TslValue" }
   const depsOf = (decl: TsirTypeDecl): string[] => declEdges(decl).map((edge) => edge.id)
 
   const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string, derive: boolean): string[] => {
@@ -228,12 +258,6 @@ function expandAliases(type: TsirType, aliases: ReadonlyMap<string, Extract<Tsir
   }
 }
 
-function freshCtx(mod: TsirModule, decls: TypeDecls): EmitContext {
-  let counter = 0
-  const fnSigs = new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }]))
-  return { fresh: (base: string) => `${base}_${++counter}`, decls, fnSigs, modulePath: mod.path }
-}
-
 /** Write the translated files under `outDir`. */
 export function writeTranslated(files: readonly TranslatedFile[], outDir: string): void {
   for (const file of files) {
@@ -248,24 +272,26 @@ export function rawBlock(lines: readonly string[]): LeanDoc {
   return raw(lines.join("\n"))
 }
 
-/** The other modules whose functions this module calls (`v:<path>#name`
- * callees): the corpus generator imports each one. Sorted, deduplicated. */
-export function moduleDependencies(mod: TsirModule): readonly string[] {
-  const found = new Set<string>()
-  const walk = (value: unknown): void => {
-    if (value === null || typeof value !== "object") return
-    if (Array.isArray(value)) {
-      for (const item of value) walk(item)
-      return
-    }
-    const view = value as Record<string, unknown>
-    if (view.k === "call") {
-      const m = /^v:([^#]*)#/.exec(String(view.callee))
-      if (m !== null && m[1] !== mod.path) found.add(m[1]!)
-    }
-    for (const child of Object.values(view)) walk(child)
+/** The other modules this module's Lean text refers to, which the generator
+ * imports: the owning module of every declaration it mentions — a callee, a
+ * constant or a function read as a value, a type (`ref`, an `object`'s
+ * declaration, a union variant's record) — in its type declarations and in
+ * every constant and function it emits (T-P2-55: calls alone were followed,
+ * so a module that only READ another module's constant did not import it).
+ * With the program's facts, a declaration the translator refuses mentions
+ * nothing (its refusal line is all that is emitted), so the refusals of an
+ * import cycle (`TSL-E511`) leave the imports acyclic. Sorted, deduplicated. */
+export function moduleDependencies(mod: TsirModule, program?: ProgramFacts): readonly string[] {
+  const ids = new Set<string>()
+  for (const t of mod.types) referencedIds(t.k === "record" ? t.fields : t.k === "alias" ? t.target : t.k === "union" ? t.variants : [], ids)
+  for (const d of [...mod.constants, ...mod.functions]) {
+    if (program?.refusals?.has(d.id as string) === true) continue
+    referencedIds("body" in d ? [d.params, d.result, d.throws, d.body] : [d.type, d.value], ids)
   }
-  walk(mod.functions)
-  walk(mod.constants)
+  const found = new Set<string>()
+  for (const id of ids) {
+    const path = moduleOfId(id)
+    if (path !== null && path !== mod.path) found.add(path)
+  }
   return [...found].sort()
 }

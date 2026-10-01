@@ -21,8 +21,8 @@ end
 /-- `v:apps/security-label.ts#compareLabels`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_SecurityLabel a0
-      let x1 ← dec_Record_SecurityLabel a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.compareLabels (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/security-label.ts#covers`. -/
@@ -35,23 +35,23 @@ def entry_1 : TsLean.Oracle.Entry
 /-- `v:apps/security-label.ts#join`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_SecurityLabel a0
-      let x1 ← dec_Record_SecurityLabel a1
-      pure (TsLean.Oracle.observe enc_Record_SecurityLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.join (ε := Empty) x0 x1))
+      let x0 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.SecurityLabel.enc_Record_SecurityLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.join (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/security-label.ts#labelDominates`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_SecurityLabel a0
-      let x1 ← dec_Record_SecurityLabel a1
+      let x0 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.labelDominates (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/security-label.ts#meet`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_SecurityLabel a0
-      let x1 ← dec_Record_SecurityLabel a1
-      pure (TsLean.Oracle.observe enc_Record_SecurityLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.meet (ε := Empty) x0 x1))
+      let x0 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a0
+      let x1 ← TsLeanCorpus.Oracle.Apps.SecurityLabel.dec_Record_SecurityLabel a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.SecurityLabel.enc_Record_SecurityLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SecurityLabel.meet (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

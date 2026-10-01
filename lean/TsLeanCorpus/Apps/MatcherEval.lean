@@ -10,12 +10,12 @@ namespace TsLeanCorpus.Apps.MatcherEval
 structure Record_MExpr where
   tag : TsLean.JsString
   bound : TsLean.JsNum
-  inner : (Option Record_MExpr)
+  inner : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)
 end TsLeanCorpus.Apps.MatcherEval
 
 namespace TsLeanCorpus.Apps.MatcherEval
 -- generated from apps/matcher-eval.ts — do not edit
-def evaluateMExpr {ε : Type} (self : (Option Record_MExpr)) (values : (List TsLean.JsNum)) : TsLean.JsResult ε Bool :=
+def evaluateMExpr {ε : Type} (self : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)) (values : (List TsLean.JsNum)) : TsLean.JsResult ε Bool :=
   do
     if (self).isNone then
       return false
@@ -30,14 +30,14 @@ def evaluateMExpr {ε : Type} (self : (Option Record_MExpr)) (values : (List TsL
     if (self_some_5.tag == (TsLean.JsString.ofUtf16 "some")) then
       let someM_8 ← TsLean.Array.someM (fun (v : TsLean.JsNum) => do
           let self_some_6 ← self.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          let evaluateMExpr_7 ← evaluateMExpr self_some_6.inner (TsLean.List.ofArray [v])
+          let evaluateMExpr_7 ← TsLeanCorpus.Apps.MatcherEval.evaluateMExpr self_some_6.inner (TsLean.List.ofArray [v])
           pure evaluateMExpr_7) values
       return someM_8
     let self_some_9 ← self.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     if (self_some_9.tag == (TsLean.JsString.ofUtf16 "every")) then
       let everyM_12 ← TsLean.Array.everyM (fun (v : TsLean.JsNum) => do
           let self_some_10 ← self.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          let evaluateMExpr_11 ← evaluateMExpr self_some_10.inner (TsLean.List.ofArray [v])
+          let evaluateMExpr_11 ← TsLeanCorpus.Apps.MatcherEval.evaluateMExpr self_some_10.inner (TsLean.List.ofArray [v])
           pure evaluateMExpr_11) values
       return everyM_12
     return false

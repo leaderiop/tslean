@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-09-30): CCR-EL-179 — T-P2-55: `ts-lean translate` (and `verify`) emits every reference to a declaration qualified by its owning module (`<Root>.<M>.x`: a constant, a callee, a function value, a type, a union's constructor or helper, an oracle codec) and each module imports every module whose declarations it names; before, a constant read from another module was the bare name and its module was not imported, so it failed the build — or, where the reading module declared a constant of the same name, elaborated to that one and `verify` passed on the wrong model. The modules are translated as one program; the references of an import cycle are refused (`TSL-E511`), and a module name component spelled like the root or `TsLean` is refused (`TSL-E510`). The corpus changed by qualification only (every statement unchanged under `pp.all`; the report and its digest are byte-identical). |
 > | Change History | 1.3 (2026-09-30): CCR-EL-175 — T-P2-30: the examples of an external hypothesis no longer name `ExtEvery`, `ExtSlice` (T-P2-30 interprets `ReadonlyArray#every` with an index callback and `slice`, and `FieldPathShape` drops both premises) or `SortSpec` (T-P2-29 dropped it); the closed-hypothesis example is `∀ a, clampDepth a = pure a`, which reaches the opaque `Number.isNaN`, instead of `samePath`, which no longer reaches an opaque. Examples only; the classification is unchanged. |
 > | Change History | 1.2 (2026-09-30): CCR-EL-170 — T-P2-43: `verify --project` runs every step on a project other than the corpus, in a generated Lake workspace (its TSIR and manifest under `tsir/`, the translated tree under a root namespace of its own, a lakefile requiring this repository for `TsLean`, an optional proof library), instead of reporting translate/build/audit/theorems `skipped`; `proofLibrary` is `null` without one and nothing is claimed. `ts-lean translate` reads the output of `ts-lean extract --out` (which now writes the `tsir-goldens/1` manifest), takes `--namespace` (default `TsLeanCorpus`, byte-identical corpus), removes the generated files it no longer produces under the `<Root>/` tree it owns (never a file it does not generate: refused, exit 2), and refuses modules the layout cannot hold (`TSL-E510`, exit 2). Every extraction refuses an ill-typed project or one without `strict` (TSL-E001/TSL-E002, exit 2, located). Reviewer amendment (claude-reviewer-p243): a hand-written file saying "do not edit" under `<Root>/` was deleted as generated, a hand-written `<Root>.lean` and a user's `manifest.json` in `extract --out` were overwritten, and `verify --project` overwrote a `lakefile.toml`/`lean-toolchain` already in `--workspace` and ran a `lakefile.lean` found there; now only files carrying the translator's own marker lines (or `tsl-map/1`, an imports-only root module, a TSIR document named after its module, a `tsir-goldens` manifest) are overwritten or removed, symbolic links never, and a workspace that `verify` did not generate is refused; the root namespace and proof library names are compared without case. A theorem's `about` counted a proof library's own constant named under a generated declaration (`<Root>.M.f.fake`) as that declaration, so a theorem about it was reported PROVEN about `f` (on the corpus too); a corpus constant is now one the generated library declares, and the proof library's is followed through its definition like its other definitions. |
 > | Change History | 1.1 (2026-09-30): CCR-EL-169 — T-P2-45: the **audit** step replays every declaration of the audited libraries outside the toolchain through the kernel (the replay the **theorems** step already ran, now one shared implementation) and refuses compiler overrides and elaboration-time user code; a declaration added without kernel checking fails the audit, not only the theorems step. Both steps read each constant from its declaring module's own `.olean` data and refuse a module that re-declares another module's constant (the kernel result is not `ok` then). |
@@ -34,7 +35,14 @@ source maps (EL-COMP-004), externals, shapes, DRT oracles). `<Root>` is
 `--namespace`, one capitalised Lean identifier that is not `TsLean`, a Lean
 toolchain root, a capitalised keyword, or a name the generated Lean uses
 unqualified; every generated name is under it (`<Root>.<PascalPath>.<decl>`,
-`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`). The default,
+`<Root>.External`, `<Root>.Shapes`, `<Root>.Oracle`), and every reference to
+a generated declaration is written with that full name (T-P2-55), so it
+denotes the declaration its TSIR id names whatever the namespace it is
+written in declares. The modules are translated as one program: each Lean
+module imports every module whose declarations it names, a declaration that
+uses one the translator refused in any module is refused (`TSL-E507`), and
+the references an import cycle makes are refused (`TSL-E511`; a cycle of type
+declarations alone refuses the project). The default,
 `TsLeanCorpus`, is the corpus: the output is byte for byte what
 `scripts/gen-corpus-lean.mjs` produces (one implementation,
 `packages/cli/src/corpus.ts`). TSIR is consumed only through the strict
@@ -43,8 +51,9 @@ outside the accepted range, an undeclared key at any depth (in a module
 document or in the manifest and its rows), or a module document the manifest
 does not name is refused. Modules the generated layout cannot hold are
 refused as a whole (`TSL-E510`, EL-COMP-008: a module name component that is
-not a Lean identifier, a reserved Lean module, two modules in one Lean module
-compared without case), located at each module, nothing written.
+not a Lean identifier or is spelled like the root or `TsLean`, a reserved Lean
+module, two modules in one Lean module compared without case), located at
+each module, nothing written.
 
 The `<Root>/` tree under `--out` is the translator's. In write mode a file
 under it that the translator no longer produces (a module deleted or renamed)

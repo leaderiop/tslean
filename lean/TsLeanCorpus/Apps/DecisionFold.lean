@@ -11,13 +11,13 @@ structure Record_PNode where
   tag : TsLean.JsString
   key : TsLean.JsString
   bound : TsLean.JsNum
-  left : (Option Record_PNode)
-  right : (Option Record_PNode)
+  left : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)
+  right : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)
 end TsLeanCorpus.Apps.DecisionFold
 
 namespace TsLeanCorpus.Apps.DecisionFold
 -- generated from apps/decision-fold.ts — do not edit
-def evalNode {ε : Type} (t : (Option Record_PNode)) (permissions : (List TsLean.JsString)) (roles : (List TsLean.JsString)) (level : (Option TsLean.JsNum)) : TsLean.JsResult ε Bool :=
+def evalNode {ε : Type} (t : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)) (permissions : (List TsLean.JsString)) (roles : (List TsLean.JsString)) (level : (Option TsLean.JsNum)) : TsLean.JsResult ε Bool :=
   do
     if (t).isNone then
       return false
@@ -50,10 +50,10 @@ def evalNode {ε : Type} (t : (Option Record_PNode)) (permissions : (List TsLean
     let t_some_11 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     if (t_some_11.tag == (TsLean.JsString.ofUtf16 "allOf")) then
       let t_some_12 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let evalNode_13 ← evalNode t_some_12.left permissions roles level
+      let evalNode_13 ← TsLeanCorpus.Apps.DecisionFold.evalNode t_some_12.left permissions roles level
       let and_16 ← if evalNode_13 then do
           let t_some_14 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          let evalNode_15 ← evalNode t_some_14.right permissions roles level
+          let evalNode_15 ← TsLeanCorpus.Apps.DecisionFold.evalNode t_some_14.right permissions roles level
           pure evalNode_15
         else do
           pure false
@@ -61,12 +61,12 @@ def evalNode {ε : Type} (t : (Option Record_PNode)) (permissions : (List TsLean
     let t_some_17 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     if (t_some_17.tag == (TsLean.JsString.ofUtf16 "anyOf")) then
       let t_some_18 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let evalNode_19 ← evalNode t_some_18.left permissions roles level
+      let evalNode_19 ← TsLeanCorpus.Apps.DecisionFold.evalNode t_some_18.left permissions roles level
       let or_22 ← if evalNode_19 then do
           pure true
         else do
           let t_some_20 ← t.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          let evalNode_21 ← evalNode t_some_20.right permissions roles level
+          let evalNode_21 ← TsLeanCorpus.Apps.DecisionFold.evalNode t_some_20.right permissions roles level
           pure evalNode_21
       return or_22
     return false

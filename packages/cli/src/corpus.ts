@@ -28,12 +28,11 @@ import {
   buildSourceMap,
   collectExternalSignatures,
   collectShapes,
-  moduleDependencies,
   renderExternalsFile,
   renderShapesFile,
   renderSourceMap,
   DEFAULT_LEAN_ROOT,
-  translateProgram,
+  translateModules,
   withLeanRoot,
 } from "@ts-lean/translate"
 import { oracleFiles } from "../../translate/src/oracle.ts"
@@ -88,6 +87,10 @@ export async function extractTypeValid(tsconfig: string, repoRoot: string): Prom
 
 /** The generated-layout refusal (EL-COMP-008 `TSL-E510`). */
 export const LAYOUT_CODE = "TSL-E510"
+
+/** The import-cycle refusal (EL-COMP-008 `TSL-E511`): here only for a cycle
+ * the translator's declaration refusals cannot break (`translateModules`). */
+export const CYCLE_CODE = "TSL-E511"
 
 const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, start: 0, end: 0, line: 1, column: 1 })
 
@@ -277,8 +280,14 @@ export const leanModuleSuffix = (modulePath: string): string =>
  * the per-module oracles `<Root>.<M>.Oracle`); two modules that map to one
  * Lean module, compared without case (`a-b.ts` and `aB.ts` are both
  * `<Root>.AB`, and `Ab.lean`/`AB.lean` are one file on a case-insensitive
- * file system). The corpus (`apps/…`) has none. */
-export function leanLayoutProblems(modulePaths: readonly string[]): readonly LocatedDiagnostic[] {
+ * file system); a Lean module name component spelled like the root namespace
+ * or `TsLean` (T-P2-55): every reference the translator emits is qualified,
+ * `<Root>.<M>.x` or `TsLean.JsNum.add`, and Lean resolves such a name inside
+ * the namespaces enclosing the reference FIRST, so a module
+ * `<Root>.Lib.TsLean.JsNum` declaring `add` would silently become the
+ * `TsLean.JsNum.add` every module under `<Root>.Lib` calls. The corpus
+ * (`apps/…`) has none. */
+export function leanLayoutProblems(modulePaths: readonly string[], root: string = DEFAULT_LEAN_ROOT): readonly LocatedDiagnostic[] {
   const problems: LocatedDiagnostic[] = []
   const owners = new Map<string, string>()
   for (const path of [...modulePaths].sort()) {
@@ -290,6 +299,11 @@ export function leanLayoutProblems(modulePaths: readonly string[]): readonly Loc
     const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
     if (bad !== undefined) {
       refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
+      continue
+    }
+    const heading = segments.find((seg) => seg === root || seg === "TsLean")
+    if (heading !== undefined) {
+      refuse(`whose component ${heading} is spelled like ${heading === root ? "the root namespace" : "the TsLean library"}: a qualified name ${heading}.… (every reference the generated Lean makes) would resolve inside it: rename the file`)
       continue
     }
     const lower = segments.map((seg) => seg.toLowerCase())
@@ -314,7 +328,10 @@ export function leanLayoutProblems(modulePaths: readonly string[]): readonly Loc
  * generates the same tree under another root namespace (`<root>.lean`,
  * `<root>/**`, every name `<root>.…`; default `TsLeanCorpus`, byte-identical
  * corpus). Throws {@link ProjectRefused} (`TSL-E510`) when the modules do
- * not fit the layout (`leanLayoutProblems`). */
+ * not fit the layout (`leanLayoutProblems`), or (`TSL-E511`) when their type
+ * declarations alone import one another in a cycle. The modules are
+ * translated as ONE program (`translateModules`, T-P2-55): each module
+ * imports every module whose declarations its Lean text names. */
 export function leanCorpusFiles(
   manifest: Pick<GoldenManifest, "refused" | "typeSpans">,
   decoded: readonly TsirModule[],
@@ -325,26 +342,24 @@ export function leanCorpusFiles(
   return withLeanRoot(root, () => {
     const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     if (options.reverse === true) ordered.reverse()
-    const problems = leanLayoutProblems(ordered.filter((mod) => mod.path.startsWith(prefix)).map((mod) => mod.path))
+    const problems = leanLayoutProblems(ordered.filter((mod) => mod.path.startsWith(prefix)).map((mod) => mod.path), root)
     if (problems.length > 0) throw new ProjectRefused("Lean layout refused", problems)
     const files: Record<string, string> = {}
     const modules: string[] = []
-    const covered: TsirModule[] = []
-    for (const mod of ordered) {
-      if (!mod.path.startsWith(prefix)) continue
-      covered.push(mod)
+    const covered = ordered.filter((mod) => mod.path.startsWith(prefix))
+    const translation = translateModules(covered)
+    if (translation.cycles.length > 0) {
+      throw new ProjectRefused("import cycle refused", translation.cycles.flatMap((cycle) => cycle.map((path) => ({
+        code: CYCLE_CODE,
+        message: `module ${path} is on an import cycle through type declarations (${[...cycle, cycle[0]].join(" → ")}); a Lean import cannot be cyclic: declare the types the modules share in one of them`,
+        span: moduleSpan(path),
+      }))))
+    }
+    for (const { module: mod, files: translated, dependencies } of translation.modules) {
       const suffix = leanModuleSuffix(mod.path)
-      const depImports = moduleDependencies(mod).map((d) => `import ${root}.${leanModuleSuffix(d)}`)
+      const depImports = dependencies.map((d) => `import ${root}.${leanModuleSuffix(d)}`)
       const facadeImports = ["import TsLean", "import TsLean.Value", `import ${root}.External`, `import ${root}.Shapes`, ...depImports, "", "open TsLean", ""].join("\n")
-      const program = {
-        schemaVersion: SCHEMA_VERSION,
-        project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-        dependencies: {},
-        modules: [mod],
-        diagnostics: [],
-        contentHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      } as const
-      const merged = `${facadeImports}\n${translateProgram(program).map((file) => file.content).join("\n")}`
+      const merged = `${facadeImports}\n${translated.map((file) => file.content).join("\n")}`
       const rel = `${root}/${suffix.split(".").join("/")}`
       files[`${rel}.lean`] = merged
       // Type declarations carry no span in TSIR; the manifest's statement spans

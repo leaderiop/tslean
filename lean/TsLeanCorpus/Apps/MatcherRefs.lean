@@ -10,12 +10,12 @@ namespace TsLeanCorpus.Apps.MatcherRefs
 structure Record_MNode where
   tag : TsLean.JsString
   refTag : TsLean.JsString
-  inner : (Option Record_MNode)
+  inner : (Option TsLeanCorpus.Apps.MatcherRefs.Record_MNode)
 end TsLeanCorpus.Apps.MatcherRefs
 
 namespace TsLeanCorpus.Apps.MatcherRefs
 -- generated from apps/matcher-refs.ts — do not edit
-def referencesTag {ε : Type} (m : (Option Record_MNode)) (leafTag : TsLean.JsString) : TsLean.JsResult ε Bool :=
+def referencesTag {ε : Type} (m : (Option TsLeanCorpus.Apps.MatcherRefs.Record_MNode)) (leafTag : TsLean.JsString) : TsLean.JsResult ε Bool :=
   do
     if (m).isNone then
       return false
@@ -34,7 +34,7 @@ def referencesTag {ε : Type} (m : (Option Record_MNode)) (leafTag : TsLean.JsSt
     let m_some_7 ← m.getDM (TsLean.failModel TsLean.ModelError.unsupported)
     if (m_some_7.tag == (TsLean.JsString.ofUtf16 "wrap")) then
       let m_some_8 ← m.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let referencesTag_9 ← referencesTag m_some_8.inner leafTag
+      let referencesTag_9 ← TsLeanCorpus.Apps.MatcherRefs.referencesTag m_some_8.inner leafTag
       return referencesTag_9
     return false
 partial_fixpoint

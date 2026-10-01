@@ -9,26 +9,26 @@ namespace TsLeanCorpus.Oracle.Apps.RolePermissions
 mutual
   /-- `RNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   partial def enc_Record_RNode (x : TsLeanCorpus.Apps.RolePermissions.Record_RNode) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("name", TsLean.Oracle.encStr x.name)] ++ [("perms", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.perms)] ++ [("inherits", (TsLean.Oracle.encList enc_Record_RNode) x.inherits)])
+    TsLean.TslValue.recV ([("name", TsLean.Oracle.encStr x.name)] ++ [("perms", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.perms)] ++ [("inherits", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.RolePermissions.enc_Record_RNode) x.inherits)])
   /-- `{rec}` → `RNode`: declared fields only, required fields present. -/
   partial def dec_Record_RNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.RolePermissions.Record_RNode := do
     let fields ← TsLean.Oracle.recFields ["name", "perms", "inherits"] v
     let f0 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "perms" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    let f2 ← TsLean.Oracle.reqField fields "inherits" (TsLean.Oracle.decList dec_Record_RNode)
+    let f2 ← TsLean.Oracle.reqField fields "inherits" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.RolePermissions.dec_Record_RNode)
     pure ({ name := f0, perms := f1, inherits := f2 } : TsLeanCorpus.Apps.RolePermissions.Record_RNode)
 end
 
 /-- `v:apps/role-permissions.ts#flattenPermissions`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RNode a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RolePermissions.dec_Record_RNode a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RolePermissions.flattenPermissions (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/role-permissions.ts#roleNames`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← dec_Record_RNode a0
+      let x0 ← TsLeanCorpus.Oracle.Apps.RolePermissions.dec_Record_RNode a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.RolePermissions.roleNames (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

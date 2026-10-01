@@ -69,7 +69,7 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
   it("a self-recursive record is a plain recursive structure, no mutual block, no deriving", () => {
     const text = typeText(mod(P, [node]))
     expect(text).toContain("structure Record_Node where")
-    expect(text).toContain("kids : (List Record_Node)")
+    expect(text).toContain("kids : (List TsLeanCorpus.M.Record_Node)")
     expect(text).not.toContain("mutual")
     expect(text).not.toContain("deriving")
   })
@@ -80,9 +80,9 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
       [
         "mutual",
         "  structure Record_Left where",
-        "    right : (Option Record_Right)",
+        "    right : (Option TsLeanCorpus.M.Record_Right)",
         "  structure Record_Right where",
-        "    lefts : (List Record_Left)",
+        "    lefts : (List TsLeanCorpus.M.Record_Left)",
         "end",
       ].join("\n"),
     )
@@ -92,12 +92,12 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
     const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
     const text = typeText(m)
     expect(text).toContain("mutual\n")
-    expect(text).toContain("  inductive Union_Cond where\n    | Leaf (v : Record_CondLeaf)\n    | Not (v : Record_CondNot)\n    | Rules (v : Record_CondRules)")
-    expect(text).toContain("  structure Record_Weighted where\n    condition : Union_Cond\n    weight : TsLean.JsNum")
+    expect(text).toContain("  inductive Union_Cond where\n    | Leaf (v : TsLeanCorpus.M.Record_CondLeaf)\n    | Not (v : TsLeanCorpus.M.Record_CondNot)\n    | Rules (v : TsLeanCorpus.M.Record_CondRules)")
+    expect(text).toContain("  structure Record_Weighted where\n    condition : TsLeanCorpus.M.Union_Cond\n    weight : TsLean.JsNum")
     // the acyclic variant record stays outside the group, before it (it is a canonical shape)
     expect(text.indexOf("abbrev Record_CondLeaf")).toBeLessThan(text.indexOf("mutual"))
     expect(text.indexOf("\nend\n")).toBeLessThan(text.indexOf("def Union_Cond.tsTag"))
-    expect(text).toContain("def Union_Cond.tsAs_Rules : Union_Cond → Option Record_CondRules\n  | .Rules v => some v\n  | _ => none")
+    expect(text).toContain("def Union_Cond.tsAs_Rules : TsLeanCorpus.M.Union_Cond → Option TsLeanCorpus.M.Record_CondRules\n  | .Rules v => some v\n  | _ => none")
     expect(text).not.toContain("TslValue")
   })
 
@@ -106,7 +106,7 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
     const off = record(P, "FlagOff", [])
     const text = typeText(mod(P, [union(P, "Flag", [["On", "FlagOn"], ["Off", "FlagOff"]]), flag, off]))
     expect(text).not.toContain("mutual")
-    expect(text).toContain("inductive Union_Flag where\n  | On (v : Record_FlagOn)\n  | Off (v : Record_FlagOff)")
+    expect(text).toContain("inductive Union_Flag where\n  | On (v : TsLeanCorpus.M.Record_FlagOn)\n  | Off (v : TsLeanCorpus.M.Record_FlagOff)")
     expect(text.indexOf("Record_FlagOn")).toBeLessThan(text.indexOf("inductive Union_Flag"))
   })
 
@@ -137,25 +137,25 @@ describe("unions in expressions (T-P0-29)", () => {
 
   it("the tag of a union value is its tag function; a test compares it with the literal", () => {
     const test = e({ k: "typeTest", op: "tagEq", value: "Rules", arg: e({ k: "var", ref: "l:c" }, COND) }, { k: "bool" })
-    expect(print(emitExpr(test, ctx()).doc)).toBe('((Union_Cond.tsTag c) == (TsLean.JsString.ofUtf16 "Rules"))')
+    expect(print(emitExpr(test, ctx()).doc)).toBe('((TsLeanCorpus.M.Union_Cond.tsTag c) == (TsLean.JsString.ofUtf16 "Rules"))')
     const tag = e({ k: "field", name: "_tag", optionalChain: false, obj: e({ k: "var", ref: "l:c" }, COND) }, STR)
-    expect(print(emitExpr(tag, ctx()).doc)).toBe("(Union_Cond.tsTag c)")
+    expect(print(emitExpr(tag, ctx()).doc)).toBe("(TsLeanCorpus.M.Union_Cond.tsTag c)")
   })
 
   it("a union local read at one of its variants is narrowed through the checked extractor", () => {
     const rulesOf = e({ k: "field", name: "rules", optionalChain: false, obj: e({ k: "var", ref: "l:c" }, ref(P, "CondRules")) }, { k: "array", elem: ref(P, "Weighted"), readonly: true })
     const emitted = emitExpr(rulesOf, ctx())
-    expect(emitted.bindings).toEqual(["let c_Rules_1 ← (Union_Cond.tsAs_Rules c).getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
+    expect(emitted.bindings).toEqual(["let c_Rules_1 ← (TsLeanCorpus.M.Union_Cond.tsAs_Rules c).getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
     expect(print(emitted.doc)).toBe("c_Rules_1.rules")
   })
 
   it("a variant record returned where the union is expected is wrapped in its constructor, and so are array elements", () => {
     const body = [{ k: "return", value: e({ k: "object", decl: `t:${P}#CondLeaf`, fields: [{ name: "_tag", value: e({ k: "lit", value: "Leaf" }, STR) }, { name: "ok", value: e({ k: "lit", value: true }, { k: "bool" }) }] }, ref(P, "CondLeaf")) }]
     const text = funText(mod(P, m.types, [fn(P, "leaf", [], COND, body)]))
-    expect(text).toContain("return (Union_Cond.Leaf ({ ok := true } : Record_CondLeaf))")
+    expect(text).toContain("return (TsLeanCorpus.M.Union_Cond.Leaf ({ ok := true } : TsLeanCorpus.M.Record_CondLeaf))")
     const many = [{ k: "return", value: e({ k: "array", items: [{ k: "item", value: e({ k: "var", ref: "l:v" }, ref(P, "CondLeaf")) }] }, { k: "array", elem: ref(P, "CondLeaf"), readonly: false }) }]
     const arrays = funText(mod(P, m.types, [fn(P, "many", [["v", ref(P, "CondLeaf")]], { k: "array", elem: COND, readonly: true } as TsirType, many)]))
-    expect(arrays).toContain("(List.map (fun x => (Union_Cond.Leaf x)) ")
+    expect(arrays).toContain("(_root_.List.map (fun x => (TsLeanCorpus.M.Union_Cond.Leaf x)) ")
   })
 
   it("a record built where a differently declared record of the same fields is expected is rebuilt field by field", () => {
@@ -163,14 +163,14 @@ describe("unions in expressions (T-P0-29)", () => {
     const both = [...m.types, anon]
     const value = e({ k: "object", decl: `t:${P}#AnonWeighted`, fields: [{ name: "condition", value: e({ k: "var", ref: "l:c" }, COND) }, { name: "weight", value: e({ k: "lit", value: 1 }) }] }, ref(P, "AnonWeighted"))
     const text = funText(mod(P, both, [fn(P, "weigh", [["c", COND]], ref(P, "Weighted"), [{ k: "return", value: value }])]))
-    expect(text).toContain("(let x := ({ condition := c, weight := (TsLean.JsNum.int 1) } : Record_AnonWeighted); ({ condition := x.condition, weight := x.weight } : Record_Weighted))")
+    expect(text).toContain("(let x := ({ condition := c, weight := (TsLean.JsNum.int 1) } : TsLeanCorpus.M.Record_AnonWeighted); ({ condition := x.condition, weight := x.weight } : TsLeanCorpus.M.Record_Weighted))")
   })
 
   it("a conditional whose branches differ from its type coerces each branch", () => {
     const branch = (v: string, t: TsirType) => e({ k: "var", ref: `l:${v}` }, t)
     const value = e({ k: "cond", test: e({ k: "lit", value: true }, { k: "bool" }), then: branch("c", COND), else: branch("l", ref(P, "CondLeaf")) }, COND)
     const text = funText(mod(P, m.types, [fn(P, "pick", [["c", COND], ["l", ref(P, "CondLeaf")]], COND, [{ k: "return", value }])]))
-    expect(text).toContain("(if true then c else (Union_Cond.Leaf l))")
+    expect(text).toContain("(if true then c else (TsLeanCorpus.M.Union_Cond.Leaf l))")
   })
 })
 
@@ -197,7 +197,7 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
 
   it("map, filter, some and every apply the callback first and the receiver last", () => {
     const m = mod(P, [node], [fn(P, "names", [["t", NODE]], listOfStr, [{ k: "return", value: call("lib:es/ReadonlyArray#prototype.map", listOfStr) }])])
-    expect(funText(m)).toContain("TsLean.Array.mapM (fun (r : Record_Node) => do")
+    expect(funText(m)).toContain("TsLean.Array.mapM (fun (r : TsLeanCorpus.M.Record_Node) => do")
     expect(funText(m)).toMatch(/\) t\.kids\n/)
     for (const [model, fnName] of [["filter", "filterM"], ["some", "someM"], ["every", "everyM"]] as const) {
       const one = mod(P, [node], [fn(P, "f", [["t", NODE]], model === "filter" ? listOfStr : { k: "bool" }, [{ k: "return", value: call(`lib:es/Array#prototype.${model}`, model === "filter" ? listOfStr : { k: "bool" }) }])])

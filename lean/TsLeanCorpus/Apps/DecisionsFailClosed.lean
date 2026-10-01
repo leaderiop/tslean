@@ -14,7 +14,7 @@ end TsLeanCorpus.Apps.DecisionsFailClosed
 namespace TsLeanCorpus.Apps.DecisionsFailClosed
 -- generated from apps/decisions-fail-closed.ts — do not edit
 def attributeStoreOutage : TsLean.JsString := (TsLean.JsString.ofUtf16 "AttributeStoreOutage")
-def evaluate {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε Enum_EnumAllowDeny :=
+def evaluate {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.DecisionsFailClosed.Enum_EnumAllowDeny :=
   do
     if (role == (TsLean.JsString.ofUtf16 "admin")) then
       return (TsLean.JsString.ofUtf16 "Allow")

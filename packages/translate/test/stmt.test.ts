@@ -176,7 +176,7 @@ describe("statement emission", () => {
     // `case 1: if (x) break; f(); break` → `if x then pure () else f()`.
     const early = lines([sw([stmt({ k: "if", cond: XB, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "expr", expr: expr({ k: "call", callee: "v:m#f", args: [] }) }), stmt({ k: "break", label: null })])])
     expect(early.some((l) => l.trim() === "break")).toBe(false)
-    expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let f_\d+ ← f/)
+    expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let f_\d+ ← TsLeanCorpus\.M\.f/)
     // One inside a `try` cannot be moved.
     const inTry = stmt({ k: "try", body: [stmt({ k: "break", label: null })], catchBinding: null, handler: [], finalizer: null })
     expect(refusal([sw([inTry, stmt({ k: "break", label: null })])])).toMatch(/^TSL-E506/)

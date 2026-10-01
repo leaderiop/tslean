@@ -23,18 +23,18 @@ end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions
 -- generated from apps/policy-history-options.ts — do not edit
-def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε Record_FieldOptions :=
+def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions :=
   do
     let cond_2 ← if (fields).isNone then do
-        pure ({ fields := none } : Record_FieldOptions)
+        pure ({ fields := none } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions)
       else do
         let fields_some_1 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure (let x := ({ fields := fields_some_1 } : Record_RecordFields); ({ fields := x.fields } : Record_FieldOptions))
+        pure (let x := ({ fields := fields_some_1 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields); ({ fields := x.fields } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions))
     return cond_2
-def hasActed {ε : Type} (event : TsLean.JsString) (options : (Option Record_HistoryOptions)) : TsLean.JsResult ε Record_HistoryPolicy :=
+def hasActed {ε : Type} (event : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryPolicy :=
   do
-    let fieldsKey_3 ← fieldsKey (Option.bind options (fun o => o.fields))
-    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasActed"), event := event, scope := (TsLean.Logic.nullish (Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))) } : Record_Record_tagEventFieldsScope)
+    let fieldsKey_3 ← TsLeanCorpus.Apps.PolicyHistoryOptions.fieldsKey (_root_.Option.bind options (fun o => o.fields))
+    return ({ fieldsKey_3 with _tag := (TsLean.JsString.ofUtf16 "HasActed"), event := event, scope := (TsLean.Logic.nullish (_root_.Option.bind options (fun o => o.scope)) (fun () => (TsLean.JsString.ofUtf16 "Resource"))) } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScope)
 end TsLeanCorpus.Apps.PolicyHistoryOptions
 
 namespace TsLeanCorpus.Apps.PolicyHistoryOptions

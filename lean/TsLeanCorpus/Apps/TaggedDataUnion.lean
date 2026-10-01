@@ -13,15 +13,15 @@ abbrev Record_EvaluationErrorMissingResource := TsLeanCorpus.Shapes.Shape_attrib
 abbrev Record_EvaluationErrorCircularRoleInheritance := TsLeanCorpus.Shapes.Shape_cycle_roleName_bc585437
 /-- `EvaluationError`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
 inductive Union_EvaluationError where
-  | MissingResource (v : Record_EvaluationErrorMissingResource)
-  | CircularRoleInheritance (v : Record_EvaluationErrorCircularRoleInheritance)
-def Union_EvaluationError.tsTag : Union_EvaluationError → TsLean.JsString
+  | MissingResource (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource)
+  | CircularRoleInheritance (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance)
+def Union_EvaluationError.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → TsLean.JsString
   | .MissingResource _ => (TsLean.JsString.ofUtf16 "MissingResource")
   | .CircularRoleInheritance _ => (TsLean.JsString.ofUtf16 "CircularRoleInheritance")
-def Union_EvaluationError.tsAs_MissingResource : Union_EvaluationError → Option Record_EvaluationErrorMissingResource
+def Union_EvaluationError.tsAs_MissingResource : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorMissingResource
   | .MissingResource v => some v
   | _ => none
-def Union_EvaluationError.tsAs_CircularRoleInheritance : Union_EvaluationError → Option Record_EvaluationErrorCircularRoleInheritance
+def Union_EvaluationError.tsAs_CircularRoleInheritance : TsLeanCorpus.Apps.TaggedDataUnion.Union_EvaluationError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_EvaluationErrorCircularRoleInheritance
   | .CircularRoleInheritance v => some v
   | _ => none
 /-- `QadiErrorCircularRoleInheritance`: the canonical shape `Shape_cycle_roleName_bc585437` (structural identity, T-P2-09-F4). -/
@@ -32,20 +32,20 @@ abbrev Record_QadiErrorMissingResource := TsLeanCorpus.Shapes.Shape_attribute_0a
 abbrev Record_QadiErrorInvalidBoundedPermits := TsLeanCorpus.Shapes.Shape_permits_ad727a43
 /-- `QadiError`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
 inductive Union_QadiError where
-  | CircularRoleInheritance (v : Record_QadiErrorCircularRoleInheritance)
-  | MissingResource (v : Record_QadiErrorMissingResource)
-  | InvalidBoundedPermits (v : Record_QadiErrorInvalidBoundedPermits)
-def Union_QadiError.tsTag : Union_QadiError → TsLean.JsString
+  | CircularRoleInheritance (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance)
+  | MissingResource (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource)
+  | InvalidBoundedPermits (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits)
+def Union_QadiError.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → TsLean.JsString
   | .CircularRoleInheritance _ => (TsLean.JsString.ofUtf16 "CircularRoleInheritance")
   | .MissingResource _ => (TsLean.JsString.ofUtf16 "MissingResource")
   | .InvalidBoundedPermits _ => (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")
-def Union_QadiError.tsAs_CircularRoleInheritance : Union_QadiError → Option Record_QadiErrorCircularRoleInheritance
+def Union_QadiError.tsAs_CircularRoleInheritance : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorCircularRoleInheritance
   | .CircularRoleInheritance v => some v
   | _ => none
-def Union_QadiError.tsAs_MissingResource : Union_QadiError → Option Record_QadiErrorMissingResource
+def Union_QadiError.tsAs_MissingResource : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorMissingResource
   | .MissingResource v => some v
   | _ => none
-def Union_QadiError.tsAs_InvalidBoundedPermits : Union_QadiError → Option Record_QadiErrorInvalidBoundedPermits
+def Union_QadiError.tsAs_InvalidBoundedPermits : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_QadiErrorInvalidBoundedPermits
   | .InvalidBoundedPermits v => some v
   | _ => none
 /-- `DecisionAllow`: the canonical shape `Shape_durationMillis_subjectId_b3e44954` (structural identity, T-P2-09-F4). -/
@@ -54,15 +54,15 @@ abbrev Record_DecisionAllow := TsLeanCorpus.Shapes.Shape_durationMillis_subjectI
 abbrev Record_DecisionDeny := TsLeanCorpus.Shapes.Shape_reason_subjectId_58705b84
 /-- `Decision`: tagged union (tag `_tag`), one constructor per variant (T-P0-29). -/
 inductive Union_Decision where
-  | Allow (v : Record_DecisionAllow)
-  | Deny (v : Record_DecisionDeny)
-def Union_Decision.tsTag : Union_Decision → TsLean.JsString
+  | Allow (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow)
+  | Deny (v : TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny)
+def Union_Decision.tsTag : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → TsLean.JsString
   | .Allow _ => (TsLean.JsString.ofUtf16 "Allow")
   | .Deny _ => (TsLean.JsString.ofUtf16 "Deny")
-def Union_Decision.tsAs_Allow : Union_Decision → Option Record_DecisionAllow
+def Union_Decision.tsAs_Allow : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionAllow
   | .Allow v => some v
   | _ => none
-def Union_Decision.tsAs_Deny : Union_Decision → Option Record_DecisionDeny
+def Union_Decision.tsAs_Deny : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision → Option TsLeanCorpus.Apps.TaggedDataUnion.Record_DecisionDeny
   | .Deny v => some v
   | _ => none
 /-- `MissingResource`: the canonical shape `Shape_tag_attribute_27b1cec6` (structural identity, T-P2-09-F4). -/
@@ -89,28 +89,28 @@ end TsLeanCorpus.Apps.TaggedDataUnion
 
 namespace TsLeanCorpus.Apps.TaggedDataUnion
 -- generated from apps/tagged-data-union.ts — do not edit
-def errorCode {ε : Type} (self : Union_QadiError) : TsLean.JsResult ε TsLean.JsString :=
+def errorCode {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError) : TsLean.JsResult ε TsLean.JsString :=
   do
-    if ((Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "MissingResource")) then
+    if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "MissingResource")) then
       return (TsLean.JsString.ofUtf16 "ACL001")
-    else if ((Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "CircularRoleInheritance")) then
+    else if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "CircularRoleInheritance")) then
       return (TsLean.JsString.ofUtf16 "ACL002")
-    else if ((Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")) then
+    else if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")) then
       return (TsLean.JsString.ofUtf16 "ACL003")
     TsLean.failModel TsLean.ModelError.unsupported
-def isAllow {ε : Type} (self : Union_Decision) : TsLean.JsResult ε Bool :=
+def isAllow {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision) : TsLean.JsResult ε Bool :=
   do
-    return ((Union_Decision.tsTag self) == (TsLean.JsString.ofUtf16 "Allow"))
-def missingAttribute {ε : Type} (self : Record_MissingResource) : TsLean.JsResult ε TsLean.JsString :=
+    return ((TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision.tsTag self) == (TsLean.JsString.ofUtf16 "Allow"))
+def missingAttribute {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Record_MissingResource) : TsLean.JsResult ε TsLean.JsString :=
   do
     return self.«attribute»
-def stampSubjectId {ε : Type} (self : Record_Stamp) : TsLean.JsResult ε TsLean.JsString :=
+def stampSubjectId {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Record_Stamp) : TsLean.JsResult ε TsLean.JsString :=
   do
     return self.subjectId
-def traceLabel {ε : Type} (self : Record_Trace) : TsLean.JsResult ε TsLean.JsString :=
+def traceLabel {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace) : TsLean.JsResult ε TsLean.JsString :=
   do
     return self.label
-def tracePolicyTag {ε : Type} (self : Record_Trace) : TsLean.JsResult ε TsLean.JsString :=
+def tracePolicyTag {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Record_Trace) : TsLean.JsResult ε TsLean.JsString :=
   do
     return self.policyTag
 end TsLeanCorpus.Apps.TaggedDataUnion

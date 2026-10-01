@@ -30,7 +30,8 @@ describe("aliases inside a recursive type group (T-P0-30)", () => {
 
   it("expands the alias inside the group and emits it after the block", () => {
     const out = text([tree, kids])
-    expect(out).toBe(["structure Record_Tree where", "  name : TsLean.JsString", "  kids : (List Record_Tree)", "abbrev Alias_Kids := (List Record_Tree)"].join("\n"))
+    // Every reference is qualified by the module's namespace (T-P2-55).
+    expect(out).toBe(["structure Record_Tree where", "  name : TsLean.JsString", "  kids : (List TsLeanCorpus.M.Record_Tree)", "abbrev Alias_Kids := (List TsLeanCorpus.M.Record_Tree)"].join("\n"))
   })
 
   it("does not depend on declaration order", () => {
@@ -41,8 +42,8 @@ describe("aliases inside a recursive type group (T-P0-30)", () => {
     const a = record("A", [["bs", ref("Bs")]])
     const b = record("B", [["a", { k: "option", some: ref("A"), none: "undef" }]])
     const out = text([a, b, alias("Bs", array(ref("B")))])
-    expect(out).toContain("mutual\n  structure Record_A where\n    bs : (List Record_B)\n  structure Record_B where")
-    expect(out.endsWith("abbrev Alias_Bs := (List Record_B)")).toBe(true)
+    expect(out).toContain("mutual\n  structure Record_A where\n    bs : (List TsLeanCorpus.M.Record_B)\n  structure Record_B where")
+    expect(out.endsWith("abbrev Alias_Bs := (List TsLeanCorpus.M.Record_B)")).toBe(true)
     expect(out).not.toContain("Alias_Bs)")
   })
 
@@ -54,7 +55,7 @@ describe("aliases inside a recursive type group (T-P0-30)", () => {
 
   it("the emitted form type-checks with the real compiler", { timeout: 400000 }, async () => {
     const out = text([tree, kids, record("Wrap", [["kids", ref("Kids")]])])
-    const result = await lean(`import TsLean\nopen TsLean\n${out}\n#check (⟨TsLean.JsString.ofUtf16 "r", []⟩ : Record_Tree)\n#check (⟨[]⟩ : Record_Wrap)\n`)
+    const result = await lean(`import TsLean\nopen TsLean\nnamespace TsLeanCorpus.M\n${out}\nend TsLeanCorpus.M\n#check (⟨TsLean.JsString.ofUtf16 "r", []⟩ : TsLeanCorpus.M.Record_Tree)\n#check (⟨[]⟩ : TsLeanCorpus.M.Record_Wrap)\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })

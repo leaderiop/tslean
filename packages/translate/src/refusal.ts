@@ -6,7 +6,7 @@
  * construct outside the emitted subset raises a {@link TranslatorRefusal};
  * `funs.ts` catches it at the declaration, emits the registered refusal line
  * `-- TSL-E5NN: …` in place of the whole declaration (no `def`), and refuses
- * every declaration of the module that uses it (`TSL-E507`), so the emitted
+ * every declaration of the program that uses it (`TSL-E507`), so the emitted
  * Lean still elaborates and the source map (`sourcemap.ts`) and the oracle
  * (`oracle.ts`) report the refusal with its code. Every code has a row in
  * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */
@@ -21,9 +21,10 @@ export const TRANSLATOR_CODES = {
   "TSL-E504": "`return`, `break` or `continue` inside a `finally` block.",
   "TSL-E505": "A `try` statement assigns a local declared outside it.",
   "TSL-E506": "A `break` leaves a `switch` case from a position the translator cannot restructure.",
-  "TSL-E507": "The declaration uses a function or constant the translator refused.",
+  "TSL-E507": "The declaration uses a function or constant the translator refused, or a declaration the translated program does not contain.",
   "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",
   "TSL-E509": "A thrown value has no exact `TslValue` encoding under the opaque error carrier.",
+  "TSL-E511": "The declaration mentions a declaration of another module on the same import cycle; a Lean import cannot be cyclic.",
 } as const
 
 export type TranslatorCode = keyof typeof TRANSLATOR_CODES

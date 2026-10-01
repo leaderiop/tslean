@@ -20,7 +20,7 @@ end
 
 /-- `v:apps/evaluator-kernels.ts#ERROR_CODES` (a module constant). -/
 def entry_0 : TsLean.Oracle.Entry
-  | [] => .ok ((TsLean.Oracle.encList enc_Record_ErrorCode) TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES)
+  | [] => .ok ((TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.EvaluatorKernels.enc_Record_ErrorCode) TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES)
   | args => TsLean.Oracle.arity 0 args
 /-- `v:apps/evaluator-kernels.ts#allOf`. -/
 def entry_1 : TsLean.Oracle.Entry

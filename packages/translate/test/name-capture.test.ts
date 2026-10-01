@@ -188,7 +188,7 @@ describe("a source local spelled like an invented name, in the real Lean compile
     expect(input).toContain("let «ε#0» :=")
     expect(input).not.toMatch(/let loop_46_st\) ←|\(_, loop_46_st\)/)
     const names = moduleText(program.modules.find((m) => m.path === MODULE_NAMES)!).join("\n")
-    expect(names).toContain("def none' : (Option TsLean.JsNum) := inner")
+    expect(names).toContain(`def none' : (Option TsLean.JsNum) := ${namespacePrefix(MODULE_NAMES)}.inner`)
     expect(names).toContain("def some' {ε : Type}")
   })
 })
