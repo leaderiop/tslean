@@ -41,8 +41,6 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 | T-P2-56 | `claimed` | claude-impl-p256 | T-BUG-06, T-FLOW-01, T-BLT-03, T-CHK-01, T-CHK-02, T-CHK-07, T-OUT-01 |
 | T-P4-07 | `claimed` | claude-impl-p407 | T-VAL-01, T-VAL-02, T-VAL-04, T-VAL-06, T-RUN-01, T-RUN-03, T-RUN-06, T-RUN-EXIT, T-PIPE-01, T-PIPE-06, T-CLAIM-04 |
 | T-PS-17 | `claimed` | claude-impl-ps17 | T-FLOW-09, T-BLT-07, T-VAL-02, T-VAL-04, T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-05, T-CLAIM-03 |
-| T-PS-18 | `claimed` | claude-impl-ps18 | T-RUN-05, T-CHK-02 |
-| T-PS-22 | `claimed` | claude-impl-ps18 | T-RUN-05, T-CHK-02 |
 
 ## 4. Fulfils ledger
 
