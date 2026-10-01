@@ -3,7 +3,7 @@ id: T-BUG-02
 title: "`ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command"
 phase: BUG
 lane: evidence
-status: claimed
+status: done
 owner: claude-impl-bug02
 claimed_at: 2026-10-01T03:10:00Z
 size: S
@@ -141,3 +141,44 @@ relates: []
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T03:45Z · claude-impl-bug02 (solo implementer+reviewer) · claimed → done
+- Did: `analyze.ts` now imports `extractTypeValid`, `ProjectRefused`, `formatDiagnostic` from
+  `../corpus.ts` instead of calling `extractProgram` from `@ts-lean/front` directly. Root
+  derivation changed from `project.replace(/[/\\]tsconfig\.json$/, "")` to `dirname(resolve
+  (project))` with the tsconfig path stripped of that prefix (mirroring `extract.ts:81-85`
+  exactly), so a tsconfig not named `tsconfig.json` is no longer absorbed into the "root".
+  `runAnalyze` lets a `ProjectRefused` escape unchanged (checked by class before the generic
+  rewrap); `run()` catches it, prints each diagnostic with `formatDiagnostic` to stdout, a
+  `project refused: <n> error diagnostic(s); no report written` summary to stderr, and
+  returns 2 without writing the report or timings file. Help text's exit-code line updated.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/analyze-type-valid.test.ts`: 4 passed on this branch.
+    Pre-fix (same command against `main`'s `analyze.ts`): case 1 (ill-typed project) exited 0
+    with a report written instead of refusing; case 3 (tsconfig.src.json) failed with
+    `ts-lean internal error: TypeScript did not open project …/analyze-tsconfig-name/
+    tsconfig.src.json/packages/cli/test/fixtures/analyze-tsconfig-name/tsconfig.src.json`
+    (the root-doubling bug, same shape as the one I separately found and logged against
+    T-BUG-02 while finishing T-BUG-01) — both reproduce B2/C07.9 exactly as described.
+  - `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/extract.test.ts`:
+    38 passed, all unchanged.
+  - `pnpm tsc -p packages/tsconfig.json`: exit 0.
+  - Deletion checks: `rg -n 'extractProgram' packages/cli/src/commands/analyze.ts` → no
+    match; `rg -n 'tsconfig\.json\$/' packages/cli/src/commands/analyze.ts` → no match.
+  - By hand: `node --experimental-strip-types packages/cli/src/main.ts analyze --project
+    packages/cli/test/fixtures/analyze-ill-typed/tsconfig.json --out /tmp/b2.json` → prints
+    `index.ts:2:31: TSL-E001 Ill-typed file: TS2322: Type 'number' is not assignable to type
+    'string'.` and `analyze: project refused: 1 error diagnostic(s); no report written`,
+    exit 2, `/tmp/b2.json` does not exist.
+  - `pnpm check` in the worktree: exit 0, 4420 + 7 tests passed, Lean build/kernel-audit
+    clean (this run was not contended by unrelated load, unlike T-BUG-01's).
+  - `node .tasks/tracker.mjs`: clean (0 errors) once `TRACKER.md` is regenerated at merge.
+- Approved (solo implementer+reviewer; re-ran every acceptance command from the branch tip).
+  Fast-forward merged onto `main`. `TRACKER.md` hand-edited for the affected rows only (same
+  reasoning and method as T-BUG-01's merge note: another agent's uncommitted, unrelated
+  `.tasks`/`.plan` edits were present in the working tree at merge time, so the full
+  generator was not run against them).
+- Open: none.
+- Next: T-PIPE-04 replaces this task's inlined `dirname` root rule with `projectLayout`,
+  keeping these tests passing unchanged. T-BUG-03 depends on this task (sentinel strings in
+  the analyze report).

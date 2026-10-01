@@ -1,9 +1,9 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueTypeContext } from "@ts-lean/tsir"
 import { encodeValue, hasLoneSurrogate, toJson } from "@ts-lean/tsir"
-import { extractProgram } from "@ts-lean/front"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
-import { resolve } from "node:path"
+import { dirname, resolve } from "node:path"
+import { extractTypeValid, formatDiagnostic, ProjectRefused } from "../corpus.ts"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
 
@@ -61,7 +61,8 @@ Options:
 
 Exit codes:
   0  report written
-  2  usage or project refusal
+  2  usage error, or project refused (ill-typed: TSL-E001; strict missing:
+     TSL-E002), with the located diagnostics; nothing written
 
 \`//@ requires <expr>\` / \`//@ ensures <expr>\` lines directly above a
 function are its spec (\`__result\` names the result); annotations that
@@ -526,31 +527,50 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{
 }> {
   const project = args.project
   const explicit = project !== undefined
-  const repoRoot = resolve(explicit ? project.replace(/[/\\]tsconfig\.json$/, "") : "fixtures")
-  const tsconfig = project ?? "tsconfig.json"
+  // The root is the tsconfig's own directory (as `extract` derives it), not
+  // a `tsconfig.json`-only regex: a tsconfig named anything else used to
+  // leave the tsconfig file itself as the "root" (C07.9).
+  let repoRoot: string
+  let tsconfig: string
+  if (explicit) {
+    const tsconfigAbs = resolve(project)
+    repoRoot = dirname(tsconfigAbs)
+    const prefix = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
+    tsconfig = tsconfigAbs.startsWith(prefix) ? tsconfigAbs.slice(prefix.length) : tsconfigAbs
+  } else {
+    repoRoot = resolve("fixtures")
+    tsconfig = "tsconfig.json"
+  }
 
   const rows: QueryRow[] = []
   // One aggregate per analyzed function (the summary's unit; rows are per query).
   const perFunction: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> = []
   const specDiagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly column: number; readonly message: string }[] = []
-  try {
-    const { program } = await extractProgram(tsconfig, { repoRoot })
-    // `//@` annotations that could not be attached (T-PS-12): reported, never
-    // silently dropped — the function is then analyzed without its spec.
-    for (const d of program.diagnostics) {
-      if (!SPEC_CODES.has(d.code)) continue
-      specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
+  // `extractTypeValid` refuses an error-category TypeScript diagnostic
+  // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
+  // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
+  // is still wrapped as a generic "project refused" error.
+  const { program } = await (async () => {
+    try {
+      return await extractTypeValid(tsconfig, repoRoot)
+    } catch (error) {
+      if (error instanceof ProjectRefused) throw error
+      throw new Error(`analyze: project refused: ${error instanceof Error ? error.message : String(error)}`)
     }
-    for (const mod of program.modules) {
-      // Default corpus scope: the apps fixtures. An explicit --project
-      // analyzes everything it contains.
-      if (!explicit && !mod.path.startsWith("apps/")) continue
-      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs)
-      rows.push(...analyzed.rows)
-      perFunction.push(...analyzed.functions)
-    }
-  } catch (error) {
-    throw new Error(`analyze: project refused: ${error instanceof Error ? error.message : String(error)}`)
+  })()
+  // `//@` annotations that could not be attached (T-PS-12): reported, never
+  // silently dropped — the function is then analyzed without its spec.
+  for (const d of program.diagnostics) {
+    if (!SPEC_CODES.has(d.code)) continue
+    specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
+  }
+  for (const mod of program.modules) {
+    // Default corpus scope: the apps fixtures. An explicit --project
+    // analyzes everything it contains.
+    if (!explicit && !mod.path.startsWith("apps/")) continue
+    const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs)
+    rows.push(...analyzed.rows)
+    perFunction.push(...analyzed.functions)
   }
 
   let bench: Record<string, unknown> | undefined
@@ -671,12 +691,16 @@ export async function run(argv: readonly string[]): Promise<number> {
   try {
     result = await runAnalyze(args)
   } catch (error) {
+    if (error instanceof ProjectRefused) {
+      for (const d of error.diagnostics) console.log(formatDiagnostic(d))
+      console.error(`analyze: project refused: ${error.diagnostics.length} error diagnostic(s); no report written`)
+      return 2
+    }
     console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
   const { writeFileSync, mkdirSync } = await import("node:fs")
   const out = args.out ?? ".reports/tsl/smt/analyze.json"
-  const { dirname } = await import("node:path")
   mkdirSync(dirname(resolve(out)), { recursive: true })
   writeFileSync(resolve(out), `${JSON.stringify(result.report, null, 2)}\n`, "utf8")
   writeFileSync(resolve(timingsPath(out)), `${JSON.stringify(result.timings, null, 2)}\n`, "utf8")
