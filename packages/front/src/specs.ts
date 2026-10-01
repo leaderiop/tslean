@@ -1,5 +1,6 @@
 import * as fs from "node:fs"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import * as crypto from "node:crypto"
 import { join, resolve } from "node:path"
 import * as os from "node:os"
 import * as workerThreads from "node:worker_threads"
@@ -490,13 +491,16 @@ function wrapperParameterNames(sf: SourceFile, index: number): readonly Node[] {
 
 /** Attach the `//@` specs of every annotated function of an extracted
  * program (one extra project pass when any annotation exists). Returns the
- * input unchanged when the program carries no annotation. */
-export function attachSpecAnnotations(
+ * input unchanged when the program carries no annotation. The pass itself is
+ * synchronous; the promise settles once the pass's signal listener is
+ * released (T-PS-18: see the lifetime notes below), so a host that awaits it
+ * has its own signal dispositions back when it resumes. */
+export async function attachSpecAnnotations(
   result: ExtractResult,
   tsconfigPath: string,
   repoRoot: string,
   registry: LibraryRegistry,
-): ExtractResult {
+): Promise<ExtractResult> {
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
   const annotated: { module: TsirModule; fn: TsirFunction; lines: readonly SpecAnnotationLine[]; span: SourceSpan }[] = []
@@ -555,133 +559,131 @@ export function attachSpecAnnotations(
         wrappers.push({ module: entry.module, fn: entry.fn, annotation, name, start, end: content.length, exprStart })
       }
     }
-    sweepStaleSpecDirs(root)
-    const dir = createSpecDir(root)
-    const syntheticPath = join(dir, "specs.ts")
-    // The directory is created under the root, so the path is root-relative.
-    const synthetic = syntheticPath.slice(root.length + 1).replaceAll("\\", "/")
-    const fail = (fn: TsirFunction): void => {
-      const entry = specs.get(fn)
-      if (entry !== undefined) entry.failed = true
-    }
-    const annotationSpan = (w: Wrapper): SourceSpan =>
-      lineSpan(w.module.path, w.annotation.line, w.annotation.lineStart, w.annotation.exprStart, w.annotation.exprEnd)
-    try {
-      writeFileSync(syntheticPath, content)
-      writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify({
-        extends: resolve(root, tsconfigPath),
-        compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
-        files: ["specs.ts"],
-        include: [],
-      }, null, 2)}\n`)
-      withProject({ repoRoot: root, tsconfig: join(dir, "tsconfig.json") }, (project) => {
-        const sf = project.sourceFiles.find((file) => file.fileName.replaceAll("\\", "/").endsWith(`${synthetic}`))
-        if (sf === undefined) throw new Error("the synthetic spec file was not loaded")
-        const broken = new Set<Wrapper>()
-        for (const error of project.errors) {
-          const owner = error.span.file === synthetic ? wrappers.find((w) => error.span.start >= w.start && error.span.start < w.end) : undefined
-          const tsCode = (error as { typescriptCode?: number }).typescriptCode
-          const detail = error.message.replace(/^Ill-typed file: /, "")
-          if (owner === undefined) {
-            for (const w of wrappers) {
-              if (broken.has(w)) continue
-              broken.add(w)
-              fail(w.fn)
-              diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: the spec project reported ${detail}`, annotationSpan(w), "Fix the project configuration error, then re-run."))
+    await withSpecDir(root, (dir) => {
+      const syntheticPath = join(dir, "specs.ts")
+      // The directory is created under the root, so the path is root-relative.
+      const synthetic = syntheticPath.slice(root.length + 1).replaceAll("\\", "/")
+      const fail = (fn: TsirFunction): void => {
+        const entry = specs.get(fn)
+        if (entry !== undefined) entry.failed = true
+      }
+      const annotationSpan = (w: Wrapper): SourceSpan =>
+        lineSpan(w.module.path, w.annotation.line, w.annotation.lineStart, w.annotation.exprStart, w.annotation.exprEnd)
+      try {
+        writeFileSync(syntheticPath, content)
+        writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify({
+          extends: resolve(root, tsconfigPath),
+          compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, composite: false, declaration: false, incremental: false, rootDir: "." },
+          files: ["specs.ts"],
+          include: [],
+        }, null, 2)}\n`)
+        withProject({ repoRoot: root, tsconfig: join(dir, "tsconfig.json") }, (project) => {
+          const sf = project.sourceFiles.find((file) => file.fileName.replaceAll("\\", "/").endsWith(`${synthetic}`))
+          if (sf === undefined) throw new Error("the synthetic spec file was not loaded")
+          const broken = new Set<Wrapper>()
+          for (const error of project.errors) {
+            const owner = error.span.file === synthetic ? wrappers.find((w) => error.span.start >= w.start && error.span.start < w.end) : undefined
+            const tsCode = (error as { typescriptCode?: number }).typescriptCode
+            const detail = error.message.replace(/^Ill-typed file: /, "")
+            if (owner === undefined) {
+              for (const w of wrappers) {
+                if (broken.has(w)) continue
+                broken.add(w)
+                fail(w.fn)
+                diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: the spec project reported ${detail}`, annotationSpan(w), "Fix the project configuration error, then re-run."))
+              }
+              continue
             }
-            continue
+            if (broken.has(owner)) continue
+            broken.add(owner)
+            fail(owner.fn)
+            const syntactic = tsCode !== undefined && tsCode < 2000
+            diagnostics.push(specDiagnostic(
+              syntactic ? "TSL-E260" : "TSL-E262",
+              syntactic
+                ? `Malformed spec annotation on \`${owner.fn.name}\`: \`${owner.annotation.expression}\` does not parse as an expression (${detail})`
+                : `Spec annotation on \`${owner.fn.name}\` does not type-check: \`${owner.annotation.expression}\` (${detail})`,
+              annotationSpan(owner),
+              "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
+            ))
           }
-          if (broken.has(owner)) continue
-          broken.add(owner)
-          fail(owner.fn)
-          const syntactic = tsCode !== undefined && tsCode < 2000
-          diagnostics.push(specDiagnostic(
-            syntactic ? "TSL-E260" : "TSL-E262",
-            syntactic
-              ? `Malformed spec annotation on \`${owner.fn.name}\`: \`${owner.annotation.expression}\` does not parse as an expression (${detail})`
-              : `Spec annotation on \`${owner.fn.name}\` does not type-check: \`${owner.annotation.expression}\` (${detail})`,
-            annotationSpan(owner),
-            "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
-          ))
-        }
-        const types: TypeMapContext = {
-          checker: project.checker,
-          sourceFile: sf,
-          sourceFiles: project.sourceFiles,
-          repoRoot: root,
-          decls: new Map(),
-          ids: new Map(),
-          aliases: new Map(),
-          refusedEnums: new Set<string>(),
-          diagnostics: [],
-        }
-        collectTypeDecls(types, [sf])
-        for (const w of wrappers) {
-          if (broken.has(w)) continue
-          const node = findWrapperExpression(sf, wrappers.indexOf(w), w.start)
-          if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
-          const assumptions: Assumption[] = []
-          const ctx = makeLowerContext({
+          const types: TypeMapContext = {
             checker: project.checker,
-            program: project.program,
-            sf,
+            sourceFile: sf,
             sourceFiles: project.sourceFiles,
             repoRoot: root,
-            declIds: new Set(),
+            decls: new Map(),
+            ids: new Map(),
+            aliases: new Map(),
+            refusedEnums: new Set<string>(),
             diagnostics: [],
-            assumptions,
-            registry,
-            types,
-          })
-          // The wrapper's parameters are the spec's bindings, bound by the
-          // checker's symbol like any local (T-P0-54): `__result`, then the
-          // function's parameters, under the ids the function body uses.
-          const parameterNames = wrapperParameterNames(sf, wrappers.indexOf(w))
-          if (parameterNames.length !== w.fn.params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${w.fn.params.length + 1}`)
-          const lowered = withLocalScope(ctx, () => {
-            parameterNames.forEach((nameNode, i) => {
-              const param = i === 0 ? undefined : w.fn.params[i - 1]!
-              const expected = param === undefined ? `l:${RESULT_NAME}` : param.id
-              const id = bindLocal(ctx, nameNode, param === undefined ? RESULT_NAME : param.name)
-              if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
+          }
+          collectTypeDecls(types, [sf])
+          for (const w of wrappers) {
+            if (broken.has(w)) continue
+            const node = findWrapperExpression(sf, wrappers.indexOf(w), w.start)
+            if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
+            const assumptions: Assumption[] = []
+            const ctx = makeLowerContext({
+              checker: project.checker,
+              program: project.program,
+              sf,
+              sourceFiles: project.sourceFiles,
+              repoRoot: root,
+              declIds: new Set(),
+              diagnostics: [],
+              assumptions,
+              registry,
+              types,
             })
-            return lowerSpecExpression(ctx, node)
-          })
-          if ("refusal" in lowered) {
-            fail(w.fn)
-            diagnostics.push(specDiagnostic(
-              "TSL-E262",
-              `Spec annotation on \`${w.fn.name}\` is refused: \`${w.annotation.expression}\` — ${lowered.refusal.code}: ${lowered.refusal.message}`,
-              annotationSpan(w),
-              "Specs are side-effect-free expressions in the verified subset: no calls.",
-            ))
-            continue
+            // The wrapper's parameters are the spec's bindings, bound by the
+            // checker's symbol like any local (T-P0-54): `__result`, then the
+            // function's parameters, under the ids the function body uses.
+            const parameterNames = wrapperParameterNames(sf, wrappers.indexOf(w))
+            if (parameterNames.length !== w.fn.params.length + 1) bug(`spec wrapper ${w.name} has ${parameterNames.length} parameters, expected ${w.fn.params.length + 1}`)
+            const lowered = withLocalScope(ctx, () => {
+              parameterNames.forEach((nameNode, i) => {
+                const param = i === 0 ? undefined : w.fn.params[i - 1]!
+                const expected = param === undefined ? `l:${RESULT_NAME}` : param.id
+                const id = bindLocal(ctx, nameNode, param === undefined ? RESULT_NAME : param.name)
+                if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
+              })
+              return lowerSpecExpression(ctx, node)
+            })
+            if ("refusal" in lowered) {
+              fail(w.fn)
+              diagnostics.push(specDiagnostic(
+                "TSL-E262",
+                `Spec annotation on \`${w.fn.name}\` is refused: \`${w.annotation.expression}\` — ${lowered.refusal.code}: ${lowered.refusal.message}`,
+                annotationSpan(w),
+                "Specs are side-effect-free expressions in the verified subset: no calls.",
+              ))
+              continue
+            }
+            const index = wrappers.filter((x) => x.fn === w.fn && x.annotation.kind === w.annotation.kind).indexOf(w)
+            const prefix = `a:spec.${w.fn.name}.${w.annotation.kind}${index}.`
+            const renamed = new Map(assumptions.map((a) => [a.id, `${prefix}${a.id.slice(2)}`]))
+            let expr = relocate(lowered.expr, synthetic, w) as TsirExpr
+            expr = renameAssumptions(expr, renamed) as TsirExpr
+            if (JSON.stringify(expr).includes(synthetic)) {
+              fail(w.fn)
+              diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation on \`${w.fn.name}\` refers to a type only the spec wrapper declares: \`${w.annotation.expression}\``, annotationSpan(w), "Restrict specs to numbers, strings, booleans, literals and arrays of them."))
+              continue
+            }
+            const fnAssumptions = assumptionsByFn.get(w.fn) ?? []
+            for (const a of assumptions) fnAssumptions.push(relocate({ ...a, id: renamed.get(a.id)! }, synthetic, w) as Assumption)
+            assumptionsByFn.set(w.fn, fnAssumptions)
+            specs.get(w.fn)![w.annotation.kind].push(expr)
           }
-          const index = wrappers.filter((x) => x.fn === w.fn && x.annotation.kind === w.annotation.kind).indexOf(w)
-          const prefix = `a:spec.${w.fn.name}.${w.annotation.kind}${index}.`
-          const renamed = new Map(assumptions.map((a) => [a.id, `${prefix}${a.id.slice(2)}`]))
-          let expr = relocate(lowered.expr, synthetic, w) as TsirExpr
-          expr = renameAssumptions(expr, renamed) as TsirExpr
-          if (JSON.stringify(expr).includes(synthetic)) {
-            fail(w.fn)
-            diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation on \`${w.fn.name}\` refers to a type only the spec wrapper declares: \`${w.annotation.expression}\``, annotationSpan(w), "Restrict specs to numbers, strings, booleans, literals and arrays of them."))
-            continue
-          }
-          const fnAssumptions = assumptionsByFn.get(w.fn) ?? []
-          for (const a of assumptions) fnAssumptions.push(relocate({ ...a, id: renamed.get(a.id)! }, synthetic, w) as Assumption)
-          assumptionsByFn.set(w.fn, fnAssumptions)
-          specs.get(w.fn)![w.annotation.kind].push(expr)
+        })
+      } catch (error) {
+        for (const w of wrappers) {
+          if (specs.get(w.fn)?.failed === true) continue
+          fail(w.fn)
+          diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${error instanceof Error ? error.message : String(error)}`, annotationSpan(w), "Report this with the annotated source."))
         }
-      })
-    } catch (error) {
-      for (const w of wrappers) {
-        if (specs.get(w.fn)?.failed === true) continue
-        fail(w.fn)
-        diagnostics.push(specDiagnostic("TSL-E262", `Spec annotation of \`${w.fn.name}\` could not be checked: ${error instanceof Error ? error.message : String(error)}`, annotationSpan(w), "Report this with the annotated source."))
       }
-    } finally {
-      removeSpecDir(dir)
-    }
+    })
   }
 
   const modules = result.program.modules.map((module) => {
@@ -707,7 +709,7 @@ export function attachSpecAnnotations(
   }
 }
 
-// --- the synthetic spec directory's lifetime (T-PS-13) ------------------------
+// --- the synthetic spec directory's lifetime (T-PS-13, T-PS-18, T-PS-22) -----
 //
 // The directory must live under the user's root: the generated tsconfig
 // `extends` the user's, and TypeScript resolves `compilerOptions.types`
@@ -718,37 +720,67 @@ export function attachSpecAnnotations(
 // does not depend on `finally` alone, which never runs when Node dies of a
 // signal's default action:
 //
-// - while any spec directory exists, one listener per signal (SIGINT,
-//   SIGTERM, SIGHUP) is installed. Installing it makes Node defer the signal
-//   to the event loop, so the synchronous pass finishes (or fails, if the
-//   terminal's signal also stopped the checker process) and its `finally`
-//   removes the directory; the listener then removes any directory still
-//   live and, when it is the process's only listener for that signal,
-//   uninstalls itself and re-raises the signal, so the process ends exactly
-//   as the default action would (killed by that signal). When the host has
-//   its own listener, the host decides and nothing is re-raised. The
-//   listener stays installed after the pass: removing it while a signal is
-//   still undelivered would drop that signal (the pass is synchronous, so a
-//   signal that arrived during it is only delivered afterwards).
-// - SIGKILL and crashes cannot be caught: each directory records its owner
-//   (`owner.json`: host, pid and thread), and every pass first removes the
-//   spec directories of the root whose owner is provably gone, touching
-//   nothing else: only `.ts-lean-specs-XXXXXX` directories (not symlinks)
-//   that hold nothing but the files the pass writes. An owner is gone when
-//   it is this very thread (the pass is synchronous, so a directory of this
-//   thread that is not live was left by an earlier pass or by an earlier
-//   process with a reused pid) or a process of this host that no longer
-//   exists. Another thread of this process (worker_threads, e.g. a test
-//   runner's pool) and another host (a shared filesystem) cannot be judged,
-//   so their directories are kept. Without an owner file only an EMPTY
-//   directory older than a minute is removed: the pass writes owner.json
-//   right after mkdtemp, so a non-empty ownerless directory is not one the
-//   pass left (reviewer amendment, omp-reviewer-2).
+// - Signals (SIGINT, SIGTERM, SIGHUP; main thread only). While a pass runs,
+//   one listener per signal is installed. Installing it makes Node defer the
+//   signal to the event loop, so the synchronous pass finishes (or fails, if
+//   the terminal's signal also stopped the checker process) and removes its
+//   directory; the listener then removes any directory still live and, when
+//   it is the process's only listener for that signal, uninstalls itself and
+//   re-raises the signal, so the process ends exactly as the default action
+//   would (killed by that signal). When the host has its own listener, the
+//   host decides and nothing is re-raised.
+//   The listener is released when the pass is over (T-PS-18), also when the
+//   pass throws, but not at the instant it returns: the pass is synchronous,
+//   so a signal that arrived during it is still undelivered then, and
+//   removing the last listener would drop it (Node discards a caught signal
+//   whose listener is gone). Node delivers a caught signal when a poll phase
+//   of its event loop reads it; a poll phase starts and completes between an
+//   immediate queued now and one queued from that immediate (immediates
+//   queued while immediates run wait for the next loop iteration, whose poll
+//   phase precedes its check phase). So the release happens in that second
+//   immediate: every signal caught during the pass has reached the listener
+//   by then. `attachSpecAnnotations` settles only after the release, so a
+//   host that awaits it resumes with its own signal dispositions — without a
+//   listener of its own, a signal kills it at once, even in synchronous code.
+//   Passes are counted (concurrent extractions in one process): the listener
+//   goes when the last pass's release is done. The only signal Node can still
+//   drop is one that lands between the release's poll phase and the removal
+//   itself, in the same loop turn — inherent to removing a Node signal
+//   listener, and the reason the release waits for no more than that.
+// - SIGKILL and crashes cannot be caught. A directory's name records its
+//   owner — `.ts-lean-specs-<host>-<pid>-<thread>-XXXXXX` (<host>: the full
+//   SHA-256, 64 hex digits, of the hostname and, where the OS exposes it
+//   (`/proc/self/ns/pid`), the pid namespace: a truncated tag would let two
+//   hosts sharing a filesystem collide and judge each other's live pids dead,
+//   and two containers with one hostname but separate pid namespaces see
+//   each other's live pids as dead — reviewer amendment,
+//   claude-reviewer-ps18) — so the owner is known
+//   from the syscall that creates the directory on: there is no instant at
+//   which a SIGKILL leaves a directory whose owner is unknown (T-PS-22: the
+//   owner used to be written to `owner.json` right after `mkdtemp`, and a
+//   SIGKILL between the two left an ownerless directory that the sweep keeps
+//   for a minute). Every pass first removes the spec directories of the root
+//   whose owner is provably gone, touching nothing else: only directories
+//   (not symlinks) named like a spec directory that hold nothing but the
+//   files the pass writes. An owner is gone when it is this very thread (the
+//   pass is synchronous, so a directory of this thread that is not live was
+//   left by an earlier pass or by an earlier process with a reused pid) or a
+//   process of this host that no longer exists. Another thread of this
+//   process (worker_threads, e.g. a test runner's pool) and another host (a
+//   shared filesystem) cannot be judged, so their directories are kept.
+// - Directories of the earlier layout (`.ts-lean-specs-XXXXXX` with an
+//   `owner.json` holding host, pid and thread) are judged by the same rule
+//   from their owner file; without an owner file only an EMPTY one older than
+//   a minute is removed (a pass killed between mkdtemp and its owner write;
+//   a non-empty ownerless directory is not one a pass left — reviewer
+//   amendment, omp-reviewer-2).
 
 const SPEC_DIR_PREFIX = ".ts-lean-specs-"
-const SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
-const OWNER_FILE = "owner.json"
-const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json", OWNER_FILE])
+const SPEC_DIR_NAME = /^\.ts-lean-specs-([0-9a-f]{64})-([1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})-[A-Za-z0-9]{6}$/
+const SPEC_DIR_FILES: ReadonlySet<string> = new Set(["specs.ts", "tsconfig.json"])
+const LEGACY_SPEC_DIR_NAME = /^\.ts-lean-specs-[A-Za-z0-9]{6}$/
+const LEGACY_OWNER_FILE = "owner.json"
+const LEGACY_SPEC_DIR_FILES: ReadonlySet<string> = new Set([...SPEC_DIR_FILES, LEGACY_OWNER_FILE])
 const OWNERLESS_STALE_MS = 60_000
 const CLEANUP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
 
@@ -763,35 +795,90 @@ interface NodeProcess {
   kill(pid: number, signal?: CleanupSignal | 0): boolean
 }
 const nodeProcess = (globalThis as unknown as { readonly process: NodeProcess }).process
-const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number } }
+const setImmediate = (globalThis as unknown as { setImmediate(callback: () => void): unknown }).setImmediate
+const nodeFs = fs as unknown as { lstatSync(path: string): { isDirectory(): boolean; readonly mtimeMs: number }; readlinkSync(path: string): string }
 const { isMainThread, threadId } = workerThreads as unknown as { readonly isMainThread: boolean; readonly threadId: number }
 const host = (os as unknown as { hostname(): string }).hostname()
+/** The pid namespace (Linux), empty where the OS does not expose it. */
+const pidNamespace = ((): string => {
+  try {
+    return nodeFs.readlinkSync("/proc/self/ns/pid")
+  } catch {
+    return ""
+  }
+})()
+const hostTag = (crypto as unknown as { createHash(algorithm: "sha256"): { update(data: string): { digest(encoding: "hex"): string } } })
+  .createHash("sha256").update(`${host}\0${pidNamespace}`).digest("hex")
 
 const liveSpecDirs = new Set<string>()
+/** Passes of this thread whose listener release is not done yet. */
+let signalHolds = 0
 let signalCleanupInstalled = false
 
 function onCleanupSignal(signal: CleanupSignal): void {
   for (const dir of liveSpecDirs) rmSync(dir, { recursive: true, force: true })
   liveSpecDirs.clear()
   if (nodeProcess.listenerCount(signal) === 1) {
-    for (const s of CLEANUP_SIGNALS) nodeProcess.removeListener(s, onCleanupSignal)
-    signalCleanupInstalled = false
+    uninstallSignalCleanup()
     nodeProcess.kill(nodeProcess.pid, signal)
   }
 }
 
-function installSignalCleanup(): void {
+function uninstallSignalCleanup(): void {
+  for (const signal of CLEANUP_SIGNALS) nodeProcess.removeListener(signal, onCleanupSignal)
+  signalCleanupInstalled = false
+}
+
+function holdSignalCleanup(): void {
   // Signals are delivered to the main thread only.
-  if (signalCleanupInstalled || !isMainThread) return
+  if (!isMainThread) return
+  signalHolds += 1
+  if (signalCleanupInstalled) return
   signalCleanupInstalled = true
   for (const signal of CLEANUP_SIGNALS) nodeProcess.on(signal, onCleanupSignal)
 }
 
+/** Release one hold once every signal caught so far has been delivered (two
+ * immediates: a poll phase lies between them; see the lifetime notes). */
+function releaseSignalCleanup(): Promise<void> {
+  if (!isMainThread) return Promise.resolve()
+  return new Promise((resolve) => {
+    setImmediate(() => {
+      setImmediate(() => {
+        signalHolds -= 1
+        if (signalHolds === 0 && signalCleanupInstalled) uninstallSignalCleanup()
+        resolve()
+      })
+    })
+  })
+}
+
+/** Run `body` with a fresh spec directory under `root`: stale directories
+ * are swept first, the directory is removed when `body` ends (normally or
+ * not), and the promise settles — rejecting with the error, if any — once
+ * the signal listener is released. */
+async function withSpecDir(root: string, body: (dir: string) => void): Promise<void> {
+  holdSignalCleanup()
+  let failure: { readonly error: unknown } | undefined
+  try {
+    sweepStaleSpecDirs(root)
+    const dir = createSpecDir(root)
+    try {
+      body(dir)
+    } finally {
+      removeSpecDir(dir)
+    }
+  } catch (error) {
+    failure = { error }
+  }
+  await releaseSignalCleanup()
+  if (failure !== undefined) throw failure.error
+}
+
 function createSpecDir(root: string): string {
-  installSignalCleanup()
-  const dir = mkdtempSync(join(root, SPEC_DIR_PREFIX))
+  // One syscall creates the directory under a name that records its owner.
+  const dir = mkdtempSync(join(root, `${SPEC_DIR_PREFIX}${hostTag}-${String(nodeProcess.pid)}-${String(threadId)}-`))
   liveSpecDirs.add(dir)
-  writeFileSync(join(dir, OWNER_FILE), `${JSON.stringify({ host, pid: nodeProcess.pid, thread: threadId })}\n`)
   return dir
 }
 
@@ -811,6 +898,12 @@ function processAlive(pid: number): boolean {
   }
 }
 
+/** Is the owner (this host's `pid`, thread `thread`) of a spec directory that
+ * is not live in this thread gone? */
+function ownerGone(pid: number, thread: number): boolean {
+  return pid === nodeProcess.pid ? thread === threadId : !processAlive(pid)
+}
+
 /** Remove the spec directories an interrupted pass left under `root`. */
 export function sweepStaleSpecDirs(root: string, now: number = Date.now()): readonly string[] {
   const removed: string[] = []
@@ -821,7 +914,8 @@ export function sweepStaleSpecDirs(root: string, now: number = Date.now()): read
     return removed
   }
   for (const name of names) {
-    if (!SPEC_DIR_NAME.test(name)) continue
+    const named = SPEC_DIR_NAME.exec(name)
+    if (named === null && !LEGACY_SPEC_DIR_NAME.test(name)) continue
     const dir = join(root, name)
     if (liveSpecDirs.has(dir)) continue
     try {
@@ -829,13 +923,16 @@ export function sweepStaleSpecDirs(root: string, now: number = Date.now()): read
       const stat = nodeFs.lstatSync(dir)
       if (!stat.isDirectory()) continue
       const files = readdirSync(dir)
-      if (files.some((file) => !SPEC_DIR_FILES.has(file))) continue
+      if (files.some((file) => !(named === null ? LEGACY_SPEC_DIR_FILES : SPEC_DIR_FILES).has(file))) continue
       let stale: boolean
-      if (files.includes(OWNER_FILE)) {
-        const owner = JSON.parse(readFileSync(join(dir, OWNER_FILE), "utf8")) as { host?: unknown; pid?: unknown; thread?: unknown }
+      if (named !== null) {
+        if (named[1] !== hostTag) continue
+        stale = ownerGone(Number(named[2]), Number(named[3]))
+      } else if (files.includes(LEGACY_OWNER_FILE)) {
+        const owner = JSON.parse(readFileSync(join(dir, LEGACY_OWNER_FILE), "utf8")) as { host?: unknown; pid?: unknown; thread?: unknown }
         const { pid, thread } = owner
         if (owner.host !== host || typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || typeof thread !== "number") continue
-        stale = pid === nodeProcess.pid ? thread === threadId : !processAlive(pid)
+        stale = ownerGone(pid, thread)
       } else {
         stale = files.length === 0 && now - stat.mtimeMs > OWNERLESS_STALE_MS
       }
