@@ -3,9 +3,9 @@ id: T-BUG-05
 title: "Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin"
 phase: BUG
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug05
+claimed_at: 2026-10-01T05:30:00Z
 size: M
 priority: critical-path
 depends_on: []
@@ -30,7 +30,7 @@ touches:
 kpis: [TSL-S2, TSL-C1]
 adrs: [ADR-EL-005, ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-182
 decision: [D-01, D-03, D-10, D-11]
 findings: [C03.9, C03.10]
 fulfils: [T-P3-12]

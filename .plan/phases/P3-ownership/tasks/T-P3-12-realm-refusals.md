@@ -3,9 +3,9 @@ id: T-P3-12
 title: "Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug05
+claimed_at: 2026-10-01T05:30:00Z
 size: M
 priority: normal
 depends_on: [T-P3-08]
