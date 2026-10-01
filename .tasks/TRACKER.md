@@ -29,7 +29,6 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 138 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | soundness | S | drt | T-P4-12 |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | soundness | M | front | T-P3-12 |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package |  | M | front | — |
@@ -59,7 +58,7 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 138 agent-days (S = ½, M 
 | T-P2-58 | `todo` | T-PIPE-04 | `todo` |
 | T-P2-59 | `todo` | T-BLT-08 | `todo` |
 | T-P3-12 | `todo` | T-BUG-05 | `todo` |
-| T-P4-12 | `todo` | T-BUG-03 | `todo` |
+| T-P4-12 | `claimed` | T-BUG-03 | `claimed` |
 | T-PS-07 | `todo` | T-CLAIM-05 | `todo` |
 
 ## 5. Findings coverage
@@ -198,7 +197,7 @@ T-BUG-03 → T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-BUG-01](epics/BUG/tasks/T-BUG-01-runts-total-outcome.md) | `runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze` | `done` | claude-impl-bug01 | S | soundness | W0 | — | D-01, D-06, D-10 | B1 | — |
 | [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `done` | claude-impl-bug02 | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
-| [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) ★ | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `todo` | — | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
+| [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) ★ | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `claimed` | claude-impl-bug03 | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `todo` | — | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `todo` | — | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
 | [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `todo` | — | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |

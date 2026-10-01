@@ -264,7 +264,7 @@ Sizes: S = 103, M = 133, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `todo` | — |
 | [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `done` | omp-drt-cli |
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
-| [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `todo` | — |
+| [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `claimed` | claude-impl-bug03 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks

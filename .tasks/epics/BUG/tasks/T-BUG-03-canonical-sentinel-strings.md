@@ -3,9 +3,9 @@ id: T-BUG-03
 title: "Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip"
 phase: BUG
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug03
+claimed_at: 2026-10-01T04:00:00Z
 size: S
 priority: critical-path
 depends_on: [T-BUG-02]
@@ -26,7 +26,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-181
 decision: [D-01, D-04, D-10]
 findings: [B3, C04.1]
 fulfils: [T-P4-12]

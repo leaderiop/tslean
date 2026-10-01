@@ -3,9 +3,9 @@ id: T-P4-12
 title: "tsl-value/0: a string spelled \"NaN\", \"+Inf\" or \"-Inf\" encodes as {utf16}, so no decoder reads it as a number"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug03
+claimed_at: 2026-10-01T04:00:00Z
 size: S
 priority: normal
 depends_on: []
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-181
 ---
 
 # T-P4-12 — tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number
