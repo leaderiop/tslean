@@ -3,9 +3,9 @@ id: T-BUG-02
 title: "`ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command"
 phase: BUG
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug02
+claimed_at: 2026-10-01T03:10:00Z
 size: S
 priority: critical-path
 depends_on: []

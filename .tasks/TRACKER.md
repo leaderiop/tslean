@@ -7,7 +7,7 @@
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BUG](epics/BUG/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 11 % |
+| [BUG](epics/BUG/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 11 % |
 | [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
-| **all** | 78 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 79 | 0 % |
+| **all** | 77 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 79 | 0 % |
 
 Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 138.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 138.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | soundness | S | evidence | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | soundness | M | front | T-P3-12 |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package |  | M | front | — |
@@ -197,7 +196,7 @@ T-BUG-02 → T-BUG-03 → T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-BUG-01](epics/BUG/tasks/T-BUG-01-runts-total-outcome.md) | `runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze` | `done` | claude-impl-bug01 | S | soundness | W0 | — | D-01, D-06, D-10 | B1 | — |
-| [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) ★ | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `todo` | — | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
+| [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) ★ | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `claimed` | claude-impl-bug02 | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
 | [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) ★ | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `todo` | — | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `todo` | — | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `todo` | — | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
