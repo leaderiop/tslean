@@ -121,9 +121,9 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       ["input.ts#castKey", ["TSL-E214"]],
       ["input.ts#castUpKey", ["TSL-E214"]],
       ["input.ts#elemUnion", ["TSL-E214"]],
-      // `JSON.parse` is `any`; `declare const kd` has no value in the program
+      // `JSON.parse` is `any`; `declare const kd` has no value in the program (TSL-E243, T-P2-56)
       ["input.ts#ka", ["TSL-E100"]],
-      ["input.ts#kd", ["TSL-E230"]],
+      ["input.ts#kd", ["TSL-E243"]],
       ["input.ts#lamDestr", ["TSL-E230"]],
       // `[k]` with `k` a parameter: its value is the caller's
       ["input.ts#narrowed", ["TSL-E214"]],
@@ -149,8 +149,8 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       // `const ka: "q" = JSON.parse(…)` (`any`), and `[ka]`: a call, no constant
       ["input.ts", "TSL-E100", 214, 17],
       ["input.ts", "TSL-E214", 216, 21],
-      // `declare const kd: "q"`, and `o[kd]`: ambient, its value is the host's
-      ["input.ts", "TSL-E230", 219, 1],
+      // `declare const kd: "q"`, and `o[kd]`: ambient, its value is the host's (T-P2-56: TSL-E243)
+      ["input.ts", "TSL-E243", 219, 1],
       ["input.ts", "TSL-E214", 220, 49],
       // `[k]` with `k` a parameter, and its caller
       ["input.ts", "TSL-E214", 221, 50],

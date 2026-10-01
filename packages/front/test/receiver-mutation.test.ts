@@ -98,7 +98,7 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
     for (const name of [
       "tempSpreadSort", "tempSliceSort", "tempSpreadReverse", "tempLiteralPush", "tempSetSpread", "tempSortReverse",
       "tempFilterSort", "tempMapSort", "tempConcatSort", "tempSplitSort", "tempNewMapSet", "tempNewSetAdd",
-      "tempSpreadObjectAssign", "tempFrozenLiteral", "tempLiteralInBranch", "sortedTable",
+      "tempSpreadObjectAssign", "tempFrozenLiteral", "tempLiteralInBranch",
     ]) {
       expect(status(name), name).toMatchObject({ status: "extracted" })
     }
@@ -111,10 +111,18 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
   it("accepts non-mutating members on locals and parameters (negative controls)", () => {
     for (const name of [
       "readSlice", "readConcat", "readMap", "readSetHas", "readIncludes", "readToSorted", "readToReversed",
-      "readSpreadUpdate", "readMapNew", "readLocalBuilderByFold", "shared",
+      "readSpreadUpdate", "readMapNew", "readLocalBuilderByFold",
     ]) {
       expect(status(name), name).toMatchObject({ status: "extracted" })
     }
+  })
+
+  it("refuses the module constant the refused declarations write, and its readers (T-P2-56)", () => {
+    // `pushedLength = shared.push(5)` runs when the module loads and
+    // `viaModuleConst` whenever it is called: Node's `sortedTable` is
+    // [1, 2, 3, 5]; a model of `shared` as [1, 2, 3] said [1, 2, 3].
+    expect(status("shared")).toMatchObject({ status: "refused", codes: ["TSL-E244"] })
+    expect(status("sortedTable")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
   })
 })
 

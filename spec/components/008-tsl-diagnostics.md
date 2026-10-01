@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.25 |
+> | Revision | 1.26 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.26 (2026-10-01): CCR-EL-176 — T-P2-56 registers the module initialization block `TSL-E242`–`TSL-E244`. A top-level statement that is not a declaration was refused as the unlocated outcome `v:<file>#unknown-<kind>` `TSL-E230` while the constants it writes and their readers stayed extracted (`W.A = 5` through an alias: Lean `aliasTopVal 0 = 1`, Node 5), and `declare const kdi = "q"` was a program constant (Lean returned, Node throws `ReferenceError`). `TSL-E242` locates every module-level statement, namespace body, `export default <expr>`, top-level `using` and decorator the model does not run; `TSL-E243` refuses every ambient value; `TSL-E244` refuses the state that unmodelled code can write (EL-COMP-005 §2.1) and `TSL-E217` every declaration whose source names it. |
 > | Change History | 1.25 (2026-10-01): CCR-EL-179 — T-P2-55. The translator emitted a reference to a module declaration as its bare name and imported another module only for a call, so a constant read from another module was `Unknown identifier` — or, where the reading module declared a constant of the same name, silently THAT constant (`import { LIMIT as A_LIMIT }` next to `export const LIMIT = 3`: `def OTHER := LIMIT` was 3 where JavaScript gives 64, and `verify` passed every step; found by the T-P2-12 census and review). Every reference to a declaration is now qualified by its owning module and the module imports every module it names, and the modules of a project are translated as one program. Three rows follow: `TSL-E507` covers a declaration that uses a refused declaration of ANY module, or a declaration the translated program does not contain (before: the same module only; another module's refused declaration was named in the Lean text and failed the build); `TSL-E510` also refuses a Lean module name component spelled like the root namespace or `TsLean` (a qualified reference resolves inside the namespaces enclosing it first, so `lib/tsLean/jsNum.ts` declaring `add` would become the `TsLean.JsNum.add` of every module under `<Root>.Lib`); and `TSL-E511` registers the import cycle: TypeScript resolves cyclic imports, a Lean `import` cannot be cyclic, so every declaration that mentions a declaration of another module of the same cycle is refused (and its users, `TSL-E507`), or, for a cycle made by type declarations alone (which no declaration refusal breaks; the front end never produces one), the project is refused. |
 > | Change History | 1.24 (2026-10-01): CCR-EL-182 — T-BUG-05/T-P3-12 produces `TSL-E310` (EL-COMP-007 §10 rev 1.8), registered by T-P3-01 but not yet produced: a reflected realm operation or a user data type with an accessor/`valueOf`/`toString`/`[Symbol.toPrimitive]` member, both recognised by resolved origin only (ADR-EL-005). See EL-COMP-007 revision 1.8's Change History for the full account. |
 > | Change History | 1.23 (2026-09-30): CCR-EL-177 — T-P3-15: `TSL-E305` also refuses the structural flow of a value whose runtime kind is not an object record (an array, a string, a `Map`, a `Set`, a function, a number, …) into a declared record type (EL-COMP-007 §6 *Non-record values*): its message names the flow, the target type and the value's runtime kind. No code is added. The lowering also produces it, located at the argument, for a non-record argument of a library, external or adapter call (or a `new` on a library constructor) whose resolved parameter type is a record (review of T-P3-15). |
@@ -174,6 +175,21 @@ Registered by T-P0-08 (CCR-EL-121). Producers emit these from
 
 Registered by T-P0-52 (CCR-EL-164). `packages/front/src/lower/module.ts` (`containFailure`) produces it; the negative test is
 `packages/front/test/lower-containment.test.ts`.
+
+## Module initialization block (`TSL-E242`–`TSL-E244`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E242` | module | Module-level code the model does not run: a top-level statement that is not a declaration (an expression statement, a loop, a block, `if`, `try`, `switch`, `throw`, a labeled statement), the body of a namespace with values, `export default <expression>` / `export =` of anything but a name, a top-level `using` / `await using` (it disposes when the body ends), or a decorator (it runs at load and may replace what it decorates). Refused, located at the statement (the decorator). | `W.A = 5`; `init()`; `for (const x of xs) L.n += x`; `namespace NW { NM.n = 3 }`; `export default (DF.n = 8)`; `@track class C {}` | Move the code into a function the program calls, or delete it. |
+| `TSL-E243` | module | An ambient declaration has no value in the program: a `declare const` / `let` / `var` (with or without an initializer) or a `declare function`. The host provides it, or nothing does (Node throws `ReferenceError`); its readers are refused `TSL-E217`. An ambient class, enum or namespace declares types only (a value read of it does not resolve, `TSL-E213`). | `declare const kdi = "q"`; `declare function hostF(n: number): number` | Define the value in the program, or pass it in as a parameter. |
+| `TSL-E244` | module | Module state that code the model does not run can change (EL-COMP-005 §2.1): a non-primitive module variable, a class, a non-`const` enum, a namespace or a default-exported value reached by unmodelled code (a `TSL-E242` statement, a refused initializer, the body of a refused function or class) whose reach writes. Refused, located at the declaration; the message names the code and its location; every declaration whose source names it is refused `TSL-E217`, including a computed key that reads it at compile time. | `M holds module state that a module-level statement (alias.ts:3:1) can write, and the model does not run that code` | Keep the state out of reach of that code, or make the code extractable. |
+
+Registered by T-P2-56 (CCR-EL-176). `TSL-E242` and `TSL-E243` are produced by `packages/front/src/lower/module.ts`
+(`lowerTopLevel`, `lowerAmbient`, `lowerModuleConst`, `lowerClass`); `TSL-E244` and the `TSL-E217` of its readers by
+`packages/front/src/lower/module-init.ts` (`moduleInitRefusals`), run after the ownership refusals. The negative tests are
+`packages/translate/test/module-statements.test.ts` (every row located, and the readers agreeing with Node where they
+survive) and `packages/front/test/receiver-mutation.test.ts` (`shared`). Before T-P2-56 a non-declaration statement was the
+unlocated outcome `v:<file>#unknown-<kind>` `TSL-E230`, and a `declare` value with an initializer was a program constant.
 
 ## Nullish union block (`TSL-E123`)
 
