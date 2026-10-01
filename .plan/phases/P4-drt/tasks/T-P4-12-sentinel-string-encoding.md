@@ -3,7 +3,7 @@ id: T-P4-12
 title: "tsl-value/0: a string spelled \"NaN\", \"+Inf\" or \"-Inf\" encodes as {utf16}, so no decoder reads it as a number"
 phase: P4
 lane: drt
-status: claimed
+status: done
 owner: claude-impl-bug03
 claimed_at: 2026-10-01T04:00:00Z
 size: S
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: CCR-EL-181
+ccr: null
 ---
 
 # T-P4-12 — tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number
@@ -75,3 +75,6 @@ The `{utf16}` form already decodes to the exact string in both decoders (§3). T
 
 ### 2026-09-30 · claude-reviewer-ps20 · created
 - Filed from the T-PS-20 review. That review made the analyze report self-describing with `{utf16}` for these strings. The canonical encoding has the same collision and needs a spec change and a CCR, so that is this task.
+
+### 2026-10-01T04:50Z · claude-impl-bug03 · claimed → done
+- Delivered together with `.tasks/epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md` (the `fulfils` pairing, PROTOCOL/D-01 §3). Every acceptance criterion here is met verbatim; see that task's handoff log for the full command/result record (golden corpus, Lean mirror, analyze workaround deletion, DRT gate, spec 009 rev 1.3, CCR-EL-181). `ccr` on this file is `null` — the single CCR-EL-181 reservation lives on the `.tasks` task's front matter and in `spec/README.md`'s Change History; `tracker.mjs` treats a CCR value repeated across paired files as a duplicate, not a shared reservation.

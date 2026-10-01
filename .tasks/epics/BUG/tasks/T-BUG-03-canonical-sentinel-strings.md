@@ -3,7 +3,7 @@ id: T-BUG-03
 title: "Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip"
 phase: BUG
 lane: drt
-status: claimed
+status: done
 owner: claude-impl-bug03
 claimed_at: 2026-10-01T04:00:00Z
 size: S
@@ -174,3 +174,68 @@ Both encoders write the three sentinel-spelled strings as `{utf16}`, and `fromJs
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T04:50Z · claude-impl-bug03 (solo implementer+reviewer) · claimed → done
+- Did: `toJson` (`packages/tsir/src/value.ts`) and `toJsonWith`/`isSentinelSpelling`
+  (`lean/TsLean/Value.lean`) now write a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"`
+  as `{utf16}`, beside the existing lone-surrogate rule. Decoders untouched. Six golden cases
+  added (bare ×3, inside a record, inside an array beside the real `nan` sentinel so the two
+  stay distinct, as a map key); each case's `leanTerm` is the `.str` form (not the decoded
+  `.utf16` form) so the Lean mirror's encoder guard exercises the new `toJsonWith` arm, not
+  only the already-correct decoder — confirmed by reading the generated
+  `TsLean/Tests/Value.lean` diff before building. Added `encodedFrom` to `GoldenCase` and a
+  `toJson(c.encodedFrom) === c.json` assertion, plus a dedicated round-trip `it`. Deleted
+  `unambiguous`/`SENTINEL_SPELLINGS` from `analyze.ts`; `showValue` now calls `encodeValue`
+  directly (the canonical encoder does what the workaround did). `analyze.test.ts`'s
+  assertions are byte-identical (`git diff main -- packages/cli/test/analyze.test.ts` shows
+  only a 4-line comment change). Added the "canonical {utf16} spelling" block to
+  `compare.test.ts` (did not touch `compare.ts`/`run.ts`, held by in-flight T-P4-07). Spec
+  009 → rev 1.3 (§1 table, §3 canonical rule + version policy, §8.4 restricted to pre-1.3
+  artifacts); CCR-EL-181 added to `spec/README.md`'s Change History and cited in 009's own
+  Change History (PROTOCOL §8's "citation outside spec/README.md" requirement).
+- Acceptance:
+  - `pnpm vitest run packages/tsir` → 115 passed (5 files), including the golden
+    round-trip/freshness tests and the new T-P4-12 round-trip `it`.
+  - `~/.elan/bin/lake build TsLean.Tests` → exit 0; all `#guard`s hold, including the six new
+    encoder-arm guards.
+  - `pnpm vitest run packages/drt/test/compare.test.ts` → 30 passed, including the new
+    "canonical {utf16} spelling of a sentinel-spelled string" block (`ambiguous: false` in
+    every case; a Node NaN number against the same Lean `{utf16}` answer is a mismatch
+    containing "number on one side only"). The pre-existing T-P4-12 block is byte-unchanged
+    and still passes.
+  - `node --experimental-strip-types packages/tsir/test/update-value-golden.mjs && git diff
+    --exit-code packages/tsir/test/value.golden.json lean/TsLean/Tests/Value.lean` → exit 0
+    (checked after committing the implementation): the committed goldens are the regenerated
+    ones, and a second run changes nothing.
+  - `~/.elan/bin/lake build tsl-oracle` → exit 0, rebuilt before the DRT gate.
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out
+    /tmp/drt-b3` → exit 0, `divergences: 0`, `harness: 0`, 16603 cases.
+    `diff <(jq -S . /tmp/drt-b3/pr.json) <(jq -S . .reports/tsl/drt/pr.json)` → empty
+    (byte-identical; agreeing cases carry no values, as the task predicted).
+  - Deletion check: `rg -n 'unambiguous\b|SENTINEL_SPELLINGS' packages/cli/src` → no match.
+  - `pnpm vitest run packages/cli/test/analyze.test.ts` → 29 passed; diff is comment-only.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node
+    spec/scripts/check-ccr.mjs` → all exit 0.
+  - `pnpm check` in the worktree → exit 0, 4423 tests passed, Lean axiom audit clean for
+    every library (TsLean, TsLean.Examples, TsLeanCorpus, TsLeanProofs, TsLeanCorpus.Oracle).
+  - `node .tasks/tracker.mjs` → clean once both this task and T-P4-12 flip to `done` at
+    merge (verified by a local dry-run status flip before committing the merge); while
+    `claimed`, it correctly reports every other open task whose `touches` overlaps this
+    one's as needing a `depends_on` edge to it (V10) — none of those tasks are eligible yet
+    regardless, so no edge was added; the reviewer of the first such task should add it then.
+  - **Review correction (caught before merge):** the claim commit had set `ccr: CCR-EL-181`
+    on *both* `T-BUG-03` and the paired `.plan` task `T-P4-12`. `tracker.mjs`'s CCR-uniqueness
+    check treats that as a duplicate reservation, not a shared pairing — only one task file
+    carries the CCR value. Fixed by setting `T-P4-12`'s `ccr` back to `null` (the pairing is
+    expressed by `fulfils`, not by a repeated CCR); `T-BUG-03` keeps `CCR-EL-181` since it is
+    the task whose front matter changes `spec/`.
+- Approved (solo implementer+reviewer; re-ran every acceptance command from the branch tip).
+  Fast-forward merged onto `main`. `TRACKER.md` (both roots) hand-edited for the affected
+  rows only, same reasoning as T-BUG-01/T-BUG-02's merges (another agent's uncommitted,
+  unrelated edits were present in the working tree at merge time).
+- Open: none for this task. The V10 `depends_on` edges `tracker.mjs` will ask for once
+  another open task actually becomes eligible and overlaps this one's `touches` are not
+  this task's to add (they belong to whichever task claims next and touches those files).
+- Next: T-VAL-01 deletes DRT's `unambiguousJson`, `compare.ts#retype` and the ambiguity
+  guard (now dead weight once no artifact needs pre-1.3 reading, except the ones already on
+  disk). T-BUG-EXIT measures this epic's exit gate once T-BUG-04/05/06 are also done.
