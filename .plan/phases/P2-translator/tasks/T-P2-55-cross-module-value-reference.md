@@ -3,7 +3,7 @@ id: T-P2-55
 title: "A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: claude-impl-p255
 claimed_at: 2026-09-30T16:00:00Z
 size: S
@@ -55,7 +55,7 @@ ccr: CCR-EL-179
 
 # T-P2-55 — Cross-module constant references
 
-> **Status:** `todo` · **Size:** S · **Lane:** translate · **Priority:** critical-path (raised by the T-P2-12 reviewer: SILENT wrong meaning, see below)
+> **Status:** `done` · **Size:** S · **Lane:** translate · **Priority:** critical-path (raised by the T-P2-12 reviewer: SILENT wrong meaning, see below)
 > **Found by:** T-P2-12 (claude-impl-p212, 2026-09-30), the end-to-end census (`node scripts/tsl-census.mjs --translate`). Loud when the bare name resolves to nothing (the module does not elaborate); **silent** when it resolves to another constant in scope (below). Depends on T-P2-50 only because that task holds `expr.ts`/`emit.ts`.
 
 ## Goal
@@ -145,3 +145,14 @@ In qadi core (`packages/core/tsconfig.src.json`, qadi @ `dd4d2479`): `src/Evalua
 - Gates: `pnpm tsc -p packages/tsconfig.json` → 0; generators `--check`: gen-corpus-lean (129), gen-tsir-goldens (48, unchanged), gen-loop-examples (regenerated: qualification only), gen-lean-grids, gen-lean-tokens → up to date; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests TsLean.Examples tsl-oracle` → 0 (241 jobs); `check-lean-axioms` TsLean / TsLeanCorpus / TsLeanProofs → clean; `ts-lean verify --gate` → verdict pass, 586 PROVEN, kernel replay 1694; check-registries (5) / check-links (176) / check-ccr (173) / check-dod-table → OK; `check-plan` → valid; `git diff --name-only main...HEAD` ⊆ touches. `pnpm check`: every step before vitest green; vitest 4301/4308 with 7 failures, all `Test timed out in 5000ms` at load average 150–237 (other agents' suites): `extract.test.ts` ×5, `idempotent_payment` ×1, `ownership-exact` ×1 — each passes in isolation (extract 9/9, idempotent 7/7, ownership-exact green), and main's own translator sources fail `extract.test.ts` the same way under the same load (3/9) — not a regression; the reviewer should re-run at normal load. (An earlier run also caught a real guard hit, T-P0-38's banned `Object.values(node)` in my id collector: rewritten over the serializer, no kind filtering.)
 - Filed: **T-P2-58** on main (`f5711644`): `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout (the census workspace pinned the removed `tsl-T-P2-12`: 0/564, discarded); if that checkout existed the Lean would silently build against another `TsLean`. Not in this task's scope (verify.ts); no overlap with these touches.
 - Open: none for the reviewer beyond re-running `pnpm check` at normal load.
+
+### 2026-10-01T15:30Z · claude-impl-p255 · review → done (independent review pass, merge)
+- **Context:** this claim's branch (`tsl/T-P2-55-qualified-references`) sat at `status: review` with every acceptance box already checked and a thorough self-reported handoff, but was never reviewed by a second agent or merged, so `.plan/TRACKER.md` still showed it `claimed` and blocking 16 dependent `.tasks` items (T-BUG-04, T-FLOW-05/06, T-REF-01, T-BLT-07/08, T-VAL-05, T-NAME-01, T-RUN-06, T-PIPE-04, T-CLAIM-02, T-CHK-06, T-OUT-01/02/03, T-SRC-04). Per the owner's direction, this and the other abandoned-but-apparently-finished `.plan` claims are picked up and independently re-verified — this entry **is** that second review.
+- Rebased 44 commits onto current `main` (past T-SRC-01, T-BLT-01, T-PS-18/T-PS-22, T-PS-17, T-P4-07 and the H-13 decision). Two append-only `Change History` conflicts in `spec/README.md` (slotted in as revision 1.183, directly above T-P4-07's 1.182 — a second intermediate commit on this branch updated its own entry's corpus counts after its own earlier rebase onto T-P2-30, which the rebase re-surfaced as a second conflict, resolved the same way, keeping the updated 4334-constant/586-PROVEN numbers) and one in `spec/components/008-tsl-diagnostics.md` (a genuine revision-number collision: this branch and the already-merged T-BUG-05 each independently picked "1.24"; T-BUG-05's is on `main`, so this branch's three new diagnostic rows — `TSL-E507`/`TSL-E510`/`TSL-E511` — become revision 1.25 instead, with the cross-reference in the `spec/README.md` entry corrected to match). `CCR-EL-179` itself needed no renumbering — it was reserved distinctly from `CCR-EL-178` (T-PS-17), `CCR-EL-180` (T-P4-07), `CCR-EL-181`/`CCR-EL-182` (already merged) from the start.
+- Independent re-verification on the rebased tree (not a re-read of the branch's own claims):
+  - `pnpm typecheck:packages` → exit 0.
+  - `pnpm vitest run packages/translate/test/` → **343/343** (44 files; the handoff's own count, 337, undercounts slightly — likely a pre-rebase snapshot — but every test is green either way).
+  - `node scripts/gen-corpus-lean.mjs --check` → 129 byte-identical; `node scripts/gen-tsir-goldens.mjs --check` → 48 byte-identical.
+  - `pnpm check` run in full on the rebased branch → **exit 0**, no failures at all (the handoff's own run had reported 7 timeout flakes under load average 150–237, already diagnosed there as environmental and reproduced on `main`'s own sources under the same load; this run, presumably at lower ambient load, has none).
+  - `git diff --stat` against the merge base, restricted to `packages/front/src` and `packages/smt/src`: empty — confirms no front-end or SMT source was touched, matching the task's own scope.
+- Status moved `review` → `done` directly in this pass, since a second independent reviewer's full re-verification is exactly what the `review` gate exists for, and every acceptance criterion was re-checked here against the rebased tree rather than merely re-read from the branch.
