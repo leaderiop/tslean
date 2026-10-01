@@ -15,6 +15,10 @@ export interface GoldenCase {
   readonly json: unknown
   readonly leanTerm: string
   readonly leanEncode?: string
+  /** A second in-memory value that must encode to the same `json` (T-BUG-03):
+   * the pre-decode `str` form of a sentinel-spelled string, whose `value` is
+   * the post-decode `utf16` form the `{utf16}` JSON produces. */
+  readonly encodedFrom?: TslValue
 }
 
 export const CASES: readonly GoldenCase[] = [
@@ -70,6 +74,55 @@ export const CASES: readonly GoldenCase[] = [
     value: { k: "utf16", units: [0xd800, 65] },
     json: { utf16: [0xd800, 65] },
     leanTerm: "(TslValue.utf16 [55296, 65])",
+  },
+  // T-BUG-03/T-P4-12: a string spelled exactly like a number sentinel shares
+  // its bare JSON with that sentinel, so it canonically encodes as {utf16}.
+  // `value` is the post-decode utf16 form; `encodedFrom` is the pre-decode
+  // `str` form that must encode to the same `json` — and `leanTerm` is the
+  // Lean `.str` form too, so the Lean mirror's encoder guard exercises the
+  // new `toJsonWith` arm (not just the already-correct decoder).
+  {
+    name: "str_spelled_nan",
+    value: { k: "utf16", units: [78, 97, 78] },
+    json: { utf16: [78, 97, 78] },
+    leanTerm: '(TslValue.str (JsString.ofString "NaN"))',
+    encodedFrom: { k: "str", value: "NaN" },
+  },
+  {
+    name: "str_spelled_pos_inf",
+    value: { k: "utf16", units: [43, 73, 110, 102] },
+    json: { utf16: [43, 73, 110, 102] },
+    leanTerm: '(TslValue.str (JsString.ofString "+Inf"))',
+    encodedFrom: { k: "str", value: "+Inf" },
+  },
+  {
+    name: "str_spelled_neg_inf",
+    value: { k: "utf16", units: [45, 73, 110, 102] },
+    json: { utf16: [45, 73, 110, 102] },
+    leanTerm: '(TslValue.str (JsString.ofString "-Inf"))',
+    encodedFrom: { k: "str", value: "-Inf" },
+  },
+  {
+    name: "str_spelled_nan_in_rec",
+    value: { k: "rec", fields: [["s", { k: "utf16", units: [78, 97, 78] }] as const] },
+    json: { rec: [["s", { utf16: [78, 97, 78] }]] },
+    leanTerm: '(TslValue.recV [("s", TslValue.str (JsString.ofString "NaN"))])',
+    encodedFrom: { k: "rec", fields: [["s", { k: "str", value: "NaN" }] as const] },
+  },
+  {
+    // The string and then the real NaN sentinel: the two must not be confused.
+    name: "str_spelled_inf_in_arr",
+    value: { k: "arr", items: [{ k: "utf16", units: [43, 73, 110, 102] }, { k: "nan" }] },
+    json: { arr: [{ utf16: [43, 73, 110, 102] }, "NaN"] },
+    leanTerm: "(TslValue.arr [TslValue.str (JsString.ofString \"+Inf\"), TslValue.nan])",
+    encodedFrom: { k: "arr", items: [{ k: "str", value: "+Inf" }, { k: "nan" }] },
+  },
+  {
+    name: "str_spelled_nan_map_key",
+    value: { k: "map", entries: [[{ k: "utf16", units: [78, 97, 78] }, { k: "int", digits: "1" }] as const] },
+    json: { map: [[{ utf16: [78, 97, 78] }, { int: "1" }]] },
+    leanTerm: '(TslValue.mapV [(JsKey.str (JsString.ofString "NaN"), TslValue.int 1)])',
+    encodedFrom: { k: "map", entries: [[{ k: "str", value: "NaN" }, { k: "int", digits: "1" }] as const] },
   },
   {
     name: "arr_nested",

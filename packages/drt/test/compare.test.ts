@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import * as fc from "fast-check"
 import { encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { classify, compareValues, parseLeanLine, resolveShared, undeclaredFields, verdictLabel } from "../src/compare.ts"
+import { classify, compareDetailed, compareValues, parseLeanLine, resolveShared, undeclaredFields, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { caseArbitrary, functionSeed, generateCases } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -359,6 +359,50 @@ describe("the sentinel spellings \"NaN\"/\"+Inf\"/\"-Inf\" (T-P4-12): typed read
       const lean = fromJson(s)
       return compareValues(num, lean, STR, ctx) !== null && compareValues({ k: "str", value: s }, lean, STR, ctx) === null
     }), { seed: 4012, numRuns: 50 })
+  })
+})
+
+describe("the canonical {utf16} spelling of a sentinel-spelled string (T-BUG-03)", () => {
+  // The canonical Lean wire (spec 009 §1/§3 rev 1.3): a sentinel-spelled
+  // string answers as `{"utf16":[...]}`, never the bare sentinel string, so
+  // it reads unambiguously as the string at every position — no retyping
+  // needed.
+  const leanUtf16 = (json: string) => (parseLeanLine(`{"ok":${json}}`) as Extract<LeanAnswer, { k: "ok" }>).value
+  const nanString: TslValue = { k: "str", value: "NaN" }
+  const nanUtf16 = leanUtf16('{"utf16":[78,97,78]}')
+
+  it("compares equal to a Node string, never ambiguous, at STR, at null, and nested in a record/array/map key", () => {
+    for (const ty of [STR, null]) {
+      const d = compareDetailed(nanString, nanUtf16, ty, ctx)
+      expect(d.detail, `ty=${JSON.stringify(ty)}`).toBeNull()
+      expect(d.ambiguous, `ty=${JSON.stringify(ty)}`).toBe(false)
+    }
+    const recTy: TsirType = R
+    const recNode: TslValue = { k: "rec", fields: [["a", { k: "int", digits: "1" }], ["opt", nanString], ["u", { k: "undef" }]] }
+    const recLean = leanUtf16('{"rec":[["a",{"int":"1"}],["opt",{"utf16":[78,97,78]}],["u",{"undef":true}]]}')
+    const recD = compareDetailed(recNode, recLean, recTy, ctx)
+    expect(recD.detail).toBeNull()
+    expect(recD.ambiguous).toBe(false)
+
+    const arrTy: TsirType = { k: "array", elem: STR, readonly: true }
+    const arrNode: TslValue = { k: "arr", items: [nanString, { k: "str", value: "-Inf" }] }
+    const arrLean = leanUtf16('{"arr":[{"utf16":[78,97,78]},{"utf16":[45,73,110,102]}]}')
+    const arrD = compareDetailed(arrNode, arrLean, arrTy, ctx)
+    expect(arrD.detail).toBeNull()
+    expect(arrD.ambiguous).toBe(false)
+
+    const mapTy: TsirType = { k: "map", key: STR, value: NUM }
+    const mapNode: TslValue = { k: "map", entries: [[nanString, { k: "int", digits: "1" }]] }
+    const mapLean = leanUtf16('{"map":[[{"utf16":[78,97,78]},{"int":"1"}]]}')
+    const mapD = compareDetailed(mapNode, mapLean, mapTy, ctx)
+    expect(mapD.detail).toBeNull()
+    expect(mapD.ambiguous).toBe(false)
+  })
+
+  it("a Node NaN number against the same Lean {utf16} answer is a mismatch, not agreement", () => {
+    const detail = compareValues({ k: "nan" }, nanUtf16, NUM, ctx)
+    expect(detail).not.toBeNull()
+    expect(detail).toContain("number on one side only")
   })
 })
 

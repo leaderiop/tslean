@@ -518,8 +518,8 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     expect(v.verdict).toBe("REFUTED")
     expect(counterexampleJson(v.counterexample!)).toEqual({
       // Parameter order, not sorted. The string "NaN" is written in units:
-      // the plain "NaN" is the number sentinel to an untyped reader (T-PS-20
-      // review).
+      // it canonically shares its bare JSON with the number sentinel
+      // (spec 009 §1/§3 rev 1.3, T-BUG-03/T-P4-12).
       input: { a: "NaN", b: "+Inf", c: { negZero: true }, s: { utf16: [78, 97, 78] } },
       defaulted: ["c"],
       result: { actual: { negZero: true }, expected: "-Inf" },

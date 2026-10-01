@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.2 |
-> | Effective Date | 2026-09-27 |
+> | Revision | 1.3 |
+> | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -33,8 +33,8 @@ A canonical encoding is exactly one of:
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
 | `{ "undef": true }` | `undefined` |
-| a JSON string | a string with no lone surrogate |
-| `{ "utf16": [units…] }` | a string containing a lone surrogate, as UTF-16 code units |
+| a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
+| `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units |
 | `{ "arr": [v…] }` | an array / list |
 | `{ "rec": [[k, v]…] }` | a record, fields in declaration order; `k` is a JSON string |
 | `{ "map": [[k, v]…] }` | a `Map`, insertion-ordered entries |
@@ -69,13 +69,28 @@ canonical forms agree on both sides.
 
 ## 3. Strings
 
-A string without lone surrogates encodes as a plain JSON string (any valid
-Unicode scalar content, including astral characters). A string containing an
-unpaired surrogate encodes as `{ "utf16": … }` with one JSON number per
-UTF-16 code unit, because JSON tooling cannot be relied upon to carry a lone
-surrogate intact. The unit values MUST be integers in `[0, 0xFFFF]`. Decoding
-the plain form yields a scalar-value string view; decoding the `{utf16}` form
-yields the exact code-unit sequence (EL-COMP-014 §1).
+A string without lone surrogates, and not spelled exactly `"NaN"`, `"+Inf"`
+or `"-Inf"`, encodes as a plain JSON string (any valid Unicode scalar
+content, including astral characters). A string containing an unpaired
+surrogate, or spelled exactly like one of the three IEEE sentinel strings
+above (rev 1.3), encodes as `{ "utf16": … }` with one JSON number per UTF-16
+code unit: a lone surrogate because JSON tooling cannot be relied upon to
+carry it intact, and a sentinel-spelled string because its bare JSON form is
+also the encoding of the matching number sentinel (§1) — a plain `"NaN"` is
+ambiguous between the string and the number without external typing, and an
+untyped reader (`fromJson`, the Lean decoder) always resolves that ambiguity
+as the number. The unit values MUST be integers in `[0, 0xFFFF]`. Decoding
+the plain form yields a scalar-value string view; decoding the `{utf16}`
+form yields the exact code-unit sequence (EL-COMP-014 §1).
+
+**Version policy.** A revision that only moves which of two already-valid
+encodings is canonical — as this one does — keeps the name `tsl-value/0`:
+every artifact either encoder has ever written for a sentinel-spelled string
+(the bare string, or `{utf16}`) decodes to that exact string under both
+revisions, so no committed artifact becomes unreadable. A revision that
+makes an encoding decode *differently* than before — changing what a
+previously emitted document means — is `tsl-value/1` and needs an
+ADR-EL-014 amendment.
 
 ## 4. Records, maps, and sets
 
@@ -232,15 +247,19 @@ module.
 
 ### 8.4 The sentinel spellings
 
-The canonical encoding spells the strings `"NaN"`, `"+Inf"` and `"-Inf"`
-like the number sentinels (§1). Until the encoding separates them, the
-harness sends such a string input in its `{utf16}` form (which every decoder
-reads as the exact string, §3); it reads a Lean sentinel at a string-typed
-position as the string and at a number-typed position as the number (the
-oracle codecs are type-directed, §7.3); and at a position with no type
-guidance a Lean sentinel that matches the Node value under either reading is
-a `harness` failure, never agreement. Node values are encoded from their
-JavaScript types, never re-read from JSON.
+As of rev 1.3 both encoders write a string spelled `"NaN"`, `"+Inf"` or
+`"-Inf"` canonically as `{ "utf16": … }` (§3), so a Lean answer never shares
+its bare JSON with the matching number sentinel. The harness's typed
+re-reading below remains in force only for artifacts an encoder wrote
+**before** rev 1.3 (the bare sentinel spelling is still a valid, if no
+longer canonical, encoding of that string — §3's version policy): the
+harness sends such a pre-1.3 string input in its `{utf16}` form (which every
+decoder reads as the exact string, §3); it reads a pre-1.3 Lean sentinel at
+a string-typed position as the string and at a number-typed position as the
+number (the oracle codecs are type-directed, §7.3); and at a position with
+no type guidance a pre-1.3 Lean sentinel that matches the Node value under
+either reading is a `harness` failure, never agreement. Node values are
+encoded from their JavaScript types, never re-read from JSON.
 
 ### 8.5 Timeouts, confirmation and shrinking
 

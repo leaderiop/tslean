@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   decodeNumber,
+  decodeValue,
   encodeKey,
   encodeNumber,
   encodeString,
@@ -27,6 +28,7 @@ describe("tsl-value/0 golden corpus", () => {
       if (c.leanEncode === undefined) {
         expect(toJson(decoded), c.name).toEqual(c.json)
         expect(decoded, c.name).toEqual(c.value)
+        if (c.encodedFrom !== undefined) expect(toJson(c.encodedFrom), c.name).toEqual(c.json)
       } else {
         // `{shared}` decodes to its resolved root; re-encoding is stable
         // (second-order identity) rather than reproducing the envelope.
@@ -79,6 +81,17 @@ describe("tsl-value/0 string encoding", () => {
 
   it("keeps ordinary strings in the plain JSON string form", () => {
     expect(encodeString("héllo → 😀")).toEqual({ k: "str", value: "héllo → 😀" })
+  })
+
+  it("round-trips strings spelled like the number sentinels (T-P4-12)", () => {
+    for (const s of ["NaN", "+Inf", "-Inf"]) {
+      const roundTripped = decodeValue(fromJson(toJson(encodeValue(s, { k: "str" }))), null)
+      expect(roundTripped, s).toBe(s)
+    }
+    // The number sentinels still decode as numbers, not strings.
+    expect(decodeNumber(fromJson(toJson(encodeNumber(NaN))))).toBeNaN()
+    expect(decodeNumber(fromJson(toJson(encodeNumber(Infinity))))).toBe(Infinity)
+    expect(decodeNumber(fromJson(toJson(encodeNumber(-Infinity))))).toBe(-Infinity)
   })
 })
 

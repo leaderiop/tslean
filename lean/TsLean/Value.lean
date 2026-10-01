@@ -77,11 +77,20 @@ def keyToValue (k : JsKey) : TslValue :=
   | .str s => .str s
   | .bool b => .bool b
 
+/-- A string whose units spell exactly one of the IEEE sentinels shares its
+bare JSON form with that sentinel (spec 009 §1): canonically `{utf16}`,
+never the plain string, so no decoder reads it as a number (T-BUG-03,
+T-P4-12). -/
+def isSentinelSpelling (s : String) : Bool :=
+  s = "NaN" || s = "+Inf" || s = "-Inf"
+
 /-- Encode to the canonical JSON shape (§1–§5).
 
 A Lean `frac` emits `{"frac":""}` — the magnitude is erased on this side by
-design (§2); a `.str` whose units contain lone surrogates falls back to the
-`{utf16}` form, since a lone surrogate cannot travel as a JSON string (§3).
+design (§2); a `.str` whose units contain lone surrogates, or that spells
+exactly one of the IEEE sentinels ("NaN", "+Inf", "-Inf"), falls back to the
+`{utf16}` form — a lone surrogate cannot travel as a JSON string (§3), and a
+sentinel-spelled string must not share its JSON with the number sentinel.
 `fuel` bounds the nesting depth; `toJson` starts it generously. -/
 def toJsonWith : Nat → TslValue → Lean.Json
   | 0, _ => Lean.Json.null
@@ -97,7 +106,9 @@ def toJsonWith : Nat → TslValue → Lean.Json
     | .undef => Lean.Json.mkObj [("undef", .bool true)]
     | .str s =>
         match JsString.toString? s with
-        | some plain => .str plain
+        | some plain =>
+            if isSentinelSpelling plain then toJsonWith fuel (.utf16 s.units.toList)
+            else .str plain
         | none => toJsonWith fuel (.utf16 s.units.toList)
     | .utf16 units =>
         Lean.Json.mkObj [("utf16",

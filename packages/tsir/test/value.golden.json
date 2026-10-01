@@ -71,6 +71,90 @@
       }
     },
     {
+      "name": "str_spelled_nan",
+      "json": {
+        "utf16": [
+          78,
+          97,
+          78
+        ]
+      }
+    },
+    {
+      "name": "str_spelled_pos_inf",
+      "json": {
+        "utf16": [
+          43,
+          73,
+          110,
+          102
+        ]
+      }
+    },
+    {
+      "name": "str_spelled_neg_inf",
+      "json": {
+        "utf16": [
+          45,
+          73,
+          110,
+          102
+        ]
+      }
+    },
+    {
+      "name": "str_spelled_nan_in_rec",
+      "json": {
+        "rec": [
+          [
+            "s",
+            {
+              "utf16": [
+                78,
+                97,
+                78
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "str_spelled_inf_in_arr",
+      "json": {
+        "arr": [
+          {
+            "utf16": [
+              43,
+              73,
+              110,
+              102
+            ]
+          },
+          "NaN"
+        ]
+      }
+    },
+    {
+      "name": "str_spelled_nan_map_key",
+      "json": {
+        "map": [
+          [
+            {
+              "utf16": [
+                78,
+                97,
+                78
+              ]
+            },
+            {
+              "int": "1"
+            }
+          ]
+        ]
+      }
+    },
+    {
       "name": "arr_nested",
       "json": {
         "arr": [

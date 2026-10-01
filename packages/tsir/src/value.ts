@@ -301,11 +301,20 @@ export function fromJson(raw: unknown): TslValue {
   }
 }
 
+/** A string whose units spell exactly one of the IEEE sentinels shares its
+ * bare JSON form with that sentinel (spec 009 §1): canonically `{utf16}`,
+ * never the plain string, so no decoder reads it as a number (T-BUG-03,
+ * T-P4-12). */
+const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
+
 /** Serialize a `TslValue` back to the canonical JSON shape (§1–§5). This is
  * the exact inverse of `fromJson` for values without `{shared}` envelopes; a
  * resolved envelope re-encodes its root flattened, which is what the
- * comparator compares. A string carrying a lone surrogate serializes to the
- * `{utf16}` unit-array form (§3). */
+ * comparator compares. A string carrying a lone surrogate, or spelled
+ * exactly like a number sentinel ("NaN", "+Inf", "-Inf"), serializes to the
+ * `{utf16}` unit-array form (§3); every other string is the plain JSON
+ * string. Revision 1.3 (spec 009): a revision that only moves which of two
+ * already-valid encodings is canonical keeps the name tsl-value/0. */
 export function toJson(v: TslValue): unknown {
   switch (v.k) {
     case "int": return { int: v.digits }
@@ -317,7 +326,7 @@ export function toJson(v: TslValue): unknown {
     case "bool": return v.value
     case "undef": return { undef: true }
     case "str":
-      return hasLoneSurrogate(v.value)
+      return hasLoneSurrogate(v.value) || SENTINEL_SPELLINGS.has(v.value)
         // Code UNITS, not code points: a string iterator yields a surrogate
         // pair as one astral code point (> 0xFFFF), which `{utf16}` cannot
         // hold (T-P2-47; the T-P4-02 residual).

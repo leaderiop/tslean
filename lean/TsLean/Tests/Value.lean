@@ -53,6 +53,24 @@ open TsLean
 -- utf16_lone_surrogate
 #guard (TslValue.fromJsonString "{\"utf16\":[55296,65]}").map (fun v => (TslValue.toJson v).compress) = some "{\"utf16\":[55296,65]}"
 #guard (TslValue.toJson (TslValue.utf16 [55296, 65])).compress = "{\"utf16\":[55296,65]}"
+-- str_spelled_nan
+#guard (TslValue.fromJsonString "{\"utf16\":[78,97,78]}").map (fun v => (TslValue.toJson v).compress) = some "{\"utf16\":[78,97,78]}"
+#guard (TslValue.toJson (TslValue.str (JsString.ofString "NaN"))).compress = "{\"utf16\":[78,97,78]}"
+-- str_spelled_pos_inf
+#guard (TslValue.fromJsonString "{\"utf16\":[43,73,110,102]}").map (fun v => (TslValue.toJson v).compress) = some "{\"utf16\":[43,73,110,102]}"
+#guard (TslValue.toJson (TslValue.str (JsString.ofString "+Inf"))).compress = "{\"utf16\":[43,73,110,102]}"
+-- str_spelled_neg_inf
+#guard (TslValue.fromJsonString "{\"utf16\":[45,73,110,102]}").map (fun v => (TslValue.toJson v).compress) = some "{\"utf16\":[45,73,110,102]}"
+#guard (TslValue.toJson (TslValue.str (JsString.ofString "-Inf"))).compress = "{\"utf16\":[45,73,110,102]}"
+-- str_spelled_nan_in_rec
+#guard (TslValue.fromJsonString "{\"rec\":[[\"s\",{\"utf16\":[78,97,78]}]]}").map (fun v => (TslValue.toJson v).compress) = some "{\"rec\":[[\"s\",{\"utf16\":[78,97,78]}]]}"
+#guard (TslValue.toJson (TslValue.recV [("s", TslValue.str (JsString.ofString "NaN"))])).compress = "{\"rec\":[[\"s\",{\"utf16\":[78,97,78]}]]}"
+-- str_spelled_inf_in_arr
+#guard (TslValue.fromJsonString "{\"arr\":[{\"utf16\":[43,73,110,102]},\"NaN\"]}").map (fun v => (TslValue.toJson v).compress) = some "{\"arr\":[{\"utf16\":[43,73,110,102]},\"NaN\"]}"
+#guard (TslValue.toJson (TslValue.arr [TslValue.str (JsString.ofString "+Inf"), TslValue.nan])).compress = "{\"arr\":[{\"utf16\":[43,73,110,102]},\"NaN\"]}"
+-- str_spelled_nan_map_key
+#guard (TslValue.fromJsonString "{\"map\":[[{\"utf16\":[78,97,78]},{\"int\":\"1\"}]]}").map (fun v => (TslValue.toJson v).compress) = some "{\"map\":[[{\"utf16\":[78,97,78]},{\"int\":\"1\"}]]}"
+#guard (TslValue.toJson (TslValue.mapV [(JsKey.str (JsString.ofString "NaN"), TslValue.int 1)])).compress = "{\"map\":[[{\"utf16\":[78,97,78]},{\"int\":\"1\"}]]}"
 -- arr_nested
 #guard (TslValue.fromJsonString "{\"arr\":[{\"int\":\"1\"},\"NaN\",{\"arr\":[]}]}").map (fun v => (TslValue.toJson v).compress) = some "{\"arr\":[{\"int\":\"1\"},\"NaN\",{\"arr\":[]}]}"
 #guard (TslValue.toJson (TslValue.arr [TslValue.int 1, TslValue.nan, TslValue.arr []])).compress = "{\"arr\":[{\"int\":\"1\"},\"NaN\",{\"arr\":[]}]}"

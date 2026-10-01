@@ -218,37 +218,17 @@ interface FunctionRow {
 
 /** A value's encoding: type-guided tsl-value/0 (records in declaration
  * order, `-0` as `{negZero}`, NaN and the infinities as the sentinel
- * strings); structural when the type does not guide it. */
+ * strings, a string spelled like one of those sentinels as `{utf16}` per
+ * spec 009 §1/§3 rev 1.3); structural when the type does not guide it. */
 export function showValue(value: unknown, type: TsirType | null, ctx?: ValueTypeContext): ShownValue {
   for (const guide of type === null ? [null] : [type, null]) {
     try {
-      return { tsl: unambiguous(encodeValue(value, guide, ctx)) }
+      return { tsl: encodeValue(value, guide, ctx) }
     } catch {
       // try the structural encoding, then give up on tsl-value/0
     }
   }
   return { unencodable: typeof value === "bigint" ? `${value}n` : String(value) }
-}
-
-/** tsl-value/0 spells a string "NaN", "+Inf" or "-Inf" exactly as the
- * number sentinels, so an untyped reader (`fromJson`, the Lean decoder)
- * reads it as a number, and a type does not tell them apart in a union or
- * untyped position. The report writes such a string in the `{utf16}` form,
- * which both decoders read back as that exact string (spec 009 §3), so every
- * value in the report reads back without the function signature. */
-const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
-export function unambiguous(v: TslValue): TslValue {
-  switch (v.k) {
-    case "str":
-      return SENTINEL_SPELLINGS.has(v.value) ? { k: "utf16", units: Array.from({ length: v.value.length }, (_, i) => v.value.charCodeAt(i)) } : v
-    case "arr": return { k: "arr", items: v.items.map(unambiguous) }
-    case "rec": return { k: "rec", fields: v.fields.map(([k, x]) => [k, unambiguous(x)] as const) }
-    case "map": return { k: "map", entries: v.entries.map(([k, x]) => [unambiguous(k), unambiguous(x)] as const) }
-    case "set": return { k: "set", values: v.values.map(unambiguous) }
-    case "variant": return { k: "variant", tag: v.tag, value: unambiguous(v.value) }
-    case "shared": return { k: "shared", slots: v.slots.map(unambiguous), root: unambiguous(v.root) }
-    default: return v
-  }
 }
 
 const shownJson = (v: ShownValue): unknown => ("tsl" in v ? toJson(v.tsl) : { unencodable: v.unencodable })
@@ -269,7 +249,7 @@ export function counterexampleJson(cex: Counterexample): Pick<FunctionRow, "inpu
 }
 
 /** A tsl-value as a reader types it in JavaScript (stdout only; the report
- * keeps the unambiguous tsl-value/0 JSON). */
+ * keeps the canonical tsl-value/0 JSON, spec 009 §1 rev 1.3). */
 export function formatTsl(v: TslValue): string {
   switch (v.k) {
     case "int": return v.digits
