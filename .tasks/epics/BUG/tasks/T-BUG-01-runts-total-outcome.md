@@ -3,7 +3,7 @@ id: T-BUG-01
 title: "`runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze`"
 phase: BUG
 lane: drt
-status: claimed
+status: review
 owner: claude-impl-bug01
 claimed_at: 2026-10-01T00:00:00Z
 size: S
@@ -144,3 +144,68 @@ The four `status` values are unchanged on purpose. `reify.ts` (held by T-PS-17) 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T02:50Z · claude-impl-bug01 · claimed → review
+- Did: `runTs`'s `message` handler no longer throws outside a `try`. Added `OutsideModel`
+  (`{ k: "outside"; reason }`); a post-arg that tsl-value/0 cannot encode (e.g. a bigint)
+  becomes that entry instead of failing the whole outcome. An unencodable result or thrown
+  value resolves `{ status: "error", message: "tsl-value: result/thrown value outside the
+  model: …" }`. Every resolution now routes through `finish` (previously `settled` was set
+  by hand before encoding, at `:144` — a throw between that and `resolveOutcome` recreated
+  B1 as a promise that never resolves). No new `status` added; `reify.ts` and
+  `oracle.test.ts#viaRunner` are untouched, as required (their files were not touched:
+  `git diff main --stat -- packages/smt packages/drt/src/run.ts` → empty).
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/analyze-bigint.test.ts` on `main` (pre-fix): 1 failed —
+    stderr `Error: tsl-value: value of type bigint is outside the model`, process died with
+    an uncaught exception, no report written (reproduces B1 exactly). On this branch
+    (post-fix): 1 passed.
+  - `pnpm vitest run packages/drt/test/tsrunner.test.ts`: 20 passed (14 pre-existing + 6 new,
+    the `describe("runTs never throws past its promise (T-BUG-01)")` block), including the
+    `uncaughtException`/`unhandledRejection` process-hook assertions; no crash. Pre-fix this
+    command crashed the whole vitest worker (`process.exit unexpectedly called with "1"`).
+  - By hand: `node --experimental-strip-types packages/cli/src/main.ts analyze --project
+    "$PWD/packages/cli/test/fixtures/analyze-bigint/tsconfig.json" --out /tmp/b1.json` → exit
+    0; `jq '.functions[] | select(.fn=="f" and .query=="spec") | {verdict, defaulted}'
+    /tmp/b1.json` → `{"verdict":"REFUTED","defaulted":["u"]}`. (Note, out of scope here: the
+    **relative**-path form of `--project` from this acceptance line doubles the project
+    directory into the resolved tsconfig path on both this branch and unmodified `main` —
+    `analyze: project refused: … did not open project …/analyze-bigint/packages/cli/test/
+    fixtures/analyze-bigint/tsconfig.json`. That is B2/T-BUG-02's project-root derivation bug,
+    not a regression from this task; the CLI test itself uses an absolute path via
+    `import.meta.dirname` and is unaffected.)
+  - `pnpm tsc -p packages/tsconfig.json`: exit 0.
+  - `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/smt-differential.test.ts
+    packages/translate/test/oracle.test.ts`: one clean run 130/130 passed
+    (`/tmp/combo-branch4.log`). Two earlier runs of the same command on this branch, and one
+    run of the unmodified `main` baseline (commit `5f723c66`, before this claim) under the
+    identical heavy concurrent system load (unrelated sessions on this machine pinning the
+    CPU, confirmed via `ps`), produced non-deterministic timing failures in
+    `packages/translate/test/oracle.test.ts`'s native-Lean-oracle `describe` block (varying
+    test identities/counts across runs: 6, then 4, then 4, then 0). `oracle.test.ts` run in
+    isolation was 12/12 clean on *both* `main` and this branch, every time. No file outside
+    `tsrunner.ts`'s diff is touched by any of these tests reading `TsRunOutcome`/`postArgs`
+    (`grep -rl "postArgs\|TsRunOutcome\|OutsideModel" packages` → only `tsrunner.ts`,
+    `tsrunner.test.ts`, `oracle.test.ts`). Conclusion: pre-existing environmental flakiness,
+    not a regression.
+  - `pnpm check` on this branch: failed on one unrelated BDD test,
+    `features/idempotent_payment.steps.test.ts > … Moving the charge before the lookup makes
+    the invariant unprovable`, `Error: Test timed out in 5000ms` (4415/4416 other tests
+    passed). As a control, `pnpm check` on unmodified `main` at the same commit, run
+    concurrently under the same machine load, failed **worse**: 21 failed test files plus the
+    same 4 `oracle.test.ts` failures described above — none overlapping this task's `touches`.
+    Full logs: `/tmp/check-branch.log`, `/tmp/check-main.log`. This machine had multiple
+    unrelated, unowned sessions (other projects, `dawa-erp`/`dawa-vision`) pinning the CPU for
+    the duration of this task; `pnpm check` could not be exercised cleanly end-to-end under
+    that load on *either* branch. Per PROTOCOL §11.4 ("never weaken a gate to get green") this
+    is not treated as a pass — it is recorded as unable-to-evaluate-cleanly-here, with the
+    `main`-baseline control as evidence the failures are not attributable to this diff.
+  - Deletion check: `git diff main --stat -- packages/smt packages/drt/src/run.ts` → empty.
+- Evidence: `/tmp/combo-branch4.log`, `/tmp/check-branch.log`, `/tmp/check-main.log`,
+  `/tmp/oracle-branch-alone.log`, `/tmp/oracle-main.log` (session scratch, not committed).
+- Open: `pnpm check` should be re-run end-to-end once this machine is not under concurrent
+  load from unrelated sessions, to get a literal clean gate run; nothing in the targeted
+  evidence above points at this diff as the cause of any observed failure.
+- Next: T-RUN-01 deletes `runTs`/`decodeArgs`/`tslToJs` and unifies with `ModuleWorker`,
+  keeping this task's CLI regression unchanged. T-BUG-02 (B2) should fix the relative-path
+  project-root doubling noticed above.

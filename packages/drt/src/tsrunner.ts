@@ -28,13 +28,21 @@ export interface TsRunRequest {
   readonly timeoutMs?: number
 }
 
+/** A post-state argument tsl-value/0 cannot represent (e.g. a bigint):
+ * recorded, never thrown (T-BUG-01). */
+export interface OutsideModel {
+  readonly k: "outside"
+  readonly reason: string
+}
+
 /** The captured outcome. `postArgs` are the arguments re-encoded after the
  * call — for backward functions the callee's mutation of an owned parameter
- * shows up here. A `{shared}` envelope captured for T-PS-04 replay decodes
- * through the same `decodeArgs` entry point. */
+ * shows up here. An entry tsl-value/0 cannot represent is `OutsideModel`
+ * rather than failing the whole outcome. A `{shared}` envelope captured for
+ * T-PS-04 replay decodes through the same `decodeArgs` entry point. */
 export type TsRunOutcome =
-  | { readonly status: "ok"; readonly result: TslValue; readonly postArgs: readonly TslValue[] }
-  | { readonly status: "thrown"; readonly thrown: TslValue; readonly postArgs: readonly TslValue[] }
+  | { readonly status: "ok"; readonly result: TslValue; readonly postArgs: readonly (TslValue | OutsideModel)[] }
+  | { readonly status: "thrown"; readonly thrown: TslValue; readonly postArgs: readonly (TslValue | OutsideModel)[] }
   | { readonly status: "timeout"; readonly timeoutMs: number }
   | { readonly status: "error"; readonly message: string }
 
@@ -141,29 +149,47 @@ export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
     worker.on("message", (payload: unknown) => {
       if (settled) return
       const raw = payload as RawMessage
-      settled = true
-      clearTimeout(timer)
-      void worker.terminate()
       if (raw.kind === "error") {
-        resolveOutcome({ status: "error", message: raw.message ?? "unknown runner error" })
+        finish({ status: "error", message: raw.message ?? "unknown runner error" })
         return
       }
-      const postArgs = request.args.map((_, i) =>
-        encodeValue(raw.args?.[i], request.argTypes?.[i] ?? null, request.ctx),
-      )
+      // Each post-arg is encoded on its own: one that tsl-value/0 cannot
+      // represent (e.g. a bigint) becomes OutsideModel, it never fails the
+      // whole outcome (T-BUG-01).
+      const postArgs: (TslValue | OutsideModel)[] = request.args.map((_, i) => {
+        try {
+          return encodeValue(raw.args?.[i], request.argTypes?.[i] ?? null, request.ctx)
+        } catch (error) {
+          return { k: "outside", reason: error instanceof Error ? error.message : String(error) }
+        }
+      })
       if (raw.ok) {
-        resolveOutcome({
-          status: "ok",
-          result: encodeValue(raw.value, request.resultType ?? null, request.ctx),
+        try {
+          finish({
+            status: "ok",
+            result: encodeValue(raw.value, request.resultType ?? null, request.ctx),
+            postArgs,
+          })
+        } catch (error) {
+          finish({
+            status: "error",
+            message: `tsl-value: result outside the model: ${error instanceof Error ? error.message : String(error)}`,
+          })
+        }
+        return
+      }
+      try {
+        finish({
+          status: "thrown",
+          thrown: encodeThrown(raw.value, request.thrownType, request.ctx),
           postArgs,
         })
-        return
+      } catch (error) {
+        finish({
+          status: "error",
+          message: `tsl-value: thrown value outside the model: ${error instanceof Error ? error.message : String(error)}`,
+        })
       }
-      resolveOutcome({
-        status: "thrown",
-        thrown: encodeThrown(raw.value, request.thrownType, request.ctx),
-        postArgs,
-      })
     })
     worker.on("error", (payload: unknown) => {
       finish({ status: "error", message: (payload as Error).message })

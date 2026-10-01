@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import type { TslValue, TsirType, ValueTypeContext } from "@ts-lean/tsir"
 import { decodeArgs, runTs } from "../src/tsrunner.ts"
@@ -243,5 +243,82 @@ describe("runTs errors and replay seam", () => {
   it("keeps the golden corpus decodable through the same seam", () => {
     const negZero: TslValue = { k: "negZero" }
     expect(decodeArgs([negZero], [{ k: "num" }])[0]).toBe(-0)
+  })
+})
+
+// The shared `process` ambient stub (packages/cli/src/node-cli.d.ts) has no
+// event emitter surface; this test is the only one that needs it, so it
+// casts locally rather than widening the shared global.
+interface ProcessEvents {
+  on(event: "uncaughtException" | "unhandledRejection", listener: (error: unknown) => void): unknown
+  off(event: "uncaughtException" | "unhandledRejection", listener: (error: unknown) => void): unknown
+}
+const processEvents = process as unknown as ProcessEvents
+
+describe("runTs never throws past its promise (T-BUG-01)", () => {
+  const failOnUncaught = (error: unknown): void => {
+    throw error instanceof Error ? error : new Error(String(error))
+  }
+  processEvents.on("uncaughtException", failOnUncaught)
+  processEvents.on("unhandledRejection", failOnUncaught)
+  afterAll(() => {
+    processEvents.off("uncaughtException", failOnUncaught)
+    processEvents.off("unhandledRejection", failOnUncaught)
+  })
+
+  it("encodes a post-state bigint argument as OutsideModel and keeps the call's own status", async () => {
+    const p = fixturePath("with-big.ts")
+    writeFileSync(p, "export function withBig(x: number, u: bigint): number { return x + 1 }\n")
+    const outcome = await runTs({
+      modulePath: p,
+      exportName: "withBig",
+      args: [3, 0n],
+      argTypes: [{ k: "num" }, null],
+      resultType: { k: "num" },
+    })
+    expect(outcome.status).toBe("ok")
+    if (outcome.status !== "ok") return
+    expect(outcome.result).toEqual({ k: "int", digits: "4" })
+    expect(outcome.postArgs[0]).toEqual({ k: "int", digits: "3" })
+    expect(outcome.postArgs[1]).toMatchObject({ k: "outside", reason: expect.stringContaining("bigint") })
+  })
+
+  it("resolves an unencodable result as a status-error outcome, never a throw", async () => {
+    const p = fixturePath("big-result.ts")
+    writeFileSync(p, "export function big(): bigint { return 1n }\n")
+    const outcome = await runTs({ modulePath: p, exportName: "big", args: [] })
+    expect(outcome.status).toBe("error")
+    if (outcome.status !== "error") return
+    expect(outcome.message).toContain("outside the model")
+  })
+
+  it("resolves an unencodable thrown value as a status-error outcome, never a throw", async () => {
+    const p = fixturePath("big-throw.ts")
+    writeFileSync(p, "export function throwBig(): never { throw 1n }\n")
+    const outcome = await runTs({ modulePath: p, exportName: "throwBig", args: [] })
+    expect(outcome.status).toBe("error")
+    if (outcome.status !== "error") return
+    expect(outcome.message).toContain("outside the model")
+  })
+
+  it("never rejects or crashes on an argument that becomes unencodable after the call", async () => {
+    const p = fixturePath("stash.ts")
+    writeFileSync(
+      p,
+      "export function stash(o: { f?: unknown }): number { o.f = () => 1; return 0 }\n",
+    )
+    const outcome = await runTs({ modulePath: p, exportName: "stash", args: [{}] })
+    // Either the structured clone already rejects the mutated argument on
+    // the way back from the worker ("cannot post the outcome", a runner
+    // error), or it survives the clone and only the tsl-value encoding of
+    // the stashed function fails (postArgs[0] is OutsideModel). Both keep
+    // the promise resolved, never thrown.
+    if (outcome.status === "error") {
+      expect(outcome.message).toContain("cannot post the outcome")
+    } else {
+      expect(outcome.status).toBe("ok")
+      if (outcome.status !== "ok") return
+      expect(outcome.postArgs[0]).toMatchObject({ k: "outside" })
+    }
   })
 })
