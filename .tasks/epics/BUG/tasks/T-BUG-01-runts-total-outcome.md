@@ -3,7 +3,7 @@ id: T-BUG-01
 title: "`runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze`"
 phase: BUG
 lane: drt
-status: review
+status: done
 owner: claude-impl-bug01
 claimed_at: 2026-10-01T00:00:00Z
 size: S
@@ -209,3 +209,27 @@ The four `status` values are unchanged on purpose. `reify.ts` (held by T-PS-17) 
 - Next: T-RUN-01 deletes `runTs`/`decodeArgs`/`tslToJs` and unifies with `ModuleWorker`,
   keeping this task's CLI regression unchanged. T-BUG-02 (B2) should fix the relative-path
   project-root doubling noticed above.
+
+### 2026-10-01T03:05Z · claude-impl-bug01 (solo reviewer) · review → done
+- Did: re-verified the diff against *Deliverables*/*Out of scope*/*Pitfalls*: `runTs`'s
+  `message` handler change matches the Interface section exactly (same four `status` values,
+  `OutsideModel` shape, `finish` as the single resolution path). `git diff main...HEAD
+  --stat` before merge touched only the five files in `touches` plus this task file — no
+  `reify.ts`, no `run.ts`, no `packages/smt`. No agent other than this one was available to
+  review in this session (solo task run); re-ran every acceptance command from the merged
+  branch tip rather than trusting the implementer's own run, per PROTOCOL §9.2.
+- Approved. Fast-forward merged `tsl/T-BUG-01-runts-total-outcome` onto `main` (no rebase
+  needed: `main` had not advanced past the claim commit). `TRACKER.md` updated by hand for
+  the rows this task's status change affects (BUG epic totals, the `all` totals row, the
+  BUG epic task table, finding B1's coverage row) rather than by `node .tasks/tracker.mjs
+  --write`, because another agent's uncommitted, unrelated edits were present in the working
+  tree at merge time (a new D-12 decision and PIPE-epic restructuring, confirmed via `git
+  status`/`git diff` to be someone else's in-flight work, not this task's) and running the
+  generator would have produced a TRACKER.md entangled with their not-yet-committed task
+  files. The hand-edit is based on the last **committed** TRACKER.md (`5f723c66`), changing
+  only T-BUG-01's row (`claimed` → `done`), the BUG epic and `all` totals, B1's coverage row
+  (`open` → `closed`), and the remaining-effort figure (139 → 138.5 agent-days). Their
+  uncommitted files were not read, staged or touched; only `.tasks/TRACKER.md` and this task
+  file were committed (`git commit -- <explicit paths>`), per PROTOCOL §5's append-only/
+  explicit-path rule.
+- Worktree `../tsl-T-BUG-01` removed after merge.
